@@ -1,0 +1,143 @@
+import type { TSESTree } from '@typescript-eslint/utils';
+import { resolveConstant } from '../../../analysis/constant-resolution.mts';
+import { matches } from '../../../lifecycles/shared/scopes.mts';
+import type { Context } from '../../../security/security-values.mts';
+import type { Step } from '../../query-chains.mts';
+import {
+  columnOf,
+  NULL,
+  ownColumn,
+  SET,
+  VALUE,
+  valueFact,
+  type Fact,
+  type MaybeNode,
+  type Tables,
+} from './keys/column-facts.mts';
+import { uniqueKeys, type UniqueKey } from './keys/drizzle-keys.mts';
+import { comparisonFacts, conditionFacts } from './keys/filter-facts.mts';
+import { queriedNode, tableLabel } from './table-names.mts';
+
+type Source = {
+  readonly label: string | undefined;
+  readonly node: MaybeNode;
+  readonly join?: Step;
+};
+type Chain = { readonly steps: readonly Step[]; readonly root: TSESTree.Node | undefined };
+
+const WHERE_STEPS = new Set<string | undefined>(['where', 'andWhere']);
+const INNER_JOINS = new Set<string | undefined>(['join', 'innerJoin']);
+const JOIN_STEP = /join/iu;
+const ALTERNATIVE_STEP = /^(?:or(?!der)|union|intersect|except)/u;
+const ID_KEY: UniqueKey = { columns: ['id'], only: [] };
+
+function tablesOf(
+  context: Context,
+  wanted: string | undefined,
+  known: readonly (string | undefined)[],
+): Tables {
+  return {
+    textOf: (node) => context.sourceCode.getText(node),
+    resolve: (node) => resolveConstant(context, node),
+    wanted,
+    known,
+  };
+}
+
+function isCertain(condition: Fact, { column, kind, texts }: Fact): boolean {
+  if (column !== condition.column) {
+    return false;
+  }
+  if (condition.kind === NULL || kind === NULL) {
+    return condition.kind === kind;
+  }
+  return (
+    condition.kind === SET ||
+    (texts.length > 0 && texts.every((text) => condition.texts.includes(text)))
+  );
+}
+
+function isFixedBy(facts: readonly Fact[]): (key: UniqueKey) => boolean {
+  const fixed = new Set(facts.filter(({ kind }) => kind === VALUE).map(({ column }) => column));
+  return ({ columns, only }) =>
+    columns.every((column) => fixed.has(column)) &&
+    only.every((condition) => facts.some((fact) => isCertain(condition, fact)));
+}
+
+function fixesRow(context: Context, table: MaybeNode, facts: readonly Fact[]): boolean {
+  const isFixed = isFixedBy(facts);
+  return isFixed(ID_KEY) || (facts.length > 0 && uniqueKeys(context, table).some(isFixed));
+}
+
+function whereFacts(tables: Tables, { call }: Step): readonly Fact[] {
+  const [column, value] = call.arguments;
+  if (call.arguments.length === 2 && columnOf(tables, column) !== undefined) {
+    return valueFact(tables, column, value);
+  }
+  const compared = comparisonFacts(tables, call.arguments);
+  return compared.length > 0 ? compared : conditionFacts(tables, column).facts;
+}
+
+function columnFacts(tables: Tables, condition: TSESTree.Node): Fact[] {
+  const isQualified = columnOf(tables, condition)?.owner !== undefined;
+  const column = isQualified ? ownColumn(tables, condition) : undefined;
+  return column === undefined ? [] : [{ column, kind: VALUE, texts: [] }];
+}
+
+function stepFacts(tables: Tables, step: Step, { join }: Source): readonly Fact[] {
+  if (WHERE_STEPS.has(step.name)) {
+    return whereFacts(tables, step);
+  }
+  const isOwn = step === join;
+  const conditions = isOwn || INNER_JOINS.has(step.name) ? step.call.arguments.slice(1) : [];
+  return conditions.flatMap((condition) =>
+    isOwn && columnOf(tables, condition) !== undefined
+      ? columnFacts(tables, condition)
+      : conditionFacts(tables, condition).facts,
+  );
+}
+
+type Query = { readonly context: Context; readonly steps: readonly Step[] };
+
+function fixedSource({ context, steps }: Query, open: readonly Source[]): Source | undefined {
+  const known = open.map(({ label }) => label);
+  return open.find((source) => {
+    const tables = tablesOf(context, source.label, known);
+    const facts = steps.flatMap((step) => stepFacts(tables, step, source));
+    return fixesRow(context, source.node, facts);
+  });
+}
+
+function isOneRow(query: Query, sources: readonly Source[]): boolean {
+  const rounds = [sources];
+  for (const open of rounds) {
+    const fixed = fixedSource(query, open);
+    if (fixed !== undefined) {
+      rounds.push(open.filter((source) => source !== fixed));
+    }
+  }
+  return rounds.at(-1)?.length === 0;
+}
+
+function joinSource(context: Context, join: Step): Source {
+  const [node] = join.call.arguments;
+  return { label: tableLabel(context, node), node, join };
+}
+
+export function chainFixesRow(context: Context, { steps, root }: Chain): boolean {
+  const node = queriedNode(steps, root);
+  const queried = { label: tableLabel(context, node), node };
+  const takesEntities = steps.some(({ name }) => name === 'take');
+  const joins = steps
+    .filter(({ name }) => !takesEntities && matches(JOIN_STEP, name))
+    .map((join) => joinSource(context, join));
+  return (
+    !steps.some(({ name }) => matches(ALTERNATIVE_STEP, name)) &&
+    joins.every(({ label }) => label !== undefined) &&
+    isOneRow({ context, steps }, [queried, ...joins])
+  );
+}
+
+export function optionsFixId(context: Context, where: MaybeNode): boolean {
+  return isFixedBy(conditionFacts(tablesOf(context, undefined, []), where).facts)(ID_KEY);
+}

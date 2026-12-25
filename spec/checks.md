@@ -1642,9 +1642,9 @@ Query order: `nitpicker/no-unordered-query` (strict preset, production source) r
 page of rows (`limit`, `offset`, `take`, `skip`, a cursor, or SQL `LIMIT`, `OFFSET` or `FETCH`) or builds an
 `array_agg`/`json_agg` list with no ORDER BY, so which rows come back can change between runs. It reads Kysely,
 Knex, TypeORM, Drizzle and Mongoose builder chains, Prisma, TypeORM and Sequelize option objects and SQL text. It
-stays silent when the order cannot change the result: one row by its `id`, rows that are only counted, and a batch
-that the same function deletes, or updates in a column that the filter reads (a single row only inside a loop). The same
-rule runs as `unordered-query` in the Python preset (SQLAlchemy, Django querysets, SQL text),
+stays silent when the order cannot change the result: one row by its `id` or by a unique
+key that the declaration of a Drizzle table states, rows that are only counted, and a batch that the same function
+deletes, or updates in a column that the filter reads (a single row only inside a loop). The same rule runs as `unordered-query` in the Python preset (SQLAlchemy, Django querysets, SQL text),
 `pmd/UnorderedQuery` in the Java preset (JPQL and SQL text, `setMaxResults`/`setFirstResult`, criteria queries,
 unsorted `PageRequest`) and `kotlin-source/UnorderedQuery` in the Kotlin preset. The text analysis is shared:
 [`shared/rules/queries/sql-order.mts`](../shared/rules/queries/sql-order.mts).

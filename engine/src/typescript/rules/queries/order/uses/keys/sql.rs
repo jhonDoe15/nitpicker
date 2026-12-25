@@ -1,0 +1,103 @@
+//! `keys/sql-facts.mts`: the conditions written as SQL text, each joined to the next with AND.
+use super::{Fact, Kind, Tables, column_key, is_owned_by};
+use crate::typescript::rules::queries::order::texts::cooked;
+use crate::typescript::rules::support::view::Node;
+use regex::{Regex, RegexBuilder};
+use std::sync::LazyLock;
+
+fn pattern(source: &str) -> Regex {
+    let spelled = source.replace("{s}", r"[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]").replace("{w}", "[0-9A-Za-z_]").replace("{b}", r"(?-u:\b)");
+    RegexBuilder::new(&spelled).dot_matches_new_line(true).build().expect("pattern")
+}
+
+static NAMED_TEXT: LazyLock<Regex> = LazyLock::new(|| pattern(r"^{s}*(?:({w}+)\.)?({w}+){s}*={s}*(?::{w}+|\?|\$[0-9]+|'[^']*'|[0-9]+){s}*$"));
+static OR_TEXT: LazyLock<Regex> = LazyLock::new(|| pattern("(?i){b}or{b}"));
+static AND_TEXT: LazyLock<Regex> = LazyLock::new(|| pattern("(?i){b}and{b}"));
+static IN_BRACKETS: LazyLock<Regex> = LazyLock::new(|| pattern(r"^{s}*\(([^()]*)\){s}*$"));
+static SQL_PART: LazyLock<Regex> = LazyLock::new(|| {
+    let column = r#"(?<column>\{[0-9]+\}|"?{w}+"?)"#;
+    let test = r"(?:{s}*=(?<value>[^=].*)|{s}+(?:is{s}+(?<negated>not{s}+)?(?<empty>null)|in{s}*\((?<list>[^()]*)\)))?";
+    pattern(&format!("(?i)^{column}{test}$"))
+});
+static SQL_VALUE: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"(?i)^{s}*(?:'(?<text>[^']*)'|(?<plain>true|false|[0-9]+)|\{(?<index>[0-9]+)\})(?:::{w}+)?{s}*$"));
+
+pub struct Parts {
+    pub facts: Vec<Fact>,
+    pub whole: bool,
+}
+
+struct Sql<'t, 'm, 'c, 'a, 's> {
+    tables: &'t Tables<'m, 'c, 'a, 's>,
+    expressions: Vec<Node<'s>>,
+}
+
+impl<'s> Sql<'_, '_, '_, '_, 's> {
+    fn expression(&self, index: &str) -> Option<Node<'s>> {
+        self.expressions.get(index.parse::<usize>().ok()?).copied()
+    }
+
+    fn column(&self, text: &str) -> Option<String> {
+        match text.strip_prefix('{') {
+            Some(index) => self.tables.own_column(self.expression(index.trim_end_matches('}'))),
+            None => Some(column_key(&text.replace('"', ""))),
+        }
+    }
+
+    /// `textsOf`: nothing for text that is no value, and no texts for a value that is not known.
+    fn texts(&self, text: &str) -> Option<Vec<String>> {
+        let found = SQL_VALUE.captures(text)?;
+        if let Some(index) = found.name("index") {
+            let expression = self.expression(index.as_str()).filter(|expression| self.tables.is_value(Some(*expression)))?;
+            return Some(self.tables.value_texts(Some(expression)));
+        }
+        let written = found.name("text").map(|text| text.as_str().to_string());
+        Some(vec![written.or_else(|| found.name("plain").map(|plain| plain.as_str().to_ascii_lowercase()))?])
+    }
+
+    fn list_texts(&self, list: &str) -> Option<Vec<String>> {
+        let items: Option<Vec<Vec<String>>> = list.split(',').map(|item| self.texts(item)).collect();
+        items.map(|items| items.concat())
+    }
+
+    fn fact(&self, part: &str) -> Option<Fact> {
+        let found = SQL_PART.captures(part.trim())?;
+        let column = self.column(&found["column"])?;
+        if found.name("empty").is_some() {
+            let kind = if found.name("negated").is_some() { Kind::Set } else { Kind::Null };
+            return Some(Fact { column, kind, texts: Vec::new() });
+        }
+        if let Some(list) = found.name("list") {
+            return Some(Fact { column, kind: Kind::Listed, texts: self.list_texts(list.as_str())? });
+        }
+        Some(Fact { column, kind: Kind::Value, texts: self.texts(found.name("value").map_or("true", |value| value.as_str()))? })
+    }
+}
+
+/// `sqlFacts`: the parts of a `sql` template.
+pub fn sql_facts<'s>(tables: &Tables<'_, '_, '_, 's>, template: Node<'s>) -> Parts {
+    let written: String = template
+        .nodes("quasis")
+        .into_iter()
+        .enumerate()
+        .map(|(index, quasi)| if index == 0 { cooked(quasi) } else { format!("{{{}}}{}", index - 1, cooked(quasi)) })
+        .collect();
+    let text = IN_BRACKETS.captures(&written).map_or(written.as_str(), |found| found.get(1).map_or("", |inner| inner.as_str()));
+    if OR_TEXT.is_match(text) {
+        return Parts { facts: Vec::new(), whole: false };
+    }
+    let sql = Sql { tables, expressions: template.nodes("expressions") };
+    let read: Vec<Option<Fact>> = AND_TEXT.split(text).map(|part| sql.fact(part)).collect();
+    let whole = read.iter().all(Option::is_some);
+    Parts { facts: read.into_iter().flatten().collect(), whole }
+}
+
+/// `textFacts`: `u.code = :code AND ...`.
+pub fn text_facts(tables: &Tables, text: &str) -> Vec<Fact> {
+    if OR_TEXT.is_match(text) {
+        return Vec::new();
+    }
+    let parts = AND_TEXT.split(text).filter_map(|part| NAMED_TEXT.captures(part));
+    let own = parts.filter(|found| is_owned_by(found.get(1).map(|owner| owner.as_str()), tables.wanted.as_deref()));
+    own.map(|found| Fact { column: column_key(&found[2]), kind: Kind::Value, texts: Vec::new() }).collect()
+}

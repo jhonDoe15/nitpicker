@@ -1,11 +1,13 @@
 //! `analysis/imported/source-modules.mts`: the declaration a name stands for, followed through imports and
 //! re-exports into other files of the project.
 pub mod arrays;
+mod answers;
 mod exports;
 mod members;
 pub mod types;
 
-use exports::{NamedExport, default_export, named_export, passes_on, star_source};
+pub use answers::Answers;
+use exports::{NamedExport, default_export, exporter, named_export, passes_on, star_source};
 
 use super::scope::{Def, DefKind, Scopes};
 use super::view::{Node, View};
@@ -89,6 +91,27 @@ fn wanted_import(module: Module, node: Node) -> Option<Import> {
         let [definition] = found.as_slice() else { return None };
         import_of(definition).filter(|_| definition.kind == DefKind::ImportBinding)
     })
+}
+
+/// The project file that exports an imported name, and what it is called there.
+pub fn imported_from(module: Module, node: Node) -> Option<(PathBuf, String)> {
+    let Import { specifier, name } = wanted_import(module, node)?;
+    let file = Modules::shared().followed(&specifier, module.path)?;
+    Some((exporter(&file, &name).unwrap_or(file), name))
+}
+
+/// The constants that a file declares with `export const`, each with its value.
+pub fn exported_constants(file: &Path, read: &mut dyn FnMut(String, Node)) {
+    read_module(file, |_, view| {
+        let exported = view.program().nodes("body").into_iter().filter(|statement| statement.is("ExportNamedDeclaration"));
+        let lists = exported.filter_map(|statement| statement.node("declaration")).filter(|list| list.text("kind").as_deref() == Some("const"));
+        for declarator in lists.flat_map(|list| list.nodes("declarations")) {
+            let name = declarator.node("id").filter(|id| id.is("Identifier") && id.node("typeAnnotation").is_none());
+            if let Some((name, value)) = name.and_then(|id| name_of(Some(id))).zip(declarator.node("init")) {
+                read(name, value);
+            }
+        }
+    });
 }
 
 /// The definition, or the import to follow from this file.
@@ -191,6 +214,16 @@ pub fn declaration_of(module: Module, node: Node, read: Reader) {
     if wanted.is_some() {
         read(Declared::Unknown);
     }
+}
+
+/// `valueAt`: reads the type a name is stated with or the value it is set to, with the file that holds it.
+pub fn value_at(module: Module, node: Node, read: &mut dyn FnMut(Module, Node)) {
+    declaration_of(module, node, &mut |declared| {
+        let (Declared::Here(place, _) | Declared::Default(place, _)) = declared else { return };
+        if let Some(value) = declared.value() {
+            read(place, value);
+        }
+    });
 }
 
 /// `constantValue`: what a `const` name is set to.
