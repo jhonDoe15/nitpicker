@@ -1,11 +1,13 @@
 //! The project's own functions by the path the crate model gives them, and the calls of them whose result is dropped.
+mod sends;
+
 use super::form::Dropped;
-use super::sends::nothing_lost;
 use super::types::Types;
 use crate::rust::bindings::is_async;
 use crate::rust::crates::module_name;
 use crate::rust::rules::crates::resolved;
 use crate::rust::rules::support::{View, callee, receiver};
+use sends::nothing_lost;
 use std::collections::HashMap;
 use std::path::Path;
 

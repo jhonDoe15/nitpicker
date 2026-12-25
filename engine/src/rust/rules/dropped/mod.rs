@@ -5,7 +5,6 @@
 mod branches;
 mod form;
 mod project;
-mod sends;
 mod sinks;
 mod types;
 

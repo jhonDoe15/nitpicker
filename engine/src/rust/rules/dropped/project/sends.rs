@@ -1,7 +1,7 @@
 //! Whether nothing is lost when the failure of a function of the project is dropped: nobody receives what it sends, or
 //! it has logged the failure before it returns it.
-use super::branches::logs_failure;
-use super::types::Types;
+use super::super::branches::logs_failure;
+use super::super::types::Types;
 use crate::rust::rules::support::{View, callee, receiver};
 
 const SENDS: &[&str] = &["send", "try_send", "blocking_send"];
