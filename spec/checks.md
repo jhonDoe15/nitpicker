@@ -70,7 +70,7 @@ A lazy initialization written as an operator (`cached ??= await load()`) is repo
 JavaScript; Python and Kotlin have no such operator, and the checked form
 (`if cached is None: cached = await load()`) passes in every preset. See
 [TypeScript](../docs/typescript-strict-preset.md), [Python](../docs/python-preset.md),
-[Kotlin](../docs/kotlin-preset.md#review-rules) and [Java](../docs/java-preset.md#error-prone-and-nullaway)
+[Kotlin](../docs/kotlin-preset/review-rules.md) and [Java](../docs/java-preset/error-prone-and-nullaway.md)
 for what each leaves alone.
 
 ## Lock discipline
