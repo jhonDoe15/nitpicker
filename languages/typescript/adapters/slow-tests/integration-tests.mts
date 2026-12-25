@@ -1,3 +1,4 @@
+import { relativeToRoot, rootOf } from '../../preset/layout/source-root/root-paths.mts';
 import type { Layout } from '../typed/head-policy.mts';
 
 const TESTS_FOLDER = /(?:^|\/)__tests__\/(.*)$/u;
@@ -6,9 +7,8 @@ const INTEGRATION_FOLDER =
 const INTEGRATION_SUFFIX = /(?:^|[./_-])(?:integration|e2e|int|it)\.(?:test|spec)\.[cm]?[jt]sx?$/u;
 
 function belowTestRoot(file: string, layout: Layout): string | undefined {
-  const roots = layout.testRoots.map((root) => `${root}/`);
-  const root = roots.find((prefix) => file.startsWith(prefix));
-  return root === undefined ? TESTS_FOLDER.exec(file)?.[1] : file.slice(root.length);
+  const root = rootOf(layout.testRoots, file);
+  return root === undefined ? TESTS_FOLDER.exec(file)?.[1] : relativeToRoot(file, root);
 }
 
 export function isIntegrationTest(file: string, layout: Layout): boolean {
