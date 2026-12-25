@@ -1,0 +1,218 @@
+=== the first of two reads in one block
+--- src/a.ts
+export async function f(id) {
+  let order = null;
+  let lines = [];
+  try {
+    order = await getOrder(id);
+    lines = await listLines(id);
+  } «catch» {}
+  if (!order) order = await createOrder(id);
+  return { order, lines };
+}
+=== logged list, success
+--- src/a.ts
+import { logger, listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch((e) => {
+    logger.error(e);
+    return «[]»;
+  });
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== delete images then row
+--- src/a.ts
+import { db, storage } from './lib';
+export async function f(id) {
+  const images = await db.image.findMany({ where: { id } }).catch(() => «[]»);
+  await Promise.all(images.map((i) => storage.delete(i.key)));
+  await db.post.delete({ where: { id } });
+}
+=== class helper
+--- src/a.ts
+import { db } from './lib';
+class A {
+  async find(id) {
+    try {
+      return await db.share.findFirst({ where: { id } });
+    } catch {
+      return «null»;
+    }
+  }
+  async share(id) {
+    const share = await this.find(id);
+    if (!share) await db.share.create({ data: { id: 1, project: id } });
+  }
+}
+=== hooks of an API
+--- src/a.ts
+import { api } from './lib';
+export async function f(id) {
+  const hooks = await api.get('/hooks').catch(() => «[]»);
+  for (const h of hooks) await api.delete(`/hooks/${h.id}`);
+  await api.post('/hooks', { id });
+}
+=== count zero
+--- src/a.ts
+import { db } from './lib';
+export async function f(id) {
+  const exists = await db.member.count({ where: { id } }).then((n) => n > 0).catch(() => «false»);
+  if (!exists) await db.member.create({ data: { user: id } });
+}
+=== append saved list
+--- src/a.ts
+export async function f(id) {
+  const tags = await getTags(id).catch(() => «[]»);
+  await saveTags(id, [...tags, 'x']);
+}
+=== push then save
+--- src/a.ts
+export async function f(id) {
+  const tags = await getTags(id).catch(() => «[]»);
+  tags.push('x');
+  await saveTags(id, tags);
+}
+=== mail after flag check
+--- src/a.ts
+export async function f(id) {
+  const invoice = await findInvoice(id).catch(() => «null»);
+  if (!invoice) {
+    await createInvoice({ order: id });
+  }
+}
+=== logged, made again
+--- src/a.ts
+export async function f(id) {
+  let member = null;
+  try {
+    member = await findMember(id);
+  } catch (e) {
+    console.error(e);
+    member = «null»;
+  }
+  if (!member) await addMember(id);
+}
+=== express 204
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(req, res) {
+  const sessions = await listSessions(req.id).catch(() => «[]»);
+  await Promise.all(sessions.map((s) => revokeSession(s.id)));
+  res.sendStatus(204);
+}
+=== generator of webhook secret
+--- src/a.ts
+export async function f(id) {
+  const secret = await getSecret(id).catch(() => «null»);
+  if (!secret) await saveSecret(id, randomUUID());
+}
+=== db name
+--- src/a.ts
+import { db } from './lib';
+export async function f(name) {
+  const found = await db.team.findFirst({ where: { name } }).catch(() => «null»);
+  if (!found) await db.team.create({ data: { name } });
+}
+=== own helper
+--- src/a.ts
+export async function f(id) {
+  const found = await findTeamByOwner(id).catch(() => «null»);
+  if (!found) await createTeam({ owner: id });
+}
+=== stripe customer
+--- src/a.ts
+export async function f(user) {
+  const found = await getCustomer(user.id).catch(() => «null»);
+  if (!found) await createCustomer(user);
+}
+=== assert array
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  assert(Array.isArray(sessions));
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== ctx.redirect
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  if (!id) res.redirect('/x');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== closeAccount
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  for (const s of sessions) await revokeSession(s.id);
+  await closeAccount(id);
+}
+=== project remove
+--- src/a.ts
+import { db, listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  for (const s of sessions) await revokeSession(s.id);
+  await db.user.delete({ where: { id } });
+}
+=== destroy record
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id, user) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  for (const s of sessions) await revokeSession(s.id);
+  await user.destroy();
+}
+=== notifies
+--- src/a.ts
+import { db } from './lib';
+export async function f(email) {
+  const found = await db.customer.findFirst({ where: { email } }).catch(() => «null»);
+  if (!found) await db.customer.create({ email, notify: true });
+}
+=== saveTodos
+--- src/a.ts
+export async function f(id) {
+  const todos = await loadTodos().catch(() => «[]»);
+  await saveTodos(todos.filter((t) => t.id !== id));
+}
+=== setDoc
+--- src/a.ts
+export async function f(ref, a) {
+  const old = await getDocument(ref).catch(() => («{}»));
+  await saveDocument(ref, { ...old, a });
+}
+=== other list pushed
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  for (const s of sessions) await revokeSession(s.id);
+  const names = [];
+  names.push('x');
+  return { ok: true };
+}
+=== a name that it shares with others is no key of its own
+--- src/a.ts
+import { triggers } from './lib';
+export async function f(serviceName, externalId, config) {
+  const trigger = await triggers.getTrigger({ serviceName, externalId }).catch(() => «null»);
+  if (!trigger) await triggers.createTrigger({ serviceName, config });
+}
+=== the catch around the create only writes the text of a comment
+--- src/a.ts
+import { github, commentText } from './lib';
+export async function f(issue, id) {
+  try {
+    const hasComment = await github.getComment(id).catch(() => «false»);
+    if (!hasComment) await github.createComment({ issue, body: commentText('running') });
+  } catch (error) {
+    await github.updateComment({ id, body: github.getCommentText('error') });
+    throw error;
+  }
+}

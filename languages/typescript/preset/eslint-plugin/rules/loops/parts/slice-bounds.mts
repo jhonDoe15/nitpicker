@@ -1,8 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import ts from 'typescript';
 import type { Context } from '../../security/security-values.mts';
 import { hasOnlyTypeFlags } from '../../support/checked-types.mts';
 import { calleeName, isFunction } from '../../typed/syntax-views.mts';
+import { ts } from '../../typed/typescript-views.mts';
 import { passNodes, targetNames, writtenTarget } from '../bounded/pass-changes.mts';
 import { isReference, patternNames } from '../repeats/loop-names.mts';
 import {

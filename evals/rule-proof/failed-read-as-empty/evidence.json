@@ -1,0 +1,321 @@
+{
+  "id": "failed-read-as-empty",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, eslint-errors, typescript-typecheck, structure, duplicates",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 16,
+    "false": 0,
+    "debatable": 4,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "dokploy-preview-comment",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "a94bfc79f968",
+          "rule": "failed-read-as-empty",
+          "file": "packages/server/src/services/github.ts",
+          "line": 126,
+          "message": "When `octokit.rest.issues.getComment` fails, this default reads as \"nothing found\", and `createPreviewDeploymentComment` on line 406 of `packages/server/src/services/application.ts` runs although there may be one already. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "61a1df8db86c",
+          "rule": "failed-read-as-empty",
+          "file": "packages/server/src/services/github.ts",
+          "line": 282,
+          "message": "When `octokit.rest.issues.listComments` fails, this default reads as \"nothing found\", and `octokit.rest.issues.createComment` on line 329 runs although there may be one already. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "botpress-merged-state",
+      "kind": "sample",
+      "total": 6,
+      "findings": [
+        {
+          "key": "c71617465d17",
+          "rule": "failed-read-as-empty",
+          "file": "integrations/github/src/handler.ts",
+          "line": 234,
+          "message": "When `client.getState` fails, this default reads as \"nothing found\", and `client.setState` on line 236 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "ed8a2b078602",
+          "rule": "failed-read-as-empty",
+          "file": "integrations/github/src/setup.ts",
+          "line": 71,
+          "message": "When `client.getState` fails, this default reads as \"nothing found\", and `client.setState` on line 49 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "4879185ce01f",
+          "rule": "failed-read-as-empty",
+          "file": "integrations/sharepoint/src/actions/sync.ts",
+          "line": 13,
+          "message": "When `client.getState` fails, this default reads as \"nothing found\", and `client.setState` on line 68 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "059fffecc512",
+          "rule": "failed-read-as-empty",
+          "file": "integrations/sharepoint/src/setup/register.ts",
+          "line": 21,
+          "message": "When `client.getState` fails, this default reads as \"nothing found\", and `client.setState` on line 79 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "2bde42bdc115",
+          "rule": "failed-read-as-empty",
+          "file": "integrations/shopify-admin/src/oauth/wizard.ts",
+          "line": 293,
+          "message": "When `client.getState` fails, this default reads as \"nothing found\", and `client.setState` on line 280 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "b1468f1cce17",
+          "rule": "failed-read-as-empty",
+          "file": "integrations/zoho/src/client.ts",
+          "line": 119,
+          "message": "When `this._bpClient.getState` fails, this default reads as \"nothing found\", and `this._bpClient.setState` on line 212 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "calcom-paypal-webhooks",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "db8cfd7bd3c8",
+          "rule": "failed-read-as-empty",
+          "file": "packages/app-store/paypal/lib/Paypal.ts",
+          "line": 231,
+          "message": "When `this.fetcher` fails, this default reads as \"nothing found\": `paypalClient.deleteWebhook` on line 28 of `packages/app-store/paypal/lib/updateAppCredentials.validator.ts` is skipped, and line 33 goes on as if it had run. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "vibesdk-gateways",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "db7eae81b077",
+          "rule": "failed-read-as-empty",
+          "file": "worker/services/cloudflare/CloudflareAccountService.ts",
+          "line": 134,
+          "message": "When `fetch` fails, this default reads as \"nothing found\", and `this.accountService.createAIGateway` on line 137 of `worker/services/cloudflare/CloudflareProvisioningService.ts` runs although there may be one already. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "documenso-installation-id",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e1b70a980797",
+          "rule": "failed-read-as-empty",
+          "file": "packages/lib/server-only/telemetry/telemetry-client.ts",
+          "line": 145,
+          "message": "When `getSiteSetting` fails, this default reads as \"nothing found\", and `upsertSiteSetting` on line 156 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "expo-push-registration",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "998c6f2f6834",
+          "rule": "failed-read-as-empty",
+          "file": "packages/expo-notifications/src/DevicePushTokenAutoRegistration.fx.ts",
+          "line": 57,
+          "message": "When `ServerRegistrationModule.getRegistrationInfoAsync` fails, this default reads as \"nothing found\", and `ServerRegistrationModule.setRegistrationInfoAsync` on line 59 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "novu-translations",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "92268a139e30",
+          "rule": "failed-read-as-empty",
+          "file": "apps/dashboard/src/hooks/use-create-translation-key.ts",
+          "line": 39,
+          "message": "When `getTranslation` fails, this default reads as \"nothing found\", and `saveTranslation` on line 66 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "6e64b03aa2d3",
+          "rule": "failed-read-as-empty",
+          "file": "apps/dashboard/src/hooks/use-update-translation-value.ts",
+          "line": 49,
+          "message": "When `getTranslation` fails, this default reads as \"nothing found\", and `saveTranslation` on line 77 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "vscode-pending-review",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "84b6142966e4",
+          "rule": "failed-read-as-empty",
+          "file": "src/github/pullRequestModel.ts",
+          "line": 770,
+          "message": "When `query` fails, this default reads as \"nothing found\", and `this.createReview` on line 452 runs although there may be one already. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "copilotkit-memory-and-seed",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "5304997577ee",
+          "rule": "failed-read-as-empty",
+          "file": "showcase/integrations/mastra/src/mastra/tools/working-memory.ts",
+          "line": 183,
+          "message": "When `memory.getWorkingMemory` fails, this default reads as \"nothing found\", and `resolved.memory.updateWorkingMemory` on line 229 replaces what is stored with it. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "737387894cc4",
+          "rule": "failed-read-as-empty",
+          "file": "showcase/shell-dashboard/scripts/seed-baseline.ts",
+          "line": 52,
+          "message": "When `pb.collection.getFirstListItem` fails, this default reads as \"nothing found\", and `pb.collection.create` on line 59 runs although there may be one already. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "element-pickle-key",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7e07eb0ec0e3",
+          "rule": "failed-read-as-empty",
+          "file": "apps/web/src/Lifecycle.ts",
+          "line": 444,
+          "message": "When `PlatformPeg.get.getPickleKey` fails, this default reads as \"nothing found\", and `PlatformPeg.get.createPickleKey` on line 458 runs although there may be one already. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "zero-voice-tools",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "82b612823ed9",
+          "rule": "failed-read-as-empty",
+          "file": "scripts/register-elevenlabs-tools.ts",
+          "line": 285,
+          "message": "When `fetch` fails, this default reads as \"nothing found\": `deleteTool` on line 513 is skipped, and line 581 goes on as if it had run. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "true"
+        },
+        {
+          "key": "6dce658760ad",
+          "rule": "failed-read-as-empty",
+          "file": "scripts/register-elevenlabs-tools.ts",
+          "line": 309,
+          "message": "When `fetch` fails, this default reads as \"nothing found\": `removeToolFromAgent` on line 380 is skipped, and line 392 goes on as if it had run. Let the failure through, stop with an answer that says it failed, or return a result that tells \"none\" from \"could not load\".",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

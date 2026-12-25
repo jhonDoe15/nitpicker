@@ -10,7 +10,7 @@ use super::scope::{self, EXTERN, Scope};
 use super::{DEPTH, normal};
 use crate::engine::source::{SourceFile, parent, walk};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -19,6 +19,7 @@ use tree_sitter::Node;
 mod graph;
 mod items;
 mod locals;
+mod memo;
 mod written;
 
 pub use graph::Import;
@@ -73,6 +74,7 @@ impl Place {
     }
 }
 
+#[derive(Clone)]
 enum Lookup {
     Found(Place),
     Absent,
@@ -96,6 +98,7 @@ pub(in crate::rust) struct Cache {
     /// The module each (scope, glob path) names, `None` when unknown: a glob is resolved once per file, however
     /// many names are looked up through it.
     targets: RefCell<HashMap<(String, String), Option<Place>>>,
+    lasting: RefCell<memo::Lasting>,
 }
 
 /// The crate model as one file sees it. Make one per file and ask it about any node of that file.
@@ -106,7 +109,7 @@ pub struct Model<'f> {
     home: Option<(Home, Vec<String>)>,
     cache: Rc<Cache>,
     /// The (scope, name) lookups under way, so a cycle of globs or re-exports ends as unknown.
-    visiting: RefCell<HashSet<(String, String)>>,
+    trail: RefCell<memo::Trail>,
 }
 
 impl<'f> Model<'f> {
@@ -124,7 +127,7 @@ impl<'f> Model<'f> {
     fn in_package(file: &'f SourceFile, package: Option<Arc<Package>>, cache: Rc<Cache>) -> Model<'f> {
         let path = normal(Path::new(&file.path));
         let home = package.as_ref().and_then(|found| found.home_of(&path).map(|(root, module)| (Home { package: found.clone(), root }, module)));
-        Model { file, package, home, cache, visiting: RefCell::default() }
+        Model { file, package, home, cache, trail: RefCell::default() }
     }
 
     /// The canonical path a path node names (`tokio::sync::Mutex::lock`, `std::thread::sleep`): the node may be a
@@ -221,11 +224,13 @@ impl<'f> Model<'f> {
     /// A name in one scope only: its items, its imports, then its globs.
     fn in_scope(&self, here: &Position<'f>, name: &str, depth: usize) -> Lookup {
         let key = (self.key(here), name.to_string());
-        if depth > DEPTH || !self.visiting.borrow_mut().insert(key.clone()) {
-            return Lookup::Unknown;
+        let known = self.trail.borrow_mut().known(&self.cache.lasting.borrow(), &key, depth);
+        if let Some(known) = known {
+            return known;
         }
+        let mark = self.trail.borrow_mut().enter(&key, depth);
         let found = self.scope_at(here).map_or(Lookup::Unknown, |scope| self.in_scope_of(here, &scope, name, depth));
-        self.visiting.borrow_mut().remove(&key);
+        self.trail.borrow_mut().leave(&mut self.cache.lasting.borrow_mut(), key, depth, mark, &found);
         found
     }
 

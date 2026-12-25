@@ -1,0 +1,44 @@
+=== one setting is saved and the others are wiped
+--- src/preferences.ts
+import { store } from './store';
+export async function setPreference(userId: string, key: string, value: string) {
+  const current = await store.get(userId).catch(() => («{}»));
+  await store.set(userId, { ...current, [key]: value });
+}
+=== null is spread like an empty object
+--- src/preferences.ts
+import { getPreferences, savePreferences } from './preferences-store';
+export async function setTheme(userId: string, theme: string) {
+  const preferences = await getPreferences(userId).catch(() => «null»);
+  await savePreferences(userId, { ...preferences, theme });
+}
+=== a list is saved with only the new item
+--- src/devices.ts
+import { getDevices, saveDevices } from './devices-store';
+export async function addDevice(userId: string, device: string) {
+  const devices = await getDevices(userId).catch(() => «[]»);
+  await saveDevices(userId, [...devices, device]);
+}
+=== the new item is pushed before the list is saved
+--- src/devices.ts
+import { getDevices, saveDevices } from './devices-store';
+export async function addDevice(userId: string, device: string) {
+  const devices = await getDevices(userId).catch(() => «[]»);
+  devices.push(device);
+  await saveDevices(userId, devices);
+}
+=== the object is changed in place before it is saved
+--- src/preferences.ts
+import { getPreferences, savePreferences } from './preferences-store';
+export async function setTheme(userId: string, theme: string) {
+  const preferences = await getPreferences(userId).catch(() => («{}»));
+  preferences.theme = theme;
+  await savePreferences(userId, preferences);
+}
+=== a column of a row holds the whole object
+--- src/preferences.ts
+import { db } from './db';
+export async function setTheme(id: string, theme: string) {
+  const user = await db.user.findUnique({ where: { id } }).catch(() => «null»);
+  await db.user.update({ where: { id }, data: { settings: { ...user?.settings, theme } } });
+}
