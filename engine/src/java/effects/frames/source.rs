@@ -44,7 +44,8 @@ impl Producers {
 
 fn holds_all(sorted: &[u32], wanted: &[u32]) -> bool {
     let start = wanted.first().and_then(|first| sorted.binary_search(first).ok());
-    start.is_some_and(|at| sorted[at..].starts_with(wanted)) || wanted.iter().all(|index| sorted.binary_search(index).is_ok())
+    let in_one_run = start.is_some_and(|at| sorted[at..].starts_with(wanted));
+    in_one_run || wanted.iter().all(|index| sorted.binary_search(index).is_ok())
 }
 
 /// ASM's `SourceValue`.
@@ -204,7 +205,8 @@ mod tests {
         let (small, large) = (value(&[1, 4, 9]), value(&[1, 4, 7, 9]));
         for (first, second) in [(&small, &large), (&large, &small), (&large, &large)] {
             let merged = OrderedInterpreter.merge(first, second).producers;
-            assert!(matches!((&merged, &large.producers), (Producers::Hashed(a), Producers::Hashed(b)) if Arc::ptr_eq(a, b)));
+            let (Producers::Hashed(kept), Producers::Hashed(longer)) = (&merged, &large.producers) else { panic!() };
+            assert!(Arc::ptr_eq(kept, longer));
         }
     }
 
