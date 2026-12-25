@@ -171,7 +171,7 @@ function elementOf(
   return member.computed && stringValue(member.property) === undefined ? member : undefined;
 }
 
-function memberUses(context: Context, member: TSESTree.MemberExpression, held: Held): Uses {
+function memberUses(member: TSESTree.MemberExpression, held: Held): Uses {
   const name = memberName(member);
   if (COUNTS.has(name)) {
     return isWritten(member) ? undefined : [];
@@ -197,7 +197,7 @@ function rowsUses(context: Context, site: TSESTree.Node, held: Held): Uses {
   return held.mode === ROWS &&
     parent?.type === AST_NODE_TYPES.MemberExpression &&
     parent.object === site
-    ? memberUses(context, parent, held)
+    ? memberUses(parent, held)
     : undefined;
 }
 
