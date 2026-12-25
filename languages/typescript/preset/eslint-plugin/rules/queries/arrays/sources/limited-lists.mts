@@ -155,13 +155,20 @@ function isLimitedOrigin(scope: ChainScope, { node, path }: Origin): boolean {
   );
 }
 
-function spreadParts({ elements }: TSESTree.ArrayExpression): Parts {
+function spreadParts({ node, path }: Origin): Parts {
+  if (node.type !== AST_NODE_TYPES.ArrayExpression || path.length > 0) {
+    return undefined;
+  }
+  const { elements } = node;
   const spreads = elements.filter((element) => element?.type === AST_NODE_TYPES.SpreadElement);
   const isCopy = elements.length === 1 && spreads.length === 1;
   return isCopy || elements.length === 0 ? undefined : spreads.map(({ argument }) => argument);
 }
 
-function grownParts(scope: ChainScope, name: TSESTree.Identifier): Parts {
+function grownParts(scope: ChainScope, name: TSESTree.Node): Parts {
+  if (name.type !== AST_NODE_TYPES.Identifier) {
+    return [];
+  }
   const growths = growthsOf(scope.context, name);
   return growths.some(({ isUnlimited }) => isUnlimited)
     ? undefined
@@ -176,8 +183,7 @@ export function limitedParts(scope: ChainScope, array: TSESTree.Node): Parts {
   const origins: Origin[] = [{ node: unwrapped(array), path: [] }];
   const parts: TSESTree.Node[] = [];
   for (const origin of origins) {
-    const { node } = origin;
-    const grown = node.type === AST_NODE_TYPES.Identifier ? grownParts(scope, node) : [];
+    const grown = grownParts(scope, origin.node);
     if (grown === undefined) {
       return undefined;
     }
@@ -185,8 +191,7 @@ export function limitedParts(scope: ChainScope, array: TSESTree.Node): Parts {
     if (isLimitedOrigin(scope, origin)) {
       return parts;
     }
-    const isList = node.type === AST_NODE_TYPES.ArrayExpression && origin.path.length === 0;
-    const spread = isList ? spreadParts(node) : undefined;
+    const spread = spreadParts(origin);
     if (spread !== undefined) {
       return [...parts, ...spread];
     }

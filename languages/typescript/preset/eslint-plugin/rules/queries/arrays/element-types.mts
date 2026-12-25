@@ -24,14 +24,22 @@ function isKeyOfValue({ node }: Route): boolean {
   );
 }
 
-function isItemOfConstant({ module, node }: Route): boolean {
-  const list = node.type === AST_NODE_TYPES.TSIndexedAccessType ? node.objectType : undefined;
-  const definition =
-    list?.type === AST_NODE_TYPES.TSTypeQuery
-      ? declarationAt(module, list.exprName)?.definition
+function valueOfType(
+  module: Route['module'],
+  type: TSESTree.TypeNode,
+): TSESTree.Node | null | undefined {
+  const declared =
+    type.type === AST_NODE_TYPES.TSTypeQuery
+      ? declarationAt(module, type.exprName)?.definition.node
       : undefined;
-  const init =
-    definition?.node.type === AST_NODE_TYPES.VariableDeclarator ? definition.node.init : undefined;
+  return declared?.type === AST_NODE_TYPES.VariableDeclarator ? declared.init : undefined;
+}
+
+function isItemOfConstant({ module, node }: Route): boolean {
+  if (node.type !== AST_NODE_TYPES.TSIndexedAccessType) {
+    return false;
+  }
+  const init = valueOfType(module, node.objectType);
   return init?.type === AST_NODE_TYPES.TSAsExpression && isConstAssertion(init);
 }
 
@@ -43,14 +51,21 @@ function nextRoutes(route: Route): readonly Route[] {
   return 'next' in stage && stage.next !== undefined ? [stage.next] : [];
 }
 
+function isChoice(route: Route): boolean {
+  const { node, steps } = route;
+  return (
+    steps.length === 0 && (CHOICES.has(node.type) || isKeyOfValue(route) || isItemOfConstant(route))
+  );
+}
+
 function hasChoiceItems({ module, node }: Place): boolean {
   const routes: Route[] = [{ module, node, steps: [ELEMENT] }];
   for (const route of routes) {
-    const isChoice =
-      route.steps.length === 0 &&
-      (CHOICES.has(route.node.type) || isKeyOfValue(route) || isItemOfConstant(route));
-    const next = isChoice ? [] : nextRoutes(route);
-    if ((!isChoice && next.length === 0) || routes.length > MAX_ROUTES) {
+    if (isChoice(route)) {
+      continue;
+    }
+    const next = nextRoutes(route);
+    if (next.length === 0 || routes.length > MAX_ROUTES) {
       return false;
     }
     appendAll(routes, next);

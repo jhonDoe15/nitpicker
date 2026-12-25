@@ -32,6 +32,11 @@ typescriptRuleTester().run('no-unordered-query: updates that use up a batch', ru
       `const where = [isNull(jobs.seenAt)]; ${batch('.where(and(...where))')} ${update('{ seenAt: n }')}`,
     ),
     drizzle(`${batch('.where(n && isNull(jobs.seenAt))')} ${update('{ seenAt: n }')}`),
+    drizzle(`${batch('.where(isNull(jobs.seenAt) || values)')} ${update('{ seenAt: n }')}`),
+    drizzle(`${batch('.where(eq(jobs.kind, kind))')} ${update('{ [n]: 1 }')}`),
+    drizzle(
+      `${batch('.where(eq(jobs.kind, kind))')} await db.update(jobs).set().where(inArray(jobs.id, rows.map((row) => row.id)));`,
+    ),
     drizzle(`${batch('.where(values)')} ${update('{ seenAt: n }')}`),
     drizzle(`${batch('.where(activeOnly(jobs))')} ${update('{ seenAt: n }')}`),
     drizzle(`${batch('.where(eq(jobs.kind, kind))')} ${update('values')}`),
@@ -57,6 +62,9 @@ typescriptRuleTester().run('no-unordered-query: updates that use up a batch', ru
     prisma(
       `const rows = await prisma.job.findMany({ ...n, take: 100, where: { kind } }); for (const { id } of rows) await prisma.job.update({ where: { id }, data: { on: true } });`,
     ),
+    prisma(
+      'const rows = await prisma.job.findMany({ where: { [n]: 1 }, take: 100 }, n); for (const { id } of rows) await prisma.job.update({ where: { id }, data: { on: true } });',
+    ),
     typeorm(`${FOUND} await repo.update(rows.map((row) => row.id), { name: "gone" });`),
     typeorm(`${FOUND} await repo.update(rows.map((row) => row.id), n);`),
     typeorm(`${FOUND} for (const row of rows) await repo.update({ id: row.id }, { name: n });`),
@@ -68,6 +76,9 @@ typescriptRuleTester().run('no-unordered-query: updates that use up a batch', ru
     ...invalid('limit(100)', [
       drizzle(`${batch('.where(eq(jobs.kind, kind))')} ${update('{ seenAt: n }')}`),
       drizzle(`${batch('')} ${update('{ seenAt: n }')}`),
+      drizzle(
+        `${batch('')} await db.delete(jobs).where(inArray(jobs.id, rows.map((row) => row.id))); return n ? rows : [];`,
+      ),
       drizzle(
         `const where = eq(jobs.kind, kind); ${batch('.where(and(where, null))')} ${update('{ seenAt: n }')}`,
       ),

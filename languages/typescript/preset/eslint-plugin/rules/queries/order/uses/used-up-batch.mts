@@ -86,6 +86,8 @@ function writtenTables(step: Step, steps: readonly Step[], mode: Mode): MaybeNod
   ];
 }
 
+type Taken = { readonly call: TSESTree.CallExpression; readonly write: Write };
+
 function writeOf(call: TSESTree.CallExpression, table: string, mode: Mode): Write | undefined {
   const { steps } = chainSteps(outermostCall(call));
   const step = steps.find((candidate) =>
@@ -127,6 +129,16 @@ function isExcluded(node: TSESTree.Node): boolean {
   );
 }
 
+function writeTaking(
+  parent: TSESTree.Node,
+  child: TSESTree.Node,
+  { table, mode }: Pick<Batch, 'table'> & Pick<Held, 'mode'>,
+): Taken | undefined {
+  const isArgument = parent.type === AST_NODE_TYPES.CallExpression && parent.callee !== child;
+  const write = isArgument ? writeOf(parent, table, mode) : undefined;
+  return isArgument && write !== undefined ? { call: parent, write } : undefined;
+}
+
 function isConsumed(batch: Batch, { node, mode }: Held): boolean {
   const path = [node];
   for (const child of path) {
@@ -134,10 +146,9 @@ function isConsumed(batch: Batch, { node, mode }: Held): boolean {
     if (parent === undefined || isExcluded(parent)) {
       return false;
     }
-    const isArgument = parent.type === AST_NODE_TYPES.CallExpression && parent.callee !== child;
-    const write = isArgument ? writeOf(parent, batch.table, mode) : undefined;
-    if (isArgument && write !== undefined) {
-      return !isNewData(parent) && usesUp(batch, write);
+    const taken = writeTaking(parent, child, { table: batch.table, mode });
+    if (taken !== undefined) {
+      return !isNewData(taken.call) && usesUp(batch, taken.write);
     }
     path.push(parent);
   }
@@ -247,7 +258,7 @@ function startsOf(
 
 function homeOf(query: TSESTree.CallExpression, table: string): TSESTree.Node | undefined {
   const home = enclosingFunction(query);
-  const { parent } = home ?? {};
+  const parent = home?.parent;
   const isCondition =
     parent?.type === AST_NODE_TYPES.CallExpression && writeOf(parent, table, IDS) !== undefined;
   return isCondition ? enclosingFunction(parent) : home;

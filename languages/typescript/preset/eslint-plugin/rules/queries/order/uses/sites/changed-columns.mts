@@ -114,9 +114,11 @@ function conditionObject(context: Context, { properties }: TSESTree.ObjectExpres
     properties.filter((property) => !CONDITION_KEYS.has(staticKey(property))),
     properties.filter((property) => property.type === AST_NODE_TYPES.SpreadElement),
   ];
-  const groups = properties
-    .filter((property) => property.type === AST_NODE_TYPES.Property)
-    .filter((property) => CONDITION_KEYS.has(staticKey(property)));
+  const pairs = properties.filter((property) => property.type === AST_NODE_TYPES.Property);
+  if (pairs.some((property) => staticKey(property) === undefined)) {
+    return UNREADABLE;
+  }
+  const groups = pairs.filter((property) => CONDITION_KEYS.has(staticKey(property)));
   return {
     columns: own.flatMap((property) => wordsOf(context.sourceCode.getText(property))),
     next: [...next, ...groups.map((property) => property.value)],
@@ -162,12 +164,10 @@ function conditionPart(context: Context, node: TSESTree.Node): Part {
 function findConditions(context: Context, argument: TSESTree.Node): TSESTree.Node[] {
   const options = resolved(context, argument);
   const properties = options.type === AST_NODE_TYPES.ObjectExpression ? options.properties : [];
-  return properties.flatMap((property): TSESTree.Node[] => {
-    if (property.type === AST_NODE_TYPES.SpreadElement) {
-      return [property];
-    }
-    return staticKey(property) === WHERE ? [property.value] : [];
-  });
+  return properties
+    .filter((property) => property.type === AST_NODE_TYPES.Property)
+    .filter((property) => staticKey(property) === WHERE)
+    .map((property) => property.value);
 }
 
 function conditionsOf(context: Context, { name, call }: Step): readonly TSESTree.Node[] {
@@ -196,13 +196,14 @@ function dataObject(object: TSESTree.ObjectExpression): Part {
   const properties = object.properties.filter(
     (property) => property.type === AST_NODE_TYPES.Property,
   );
-  if (properties.length < object.properties.length) {
+  const keys = object.properties.flatMap((property) => staticKey(property) ?? []);
+  if (keys.length < object.properties.length) {
     return UNREADABLE;
   }
   const data = properties.filter((property) => DATA_KEYS.has(staticKey(property)));
-  const isPlain = data.length === 0 && !properties.some((item) => staticKey(item) === WHERE);
+  const isPlain = data.length === 0 && !keys.includes(WHERE);
   return {
-    columns: isPlain ? properties.flatMap((property) => wordsOf(staticKey(property) ?? '')) : [],
+    columns: isPlain ? keys.flatMap(wordsOf) : [],
     next: data.map((property) => property.value),
   };
 }

@@ -49,12 +49,12 @@ export function runnerCall(site: TSESTree.Node): TSESTree.CallExpression | undef
 /** Whether `site` is the list in `expect(rows).toHaveLength(1)`. */
 export function isLengthAssertion(site: TSESTree.Node): boolean {
   const { parent } = site;
-  return (
+  const isExpected =
     parent?.type === AST_NODE_TYPES.CallExpression &&
     parent.arguments[0] === site &&
-    callName(parent) === 'expect' &&
-    callName(nextStep(parent) ?? parent) === 'toHaveLength'
-  );
+    callName(parent) === 'expect';
+  const assertion = isExpected ? nextStep(parent) : undefined;
+  return assertion !== undefined && callName(assertion) === 'toHaveLength';
 }
 
 export function isPresenceTest(node: TSESTree.Node): boolean {

@@ -40,25 +40,33 @@ function choicesOf(node: TSESTree.Node | undefined): readonly TSESTree.Node[] | 
 
 type Source = { readonly node: TSESTree.Node; readonly evidence: Evidence };
 
+function isSettled(
+  { context }: ChainScope,
+  call: TSESTree.CallExpression,
+  { node, evidence }: Source,
+): boolean {
+  return (
+    isNothing(node) ||
+    !isRuntimeArray(context, node, evidence) ||
+    isBounded(context, call, node) ||
+    isListOfChoices(context, node)
+  );
+}
+
 function sourcesBehind(
   scope: ChainScope,
   call: TSESTree.CallExpression,
-  { node, evidence }: Source,
+  source: Source,
 ): readonly Source[] | undefined {
-  const { context } = scope;
+  const { node, evidence } = source;
   const choices = choicesOf(node);
   if (choices !== undefined) {
     return choices.map((choice) => ({ node: choice, evidence }));
   }
-  const isSettled =
-    isNothing(node) ||
-    !isRuntimeArray(context, node, evidence) ||
-    isBounded(context, call, node) ||
-    isListOfChoices(context, node);
-  if (isSettled) {
+  if (isSettled(scope, call, source)) {
     return [];
   }
-  const init = node.type === AST_NODE_TYPES.Identifier ? constInit(context, node) : undefined;
+  const init = node.type === AST_NODE_TYPES.Identifier ? constInit(scope.context, node) : undefined;
   const parts = limitedParts(scope, node) ?? choicesOf(init);
   return parts?.map((part) => ({ node: part, evidence: 'spread' }));
 }

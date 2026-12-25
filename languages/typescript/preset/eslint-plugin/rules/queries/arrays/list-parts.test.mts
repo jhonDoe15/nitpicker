@@ -179,6 +179,8 @@ typescriptRuleTester().run('no-unbounded-query-array: lists of a few values', ru
     { ...typed('list: (Role | string)[]', find('list')), name: 'list' },
     { ...typed('list: (typeof NAMES)[number][]', find('list')), name: 'list' },
     { ...typed("list: Filter['names']", find('list')), name: 'list' },
+    { ...typed("list: Filter['names'][number][]", find('list')), name: 'list' },
+    { ...typed('list: (typeof Kind)[number][]', find('list')), name: 'list' },
     { ...typed('list: Missing[]', find('list')), name: 'list' },
     { ...typed('filter: Filter', find('filter.names')), name: 'filter.names' },
     {

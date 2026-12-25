@@ -97,6 +97,9 @@ fn condition_part<'s>(module: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Part<
     match target.kind() {
         "ObjectExpression" => {
             let properties = target.nodes("properties");
+            if properties.iter().any(|property| property.is("Property") && static_key(*property).is_none()) {
+                return None;
+            }
             let own = properties.iter().filter(|property| !is_group(**property)).flat_map(|property| words(*property)).collect();
             let spreads = properties.iter().copied().filter(|property| property.is("SpreadElement"));
             let groups = properties.iter().copied().filter(|property| is_group(*property)).filter_map(|property| property.node("value"));
@@ -120,12 +123,7 @@ fn condition_part<'s>(module: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Part<
 fn find_conditions<'s>(module: &ModuleScope<'_, '_, 's>, argument: Node<'s>) -> Vec<Node<'s>> {
     let options = resolved(module, argument);
     let properties = if options.is("ObjectExpression") { options.nodes("properties") } else { Vec::new() };
-    let condition = |property: Node<'s>| {
-        if property.is("SpreadElement") {
-            return Some(property);
-        }
-        property.node("value").filter(|_| static_key(property).as_deref() == Some("where"))
-    };
+    let condition = |property: Node<'s>| property.node("value").filter(|_| static_key(property).as_deref() == Some("where"));
     properties.into_iter().filter_map(condition).collect()
 }
 
@@ -165,10 +163,7 @@ fn data_part<'s>(module: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Part<'s> {
         return Some((words_of(&text), Vec::new()));
     }
     let properties = target.is("ObjectExpression").then(|| target.nodes("properties"))?;
-    if properties.iter().any(|property| !property.is("Property")) {
-        return None;
-    }
-    let keys: Vec<String> = properties.iter().map(|property| static_key(*property).unwrap_or_default()).collect();
+    let keys: Vec<String> = properties.iter().map(|property| static_key(*property)).collect::<Option<_>>()?;
     let is_data = |key: &String| DATA_KEYS.contains(&key.as_str());
     let data = properties.iter().zip(&keys).filter(|(_, key)| is_data(key)).filter_map(|(property, _)| property.node("value")).collect();
     let plain = !keys.iter().any(|key| is_data(key) || key == "where");

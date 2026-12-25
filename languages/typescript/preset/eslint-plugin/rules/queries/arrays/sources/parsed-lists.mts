@@ -36,8 +36,18 @@ function ownField(object: MaybeNode, name: string): MaybeNode {
   return found?.type === AST_NODE_TYPES.Property ? found.value : undefined;
 }
 
-function isFlattened(node: TSESTree.Node): boolean {
-  return node.type === AST_NODE_TYPES.CallExpression && callName(node) === 'flatMap';
+function givenList(value: TSESTree.Node): TSESTree.Node {
+  const values = [value];
+  let given = value;
+  for (const node of values) {
+    given = node;
+    const isFlattened = node.type === AST_NODE_TYPES.CallExpression && callName(node) === 'flatMap';
+    const source = isFlattened ? undefined : sameSizeSource(node);
+    if (source !== undefined && values.length < MAX_PARTS) {
+      values.push(source);
+    }
+  }
+  return given;
 }
 
 function keepsSize({ name, call }: Step): boolean {
@@ -47,15 +57,8 @@ function keepsSize({ name, call }: Step): boolean {
   }
   const [parameter] = callback.params;
   const returned = unwrapped(soleReturnedValue(callback));
-  const values = returned === undefined ? [] : [returned];
-  for (const value of values) {
-    const source = isFlattened(value) ? undefined : sameSizeSource(value);
-    if (source !== undefined && values.length < MAX_PARTS) {
-      values.push(source);
-    }
-  }
   const given = nameOf(parameter);
-  return given !== undefined && nameOf(values.at(-1)) === given;
+  return returned !== undefined && given !== undefined && nameOf(givenList(returned)) === given;
 }
 
 function schemaSteps(scope: ChainScope, schema: TSESTree.Node): readonly Step[] {

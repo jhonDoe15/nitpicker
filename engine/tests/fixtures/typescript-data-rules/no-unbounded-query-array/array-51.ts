@@ -29,3 +29,5 @@ export async function f21(list: Filter['names']) { return db.select().from(order
 export async function f22(list: Missing[]) { return db.select().from(orders).where(inArray(orders.id, list)); }
 export async function f23(filter: Filter) { return db.select().from(orders).where(inArray(orders.id, filter.names)); }
 export async function f24(list: Kind[]) { return db.select().from(orders).where(inArray(orders.id, list.map((kind) => ids[kind]))); }
+export async function f25(list: Filter['names'][number][]) { return db.select().from(orders).where(inArray(orders.id, list)); }
+export async function f26(list: (typeof Kind)[number][]) { return db.select().from(orders).where(inArray(orders.id, list)); }

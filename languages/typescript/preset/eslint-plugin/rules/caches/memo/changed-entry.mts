@@ -89,6 +89,15 @@ function standsBesideNewValue(entry: Entry, child: TSESTree.Node, parent: TSESTr
   );
 }
 
+function mixedPlace(entry: Entry, child: TSESTree.Node, parent: TSESTree.Node): string | undefined {
+  const isMixed = nodeChildren(parent).some(
+    (sibling) => sibling !== child && readsInput(entry, sibling),
+  );
+  const isApart = FALLBACKS.has(parent.type) || standsBesideNewValue(entry, child, parent);
+  const place = isApart ? APART : COMBINED;
+  return isMixed ? place : undefined;
+}
+
 function placeOf(entry: Entry, { node, part }: Use): string {
   const path = [node];
   for (const child of path) {
@@ -99,12 +108,9 @@ function placeOf(entry: Entry, { node, part }: Use): string {
     if ('operator' in parent && TESTS.has(parent.operator)) {
       return APART;
     }
-    const isMixed = nodeChildren(parent).some(
-      (sibling) => sibling !== child && readsInput(entry, sibling),
-    );
-    if (isMixed) {
-      const isApart = FALLBACKS.has(parent.type) || standsBesideNewValue(entry, child, parent);
-      return isApart ? APART : COMBINED;
+    const place = mixedPlace(entry, child, parent);
+    if (place !== undefined) {
+      return place;
     }
     path.push(parent);
   }
