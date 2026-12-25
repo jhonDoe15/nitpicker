@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
 import { stringValue } from '../../../../analysis/constant-resolution.mts';
+import { waysOf } from '../../../../analysis/logic/value-ways.mts';
 import { callName, memberName, unwrapped } from '../../../../security/security-values.mts';
 import type { PickBranch } from './branches.mts';
 import type { FileContext } from '../../../../typed/node-views.mts';
@@ -122,13 +123,6 @@ function calledPart(tables: Tables, node: TSESTree.Node): Part | undefined {
     !NO_VALUE_CALLS.has(callName(node)?.toLowerCase())
     ? tables.called(tables, node)
     : undefined;
-}
-
-function waysOf(node: TSESTree.Node): readonly TSESTree.Node[] {
-  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
-    return [node.consequent, node.alternate];
-  }
-  return node.type === AST_NODE_TYPES.LogicalExpression ? [node.left, node.right] : [];
 }
 
 function listedNodes(node: TSESTree.Node): readonly TSESTree.Node[] {
