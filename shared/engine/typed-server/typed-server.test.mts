@@ -112,8 +112,8 @@ function arrivals(): Arrivals {
     reached: (names) =>
       vi.waitFor(
         () => {
-          const seen = existsSync(file) ? readFileSync(file, 'utf8').split('\n') : [];
-          expect(seen).toEqual(expect.arrayContaining([...names]));
+          const seen = existsSync(file) ? readFileSync(file, 'utf8').trimEnd().split('\n') : [];
+          expect(seen.toSorted()).toEqual(names);
         },
         { timeout: 5000, interval: 10 },
       ),
@@ -263,7 +263,7 @@ describe('typed server', () => {
     const socket = connect(address);
     socket.on('error', () => undefined);
     socket.write(`${JSON.stringify({ args: ['hang'] })}\n`);
-    await reached(['slow', 'hang']);
+    await reached(['hang', 'slow']);
     socket.destroy();
     const answer = await slow;
     expect([answer.status, answer.stderr.includes('overlapping')]).toEqual([0, false]);
@@ -361,7 +361,7 @@ describe('typed server', () => {
     const socket = connect(address);
     socket.on('error', () => undefined);
     socket.write(`${JSON.stringify({ args: ['hang'] })}\n`);
-    await reached(['hang']);
+    await reached(['a', 'hang']);
     socket.destroy();
     await vi.waitFor(() => {
       expect(memory.events).toEqual(['lease 3072', 'release']);
