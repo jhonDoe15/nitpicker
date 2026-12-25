@@ -12,8 +12,10 @@ const COUNTING_STEPS = new Set<string | undefined>([
   'executeTakeFirstOrThrow',
   'then',
 ]);
-const ROW_COUNT =
-  /^(?:[^=]*=>\s*)?(?:[\w.()]+\.)?(?:count\(\s*\)|countAll(?:<[^>]*>)?\(\s*\)|sql(?:<[^>]*>)?`\s*count\(\s*\*\s*\)(?:::\w+)?\s*`)(?:\.(?:as|mapWith)\([^()]*\))*$/iu;
+const ROW_COUNTS = [
+  /^(?:[^=]*=>\s*)?(?:[\w.()]+\.)?(?:count|countAll(?:<[^>]*>)?)\(\s*\)(?:\.(?:as|mapWith)\([^()]*\))*$/iu,
+  /^(?:[^=]*=>\s*)?(?:[\w.()]+\.)?sql(?:<[^>]*>)?`\s*count\(\s*\*\s*\)(?:::\w+)?\s*`(?:\.(?:as|mapWith)\([^()]*\))*$/iu,
+];
 
 function selected(argument: TSESTree.Node): readonly TSESTree.Node[] {
   return argument.type === AST_NODE_TYPES.ObjectExpression
@@ -27,9 +29,9 @@ function countsRows(context: Context, steps: readonly Step[]): boolean {
   const selections = steps
     .filter(({ name }) => name === SELECT)
     .flatMap(({ call }) => call.arguments.flatMap(selected));
+  const texts = selections.map((node) => context.sourceCode.getText(node));
   return (
-    selections.length > 0 &&
-    selections.every((node) => ROW_COUNT.test(context.sourceCode.getText(node)))
+    texts.length > 0 && texts.every((text) => ROW_COUNTS.some((pattern) => pattern.test(text)))
   );
 }
 

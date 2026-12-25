@@ -24,6 +24,7 @@ use used_up::Page;
 const PAGE_STEPS: [&str; 4] = ["limit", "offset", "take", "skip"];
 const POSITIONS: [&str; 3] = ["offset", "skip", "cursor"];
 const SIZES: [&str; 2] = ["limit", "take"];
+const GROUP_STEPS: [&str; 2] = ["selectDistinctOn", "distinctOn"];
 
 pub(super) fn named(step: &Step, names: &[&str]) -> bool {
     step.name.as_deref().is_some_and(|name| names.contains(&name))
@@ -44,8 +45,11 @@ fn later_references<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Vec<Re
     scopes.references_with_types(variable).into_iter().filter(|reference| !(reference.write && declared.contains(&reference.identifier))).collect()
 }
 
-/// `limitOf`.
+/// `limitOf`: also none for a query that keeps one row of each group, because all groups are not all rows.
 fn limit_of<'s>(steps: &[Step<'s>]) -> Option<Node<'s>> {
+    if steps.iter().any(|step| named(step, &GROUP_STEPS)) {
+        return None;
+    }
     let sizes: Vec<&Step> = steps.iter().filter(|step| named(step, &SIZES)).collect();
     let [only] = sizes.as_slice() else { return None };
     first_argument(only.call)
@@ -94,7 +98,7 @@ pub fn is_order_free_find<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, call:
     let table = steps.first().and_then(|step| tables::table_name(Some(step.object)));
     let filtered = Filtered { names: steps.iter().map(|step| step.name.clone()).collect(), steps };
     one_row::options_fix_row(scope, path, option_named(options, &["where"]), None)
-        || counted::reads_no_order(scope.module.scopes, call, size)
+        || counted::reads_no_order(scope.module.scopes, call, size.filter(|_| option_named(options, &["distinct"]).is_none()))
         || used_up::is_used_up_batch(&scope.module, Page { query: call, filtered, table, single })
 }
 

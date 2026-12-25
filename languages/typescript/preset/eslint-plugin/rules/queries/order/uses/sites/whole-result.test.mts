@@ -21,6 +21,9 @@ typescriptRuleTester().run('no-unordered-query: fewer rows than asked for', rule
     rows('2', 'return rows.length !== 1 ? null : rows[0].id;'),
     rows('2', 'return 1 === rows.length ? rows[0].id : null;'),
     rows('0', 'return rows;'),
+    drizzle(
+      'const rows = await db.selectDistinct({ on: jobs.on }).from(jobs).limit(5); return rows.length < 5 ? rows : null;',
+    ),
     `export async function f(pool) { return pool.query("select * from a limit 0"); }`,
     rows('2', 'if (rows.length === 1) return rows[0].id; return null;'),
     rows('2', 'if (rows.length !== 1) return null; const [row] = rows; return row.id;'),
@@ -90,6 +93,27 @@ typescriptRuleTester().run('no-unordered-query: fewer rows than asked for', rule
     },
     { code: rows('2).limit(5', 'return rows.length === 1 ? rows[0] : null;'), errors: 1 },
     { code: rows('n + 0', 'return rows;'), errors: 1 },
+    { code: rows('2', 'const p = !p; if (p) return rows; return null;'), errors: 1 },
+    { code: rows('2', 'const p = q; const q = p; if (p) return rows; return null;'), errors: 1 },
+    { code: rows('n + 1', 'n = 9; if (rows.length > n) throw id; return rows;'), errors: 1 },
+    {
+      code: rows('2', 'const [a] = rows; return id.map((rows) => (rows.length < 2 ? a : null));'),
+      errors: 1,
+    },
+    {
+      code: drizzle(
+        'const rows = await db.selectDistinctOn([jobs.on]).from(jobs).limit(5); return rows.length < 5 ? rows : null;',
+      ),
+      errors: 1,
+    },
+    ...[
+      'const rows = await prisma.log.findMany({ where: { a: id }, take: 5, distinct: ["on"] });',
+      'const rows = await db.selectFrom("log").distinctOn("a").selectAll().limit(5).execute();',
+      'const rows = await db.execute("select distinct on (a) id from log limit 5");',
+    ].map((query) => ({
+      code: `export async function f(db, prisma, id) { ${query} return rows.length < 5 ? rows : null; }`,
+      errors: 1,
+    })),
     {
       code: `export async function f(pool, id) { const { rows } = await pool.query("select id from a where b = $1 limit 2", [id]); return rows[0]; }`,
       errors: 1,

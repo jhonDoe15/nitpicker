@@ -166,7 +166,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   tested for presence (`rows.length`, `if (row)`, or `select({ n: count() }).from(...)` around the
   page); rows that are used only after a check that fewer came back than the limit asks for, so
   that they are all there are (`limit(2)` and `rows.length === 1 ? rows[0] : null`, or `limit(MAX + 1)`
-  and `if (rows.length > MAX) throw ...`); and a batch of ids that the same function
+  and `if (rows.length > MAX) throw ...`;
+  not with `selectDistinctOn`, `distinctOn` or Prisma's `distinct`, which keep one row of each group); and a batch of ids that the same function
   uses up, so that the query no longer finds it: it deletes those rows, or updates a column that
   the filter of the query reads. A single row (`limit(1)`) counts as such a batch only inside a
   `while`, `do` or `for` loop, because elsewhere the other matching rows are never reached. The

@@ -15,10 +15,12 @@ export const PAGE_STEPS: ReadonlySet<string | undefined> = new Set<string | unde
 ]);
 const POSITIONS = new Set<string | undefined>(['offset', 'skip', 'cursor']);
 const SIZES = new Set<string | undefined>(['limit', 'take']);
+const GROUP_STEPS = new Set<string | undefined>(['selectDistinctOn', 'distinctOn']);
 
 function limitOf(steps: readonly Step[]): TSESTree.Node | undefined {
   const [only, ...others] = steps.filter(({ name }) => SIZES.has(name));
-  return others.length === 0 ? only?.call.arguments[0] : undefined;
+  const isPlain = others.length === 0 && !steps.some(({ name }) => GROUP_STEPS.has(name));
+  return isPlain ? only?.call.arguments[0] : undefined;
 }
 
 function isOne(node: TSESTree.Node | undefined): boolean {
@@ -68,12 +70,13 @@ export function isOrderFreeFind(
   const size = optionNamed(options, (key) => SIZES.has(key));
   const isSingle = isOne(size);
   const where = optionNamed(options, (key) => key === 'where');
+  const groups = optionNamed(options, (key) => key === 'distinct');
   const steps = chainSteps(call).steps.slice(-1);
   const filtered = { steps, names: new Set(steps.map(({ name }) => name)) };
   const table = tableName(steps[0]?.object);
   return (
     optionsFixRow(context, where) ||
-    readsNoOrder(context, call, size) ||
+    readsNoOrder(context, call, groups === undefined ? size : undefined) ||
     isUsedUpBatch(context, { query: call, filtered, table, isSingle })
   );
 }

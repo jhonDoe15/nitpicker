@@ -34,7 +34,7 @@ type Held = {
   readonly mode: Mode;
   readonly result: Mode;
   readonly cap: Cap | undefined;
-  readonly rows?: string;
+  readonly rows?: TSESTree.Node;
 };
 type Uses = readonly Held[] | undefined;
 type MaybeNode = TSESTree.Node | undefined;
@@ -52,7 +52,8 @@ const SINGLE_ROW_STEPS = new Set<string | undefined>([
 const SYNCHRONOUS_STEPS = new Set<string | undefined>(['all', 'get']);
 const SELECT = /\b(?:select|SELECT)\b/u;
 const OFFSET = /\b(?:offset|OFFSET)\b/u;
-const LIMIT = /\blimit\s+(?<size>\d+)\s*;?\s*[`'"]$/iu;
+const LIMIT = /\blimit\s+(?<size>\d+)[\s;]*[`'"]$/iu;
+const DISTINCT_ON = /\bdistinct\s+on\b/iu;
 const PAIR_STEP = /AndCount(?:All)?$/u;
 
 function identifierUses(context: Context, identifier: TSESTree.Identifier, held: Held): Uses {
@@ -69,8 +70,8 @@ function joined(parts: readonly Uses[]): Uses {
   return known.length === parts.length && parts.length > 0 ? known.flat() : undefined;
 }
 
-function rowOf(context: Context, held: Held): Held {
-  return { ...held, mode: ROW, rows: context.sourceCode.getText(outerOf(held.node)) };
+function rowOf(held: Held): Held {
+  return { ...held, mode: ROW, rows: outerOf(held.node) };
 }
 
 function firstRowUses(context: Context, pattern: TSESTree.ArrayPattern, held: Held): Uses {
@@ -78,7 +79,7 @@ function firstRowUses(context: Context, pattern: TSESTree.ArrayPattern, held: He
   return joined(
     elements.map((element) =>
       element.type === AST_NODE_TYPES.Identifier
-        ? identifierUses(context, element, rowOf(context, held))
+        ? identifierUses(context, element, rowOf(held))
         : undefined,
     ),
   );
@@ -179,7 +180,7 @@ function memberUses(context: Context, member: TSESTree.MemberExpression, held: H
     return [{ ...held, node: member }];
   }
   const element = elementOf(member, name);
-  return element && [{ ...rowOf(context, held), node: element }];
+  return element && [{ ...rowOf(held), node: element }];
 }
 
 function passedOn(site: TSESTree.Node, held: Held): Held | undefined {
@@ -213,8 +214,9 @@ function valueUses(context: Context, site: TSESTree.Node, held: Held): Uses {
 }
 
 function isWhole(context: Context, site: TSESTree.Node, { mode, cap, rows }: Held): boolean {
-  const named = rows ?? context.sourceCode.getText(site);
-  return mode !== QUERY && cap !== undefined && isWholeResult(context, site, { rows: named, cap });
+  return (
+    mode !== QUERY && cap !== undefined && isWholeResult(context, site, { rows: rows ?? site, cap })
+  );
 }
 
 function heldUses(context: Context, held: Held): Uses {
@@ -263,7 +265,7 @@ function runningCall(text: TSESTree.Node): TSESTree.CallExpression | undefined {
 }
 
 function textCap(text: TSESTree.Node, source: string): Cap | undefined {
-  const size = LIMIT.exec(source)?.groups?.['size'];
+  const size = DISTINCT_ON.test(source) ? undefined : LIMIT.exec(source)?.groups?.['size'];
   return size === undefined
     ? undefined
     : { limit: { base: '', offset: Number(size) }, end: text.range[1] };

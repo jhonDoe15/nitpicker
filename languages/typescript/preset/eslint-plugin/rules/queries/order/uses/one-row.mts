@@ -70,14 +70,13 @@ function isCertain(condition: Fact, fact: Fact): boolean {
   return condition.kind === NOT_NULL || (isKnown && isCertainText(condition, fact));
 }
 
+function fixes(key: UniqueKey, { kind }: Fact): boolean {
+  return kind === VALUE || (kind === NULL && key.hasOneNull === true);
+}
+
 function isFixedBy(facts: readonly Fact[]): (key: UniqueKey) => boolean {
-  const isFixed = (key: UniqueKey, name: string): boolean =>
-    facts.some(
-      ({ column, kind }) =>
-        column === name && (kind === VALUE || (kind === NULL && key.hasOneNull === true)),
-    );
   return (key) =>
-    key.columns.every((column) => isFixed(key, column)) &&
+    key.columns.every((name) => facts.some((fact) => fact.column === name && fixes(key, fact))) &&
     key.only.every((condition) => facts.some((fact) => isCertain(condition, fact)));
 }
 

@@ -1,5 +1,6 @@
 //! `sites/whole-result.mts`: a check on the way to a use left fewer rows than the query asked for, so that these are
 //! all rows it could give.
+use crate::typescript::rules::queries::order::uses::later_references;
 use crate::typescript::rules::security_values::{member_name, resolve_constant, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -43,7 +44,8 @@ fn resolved<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Node<'s> {
 
 fn base_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> String {
     let target = resolved(scopes, node);
-    if target.is("Identifier") || target.is("MemberExpression") { scopes.source(target).to_string() } else { target.start().to_string() }
+    let reassigned = || target.is("Identifier") && later_references(scopes, target).iter().any(|reference| reference.write);
+    if (target.is("Identifier") || target.is("MemberExpression")) && !reassigned() { scopes.source(target).to_string() } else { target.start().to_string() }
 }
 
 fn amount_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Amount {
@@ -80,7 +82,8 @@ fn is_count_of<'s>(scopes: &Scopes<'_, 's>, subject: Subject<'_, 's>, node: Node
     let target = resolved(scopes, node);
     let counts = target.is("MemberExpression") && member_name(target).is_some_and(|name| COUNTS.contains(&name.as_str()));
     let rows = target.node("object").map(unwrapped).filter(|_| counts && target.start() > subject.cap.end);
-    rows.is_some_and(|rows| scopes.source(rows) == scopes.source(subject.rows))
+    let same = |rows: Node<'s>| !rows.is("Identifier") || scopes.variable_named(rows) == scopes.variable_named(subject.rows);
+    rows.is_some_and(|rows| scopes.source(rows) == scopes.source(subject.rows) && same(rows))
 }
 
 fn turned(operator: &str) -> &str {
@@ -170,8 +173,13 @@ pub fn is_whole_result<'s>(scopes: &Scopes<'_, 's>, site: Node<'s>, subject: Sub
         known.extend(known_inside(parent, child));
         child = parent;
     }
+    let mut seen = Vec::new();
     while let Some((test, held)) = known.pop() {
         let fact = (unwrapped(test), held);
+        if seen.contains(&fact) {
+            continue;
+        }
+        seen.push(fact);
         if stays_below(scopes, subject, fact) {
             return true;
         }

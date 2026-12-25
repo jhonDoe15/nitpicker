@@ -21,9 +21,10 @@ static RUNNER: LazyLock<Regex> = LazyLock::new(|| {
 });
 static SELECT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)(?:select|SELECT)(?-u:\b)").expect("pattern"));
 static LIMIT: LazyLock<Regex> = LazyLock::new(|| {
-    let s = r"[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]";
-    Regex::new(&format!("(?i)(?-u:\\b)limit{s}+([0-9]+){s}*;?{s}*[`'\"]$")).expect("pattern")
+    let s = r"\t\n\x0B\x0C\r\p{Z}\x{FEFF}";
+    Regex::new(&format!("(?i)(?-u:\\b)limit[{s}]+([0-9]+)[{s};]*[`'\"]$")).expect("pattern")
 });
+static DISTINCT_ON: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?-u:\b)distinct[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]+on(?-u:\b)").expect("pattern"));
 static OFFSET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)(?:offset|OFFSET)(?-u:\b)").expect("pattern"));
 
 #[derive(Clone, Copy, PartialEq)]
@@ -269,7 +270,7 @@ pub fn only_counted_text<'s>(scopes: &Scopes<'_, 's>, text: Node<'s>, source: &s
         Some(call) => query_uses(scopes, outermost_call(call)),
         None => Some(vec![Held { node: text, mode: Mode::Query, result: Mode::Rows, rows: None }]),
     };
-    let size = LIMIT.captures(source).and_then(|found| found[1].parse::<f64>().ok());
+    let size = LIMIT.captures(source).filter(|_| !DISTINCT_ON.is_match(source)).and_then(|found| found[1].parse::<f64>().ok());
     let cap = size.map(|size| Cap::written(size, text));
     cap.as_ref().is_some_and(Cap::is_none) || all_counted(scopes, start, cap.as_ref())
 }

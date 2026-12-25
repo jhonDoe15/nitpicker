@@ -1,6 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
-import { constantNumber, resolveConstant } from '../../../../analysis/constant-resolution.mts';
+import {
+  constantNumber,
+  referencesOf,
+  resolveConstant,
+} from '../../../../analysis/constant-resolution.mts';
 import { memberName, unwrapped, type Context } from '../../../../security/security-values.mts';
 import { endsInExit } from '../../../../transactions/exclusive-branches.mts';
 import { ancestorsOf } from '../../../../typed/node-views.mts';
@@ -9,7 +13,7 @@ type MaybeNode = TSESTree.Node | undefined;
 type Amount = { readonly base: string; readonly offset: number };
 export type Cap = { readonly limit: Amount; readonly end: number };
 type Known = { readonly test: TSESTree.Node; readonly isTrue: boolean };
-type Subject = { readonly rows: string; readonly cap: Cap };
+type Subject = { readonly rows: TSESTree.Node; readonly cap: Cap };
 type Bound = { readonly most: number } | { readonly isNot: true };
 
 const COUNTS = new Set<string | undefined>(['length', 'rowCount']);
@@ -37,9 +41,20 @@ const WHEN_FALSE = new Map<string, Bound>([
   ['===', { isNot: true }],
 ]);
 
+function isReassigned(context: Context, node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.Identifier &&
+    referencesOf(context, node, node.name).some(
+      (reference) => reference.isWrite() && reference.init !== true,
+    )
+  );
+}
+
 function baseOf(context: Context, node: TSESTree.Node): string {
   const target = unwrapped(resolveConstant(context, node));
-  return NAMED.has(target.type) ? context.sourceCode.getText(target) : String(target.range[0]);
+  return NAMED.has(target.type) && !isReassigned(context, target)
+    ? context.sourceCode.getText(target)
+    : String(target.range[0]);
 }
 
 function amountOf(context: Context, node: TSESTree.Node): Amount {
@@ -65,13 +80,23 @@ export function asksForNone(cap: Cap | undefined): boolean {
   return cap?.limit.base === '' && cap.limit.offset === 0;
 }
 
+function isSame(context: Context, rows: TSESTree.Node, node: TSESTree.Node): boolean {
+  if (node.type === AST_NODE_TYPES.Identifier) {
+    return (
+      referencesOf(context, rows, node.name).some(({ identifier }) => identifier === node) &&
+      context.sourceCode.getText(rows) === node.name
+    );
+  }
+  return context.sourceCode.getText(rows) === context.sourceCode.getText(node);
+}
+
 function isCountOf(context: Context, { rows, cap }: Subject, node: TSESTree.Node): boolean {
   const target = unwrapped(resolveConstant(context, node));
   return (
     target.type === AST_NODE_TYPES.MemberExpression &&
     COUNTS.has(memberName(target)) &&
     target.range[0] > cap.end &&
-    context.sourceCode.getText(unwrapped(target.object)) === rows
+    isSame(context, rows, unwrapped(target.object))
   );
 }
 
@@ -184,12 +209,15 @@ export function isWholeResult(context: Context, site: TSESTree.Node, subject: Su
     appendAll(known, knownInside(parent, child));
     child = parent;
   }
+  const seen = new Set<string>();
   for (const fact of known) {
     const plain = { ...fact, test: unwrapped(fact.test) };
     if (staysBelow(context, subject, plain)) {
       return true;
     }
-    appendAll(known, partsOf(context, plain));
+    const key = `${plain.test.range.join('-')}:${String(plain.isTrue)}`;
+    appendAll(known, seen.has(key) ? [] : partsOf(context, plain));
+    seen.add(key);
   }
   return false;
 }
