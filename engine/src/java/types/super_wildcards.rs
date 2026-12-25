@@ -836,7 +836,7 @@ mod tests {
     fn built(text: &str) -> super::super::project::JavaProject {
         let tree = crate::engine::runner::parse_text(text, &crate::java::Java).expect("parses");
         let names = crate::java::grammar::names::escaped(text, &tree);
-        let file = SourceFile { path: "A.java".to_string(), text: text.to_string(), tree, names, lone_returns: Vec::new(), above: Default::default() };
+        let file = SourceFile { path: "A.java".to_string(), text: text.to_string(), tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
         super::super::project::build(std::slice::from_ref(&file), &crate::engine::Options::default())
     }
 
