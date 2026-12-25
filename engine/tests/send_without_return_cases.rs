@@ -367,6 +367,7 @@ handler_cases! {
     the_next_handler_without_an_error,
     an_option_to_pass_the_failure_on,
     an_option_to_pass_a_caught_failure_on,
+    an_option_beside_an_older_failure,
     an_option_that_does_not_end_the_work,
     a_failure_compared_before_another_try,
     an_error_that_nothing_around_asks_for,

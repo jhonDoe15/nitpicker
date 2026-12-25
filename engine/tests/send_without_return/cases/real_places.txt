@@ -368,6 +368,17 @@ const upload = async (options, done) => {
   done();
 };
 
+=== an_option_beside_an_older_failure
+const upload = async (options, done) => {
+  const error = findError(options);
+  try {
+    await connection.put(options.path);
+  } catch {
+    if (options.throwError) done(error); //~ if done()
+    saveUpload(options.path);
+  }
+};
+
 === an_option_that_does_not_end_the_work
 const upload = (options, done) => {
   connection.put(options.path, (error) => {
