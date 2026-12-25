@@ -1,5 +1,6 @@
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { type Layout, readHeadPolicy } from '../../typed/head-policy.mts';
+import type { Layout } from '../../typed/head-policy.mts';
+import { readHeadPolicy } from '../../../preset/head-policy.mts';
 import { projectTestRunner } from '../typed/runner-tools.mts';
 import type { TestOptions } from '../typed/runner-types.mts';
 

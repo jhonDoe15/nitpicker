@@ -12,7 +12,8 @@ import {
   type Context,
 } from '../../../security/security-values.mts';
 import { descendants } from '../../../concurrency/io-origin.mts';
-import { ancestorsOf, isNode, nameOf, type FunctionNode } from '../../../typed/node-views.mts';
+import { isNode, nameOf, type FunctionNode } from '../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 

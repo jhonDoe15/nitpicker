@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
-import { jscpdVersion as readJscpdVersion } from '../../tooling/jscpd/run-jscpd.mts';
+import { jscpdVersion } from '../../tooling/jscpd/run-jscpd.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { LEGACY_VIOLATION, usePythonFixtures } from './test-support/python-cli-harness.mts';
 import { pickFields } from '../test-support/report-readers.mts';
@@ -14,8 +14,6 @@ import { RUFF_FORMAT_ADVICE } from '../../../languages/python/adapters/test-supp
 import { loadLanguages } from '../../languages/language-table.mts';
 
 await loadLanguages(['python']);
-
-const jscpdVersion: () => string = readJscpdVersion;
 
 const { callsLog, pythonRepository, run, temporaryRoot } = usePythonFixtures(nitpickerCli);
 

@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { containedPath } from '../../../../../shared/paths/contained-path.mts';
 import { ts } from '../../../typescript-api/typescript-api.mts';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { existingRoots } from '../../layout.mts';
 import { isNonProductionFolder, isReuseProductionPath } from './reuse-paths.mts';
 import { fileDefinitions } from './syntax/definitions.mts';
@@ -24,11 +24,6 @@ import type {
   SvgFile,
   SvgSize,
 } from './typed/reuse-types.mts';
-
-const projectFilesUnder: (
-  root: string,
-  options: { readonly skipDirectory: (absolute: string) => boolean },
-) => string[] = untypedProjectFilesUnder;
 
 function manifestDirectory(projectRoot: string, file: string): string | undefined {
   const directory = path.posix.dirname(file);
@@ -168,8 +163,6 @@ export function productionFacts(
       : engineFact(fact, packageRootOf(file), (specifier) => moduleOf(specifier, file));
   });
 }
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 const SVG_TAG = /<svg\b[^>]*>/iu;
 const SVG_HEAD_CHARACTERS = 4096;
 

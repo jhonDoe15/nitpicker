@@ -1,5 +1,5 @@
 import type { TSESTree } from '@typescript-eslint/utils';
-import { pluralsOf as untypedPluralsOf } from '../../../../../../../shared/naming/plural-names.mts';
+import { pluralsOf } from '../../../../../../../shared/naming/plural-names.mts';
 import type { InputSet } from './type-members.mts';
 
 export type PluralPair = {
@@ -7,8 +7,6 @@ export type PluralPair = {
   readonly plural: string;
   readonly node: TSESTree.Node;
 };
-
-const pluralsOf: (name: string) => string[] = untypedPluralsOf;
 
 export function pluralPairs(inputs: InputSet): PluralPair[] {
   return [...inputs].flatMap(([singular, { text }]) =>

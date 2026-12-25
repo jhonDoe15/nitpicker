@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceContext } from '../../analysis/constant-resolution.mts';
-import { chainOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { calleeMethod, trackedBindings } from '../process-callees.mts';
 import { isProcessMember } from '../process-members.mts';
 import { literalOption } from '../output/process-options.mts';

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { AST_NODE_TYPES, type TSESLint } from '@typescript-eslint/utils';
 import { moduleReferencesOf } from '../../modules/module-sources.mts';
 import { resolveModuleSpecifier } from '../../modules/module-resolution.mts';
-import { perLayout } from '../rules/typed/policy-views.mts';
+import { perLayout } from '../../head-policy.mts';
 import { isTestFunctionChain } from '../test-quality/test-calls.mts';
 import {
   RUNNER_OPTION_SCHEMA,

@@ -1,9 +1,11 @@
 import { listOf, fieldOf } from '../../../../../../shared/values/readers.mts';
-import type { KnipReport } from '../../../../preset/unused-api/test-only/typed/knip-types.mts';
+import type {
+  KnipReport,
+  KnipConfig,
+} from '../../../../preset/unused-api/test-only/typed/knip-types.mts';
 import type { LoadedFolder } from '../../knip/entries/loaded/loaded-folders.mts';
 import { type KnipOutcome, knipReportOf, knipReports } from '../../knip/knip-run.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
-import type { KnipConfig } from '../../typed/policy.mts';
 import { type TestOnlyRuns, testOnlyRuns } from '../unused-api.mts';
 
 type DeadCodeRuns = {

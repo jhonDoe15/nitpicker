@@ -1,13 +1,14 @@
 import type { Node } from 'web-tree-sitter';
 export {
-  chainOf,
-  depthFirst,
   listOf,
-  placedWithSnippet,
   statementsOf,
+} from '../../../../shared/near-duplicates/tree-sitter/shape-views.mts';
+export { chainOf, depthFirst } from '../../../../shared/traversal.mts';
+export {
   uniqueNames,
   withSnippet,
-} from '../../../../shared/near-duplicates/tree-sitter/shape-views.mts';
+  withSnippet as placedWithSnippet,
+} from '../../../../shared/near-duplicates/unit-parts.mts';
 import type { Unit } from './jvm-types.mts';
 import {
   indentOf as untypedIndentOf,

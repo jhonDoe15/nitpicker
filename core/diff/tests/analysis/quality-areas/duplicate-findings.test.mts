@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ParsedFinding } from '../../../comparison/test-support/parsed-findings.mts';
-import { normalizeDuplicates as normalizeDuplicatesJs } from '../../../../../languages/typescript/preset/duplicates/normalize.mts';
+import { normalizeDuplicates as normalizeWithRenames } from '../../../../../languages/typescript/preset/duplicates/normalize.mts';
 
 type DuplicateOptions = {
   readonly configuredPaths: string[];
   readonly isTestFile?: (file: string) => boolean;
 };
-
-const normalizeWithRenames: (
-  report: object,
-  analyzerName: string,
-  options: DuplicateOptions & { readonly renamedReport: undefined },
-) => ParsedFinding[] = normalizeDuplicatesJs;
 
 function normalizeDuplicates(
   report: object,

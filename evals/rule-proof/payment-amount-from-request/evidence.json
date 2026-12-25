@@ -1,0 +1,1303 @@
+{
+  "id": "payment-amount-from-request",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 60,
+    "false": 0,
+    "debatable": 2,
+    "same": 0,
+    "unrelated": 10,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "alanya-holidays-checkout",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "399c4aa1ec77",
+          "rule": "payment-amount-from-request",
+          "file": "supabase/functions/create-checkout-session/index.ts",
+          "line": 84,
+          "message": "`item.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "238b22bda736",
+          "rule": "nitpicker/naming-convention",
+          "file": "supabase/functions/create-checkout-session/index.ts",
+          "line": 84,
+          "message": "Object Literal Property name `unit_amount` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6a22ff9cb343",
+          "rule": "nitpicker/no-comments",
+          "file": "supabase/functions/create-checkout-session/index.ts",
+          "line": 84,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "19aed60f74a7",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "supabase/functions/create-checkout-session/index.ts",
+          "line": 84,
+          "message": "No magic number: 100. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "hosteed-booking-checkout",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7956e2e4830b",
+          "rule": "payment-amount-from-request",
+          "file": "src/app/api/create-checkout-session/route.ts",
+          "line": 13,
+          "message": "`amount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "d59358036a4c",
+          "rule": "eslint-lint/@typescript-eslint/no-unsafe-assignment",
+          "file": "src/app/api/create-checkout-session/route.ts",
+          "line": 13,
+          "message": "Unsafe assignment of an any value. If the value is a legacy `any`, read it through one reader function whose parameter is `unknown` and that returns a typed object, kept in adapters/; fix any TypeScript error on the line first. If this is intended, add {\"rule\":\"@typescript-eslint/no-unsafe-assignment\",\"paths\":[\"src/app/api/create-checkout-session/route.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "elijahs-prints-checkout",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "1740a3ef156b",
+          "rule": "payment-amount-from-request",
+          "file": "api/create-checkout-session.js",
+          "line": 24,
+          "message": "`item.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "f9e69ff2f7fe",
+          "rule": "nitpicker/naming-convention",
+          "file": "api/create-checkout-session.js",
+          "line": 24,
+          "message": "Object Literal Property name `unit_amount` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c894d5622cfc",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "api/create-checkout-session.js",
+          "line": 24,
+          "message": "No magic number: 100. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "mfg-food-delivery-checkout",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "edb44b25971c",
+          "rule": "payment-amount-from-request",
+          "file": "src/app/api/checkout/route.ts",
+          "line": 56,
+          "message": "`item.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "563396d57b56",
+          "rule": "nitpicker/naming-convention",
+          "file": "src/app/api/checkout/route.ts",
+          "line": 56,
+          "message": "Object Literal Property name `unit_amount` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "d8ec2a56f7b3",
+          "rule": "nitpicker/no-comments",
+          "file": "src/app/api/checkout/route.ts",
+          "line": 56,
+          "message": "Remove the comment and put the intent in code: a descriptive identifier, a named function, or a type. Only non-suppression tool directives may be comments.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "muskingum-materials-orders",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "352aeb245a2c",
+          "rule": "payment-amount-from-request",
+          "file": "app/api/orders/checkout/route.ts",
+          "line": 68,
+          "message": "`item.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "82a295bc26fe",
+          "rule": "nitpicker/naming-convention",
+          "file": "app/api/orders/checkout/route.ts",
+          "line": 68,
+          "message": "Object Literal Property name `unit_amount` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b4b5095b607c",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "app/api/orders/checkout/route.ts",
+          "line": 68,
+          "message": "No magic number: 100. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "sample-kakon-aiubcse-ecommerce",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3d43d17f89f2",
+          "rule": "payment-amount-from-request",
+          "file": "server/app.js",
+          "line": 26,
+          "message": "`item.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-programminghero1-bistro-boss-server-with-aggregate-part-8",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "332789d47893",
+          "rule": "payment-amount-from-request",
+          "file": "index.js",
+          "line": 204,
+          "message": "`amount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-abdulsamiworks-ecommerce-cosmetics",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c1d379ec12d0",
+          "rule": "payment-amount-from-request",
+          "file": "index.js",
+          "line": 178,
+          "message": "`totalAmount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-reyco1-nestjs-stripe",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "991a6b501398",
+          "rule": "payment-amount-from-request",
+          "file": "src/connected-accounts/controllers/connected-accounts.controller.ts",
+          "line": 94,
+          "message": "`checkoutDto.lineItems` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-yogyatasharma8272-prakriti-seva-digital-waste-management-platform",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "121c334e30d7",
+          "rule": "payment-amount-from-request",
+          "file": "server/routes/payment.js",
+          "line": 29,
+          "message": "`totalAmount` comes from the request and is charged through Razorpay without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-concernet-concernet",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "0f5b2b9cdd16",
+          "rule": "payment-amount-from-request",
+          "file": "Servidor/index.js",
+          "line": 43,
+          "message": "`req.body.price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "1795a4fa4b65",
+          "rule": "payment-amount-from-request",
+          "file": "Servidor/index.js",
+          "line": 75,
+          "message": "`req.body.price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-johnr29-glamity",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ff125a71e996",
+          "rule": "payment-amount-from-request",
+          "file": "src/app/api/checkout/route.ts",
+          "line": 12,
+          "message": "`amount` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-tonyh98-social-media-backend",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b811b1029d52",
+          "rule": "payment-amount-from-request",
+          "file": "app.js",
+          "line": 96,
+          "message": "`unitAmount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-rinastoursandtravels-taxi",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "67c9a61a5ead",
+          "rule": "payment-amount-from-request",
+          "file": "app/api/payment/create-order/route.ts",
+          "line": 17,
+          "message": "`amount` comes from the request and is charged through Razorpay without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-ricoeur-laurent-zombieland",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "2b58c51a156b",
+          "rule": "payment-amount-from-request",
+          "file": "back/src/controllers/stripeControllers.js",
+          "line": 33,
+          "message": "`calculated_price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-sfbowen4-cozy-threads-backend",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "afa3c48f9883",
+          "rule": "payment-amount-from-request",
+          "file": "app.js",
+          "line": 38,
+          "message": "`items` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-nicia23016125-fyp-rally-ai",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "685b0444291c",
+          "rule": "payment-amount-from-request",
+          "file": "controllers/paypalController.js",
+          "line": 108,
+          "message": "`tickets` comes from the request and is charged through PayPal without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-conq-minator-pals",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e6e0c2e52b58",
+          "rule": "payment-amount-from-request",
+          "file": "PULSE/server.ts",
+          "line": 36,
+          "message": "`req.body.orderTotal` comes from the request and is charged through PayPal without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-aminul-islam36-hr-asset-verse-server",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a6dbd270ce83",
+          "rule": "payment-amount-from-request",
+          "file": "index.js",
+          "line": 240,
+          "message": "`price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-clawmarkcards-lang-clawmarkcards-site",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5dac0b1218b6",
+          "rule": "payment-amount-from-request",
+          "file": "index.js",
+          "line": 18,
+          "message": "`it.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-rohitmajalatti05-food-delivery",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b73c213eb76b",
+          "rule": "payment-amount-from-request",
+          "file": "Backend/controllers/orderController.js",
+          "line": 27,
+          "message": "`items.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-hridesh-srivastava-cradlix",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "be03427dcd8c",
+          "rule": "payment-amount-from-request",
+          "file": "app/api/payment/create-order/route.ts",
+          "line": 56,
+          "message": "`amount` comes from the request and is charged through Razorpay without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-engmeorg-engmestripeapi",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "fc62c1fb61eb",
+          "rule": "payment-amount-from-request",
+          "file": "api/index.js",
+          "line": 217,
+          "message": "`price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "5eb06f30d1f0",
+          "rule": "payment-amount-from-request",
+          "file": "api/index.js",
+          "line": 293,
+          "message": "`bundle.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "9e68aa6cce25",
+          "rule": "payment-amount-from-request",
+          "file": "server.js",
+          "line": 192,
+          "message": "`program.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "4accbcd82e54",
+          "rule": "payment-amount-from-request",
+          "file": "server.js",
+          "line": 270,
+          "message": "`bundle.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-matheuslukas-tcc-barber-gemeos",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "bd5a0c151f3c",
+          "rule": "payment-amount-from-request",
+          "file": "src/server/mercado-pago/create-order.ts",
+          "line": 32,
+          "message": "`item.unitPrice` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-87abdul-trend-junction",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "17db95a45cba",
+          "rule": "payment-amount-from-request",
+          "file": "index.js",
+          "line": 188,
+          "message": "`totalAmount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-786shakibghazi-e-commerce-web",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "c6713cbc8a95",
+          "rule": "payment-amount-from-request",
+          "file": "Backend/app.js",
+          "line": 26,
+          "message": "`product.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "c2184ce452c9",
+          "rule": "payment-amount-from-request",
+          "file": "Stripe/app.js",
+          "line": 26,
+          "message": "`product.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-olafkfreund-tshop",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "fdf0740d79c7",
+          "rule": "payment-amount-from-request",
+          "file": "app/api/payments/process-mobile/route.ts",
+          "line": 22,
+          "message": "`amount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "a1f165da5cc3",
+          "rule": "payment-amount-from-request",
+          "file": "app/api/payments/process-web/route.ts",
+          "line": 46,
+          "message": "`amount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-the-pujon-toy-trover-hub-backend1",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "92f8eb9f06ab",
+          "rule": "payment-amount-from-request",
+          "file": "app.js",
+          "line": 86,
+          "message": "`product.total` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-hedjert112-cmd-nexus-store",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "007913db7cd6",
+          "rule": "payment-amount-from-request",
+          "file": "server.ts",
+          "line": 50,
+          "message": "`item.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-tanmayyjais-mvm-backend",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6c812b12fa94",
+          "rule": "payment-amount-from-request",
+          "file": "app.js",
+          "line": 382,
+          "message": "`totalAmount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-tahirrmalik-developerhub-intern",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "2c2af9769a2a",
+          "rule": "payment-amount-from-request",
+          "file": "backend/controllers/orderController.js",
+          "line": 29,
+          "message": "`item.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-victorsz08-landing-page",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "13f6d74fa2f5",
+          "rule": "payment-amount-from-request",
+          "file": "src/app/api/mercadopago/route.ts",
+          "line": 49,
+          "message": "`item.unit_price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-hitikp2-spirits-iq",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-programminghero1-bistro-boss-server-deployment",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "332789d47893",
+          "rule": "payment-amount-from-request",
+          "file": "index.js",
+          "line": 191,
+          "message": "`amount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-codesystem2022-loschiperos-cuarto-semestre",
+      "kind": "sample",
+      "total": 5,
+      "findings": [
+        {
+          "key": "927970124ca8",
+          "rule": "payment-amount-from-request",
+          "file": "JavaScript/Semana 1/E-Commerce/server/server.js",
+          "line": 29,
+          "message": "`req.body.price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "74513100a6c5",
+          "rule": "payment-amount-from-request",
+          "file": "JavaScript/Semana 2/E-Commerce/server/server.js",
+          "line": 29,
+          "message": "`req.body.price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "a7155c23252f",
+          "rule": "payment-amount-from-request",
+          "file": "JavaScript/Semana 3/E-Commerce/server/server.js",
+          "line": 29,
+          "message": "`req.body.price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "96f9fcc7cda9",
+          "rule": "payment-amount-from-request",
+          "file": "JavaScript/Semana 4/E-Commerce/server/server.js",
+          "line": 29,
+          "message": "`req.body.price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "6a85744aaa5f",
+          "rule": "payment-amount-from-request",
+          "file": "JavaScript/Semana 5/E-Commerce/server/server.js",
+          "line": 29,
+          "message": "`req.body.price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-routier87-normandie-rp-life-semi-wl",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "efff7c928ab7",
+          "rule": "payment-amount-from-request",
+          "file": "server.js",
+          "line": 21,
+          "message": "`i.unit_amount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-mastasnackcracka-ministore-app",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "98a5bade51cc",
+          "rule": "payment-amount-from-request",
+          "file": "server.js",
+          "line": 105,
+          "message": "`item.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-kauamassei-vitalytree",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "fbc6b1a5a6b5",
+          "rule": "payment-amount-from-request",
+          "file": "server/controllers/mercadoPagoController.js",
+          "line": 63,
+          "message": "`price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-captain-woof-cazzpay",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5aab7d6a2a48",
+          "rule": "payment-amount-from-request",
+          "file": "client/pages/api/orders/index.ts",
+          "line": 10,
+          "message": "`amount` comes from the request and is charged through PayPal without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-army161-awesome-generative-ai-apps",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8778b1857531",
+          "rule": "payment-amount-from-request",
+          "file": "video_generation/Open-AI-UGC/src/app/api/checkout/stripe/route.js",
+          "line": 33,
+          "message": "`plan.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-matthijsvannistelrooij-webshop-template",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e2eceb330345",
+          "rule": "payment-amount-from-request",
+          "file": "app/api/stripe/route.js",
+          "line": 45,
+          "message": "`item.price` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-23012802-siting-c372-code-progress",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c1b8d9bd68ce",
+          "rule": "payment-amount-from-request",
+          "file": "controllers/paypalController.js",
+          "line": 150,
+          "message": "`cart.0.price` comes from the request and is charged through PayPal without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-nahunicor-e-commerce",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "2d5c7593442d",
+          "rule": "payment-amount-from-request",
+          "file": "api/src/routes/mercadopago.js",
+          "line": 20,
+          "message": "`product.price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-nadiamartel-pf-back",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ccb339e0f3b4",
+          "rule": "payment-amount-from-request",
+          "file": "src/routes/mercadoPago.js",
+          "line": 18,
+          "message": "`req.body.price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-koala-un-simon-backend",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ae2d9174cf23",
+          "rule": "payment-amount-from-request",
+          "file": "src/infrastructure/routes/MercadoPagoRoutes.js",
+          "line": 25,
+          "message": "`req.body.unit_price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-psykat1116-airbnb",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "0ac3c8e70761",
+          "rule": "payment-amount-from-request",
+          "file": "app/api/order/route.ts",
+          "line": 25,
+          "message": "`totalPrice` comes from the request and is charged through Razorpay without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-letteam22-lets-go",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "70fc4bc2092f",
+          "rule": "payment-amount-from-request",
+          "file": "api/src/routes/mercadopago.js",
+          "line": 28,
+          "message": "`totalPrice` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-ziiizar-psychoweb",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c6737960a82d",
+          "rule": "payment-amount-from-request",
+          "file": "app/api/create-payment-intent/route.ts",
+          "line": 17,
+          "message": "`amount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-scottolmer-sourdoughsuite",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "07971ec47512",
+          "rule": "payment-amount-from-request",
+          "file": "server/routes.ts",
+          "line": 2538,
+          "message": "`amountInCents` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "368258bdf337",
+          "rule": "payment-amount-from-request",
+          "file": "server/routes/orders.ts",
+          "line": 167,
+          "message": "`amountInCents` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-pyramidfashionworld-dev-littlesworld",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e40c9d72f24f",
+          "rule": "payment-amount-from-request",
+          "file": "pages/api/razorpay.js",
+          "line": 22,
+          "message": "`amount` comes from the request and is charged through Razorpay without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-ydv-ankit-techgear-server",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "577fe3966d4d",
+          "rule": "payment-amount-from-request",
+          "file": "src/controllers/order.controller.ts",
+          "line": 25,
+          "message": "`total_price` comes from the request and is charged through PayPal without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-adarsh716-space-cart-ecommerce",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "17db95a45cba",
+          "rule": "payment-amount-from-request",
+          "file": "index.js",
+          "line": 188,
+          "message": "`totalAmount` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sample-saloalex-ecommercetym",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "31b1dbf3c119",
+          "rule": "payment-amount-from-request",
+          "file": "server/server.js",
+          "line": 107,
+          "message": "`item.unit_price` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        },
+        {
+          "key": "1f29cc03b6a6",
+          "rule": "payment-amount-from-request",
+          "file": "server/server.js",
+          "line": 122,
+          "message": "`preference.shippingCost` comes from the request and is charged through Mercado Pago without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

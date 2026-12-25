@@ -20,9 +20,6 @@ import { skippedLines } from '../../skipping/lines.mts';
 
 type Summary = ReportData['summary'];
 
-const scopeLinesOf: (summary: unknown) => readonly string[] = scopeLine;
-const skippedLinesOf: (summary: unknown) => readonly string[] = skippedLines;
-
 function failingTestsHeadline(report: ReportData): string | undefined {
   const [firstFailing, ...otherFailing] = failingTests(report.toolErrors);
   if (firstFailing === undefined) {
@@ -112,8 +109,8 @@ export function renderDiffSummary(report: ReportData, context: LinkContext): str
     '',
     `**${headline(report)}**`,
     '',
-    ...scopeLinesOf(report.summary).flatMap((line) => [line, '']),
-    ...[...partialLinesOf(report.summary), ...skippedLinesOf(report.summary)].flatMap((line) => [
+    ...scopeLine(report.summary).flatMap((line) => [line, '']),
+    ...[...partialLinesOf(report.summary), ...skippedLines(report.summary)].flatMap((line) => [
       `> ${line}`,
       '',
     ]),

@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ASSERTION_FORMS, unwrapOf } from '../typed/syntax-views.mts';
-import { depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { nodeChildren } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { isNonZeroNumber, type Comparator } from './comparator-outcomes.mts';
 
 const MISSING_OPERATORS = new Set(['==', '===']);

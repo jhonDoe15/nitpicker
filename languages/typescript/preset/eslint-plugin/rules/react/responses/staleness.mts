@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
-import { chainOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { descendantsOf, nodesOutsideNestedFunctions } from '../react-effects.mts';
 import { isInside, isReassigned, variablesIn, type Run, type Values } from './value-flow.mts';
 

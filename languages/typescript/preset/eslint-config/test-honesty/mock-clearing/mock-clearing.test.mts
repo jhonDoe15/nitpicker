@@ -2,14 +2,13 @@ import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
-import { resolveLayout as untypedResolveLayout } from '../../../layout.mts';
-import { type ResolvedLayout, linterConfigs } from '../../typed/config-types.mts';
-import { lintFixture } from '../../../failure-messages/test-support/typed/lint-fixture.mts';
+import { resolveLayout } from '../../../layout.mts';
+import { linterConfigs } from '../../typed/config-types.mts';
+import { lintFixture } from '../../../failure-messages/test-support/harness.mts';
 import { testHonestyConfigFor } from '../index.mts';
 import { useTemporaryProjects } from '../../../test-support/temporary-projects.mts';
 import { mockClearingScopes } from './mock-clearing.mts';
 
-const resolveLayout: () => ResolvedLayout = untypedResolveLayout;
 const { projectWith } = useTemporaryProjects('nitpicker-mock-clearing-');
 const SHARED_MOCK = [
   "import { expect, it, vi } from 'vitest';",

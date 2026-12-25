@@ -1,0 +1,242 @@
+=== the path says it is a donation
+--- app/api/donations/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== the route string says it is a donation
+--- server/index.ts
+import express from 'express';
+import { stripe } from './stripe';
+const app = express();
+app.post('/api/donate', async (req, res) => {
+  const { items, total } = req.body;
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd', description: items.join() });
+  res.sendStatus(204);
+});
+=== the function says it is a donation
+--- app/actions.ts
+'use server';
+import { stripe } from '../lib/stripe';
+export async function createDonationSession(form: FormData) {
+  const price = Number(form.get('price'));
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [
+      { quantity: 1, price_data: { currency: 'usd', product_data: { name: 'Thanks' }, unit_amount: price * 100 } },
+    ],
+  });
+  return session.url;
+}
+=== the procedure says it is a donation
+--- src/server/routers/pay.ts
+import { z } from 'zod';
+import { publicProcedure, router } from '../trpc';
+import { stripe } from '../../lib/stripe';
+export const payRouter = router({
+  donateWithCard: publicProcedure
+    .input(z.object({ itemName: z.string(), amount: z.number().min(1) }))
+    .mutation(({ input }) =>
+      stripe.paymentIntents.create({ amount: input.amount * 100, currency: 'usd', description: input.itemName }),
+    ),
+});
+=== the name of the line says it is a donation
+--- app/api/checkout_sessions/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { orderId, amount } = await request.json();
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    metadata: { orderId },
+    line_items: [
+      {
+        quantity: 1,
+        price_data: { currency: 'usd', product_data: { name: `Donation ${orderId}` }, unit_amount: amount },
+      },
+    ],
+  });
+  return Response.json({ url: session.url });
+}
+=== Stripe is told that it is a donation
+--- app/api/checkout_sessions/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  const session = await stripe.checkout.sessions.create({
+    submit_type: 'donate',
+    mode: 'payment',
+    line_items: [
+      { quantity: 1, price_data: { currency: 'usd', product_data: { name: productId }, unit_amount: amount } },
+    ],
+  });
+  return Response.json({ url: session.url });
+}
+=== a value that is named a donation
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { orderId, donationTotal } = req.body;
+  await stripe.paymentIntents.create({ amount: donationTotal, currency: 'usd', metadata: { orderId } });
+  res.sendStatus(204);
+}
+=== a tip on top of a stored price
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { orderId, tip } = await request.json();
+  const order = await db.order.findUniqueOrThrow({ where: { id: orderId } });
+  await stripe.paymentIntents.create({ amount: order.total + Math.round(tip * 100), currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a tip for somebody
+--- pages/api/payments/tipUser.ts
+import { stripe } from '../../../lib/stripe';
+export default async function handler(req, res) {
+  const { toId, orderId, amount } = req.body;
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { toId, orderId } });
+  res.status(204).end();
+}
+=== money that is put into a wallet
+--- app/api/wallet/top-up/route.ts
+import { stripe } from '../../../../lib/stripe';
+export async function POST(request: Request) {
+  const { packageName, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount: amount * 100, currency: 'usd', description: packageName });
+  return new Response(null, { status: 204 });
+}
+=== a gift card for any amount
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, giftCardAmount } = await request.json();
+  await stripe.paymentIntents.create({ amount: giftCardAmount, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== a sponsor picks an amount
+--- app/api/sponsorships/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { planName, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', description: planName });
+  return new Response(null, { status: 204 });
+}
+=== pay what you want above the stored minimum
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { albumId, price } = await request.json();
+  const album = await db.album.findUniqueOrThrow({ where: { id: albumId } });
+  if (price < album.minimumPrice) {
+    return Response.json({ error: 'Too low' }, { status: 400 });
+  }
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== the code decides when the buyer may choose
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  const product = await db.product.findUniqueOrThrow({ where: { id: productId } });
+  const amount = product.hasOpenPrice ? price : product.price;
+  await stripe.paymentIntents.create({ amount, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== the path says wallet
+--- app/api/wallet/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== the path says top-up
+--- app/api/top-up/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== the path says add-funds
+--- app/api/add-funds/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== the path says recharge
+--- app/api/recharge/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== the path says deposit
+--- app/api/deposit/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== the path says contributions
+--- app/api/contributions/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== the path says pledge
+--- app/api/pledge/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== the path says buy-me-a-coffee
+--- app/api/buy-me-a-coffee/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== money for a campaign
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { campaignId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { campaignId } });
+  return new Response(null, { status: 204 });
+}
+=== money for a creator
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { creatorId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { creatorId } });
+  return new Response(null, { status: 204 });
+}
+=== the route in another file says it is a donation
+--- controllers/payment.ts
+import { stripe } from '../lib/stripe';
+export const charge = async (req, res) => {
+  const { productId, amount } = req.body;
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  res.sendStatus(204);
+};
+--- routes/payment.ts
+import { Router } from 'express';
+import { charge } from '../controllers/payment';
+export const router = Router();
+router.post('/donate', charge);

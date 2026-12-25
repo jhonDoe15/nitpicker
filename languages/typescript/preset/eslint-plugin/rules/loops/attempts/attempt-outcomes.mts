@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, identifierName } from '../../typed/node-views.mts';
+import { identifierName } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { calleeName, isFunction, literalValue } from '../../typed/syntax-views.mts';
 import { isReference } from '../repeats/loop-names.mts';
 import { descendants, type VisitorKeys } from '../shapes/loop-shapes.mts';

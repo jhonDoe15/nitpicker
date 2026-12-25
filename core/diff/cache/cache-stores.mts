@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
+import { chainOf } from '../../../shared/traversal.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
@@ -38,11 +38,7 @@ type CacheLocation = {
   readonly environment: NodeJS.ProcessEnv;
 };
 
-const gitOutput: (repositoryRoot: string, args: readonly string[]) => string = runGit;
-
 const CACHE_FOLDER = 'node_modules/.cache/nitpicker';
-
-const chainOf: <T>(start: T, next: (current: T) => T | undefined) => T[] = untypedChainOf;
 
 function dependenciesIn(directory: string): boolean {
   const full = path.resolve(directory, 'node_modules');
@@ -94,7 +90,7 @@ function gitCacheDirectory(projectRoot: string): string | undefined {
 function locateGitCommonDirectory(projectRoot: string): Located {
   try {
     const query = ['rev-parse', '--path-format=absolute', '--git-common-dir'];
-    const directory = gitOutput(projectRoot, query).trim();
+    const directory = runGit(projectRoot, query).trim();
     accessSync(directory, constants.W_OK);
     return { kind: 'writable', directory };
   } catch (error) {

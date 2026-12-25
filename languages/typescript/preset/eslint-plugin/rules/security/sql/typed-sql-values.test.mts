@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule, taggedForm as untypedTaggedForm } from './no-sql-string-building.mts';
+import { rule, taggedForm } from './no-sql-string-building.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-sql-typed-')));
 writeFileSync(
@@ -28,8 +28,6 @@ mkdirSync(path.join(root, 'src'));
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
-
-const taggedForm: (library?: string) => string = untypedTaggedForm;
 const tester = typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root });
 const header = 'declare const pool: { query(text: string): unknown };\n';
 type Errors = { messageId: string; data: Record<string, string> }[];

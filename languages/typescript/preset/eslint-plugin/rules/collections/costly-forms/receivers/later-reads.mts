@@ -1,10 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  ancestorsOf,
-  contains,
-  type SourceCode,
-  variableNamed,
-} from '../../../typed/node-views.mts';
+import type { SourceCode } from '../../../typed/node-views.mts';
+import { ancestorsOf, contains, variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import { enclosingFunction, isFunction } from '../../../typed/syntax-views.mts';
 import { LOOP_TYPES, plainAssignmentStatement } from '../../spreads/spread-shapes.mts';
 

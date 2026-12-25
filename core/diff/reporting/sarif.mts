@@ -59,9 +59,6 @@ type SnapshotData = {
   readonly summary: unknown;
 };
 
-const runProfileOf: (summary: unknown) => RunProfile = sarifRunProfile;
-const links: () => ReferenceLinks = referenceLinks;
-
 const SARIF_SCHEMA_URL = 'https://json.schemastore.org/sarif-2.1.0.json';
 
 const SOURCE_ROOT_DESCRIPTION = 'The root of the git repository the findings are in.';
@@ -151,8 +148,8 @@ function renderSarifLog({
   limits,
   summary = {},
 }: SarifLog): string {
-  const reference = location.reference ?? links();
-  const profile = runProfileOf(summary);
+  const reference = location.reference ?? referenceLinks();
+  const profile = sarifRunProfile(summary);
   return renderWithinUploadLimits(
     entries,
     (kept) =>

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
-import { readHeadPolicy } from '../../../../adapters/typed/head-policy.mts';
+import { readHeadPolicy } from '../../../head-policy.mts';
 import { lintPolicy } from '../policy-lint.mts';
 
 const tree = scratchTrees('nitpicker-policy-config-');

@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { messageOf } from '../../../../shared/values/readers.mts';
 import { reportedRuleKey } from './oxlint-translation.mts';
-import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
-import { troubleshootingError } from '../lint-engine/typed/tools.mts';
+import {
+  TROUBLESHOOTING_ANCHORS,
+  troubleshootingError,
+} from '../../../../shared/messages/troubleshooting.mts';
 import { type ReportedFiles, reportedFiles } from './stage/reported-files.mts';
 import type {
   LintMessage,

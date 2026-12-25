@@ -3,8 +3,7 @@ import { format as formatOutput } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import config from '../defaults/crap.config.mts';
-import type { Layout } from '../../adapters/typed/head-policy.mts';
-import { readLayout as readUntypedLayout } from '../head-policy.mts';
+import { readLayout } from '../head-policy.mts';
 import { resolveInside } from './source-files.mts';
 import { measureCrap } from './measure.mts';
 import {
@@ -17,8 +16,6 @@ import {
 const LISTED_FUNCTIONS = 20;
 
 const STDOUT = 1;
-
-const readLayout: () => Layout & { readonly extensions: readonly string[] } = readUntypedLayout;
 
 const layout = readLayout();
 const configuredRoot = process.env['NITPICKER_PROJECT_ROOT'];

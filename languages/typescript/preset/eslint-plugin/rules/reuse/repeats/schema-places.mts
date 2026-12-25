@@ -11,7 +11,8 @@ import { frameworkTypes } from '../../async/request-handlers/typed-handlers.mts'
 import { FRAMEWORK_MODULES } from '../../async/sync-node-apis.mts';
 import { bindingsOf } from '../../security/imported-names.mts';
 import type { Context } from '../../security/security-values.mts';
-import { ancestorsOf, nodeChildren, type FunctionNode } from '../../typed/node-views.mts';
+import { nodeChildren, type FunctionNode } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { repeaterOf } from './loops.mts';
 import { chainEnd, depthFirst } from '../../../../../../../shared/traversal.mts';
 

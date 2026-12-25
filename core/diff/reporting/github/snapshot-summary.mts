@@ -18,8 +18,6 @@ export type SnapshotSummaryReport = {
   readonly toolErrors: readonly ReportEntry[];
 };
 
-const scopeLinesOf: (summary: unknown) => readonly string[] = scopeLine;
-
 function headline(enforceable: readonly ReportEntry[], toolErrors: readonly ReportEntry[]): string {
   if (enforceable.length > 0) {
     return `✖ ${pluralize(enforceable.length, 'enforceable finding')} in the checkout`;
@@ -38,7 +36,7 @@ export function renderSnapshotSummary(report: SnapshotSummaryReport, context: Li
     '',
     `**${headline(enforceable, report.toolErrors)}**`,
     '',
-    ...scopeLinesOf(report.summary).flatMap((line) => [line, '']),
+    ...scopeLine(report.summary).flatMap((line) => [line, '']),
     ...partialLinesOf(report.summary).flatMap((line) => [`> ${line}`, '']),
     `${pluralize(report.findings.length, 'finding')} in all, ` +
       `${String(report.findings.length - enforceable.length)} descriptive.`,

@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../analysis/constant-resolution.mts';
 import { boundVariable } from '../../async/async-contexts.mts';
 import { memberName, type Context } from '../../security/security-values.mts';
-import { ancestorsOf, type FunctionNode } from '../../typed/node-views.mts';
+import type { FunctionNode } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { isShortCount, isShortList } from './short-lists.mts';
 
 export type Repeater = { readonly scope: TSESTree.Node; readonly entry: TSESTree.Node };

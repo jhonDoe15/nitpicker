@@ -26,11 +26,8 @@ import type {
   PackageNames,
   UnitParts,
 } from './types/go-types.mts';
-import {
-  depthFirst,
-  uniqueNames,
-  withSnippet,
-} from '../../../../shared/near-duplicates/tree-sitter/shape-views.mts';
+import { depthFirst } from '../../../../shared/traversal.mts';
+import { uniqueNames, withSnippet } from '../../../../shared/near-duplicates/unit-parts.mts';
 import { importsOf } from './file-scope.mts';
 
 const NAME = 'name';

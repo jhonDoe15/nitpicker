@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
 import { typescriptStructureProjectFindings } from '../project-findings.mts';
-import { reuseFindings } from '../typed/rule-views.mts';
+import type { PolicyInput } from './policy-views.mts';
+import { reuseFindings } from '../reuse/reuse-findings.mts';
 import {
-  type PolicyInput,
   headPolicyEnvironment,
   resolveHeadPolicy,
   withHeadPolicyFile,
-} from './policy-views.mts';
+} from '../../head-policy.mts';
 
 const ANALYZER = 'structure';
 

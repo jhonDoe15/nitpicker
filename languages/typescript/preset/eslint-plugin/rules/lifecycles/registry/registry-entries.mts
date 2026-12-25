@@ -1,11 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import {
-  ancestorsOf,
-  contains,
-  depthFirst,
-  scopeChain,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, contains, scopeChain } from '../../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { childrenOf } from '../scope/close-owners.mts';
 import { isFunctionNode, type FunctionNode } from '../scope/close-scopes.mts';
 import { calleeProperty, callsIn } from '../shared/scopes.mts';

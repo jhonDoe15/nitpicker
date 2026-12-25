@@ -1,5 +1,6 @@
 //! What the rules ask of ESLint's scope manager, answered from oxc's scopes and references and given back as
 //! nodes of the ESTree-shaped view.
+use super::follow::{Evaluated, Followed};
 use super::view::{Node, Value, View};
 use oxc_ast::AstKind;
 use oxc_semantic::{ReferenceId, ScopeId, Semantic, SymbolId};
@@ -60,6 +61,10 @@ pub struct Scopes<'a, 's> {
     /// The identifiers oxc gives no reference that ESLint reads in a type, in view order: the entity of
     /// `import x = name` and the parameter name of a type predicate.
     type_names: Vec<Node<'s>>,
+    /// What `static_value` found for the variables it followed, by how deep it was.
+    pub(super) evaluated: Followed<(SymbolId, usize), Evaluated>,
+    /// What a rule's own evaluation found for the variables it followed.
+    pub followed: Followed<SymbolId, Evaluated>,
 }
 
 const FUNCTIONS: [&str; 5] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "TSDeclareFunction", "TSEmptyBodyFunctionExpression"];
@@ -111,7 +116,7 @@ impl<'a, 's> Scopes<'a, 's> {
             .collect();
         spans.sort_by_key(|(start, end, scope)| (*start, std::cmp::Reverse(*end), depths[scope.index()]));
         let holders = Self::holders(&spans);
-        Scopes { semantic, view, identifiers, blocks, uses, spans, holders, type_names }
+        Scopes { semantic, view, identifiers, blocks, uses, spans, holders, type_names, evaluated: Followed::default(), followed: Followed::default() }
     }
 
     fn holders(spans: &[(u32, u32, ScopeId)]) -> Vec<usize> {

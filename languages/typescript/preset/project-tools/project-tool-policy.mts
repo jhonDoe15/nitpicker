@@ -2,15 +2,15 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, isPlainObject, messageOf, textOf } from '../../../../shared/values/readers.mts';
+import { parsedJsonc } from './typed/shared-views.mts';
 import {
   missingProjectConfig,
-  parsedJsonc,
-  picked,
   precedenceLayers,
-  realFileInside,
-} from './typed/shared-views.mts';
+} from '../../../../shared/conventions/tool-precedence.mts';
+import { picked } from '../../../../shared/config.mts';
+import { realFileInside } from '../../../../shared/conventions/read-inside.mts';
 import type {
   JsoncResult,
   ProjectConfigSources,
@@ -32,8 +32,6 @@ import {
   packageJsonKey,
   projectConfigSources,
 } from './project-config-files.mts';
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
 const LOADER = pathToFileURL(
   checkoutModulePath(path.join(import.meta.dirname, 'config-loader.mjs')),

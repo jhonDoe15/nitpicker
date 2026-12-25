@@ -1,17 +1,20 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { importEntryPointAnalyzer, toEntryPointDiffFindings } from './typed/entry-points.mts';
-import { type CruiseReport, existingRoots } from './typed/checks/static-checks.mts';
+import { importEntryPointAnalyzer } from './typed/entry-points.mts';
+import type { CruiseReport } from './typed/checks/static-checks.mts';
 import { type AdapterOutput, writeAdapterFindings } from './typed/output/adapter-output.mts';
 import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import type { Finding } from './static-checks/shared.mts';
 import { PACKAGE_ROOT, SNAPSHOT_DIRECTORY_NAMES } from '../../../core/tooling/tool-resolution.mts';
-import { type Layout, readLayout } from './typed/head-policy.mts';
+import type { Layout } from './typed/head-policy.mts';
 import { loadProjectModules } from './dependency-graph/shared-graph/project-modules.mts';
 import { realTemporaryDirectory } from '../../../core/tooling/temporary-files.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
+import { toEntryPointDiffFindings } from './entry-points.mts';
+import { existingRoots } from '../preset/layout.mts';
+import { readLayout } from '../preset/head-policy.mts';
 import { appendAll } from '../../../shared/lists/lists.mts';
 import { containedPath } from '../../../shared/paths/contained-path.mts';
 
@@ -26,7 +29,6 @@ type EntryPointOptions = {
 
 const TRUSTED_TOOL_ROOT = PACKAGE_ROOT;
 const ARGUMENT_NAMES = [PROJECT_ROOT_OPTION, POLICY_ROOT_OPTION, '--tool-root', '--source-root'];
-const policyModulePath: (file: string) => string = checkoutModulePath;
 
 export function hostedRun(args: readonly string[], output: AdapterOutput): Promise<number> {
   return writeAdapterFindings(
@@ -60,7 +62,7 @@ async function loadPolicyModules(policyRoot: string) {
     policyRoot,
     'languages/typescript/preset/entry-points/analyze.mjs',
   );
-  return importEntryPointAnalyzer(pathToFileURL(policyModulePath(entryPointsModule)).href);
+  return importEntryPointAnalyzer(pathToFileURL(checkoutModulePath(entryPointsModule)).href);
 }
 
 function graphLoader(

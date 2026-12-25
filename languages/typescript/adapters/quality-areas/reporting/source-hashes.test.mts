@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { hash } from '../typed/repository.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
 import type { BranchMapEntry, Span } from '../typed/reporting.mts';
 import {
   describeUncoveredArms,

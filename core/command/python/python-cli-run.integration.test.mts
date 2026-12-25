@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { runCli as nitpickerCli } from '../../cli.mts';
 import { runCli } from '../../cli.mts';
 import { maskedDiagnostics } from '../../diff/reporting/test-support/output-expectations.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
@@ -11,13 +10,14 @@ import {
   formatterChecks,
 } from './test-support/formatter-conventions.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
-import { enforceableFindings, linkSentence, pickFields } from '../test-support/report-readers.mts';
+import { enforceableFindings, pickFields } from '../test-support/report-readers.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
 
-const { callsLog, pythonRepository, run, temporaryRoot } = usePythonFixtures(nitpickerCli);
+const { callsLog, pythonRepository, run, temporaryRoot } = usePythonFixtures(runCli);
 
 describe('nitpicker with "preset": "python" running the project', () => {
   it('fails a change that leaves the project without any test', async () => {

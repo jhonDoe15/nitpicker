@@ -1,10 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import {
-  depthFirst,
-  nameOf,
-  staticMethod,
-  type SourceCode,
-} from '../../../../typed/node-views.mts';
+import { nameOf, staticMethod, type SourceCode } from '../../../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../../../shared/traversal.mts';
 import { unwrapExpression, type FunctionNode } from '../../../scope/close-scopes.mts';
 import { ownNodes, returnedFrom } from '../makers.mts';
 

@@ -7,17 +7,13 @@ import ts from 'typescript';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import architectureConfig from '../../preset/defaults/dependency-cruiser.config.mts';
-import { strictSyntaxConfigFor as untypedStrictSyntaxConfigFor } from '../../preset/eslint-config/strict.mts';
-import { resolveLayout as untypedResolveLayout } from '../../preset/layout.mts';
+import { strictSyntaxConfigFor } from '../../preset/eslint-config/strict.mts';
+import { resolveLayout } from '../../preset/layout.mts';
 import { staticChecks } from '../../preset/quality-checks.mts';
 import { REACH_THROUGH_SHARED_RULE } from '../../preset/architecture/strict-boundary-rules.mts';
 import { fieldOf, isPlainObject, textOf } from '../../../../shared/values/readers.mts';
 import { sharedReachPath } from '../typed/checks/static-checks.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
-
-const resolveLayout: () => ReturnType<typeof untypedResolveLayout> = untypedResolveLayout;
-const strictSyntaxConfigFor: (layout: ReturnType<typeof untypedResolveLayout>) => unknown[] =
-  untypedStrictSyntaxConfigFor;
 
 function isRuleSet(value: unknown): value is IFlattenedRuleSet {
   return isPlainObject(value) && Array.isArray(value['forbidden']);

@@ -1,11 +1,4 @@
-import { readLayout as readUntypedLayout } from '../head-policy.mts';
-
-const readLayout: () => {
-  readonly sourceRoots: readonly string[];
-  readonly runtimeExcludedGlobs: readonly string[];
-  readonly testGlobs: readonly string[];
-  readonly testSupportGlobs: readonly string[];
-} = readUntypedLayout;
+import { readLayout } from '../head-policy.mts';
 
 const { sourceRoots, runtimeExcludedGlobs, testGlobs, testSupportGlobs } = readLayout();
 

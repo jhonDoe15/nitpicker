@@ -1,7 +1,9 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
-import { ancestorsOf, depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { nameOf, nodeChildren } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { moduleBindingsOf, moduleRef, typeImportsOf } from './origins/module-refs.mts';
 import { injected, madeBy, parameterOrigin, typeOrigin } from './origins/instances.mts';
 import type {

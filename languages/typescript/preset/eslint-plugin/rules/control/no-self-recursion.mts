@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { DOMAIN_FOLDER_PATH } from '../../../../../../shared/patterns/file-patterns.mts';
 import { reachable } from '../../../../../../shared/lists/cycles/counted-cycles.mts';
 import { withoutBounded, type Edge } from './recursion/bounded-cycles.mts';

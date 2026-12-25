@@ -1,10 +1,8 @@
 import type TypeScript from 'typescript';
 import type { Finding } from '../static-checks/shared.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { exceptionRoute as untypedExceptionRoute } from '../../../../shared/exceptions/rule-names.mts';
-import { appendSentence as untypedAppendSentence } from '../../../../shared/messages/exception-sentence.mts';
-import { definedField as untypedDefinedField } from '../../../../shared/messages/messages.mts';
-import { regexpRuleHints as untypedRegexpRuleHints } from '../../preset/eslint-config/regexp/regexp-rules.mts';
+import { exceptionRoute } from '../../../../shared/exceptions/rule-names.mts';
+import { appendSentence } from '../../../../shared/messages/exception-sentence.mts';
 import { restrictedMatchers as untypedRestrictedMatchers } from '../../preset/eslint-config/test-honesty/restricted-matchers.mts';
 
 export type HintInput = {
@@ -21,24 +19,6 @@ export type Rewriter = (input: Omit<HintInput, 'ruleId'>) => string | HintedFiel
 
 export type RouteSubject = { readonly rule: string; readonly path: string };
 
-const exceptionRouteOf: (finding: {
-  readonly rule: string;
-  readonly path: string;
-  readonly function: undefined;
-  readonly name: undefined;
-  readonly key: undefined;
-}) => string | undefined = untypedExceptionRoute;
-
-const appendSentence: (message: string, sentence: string | undefined) => string =
-  untypedAppendSentence;
-
-export const definedField: (
-  name: 'allowedForm',
-  value: string | undefined,
-) => { readonly allowedForm?: string } = untypedDefinedField;
-
-export const regexpRuleHints: () => (readonly [string, string])[] = untypedRegexpRuleHints;
-
 export function restrictedMatcherText(matcher: string): string | undefined {
   const text = fieldOf(untypedRestrictedMatchers, matcher);
   return typeof text === 'string' ? text : undefined;
@@ -54,7 +34,7 @@ const NO_ROUTE_RULES = new Set([
 export function eslintRoute({ rule, path: relativePath }: RouteSubject): string | undefined {
   return NO_ROUTE_RULES.has(rule)
     ? undefined
-    : exceptionRouteOf({
+    : exceptionRoute({
         rule,
         path: relativePath,
         function: undefined,

@@ -2,26 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withDefaultAnalyzerParallelism as untypedParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
+import { withDefaultAnalyzerParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import { runAnalyzers } from '../../../../core/diff/execution/run-analyzers.mts';
-import { configuredAnalyzers as untypedConfiguredAnalyzers } from '../diff/configured-analyzers.mts';
-import {
-  resolveHeadPolicy,
-  withHeadPolicyFileAsync as untypedWithHeadPolicyFileAsync,
-} from '../head-policy.mts';
+import { configuredAnalyzers } from '../diff/configured-analyzers.mts';
+import { resolveHeadPolicy, withHeadPolicyFileAsync } from '../head-policy.mts';
 
 type Files = Readonly<Record<string, string>>;
 type Dependencies = 'installed' | 'symlinked' | 'absent';
 type FindingView = { readonly rule: string; readonly path: string; readonly message: string };
-
-const withDefaultAnalyzerParallelism: <T>(run: () => Promise<T>) => Promise<T> = untypedParallelism;
-const configuredAnalyzers: (
-  environment: Record<string, string>,
-) => readonly { readonly name: string }[] = untypedConfiguredAnalyzers;
-const withHeadPolicyFileAsync: <T>(
-  policy: unknown,
-  operation: (headPolicyFile: string) => Promise<T>,
-) => Promise<T> = untypedWithHeadPolicyFileAsync;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../..');
 const WARM_UP_TIMEOUT_MS = 60_000;

@@ -3,7 +3,8 @@ import { Linter } from 'eslint';
 import hooks from 'eslint-plugin-react-hooks';
 import parser from '@typescript-eslint/parser';
 import { describe, expect, it } from 'vitest';
-import { ruleNamed, withReportFilter } from '../../../../typed/rule-views.mts';
+import { ruleNamed } from '../../../../typed/rule-views.mts';
+import { withReportFilter } from '../../../../rule-hints.mts';
 import { withHookExemptions } from './hook-exemptions.mts';
 import { exemptHookCases, keptHookCases } from './test-support/hook-cases.mts';
 

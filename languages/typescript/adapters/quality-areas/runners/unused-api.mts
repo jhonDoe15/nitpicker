@@ -1,19 +1,23 @@
 import type { Finding } from '../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../typed/area-types.mts';
-import type { KnipReport } from '../../../preset/unused-api/test-only/typed/knip-types.mts';
+import type {
+  KnipReport,
+  KnipConfig,
+} from '../../../preset/unused-api/test-only/typed/knip-types.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
-import { readHeadPolicy, readLayout } from '../../typed/head-policy.mts';
 import { type KnipOutcome, knipReportOf as reportOf } from '../knip/knip-run.mts';
+import { readHeadPolicy, readLayout } from '../../../preset/head-policy.mts';
+import { exceptionMatcher } from '../../../../../shared/rules/exceptions.mts';
 import {
-  type KnipConfig,
-  exceptionMatcher,
   layoutKnipProductionConfig,
-  loadPackages,
-  needsProductionRun,
-  reexportScan,
-  testOnlyExportFindings,
   withEntryExports,
-} from '../typed/policy.mts';
+} from '../../../preset/unused-api/test-only/production-config.mts';
+import { loadPackages } from '../../../preset/unused-api/workspace/packages.mts';
+import {
+  needsProductionRun,
+  testOnlyExportFindings,
+} from '../../../preset/unused-api/test-only/test-only-exports.mts';
+import { reexportScan } from '../../../preset/unused-api/test-only/reexported-exports.mts';
 import { failure } from './program/program-analysis.mts';
 
 export type TestOnlyRuns = {
