@@ -1,15 +1,8 @@
-//! Which props a component may read, judged from its own tree, and which props other code reads from a rendered
-//! element (`child.props.title`). A prop that neither reads is dropped by the component.
-use super::Analysis;
-use super::imports::symbols_ahead;
-use super::resolve::{referenced_symbol, target_of_symbol};
-use super::sites::Elements;
+//! Which props a component may read, judged from its own tree.
 use super::syntax::{callee_name, is_wrapper_call, literal_key_name, text, unwrap_expression};
-use super::taken::element_reads;
-use super::targets::in_documentation;
-use crate::typescript::types::nodes::{NodeTable, ROOT};
+use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as K;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 /// How many variables that hold the same props are followed.
 const FOLLOWED: usize = 20;
@@ -34,11 +27,12 @@ impl Reads {
     pub fn reads_all(&self) -> bool {
         self.all
     }
-    pub fn names(&self, name: &str) -> bool {
-        self.names.contains(name)
-    }
     pub fn include(&mut self, other: Reads) {
         self.names.extend(other.names);
+    }
+    pub fn merge(&mut self, other: &Reads) {
+        self.all |= other.all;
+        self.names.extend(other.names.iter().cloned());
     }
     fn add(&mut self, name: Option<String>) {
         match name {
@@ -46,14 +40,6 @@ impl Reads {
             None => self.all = true,
         }
     }
-}
-
-/// What the project reads of its components from outside them.
-#[derive(Default)]
-pub struct OutsideReads {
-    pub elements: Elements,
-    /// Targets whose own type another type is made of (`ComponentProps<typeof Part>`).
-    typed: HashSet<usize>,
 }
 
 pub fn is_named(table: &NodeTable, node: u32, name: &str) -> bool {
@@ -254,62 +240,4 @@ pub fn props_read(table: &NodeTable, function: u32) -> Reads {
         _ => reads.all = true,
     }
     reads
-}
-
-/// Adds what the code of a file reads of the elements it is given.
-pub fn note_element_reads(analysis: &mut Analysis, table: &NodeTable, nodes: &[u32]) {
-    for node in nodes.iter().copied() {
-        if let Some(reads) = element_reads(table, node) {
-            analysis.registry.outside.elements.note(table, node, reads);
-        }
-    }
-}
-
-/// Adds the targets whose type a file takes, among the names that `may_be_target` lets through.
-pub fn note_typed_targets(
-    analysis: &mut Analysis,
-    path: &str,
-    table: &NodeTable,
-    may_be_target: impl Fn(u32) -> bool,
-) -> Result<(), String> {
-    let nodes = (ROOT..table.count()).filter(|node| !in_documentation(table, *node));
-    let named: Vec<u32> = nodes
-        .filter_map(|node| match table.kind(node) {
-            K::TYPE_QUERY => table.child(node, "exprName"),
-            K::IMPORT_TYPE => table.child(node, "qualifier"),
-            _ => None,
-        })
-        .filter(|name| may_be_target(*name))
-        .filter_map(|name| {
-            if table.kind(name) == K::QUALIFIED_NAME {
-                table.child(name, "right")
-            } else {
-                Some(name)
-            }
-        })
-        .collect();
-    symbols_ahead(analysis, path, table, &named);
-    for name in named {
-        let symbol = referenced_symbol(analysis, path, table, name)?;
-        let target = target_of_symbol(analysis, symbol.as_deref());
-        analysis.registry.outside.typed.extend(target);
-    }
-    Ok(())
-}
-
-/// Keeps a member unread only when nothing outside its component reads it either.
-pub fn settle(analysis: &mut Analysis) {
-    let registry = &mut analysis.registry;
-    let known: HashSet<String> = registry.targets.iter().map(|target| target.name.clone()).collect();
-    let mut read_elsewhere: HashMap<String, bool> = HashMap::new();
-    for (index, target) in registry.targets.iter_mut().enumerate() {
-        for member in &mut target.members {
-            member.unread &= !registry.outside.typed.contains(&index)
-                && !registry.outside.elements.may_read(index, &member.name, &known);
-            *read_elsewhere.entry(member.declaration.clone()).or_default() |= !member.unread;
-        }
-    }
-    for member in registry.targets.iter_mut().flat_map(|target| &mut target.members) {
-        member.unread &= !read_elsewhere[&member.declaration];
-    }
 }
