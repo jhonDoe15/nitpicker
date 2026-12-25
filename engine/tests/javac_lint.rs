@@ -33,6 +33,14 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("members/m/Patterns.java", "deprecation"),
     ("members/m/Patterns.java", "removal"),
     ("members/m/Patterns.java", "unchecked"),
+    ("inferred/v/BoundedLoops.java", "unchecked"),
+    ("inferred/v/Printed.java", "deprecation"),
+    ("inferred/v/Printed.java", "removal"),
+    ("inferred/v/PrintedInside.java", "deprecation"),
+    ("inferred/v/PrintedInside.java", "removal"),
+    ("inferred/v/PrintedOverride.java", "deprecation"),
+    ("inferred/v/PrintedOverride.java", "removal"),
+    ("inferred/v/PrintedRaw.java", "unchecked"),
     ("names/n/Branches.java", "cast"),
     ("names/n/Branches.java", "unchecked"),
     ("names/n/InferredCasts.java", "cast"),
@@ -50,6 +58,16 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("names/n/WildVars.java", "unchecked"),
     ("names/n/WrittenCasts.java", "unchecked"),
     ("raw/p/Basics.java", "unchecked"),
+    ("packages/a/package-info.java", "deprecation"),
+    ("packages/a/package-info.java", "removal"),
+    ("packages/b/package-info.java", "deprecation"),
+    ("packages/b/package-info.java", "removal"),
+    ("packages/c/package-info.java", "deprecation"),
+    ("packages/c/package-info.java", "removal"),
+    ("packages/d/package-info.java", "deprecation"),
+    ("packages/d/package-info.java", "removal"),
+    ("packages/e/package-info.java", "deprecation"),
+    ("packages/e/package-info.java", "removal"),
     ("raw/p/ClassArguments.java", "unchecked"),
     ("raw/p/Inner.java", "unchecked"),
     ("raw/p/Places.java", "unchecked"),
@@ -80,7 +98,19 @@ const HANDED_BACK_BEFORE_21: &[(&str, &str)] = &[("unchecked/r/ObjectBoundArrays
 
 /// What a javac from 25 adds to `HANDED_BACK`: it checks the type of the `var` of a `for` over elements for raw types,
 /// which the engine cannot answer where javac infers what the loop goes over.
-const HANDED_BACK_FROM_25: &[(&str, &str)] = &[("names/n/InferredLoops.java", "rawtypes")];
+const HANDED_BACK_FROM_25: &[(&str, &str)] = &[
+    ("inferred/v/BoundedLoops.java", "deprecation"),
+    ("inferred/v/BoundedLoops.java", "removal"),
+    ("inferred/v/Captured.java", "deprecation"),
+    ("inferred/v/Captured.java", "removal"),
+    ("inferred/v/CapturedLists.java", "deprecation"),
+    ("inferred/v/CapturedLists.java", "removal"),
+    ("inferred/v/Lower.java", "deprecation"),
+    ("inferred/v/Lower.java", "removal"),
+    ("inferred/v/Wild.java", "deprecation"),
+    ("inferred/v/Wild.java", "removal"),
+    ("names/n/InferredLoops.java", "rawtypes"),
+];
 
 /// The javac majors the engine matches, with the file of the rows that javac gives.
 const MAJORS: &[(u32, &str)] = &[(17, "javac-lint-17.json"), (21, "javac-lint.json"), (25, "javac-lint-25.json")];
@@ -260,4 +290,23 @@ fn lombok_sources_differ_from_the_lint_compile_only_where_listed() {
     differences.extend(found.difference(&expected).map(|row| format!("extra: {}", shown(row))));
     println!("javac-lint with Lombok, {} of {} rows equal:\n{}", expected.intersection(&found).count(), expected.len(), differences.join("\n"));
     assert_eq!(differences, LOMBOK_DIFFERENCES);
+}
+
+/// Whether the engine hands back the calls of a compiled method whose parameter types javac prints with annotations.
+fn hands_back_printed(major: u32) -> Option<bool> {
+    let jdk = jdk_of(major)?;
+    let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/javac-lint/inferred");
+    let classes = std::env::temp_dir().join(format!("nitpicker-engine-javac-lint-marks-{major}-{}", std::process::id()));
+    let sources = ["Gone", "Old", "Marked"].map(|name| case.join("lib").join(name).with_extension("java"));
+    let compiled = Command::new(jdk.join("bin/javac")).args(["-nowarn", "-d"]).arg(&classes).args(sources).status().expect("javac runs");
+    assert!(compiled.success());
+    let (_, handed) = found_in(&case.join("v"), "v", (&jdk, major), &["--classpath", classes.to_str().expect("path")]);
+    let _ = std::fs::remove_dir_all(&classes);
+    Some(["Printed", "PrintedInside"].iter().all(|name| handed.contains(&(format!("v/{name}.java"), "removal".to_string()))))
+}
+
+#[test]
+fn javac_prints_the_annotations_of_a_compiled_parameter_type_from_22_on() {
+    assert_ne!(hands_back_printed(21), Some(true));
+    assert_ne!(hands_back_printed(25), Some(false));
 }

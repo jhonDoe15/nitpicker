@@ -633,6 +633,12 @@ impl<'a> Resolver<'a> {
         listed.map(one).collect::<Vec<_>>().join(",")
     }
 
+    /// Whether a parameter is written with an annotation inside its type, not before it.
+    fn annotated_type(&self, parameter: Node) -> bool {
+        let outside = |part: &Node| part.kind() != "modifiers";
+        children(parameter).iter().filter(|part| outside(part)).any(|part| self.file.text_of(*part).contains('@'))
+    }
+
     /// Whether a method carries an annotation that makes it an initializer.
     fn starts(&self, member: Node) -> bool {
         crate::java::helpers::annotation_names(self.file, member).into_iter().any(|written| {
@@ -739,6 +745,7 @@ impl<'a> Resolver<'a> {
             result_marks: Vec::new(),
             immutable_type_parameters: Self::marks_type_parameter(member, |name| self.file.text_of(name), "ImmutableTypeParameter"),
             nullness_marks: false,
+            parameter_marks: formal.iter().any(|parameter| self.annotated_type(*parameter)),
             generated: false,
             halts: false,
         }
