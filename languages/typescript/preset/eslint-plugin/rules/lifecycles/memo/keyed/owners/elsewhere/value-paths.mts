@@ -4,21 +4,33 @@ import {
   endsWhenDone,
   functionAround,
   isCall,
+  isDroppedCreation,
   isInline,
   isKeptOrDropped,
   isReturned,
+  keeps,
   runsAtOnce,
   starts,
   takesIn,
   type Call,
 } from './calls.mts';
-import { creationBy, nameOfMaker } from './creation-sites.mts';
-import { boundNames, isClosure, isMadeHere, usesOf } from './local-names.mts';
+import { creationBy, localNameOf } from './creation-sites.mts';
+import { argumentFor, nameInside } from './types/options.mts';
+import { givesBack, isPlainData } from './types/plain-data.mts';
+import { boundNames, isClosure, isMadeHere, isNew, usesOf } from './local-names.mts';
 
 type Node = TypeScript.Node;
 type Next = { readonly values: readonly Node[]; readonly holders: readonly Node[] };
 type Step = Next | undefined;
-type Seen = ReadonlySet<Node>;
+type Entry = {
+  readonly fn: Node;
+  readonly parameter: TypeScript.ParameterDeclaration;
+};
+type Walk = {
+  readonly seen: Set<Node>;
+  readonly entered: Set<Node>;
+  readonly checker: TypeScript.TypeChecker;
+};
 
 const ENDS: Next = { values: [], holders: [] };
 const LEAVES = undefined;
@@ -103,37 +115,74 @@ function binaryStep(value: Node, parent: TypeScript.BinaryExpression): Step {
   return isAssigned ? assignedStep(value, parent.left) : ENDS;
 }
 
-function receiverOf({ expression }: Call): Node | undefined {
+function receiverOf({ expression, arguments: given }: Call): Node | undefined {
+  if (ts.isPropertyAccessExpression(expression) && expression.name.text === 'assign') {
+    return given?.[0];
+  }
   return ts.isPropertyAccessExpression(expression) ? expression.expression : undefined;
 }
 
 function takenStep(call: Call): Step {
   const receiver = receiverOf(call);
   const taken = receiver && localStep(receiver);
-  return ts.isExpressionStatement(call.parent) ? taken : goesTo([call, ...(taken?.values ?? [])]);
+  const isTakenAway = taken === undefined && keeps(call) && !isNew(receiver);
+  return isTakenAway || ts.isExpressionStatement(call.parent)
+    ? taken
+    : goesTo([call, ...(taken?.values ?? [])]);
 }
 
-function closureStep(value: Node, call: Call, seen: Seen): Step {
+function enteredBy(value: Node, call: Call, checker: TypeScript.TypeChecker): Entry | undefined {
+  const fn = ts.isIdentifier(call.expression)
+    ? checker.getResolvedSignature(call)?.declaration
+    : undefined;
+  const parameter = fn?.parameters[call.arguments?.findIndex((each) => each === value) ?? 0];
+  return fn !== undefined &&
+    parameter !== undefined &&
+    ts.isParameter(parameter) &&
+    parameter.dotDotDotToken === undefined &&
+    'body' in fn &&
+    fn.body !== undefined
+    ? { fn, parameter }
+    : undefined;
+}
+
+function insideStep(value: Node, call: Call, { entered, checker }: Walk): Step {
+  const entry = enteredBy(argumentFor(value), call, checker);
+  const inside = entry && namedStep(nameInside(value, entry.parameter), entry.parameter);
+  if (entry === undefined || inside === undefined) {
+    return LEAVES;
+  }
+  entered.add(entry.fn);
+  return goesTo([call, ...inside.values]);
+}
+
+function closureStep(value: Node, call: Call, walk: Walk): Step {
   const receiver = receiverOf(call);
-  if (receiver !== undefined && seen.has(receiver)) {
+  if (receiver !== undefined && walk.seen.has(receiver)) {
     return ENDS;
   }
   if (runsAtOnce(value, call)) {
     return isInline(value) ? ENDS : goesTo([call]);
   }
-  return takesIn(call) || isKeptOrDropped(call) ? LEAVES : takenStep(call);
-}
-
-function givenStep(value: Node, call: Call, seen: Seen): Step {
-  if (isClosure(value)) {
-    return closureStep(value, call, seen);
+  if (takesIn(call)) {
+    return LEAVES;
   }
-  return takesIn(call) ? LEAVES : takenStep(call);
+  return isKeptOrDropped(call) ? insideStep(value, call, walk) : takenStep(call);
 }
 
-function callStep(value: Node, call: Call, seen: Seen): Step {
+function givenStep(value: Node, call: Call, walk: Walk): Step {
+  if (isClosure(value) || runsAtOnce(value, call)) {
+    return closureStep(value, call, walk);
+  }
+  if (takesIn(call)) {
+    return LEAVES;
+  }
+  return takenStep(call) ?? insideStep(value, call, walk);
+}
+
+function callStep(value: Node, call: Call, walk: Walk): Step {
   if (call.expression !== value) {
-    return givenStep(value, call, seen);
+    return givenStep(value, call, walk);
   }
   return starts(call) ? LEAVES : ENDS;
 }
@@ -155,15 +204,15 @@ function isStatic({ modifiers }: TypeScript.PropertyDeclaration): boolean {
   return modifiers?.some(({ kind }) => kind === ts.SyntaxKind.StaticKeyword) ?? false;
 }
 
-function keptStep(value: Node, seen: Seen): Step {
-  const { parent } = value;
+function keptStep(value: Node, walk: Walk): Step {
+  const { parent } = argumentFor(value);
   if (ts.isVariableDeclaration(parent) || ts.isParameter(parent)) {
     return namedStep(parent.name, value);
   }
   if (ts.isPropertyDeclaration(parent)) {
     return isStatic(parent) ? LEAVES : heldBy(parent.parent);
   }
-  return isCall(parent) ? callStep(value, parent, seen) : operandStep(value, parent);
+  return isCall(parent) ? callStep(value, parent, walk) : operandStep(value, parent);
 }
 
 function functionStep(value: Node): Step {
@@ -178,35 +227,61 @@ function resultsOf(fn: Node): Step {
   if (isInline(fn) && isCall(parent)) {
     return goesTo([parent]);
   }
-  const name = nameOfMaker(fn);
+  const name = localNameOf(fn);
   const uses = name === undefined ? undefined : usesOf(name, fn);
   return uses && goesTo(uses.map(creationBy).filter((call) => call !== undefined));
 }
 
-function returnedStep(value: Node, seen: Seen): Step {
+function handsOnResult({ parent }: Node): boolean {
+  return (
+    isCall(parent) &&
+    !ts.isExpressionStatement(parent.parent) &&
+    !ts.isVoidExpression(parent.parent) &&
+    !takesIn(parent) &&
+    !keeps(parent)
+  );
+}
+
+function returnedStep(value: Node, walk: Walk): Step {
   const fn = functionAround(value);
   if (fn === undefined) {
     return LEAVES;
   }
+  if (walk.entered.has(fn)) {
+    return ENDS;
+  }
   const isCallback = isCall(fn.parent) && runsAtOnce(fn, fn.parent);
-  return isCallback || seen.has(fn) ? resultsOf(fn) : heldBy(fn);
+  return isCallback || handsOnResult(fn) || walk.seen.has(fn) ? resultsOf(fn) : heldBy(fn);
 }
 
-function stepFrom(value: Node, seen: Seen): Step {
+function stepFrom(value: Node, walk: Walk): Step {
   if (ts.isFunctionLike(value) && !isInline(value)) {
     return functionStep(value);
   }
   if (isReturned(value)) {
-    return returnedStep(value, seen);
+    return returnedStep(value, walk);
   }
-  return ENDING.has(value.parent.kind) ? ENDS : keptStep(value, seen);
+  if (isDroppedCreation(value)) {
+    return LEAVES;
+  }
+  return ENDING.has(value.parent.kind) ? ENDS : keptStep(value, walk);
 }
 
-export function holdersOf(creation: Node): Node[] | undefined {
-  const values = new Set([creation]);
+function isOver(value: Node, creation: Node, checker: TypeScript.TypeChecker): boolean {
+  if (value === creation || ts.isFunctionLike(value)) {
+    return false;
+  }
+  return endsWhenDone(value) ? !givesBack(checker, value, creation) : isPlainData(checker, value);
+}
+
+export function holdersOf(
+  creation: Node,
+  checker: TypeScript.TypeChecker,
+): readonly Node[] | undefined {
+  const walk = { seen: new Set([creation]), entered: new Set<Node>(), checker };
   const holders: Node[] = [];
-  for (const value of values) {
-    const next = value !== creation && endsWhenDone(value) ? ENDS : stepFrom(value, values);
+  for (const value of walk.seen) {
+    const next = isOver(value, creation, checker) ? ENDS : stepFrom(value, walk);
     if (next === undefined) {
       return undefined;
     }
@@ -214,7 +289,7 @@ export function holdersOf(creation: Node): Node[] | undefined {
       holders.push(holder);
     }
     for (const each of next.values) {
-      values.add(each);
+      walk.seen.add(each);
     }
   }
   return holders;

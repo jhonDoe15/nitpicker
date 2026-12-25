@@ -23,6 +23,13 @@ use owners::elsewhere::is_made_per_operation;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+/// The name of the method or the field that a function is the value of.
+fn member_name(function: Node<'_>) -> Option<Node<'_>> {
+    let member = function.parent().filter(|parent| parent.is("MethodDefinition") || parent.is("Property") || parent.is("PropertyDefinition"))?;
+    let is_value = member.node("value") == Some(function);
+    member.node("key").filter(|key| is_value && !member.flag("computed") && key.is("Identifier"))
+}
+
 pub struct KeyedCaches<'c, 'a, 'v> {
     pub source: &'c str,
     pub scopes: &'c Scopes<'a, 'v>,
@@ -53,12 +60,11 @@ impl<'c, 'a, 'v> KeyedCaches<'c, 'a, 'v> {
     /// `isShortLivedOwner`: asked last, because it reads the other files of the program.
     fn is_short_lived(&self, container: Node<'v>) -> bool {
         let owner = if container.is("ClassBody") { container.parent() } else { Some(container) };
-        let Some(name) = owner.and_then(function_binding) else { return false };
+        let Some(name) = owner.and_then(|owner| function_binding(owner).or_else(|| member_name(owner))) else { return false };
         let mut types = self.types.borrow_mut();
         let handle = types.handle_at(Some(kind::IDENTIFIER), name.start(), name.end());
         let declared = handle.and_then(|handle| At::of(&mut types, &handle)).and_then(|name| name.parent());
-        let maker = declared
-            .and_then(|declared| if declared.is(kind::VARIABLE_DECLARATION) { declared.child("initializer") } else { Some(declared) });
+        let maker = declared.and_then(|declared| declared.child("initializer").or(Some(declared)));
         maker.is_some_and(|maker| is_made_per_operation(&mut types, maker))
     }
 

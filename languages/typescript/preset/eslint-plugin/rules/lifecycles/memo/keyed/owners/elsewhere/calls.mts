@@ -9,6 +9,9 @@ const STARTS =
 const TAKES_IN =
   /^(?:addEventListener|addListener|mount|on|once|register|setInterval|subscribe|use)(?![a-z])/u;
 const MAKES = /^(?:build|create|init|initialize|make|new|open|setup)(?![a-z])/u;
+const KEEPS =
+  /^_?(?:add|append|assign|attach|bind|enqueue|getOr|keep|manage|provide|push|register|set|track|unshift)(?![a-z])/u;
+const GETS_OR_KEEPS = /^getOr(?![a-z])/u;
 const RUNS_AT_ONCE =
   /^(?:every|filter|find|findIndex|flatMap|forEach|from|map|reduce|some|sort|toSorted)$/u;
 
@@ -31,6 +34,18 @@ export function starts(call: Call): boolean {
 
 export function takesIn(call: Call): boolean {
   return starts(call) || TAKES_IN.test(calledName(call));
+}
+
+export function keeps(call: Call): boolean {
+  const isMethod = ts.isPropertyAccessExpression(call.expression);
+  return (isMethod ? KEEPS : GETS_OR_KEEPS).test(calledName(call));
+}
+
+export function isDroppedCreation(value: Node): boolean {
+  const { parent } = value;
+  return (
+    ts.isNewExpression(value) && (ts.isExpressionStatement(parent) || ts.isVoidExpression(parent))
+  );
 }
 
 export function runsAtOnce(value: Node, call: Call): boolean {
@@ -60,7 +75,7 @@ function isWaitedFor(value: Node): boolean {
   );
 }
 
-export function endsWhenDone(value: Node): boolean {
+export function endsWhenDone(value: Node): value is TypeScript.CallExpression {
   return ts.isCallExpression(value) && !MAKES.test(calledName(value)) && isWaitedFor(value);
 }
 

@@ -18,6 +18,27 @@ const MENTIONING = new Set([
   ts.SyntaxKind.QualifiedName,
 ]);
 
+const MEMBERS = new Set([
+  ts.SyntaxKind.MethodDeclaration,
+  ts.SyntaxKind.MethodSignature,
+  ts.SyntaxKind.PropertyAssignment,
+  ts.SyntaxKind.PropertyDeclaration,
+  ts.SyntaxKind.PropertySignature,
+]);
+const MOST_FILES_WITH_A_MEMBER = 300;
+
+type Member =
+  | TypeScript.MethodDeclaration
+  | TypeScript.MethodSignature
+  | TypeScript.PropertyAssignment
+  | TypeScript.PropertyDeclaration
+  | TypeScript.PropertySignature;
+
+export type Places = {
+  readonly creations: readonly Call[];
+  readonly subclasses: readonly TypeScript.Node[];
+};
+
 function isTestBeside(fileName: string, owner: string): boolean {
   const folders = owner.split('/').slice(0, -1);
   const parts = fileName.split('/');
@@ -26,7 +47,15 @@ function isTestBeside(fileName: string, owner: string): boolean {
   return TEST_FOLDER.test(place) || TEST_FILE.test(place);
 }
 
-export function nameOfMaker(maker: TypeScript.Node): string | undefined {
+function isMember(node: TypeScript.Node): node is Member {
+  return MEMBERS.has(node.kind);
+}
+
+function memberOf(maker: TypeScript.Node): Member | undefined {
+  return ts.isClassLike(maker) ? undefined : [maker, maker.parent].find(isMember);
+}
+
+export function localNameOf(maker: TypeScript.Node): string | undefined {
   if (ts.isClassLike(maker) || ts.isFunctionDeclaration(maker)) {
     return maker.name?.text;
   }
@@ -34,6 +63,11 @@ export function nameOfMaker(maker: TypeScript.Node): string | undefined {
   return ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)
     ? parent.name.text
     : undefined;
+}
+
+function nameOfMaker(maker: TypeScript.Node): string | undefined {
+  const name = memberOf(maker)?.name;
+  return name !== undefined && ts.isIdentifier(name) ? name.text : localNameOf(maker);
 }
 
 export function creationBy(reference: TypeScript.Node): Call | undefined {
@@ -56,13 +90,29 @@ function isMention({ parent }: TypeScript.Node): boolean {
   );
 }
 
-function isDeclaredName({ parent }: TypeScript.Node, maker: TypeScript.Node): boolean {
-  return parent === maker || parent === maker.parent;
+function isDeclaredName(name: TypeScript.Node, maker: TypeScript.Node): boolean {
+  const { parent } = name;
+  return parent === maker || parent === maker.parent || (isMember(parent) && parent.name === name);
 }
 
 function isHandedOn(name: TypeScript.Node, maker: TypeScript.Node): boolean {
-  const extended = ts.isExpressionWithTypeArguments(name.parent);
-  return extended || isRenamed(name) || !(isMention(name) || isDeclaredName(name, maker));
+  const isSpecialised =
+    ts.isExpressionWithTypeArguments(name.parent) && !ts.isHeritageClause(name.parent.parent);
+  return isSpecialised || isRenamed(name) || !(isMention(name) || isDeclaredName(name, maker));
+}
+
+function subclassBy({ parent }: TypeScript.Node): TypeScript.Node | undefined {
+  if (!ts.isExpressionWithTypeArguments(parent) || !ts.isHeritageClause(parent.parent)) {
+    return undefined;
+  }
+  const { token, parent: heir } = parent.parent;
+  return token === ts.SyntaxKind.ExtendsKeyword && ts.isClassLike(heir) ? heir : undefined;
+}
+
+function isPlace(name: TypeScript.Node, maker: TypeScript.Node): boolean {
+  return (
+    creationBy(name) !== undefined || subclassBy(name) !== undefined || isHandedOn(name, maker)
+  );
 }
 
 function referenceOf(name: TypeScript.Identifier): TypeScript.Node {
@@ -101,41 +151,81 @@ function namesIn(
 ): TypeScript.Identifier[] {
   const owner = maker.getSourceFile().fileName;
   const module = moduleNameOf(owner);
-  return program
+  const files = program
     .getSourceFiles()
     .filter((file) => isProjectSource(file, NO_PATH) && !isTestBeside(file.fileName, owner))
-    .filter(({ text }) => text.includes(name) || text.includes(module))
-    .flatMap((file) => {
-      const names = new Set([name, ...importedNames(file, name, module)]);
-      return descendantsOf(file)
-        .filter((node) => ts.isIdentifier(node))
-        .filter(({ text }) => names.has(text));
-    });
-}
-
-function isNamedBy(
-  checker: TypeScript.TypeChecker,
-  node: TypeScript.Node,
-  maker: TypeScript.Node,
-): boolean {
-  const declarations = checker.getTypeAtLocation(node).getSymbol()?.declarations ?? [];
-  return declarations.some((declaration) => declaration === maker);
-}
-
-export function creationsOf(
-  program: TypeScript.Program,
-  maker: TypeScript.Node,
-): Call[] | undefined {
-  const name = nameOfMaker(maker);
-  const checker = program.getTypeChecker();
-  const references = name === undefined ? [] : namesIn(program, name, maker).map(referenceOf);
-  const isHandedOnAsValue = references.some(
-    (node) =>
-      creationBy(node) === undefined && isHandedOn(node, maker) && isNamedBy(checker, node, maker),
-  );
-  const creations = references.flatMap((node) => {
-    const creation = creationBy(node);
-    return creation !== undefined && isNamedBy(checker, node, maker) ? [creation] : [];
+    .filter(({ text }) => text.includes(name) || text.includes(module));
+  if (memberOf(maker) !== undefined && files.length > MOST_FILES_WITH_A_MEMBER) {
+    return [];
+  }
+  return files.flatMap((file) => {
+    const names = new Set([name, ...importedNames(file, name, module)]);
+    return descendantsOf(file)
+      .filter((node) => ts.isIdentifier(node))
+      .filter(({ text }) => names.has(text));
   });
-  return isHandedOnAsValue || creations.length === 0 ? undefined : creations;
+}
+
+function contractsOf(checker: TypeScript.TypeChecker, { parent }: Member): TypeScript.Type[] {
+  if (ts.isObjectLiteralExpression(parent)) {
+    return [checker.getContextualType(parent)].filter((type) => type !== undefined);
+  }
+  return ts.isClassLike(parent)
+    ? (parent.heritageClauses ?? [])
+        .flatMap(({ types }) => types)
+        .map((type) => checker.getTypeAtLocation(type))
+    : [];
+}
+
+function isSignature(declaration: TypeScript.Declaration): boolean {
+  return (
+    (ts.isMethodSignature(declaration) || ts.isFunctionTypeNode(declaration)) &&
+    isProjectSource(declaration.getSourceFile(), NO_PATH)
+  );
+}
+
+function standsFor(checker: TypeScript.TypeChecker, maker: TypeScript.Node, name: string) {
+  const member = memberOf(maker);
+  const contracts = member === undefined ? [] : contractsOf(checker, member);
+  const promised = new Set<TypeScript.Node | undefined>(
+    contracts.flatMap((type) => type.getProperty(name)?.declarations ?? []),
+  );
+  function fits(node: TypeScript.Node): boolean {
+    return (
+      promised.size === 0 ||
+      checker.isTypeAssignableTo(checker.getTypeAtLocation(maker), checker.getTypeAtLocation(node))
+    );
+  }
+  function declarationsAt(node: TypeScript.Node): readonly TypeScript.Declaration[] {
+    return checker.getTypeAtLocation(node).getSymbol()?.declarations ?? [];
+  }
+  function isMaker(node: TypeScript.Node): boolean {
+    return declarationsAt(node).some(
+      (each) => each === maker || promised.has(each) || promised.has(each.parent),
+    );
+  }
+  function mayBeMaker(node: TypeScript.Node): boolean {
+    const declarations = declarationsAt(node);
+    const isUnknown = declarations.length === 0 && creationBy(node) !== undefined;
+    return (
+      isMaker(node) ||
+      (member !== undefined && (isUnknown || (declarations.some(isSignature) && fits(node))))
+    );
+  }
+  return { isMaker, mayBeMaker };
+}
+
+export function placesOf(program: TypeScript.Program, maker: TypeScript.Node): Places | undefined {
+  const name = nameOfMaker(maker);
+  if (name === undefined) {
+    return undefined;
+  }
+  const { isMaker, mayBeMaker } = standsFor(program.getTypeChecker(), maker, name);
+  const references = namesIn(program, name, maker)
+    .map(referenceOf)
+    .filter((node) => isPlace(node, maker) && mayBeMaker(node));
+  const creations = references.map(creationBy).filter((call) => call !== undefined);
+  const subclasses = references.map(subclassBy).filter((found) => found !== undefined);
+  const isKnown = creations.length + subclasses.length === references.length;
+  return isKnown && references.some(isMaker) ? { creations, subclasses } : undefined;
 }

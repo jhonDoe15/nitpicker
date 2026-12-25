@@ -53,7 +53,10 @@ function isNamed(node: Node): node is Named {
 function isKeyOrDeclared(name: Node): boolean {
   const { parent } = name;
   return (
-    (isNamed(parent) || ts.isPropertyAccessExpression(parent) || ts.isPropertyAssignment(parent)) &&
+    (isNamed(parent) ||
+      ts.isTypeElement(parent) ||
+      ts.isPropertyAccessExpression(parent) ||
+      ts.isPropertyAssignment(parent)) &&
     (parent.name === name || ts.isBindingElement(parent))
   );
 }
@@ -135,17 +138,22 @@ function startOf(value: Node): Node | undefined {
   return starts.at(-1);
 }
 
-export function isMadeHere(name: TypeScript.Identifier): boolean {
-  const declaration = declarationFor(name, name.text);
-  if (declaration === undefined || !ts.isVariableDeclaration(declaration)) {
-    return false;
-  }
-  const start = declaration.initializer && startOf(declaration.initializer);
+export function isNew(value: Node | undefined): boolean {
+  const start = value && startOf(value);
   return (
     start !== undefined &&
     (ts.isNewExpression(start) ||
       ts.isArrayLiteralExpression(start) ||
       ts.isObjectLiteralExpression(start))
+  );
+}
+
+export function isMadeHere(name: TypeScript.Identifier): boolean {
+  const declaration = declarationFor(name, name.text);
+  return (
+    declaration !== undefined &&
+    ts.isVariableDeclaration(declaration) &&
+    isNew(declaration.initializer)
   );
 }
 

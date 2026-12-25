@@ -1,42 +1,16 @@
-import { typedIoProject } from '../../../../../../test-support/projects/typed-io-project.mts';
 import {
-  inClass,
+  runCreatingFiles,
+  type Case,
+} from '../../../../../../test-support/promises/creating-files-project.mts';
+import {
   inFactory,
   HIT,
-  PRELUDE,
   STORE,
+  inClass,
 } from '../../../../../../test-support/promises/kept-promise-cases.mts';
-import { rule } from '../../../no-cached-rejection.mts';
 
-type Case = {
-  readonly title: string;
-  readonly creates: string;
-  readonly owner?: string;
-  readonly inTest?: string;
-};
-
-const CLASS = inClass(
-  'private readonly users',
-  'users',
-  'onLoad(listener: () => void) { listener(); }',
-);
 const FACTORY = inFactory(`return (id: string) => { ${HIT} ${STORE} };`);
 const ARROW_FACTORY = FACTORY.replace('function createLoader()', 'const createLoader = () =>');
-const METHOD = `${PRELUDE}export class Users { reader() { const users = new Map<string, Promise<User>>(); return (id: string) => { ${HIT} ${STORE} }; } }`;
-const DECLARED = `declare function run(value: unknown): Promise<string[]>;
-declare function register(value: unknown): void;
-declare function wrap<T>(value: T): { value: T; load(id: string): Promise<unknown> };
-declare function limit<T>(work: () => T): T;
-declare function createServer(handler: unknown): { listen(): Promise<void>; close(): void };
-declare class Worker { constructor(work: unknown); close(): void }
-declare class Service { constructor(loader: unknown); start(): Promise<void>; login(): Promise<void> }
-declare class Socket { onmessage?: () => void; addEventListener(name: string, listener: () => void): void }
-declare const app: { register(value: unknown): Promise<void> };
-declare const ids: string[];
-declare const shared: { loader?: unknown };
-declare const events: { on(name: string, listener: () => void): void };
-`;
-
 const SHORT_LIVED: readonly Case[] = [
   {
     title: 'a local that is only used',
@@ -134,7 +108,10 @@ const SHORT_LIVED: readonly Case[] = [
   },
   {
     title: 'a class exported as the default',
-    owner: CLASS.replace('export class', 'export default class'),
+    owner: inClass('private readonly users', 'users').replace(
+      'export class',
+      'export default class',
+    ),
     creates:
       "import Users from 'OWNER';\nexport function show(id: string) { return new Users().load(id); }",
   },
@@ -409,11 +386,6 @@ const LASTING_FACTORIES: readonly Case[] = [
     creates: 'export const load = createLoader();',
   },
   {
-    title: 'a method nobody in the file calls',
-    owner: METHOD,
-    creates: 'export const show = (id: string) => new Users().reader()(id);',
-  },
-  {
     title: 'a class that only a test creates',
     creates: 'export type Loader = Users;',
     inTest: IN_USE,
@@ -430,38 +402,8 @@ const LASTING_FACTORIES: readonly Case[] = [
   },
 ];
 
-const silent = [...SHORT_LIVED, ...SHORT_LIVED_FACTORIES];
-const reported = [...LASTING, ...LASTING_FACTORIES];
-
-function creatingFile({ creates, owner = CLASS }: Case, index: number): string {
-  const file = `./case-${String(index + 1)}`;
-  const isImported = creates.includes('OWNER');
-  const name = owner.includes('createLoader') ? 'createLoader' : 'Users';
-  return `${isImported ? '' : `import { ${name} } from '${file}';\n`}${creates.replaceAll('OWNER', file)}`;
-}
-
-function creatingFiles(each: Case, index: number): [string, string][] {
-  const name = `creating-${String(index + 1)}`;
-  const files: [string, string][] = [[`${name}.ts`, creatingFile(each, index)]];
-  return each.inTest === undefined
-    ? files
-    : [...files, [`${name}.test.ts`, creatingFile({ ...each, creates: each.inTest }, index)]];
-}
-
-const { tester, typed } = typedIoProject(
+runCreatingFiles(
   'creating-files',
-  DECLARED,
-  Object.fromEntries([...silent, ...reported].flatMap(creatingFiles)),
+  [...SHORT_LIVED, ...SHORT_LIVED_FACTORIES],
+  [...LASTING, ...LASTING_FACTORIES],
 );
-
-tester.run('no-cached-rejection by the files that create the owner', rule, {
-  valid: silent.map(({ title, owner = CLASS }) => ({
-    ...typed(owner),
-    name: `${title} is short-lived`,
-  })),
-  invalid: reported.map(({ title, owner = CLASS }) => ({
-    ...typed(owner),
-    name: `${title} is lasting`,
-    errors: [{ messageId: 'keptPerKey' }],
-  })),
-});

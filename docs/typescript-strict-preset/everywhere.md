@@ -147,10 +147,12 @@ file alone: a module variable that is not exported, a `private`or`#` field, or a
     `CancellationToken`, `Pick<Input, 'signal'>`), or a class declared per operation (`Scope.REQUEST`,
     `Scope.TRANSIENT`, `Scope.Operation`).
     An owner that other files create is followed there: it is short-lived when every place that creates it (tests
-    left out) keeps it inside the function, in a local variable, in a call that is awaited or in a callback that runs
-    at once. It counts as lasting when one place stores it in a module variable or a static field, returns a closure
-    over it, or gives it to a listener, a worker or something that is started. A field of another class or a returned
-    value asks the same of that class or function. Where the program does not show who creates it, it is reported.
+    left out) keeps it inside the function, in a local variable, in a call that is awaited, in a function of the
+    project that uses it, or in a callback that runs at once. It counts as lasting when one place stores it in a
+    module variable or a static field, gives it to an object that keeps it (`push`, `set`, `attach`), a listener, a
+    worker or something that is started, or creates it only for what its constructor does. A subclass, a field of
+    another class, a returned value and the method that makes it are asked the same. A result that holds only plain
+    data by its type does not keep the owner. Where the program does not show who creates it, it is reported.
     A public field, a `static` field, a `WeakMap` and a plain object are not read. Allowed:
     `users.set(id, attempt); try { return await attempt; } catch (error) { users.delete(id); throw error; }`
 - `nitpicker/no-add-only-collection`: a long-lived collection must not only grow. For a `Map`, `Set` or array held

@@ -1,5 +1,5 @@
 //! Ported from `elsewhere/local-names.mts`: the uses of a name inside the function that declares it.
-use super::calls::{function_around, is_inline};
+use super::calls::{function_around, is_call, is_inline};
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::descendants;
 use crate::typescript::types::tables::kind as k;
@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 const NAMED: [u32; 4] = [k::VARIABLE_DECLARATION, k::BINDING_ELEMENT, k::PARAMETER, k::FUNCTION_DECLARATION];
-const KEYED: [u32; 2] = [k::PROPERTY_ACCESS_EXPRESSION, k::PROPERTY_ASSIGNMENT];
+const KEYED: [u32; 4] = [k::PROPERTY_ACCESS_EXPRESSION, k::PROPERTY_ASSIGNMENT, k::PROPERTY_SIGNATURE, k::METHOD_SIGNATURE];
 const MADE: [u32; 3] = [k::NEW_EXPRESSION, k::ARRAY_LITERAL_EXPRESSION, k::OBJECT_LITERAL_EXPRESSION];
 
 fn functions_between(node: &At, outer: &At) -> Vec<At> {
@@ -72,6 +72,8 @@ impl ScopeNames {
 pub struct LocalNames {
     scopes: HashMap<u32, Rc<ScopeNames>>,
     held: HashMap<(u32, String), Option<Rc<[At]>>>,
+    /// Whether the type of a node is plain data, by its index: many created values can pass the same node.
+    pub plain: HashMap<u32, bool>,
 }
 
 impl LocalNames {
@@ -97,8 +99,7 @@ impl LocalNames {
     pub fn is_made_here(&mut self, name: &At) -> bool {
         let declared = name.identifier().and_then(|text| self.declaration_for(name, &text));
         let variable = declared.map(|(_, declaration)| declaration).filter(|found| found.is(k::VARIABLE_DECLARATION));
-        let start = variable.and_then(|found| found.child("initializer")).map(start_of);
-        start.is_some_and(|start| MADE.contains(&start.kind()))
+        variable.and_then(|found| found.child("initializer")).is_some_and(is_new)
     }
 
     /// `isClosure`: a function written in place, or the name of a local one.
@@ -117,6 +118,36 @@ pub fn bound_names(pattern: &At) -> Vec<String> {
     }
     let elements = pattern.listed("elements").into_iter().filter(|element| element.is(k::BINDING_ELEMENT));
     elements.filter_map(|element| element.child("name")).flat_map(|name| bound_names(&name)).collect()
+}
+
+fn is_option(value: &At) -> bool {
+    value.is(k::PROPERTY_ASSIGNMENT) || value.is(k::SHORTHAND_PROPERTY_ASSIGNMENT)
+}
+
+/// `argumentFor`: the object literal of an option that is given to a call, or the value itself.
+pub fn argument_for(value: &At) -> At {
+    let literal = value.parent().filter(|_| is_option(value));
+    literal.filter(|literal| literal.parent().is_some_and(|parent| is_call(&parent))).unwrap_or_else(|| value.clone())
+}
+
+fn key_of(element: &At) -> Option<String> {
+    element.child("propertyName").or_else(|| element.child("name"))?.text()
+}
+
+/// `nameInside`: the name a function gives the option, or the name or pattern of the whole parameter.
+pub fn name_inside(value: &At, parameter: &At) -> Option<At> {
+    let name = parameter.child("name")?;
+    if !is_option(value) || !name.is(k::OBJECT_BINDING_PATTERN) {
+        return Some(name);
+    }
+    let key = value.child("name").and_then(|key| key.text());
+    let takes = |element: &At| element.child("dotDotDotToken").is_none() && key.is_some() && key_of(element) == key;
+    name.listed("elements").iter().find(|element| takes(element)).and_then(|element| element.child("name")).or(Some(name))
+}
+
+/// `isNew`: a new object, a list or an object literal, or a chain of calls on one.
+pub fn is_new(value: At) -> bool {
+    MADE.contains(&start_of(value).kind())
 }
 
 fn start_of(value: At) -> At {
