@@ -281,6 +281,18 @@ fn strings(table: Option<&Value>, key: &str) -> Vec<String> {
     listed.into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()
 }
 
+/// Whether a file is built for `cargo test` alone: it is under `tests/` or a `[[test]]` target, and the package makes
+/// no library, binary, example or bench of it.
+pub fn for_tests(package: &Package, file: &Path) -> bool {
+    let manifest = table(&package.directory.join(MANIFEST)).unwrap_or_default();
+    let is_file = |target: &Value| target.get(PATH).and_then(Value::as_str).is_some_and(|path| normal(&package.directory.join(path)) == file);
+    let listed = |key: &str| manifest.get(key).and_then(Value::as_array).is_some_and(|targets| targets.iter().any(is_file));
+    let within = |folder: &str| file.starts_with(package.directory.join(folder));
+    let shipped = ["src/lib.rs", "src/main.rs", "src/bin", "examples", "benches"].into_iter().any(within);
+    let shipped = shipped || ["bin", "example", "bench"].into_iter().any(listed) || manifest.get("lib").is_some_and(is_file);
+    !shipped && (within("tests") || listed("test"))
+}
+
 /// The crate roots of a package that exist: `[lib] path` or `src/lib.rs` first, then the binaries, tests,
 /// examples and benches the manifest lists or the folders hold, `src/main.rs` and `build.rs`. The flag says
 /// whether the first is a library.

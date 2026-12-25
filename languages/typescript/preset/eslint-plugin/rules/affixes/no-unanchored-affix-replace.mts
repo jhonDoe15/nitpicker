@@ -97,22 +97,26 @@ function endsWithText(context: SourceContext, receiver: Node, pattern: Node): bo
   return suffix !== undefined && tail?.endsWith(suffix) === true;
 }
 
+function isAffixCheck(context: SourceContext, node: Node, text: string): boolean {
+  if (node.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const callee = unwrapped(node.callee);
+  const [first] = node.arguments;
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    CHECKS.has(nameText(callee) ?? '') &&
+    first !== undefined &&
+    context.sourceCode.getText(first) === text
+  );
+}
+
 function isGuarded(context: SourceContext, call: TSESTree.CallExpression, pattern: Node): boolean {
   const text = context.sourceCode.getText(pattern);
   return guardRoots(context, call).some((root) =>
-    [...depthFirst<Node>(root, nodeChildren)].some((node) => {
-      if (node === call || node.type !== AST_NODE_TYPES.CallExpression) {
-        return false;
-      }
-      const callee = unwrapped(node.callee);
-      const [first] = node.arguments;
-      return (
-        callee.type === AST_NODE_TYPES.MemberExpression &&
-        CHECKS.has(nameText(callee) ?? '') &&
-        first !== undefined &&
-        context.sourceCode.getText(first) === text
-      );
-    }),
+    [...depthFirst<Node>(root, nodeChildren)].some(
+      (node) => node !== call && isAffixCheck(context, node, text),
+    ),
   );
 }
 
