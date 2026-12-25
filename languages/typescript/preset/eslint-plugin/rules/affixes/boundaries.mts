@@ -161,9 +161,13 @@ function walkGoal(context: SourceContext, goal: Goal): void {
   for (const level of levels) {
     const steps = [...level].map((item) => boundaryStep(context, resolveConstant(context, item)));
     const below = new Set(steps.flatMap(({ next }) => next));
-    for (const { elements } of steps.filter((step) => step.elements !== undefined)) {
-      goal.parts.push((elements ?? []).map(goalOf));
-    }
+    const iterated = steps
+      .map(({ elements }) => elements)
+      .filter((elements) => elements !== undefined);
+    appendAll(
+      goal.parts,
+      iterated.map((elements) => elements.map(goalOf)),
+    );
     goal.ends = steps.some(({ ends }) => ends) || (below.size > 0 && levels.length > MAX_DEPTH);
     if (!goal.ends && below.size > 0) {
       levels.push(below);

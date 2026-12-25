@@ -40,7 +40,7 @@ function foundCalls(model: Model): FoundCall[] {
 export function unreviewedIn(model: Model): ComputedImportAudit {
   const reviews = model.areas.computedImports ?? [];
   const found = foundCalls(model);
-  const foundKeys = new Set(found.map(({ file, call }) => `${file} ${call}`));
+  const foundKeys = new Set(found.map(({ file, call }) => JSON.stringify([file, call])));
   const unlisted = found
     .filter(
       ({ file, call }) =>
@@ -49,7 +49,7 @@ export function unreviewedIn(model: Model): ComputedImportAudit {
     .map(({ file, line, call }) => `${file}:${String(line)} ${call}`);
   const stale = reviews.flatMap((review) =>
     review.calls
-      .filter((call) => !foundKeys.has(`${review.file} ${call}`))
+      .filter((call) => !foundKeys.has(JSON.stringify([review.file, call])))
       .map((call) => `${review.file} ${call}`),
   );
   return { unlisted, stale };
