@@ -72,7 +72,6 @@ impl<'v> Scan<'_, '_, 'v> {
         if let Some(found) = self.cache.borrow().get(&id.index) {
             return Rc::clone(found);
         }
-        let name = id.name().unwrap_or_default();
         let symbol = declared_symbol(self.env.scopes, id);
         let direct = symbol.map(|symbol| keep_references(self.env.scopes, symbol, self.env.scopes.references(symbol))).unwrap_or_default();
         let typed = symbol.and_then(|symbol| self.type_reads.get(&symbol)).into_iter().flatten().copied();

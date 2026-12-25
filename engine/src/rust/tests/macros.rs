@@ -1,7 +1,6 @@
 //! The macro shapes `RustTree` reads: `select!` branches, format string captures, `tracing`
 //! fields and `#[instrument]` options, each node at its line and column in the file.
 use super::file;
-use crate::engine::FileRule;
 use crate::rust::tree::RustTree;
 
 const CAPTURE: Option<&str> = Some("capture");

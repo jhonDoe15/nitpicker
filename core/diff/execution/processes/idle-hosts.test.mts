@@ -14,11 +14,17 @@ import {
 
 type FakeHost = IdleHost & { readonly ended: () => boolean; readonly refs: boolean[] };
 
-function fakeHost(key: string, idleExitMs = 1_000, megabytes = 100): FakeHost {
+function fakeHost(
+  key: string,
+  idleExitMs = 1_000,
+  megabytes = 100,
+  done: readonly string[] = [],
+): FakeHost {
   const seen = { ended: false };
   const refs: boolean[] = [];
   return {
     key,
+    doneWork: new Set(done),
     idleExitMs,
     residentMegabytes: () => megabytes,
     referenced: (referenced) => {
@@ -113,12 +119,29 @@ describe('idle hosts of one process', () => {
     for (const host of [first, second, other]) {
       shelveHost(host);
     }
-    expect(takeIdleHost('a')).toBe(first);
+    expect(takeIdleHost('a', 'work')).toBe(first);
     expect(first.refs).toEqual([false, true]);
-    expect(takeIdleHost('a')).toBe(second);
-    expect(takeIdleHost('a')).toBeUndefined();
+    expect(takeIdleHost('a', 'work')).toBe(second);
+    expect(takeIdleHost('a', 'work')).toBeUndefined();
     vi.advanceTimersByTime(5_000);
     expect([first.ended(), second.ended(), other.ended()]).toEqual([false, false, true]);
+  });
+
+  it('prefers a host that has done the same work, but never one of another key', () => {
+    const doing = (key: string, ...done: string[]): FakeHost => fakeHost(key, 1_000, 100, done);
+    const [other, elsewhere, lint, format] = [
+      doing('a', 'test'),
+      doing('b', 'format'),
+      doing('a', 'lint', 'format'),
+      doing('a', 'format'),
+    ];
+    for (const host of [other, elsewhere, lint, format]) {
+      shelveHost(host);
+    }
+    const taken = ['format', 'format', 'format', 'format'].map((work) => takeIdleHost('a', work));
+    expect(
+      taken.map((host) => [other, elsewhere, lint, format].findIndex((one) => one === host)),
+    ).toEqual([2, 3, 0, -1]);
   });
 
   it('keeps idle hosts for the whole of a job and ends them a while after it', () => {
@@ -165,7 +188,7 @@ describe('idle hosts of one process', () => {
     shelveHost(fakeHost('b', 1_000, 200));
     await vi.advanceTimersByTimeAsync(0);
     expect([memory.asked, memory.held()]).toEqual([[300, 200], 500]);
-    takeIdleHost('a');
+    takeIdleHost('a', 'work');
     expect(memory.held()).toBe(200);
     endIdleHosts();
     expect(memory.held()).toBe(0);
@@ -224,7 +247,7 @@ describe('idle hosts of one process', () => {
     const host = fakeHost('a', 1_000, 300);
     shelveHost(host);
     await vi.advanceTimersByTimeAsync(0);
-    takeIdleHost('a');
+    takeIdleHost('a', 'work');
     memory.revokers[0]?.();
     expect([host.ended(), idleHostCount()]).toEqual([false, 0]);
   });
@@ -233,7 +256,7 @@ describe('idle hosts of one process', () => {
     keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory: ledger(1_000, 'never') });
     const host = fakeHost('a', 1_000, 200);
     shelveHost(host);
-    takeIdleHost('a');
+    takeIdleHost('a', 'work');
     await vi.advanceTimersByTimeAsync(1_000);
     expect([host.ended(), idleHostCount()]).toEqual([false, 0]);
   });
@@ -243,7 +266,7 @@ describe('idle hosts of one process', () => {
     keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory });
     const host = fakeHost('a', 1_000, 200);
     shelveHost(host);
-    takeIdleHost('a');
+    takeIdleHost('a', 'work');
     memory.answers[0]?.(undefined);
     await vi.advanceTimersByTimeAsync(0);
     expect([host.ended(), idleHostCount()]).toEqual([false, 0]);
@@ -255,7 +278,7 @@ describe('idle hosts of one process', () => {
     const host = fakeHost('a', 1_000, 200);
     const released: string[] = [];
     shelveHost(host);
-    takeIdleHost('a');
+    takeIdleHost('a', 'work');
     memory.answers[0]?.(() => released.push('released'));
     await vi.advanceTimersByTimeAsync(0);
     expect([released, host.ended()]).toEqual([['released'], false]);

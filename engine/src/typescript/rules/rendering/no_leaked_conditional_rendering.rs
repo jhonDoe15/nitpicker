@@ -14,17 +14,6 @@ use std::collections::HashSet;
 pub const RULE: &str = "react-x/no-leaked-conditional-rendering";
 const STRINGS_RENDER: &str = "react-x/no-leaked-conditional-rendering.strings-allowed";
 const TYPE_EXPRESSIONS: &[&str] = &["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression", "TSInstantiationExpression"];
-const OBJECT_MASK: u32 = flags::NULL
-    | flags::UNDEFINED
-    | flags::VOID_LIKE
-    | flags::BOOLEAN_LIKE
-    | flags::STRING_LIKE
-    | flags::NUMBER_LIKE
-    | flags::BIG_INT_LIKE
-    | flags::TYPE_PARAMETER
-    | flags::ANY
-    | flags::UNKNOWN
-    | flags::NEVER;
 
 #[derive(PartialEq, Clone, Copy)]
 enum Variant {
