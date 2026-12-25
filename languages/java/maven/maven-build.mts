@@ -29,18 +29,13 @@ import { holdsWholeReactor, mavenScope, missesUsers } from './reactor/maven-scop
 import { reactorRootFor } from './reactor/reactor-root.mts';
 import { buildOrSkipTests, testReruns } from './quick/maven-test-phase.mts';
 import { type FailedModule, failedModules } from './reactor/failed-modules.mts';
-import { fieldOf, listOf } from '../../../shared/values/readers.mts';
-import {
-  type JavaEnvironment,
-  type JavaPolicy,
-  callUntyped,
-} from '../adapters/typed/java-values.mts';
+import { type JavaEnvironment, type JavaPolicy } from '../adapters/typed/java-values.mts';
 import {
   type MavenModule,
+  type ToolClasspathLists,
   MAVEN_REPORT_DIRECTORY,
-  mavenModuleOf,
-  scopeOf,
 } from './typed/maven-values.mts';
+import type { GuardProject } from './typed/module-run.mts';
 import type {
   MavenRun,
   AnalyzeRequest,
@@ -61,7 +56,7 @@ function guardProject(
   projectRoot: string,
   policy: JavaPolicy,
   modules: readonly MavenModule[],
-): Readonly<Record<string, unknown>> {
+): GuardProject {
   return {
     projectRoot,
     baselineRoot: policy.snapshot === 'head' ? policy.baselineRoot : undefined,
@@ -71,15 +66,16 @@ function guardProject(
 
 function readModules(
   { projectRoot, mavenRoot, maven, spawn, timeoutMs }: MavenRun,
-  { work, changedFiles }: { readonly work: string; readonly changedFiles: unknown },
+  {
+    work,
+    changedFiles,
+  }: { readonly work: string; readonly changedFiles: readonly string[] | undefined },
 ): ReadModules {
   const pomRequest = { projectRoot: mavenRoot, maven, work, spawn, timeoutMs };
-  const effectivePom = callUntyped(readEffectivePom, pomRequest);
-  const reactor = listOf(callUntyped(readReactor, mavenRoot, effectivePom)).map(mavenModuleOf);
+  const effectivePom = readEffectivePom(pomRequest);
+  const reactor = readReactor(mavenRoot, effectivePom);
   const built = reactor.filter((module) => module.packaging !== 'pom');
-  const scope = scopeOf(
-    callUntyped(mavenScope, { modules: reactor, projectRoot, mavenRoot, changedFiles }),
-  );
+  const scope = mavenScope({ modules: reactor, projectRoot, mavenRoot, changedFiles });
   const modules = scope.reported.filter((module) => module.packaging !== 'pom');
   if (modules.length === 0) {
     throw new Error(
@@ -108,9 +104,9 @@ function analyzeAll({ analyzed, policy, kotlin, work, ...shared }: AnalyzeReques
         module,
         classpaths,
         style,
-        retriesPass: usesConfigRetries(policy['toolPrecedence']),
+        retriesPass: usesConfigRetries(policy.toolPrecedence),
         pitHistory: pitHistoryOf(policy, shared.projectRoot),
-        kotlinOptions: fieldOf(kotlin, 'options'),
+        kotlinOptions: kotlin.options,
         spring: policy['spring'],
         featureFolders: policy['featureFolders'],
         springRoles,
@@ -121,17 +117,14 @@ function analyzeAll({ analyzed, policy, kotlin, work, ...shared }: AnalyzeReques
     .filter((failure) => failure !== undefined);
 }
 
-function formatterVersion(policy: JavaPolicy): unknown {
-  return fieldOf(javaFormatterSettings(policy.conventions), 'version');
-}
-
 function extraTools({ modules, policy, pinned, kotlin }: ToolsRequest): unknown[] {
+  const { version } = javaFormatterSettings(policy.conventions);
   return [
     ...modules
-      .map((module): unknown => processorTool(compilerOf(module['compiler'])))
+      .map((module) => processorTool(compilerOf(module.compiler)))
       .filter((tool) => tool !== undefined),
-    ...listOf(callUntyped(formatTool, policy.javaStyle, pinned, formatterVersion(policy))),
-    ...listOf(fieldOf(kotlin, 'extraTools')),
+    ...formatTool(policy.javaStyle, pinned, version),
+    ...kotlin.extraTools,
     ...hostAsmTool(pinned),
   ];
 }
@@ -147,8 +140,8 @@ function requireMavenPreset(preset: string | undefined): void {
 function presetTools(
   run: MavenRun & { readonly environment: JavaEnvironment | undefined },
   request: ToolsRequest,
-): unknown {
-  return callUntyped(resolveTools, {
+): ToolClasspathLists {
+  return resolveTools({
     ...run,
     projectRoot: run.mavenRoot,
     launcherVersions: run.quick || run.mutationOff ? [] : missingLauncherVersions(request.analyzed),
@@ -177,11 +170,11 @@ function prepare(
 ): Prepared {
   const { modules, reactor, built, scope, effectivePom } = readModules(run, {
     work,
-    changedFiles: policy['changedFiles'],
+    changedFiles: policy.changedFiles,
   });
   onModules?.(modules);
   const setup = { ...run, policy, modules: built, effectivePom, work, environment };
-  const kotlin = callUntyped(kotlinSetup, setup);
+  const kotlin = kotlinSetup(setup);
   const since = Date.now() - REPORT_CLOCK_SKEW_MS;
   const build = { ...run, projectRoot: run.mavenRoot, selection: scope.selection, work };
   const { timedOut, failed } = buildReactor(
@@ -216,7 +209,7 @@ function mavenRunOf(
     timeoutMs,
     pinned: readPinnedTools(),
     quick: policy.quick === true,
-    mutationOff: policy['mutationOff'] === true,
+    mutationOff: policy.mutationOff === true,
   };
 }
 
@@ -261,7 +254,7 @@ function presetInWork(
   return {
     moduleDirs: modules.map((module) => module.basedir),
     testsFailures: [...testsFailures, ...timedOut],
-    formatAdvice: fieldOf(fieldOf(kotlin, 'options'), 'advice'),
+    formatAdvice: kotlin.options?.advice,
     notAffected: scope.notAffected,
     failedModules: failed,
     ...startMavenIndex({ ...run, ...prepared, checked: modules }, environment),

@@ -1,3 +1,4 @@
+import type { ReportProject } from '../../../builds/typed/project-wide-views.mts';
 import {
   type AfterBuildRun,
   afterBuildRun,
@@ -8,7 +9,7 @@ import type { JavaRunOptions } from '../../typed/java-run-options.mts';
 type Finished = {
   readonly reportRoot: string;
   readonly manifest: unknown;
-  readonly projects: readonly unknown[];
+  readonly projects: readonly ReportProject[];
   readonly unseenModules: boolean;
 };
 export type StartedParts = {

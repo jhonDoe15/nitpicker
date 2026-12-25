@@ -14,42 +14,58 @@ import { lifecycleArgs } from '../maven-project.mts';
 import { jacocoPlugin } from '../maven-tools.mts';
 import { relativeTo } from '../paths/module-paths.mts';
 import { moduleName } from '../../builds/test-failures.mts';
-import { type JavaPolicy, callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { type MavenModule, mavenModuleOf } from '../typed/maven-values.mts';
+import { type JavaPolicy } from '../../adapters/typed/java-values.mts';
+import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
+import type { PinnedTools } from '../../catalog/java-build.mts';
+import type { MavenModule } from '../typed/maven-values.mts';
+import type { SpawnSettings } from '../typed/module-run.mts';
 import {
   dependencyListArguments,
   PROJECT_CHECKS_OFF,
   usesArchunit,
 } from './maven-build-arguments.mts';
 
-type BuildRequest = {
+type BuildRequest = SpawnSettings & {
   readonly projectRoot: string;
   readonly maven: string | undefined;
-  readonly spawn: unknown;
-  readonly timeoutMs: number | undefined;
-  readonly pinned: unknown;
+  readonly pinned: PinnedTools;
   readonly quick: boolean;
   readonly work: string;
   readonly modules: readonly MavenModule[];
   readonly reruns?: readonly string[] | undefined;
   readonly selection?: readonly string[] | undefined;
 };
-type PhaseOptions = Readonly<Record<string, unknown>>;
+type TestRunsRequest = Parameters<typeof collectArchunitResults>[0] & {
+  readonly projectRoot: string;
+  readonly testRuntime: readonly string[];
+  readonly retriesPass: boolean;
+  readonly quick: boolean;
+  readonly testsSkipped: boolean;
+};
+export type CoverageRun = Omit<Parameters<typeof runPit>[0], 'module' | 'scope' | 'deadline'> & {
+  readonly module: MavenModule;
+  readonly since: number;
+  readonly testsRan: boolean;
+  readonly projectRoot: string;
+  readonly mutationScope: unknown;
+  readonly mutationOff: boolean;
+  readonly pitDeadline: number | undefined;
+};
 type GoalRequest = {
   readonly quick: boolean;
-  readonly pinned: unknown;
-  readonly modules: readonly unknown[];
+  readonly pinned: PinnedTools;
+  readonly modules: readonly GoalModule[];
 };
-type TestRuns = { readonly testsRan: unknown; readonly failure: unknown };
+type GoalModule = Pick<
+  MavenModule,
+  'archunitIncludes' | 'coordinates' | 'jacocoAgentVersion' | 'runsFailsafe' | 'testSourceRoots'
+>;
 
 const OWN_JACOCO_EXEC = 'nitpicker-jacoco.exec';
 const SKIP_TESTS = '-DskipTests';
 
-function archunitTestFilter(modules: readonly unknown[]): string {
-  const patterns = modules.flatMap((module) =>
-    textsOf(callUntyped(archunitPatterns, fieldOf(module, 'archunitIncludes'))),
-  );
+function archunitTestFilter(modules: readonly GoalModule[]): string {
+  const patterns = modules.flatMap((module) => archunitPatterns(module.archunitIncludes));
   return [...new Set(patterns.map((pattern) => pattern.replace(/\.class$/u, '')))].join(',');
 }
 
@@ -69,55 +85,49 @@ export function buildGoals({ quick, pinned, modules }: GoalRequest): string[] {
   return [
     `${jacocoPlugin(pinned, modules)}:prepare-agent`,
     `-Djacoco.destFile=\${project.build.directory}/${OWN_JACOCO_EXEC}`,
-    ...textsOf(callUntyped(lifecycleArgs, modules)),
+    ...lifecycleArgs(modules),
   ];
 }
 
 export function jacocoExecFiles(module: MavenModule): string[] {
-  return [path.join(module.buildDirectory, OWN_JACOCO_EXEC), ...textsOf(module['jacocoDestFiles'])];
+  return [path.join(module.buildDirectory, OWN_JACOCO_EXEC), ...module.jacocoDestFiles];
 }
 
-function moduleNameOf(module: MavenModule, projectRoot: unknown): unknown {
-  return moduleName(relativeTo(textOf(projectRoot), module.basedir));
-}
-
-export function readTestRuns(context: PhaseOptions): TestRuns {
-  const { module, reportDir, since, isArchunit, testRuntime } = context;
-  const retriesPass = context['retriesPass'];
-  if (context['quick'] === true || context['testsSkipped'] === true) {
-    callUntyped(collectArchunitResults, { module, reportDir, since, isArchunit });
+export function readTestRuns({
+  projectRoot,
+  testRuntime,
+  retriesPass,
+  quick,
+  testsSkipped,
+  ...run
+}: TestRunsRequest): ReturnType<typeof collectTestResults> {
+  if (quick || testsSkipped) {
+    collectArchunitResults(run);
     return { testsRan: false, failure: undefined };
   }
-  const results = callUntyped(collectTestResults, {
-    module,
-    reportDir,
-    since,
-    isArchunit,
+  const results = collectTestResults({
+    ...run,
     retriesPass,
-    moduleName: moduleNameOf(mavenModuleOf(module), context['projectRoot']),
+    moduleName: moduleName(relativeTo(projectRoot, run.module.basedir)),
   });
-  callUntyped(requireTestngRun, { module, since, isArchunit, testRuntime });
-  callUntyped(copyTestResults, { module, reportDir, since, isArchunit });
-  return { testsRan: fieldOf(results, 'testsRan'), failure: fieldOf(results, 'failure') };
+  requireTestngRun({ ...run, testRuntime });
+  copyTestResults(run);
+  return results;
 }
 
-export function runCoverageTools(options: PhaseOptions): void {
-  const { module, reportDir, tools, classpaths, since, testsRan, isArchunit, configs } = options;
-  if (options['quick'] === true) {
-    return;
+export function runCoverageTools({
+  since,
+  testsRan,
+  projectRoot,
+  mutationScope,
+  mutationOff,
+  pitDeadline,
+  ...run
+}: CoverageRun): void {
+  runJacocoReport({ ...run, execFiles: jacocoExecFiles(run.module), since, testsRan });
+  if (!mutationOff) {
+    runPit({ ...run, scope: { projectRoot, mutationScope }, deadline: pitDeadline });
   }
-  const run = { spawn: options['spawn'], timeoutMs: options['timeoutMs'] };
-  const execFiles = jacocoExecFiles(mavenModuleOf(module));
-  callUntyped(runJacocoReport, { module, reportDir, tools, execFiles, since, testsRan, ...run });
-  const history = options['pitHistory'];
-  const scope = { projectRoot: options['projectRoot'], mutationScope: options['mutationScope'] };
-  if (options['mutationOff'] === true) {
-    return;
-  }
-  callUntyped(runPit, {
-    ...{ module, reportDir, tools, classpaths, isArchunit, configs, history, scope, ...run },
-    deadline: options['pitDeadline'],
-  });
 }
 
 export function buildAndTest({
@@ -130,10 +140,10 @@ export function buildAndTest({
   timeoutMs,
   quick,
   selection = [],
-  reruns = textsOf(TEST_RERUNS_OFF),
+  reruns = TEST_RERUNS_OFF,
 }: BuildRequest): void {
   const goals = buildGoals({ quick, pinned, modules });
-  callUntyped(runMaven, {
+  runMaven({
     projectRoot,
     maven,
     spawn,
@@ -168,6 +178,5 @@ export function buildOrSkipTests(build: BuildRequest, policy: JavaPolicy): unkno
 }
 
 export function testReruns(configs: unknown): string[] {
-  const values = fieldOf(fieldOf(configs, 'tests'), 'arguments');
-  return textsOf(callUntyped(testRerunArguments, values));
+  return testRerunArguments(fieldsOf(fieldOf(fieldOf(configs, 'tests'), 'arguments')));
 }

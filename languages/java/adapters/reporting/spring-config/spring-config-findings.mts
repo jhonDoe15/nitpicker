@@ -1,18 +1,12 @@
 import path from 'node:path';
 import { runsJpa } from '../../spring/spring-config-files.mts';
 import type { JpaRoots } from '../../spring/typed/spring-types.mts';
-import type { Findings } from '../test-coverage/coverage-findings.mts';
+import { findingsOf, type JavaFinding } from '../../typed/java-values.mts';
 import {
   type AfterBuildRun,
   startAfterBuild,
 } from '../../../builds/reuse-ahead/after-build/after-build.mts';
-import {
-  fieldOf,
-  fieldsOf,
-  listOf,
-  textOf,
-  textsOf,
-} from '../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 
 type Options = Readonly<Record<string, unknown>>;
 
@@ -55,7 +49,7 @@ export function startSpringFindings(
     readonly modules?: readonly unknown[];
   },
   run?: AfterBuildRun,
-): () => Findings {
+): () => JavaFinding[] {
   if (fieldOf(manifest, 'spring') !== true) {
     return () => [];
   }
@@ -66,5 +60,5 @@ export function startSpringFindings(
     jpaModules: jpaModules(modules),
   };
   const read = startAfterBuild('spring', { projectRoot, options: given }, run);
-  return () => listOf(read());
+  return () => findingsOf(read());
 }

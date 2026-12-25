@@ -276,7 +276,7 @@ export function kotlinStyleFiles(
   policyRoot: string,
 ): string[] {
   const toolPrecedence = Object.fromEntries(
-    Object.entries(tools).map(([tool, { precedence }]) => [tool, precedence]),
+    Object.entries(tools).map(([tool, setting]) => [tool, setting?.precedence]),
   );
   const formatter = kotlinFormatterOf(policyRoot, kotlin.formatter);
   const editorconfigs = [KTLINT, KTFMT].includes(formatter) && optedIn(toolPrecedence, formatter);

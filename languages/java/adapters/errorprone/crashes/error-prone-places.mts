@@ -1,7 +1,7 @@
-import type { OpenFinding } from '../../../../../shared/values/findings.mts';
+import type { JavaFinding } from '../../typed/java-values.mts';
 import { normalizeReportPath } from '../../../../../shared/ingest/report-records.mts';
 
-export function toolError(rule: string, message: string): OpenFinding {
+export function toolError(rule: string, message: string): JavaFinding {
   return {
     tool: 'errorprone',
     rule,

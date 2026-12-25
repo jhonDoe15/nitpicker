@@ -22,6 +22,11 @@ impl Types {
             self.refuse("no compiler node for an ESTree node");
             return None;
         };
+        self.contextual_type_at(&handle)
+    }
+
+    /// The same for a node of any file of the program, by its handle.
+    pub fn contextual_type_at(&mut self, handle: &str) -> Option<Type> {
         let found: Result<Option<Type>, String> = self.session.ask("getContextualType", json!({ "location": handle }));
         self.answered(found)
     }

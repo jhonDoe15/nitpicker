@@ -3,8 +3,13 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { JavaFinding, JavaPolicy } from '../../adapters/typed/java-values.mts';
-import { reviewRuleFindings } from '../project-wide.mts';
+import type { SourceProject } from '../../adapters/review-rules/review-types.mts';
+import {
+  javaPolicyOf,
+  type JavaFinding,
+  type JavaPolicy,
+} from '../../adapters/typed/java-values.mts';
+import { reviewRuleFindings } from '../typed/source-rules.mts';
 import { computeAheadPart } from './reuse-ahead-compute.mts';
 import {
   computeReusePart,
@@ -58,7 +63,7 @@ const PROJECTS = [
 ];
 
 type Inputs = {
-  readonly projects: readonly unknown[];
+  readonly projects: readonly SourceProject[];
   readonly kotlin: boolean;
   readonly policy: JavaPolicy;
 };
@@ -235,7 +240,7 @@ describe('policy options that do not survive JSON', () => {
   ])('keep %s in-process, as given', (_name, policy) => {
     const root = walkerProject();
     const calls: Inputs[] = [];
-    const given = { ...inputsWith(), policy };
+    const given = { ...inputsWith(), policy: javaPolicyOf(policy) };
 
     expect(reviewRequest(root, given)).toBeUndefined();
     reviewRulesAhead(root, given, (_root, options) => {
@@ -247,7 +252,7 @@ describe('policy options that do not survive JSON', () => {
 
   it('carry plain values and leave out the options the review rules do not read', () => {
     const root = walkerProject();
-    const policy = { exclude: ['gen/**'], neverReturns: ['shop.Exit.now'], layout: () => 'x' };
+    const policy = { exclude: ['gen/**'], neverReturns: ['shop.Exit.now'], hook: () => 'x' };
     const bare = { depth: 2, parent: null };
     Reflect.setPrototypeOf(bare, null);
     const projects = [{ ...PROJECTS[0], bare }];
@@ -273,7 +278,9 @@ describe('starting the review child from a Gradle report', () => {
     const root = project(files);
     mkdirSync(path.join(root, TEST_ROOT), { recursive: true });
     const report = {
-      modules: [{ key: 'root', dir: '', reportRoot: '', manifest: { sourceRoots: [JAVA_ROOT] } }],
+      modules: [
+        { key: 'root', path: ':', dir: '', reportRoot: '', manifest: { sourceRoots: [JAVA_ROOT] } },
+      ],
     };
     const projects = [{ ...PROJECTS[0], testSourceRoots: [] }];
     const calls: Inputs[] = [];
@@ -299,12 +306,14 @@ describe('starting the review child from a Gradle report', () => {
     const root = project(files);
     mkdirSync(path.join(root, TEST_ROOT), { recursive: true });
     const report = {
-      modules: [{ key: 'root', dir: '', reportRoot: '', manifest: { sourceRoots: [JAVA_ROOT] } }],
+      modules: [
+        { key: 'root', path: ':', dir: '', reportRoot: '', manifest: { sourceRoots: [JAVA_ROOT] } },
+      ],
     };
     const projects = [{ ...PROJECTS[0], testSourceRoots: [] }];
     const calls: Inputs[] = [];
 
-    startGradleReuse(root, report, { policy: { exclude: [undefined] } });
+    startGradleReuse(root, report, { policy: javaPolicyOf({ exclude: [undefined] }) });
 
     const findings = reviewRulesAhead(
       root,

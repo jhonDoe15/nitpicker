@@ -42,7 +42,7 @@ pub fn unicode_escape(context: &Context, _root: Node) {
             last = at;
             next(&mut at, &mut current);
             if current == u32::from(b'u') && !is_unicode {
-                while current == u32::from(b'u') {
+                while at < length && current == u32::from(b'u') {
                     next(&mut at, &mut current);
                 }
                 let digits = context.file.text.get(at..(at + 4).min(length)).unwrap_or_default();

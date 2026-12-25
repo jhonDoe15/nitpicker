@@ -9,6 +9,7 @@ import {
   type Place,
   type SharedForm,
 } from './places.mts';
+import { runGroups } from './run-groups.mts';
 
 export type CopyCheck = (first: string, other: string) => NearMatch | undefined;
 
@@ -33,8 +34,12 @@ function isEqual({ finding }: NearMatch): boolean {
   return finding.verdict === 'same';
 }
 
-function isWhole({ finding }: NearMatch): boolean {
-  return finding.verdict !== 'partial-run' && new Set(finding.units).size > 1;
+function isPartial({ finding }: NearMatch): boolean {
+  return finding.verdict === 'partial-run';
+}
+
+function isBetweenTwo({ finding }: NearMatch): boolean {
+  return new Set(finding.units).size > 1;
 }
 
 function copiesOf(first: string, links: Links, copyOf: CopyCheck): Copy[] {
@@ -121,10 +126,14 @@ function pairGroup(match: NearMatch): CopyGroup {
 
 export function copyGroups(matches: readonly NearMatch[], copyOf: CopyCheck): CopyGroup[] {
   const links: Links = new Map();
-  for (const match of matches.filter(isWhole)) {
+  const whole = matches.filter((match) => !isPartial(match));
+  for (const match of whole.filter(isBetweenTwo)) {
     link(links, match);
   }
-  const groups = matches.filter((match) => !isWhole(match)).map(pairGroup);
+  const groups = [
+    ...runGroups(matches.filter(isPartial)),
+    ...whole.filter((match) => !isBetweenTwo(match)).map(pairGroup),
+  ];
   for (const first of [...links.keys()].sort(compareText)) {
     const families = familiesOf(copiesOf(first, links, copyOf));
     unlinkCopies(families, links);

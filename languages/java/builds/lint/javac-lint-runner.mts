@@ -17,7 +17,6 @@ import { lintedWarnings, relocated, hasUnreadWarnings, withoutWarnings } from '.
 import { posix, stageSources } from '../javac/lint-staging.mts';
 import { filesEndingWith, writeLines } from '../../../../shared/filesystem.mts';
 import { withoutJvmNoise } from '../../../../shared/messages/jvm/jvm-noise.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { type LintPlan, lintPlanOf } from '../typed/lint-plan.mts';
 import { asError, fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
@@ -77,8 +76,7 @@ function javaFilesIn(directories: readonly string[]): string[] {
 function compileForLint({ plan, work, args, files }: Compile): Compiled {
   const argumentFile = path.join(work, 'javac.args');
   writeLines(argumentFile, [...args, ...files], (token) => textOf(argumentFileToken(token)));
-  const result = callUntyped(
-    plan['spawn'] ?? hostedToolSpawn,
+  const result = (plan.spawn ?? hostedToolSpawn)(
     plan.javac,
     [...ENGLISH_OUTPUT, `@${argumentFile}`],
     { cwd: plan.basedir, encoding: 'utf8', maxBuffer: MAX_OUTPUT_BYTES, timeout: LINT_TIMEOUT_MS },

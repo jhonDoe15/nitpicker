@@ -15,16 +15,17 @@ import { projectWideReport } from '../../builds/project-wide.mts';
 import {
   fieldOf,
   fieldsOf,
-  textsOf,
   textOf,
+  textsOf,
   optionalText,
 } from '../../../../shared/values/readers.mts';
 import { joinedPart } from './after-build/joined-part.mts';
-import { type JavaFinding, callUntyped, findingsOf } from '../typed/java-values.mts';
+import type { ReportPolicy } from '../reporting/typed/module-context.mts';
+import type { JavaFinding } from '../typed/java-values.mts';
 
 type ModuleFindings = { readonly findings: JavaFinding[]; readonly imports: unknown };
 
-type ReportOptions = Readonly<Record<string, unknown>> & { readonly reportDirectory: string };
+type ReportOptions = ReportPolicy & { readonly reportDirectory: string };
 
 export function prefixedFinding(finding: JavaFinding, prefix: string): JavaFinding {
   const findingPath = inModulePath(prefix, finding.path);
@@ -49,12 +50,11 @@ export function prefixedFinding(finding: JavaFinding, prefix: string): JavaFindi
 }
 
 function readModule(moduleDir: string, options: ReportOptions): ModuleFindings {
-  const read = readJavaFindings(moduleDir, {
+  return readJavaFindings(moduleDir, {
     ...options,
     requireKotlin: false,
     ...moduleReport(moduleDir, options.reportDirectory),
   });
-  return { findings: findingsOf(fieldOf(read, 'findings')), imports: fieldOf(read, 'imports') };
 }
 
 function withReactorFormat(
@@ -65,7 +65,7 @@ function withReactorFormat(
   const modules = moduleDirs.map((dir) => ({
     reportRoot: path.join(dir, options.reportDirectory),
   }));
-  return findingsOf(withoutRefutedFormat([() => findings], { modules, options }));
+  return withoutRefutedFormat([() => findings], { modules, options });
 }
 
 export function readModuleReport(
@@ -77,7 +77,7 @@ export function readModuleReport(
     return readModule(projectRoot, { ...options, modulePath: '' });
   }
   const merged = mergedRoots(projectRoot, moduleDirs, options.reportDirectory);
-  const sourceRoots = [...textsOf(merged['sourceRoots']), ...textsOf(merged['kotlinSourceRoots'])];
+  const sourceRoots = [...textsOf(merged.sourceRoots), ...textsOf(merged.kotlinSourceRoots)];
   const startupFacts =
     options['completeBuild'] === true
       ? lazyStartupFacts({ projectRoot, sourceRoots: [...new Set(sourceRoots)] })
@@ -93,26 +93,25 @@ export function readModuleReport(
       startupFacts,
     }).findings.map((finding) => prefixedFinding(finding, prefix));
   });
-  const wide: unknown = callUntyped(projectWideReport, projectRoot, {
+  const wide = projectWideReport(projectRoot, {
     projects: mavenReportProjects(projectRoot, moduleDirs, options.reportDirectory),
     mergedRoot: path.join(projectRoot, options.reportDirectory),
     manifest: merged,
-    kotlin: options['preset'] === 'kotlin',
+    kotlin: options.preset === 'kotlin',
     policy: options,
-    classUses: options['classUses'],
+    classUses: options.classUses,
   });
   joinedPart(options, 'awaitDuplicates');
-  const duplicates = callUntyped(
-    readProjectDuplicateFindings,
-    path.join(projectRoot, options.reportDirectory),
-    { preset: options['preset'], projectRoot },
-  );
+  const duplicates = readProjectDuplicateFindings(path.join(projectRoot, options.reportDirectory), {
+    preset: options.preset ?? 'java',
+    projectRoot,
+  });
   return {
     findings: [
       ...withReactorFormat(moduleFindings, moduleDirs, options),
-      ...findingsOf(duplicates),
-      ...findingsOf(fieldOf(wide, 'findings')),
+      ...duplicates,
+      ...wide.findings,
     ],
-    imports: fieldOf(wide, 'imports'),
+    imports: wide.imports,
   };
 }

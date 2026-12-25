@@ -12,11 +12,9 @@ import { withoutFluentCalls, type DeclarationCache } from './fluent/fluent-retur
 import { withGroupedTestCalls } from './floods/ignored-result-floods.mts';
 import { errorProneChecks } from './checks/checks-docs.mts';
 import type { ErrorProneChecks } from './checks/checks-shape.mts';
-import { callUntyped } from '../typed/java-values.mts';
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 import {
   fieldOf,
-  fieldsOf,
   listOf,
   messageOf,
   parseJson,
@@ -26,7 +24,7 @@ import {
 import { withEngineDiagnostics } from '../../builds/errorprone/engine-diagnostics.mts';
 import { crashNotes, splitCrashes } from './crashes/error-prone-crashes.mts';
 import { projectRelative, toolError } from './crashes/error-prone-places.mts';
-import type { OpenFinding as Finding } from '../../../../shared/values/findings.mts';
+import { findingsOf, type JavaFinding } from '../typed/java-values.mts';
 import { isInOutsideRoot } from '../../builds/paths/outside-roots.mts';
 import { liesUnderRoot } from '../../builds/paths/module-path.mts';
 
@@ -66,7 +64,7 @@ function reportedFindings(
   written: unknown,
   context: ReportContext,
   placement: Placement,
-): Finding[] {
+): JavaFinding[] {
   const manifest = context['manifest'];
   const testRoots = textsOf(fieldOf(manifest, 'testSourceRoots'));
   const report = withEngineDiagnostics(written, context.reportRoot);
@@ -81,9 +79,9 @@ function reportedFindings(
   });
   return [
     ...withGroupedTestCalls(
-      listOf(fieldOf(ingested, 'findings'))
-        .filter((finding) => !isFormatterOwned(finding, context['javaStyle']))
-        .map((finding) => fieldsOf(finding)),
+      findingsOf(fieldOf(ingested, 'findings')).filter(
+        (finding) => !isFormatterOwned(finding, context['javaStyle']),
+      ),
       (file) => inRoots(file, testRoots),
     ).map((finding) => withExceptionRoute(finding, testRoots, checks)),
     ...(placement.outside.size === 0 ? [] : [unmappedError(placement.outside, placement.roots)]),
@@ -91,7 +89,7 @@ function reportedFindings(
   ];
 }
 
-export function readErrorProneFindings(context: ReportContext): Finding[] {
+export function readErrorProneFindings(context: ReportContext): JavaFinding[] {
   const reportPath = path.join(context.reportRoot, ERROR_PRONE_REPORT);
   if (!existsSync(reportPath)) {
     return [toolError('missing-report', `Error Prone wrote no report at ${reportPath}.`)];
@@ -104,7 +102,7 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
   return reportedFindings(written.value, context, placementOf(context));
 }
 
-function unmappedError(outside: ReadonlySet<string>, roots: readonly string[]): Finding {
+function unmappedError(outside: ReadonlySet<string>, roots: readonly string[]): JavaFinding {
   const files = [...outside].toSorted();
   return toolError(
     'unmapped-path',
@@ -115,7 +113,7 @@ function unmappedError(outside: ReadonlySet<string>, roots: readonly string[]): 
 
 function withoutExemptCode(
   diagnostics: unknown,
-  readSource: unknown,
+  readSource: (file: string) => string | undefined,
   checks: ErrorProneChecks,
 ): string {
   if (!Array.isArray(diagnostics)) {
@@ -124,7 +122,7 @@ function withoutExemptCode(
   const texts = new Map<string, unknown>();
   function sourceOf(file: string): unknown {
     if (!texts.has(file)) {
-      texts.set(file, callUntyped(readSource, file));
+      texts.set(file, readSource(file));
     }
     return texts.get(file);
   }
@@ -162,10 +160,10 @@ function withoutFluentReturns(
 }
 
 function withExceptionRoute(
-  finding: Finding,
+  finding: JavaFinding,
   testRoots: readonly string[],
   checks: ErrorProneChecks,
-): Finding {
+): JavaFinding {
   const findingPath = textOf(finding['path']);
   if (checks.certainBugs.includes(textOf(finding['rule'])) && !inRoots(findingPath, testRoots)) {
     return finding;

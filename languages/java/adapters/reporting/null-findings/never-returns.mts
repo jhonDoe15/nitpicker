@@ -133,11 +133,11 @@ export function lazyNullFacts(roots: IndexRoots, neverReturns: readonly string[]
  * be a term of the condition's outermost `||`; under an `&&` the branch need not run whenever `x` is
  * null. `neverReturns` is the `java.neverReturns` setting, read only when `facts` are not built yet.
  */
-export function withoutNeverReturningNulls(
-  findings: readonly unknown[],
+export function withoutNeverReturningNulls<Found>(
+  findings: readonly Found[],
   facts: IndexRoots | (() => NullFacts),
   neverReturns: readonly string[] = [],
-): unknown[] {
+): Found[] {
   const candidates = new Set(findings.filter((finding) => isNullFinding(viewOf(finding))));
   if (candidates.size === 0) {
     return [...findings];

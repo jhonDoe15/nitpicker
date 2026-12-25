@@ -3,7 +3,8 @@ import path from 'node:path';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { parsedJsonc } from '../../../../../shared/jsonc/jsonc.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
-import { callUntyped } from '../../../adapters/typed/java-values.mts';
+import { javaManifestOf, type ProjectReport } from '../../typed/java-manifest.mts';
+import type { ReportProject } from '../../typed/project-wide-views.mts';
 import { reportModuleProjects } from '../../project-wide.mts';
 import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
 import { PLANNED_FILE, pollsWhile } from '../reuse-files.mts';
@@ -11,13 +12,6 @@ import { reuseRequest, REUSE_PART, reviewRequest } from '../reuse-request.mts';
 import { hasManySources } from '../reuse-start.mts';
 
 const PLAN_POLL_MS = 100;
-
-type PlannedModule = {
-  readonly key: string;
-  readonly dir: string;
-  readonly reportRoot: string | undefined;
-  readonly manifest: Readonly<Record<string, unknown>>;
-};
 
 function readJson(file: string): unknown {
   const parsed = parsedJsonc(readFileSync(file, 'utf8'));
@@ -35,34 +29,32 @@ function awaitPlan(plan: string, folder: string): unknown {
   return readJson(plan);
 }
 
-function plannedModule(reportBase: string, entry: unknown): PlannedModule {
-  const key = textOf(fieldOf(entry, 'key'));
-  return {
-    key,
-    dir: textOf(fieldOf(entry, 'dir')),
-    reportRoot: resolveInside(reportBase, key),
-    manifest: fieldsOf(fieldOf(entry, 'manifest')),
-  };
+function plannedModules(reportBase: string, plan: unknown): readonly ProjectReport[] | undefined {
+  const entries = listOf(plan);
+  const modules = entries.flatMap((entry) => {
+    const key = textOf(fieldOf(entry, 'key'));
+    const reportRoot = resolveInside(reportBase, key);
+    const manifest = javaManifestOf(fieldOf(entry, 'manifest'));
+    return reportRoot === undefined
+      ? []
+      : [{ key, dir: textOf(fieldOf(entry, 'dir')), reportRoot, manifest }];
+  });
+  return modules.length === 0 || modules.length < entries.length
+    ? undefined
+    : modules.toSorted((left, right) => left.key.localeCompare(right.key));
 }
 
-function plannedProjects(reportBase: string, plan: unknown): readonly unknown[] | undefined {
-  const modules = listOf(plan)
-    .map((entry) => plannedModule(reportBase, entry))
-    .toSorted((left, right) => left.key.localeCompare(right.key));
-  if (modules.length === 0 || modules.some(({ reportRoot }) => reportRoot === undefined)) {
-    return undefined;
-  }
-  return listOf(callUntyped(reportModuleProjects, modules, 'root'));
-}
-
-function withPublished(plan: unknown, projects: readonly unknown[]): readonly unknown[] {
-  return listOf(plan)
+function withPublished(plan: unknown, projects: readonly ReportProject[]): ReportProject[] {
+  const published = listOf(plan)
     .map((entry) => ({
       key: textOf(fieldOf(entry, 'key')),
       published: fieldOf(fieldOf(entry, 'manifest'), 'published'),
     }))
-    .toSorted((left, right) => left.key.localeCompare(right.key))
-    .map(({ published }, index) => ({ ...fieldsOf(projects[index]), published }));
+    .toSorted((left, right) => left.key.localeCompare(right.key));
+  return projects.map((project, index) => ({
+    ...project,
+    published: published[index]?.published,
+  }));
 }
 
 /**
@@ -77,8 +69,9 @@ export function plannedRunRequest(folder: string): string | undefined {
   }
   const projectRoot = textOf(fieldOf(planned, 'projectRoot'));
   const plan = awaitPlan(textOf(fieldOf(planned, 'planFile')), folder);
-  const projects = plannedProjects(textOf(fieldOf(planned, 'reportBase')), plan);
-  if (projects === undefined || !hasManySources(projectRoot, projects)) {
+  const modules = plannedModules(textOf(fieldOf(planned, 'reportBase')), plan);
+  const projects = modules === undefined ? [] : reportModuleProjects(modules, 'root');
+  if (projects.length === 0 || !hasManySources(projectRoot, projects)) {
     return undefined;
   }
   const inputs = {

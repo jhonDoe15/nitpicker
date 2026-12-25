@@ -1,3 +1,4 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import { closingOrEnd } from '../../source/frames/bracket-depths.mts';
 import { offsetOf, pathInside, readJavaSource } from '../../adapters/review-rules/java-sources.mts';
 
@@ -5,7 +6,7 @@ type FanOutFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
-  readonly message: string;
+  readonly message?: string | undefined;
   readonly location?: { readonly line?: number } | undefined;
 };
 type StreamSite = { match: RegExpExecArray; receiver: string };
@@ -143,13 +144,14 @@ export function withFanOutDetails<Finding extends FanOutFinding>(
   }
   return findings.map((finding) => {
     const line = finding.location?.line;
-    if (!isFanOut(finding) || line === undefined || !finding.message.startsWith(FAN_OUT_LEAD)) {
+    const message = textOf(finding.message);
+    if (!isFanOut(finding) || line === undefined || !message.startsWith(FAN_OUT_LEAD)) {
       return finding;
     }
     const text = readJavaSource(pathInside(projectRoot, finding.path));
     const detail = text === undefined ? undefined : fanOutDetail(text, line);
     return detail === undefined
       ? finding
-      : { ...finding, message: detail + finding.message.slice(FAN_OUT_LEAD.length) };
+      : { ...finding, message: detail + message.slice(FAN_OUT_LEAD.length) };
   });
 }

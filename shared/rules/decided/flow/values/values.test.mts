@@ -46,6 +46,24 @@ describe('the `equals` call that compares values', () => {
       ...(bits === undefined ? {} : { bits, signed: true as const }),
     });
 
+  it.each([
+    ['the receiver and one argument', member(local('a'), 'equals'), 1, 'binary'],
+    ['a receiver and two arguments', member(local('a'), 'equals'), 2, 'call'],
+    [
+      'two arguments of java.util.Objects',
+      member(free('java.util.Objects'), 'equals'),
+      2,
+      'binary',
+    ],
+    ['one argument of java.util.Objects', member(free('java.util.Objects'), 'equals'), 1, 'call'],
+  ])('reads %s', (_name, callee, count, kind) => {
+    const word = node('literal', { literal: 'string', value: 'on', text: '"on"' });
+
+    expect(withValueEquality(call(callee, ...Array(count).fill(word)), flowScope()).kind).toBe(
+      kind,
+    );
+  });
+
   it('keeps a call that compares a number with a value of unknown type', () => {
     expect(withValueEquality(equals(boxed('char')), flowScope()).kind).toBe('call');
   });

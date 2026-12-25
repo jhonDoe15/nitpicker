@@ -1,5 +1,6 @@
 //! The built-in Rust rules: forms of the shared design rules rules from bugs fixed in the engine, and rules on
 //! code the language has a simpler form for.
+mod certain;
 pub mod clients;
 pub mod crates;
 pub mod dropped;
@@ -74,6 +75,8 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(unused::UnusedPublicItem::default()),
         Box::new(files::UnbufferedFileIo::default()),
         Box::new(clients::HttpClientPerCall::default()),
+        Box::new(certain::CertainResult::default()),
+        Box::new(certain::RemovedInTests),
         Box::new(dropped::SilentErrorDrop::default()),
         Box::new(sort_keys::AllocatingSortKey),
     ];

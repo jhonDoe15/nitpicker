@@ -36,14 +36,16 @@ describe('quality diff finding identities', () => {
   });
 
   describe('for groups of copies, each with one report', () => {
-    const groupOf = (names: string) => {
+    const groupOf = (group: string) => {
+      const names = group.replace('+', '');
+      const rule = names === group ? 'near-duplicate' : 'near-duplicate-run';
       const last = names.slice(-1);
       return finding({
         tool: 'structure',
         rule: 'near-duplicate',
         path: `src/${last}.ts`,
         symbol: 'load',
-        identity: `near-duplicate:${Array.from(names, (name) => `src/${name}.ts#load`).join('|')}`,
+        identity: `${rule}:${Array.from(names, (name) => `src/${name}.ts#load`).join('|')}`,
       });
     };
     const compare = (
@@ -73,6 +75,7 @@ describe('quality diff finding identities', () => {
       ['a new copy that sorts last', 'd', { base: ['abc'], head: ['abcd'] }, ['abcd']],
       ['a new copy of one whose old copy is gone', 'a', { base: ['bc'], head: ['ac'] }, ['ac']],
       ['a pair no edit explains', 'z', { base: ['ab'], head: ['ab', 'cd'] }, ['cd']],
+      ['a run pasted beside another one', 'a', { base: ['ab+', 'bc+'], head: ['abc+'] }, ['abc']],
       ['two groups that an edit joined', 'c', { base: ['ab', 'cd'], head: ['abcd'] }, ['abcd']],
     ])('counts %s once', (_case, edited, findings, expected) => {
       expect(compare(edited, findings)).toEqual(expected);
@@ -82,6 +85,22 @@ describe('quality diff finding identities', () => {
       ['the first copy is gone', 'a', { base: ['abcd'], head: ['bcd'] }],
       ['the last copy is gone', 'd', { base: ['abcd'], head: ['abc'] }],
       ['an edit splits a group', 'c', { base: ['abcd'], head: ['ab', 'acd'] }],
+      [
+        'an edit leaves out one copy of a run',
+        'a',
+        { base: ['abc+', 'cd+'], head: ['bc+', 'cd+'] },
+      ],
+      [
+        'an edit joins runs whose functions were all named together',
+        'a',
+        { base: ['ab+', 'bc+', 'ac+'], head: ['abc+'] },
+      ],
+      ['a whole copy becomes a shared run', 'a', { base: ['abc'], head: ['ab+', 'bc'] }],
+      [
+        'a group with an exact match held the pair',
+        'z',
+        { base: ['abc+', 'ad+'], head: ['abc+', 'bc+'] },
+      ],
       ['an edit joins pairs with a shared function', 'b', { base: ['ab', 'ac'], head: ['abc'] }],
       [
         'a file with an edited copy is renamed',

@@ -9,7 +9,7 @@ import type {
   ViewContext,
 } from './typed/review-context-types.mts';
 
-type ViewInput = ViewContext & { modules?: ReviewModule[] | undefined };
+type ViewInput = ViewContext & { modules?: readonly ReviewModule[] | undefined };
 
 const IDENTIFIER = /[\p{L}_$][\p{L}\p{N}_$]*/gu;
 

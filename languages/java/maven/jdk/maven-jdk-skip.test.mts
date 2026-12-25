@@ -1,4 +1,4 @@
-import type { SpawnSyncReturns } from 'node:child_process';
+import type { SpawnResult } from '../../adapters/typed/java-values.mts';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,7 +17,7 @@ function reportDirectory() {
   return root;
 }
 
-const oldJava = (): SpawnSyncReturns<string> =>
+const oldJava = (): SpawnResult =>
   spawnResult({ stderr: 'openjdk version "17.0.9" 2023-10-17', stdout: '', status: 0 });
 
 describe('a Maven tool that finds no JDK to run on', () => {

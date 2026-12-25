@@ -1,10 +1,12 @@
+import type { ModuleTools } from '../../typed/module-run.mts';
+import { mavenModule } from '../../test-support/maven-module.mts';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { zipOf } from '../../../../../shared/test-support/archives/zip-writer.mts';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { engineFamilyCalls, fakeEngine } from '../../../builds/test-support/fake-module-engine.mts';
-import { familiesFrom, runEngineFamilies } from './engine-families.mts';
+import { runEngineFamilies } from './engine-families.mts';
 import { javaCommand } from '../../maven-command.mts';
 
 const projectWith = useTempProjects('nitpicker-engine-families-');
@@ -29,27 +31,39 @@ function moduleProject(files: Readonly<Record<string, string>> = {}) {
   });
   const jar = path.join(basedir, `checkstyle-${VERSION}.jar`);
   writeFileSync(jar, zipOf({ 'google_checks.xml': GOOGLE_CHECKS }));
-  const module = {
+  const module = mavenModule({
     coordinates: 'g:a:1',
-    packaging: 'jar',
     basedir,
-    buildDirectory: path.join(basedir, 'target'),
-    outputDirectory: path.join(basedir, 'target/classes'),
-    testOutputDirectory: path.join(basedir, 'target/test-classes'),
     sourceRoots: [path.join(basedir, 'src/main/java')],
     testSourceRoots: [path.join(basedir, 'src/test/java')],
-    compiler: {},
-  };
+  });
   return { basedir, module, jar, reportDir: path.join(basedir, 'report') };
 }
 
-function quietOptions(base: { readonly module: object; readonly tools: object }) {
+type Base = Omit<ModuleTools, 'spawn' | 'timeoutMs'>;
+
+function quietOptions(base: Base) {
   return {
     ...base,
     tools: { ...base.tools, errorprone: [], pmd: [] },
     module: { ...base.module, sourceRoots: [], testSourceRoots: [] },
-    classpaths: { mainCompile: [], testCompile: [] },
+    classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },
     spring: false,
+    reactor: false,
+  };
+}
+
+function familyOptions(base: Base, { springArch = false } = {}) {
+  const quiet = quietOptions(base);
+  return {
+    errorProne: quiet,
+    pmd: quiet,
+    structure: base,
+    checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
+    checks: {
+      ...{ ...base, pinned: {}, classpaths: quiet.classpaths },
+      ...{ coverageModule: base.module, springArch, springRoles: undefined },
+    },
   };
 }
 
@@ -59,15 +73,8 @@ describe('runEngineFamilies', () => {
     const { binary, log } = fakeEngine(basedir);
     const environment = { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] };
     const base = { module, reportDir, tools: { checkstyle: [jar] }, configs: {}, environment };
-    const quiet = quietOptions(base);
 
-    runEngineFamilies({
-      errorProne: quiet,
-      pmd: quiet,
-      structure: base,
-      checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
-      checks: { ...base, coverageModule: module },
-    });
+    runEngineFamilies(familyOptions(base));
 
     expect(engineFamilyCalls(log)).toStrictEqual([['java-structure', 'cpd', 'java']]);
     expect(readFileSync(path.join(reportDir, 'structure.json'), 'utf8')).toBe('[]\n');
@@ -86,17 +93,9 @@ describe('runEngineFamilies', () => {
     const { binary } = fakeEngine(basedir);
     const environment = { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] };
     const base = { module, reportDir, tools: { checkstyle: [jar] }, configs: {}, environment };
-    const quiet = quietOptions(base);
     const spawn = vi.fn();
 
-    runEngineFamilies({
-      spawn,
-      errorProne: quiet,
-      pmd: quiet,
-      structure: base,
-      checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
-      checks: { ...base, coverageModule: module },
-    });
+    runEngineFamilies({ spawn, ...familyOptions(base) });
 
     expect(readFileSync(path.join(reportDir, 'cpd.xml'), 'utf8')).toBe('<pmd-cpd/>\n');
     expect(spawn).toHaveBeenCalledTimes(0);
@@ -114,15 +113,8 @@ describe('runEngineFamilies', () => {
       JAVA_HOME: javaHome,
     };
     const base = { module, reportDir, tools: { checkstyle: [jar] }, configs: {}, environment };
-    const quiet = quietOptions(base);
 
-    runEngineFamilies({
-      errorProne: quiet,
-      pmd: quiet,
-      structure: base,
-      checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
-      checks: { ...base, coverageModule: module, springArch: true },
-    });
+    runEngineFamilies(familyOptions(base, { springArch: true }));
 
     expect(
       engineFamilyCalls(log)
@@ -140,16 +132,9 @@ describe('runEngineFamilies', () => {
     const { binary } = fakeEngine(basedir);
     const environment = { NITPICKER_ENGINE: binary, PATH: process.env['PATH'] };
     const base = { module, reportDir, tools: {}, configs: {}, environment };
-    const quiet = quietOptions(base);
 
     expect(() => {
-      runEngineFamilies({
-        errorProne: quiet,
-        pmd: quiet,
-        structure: base,
-        checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
-        checks: { ...base, coverageModule: module },
-      });
+      runEngineFamilies(familyOptions(base));
     }).toThrow('could not read google_checks.xml');
     expect(readFileSync(path.join(reportDir, 'structure.json'), 'utf8')).toBe('[]\n');
     expect(readFileSync(path.join(reportDir, 'cpd.xml'), 'utf8')).toBe('<pmd-cpd/>\n');
@@ -178,15 +163,18 @@ describe('runEngineFamilies with Error Prone, PMD and custom rules', () => {
       tools: { checkstyle: [jar], errorprone: [], pmd: [] },
       configs: {},
       environment,
-      classpaths: { mainCompile: [], testCompile: [] },
+      classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },
     };
-    const pmd = { ...base, spring: false, tools: { ...base.tools, pmd: ['missing-pmd.jar'] } };
+    const pmd = {
+      ...base,
+      spring: false,
+      reactor: false,
+      tools: { ...base.tools, pmd: ['missing-pmd.jar'] },
+    };
 
     expect(() => {
       runEngineFamilies({
-        structure: base,
-        checkstyle: { ...base, pinned: { checkstyle: VERSION }, style: {} },
-        checks: { ...base, coverageModule: module },
+        ...familyOptions(base),
         errorProne: base,
         pmd,
       });
@@ -200,25 +188,5 @@ describe('runEngineFamilies with Error Prone, PMD and custom rules', () => {
     expect(existsSync(path.join(reportDir, 'custom-rules-run.json'))).toBe(true);
     expect(existsSync(path.join(reportDir, 'errorprone-engine.json'))).toBe(true);
     expect(existsSync(path.join(reportDir, 'errorprone-plan.json'))).toBe(true);
-  });
-});
-
-describe('familiesFrom', () => {
-  function* steps(): Generator<never, void, never> {
-    yield* [];
-  }
-
-  it('takes a list of engine steps whole, and a list with a finisher as it is', () => {
-    const own = steps();
-    const finish = vi.fn();
-
-    expect(familiesFrom([own]).families).toEqual([own]);
-    familiesFrom({ families: [own], finish }).finish();
-    expect(finish).toHaveBeenCalledTimes(1);
-  });
-
-  it('refuses a value that is not engine steps', () => {
-    expect(() => familiesFrom({ families: [1], finish: () => undefined })).toThrow(TypeError);
-    expect(() => familiesFrom('steps')).toThrow(/did not come back as engine steps/u);
   });
 });

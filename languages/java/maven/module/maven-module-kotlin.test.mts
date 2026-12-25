@@ -3,14 +3,14 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
-import type { ReactorModule } from '../maven-project.mts';
+import type { MavenModule } from '../typed/maven-values.mts';
 import { readReactor } from '../maven-project.mts';
 
 const trees = temporaryTrees('nitpicker-maven-kotlin-');
 
 afterEach(trees.cleanup);
 
-function moduleWith(build: string, directories: readonly string[]): ReactorModule {
+function moduleWith(build: string, directories: readonly string[]): MavenModule {
   const root = trees.tree({
     'pom.xml': '<project><groupId>demo</groupId><artifactId>shop</artifactId></project>',
   });
@@ -36,7 +36,7 @@ const kotlinPlugin = (sourceDirs: string[] = []): string =>
         .join('')}</sourceDirs></configuration>`) +
   '</execution></executions></plugin></plugins>';
 
-function relativeKotlinRoots(module: ReactorModule): unknown {
+function relativeKotlinRoots(module: MavenModule): unknown {
   return moduleManifest({
     module,
     classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },

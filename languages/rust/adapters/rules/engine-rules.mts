@@ -8,6 +8,8 @@ import { formatAgnosticText } from '../../../../shared/source-text/format-tokens
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { RUST_RULES_TOOL } from '../../catalog/rust-config.mts';
 import {
+  CERTAIN_RESULT,
+  CERTAIN_RESULT_IN_TESTS,
   RUST_PRESET_RULE_IDS,
   RUST_REPORT_ONLY_RULE_IDS,
   RUST_TEST_RULE_IDS,
@@ -151,7 +153,7 @@ function ruleReport(
   return readReport(out);
 }
 
-const TEST_RULE_SUBJECT = /temp_dir\(\)|#\[(?:\w+::)*test\b|\bgit[ "]/u;
+const TEST_RULE_SUBJECT = /temp_dir\(\)|#\[(?:\w+::)*test\b|\bgit[ "]|\bremove_(?:file|dir)/u;
 
 function holdsTests(source: RustSource): boolean {
   return (source.test || source.testLines.length > 0) && TEST_RULE_SUBJECT.test(source.text);
@@ -166,7 +168,7 @@ function testFindings(
   if (tested.length === 0) {
     return [];
   }
-  const options = ['--rules', RUST_TEST_RULE_IDS.join(',')];
+  const options = ['--rules', [...RUST_TEST_RULE_IDS, CERTAIN_RESULT_IN_TESTS].join(',')];
   return engineFindings(ruleReport(context, tested, { ...engine, options }));
 }
 
@@ -191,7 +193,8 @@ export function rustRuleFindings(
     return tested;
   }
   const production = RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule));
-  const options = ['--rules', production.join(','), '--depth', '--imports'];
+  const rules = [...production, CERTAIN_RESULT].join(',');
+  const options = ['--rules', rules, '--depth', '--imports'];
   const report = ruleReport(context, checked, { binary, run, options });
   return [
     ...rows(engineFindings(report), byPath, { inTests: false }),

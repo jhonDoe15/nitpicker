@@ -1,3 +1,4 @@
+import { textOf } from '../../../shared/values/readers.mts';
 import { SOURCE_RULE_IDS } from '../catalog/kotlin/rules/kotlin-rule-names.mts';
 import { checkstyleRuleName } from '../catalog/checkstyle-names.mts';
 import { readFileSync } from 'node:fs';
@@ -13,13 +14,14 @@ export type CatalogEntry = {
   readonly layout?: true;
 };
 
-export type RoutedFinding = {
+type RoutedFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
-  readonly message: string;
-  readonly classification: string;
-} & Readonly<Record<string, unknown>>;
+  readonly message?: string | undefined;
+  readonly classification?: string | undefined;
+  readonly [field: string]: unknown;
+};
 
 type RuleMessageOptions = {
   preset?: string | undefined;
@@ -87,10 +89,10 @@ function catalogEntryOf(tool: string, rule: string): CatalogEntry | undefined {
   return Object.hasOwn(catalog, rule) ? catalog[rule] : undefined;
 }
 
-export function withRuleMessage(
-  finding: RoutedFinding,
+export function withRuleMessage<Found extends RoutedFinding>(
+  finding: Found,
   { preset = 'java', javaStyle }: RuleMessageOptions = {},
-): RoutedFinding {
+): Found & { readonly allowedForm?: string } {
   if (!(ROUTED.has(finding.tool) || ROUTED.has(`${finding.tool}/${finding.rule}`))) {
     return finding;
   }
@@ -129,10 +131,10 @@ function exceptionRuleFor(finding: RoutedFinding, preset: string): string | unde
     : undefined;
 }
 
-export function applyRuleMessages(
-  findings: readonly RoutedFinding[],
+export function applyRuleMessages<Found extends RoutedFinding>(
+  findings: readonly Found[],
   options?: RuleMessageOptions,
-): RoutedFinding[] {
+): Found[] {
   return findings.map((finding) => withRuleMessage(finding, options));
 }
 
@@ -148,12 +150,13 @@ function ruleMessage(
   entry: CatalogEntry | undefined,
   { javaStyle, lifting }: Route,
 ): Routed {
-  const message = finding.message.trim();
+  const written = textOf(finding.message);
+  const message = written.trim();
   if (hasExceptionRoute(message) || EXCLUDE_ROUTE.test(message)) {
     return { message };
   }
   if (!(catalogs().has(finding.tool) || lifting !== undefined)) {
-    return { message: finding.message };
+    return { message: written };
   }
   return composed(finding, message, { fix: fixOf(entry, javaStyle), lifting });
 }

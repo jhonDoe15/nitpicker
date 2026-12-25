@@ -34,7 +34,7 @@ function bannedMessage(testCase: KotlinRuleCase) {
   return assigned(expectedMessage(testCase, 'banned'), 'banned message');
 }
 
-const detektFinding = (rule: string, message: string): RuleFinding => ({
+const detektFinding = (rule: string, message: string): RuleFinding & { message: string } => ({
   tool: 'detekt',
   rule,
   path: 'src/main/kotlin/demo/A.kt',

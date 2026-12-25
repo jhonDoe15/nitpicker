@@ -1,5 +1,4 @@
 import type { FixFile, FixRecipe, RecipePlan } from '../../../../../core/fix/typed/fix-types.mts';
-import { callUntyped } from '../../../adapters/typed/java-values.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 
 export type Excepted = (rule: string, name: string) => boolean;
@@ -16,7 +15,7 @@ export const GENERATED =
 export function exceptedOf(inputs: unknown): Excepted {
   const isExcepted = fieldOf(inputs, 'isExcepted');
   return typeof isExcepted === 'function'
-    ? (rule, name) => callUntyped(isExcepted, rule, name) === true
+    ? (rule, name) => Reflect.apply(isExcepted, undefined, [rule, name]) === true
     : () => false;
 }
 

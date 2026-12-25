@@ -1,3 +1,4 @@
+import type { ModuleLimits } from '../../../reporting/typed/module-context.mts';
 import { REVIEW_TOOL, SOURCE_TOOL } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { exceptionRoute } from '../../../../../../shared/exceptions/rule-names.mts';
 import { exceptionMatcher } from '../../../../../../shared/rules/exceptions.mts';
@@ -79,7 +80,7 @@ export function withoutCoveredFindings<
   },
 >(
   findings: Found[],
-  { exceptions = [], modulePath }: { exceptions?: readonly unknown[]; modulePath?: string } = {},
+  { exceptions = [], modulePath }: Pick<ModuleLimits, 'exceptions' | 'modulePath'> = {},
 ): Found[] {
   const lifted = exceptionMatcher(exceptions);
   const reported = new Set(

@@ -11,7 +11,6 @@ import { JAVA_CONFIGURATION } from './adapters/java-policy.mts';
 import { javaHeadFacts } from './adapters/facts/head-facts.mts';
 import { createJavaAnalyzer } from './adapters/java-analyzer.mts';
 import { kotlinStyleFiles } from './adapters/kotlin/kotlin-tools.mts';
-import { callUntyped } from './adapters/typed/java-values.mts';
 import { fixJvm } from './fix/jvm-fix.mts';
 import { errorProneRecipes } from './fix/errorprone/recipes/error-prone-recipes.mts';
 import { JVM_RECIPES } from './fix/recipes/jvm-recipes.mts';
@@ -35,7 +34,7 @@ const KOTLIN_CONVENTIONS = {
 
 function styleFilesOf(config: NitpickerConfig): StyleFiles | undefined {
   return config.preset === KOTLIN
-    ? (policyRoot) => textsOf(callUntyped(kotlinStyleFiles, config, policyRoot))
+    ? (policyRoot) => textsOf(kotlinStyleFiles(config, policyRoot))
     : undefined;
 }
 

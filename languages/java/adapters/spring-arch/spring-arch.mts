@@ -117,7 +117,7 @@ function keepsBoundary(violation: ArchViolation, options: ArchKeptOptions): bool
 function keepsRule(violation: ArchViolation, filePath: string, options: ArchKeptOptions): boolean {
   const { rule } = violation;
   return (
-    (options.spring !== false || !rule.startsWith(SPRING_RULE_PREFIX)) &&
+    (options.spring || !rule.startsWith(SPRING_RULE_PREFIX)) &&
     !(options.demoModule && DEMO_SKIPPED.has(rule)) &&
     keepsPlacement(violation, filePath) &&
     keepsBoundary(violation, options)

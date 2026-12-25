@@ -1,6 +1,5 @@
-import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { EFFECTS_MESSAGES } from '../../adapters/effects/effects-messages.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
+import { effectsMessage } from '../../adapters/effects/effects-messages.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from '../catalog-rules.mts';
 import { asSentence, entriesFrom } from '../../../../shared/reference/entry.mts';
 import { guideCell } from '../../../../shared/reference/build/guide-tables.mts';
@@ -104,10 +103,6 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
   ['LastDayLeftOut', { method: METHOD, value: '<Entity>.<time>', reason: 'picked' }],
   ['StaticIoAccess', { method: METHOD, holder: HOLDER, kind: 'remote', path: PATH }],
 ];
-function effectsMessage(rule: string, sample: Sample): string {
-  return textOf(callUntyped(fieldOf(EFFECTS_MESSAGES, rule), sample, 'java'));
-}
-
 const WHY =
   'The effects engine reads the compiled classes itself (no JVM) and follows the project helpers a call goes through, so it reports what a source pattern cannot see; the Java and Kotlin presets share it on Gradle and Maven.';
 
@@ -127,7 +122,7 @@ export function effectsEntries(): RuleEntry[] {
     SAMPLES.map(([rule, sample]) => [
       rule,
       asSentence(guideCell(GUIDE, rule, 'reports')),
-      effectsMessage(rule, sample),
+      textOf(effectsMessage(rule, sample, 'java')),
     ]),
   );
 }
