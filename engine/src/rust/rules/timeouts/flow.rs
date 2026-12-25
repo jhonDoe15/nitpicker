@@ -74,6 +74,23 @@ fn still_it(view: &View, node: u32) -> bool {
     !given && !BODIES.contains(&view.kind(node))
 }
 
+fn drops_its_value(view: &View, node: u32) -> bool {
+    let outer = view.parent(node);
+    let part = view.nodes[node as usize].field;
+    match view.kind(node) {
+        "let_declaration" | "let_condition" => true,
+        "expression_statement" => {
+            let last = outer.and_then(|block| view.children(block).last().copied());
+            last != Some(node) || view.text(node).ends_with(';')
+        }
+        _ => outer.is_some_and(|outer| match view.kind(outer) {
+            "if_expression" | "while_expression" => part == Some("condition"),
+            "match_expression" | "for_expression" => part == Some("value"),
+            _ => false,
+        }),
+    }
+}
+
 impl<'v, 'f> Flow<'v, 'f> {
     pub fn of(view: &'v View<'f>, values: &Values, (scope, site): (u32, u32), ends: &[&str]) -> Flow<'v, 'f> {
         let mut flow = Flow {
@@ -92,7 +109,8 @@ impl<'v, 'f> Flow<'v, 'f> {
                     let used = values.reads.get(binding).into_iter().flatten();
                     open.extend(used.filter(|used| flow.names.insert(**used)));
                 }
-                let Some(outer) = view.parent(at).filter(|outer| at != scope && still_it(view, *outer)) else {
+                let left = at == scope || drops_its_value(view, at);
+                let Some(outer) = view.parent(at).filter(|outer| !left && still_it(view, *outer)) else {
                     break;
                 };
                 let ended =
@@ -200,7 +218,7 @@ impl<'l, 'v, 'f> Covered<'l, 'v, 'f> {
         match self.view.kind(node) {
             "arguments" => !self.view.parent(node).is_some_and(|call| holds(self.view, call)),
             "struct_expression" | "closure_expression" | "macro_invocation" => true,
-            _ => false,
+            _ => drops_its_value(self.view, node),
         }
     }
 }

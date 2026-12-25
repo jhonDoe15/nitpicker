@@ -1,6 +1,6 @@
 use super::callers::{Calls, always_limited};
 use super::flow::Flow;
-use super::limits::{Limits, Under, may_limit, named};
+use super::limits::{Limits, Under, may_limit};
 use super::site::{Kind, Sites, built, in_a_browser, in_test_code, may_run_a_request, mentions, message};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
@@ -38,17 +38,6 @@ struct Found {
 
 #[derive(Default)]
 pub struct ClientWithoutTimeout(Mutex<Found>);
-
-fn limits_time(view: &View) -> bool {
-    view.all().any(|node| match view.kind(node) {
-        "macro_invocation" => {
-            let name = view.field(node, "macro").map_or("", |name| view.text(name));
-            name.ends_with("select") && view.text(node).contains("sleep")
-        }
-        "call_expression" => callee(view, node).is_some_and(named),
-        _ => false,
-    })
-}
 
 fn unlimited(view: &View, limits: &Limits, kind: Kind, call: u32) -> bool {
     let Some(scope) = outer_function(view, call) else {
@@ -129,7 +118,7 @@ fn check(view: &View, under: &LazyCell<Under, impl FnOnce() -> Under>, out: &mut
     if found.is_empty() {
         return Vec::new();
     }
-    if !limits_time(view) {
+    if !may_limit(view) {
         found.retain(|(call, (kind, path))| {
             let whole = matches!(kind, Kind::Client | Kind::Builder) && built_here(view, *kind, *call);
             if whole {

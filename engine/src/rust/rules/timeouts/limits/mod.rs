@@ -1,5 +1,6 @@
 mod under;
 
+use under::made_before;
 pub use under::{Under, may_limit};
 
 use crate::rust::bindings::Bindings;
@@ -141,13 +142,18 @@ fn statement(view: &View, node: u32) -> u32 {
     at
 }
 
+struct Written {
+    client: Option<u32>,
+    statement: u32,
+}
+
 pub struct Limits<'l, 'v, 'f> {
     pub view: &'v View<'f>,
     pub bindings: &'l Bindings,
     pub sites: &'l Sites<'v, 'f>,
     pub values: &'l Values,
     pub covered: &'l HashSet<u32>,
-    written: OnceCell<Vec<u32>>,
+    written: OnceCell<Vec<Written>>,
 }
 
 impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
@@ -167,15 +173,23 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
         }
     }
 
-    fn on_another_client(&self, limit: u32, own: u32) -> bool {
+    fn written(&self, limit: u32) -> Written {
         let view = self.view;
-        let made = |node: u32| view.kind(node) == "call_expression" && self.sites.site(node).is_some();
+        let made = |node: &u32| view.kind(*node) == "call_expression" && self.sites.site(*node).is_some();
         let root = root_of(view, limit);
         let start = match self.bindings.resolve(root) {
             Some(binding) => view.field(binding.holder, "value").map(|value| root_of(view, value)),
             None => Some(root),
         };
-        start.is_some_and(|start| start != own && made(start)) && !within(view, statement(view, limit), own)
+        let called = receiver(view, limit).is_some();
+        Written {
+            client: start.filter(made).filter(|_| called),
+            statement: statement(view, limit),
+        }
+    }
+
+    fn reaches(&self, limit: &Written, own: u32) -> bool {
+        limit.client.is_none_or(|client| client == own) || within(self.view, limit.statement, own)
     }
 
     fn limits_requests(&self, call: u32) -> bool {
@@ -195,32 +209,34 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
         !on_a_socket(view, call) && !(waits && matches!(name, "timeout" | "timeout_at"))
     }
 
-    fn reaches(&self, limit: u32, own: u32) -> bool {
-        receiver(self.view, limit).is_none() || !self.on_another_client(limit, own)
-    }
-
-    fn all_written(&self) -> Vec<u32> {
+    fn all_written(&self) -> Vec<Written> {
         let view = self.view;
         let limits = view.all().filter(|node| match view.kind(*node) {
             "call_expression" => self.limits_requests(*node),
-            "macro_invocation" => {
-                select(view, *node) && view.text(*node).contains("sleep") && !waits_for_something_else(view, *node)
-            }
+            "macro_invocation" => select(view, *node) && self.races_a_timer(*node),
             _ => false,
         });
-        limits.filter(|node| !in_test(view, *node)).collect()
+        limits
+            .filter(|node| !in_test(view, *node))
+            .map(|limit| self.written(limit))
+            .collect()
+    }
+
+    fn races_a_timer(&self, select: u32) -> bool {
+        let made = |future: &u32| made_before(self.view, self.bindings, self.values, *future);
+        let timed = self.view.text(select).contains("sleep") || futures(self.view, select).iter().any(made);
+        timed && !waits_for_something_else(self.view, select)
     }
 
     pub fn somewhere(&self, own: u32) -> bool {
-        self.written
-            .get_or_init(|| self.all_written())
-            .iter()
-            .any(|limit| self.reaches(*limit, own))
+        let written = self.written.get_or_init(|| self.all_written());
+        written.iter().any(|limit| self.reaches(limit, own))
     }
 
     pub fn beside(&self, flow: &Flow) -> bool {
         calls(self.view, flow.scope).into_iter().any(|call| {
-            receiver(self.view, call).is_some() && self.limits_requests(call) && self.reaches(call, flow.site)
+            let limits = receiver(self.view, call).is_some() && self.limits_requests(call);
+            limits && self.reaches(&self.written(call), flow.site)
         })
     }
 

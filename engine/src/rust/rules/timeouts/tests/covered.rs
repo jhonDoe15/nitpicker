@@ -1,4 +1,4 @@
-use super::{expect, quiet};
+use super::{ALL, expect, found, quiet};
 
 #[test]
 fn a_timer_made_before_the_select() {
@@ -105,6 +105,30 @@ fn request(u: &str) -> Request { let r = ureq::get(u); r.clone().call(); r }
 fn f() { let r = if A { request(U) } else { request(V) }; Ok(r).map(|r| r.timeout(LIMIT)); }
 ";
     quiet("returned", request);
+}
+
+#[test]
+fn a_client_raced_with_a_timer_made_before() {
+    let kept = "
+async fn f() {
+    let limit = sleep(LIMIT);
+    pin!(limit);
+    let client = reqwest::Client::new();
+    tokio::select! { r = client.get(U).send() => r, _ = &mut limit => stop() }
+}
+";
+    quiet("raced-client", kept);
+}
+
+#[test]
+fn many_clients_are_read_quickly() {
+    let limited = "let c = reqwest::Client::new(); c.get(U).timeout(LIMIT).send(); Api(c)";
+    let one =
+        |at: usize| format!("fn a{at}() -> Api {{ {limited} }}\nfn b{at}() -> Client {{ reqwest::Client::new() }}\n");
+    let source: String = (0..1_500).map(one).collect();
+    let started = std::time::Instant::now();
+    assert_eq!(found("fast-clients", ALL, &[("src/lib.rs", &source)]).len(), 1_500);
+    assert!(started.elapsed().as_secs() < 4, "took {:?}", started.elapsed());
 }
 
 fn quickly(name: &str, source: &str) {
