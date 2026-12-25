@@ -175,3 +175,27 @@ fn the_engine_source_resolves_through_one_cached_package() {
     let call = node(&module, "crate::custom::rust::run(file, out)", "crate::custom::rust::run(file, out)");
     assert_eq!(Model::of(&module).resolve(call).as_deref(), Some("nitpicker_engine::custom::rust::run"));
 }
+
+#[test]
+fn modules_that_all_glob_import_each_other_are_searched_once() {
+    const MODULES: usize = 14;
+    let folder = std::env::temp_dir().join(format!("nitpicker-glob-web-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("src")).expect("folder");
+    std::fs::write(folder.join("Cargo.toml"), "[package]\nname = \"web\"\nversion = \"0.1.0\"\nedition = \"2021\"\n").expect("manifest");
+    let globs: String = (0..MODULES).map(|other| format!("pub use crate::m{other}::*;\n")).collect();
+    let declared: String = (0..MODULES).map(|each| format!("mod m{each};\n")).collect();
+    std::fs::write(folder.join("src/lib.rs"), format!("{declared}use m0::*;\nfn f() {{ Found; missing(); }}\n")).expect("lib");
+    for each in 0..MODULES {
+        let own = if each + 1 == MODULES { "pub struct Found;\n" } else { "" };
+        std::fs::write(folder.join(format!("src/m{each}.rs")), format!("{globs}{own}")).expect("module");
+    }
+    let file = parse(&folder.join("src/lib.rs"));
+    let model = Model::of(&file);
+    let started = std::time::Instant::now();
+    let found = model.resolve(node(&file, "Found;", "Found"));
+    let missing = model.resolve(node(&file, "missing()", "missing"));
+    let took = started.elapsed();
+    std::fs::remove_dir_all(&folder).expect("removed");
+    assert_eq!((found, missing), (Some(format!("web::m{}::Found", MODULES - 1)), None));
+    assert!(took.as_secs() < 20, "searching {MODULES} modules that import each other took {took:?}");
+}
