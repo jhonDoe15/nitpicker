@@ -78,8 +78,9 @@ function gateArguments(base: string): string[] {
 export function coverageCheckExitCode(
   [base = DEFAULT_BASE, ...moreTests]: readonly string[],
   environment: NodeJS.ProcessEnv,
-  { changed, filesIn, clear, passes, stderr }: CoverageCheckEffects,
+  effects: CoverageCheckEffects,
 ): number {
+  const { changed, passes, stderr } = effects;
   const stale = GENERATED_FILE_CHECKS.filter((args) => !passes(args, environment));
   if (stale.length > 0) {
     stderr.write('coverage check failed: generated files are out of date\n');
@@ -92,6 +93,23 @@ export function coverageCheckExitCode(
     );
     return 0;
   }
+  return testedExitCode({ base, files, moreTests, environment }, effects);
+}
+
+function testedExitCode(
+  {
+    base,
+    files,
+    moreTests,
+    environment,
+  }: {
+    readonly base: string;
+    readonly files: readonly string[];
+    readonly moreTests: readonly string[];
+    readonly environment: NodeJS.ProcessEnv;
+  },
+  { filesIn, clear, passes, stderr }: CoverageCheckEffects,
+): number {
   const sources = files.filter((file) => !TEST_FILE.test(file));
   const changedTests = files.filter((file) => TEST_FILE.test(file));
   const tests = [...new Set([...testsBeside(sources, filesIn), ...changedTests, ...moreTests])];

@@ -2,6 +2,7 @@
 //! tagged templates and of template literal types, the character references of JSX attribute strings, lone
 //! surrogate halves, and `using` at the top of a script. Each case is a whole file that the ESLint rule answers as
 //! the expectation says.
+mod lint_rows;
 use std::process::Command;
 
 const RULES: &str = "no-hardcoded-secret,no-unescaped-filter-value,react-field-has-label";
@@ -46,7 +47,7 @@ fn run(cases: &[(&str, String)], rules: &str) -> Vec<u8> {
     }
     let list = dir.join("list.tsv");
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", rules, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", rules, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&dir);
     assert!(output.status.success());
     output.stdout
@@ -55,7 +56,7 @@ fn run(cases: &[(&str, String)], rules: &str) -> Vec<u8> {
 #[test]
 fn view_follows_typescript_estree() {
     let files: Vec<(&str, String)> = cases().into_iter().map(|(name, source, _)| (name, source)).collect();
-    let rows: Vec<Vec<serde_json::Value>> = serde_json::from_slice(&run(&files, RULES)).expect("json");
+    let rows: Vec<Vec<serde_json::Value>> = lint_rows::rows(run(&files, RULES));
     let reported: Vec<&str> = rows.iter().filter_map(|row| row[0].as_str()).collect();
     for (name, _, expected) in cases() {
         assert_eq!(reported.contains(&name), expected, "{name}: {rows:?}");

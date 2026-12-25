@@ -8,7 +8,6 @@ fn a_test_that_writes_with_git_in_another_folder_keeps_the_callers_variables_out
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/git-environment/src");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-git-environment-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&source)
         .args(["--rules", "GitWithInheritedEnvironmentInTest", "--main-roots"])
         .arg(source.join("main/java"))

@@ -1,6 +1,7 @@
 //! eslint-plugin-functional's no-classes, no-let and no-this-expressions on the engine against what oxlint reports
 //! when it runs the plugin's rules as a JS plugin with their default options, as nitpicker ran them. The expected
 //! rows come from `parity/typescript-functional-rules-expected.mts tests/fixtures/typescript-functional-rules <out>`.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -31,13 +32,13 @@ fn functional_rules_report_what_oxlint_reports_with_the_plugin_rules() {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-functional-rules-{}.tsv", std::process::id()));
     std::fs::write(&list, listed(&fixtures).join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &RULES.join(","), "--files"])
+        .args(["typescript-lint", "--rules", &RULES.join(","), "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let found: Vec<Row> = lint_rows::rows(&output.stdout);
     assert!(found.iter().all(|row| row[1] != "!parse"), "the engine reads every fixture");
     let expected_file = root.join("expected").join("typescript-functional-rules.json");
     let text = std::fs::read_to_string(expected_file).expect("expected");

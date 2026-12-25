@@ -165,7 +165,7 @@ export function isCheckedSize(
       limits(context, node.test, list),
   );
   const found = before[check];
-  const otherwise = found?.type === AST_NODE_TYPES.IfStatement ? found.alternate : null;
+  const otherwise = found?.type === AST_NODE_TYPES.IfStatement ? found.alternate : undefined;
   return (
     found !== undefined &&
     ![...(otherwise ? [otherwise] : []), ...before.slice(check + 1)].some((node) =>

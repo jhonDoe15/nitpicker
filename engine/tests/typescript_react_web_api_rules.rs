@@ -1,6 +1,7 @@
 //! The react-web-api rules on the engine against what the React preset's ESLint-plugin rules report for the
 //! same files, without the preset's hints. Every rule runs on every fixture folder. The expected rows come from
 //! `parity/react-x-rules-expected.mts <list> <out> <rules>`.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -37,10 +38,10 @@ fn react_web_api_rules_report_what_the_eslint_rules_report() {
     let fixtures = root.join("fixtures").join("typescript-react-web-api-rules");
     let list = std::env::temp_dir().join(format!("nitpicker-engine-react-web-api-rules-{}.tsv", std::process::id()));
     std::fs::write(&list, listed(&fixtures).join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let found: Vec<Row> = lint_rows::rows(&output.stdout);
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-react-web-api-rules.json")).expect("expected")).expect("json");
     let reporting: std::collections::BTreeSet<String> = expected.iter().filter_map(|row| row[1].as_str()).map(str::to_string).collect();
     assert_eq!(sorted(found), sorted(expected));

@@ -12,7 +12,7 @@ fn findings(source: &str, flags: &[&str]) -> Vec<(String, u64, u64)> {
     let out = dir.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
-        .args(["--format", "legacy", "--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)
         .args(flags)
         .status()
@@ -26,7 +26,7 @@ fn findings(source: &str, flags: &[&str]) -> Vec<(String, u64, u64)> {
         .iter()
         .map(|finding| {
             let rule = finding["rule"].as_str().unwrap_or_default().to_string();
-            (rule, finding["line"].as_u64().expect("line"), finding["priority"].as_u64().unwrap_or(0))
+            (rule, finding["line"].as_u64().expect("line"), finding["data"]["priority"].as_u64().unwrap_or(0))
         })
         .collect()
 }
