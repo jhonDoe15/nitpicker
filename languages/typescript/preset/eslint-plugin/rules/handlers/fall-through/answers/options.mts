@@ -13,9 +13,8 @@ import {
   subtree,
   type File,
 } from '../file-view.mts';
-import { AT_ONCE } from '../work/empty.mts';
 import type { Answer } from './answers.mts';
-import { neededParts, type Needed } from './flags.mts';
+import { AT_ONCE, neededParts, type Needed } from './flags.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 type Read = { readonly statement: TSESTree.Node; readonly flag: TSESTree.Node };

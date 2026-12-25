@@ -20,7 +20,8 @@ function isFilled(value: TSESTree.Node): boolean {
   if (value.type === AST_NODE_TYPES.ArrayExpression) {
     return value.elements.length > 0;
   }
-  return !isNullish(value) && !(value.type === AST_NODE_TYPES.Literal && value.value === false);
+  const isFalse = value.type === AST_NODE_TYPES.Literal && value.value === false;
+  return !isFalse && !isNullish(value);
 }
 
 function describesError(property: TSESTree.ObjectLiteralElement): boolean {

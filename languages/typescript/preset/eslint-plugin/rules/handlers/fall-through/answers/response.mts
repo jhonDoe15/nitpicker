@@ -49,6 +49,8 @@ const SUCCESSES = new Set([
   'PARTIAL_CONTENT',
 ]);
 
+const REFUSAL = 'refusal';
+
 export type Weight = 'plain' | 'success' | 'refusal';
 
 type Link = { readonly method: string; readonly receiver: TSESTree.Node };
@@ -122,13 +124,13 @@ export function begins(file: File, expression: TSESTree.Node): boolean {
 function statusWeight(file: File, status: TSESTree.Node): Weight {
   const shown = shownText(file, bare(status));
   if (status.type === AST_NODE_TYPES.Literal) {
-    return shown.startsWith('2') ? 'success' : 'refusal';
+    return shown.startsWith('2') ? 'success' : REFUSAL;
   }
   const dot = shown.lastIndexOf('.');
   if (dot === -1 || !shown.slice(0, dot).toLowerCase().includes(STATUS)) {
     return 'plain';
   }
-  return SUCCESSES.has(shown.slice(dot + 1)) ? 'success' : 'refusal';
+  return SUCCESSES.has(shown.slice(dot + 1)) ? 'success' : REFUSAL;
 }
 
 function firstStatus(links: readonly TSESTree.Node[]): TSESTree.Node | undefined {
@@ -177,7 +179,7 @@ function earlierStatus(call: TSESTree.Node, name: string): TSESTree.Node | undef
 export function responseWeight(file: File, call: TSESTree.CallExpression, name: string): Weight {
   const [sent] = call.arguments;
   if (sent !== undefined && namesError(file, bare(sent))) {
-    return 'refusal';
+    return REFUSAL;
   }
   const status = sentStatus(call) ?? earlierStatus(call, name);
   return status === undefined ? 'plain' : statusWeight(file, status);

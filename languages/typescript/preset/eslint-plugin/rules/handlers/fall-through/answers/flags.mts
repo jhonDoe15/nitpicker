@@ -20,6 +20,17 @@ const OPEN_CHECKS = new Set<string | undefined>([
   'finished',
   'sent',
 ]);
+export const AT_ONCE: ReadonlySet<string | undefined> = new Set([
+  'forEach',
+  'map',
+  'filter',
+  'some',
+  'every',
+  'find',
+  'reduce',
+  'flatMap',
+  'each',
+]);
 const SWITCHED = new Set(['true', 'false']);
 
 function holdsResponse(file: File, object: TSESTree.Node): boolean {

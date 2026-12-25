@@ -40,7 +40,7 @@ function literal(value: string): Term {
   return term('literal', value);
 }
 
-export function atom(text: string): Term {
+function atom(text: string): Term {
   return term('name', text);
 }
 
@@ -239,6 +239,16 @@ export function verdictOf(file: File, condition: TSESTree.Node, state: State): V
   return end - start > LONGEST
     ? UNKNOWN
     : settledBy(file, conditionFact(file, condition, { holds: true, state }), state);
+}
+
+export function countVerdict(
+  file: File,
+  { shown, count }: { readonly shown: string; readonly count: string },
+  state: State,
+): Verdict {
+  const counted = `${shown}${count}`;
+  const filled = term('logical', '&&', [atom(shown), atom(counted)]);
+  return settledBy(file, factOf(filled, new Set([shown, counted])), state);
 }
 
 export function heldFact(file: File, target: TSESTree.Node): Fact {
