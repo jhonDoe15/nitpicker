@@ -94,6 +94,17 @@ public final class Surface {
     return visible || (method.owner.isInterface() && !method.flags.contains(Modifier.PRIVATE));
   }
 
+  public boolean packaged(MethodInfo method) {
+    if (exported(method) || method.flags.contains(Modifier.PRIVATE)) {
+      return false;
+    }
+    TypeInfo owner = method.owner;
+    while (owner != null && !owner.flags().contains(Modifier.PRIVATE)) {
+      owner = owner.outer;
+    }
+    return owner == null;
+  }
+
   public boolean entry(MethodInfo method) {
     MethodTree tree = method.tree;
     if (tree == null) {

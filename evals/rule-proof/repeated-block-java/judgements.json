@@ -1,0 +1,66 @@
+{
+  "724c4f555055": {
+    "verdict": "true",
+    "reason": "Takes the registration back when there is one and forgets its name; one function that takes the channel and the name does it for every component."
+  },
+  "09fec3305b87": {
+    "verdict": "true",
+    "reason": "Takes the registration back when there is one and forgets its name; one function that takes the channel and the name does it for every component."
+  },
+  "3468e06928a9": {
+    "verdict": "true",
+    "reason": "Takes the registration back when there is one and forgets its name; one function that takes the channel and the name does it for every component."
+  },
+  "c3fae8f90d8a": {
+    "verdict": "true",
+    "reason": "Takes the registration back when there is one and forgets its name; one function that takes the channel and the name does it for every component."
+  },
+  "eec52e928805": {
+    "verdict": "true",
+    "reason": "Writes the size and then every key; one writer next to the other stream helpers does it."
+  },
+  "0ddb48b0d25d": {
+    "verdict": "true",
+    "reason": "Reads an id that may be missing, with the flag in front of it; one reader next to the other stream helpers returns it."
+  },
+  "4d43cfdfdf1b": {
+    "verdict": "true",
+    "reason": "Reads an id that may be missing, with the flag in front of it; one reader next to the other stream helpers returns it."
+  },
+  "b2d4091fdab5": {
+    "verdict": "true",
+    "reason": "Reads an id that may be missing, with the flag in front of it; one reader next to the other stream helpers returns it."
+  },
+  "ef44f4f0a8b4": {
+    "verdict": "true",
+    "reason": "Writes the size and then every key; one writer next to the other stream helpers does it."
+  },
+  "75f02da24ad4": {
+    "verdict": "true",
+    "reason": "Writes the size and then every key; one writer next to the other stream helpers does it."
+  },
+  "147cb2553759": {
+    "verdict": "true",
+    "reason": "Writes the size and then every key; one writer next to the other stream helpers does it."
+  },
+  "7c91150453a3": {
+    "verdict": "true",
+    "reason": "An empty JSON array when the value is missing, else the value as an array; one helper for the discovery clients returns it."
+  },
+  "ca3135764c73": {
+    "verdict": "true",
+    "reason": "An empty JSON array when the value is missing, else the value as an array; one helper for the discovery clients returns it."
+  },
+  "3fcfd724960b": {
+    "verdict": "true",
+    "reason": "An empty JSON array when the value is missing, else the value as an array; one helper for the discovery clients returns it."
+  },
+  "2d33b8eca9c9": {
+    "verdict": "true",
+    "reason": "An empty JSON array when the value is missing, else the value as an array; one helper for the discovery clients returns it."
+  },
+  "9e4194fd2b06": {
+    "verdict": "unrelated",
+    "reason": "About setting a field to null, says nothing about the copies."
+  }
+}

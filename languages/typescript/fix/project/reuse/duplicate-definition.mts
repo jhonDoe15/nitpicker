@@ -1,4 +1,5 @@
 import type TypeScript from 'typescript';
+import { required } from '../../../../../shared/values/required.mts';
 import { importSpecifier } from '../imports/retarget.mts';
 import { withProject } from '../model/project-model.mts';
 import type {
@@ -145,14 +146,15 @@ export const duplicateDefinitionRecipe: ProjectRecipe = {
   plan(context) {
     const changed = new Set(context.files.map(({ path }) => path));
     const found = reuseFindingsFor(context, RULE);
+    const copiesOf = Map.groupBy(found, ({ identity }) => identity);
     return withProject(context, (project) => {
       const graph = projectGraph(project);
       const fixes: ProjectFix[] = [];
       const notes: string[] = [];
       for (const finding of found.filter(({ path }) => changed.has(path))) {
-        const copies = found
-          .filter(({ identity }) => identity === finding.identity)
-          .map(({ path }) => path);
+        const copies = required(copiesOf.get(finding.identity), 'copies of the finding').map(
+          ({ path }) => path,
+        );
         const canonical = canonicalOf(project, copies, finding.symbol);
         if (canonical === undefined || canonical.path === finding.path) {
           continue;

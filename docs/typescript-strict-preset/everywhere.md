@@ -1197,14 +1197,18 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   the project whose name ends in `limit`, `limiter`, `queue`, `sema`, `semaphore`, `throttle` or
   `mutex`; `sema.acquire()` in the callback; a literal or `const` array or object (also
   `as const`, `satisfies` and `!`) or its `Array.from` copy, the values of a TypeScript `enum`,
-  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`), a loop or `Array.from`
+  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`; a `size` read from `config`,
+  `options`, `opts`, `params` or `settings` counts as one), a loop or `Array.from`
   that ends at `Math.min(LIMIT, urls.length)`, and a part of a list
   that a loop reads one after another (`for...of`, `for await`, `parts[index]` or `parts.shift()`)
   from a call that has `chunk`, `chunks`, `chunked`, `batch` or `batches` as a word of its name, or
   is called `splitEvery`, `cluster` or `inGroupsOf`, and that gets a size other than a `.length`
   (all parts at once are reported; a text, a boolean, a date or a name or parameter whose written type
   is one of these or a list is no size; `any`, `unknown` or an own name such as `Size` says nothing against it); a list that the filling loop awaits and empties when it reaches
-  a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`); the rows of a
+  a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`), after a `continue`
+  until it is full, or every few rounds of a counter (`if (i % 8 === 7)`); a tuple type without a rest element;
+  an array or object literal, or an `enum`, exported by another file of the project; a list whose length
+  is checked first (`if (parts.length > MAX) throw ...`, or `return`); the rows of a
   query with a written `take` or `limit` that is not itself a `count()` of the rows; `Object.keys`, `values` or `entries` of a parameter whose
   written type is an interface or object type without an index signature; and a value read from
   `config`, `configuration`, `configService` or `process.env`. A
@@ -1878,8 +1882,16 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   changes (`no-unmodified-loop-condition`, for the loops config files and exceptions allow);
   `${...}` inside a plain string (`no-template-curly-in-string`; an exception fits text another
   tool fills, such as shell, CI or Kotlin source); a constructor that returns a value (`no-constructor-return`); a bare
-  `return;` at the end of a function (`no-useless-return`); a private class member nothing reads
-  (`@typescript-eslint/no-unused-private-class-members`); `'a' + 'b'` (`no-useless-concat`) and
+  `return;` at the end of a function (`no-useless-return`); a class member that is `#private` or marked
+  `private` (a constructor's `private` parameter included) and that nothing reads
+  (`@typescript-eslint/no-unused-private-class-members`; it runs on the Rust engine, which stays silent where
+  the original rule is wrong: a member read from an object of an unknown type such as a singleton or a cast,
+  one the whole object is read with, as in `...this`, `JSON.stringify(this)` or `for (const key in this)`, one read
+  through a name worked out at run time, one a type names, as in `Basket['items']`, one a static field reads through
+  `this`, one rendered as `<this.Part />`, one whose value decides whether a call runs, as in
+  `this.closing ??= close()`, one with a decorator, a `declare` field, and a mark for the type or a tool such as
+  `#brand` or `__kind`);
+  `'a' + 'b'` (`no-useless-concat`) and
   `fn.call(undefined, x)` (`no-useless-call`). `no-promise-executor-return` and `no-loop-func` stay
   off: their reports were almost all harmless forms such as an executor that returns
   `server.listen(...)` and handlers that share a flag on purpose, and `for...of` with `const`
@@ -2928,7 +2940,7 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
 - Classes only for `Error` subclasses.
 - Named exports only; config files and `declare module` blocks (`declare module '*.svg'`) are
   exempt.
-- Early returns; no `else` after a `return`; no nested ternaries.
+- Early returns; no `else` after a branch that always leaves (report-only after `throw`, `continue` and `break`); no nested ternaries.
 - A `switch` over a discriminated union must handle every case.
 - `nitpicker/no-decided-condition` (type-aware, production code and tests of both presets): a
   condition that the guards before it in the same function already decide. Reported: an `if`,

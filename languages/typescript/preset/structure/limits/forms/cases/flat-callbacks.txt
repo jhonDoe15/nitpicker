@@ -1,0 +1,126 @@
+## list-with-one-if.ts
+export function ship(lines: readonly Line[]): void {
+  lines.forEach((line) => {
+    if (line.ready) {
+      send(line);
+    }
+  });
+}
+## guard-before-the-list.ts
+export function ship(order: Order): void {
+  if (!order.open) {
+    return;
+  }
+  order.lines.forEach((line) => {
+    if (line.ready) {
+      send(line);
+    }
+  });
+}
+## expressions-without-control-statements.ts
+export function cells(sheet: Sheet, isOpen: (cell: Cell) => boolean): Cell[][] {
+  if (sheet.ready) {
+    if (sheet.visible) {
+      return sheet.rows.map((row) => row.cells.filter((cell) => isOpen(cell)));
+    }
+  }
+  return [];
+}
+## rows-and-cells-in-a-component.tsx
+export function Sheet({ rows }: { readonly rows: readonly Row[] }) {
+  if (rows.length === 0) {
+    return <p>Empty</p>;
+  }
+  return (
+    <table>
+      {rows.map((row) => (
+        <tr key={row.id}>{row.cells.map((cell) => <td key={cell.id}>{cell.open ? cell.text : ''}</td>)}</tr>
+      ))}
+    </table>
+  );
+}
+## tests-in-describe-blocks.ts
+describe('orders', () => {
+  describe('open', () => {
+    it('sends every line', () => {
+      for (const line of lines) {
+        if (line.ready) {
+          expect(sent).toContain(line.id);
+        }
+      }
+    });
+  });
+});
+## routes-registered-in-a-block.ts
+export function routes(app: App): void {
+  if (app.ready) {
+    app.group('/orders', (group) => {
+      group.get('/:id', (request, response) => {
+        if (request.params.id === '') {
+          response.end();
+        }
+      });
+    });
+  }
+}
+## run-later-or-in-a-transaction.ts
+export function plan(order: Order, database: Database): void {
+  if (order.open) {
+    setTimeout(() => {
+      if (order.paid) {
+        send(order);
+      }
+    }, 100);
+    void database.transaction((session) => {
+      if (order.paid) {
+        session.save(order);
+      }
+    });
+  }
+}
+## event-handler-around-a-list.ts
+export function listen(button: HTMLButtonElement, orders: readonly Order[]): void {
+  if (button.isConnected) {
+    button.addEventListener('click', () => {
+      orders.forEach((order) => {
+        if (order.open) {
+          send(order);
+        }
+      });
+    });
+  }
+}
+## function-stored-first.ts
+export function ship(order: Order): void {
+  if (order.open) {
+    const sendReady = (line: Line): void => {
+      if (line.ready) {
+        send(line);
+      }
+    };
+    order.lines.forEach(sendReady);
+  }
+}
+## two-lists-next-to-each-other.ts
+export function ship(order: Order): void {
+  order.lines.forEach((line) => {
+    if (line.ready) {
+      send(line);
+    }
+  });
+  order.notes.forEach((note) => {
+    if (note.open) {
+      print(note);
+    }
+  });
+}
+## function-given-to-the-callee-and-not-to-the-list.ts
+export function ship(order: Order): void {
+  if (order.open) {
+    linesOf(order, (line) => {
+      if (line.ready) {
+        send(line);
+      }
+    }).map(String);
+  }
+}

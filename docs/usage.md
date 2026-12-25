@@ -254,8 +254,41 @@ TypeScript preset's; for another preset, install the tarball with the peers its 
 `npm install` takes the asset URL directly:
 `https://github.com/jhonDoe15/nitpicker/releases/download/v<version>/nitpicker-<version>.tgz`.
 
-The tarball carries the agent skills; install the one for your preset from `./node_modules/nitpicker`
-as the [README](../README.md) describes.
+The tarball carries the agent skills; [Teach your agent](#teach-your-agent) installs the one for your
+preset from `./node_modules/nitpicker`.
+
+### Without a `package.json`
+
+A Java, Kotlin, Python, Go or Rust project can run the tarball through `npx`. It needs Node.js 22.14 or
+newer:
+
+```sh
+npx --yes https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.5/nitpicker-0.1.0-rc.5.tgz init
+```
+
+`init` writes `nitpicker.config.json` and names what is still missing. Run the same command without `init`
+to check a change. The guide of each preset lists what your project provides.
+
+### Teach your agent
+
+The gate finds a problem after the code is written. The agent skill of your preset explains the
+allowed forms before that, so the agent can write them the first time. Install it with
+[skills](https://skills.sh), which works with Claude Code, Cursor, Codex and other agents, from the
+nitpicker you installed, so the skill matches the rules your gate runs:
+
+```sh
+npx skills add ./node_modules/nitpicker --skill nitpicker-typescript
+```
+
+Without a `node_modules` install (a Python, Java, Kotlin, Go or Rust project run through `npx`), install
+it from the release tag of your version, for example
+`npx skills add jhonDoe15/nitpicker#v0.1.0-rc.5 --skill nitpicker-python`. `npx nitpicker init` prints
+the right one. `npx skills add jhonDoe15/nitpicker --skill nitpicker-typescript` installs the skill
+from the default branch, which can describe rules your version does not run yet. `skills` asks which
+agents to install for and whether to install into this project (commit the result to share it) or
+for your user; `-a claude-code` and `-g` answer those up front. A Kotlin project with Java
+sources adds `nitpicker-java` too. For an agent without skills, add the
+[agent snippet](agents-snippet.md) to your `AGENTS.md`.
 
 ## First run
 
@@ -2177,7 +2210,8 @@ remove it. The same rules run on every preset whose column in the
   more implementations only refuse by throwing that it is not supported.
 - `pass-through-module` (Java, TypeScript and JavaScript): a class or module whose 3 or more
   public functions only forward to one other class or module of the project, which other code
-  already calls directly.
+  already calls directly. In Java, protected and package-private methods count like public ones when
+  the methods behind them are at least as open.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation. Steps are calls that directly follow each other. Outside Rust, only
   calls whose results nothing uses count, and a method named like a setter (`setName`) does not.
@@ -2201,6 +2235,8 @@ remove it. The same rules run on every preset whose column in the
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
 - `repeated-conversion` (Java): a type built from another by hand where a converter already does it.
+- `repeated-block` (TypeScript, JavaScript and Java): the same short block of logic written in three
+  or more files of a package, too small for the duplicate check. Report-only.
 - `repeated-hook-logic` (TypeScript and JavaScript): state, handlers and effects of a React
   component written again in another. One custom hook can hold them.
 - `restated-schema` (TypeScript): a type that writes out, field by field, what a zod schema already
@@ -2244,6 +2280,8 @@ remove it. The same rules run on every preset whose column in the
   all fine; a log line alone is not.
 - `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
   searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
+- `unchanged-search-in-loop` (TypeScript and JavaScript): a function that searches a graph or tree is called on every
+  turn of a loop, although nothing it reads changes there, so each turn walks the same graph to the same answer.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
   is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.
@@ -3650,8 +3688,8 @@ new and touched code must comply.
   `declare global` augmentations and global declaration files without imports or exports); no
   `enum` or `namespace`; classes only as `Error` subclasses; named functions use the `function`
   keyword (arrow functions only as callbacks); named exports only (config files and
-  `declare module` blocks may default-export); early returns, no `else` after
-  `return`, no nested ternaries; `switch` over a union handles every case; no `as` (except
+  `declare module` blocks may default-export); early returns, no `else` after a
+  branch that always leaves (report-only after `throw`, `continue` and `break`), no nested ternaries; `switch` over a union handles every case; no `as` (except
   `as const`), `any`, non-null `!`, `<Type>value`, or `null` (except strict comparison and
   as an object field or array element in the data passed to `JSON.stringify`, or its replacer); no comments except doc comments on exported API, no inline lint disables, no `@ts-ignore`,
   `@ts-expect-error` or `@ts-nocheck`; `for...of` is the only loop (no `for(;;)`, `for...in`,

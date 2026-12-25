@@ -1,0 +1,167 @@
+## if-list-if.ts
+export function ship(order: Order): void { // reported 3
+  if (order.open) {
+    order.lines.forEach((line) => {
+      if (line.ready) {
+        send(line);
+      }
+    });
+  }
+}
+## if-if-then-list-callback-with-if.ts
+export function ship(order: Order): void { // reported 4
+  if (order.open) {
+    if (order.paid) {
+      order.lines.forEach((line) => {
+        if (line.ready) {
+          send(line);
+        }
+      });
+    }
+  }
+}
+## loop-list-if.ts
+export function names(teams: readonly Team[]): string[] { // reported 3
+  const found: string[] = [];
+  for (const team of teams) {
+    team.members.forEach((member) => {
+      if (member.active) {
+        found.push(member.name);
+      }
+    });
+  }
+  return found;
+}
+## three-list-callbacks.ts
+export const prices = (shops: readonly Shop[]): number[] => // reported 4
+  shops.flatMap((shop) =>
+    shop.shelves.flatMap((shelf) =>
+      shelf.items.map((item) => {
+        if (item.reduced) {
+          return item.price / 2;
+        }
+        return item.price;
+      }),
+    ),
+  );
+## function-expression-as-callback.ts
+export function ship(order: Order): void { // reported 3
+  if (order.open) {
+    order.lines.forEach(function (line) {
+      if (line.ready) {
+        send(line);
+      }
+    });
+  }
+}
+## async-callbacks-in-promise-all.ts
+export async function load(users: readonly User[]): Promise<void> { // reported 3
+  if (users.length > 0) {
+    await Promise.all(
+      users.map(async (user) => {
+        if (user.active) {
+          await read(user);
+        }
+      }),
+    );
+  }
+}
+## reduce-in-a-loop.ts
+export function totals(shops: readonly Shop[]): number[] { // reported 3
+  const sums: number[] = [];
+  for (const shop of shops) {
+    sums.push(
+      shop.items.reduce((sum, item) => {
+        if (item.sold) {
+          return sum + item.price;
+        }
+        return sum;
+      }, 0),
+    );
+  }
+  return sums;
+}
+## some-with-a-loop-inside.ts
+export function clashes(plans: readonly Plan[], day: string): boolean { // reported 3
+  return plans.some((plan) => {
+    for (const slot of plan.slots) {
+      if (slot.day === day) {
+        return true;
+      }
+    }
+    return false;
+  });
+}
+## optional-chain-and-chained-calls.ts
+export function ship(order: Order): void { // reported 3
+  if (order.open) {
+    order.lines?.filter((line) => line.ready).forEach((line) => {
+      if (line.heavy) {
+        send(line);
+      }
+    });
+  }
+}
+## method-of-a-class.ts
+export class Desk {
+  ship(order: Order): void { // reported 3
+    if (order.open) {
+      order.lines.forEach((line) => {
+        if (line.ready) {
+          send(line);
+        }
+      });
+    }
+  }
+}
+## callback-too-deep-by-itself.ts
+export function ship(orders: readonly Order[]): void {
+  orders.forEach((order) => { // reported 3
+    if (order.open) {
+      for (const line of order.lines) {
+        if (line.ready) {
+          send(line);
+        }
+      }
+    }
+  });
+}
+## inner-tangle-and-outer-tangle.ts
+export function ship(orders: readonly Order[], notes: readonly Note[]): void { // reported 3
+  if (orders.length > 0) {
+    notes.forEach((note) => {
+      if (note.open) {
+        print(note);
+      }
+    });
+  }
+  orders.forEach((order) => { // reported 3
+    if (order.open) {
+      for (const line of order.lines) {
+        if (line.ready) {
+          send(line);
+        }
+      }
+    }
+  });
+}
+## inside-a-route-handler.ts
+app.get('/orders', (request, response) => { // reported 3
+  if (request.query.open) {
+    orders.forEach((order) => {
+      if (order.open) {
+        response.write(order.id);
+      }
+    });
+  }
+});
+## legacy-script.js
+export function ship(order) { // reported 3
+  if (order.open) {
+    order.lines.forEach((line) => {
+      if (line.ready) {
+        send(line);
+      }
+    });
+  }
+}

@@ -305,6 +305,46 @@ It stays silent:
 
 A stream handed on through another file is not followed.
 
+## Graph searches that a loop repeats (`engine/src/typescript/unchanged_search/`)
+
+`nitpicker-engine unchanged-search-in-loop --out <file> --project <folder> --files <list>` reads one TypeScript or
+JavaScript file at a time, together with the modules of the project it imports, and reports a call in a loop where all
+of these hold:
+
+1. The function it calls, or one that hands on what it was given, searches a graph or tree: a recursion over the links
+   of a node, a list of work that grows while it is read, or a climb from parent to parent. One
+   pass over a list is not a search, and neither is following a single link.
+2. The search gives the same answer on every turn. What the call is given and what the functions behind it read are
+   traced to the objects they come from, and nothing the loop does may write one of these. A call whose code cannot be
+   read may write everything, unless it is a built-in that is known not to. An `await` or a `yield` lets
+   other code run, so it silences the loop too. A generator that the loop goes through runs between the
+   turns, so what it does counts as part of the loop. So does a getter or setter of a class, when the type of its object
+   is known.
+3. The loop can take many turns and the graph can grow: lists and graphs written out in the code are small.
+4. Many turns reach the call: no `return`, `break` or test in front of it lets only one or a few through.
+5. The turns can share one answer: nobody changes it, keeps it as an object of its own, or compares it by identity.
+
+A call is reported once, for the outermost loop for which this holds, and a call that contains it stands for both. The
+`subject` of a finding is the text of the called function, so an exception stays valid when the arguments change.
+
+The parts are the program in a small form of its own (`code/`), names, imports and types across files (`world/`), what
+each value may be and what each function writes (`flow/`), which functions search (`search/`), and the conditions on the
+loop (`judge/`). Tables that depend on each other only ever grow, so filling them ends, and answers are kept, so a chain
+of functions that call the next one twice is read once.
+
+Known limits:
+
+- A library function whose code is not read, such as lodash `isEqual`, silences every loop that calls it.
+- Loops that wait for something on each turn are not reported.
+- A search written in the loop itself, not in a function, is not reported. Neither are passes over a list that repeat
+  until nothing changes.
+- A method that a class of another file overrides, or a function of an exported object that another file replaces, is
+  read as it is written where it is declared.
+- `get`, `find`, `push` and the like are taken for the built-in ones on an object whose type is not written down. Only
+  `get`, `has`, `set`, `add`, `delete` and `clear` of what a function of a package gives are not.
+- A getter or setter of an object whose type is not known is taken for a plain field.
+- Test files, stories, mocks, declaration files and minified files are not looked at.
+
 ## Changes to what another module exports (`engine/src/typescript/imported_state/`)
 
 `nitpicker-engine no-imported-state-change --out <file> --project <folder> --files <list>` reports, once per object in a
@@ -442,18 +482,20 @@ files are not read; `example` folders and JavaScript files count only for what t
 that reports it; `forms`, one or more `{ "slow", "fast" }` written as patterns of the language with `$NAME` holes,
 as in custom rules; `where`, for every hole of the slower form the conditions that must hold (`[]` for none);
 `place`, `repeated` to report only in a loop body or a callback that runs per element (default `anywhere`); `cost`,
-for both forms the `lists` built and the `reads` (`one`, `until-answer` or `all`), where the second form must be no
-worse in both and better in one; and `message`, which may use the holes. The language's rules bring the enum of
-condition names they can check (`Condition` in `engine/src/typescript/rules/equal_forms/conditions/` for
-TypeScript), so an unknown name, a hole without conditions or a form that is not cheaper is an error when the table
-is read. A condition answers no when the file and the compiler do not show the answer. The methods the faster form
-calls on a hole or a global must exist in the project's library, which is read from the form itself. A new pair
-whose conditions exist needs a row and its test cases, and no new code. `equal-forms.test.mts` runs both forms of
-every row on 4,000 generated inputs (order, duplicates, `NaN`, `-0`, holes, missing lists, recorded effects,
-throwing callbacks), then drops each condition in turn and expects a difference; the conditions that are about cost
-or types only (`not-short`, `reads-once`, `no-narrowing`) are listed there. The two TypeScript rules on the table
-have no second implementation in the ESLint plugin: their plugin rules replay the engine's findings and report
-nothing without it.
+for both forms the `lists` built and the `reads` (`one`, `until-answer`, `all` or `every-comparison`), where the
+second form must be no worse in both and better in one; and `message`, which may use the holes. The language's
+rules bring the enum of condition names they can check (`Condition` in
+`engine/src/typescript/rules/equal_forms/conditions/` for TypeScript), so an unknown name, a hole without
+conditions or a form that is not cheaper is an error when the table is read. A condition answers no when the file
+and the compiler do not show the answer. The methods the faster form calls on a hole or a global must exist in the
+project's library, which is read from the form itself. A new pair whose conditions exist needs a row and its test
+cases, and no new code. `equal-forms.test.mts` runs both forms of every row on 4,000 generated inputs (order,
+duplicates, `NaN`, `-0`, holes, missing lists, recorded effects, throwing callbacks), then drops each condition in
+turn and expects a difference; the conditions that are about cost or types only (`not-short`, `reads-once`,
+`no-narrowing`) are listed there. The two TypeScript rules on the table have no second implementation in the ESLint
+plugin: their plugin rules replay the engine's findings and report nothing without it. Rust has one row in
+`rust.json`, read by `engine/src/rust/rules/sort_keys/`, whose unit test sorts 2,000 generated lists with both
+forms.
 
 ## Engine leftover work (`engine/src/typescript/rules/starts/`)
 

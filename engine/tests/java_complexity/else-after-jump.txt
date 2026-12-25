@@ -1,0 +1,189 @@
+## else after throw
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    void ship(String order) {
+        if (order == null) {
+            throw new IllegalArgumentException("order");
+        } else { // reported
+            System.out.println(order);
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
+        }
+    }
+}
+## else after return
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    int price(int total) {
+        if (total > 100) {
+            return total - 10;
+        } else { // reported
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
+            return total;
+        }
+    }
+}
+## else after continue
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    void print(List<String> names) {
+        for (String name : names) {
+            if (name.isBlank()) {
+                continue;
+            } else { // reported
+                System.out.println(name);
+                if (System.nanoTime() > 0) {
+                    System.gc();
+                }
+                System.out.flush();
+            }
+        }
+    }
+}
+## else after break
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    int upTo(int[] sizes, int limit) {
+        int sum = 0;
+        for (int size : sizes) {
+            if (size > limit) {
+                break;
+            } else { // reported
+                sum += size;
+                if (System.nanoTime() > 0) {
+                    System.gc();
+                }
+                System.out.flush();
+            }
+        }
+        return sum;
+    }
+}
+## branch that ends in a return after an if
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    int price(int total, int extra) {
+        if (total > 100) {
+            if (extra > 0) {
+                return total + extra;
+            }
+            return total;
+        } else { // reported
+            System.out.println(total);
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
+        }
+        return 0;
+    }
+}
+## in a lambda and in a constructor
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    private final int size;
+
+    Case(int size) {
+        if (size < 0) {
+            throw new IllegalArgumentException("size");
+        } else { // reported
+            this.size = size;
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
+        }
+    }
+
+    Function<Integer, String> label() {
+        return total -> {
+            if (total > 10) {
+                return "many";
+            } else { // reported
+                if (System.nanoTime() > 0) {
+                    System.gc();
+                }
+                System.out.flush();
+                return "few";
+            }
+        };
+    }
+}
+## yield in a switch
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(String kind, int total) {
+        return switch (kind) {
+            case "box" -> {
+                if (total > 10) {
+                    yield "large";
+                } else { // reported
+                    if (System.nanoTime() > 0) {
+                        System.gc();
+                    }
+                    System.out.flush();
+                    yield "small";
+                }
+            }
+            default -> "none";
+        };
+    }
+}
+## variable of another block with the same name
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    int price(int total) {
+        {
+            int reduced = total / 2;
+            System.out.println(reduced);
+        }
+        if (total > 100) {
+            return total;
+        } else { // reported
+            int reduced = total - 10;
+            System.out.println(reduced);
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
+        }
+        return 0;
+    }
+}

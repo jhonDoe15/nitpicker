@@ -56,7 +56,7 @@ function writtenKey(node: TSESTree.Node, sourceCode: SourceCode): string | undef
     : undefined;
 }
 
-function exits(statement: TSESTree.Node): boolean {
+export function exits(statement: TSESTree.Node): boolean {
   const last = statement.type === AST_NODE_TYPES.BlockStatement ? statement.body.at(-1) : statement;
   return (
     last?.type === AST_NODE_TYPES.ReturnStatement || last?.type === AST_NODE_TYPES.ThrowStatement
