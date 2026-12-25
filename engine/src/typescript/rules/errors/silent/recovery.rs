@@ -229,7 +229,7 @@ pub fn tells_listener(call: Node) -> bool {
     callee_name(call).is_some_and(|name| LISTENER.is_match(&name))
 }
 
-fn is_empty_value(value: Node) -> bool {
+pub fn is_empty_value(value: Node) -> bool {
     let value = unwrap(value);
     match value.kind() {
         "ArrayExpression" => value.list("elements").is_empty(),

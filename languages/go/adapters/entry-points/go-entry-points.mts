@@ -107,10 +107,11 @@ function entryModules(
   { reexports, module }: { reexports: readonly Reexport[]; module: string },
 ) {
   const packages = goPackages(report, module);
+  const reexportsOf = Map.groupBy(reexports, ({ from }) => from);
   return report.files.map(({ path: file, test, package: name }) => {
-    const publicNames = reexports
-      .filter(({ from }) => from === file)
-      .flatMap(({ names }) => names.map(({ name: each, alias }) => alias ?? each));
+    const publicNames = (reexportsOf.get(file) ?? []).flatMap(({ names }) =>
+      names.map(({ name: each, alias }) => alias ?? each),
+    );
     return {
       file,
       role: test ? 'test' : 'production',
