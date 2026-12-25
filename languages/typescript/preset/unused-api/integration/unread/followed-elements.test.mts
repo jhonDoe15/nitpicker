@@ -16,7 +16,7 @@ const Box = ({ children }: Kids) => <i {...children.props} />;
 const Plain = ({ children }: { children: ReactNode }) => <p>{children}</p>;
 const Wrap = ({ all }: { all: ReactNode }) => <List all={all} />;
 ${code}
-export const root = <><Box><b /></Box><App /></>;
+export const root = <><Box>{JSON.parse('null')}</Box><App /></>;
 `;
   const found = summarize(analyzeFiles({ 'src/part.tsx': PART, 'src/app.tsx': app, ...more }));
   return found.filter((line) => line.endsWith('Part.tone'));
@@ -148,7 +148,7 @@ return <Box>{by.a}</Box>; };`,
     ],
     [
       'an object holds the function',
-      `const cells = { part: () => ${PART_MADE} }; const App = () => <Plain>{cells.part()}</Plain>;`,
+      `export const cells = { part: () => ${PART_MADE} }; const App = () => <Plain>{cells.part()}</Plain>;`,
     ],
     [
       'a component is called like a function',
