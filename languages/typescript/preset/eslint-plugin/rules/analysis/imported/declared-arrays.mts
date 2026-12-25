@@ -64,7 +64,7 @@ function referenceShape(candidate: Candidate, type: TSESTree.TSTypeReference): S
   if (LIST_TYPE_NAMES.has(nameOf(type.typeName))) {
     return ARRAY;
   }
-  const alias = declarationAt(candidate.module, type.typeName);
+  const alias = declarationAt(candidate.module, type.typeName, 'type');
   return alias?.definition.node.type === AST_NODE_TYPES.TSTypeAliasDeclaration
     ? [{ ...candidate, module: alias.module, node: alias.definition.node.typeAnnotation }]
     : OTHER;

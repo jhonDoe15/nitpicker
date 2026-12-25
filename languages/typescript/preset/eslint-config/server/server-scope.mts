@@ -2,24 +2,9 @@ import type { Linter } from 'eslint';
 import { securitySupportGlobs } from '../policy/security-facts.mts';
 import { type ScopeLayout, linterConfigs } from '../typed/config-types.mts';
 import { productionScope, readManifest } from '../typed/scope-views.mts';
+import { SERVER_FRAMEWORKS } from '../../eslint-plugin/rules/security/http/forms/server-code.mts';
 import { serverRuleIds } from './server-rules.mts';
 import { nitpickerRules } from '../registry/policy-plugins.mts';
-
-const SERVER_FRAMEWORKS = [
-  '@nestjs/core',
-  'express',
-  'fastify',
-  'hono',
-  'koa',
-  '@hapi/hapi',
-  'restify',
-  '@adonisjs/core',
-  '@feathersjs/feathers',
-  '@apollo/server',
-  'graphql-yoga',
-  'elysia',
-  'h3',
-];
 
 const BROWSER_APP_TOOLS = ['next', 'nuxt', 'vite'];
 const COMPONENT_FILES = '**/*.{tsx,jsx}';

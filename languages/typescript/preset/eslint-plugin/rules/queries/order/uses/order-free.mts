@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { staticKey, unwrapped, type Context } from '../../../security/security-values.mts';
 import { chainSteps, type QueryChain, type Step } from '../../query-chains.mts';
 import { onlyCounted } from './counted-rows.mts';
-import { chainFixesId, optionsFixId } from './one-id.mts';
+import { chainFixesRow, optionsFixId } from './one-row.mts';
 import { queriedTable, tableName } from './table-names.mts';
 import { isUsedUpBatch } from './used-up-batch.mts';
 
@@ -37,7 +37,7 @@ export function isOrderFreeChain(
   const isSingle = isSingleRow(chain.steps);
   const table = queriedTable(chain.steps, chain.root);
   return (
-    (isSingle && chainFixesId(context, chain)) ||
+    (isSingle && chainFixesRow(context, chain)) ||
     onlyCounted(context, query) ||
     isUsedUpBatch(context, { query, filtered: chain, table, isSingle })
   );

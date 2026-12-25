@@ -60,13 +60,8 @@ export function tableLabel(context: Context, node: MaybeNode): string | undefine
     : undefined;
 }
 
-export function queriedLabel(
-  context: Context,
-  steps: readonly Step[],
-  root: MaybeNode,
-): string | undefined {
+export function queriedNode(steps: readonly Step[], root: MaybeNode): MaybeNode {
   const step = steps.find(({ name }) => TABLE_STEPS.has(name));
-  const named = step?.call.arguments[0];
   const table = root?.type === AST_NODE_TYPES.CallExpression ? root.arguments[0] : undefined;
-  return tableLabel(context, step === undefined ? table : named);
+  return step === undefined ? table : step.call.arguments[0];
 }

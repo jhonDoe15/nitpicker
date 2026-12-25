@@ -42,6 +42,7 @@ tester.run('no-unordered-query', rule, {
     'export const f = (prisma) => prisma.user.findMany({ where: { active: true } });',
     'export const f = (prisma, page) => prisma.user.findMany({ ...page, take: 10 });',
     'export const f = (prisma, id) => prisma.user.findUnique({ where: { id }, include: { posts: { orderBy: { id: "asc" }, take: 5 } } });',
+    'export const f = (prisma, id, name) => prisma.user.findUnique({ where: { id }, include: { posts: { [name]: true } } });',
     'export const f = (store) => store.find({ limit: 10 });',
     `${SEQUELIZE} export const f = (User) => User.findAll({ limit: 10, offset: 20, order: [["id", "ASC"]] });`,
     `${KYSELY} export const f = (db) => sql\`select * from asset order by id limit 20\`.execute(db);`,
