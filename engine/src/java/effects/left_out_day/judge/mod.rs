@@ -149,7 +149,8 @@ impl<'a> Judge<'a> {
         }
         let start_ways = exprs.ways(state.start).into_iter().filter(|way| exprs.get(*way) != Expr::Nothing);
         let computed = start_ways.fold((0, 0), |(all, from), way| (all + 1, from + usize::from(exprs.holds(way, day))));
-        let picked = of.picked && !of.unclear && range.included && computed.0 > computed.1;
+        let picked =
+            of.picked && !of.unclear && range.included && !exprs.holds(state.start, UNKNOWN) && computed.0 > computed.1;
         picked.then_some(Reason::Picked)
     }
 }

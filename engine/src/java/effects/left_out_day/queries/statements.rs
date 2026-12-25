@@ -20,7 +20,7 @@ const SQL_QUERIES: &[&str] = &[
     "Lorg/springframework/data/jdbc/repository/query/Query;",
     "Lorg/springframework/data/r2dbc/repository/Query;",
 ];
-const SELECT: &[&str] = &["Lorg/apache/ibatis/annotations/Select;", "Lorg/apache/ibatis/annotations/Delete;"];
+const MYBATIS: &[&str] = &["Lorg/apache/ibatis/annotations/Select;", "Lorg/apache/ibatis/annotations/Delete;"];
 const MONGO: &str = "org/springframework/data/mongodb/repository/";
 const JDBC: &str = "org/springframework/jdbc/core/JdbcOperations";
 const JDBC_TEMPLATE: &str = "org/springframework/jdbc/core/JdbcTemplate";
@@ -70,8 +70,8 @@ impl Queries<'_> {
             return Vec::new();
         };
         let method = owner.method(method);
-        let Some(select) = method.any_annotation(SELECT) else { return Vec::new() };
-        let text = text_of(select);
+        let Some(query) = method.any_annotation(MYBATIS) else { return Vec::new() };
+        let text = text_of(query);
         self.of_a_method(flow, index, method, &Text { text: &text, sql: true, class: None })
     }
 

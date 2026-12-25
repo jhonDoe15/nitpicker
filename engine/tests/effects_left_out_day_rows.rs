@@ -16,6 +16,21 @@ private Cleanings cleanings;
 public static class Asked { private LocalDate from, to; LocalDate getFrom() { return from; } LocalDate getTo() { return to; } }
 public List<Cleaning> done(Asked asked) {
 return cleanings.search(asked.getFrom().atStartOfDay(), end(asked)); }";
+const RIDE: &str = "package grown;
+import jakarta.persistence.*;
+import java.time.*;
+import java.util.List;
+import org.hibernate.annotations.CreationTimestamp;
+import org.springframework.data.jpa.repository.JpaRepository;
+@Entity
+public class Ride {
+public interface Rides extends JpaRepository<Ride, Long> {
+List<Ride> findByC0Between(LocalDateTime from, LocalDateTime to); }
+private Rides rides;
+List<Ride> first(LocalDate from, LocalDate to) { return rides.findByC0Between(from.atStartOfDay(), to.atStartOfDay()); }
+List<Ride> second(LocalDate from, LocalDate to) { return rides.findByC0Between(from.atStartOfDay(), to.atStartOfDay()); }
+@Id private Long id;
+@CreationTimestamp private LocalDateTime c0;";
 const RULE: &str = "LastDayLeftOut";
 const FOLDER: &str = "left_out_day";
 const YARD: Cases = Cases { folder: FOLDER, package: "yard", name: "yard" };
@@ -61,4 +76,21 @@ fn a_day_that_is_made_again_from_its_parts_does_not_double_the_work() {
     let used = ["Cleaning.java", "Cleanings.java"].map(|name| std::path::Path::new(yard).join(name));
     let (_, taken) = timed(&root, FOLDER, &[&used[..], &[source]].concat(), &[]);
     assert!(taken < Duration::from_secs(5), "{taken:?}");
+}
+
+fn found_with_a_chain_of(columns: usize, last: &str) -> usize {
+    let root = work_folder(FOLDER, &format!("chain-{columns}"));
+    let source = root.join("Ride.java");
+    let fields: String = (1..=columns).map(|at| format!("private LocalDateTime c{at};\n")).collect();
+    let copies: String = (0..columns).map(|at| format!("c{at} = c{};\n", at + 1)).collect();
+    std::fs::write(&source, format!("{RIDE}\n{fields}void copy() {{\n{copies}c{columns} = {last};\n}}\n}}\n"))
+        .expect("source");
+    places(&timed(&root, FOLDER, &[source], &[]).0, RULE).len()
+}
+
+#[test]
+fn a_column_with_writes_beyond_the_limit_is_silent_for_every_range() {
+    assert_eq!(found_with_a_chain_of(5, "LocalDateTime.now()"), 2);
+    assert_eq!(found_with_a_chain_of(6, "LocalDate.now().atStartOfDay()"), 0);
+    assert_eq!(found_with_a_chain_of(90, "LocalDate.now().atStartOfDay()"), 0);
 }

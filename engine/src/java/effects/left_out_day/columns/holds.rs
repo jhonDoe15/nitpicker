@@ -14,18 +14,28 @@ const SMALL_STEPS: &[&str] = &["withNano", "withSecond", "withMinute"];
 
 #[derive(Default)]
 pub struct Holds {
+    moments: RefCell<FxHashMap<(Arc<str>, Arc<str>), bool>>,
     columns: RefCell<FxHashMap<(Arc<str>, Arc<str>), Seen>>,
     values: RefCell<FxHashMap<(usize, Id), Seen>>,
     depth: Cell<usize>,
     steps: Cell<usize>,
+    cut: Cell<bool>,
 }
 
 impl Holds {
     pub fn is_a_moment(&self, eval: &Eval, column: &Column) -> bool {
+        let key = (eval.declaring(&column.class, &column.name), column.name.clone());
+        if let Some(known) = self.moments.borrow().get(&key) {
+            return *known;
+        }
+        self.columns.borrow_mut().clear();
+        self.values.borrow_mut().clear();
         self.steps.set(0);
-        let class = eval.declaring(&column.class, &column.name);
-        let seen = self.column(eval, &class, &column.name);
-        seen.moment && !seen.day && self.steps.get() <= MOST_STEPS
+        self.cut.set(false);
+        let seen = self.column(eval, &key.0, &key.1);
+        let moment = seen.moment && !seen.day && !self.cut.get();
+        self.moments.borrow_mut().insert(key, moment);
+        moment
     }
 
     fn column(&self, eval: &Eval, class: &Arc<str>, name: &Arc<str>) -> Seen {
@@ -52,6 +62,7 @@ impl Holds {
         }
         self.steps.set(self.steps.get() + 1);
         if self.depth.get() > DEEPEST || self.steps.get() > MOST_STEPS {
+            self.cut.set(true);
             return Seen::default();
         }
         self.values.borrow_mut().insert(key, Seen::default());

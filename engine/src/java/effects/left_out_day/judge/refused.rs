@@ -66,6 +66,9 @@ impl Refusals<'_> {
     }
 
     fn by_a_check(&self, flow: &Rc<MethodFlow>, starts: &[Id], ends: &[Id]) -> bool {
+        if starts.is_empty() || ends.is_empty() {
+            return false;
+        }
         (0..flow.len()).any(|index| {
             let Some(member) = flow.call(index) else { return false };
             let Some(body) = self.eval.body(flow, index, member) else { return false };
