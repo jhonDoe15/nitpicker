@@ -17,6 +17,7 @@ use branches::{Branch, Kind, awaited_catch, awaited_target, branch_around};
 use conditions::{Conditions, bare, plain_text};
 use run::state::{Fact, Stage, State, settled};
 use run::{Exit, Met, Run};
+use std::borrow::Cow;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -112,7 +113,7 @@ impl<'s> File<'_, '_, 's> {
                 let names = std::iter::once(target)
                     .chain(target.subtree())
                     .filter(|name| name.is("Identifier"));
-                found.extend(names.filter_map(|name| name.name()).map(|name| name.into_owned()));
+                found.extend(names.filter_map(|name| name.name()).map(Cow::into_owned));
             }
         }
         let found = Rc::new(found);
@@ -187,16 +188,13 @@ fn last_of_each_branch<'s>(file: &File<'_, '_, 's>, found: Vec<Candidate<'s>>) -
         let Some(branch) = branch_around(file, candidate.place, &candidate.answer) else {
             continue;
         };
-        match places.get(&branch.arm.index) {
-            Some(place) => {
-                let weight = last[*place].1.answer.weight.max(candidate.answer.weight);
-                candidate.answer.weight = weight;
-                last[*place].1 = candidate;
-            }
-            None => {
-                places.insert(branch.arm.index, last.len());
-                last.push((branch, candidate));
-            }
+        if let Some(place) = places.get(&branch.arm.index) {
+            let weight = last[*place].1.answer.weight.max(candidate.answer.weight);
+            candidate.answer.weight = weight;
+            last[*place].1 = candidate;
+        } else {
+            places.insert(branch.arm.index, last.len());
+            last.push((branch, candidate));
         }
     }
     last
@@ -231,9 +229,7 @@ fn is_meant_for_others(file: &File, answer: &Answer, branch: Branch, met: &Met) 
 /// What the outer function knows once the callback of the awaited `.catch(..)` is through.
 fn after_callback<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, exits: Vec<Exit<'s>>) -> Vec<State> {
     let target = awaited_target(&branch);
-    let written = target
-        .map(|target| HashSet::from([plain_text(file.text, target)]))
-        .unwrap_or_default();
+    let written = target.map_or_default(|target| HashSet::from([plain_text(file.text, target)]));
     let states = exits.into_iter().map(|Exit { mut state, value }| {
         state.forget(&written);
         let Some(target) = target else { return state };

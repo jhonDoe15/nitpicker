@@ -38,21 +38,21 @@ pub fn crashes(context: &Context, root: Node) -> Vec<&'static str> {
     };
     walk(root, |node| match node.kind() {
         "local_variable_declaration" | "enhanced_for_statement" | "resource" if bare_val(context, node) => {
-            crash(ANNOTATION_POSITION, node)
+            crash(ANNOTATION_POSITION, node);
         }
         "marker_annotation" | "annotation" if qualified_builder(context, node) => crash(FULLY_QUALIFIED, node),
         "method_invocation" if super::assertion_failures::sneaky_fail_crashes(context, node) => {
-            crash(ASSERTION_FAILURE, node)
+            crash(ASSERTION_FAILURE, node);
         }
         "method_declaration" | "constructor_declaration"
             if text_blocks && !guarded_parameters(context, node).is_empty() =>
         {
-            crash(TEXT_BLOCK, node)
+            crash(TEXT_BLOCK, node);
         }
         "record_declaration"
             if text_blocks && (unsuppressed || writes_canonical(node)) && non_null_component(context, node) =>
         {
-            crash(TEXT_BLOCK, node)
+            crash(TEXT_BLOCK, node);
         }
         "field_declaration" if text_blocks && unsuppressed && non_null(context, node) => {
             if let Some(class) = node.up() {
@@ -79,15 +79,11 @@ fn bare_val(context: &Context, node: Node) -> bool {
 fn qualified_builder(context: &Context, annotation: Node) -> bool {
     let written = annotation
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     written.contains('.') && named(context, annotation, &["lombok.Builder"])
 }
 
 fn non_null_component(context: &Context, record: Node) -> bool {
-    let components = record
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let components = record.child_by_field_name("parameters").map_or_default(named_children);
     components.into_iter().any(|component| non_null(context, component))
 }

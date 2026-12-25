@@ -36,8 +36,7 @@ pub(super) fn class_shape(context: &Context, class: Node) -> Option<String> {
     let name = declared_name(context.file, context.resolver.scope, class)?;
     let parameters = class
         .child_by_field_name("type_parameters")
-        .map(named_children)
-        .unwrap_or_default();
+        .map_or_default(named_children);
     let arguments: Vec<Type> = parameters
         .iter()
         .filter_map(|parameter| {
@@ -92,7 +91,7 @@ pub(super) fn nullable_declaration(context: &Context, declaration: Node, element
 /// `@SuppressWarnings` values written as something other than string literals, such as a constant, which the
 /// engine does not read.
 fn unread_suppression(context: &Context, declaration: Node) -> bool {
-    let annotations = modifiers(declaration).map(children).unwrap_or_default();
+    let annotations = modifiers(declaration).map_or_default(children);
     annotations
         .into_iter()
         .filter(|part| part.kind() == "annotation")

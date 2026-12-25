@@ -1,20 +1,11 @@
 use super::Rows;
+use super::guard::operands;
 use crate::typescript::ignored_falsy::field::{Empty, Use};
 use crate::typescript::ignored_falsy::origin::Sent;
 use crate::typescript::ignored_falsy::{Context, message};
 use oxc_ast::ast::{Expression, IfStatement, Statement};
 use oxc_span::GetSpan;
 use oxc_syntax::operator::{LogicalOperator, UnaryOperator};
-
-fn operands<'b>(test: &'b Expression<'b>, into: &mut Vec<&'b Expression<'b>>) {
-    match test.without_parentheses() {
-        Expression::LogicalExpression(logical) if logical.operator == LogicalOperator::Or => {
-            operands(&logical.left, into);
-            operands(&logical.right, into);
-        }
-        other => into.push(other),
-    }
-}
 
 fn refuses(context: &Context, statement: &Statement) -> bool {
     let last = match statement {
@@ -65,7 +56,7 @@ pub fn statement<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &'b IfSt
         return;
     }
     let mut all = Vec::new();
-    operands(&found.test, &mut all);
+    operands(&found.test, LogicalOperator::Or, &mut all);
     for operand in &all {
         let Expression::UnaryExpression(not) = operand else {
             continue;

@@ -51,10 +51,9 @@ fn site_of_symbol(cx: &mut Cx, symbol: Option<Rc<Symbol>>) -> Found<Option<usize
             .site_by_node
             .get(&declared_function(cx, declaration))
             .copied()
+            && !found.contains(&site)
         {
-            if !found.contains(&site) {
-                found.push(site);
-            }
+            found.push(site);
         }
     }
     Ok(if found.len() == 1 { found.first().copied() } else { None })
@@ -121,7 +120,7 @@ fn imported_names(cx: &mut Cx, file: u32) -> Found<Rc<HashSet<String>>> {
         let named = t
             .child(clause, "namedBindings")
             .filter(|named| t.kind(*named) == K::NAMED_IMPORTS);
-        let elements = named.map(|named| t.listed(named, "elements")).unwrap_or_default();
+        let elements = named.map_or_default(|named| t.listed(named, "elements"));
         bindings.extend(
             name_of(t, clause)
                 .into_iter()

@@ -76,7 +76,7 @@ impl<'s> Facts<'_, '_, 's> {
             let first = call.nodes("arguments").first().copied().unwrap_or(*call);
             object.is_some_and(|object| self.plain_text(object) == receiver) && self.plain_text(first) == key
         };
-        let candidates = region.iter().flat_map(|root| root.descendants());
+        let candidates = region.iter().flat_map(Node::descendants);
         candidates
             .filter(|candidate| method_call(*candidate, "set") == Some(*candidate) && is_store(candidate))
             .collect()
@@ -168,7 +168,7 @@ fn assigned_to<'s>(name: &str, region: &[Node<'s>]) -> Vec<Node<'s>> {
     };
     region
         .iter()
-        .flat_map(|root| root.descendants())
+        .flat_map(Node::descendants)
         .filter(assignment)
         .filter_map(|node| node.node("right"))
         .collect()

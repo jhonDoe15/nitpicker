@@ -43,8 +43,7 @@ fn only_sleeps(view: &View, call: u32) -> bool {
     });
     let body = item
         .and_then(|item| view.field(item, "body"))
-        .map(|body| view.children(body))
-        .unwrap_or_default();
+        .map_or_default(|body| view.children(body));
     let [only] = body else { return false };
     let mut held = *only;
     while matches!(view.kind(held), "expression_statement" | "await_expression") {

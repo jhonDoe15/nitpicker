@@ -3,6 +3,7 @@ use super::wrappers::Wrappers;
 use super::{is_hook_name, member_name, static_name};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::test_runtime::runner_apis::doubles::spy_methods;
 use crate::typescript::rules::testing_library::scope::mocks::{self, Apis};
 use std::collections::HashSet;
 
@@ -27,16 +28,6 @@ const FIBER_PROPERTIES: &[&str] = &[
     "memoizedProps",
 ];
 const SPY_ON: &str = "spyOn";
-
-fn spy_methods(kind: &str) -> &'static [&'static str] {
-    match kind {
-        "vitest" | "jest" => &[SPY_ON],
-        "node" => &["method", "getter", "setter"],
-        "sinon" => &["stub", "spy", "replace", "replaceGetter", "replaceSetter"],
-        "testdouble" => &["replace"],
-        _ => &[],
-    }
-}
 
 fn is_spy_call(apis: &Apis, callee: Node) -> bool {
     if mocks::member_name(callee).as_deref() == Some(SPY_ON) {
@@ -74,7 +65,7 @@ fn mocked_hooks(factory: Option<Node>) -> Vec<String> {
             .iter()
             .flat_map(|node| {
                 let mut children = node.children();
-                children.sort_by_key(|child| child.start());
+                children.sort_by_key(Node::start);
                 children
             })
             .collect();
@@ -120,15 +111,14 @@ pub fn check(context: &mut Context) {
         } else {
             None
         };
-        if let Some(method) = method.filter(|method| INSTANCE_METHODS.contains(&method.as_str())) {
-            if !STATE_METHODS.contains(&method.as_str())
-                || callee.node("object").is_some_and(|receiver| wrappers.holds(receiver))
-            {
-                found.push((
-                    node,
-                    format!("Do not use component state or instances ({method}()). {ADVICE}."),
-                ));
-            }
+        if let Some(method) = method.filter(|method| INSTANCE_METHODS.contains(&method.as_str()))
+            && (!STATE_METHODS.contains(&method.as_str())
+                || callee.node("object").is_some_and(|receiver| wrappers.holds(receiver)))
+        {
+            found.push((
+                node,
+                format!("Do not use component state or instances ({method}()). {ADVICE}."),
+            ));
         }
         if let Some(name) = react_mock(&apis, node) {
             found.push((

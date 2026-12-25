@@ -39,7 +39,7 @@ fn root_call(call: Node) -> Node {
 pub fn combined_entries<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Vec<Node<'v>> {
     let list = constant_of(env.scopes, call.list("arguments").first().copied().flatten())
         .filter(|list| list.is("ArrayExpression"));
-    let elements = list.map(|list| list.nodes("elements")).unwrap_or_default();
+    let elements = list.map_or_default(|list| list.nodes("elements"));
     elements
         .into_iter()
         .filter(|element| !element.is("SpreadElement"))

@@ -8,6 +8,7 @@ use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::timeouts::config::{constant_of, resolve_function};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const TIMER_MODULES: &[&str] = &["timers/promises", "node:timers/promises"];
@@ -123,7 +124,7 @@ fn parameter_names(nodes: &[Node]) -> HashSet<String> {
     functions
         .flat_map(|function| function.nodes("params"))
         .filter(|param| param.is("Identifier"))
-        .filter_map(|param| param.name().map(|name| name.into_owned()))
+        .filter_map(|param| param.name().map(Cow::into_owned))
         .collect()
 }
 
@@ -261,9 +262,9 @@ fn imported_helper<'s>(scope: &TimerScope<'_, '_, 's>, callee: Node<'s>) -> bool
         return false;
     };
     let name = if imported.is("Identifier") {
-        imported.name().map(|name| name.into_owned())
+        imported.name().map(Cow::into_owned)
     } else if matches!(imported.get("value"), Value::Text(..)) {
-        imported.text("value").map(|text| text.into_owned())
+        imported.text("value").map(Cow::into_owned)
     } else {
         None
     };

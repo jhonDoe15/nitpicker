@@ -86,7 +86,7 @@ pub fn junit3_floating_point_comparison_without_delta(context: &Context, call: N
         .iter()
         .take(2)
         .any(|kind| kind.clone().unboxed_or_same() == Type::Primitive("double"));
-    let end = list.last().map_or(call.end_byte(), |last| last.end_byte());
+    let end = list.last().map_or(call.end_byte(), Node::end_byte);
     fixes.push(Fix::replace(end, end, if double { ", 0.0" } else { ", 0.0f" }));
     context.report_fixed(
         "JUnit3FloatingPointComparisonWithoutDelta",

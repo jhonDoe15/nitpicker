@@ -53,7 +53,7 @@ pub fn expect_text(context: &Context, expectation: &Expectation) -> String {
 /// `assertText`.
 pub fn assert_text(context: &Context, call: Node) -> String {
     let callee_node = call.node("callee");
-    let callee = callee_node.map(|callee| source(context, callee)).unwrap_or_default();
+    let callee = callee_node.map_or_default(|callee| source(context, callee));
     let args = call.list("arguments");
     let (first, second) = (args.first().copied().flatten(), args.get(1).copied().flatten());
     let inner = if callee_node.is_some_and(|callee| callee.is("Identifier")) || callee.ends_with(".ok") {

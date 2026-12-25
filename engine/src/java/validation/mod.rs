@@ -145,14 +145,8 @@ fn is_getter(file: &SourceFile, method: Node) -> bool {
 
 /// The first field, record component or getter that carries a constraint, and the constraint.
 fn constrained<'f>(file: &'f SourceFile, scope: &FileScope, class: Node) -> Option<(&'f str, (&'f str, bool))> {
-    let components = class
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
-    let members = class
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let components = class.child_by_field_name("parameters").map_or_default(named_children);
+    let members = class.child_by_field_name("body").map_or_default(named_children);
     components.into_iter().chain(members).find_map(|member| {
         if !matches!(
             member.kind(),
@@ -216,8 +210,7 @@ impl FileRule for ConfigurationPropertiesNotValidated {
         let beans = self
             .validated_beans
             .lock()
-            .map(|mut beans| std::mem::take(&mut *beans))
-            .unwrap_or_default();
+            .map_or_default(|mut beans| std::mem::take(&mut *beans));
         out.extend(
             pending
                 .drain(..)

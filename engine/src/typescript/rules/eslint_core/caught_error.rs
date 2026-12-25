@@ -3,6 +3,7 @@ use super::Context;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use serde_json::Value as Json;
+use std::borrow::Cow;
 
 const RULE: &str = "eslint/preserve-caught-error";
 const BUILT_IN_ERRORS: [&str; 8] = [
@@ -124,7 +125,7 @@ fn class_name(callee: Node) -> Option<String> {
     };
     target
         .is("Identifier")
-        .then(|| target.name().map(|name| name.into_owned()))
+        .then(|| target.name().map(Cow::into_owned))
         .flatten()
 }
 
@@ -137,7 +138,7 @@ enum Cause<'v> {
 fn static_key(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if key.is("Identifier") && !property.flag("computed") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     match key.kind() {
         "Literal" => key.text("value"),
@@ -149,7 +150,7 @@ fn static_key(property: Node) -> Option<String> {
         }
         _ => None,
     }
-    .map(|text| text.into_owned())
+    .map(Cow::into_owned)
 }
 
 fn error_cause(thrown: Node<'_>, options_index: i64) -> Cause<'_> {

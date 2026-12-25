@@ -27,7 +27,7 @@ pub struct Repositories<'a> {
     program: &'a Program,
 }
 
-fn type_of<'f>(flow: &'f MethodFlow, at: usize) -> Option<&'f str> {
+fn type_of(flow: &MethodFlow, at: usize) -> Option<&str> {
     match &flow.insn(at)?.operand {
         Operand::Field(field) => object_name(&field.desc),
         Operand::Method(call) => object_name(descriptor::returns(&call.desc)),

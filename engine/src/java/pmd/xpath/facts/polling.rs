@@ -21,7 +21,7 @@ const BRANCHES: &[&str] = &[
     "ConditionalExpression",
 ];
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     /// The loop runs in a worker body (`run()`, or a lambda handed to an executor or thread) and every way out of it
     /// tests a stop signal: `true`, a boolean field, an `AtomicBoolean` field's `get()`, or a call of
     /// `context::lifecycle::STOP_SIGNALS`, joined by `!`, `&&` and `||`. A `break` or `return` under an `if` of the

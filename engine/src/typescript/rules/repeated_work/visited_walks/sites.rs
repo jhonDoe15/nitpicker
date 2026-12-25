@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::nodes::{is_function, is_identifier, unwrap};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const WALK_CALLS: &[&str] = &[
@@ -102,7 +103,7 @@ fn is_part_or_whole(node: Node, first: &str) -> bool {
 
 fn declared_name(node: Node) -> Option<String> {
     if node.is("Identifier") {
-        return node.name().map(|name| name.into_owned());
+        return node.name().map(Cow::into_owned);
     }
     let declarator = node
         .list("declarations")
@@ -114,7 +115,7 @@ fn declared_name(node: Node) -> Option<String> {
         .node("id")
         .filter(|id| id.is("Identifier"))?
         .name()
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn child_names(nodes: &[Node], first: &str) -> Vec<String> {
@@ -126,7 +127,7 @@ fn child_names(nodes: &[Node], first: &str) -> Vec<String> {
             && node.node("id").is_some_and(|id| id.is("Identifier"))
             && node.node("init").is_some_and(|init| is_part(init, first))
         {
-            names.extend(node.node("id").and_then(|id| id.name()).map(|name| name.into_owned()));
+            names.extend(node.node("id").and_then(|id| id.name()).map(Cow::into_owned));
         } else if is_function(*node) {
             let Some(call) = node
                 .parent()
@@ -143,7 +144,7 @@ fn child_names(nodes: &[Node], first: &str) -> Vec<String> {
                     node.nodes("params")
                         .into_iter()
                         .filter(|param| param.is("Identifier"))
-                        .filter_map(|param| param.name().map(|name| name.into_owned())),
+                        .filter_map(|param| param.name().map(Cow::into_owned)),
                 );
             }
         }
@@ -159,14 +160,14 @@ fn property_identifier(member: Node) -> Option<String> {
         .node("property")
         .filter(|property| property.is("Identifier"))?
         .name()
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 /// `calleeName`: the name a call is made by, plain or as a member.
 pub fn callee_name(call: Node) -> Option<String> {
     let callee = call.node("callee")?;
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     property_identifier(callee)
 }
@@ -190,7 +191,7 @@ pub fn shown_name(name: &str) -> &str {
 pub fn called_name(call: Node) -> Option<String> {
     let callee = call.node("callee")?;
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     if !callee.node("object").is_some_and(|object| object.is("ThisExpression")) {
         return None;
@@ -211,12 +212,12 @@ fn method_name(function: Node) -> Option<String> {
         .node("key")
         .filter(|key| key.is("Identifier"))?
         .name()
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 pub fn function_name(function: Node) -> Option<String> {
     if function.is("FunctionDeclaration") {
-        return function.node("id")?.name().map(|name| name.into_owned());
+        return function.node("id")?.name().map(Cow::into_owned);
     }
     if let Some(method) = method_name(function) {
         return Some(format!("this.{method}@{}", class_key(function)));
@@ -229,7 +230,7 @@ pub fn function_name(function: Node) -> Option<String> {
         .node("id")
         .filter(|id| id.is("Identifier"))?
         .name()
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 pub fn param_names(function: Node) -> Option<Vec<String>> {
@@ -240,7 +241,7 @@ pub fn param_names(function: Node) -> Option<Vec<String>> {
             param
                 .filter(|param| param.is("Identifier"))?
                 .name()
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         })
         .collect()
 }
@@ -287,7 +288,7 @@ fn property_name(property: Node) -> Option<String> {
         .node("key")
         .filter(|key| key.is("Identifier"))?
         .name()
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn returning_function(object: Node) -> Option<Node> {
@@ -319,7 +320,7 @@ fn is_visitor_object(object: Node) -> bool {
 fn type_name(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Identifier") {
-        return node.name().map(|name| name.into_owned());
+        return node.name().map(Cow::into_owned);
     }
     property_identifier(node)
 }

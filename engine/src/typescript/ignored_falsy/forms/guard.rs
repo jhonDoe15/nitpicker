@@ -13,11 +13,11 @@ use oxc_syntax::operator::{AssignmentOperator, BinaryOperator, LogicalOperator, 
 
 const NO_FILTERS: [&str; 7] = ["orderBy", "sort", "order", "select", "include", "$push", "$addToSet"];
 
-fn operands<'b>(test: &'b Expression<'b>, into: &mut Vec<&'b Expression<'b>>) {
+pub fn operands<'b>(test: &'b Expression<'b>, joined: LogicalOperator, into: &mut Vec<&'b Expression<'b>>) {
     match test.without_parentheses() {
-        Expression::LogicalExpression(logical) if logical.operator == LogicalOperator::And => {
-            operands(&logical.left, into);
-            operands(&logical.right, into);
+        Expression::LogicalExpression(logical) if logical.operator == joined => {
+            operands(&logical.left, joined, into);
+            operands(&logical.right, joined, into);
         }
         other => into.push(other),
     }
@@ -34,7 +34,7 @@ fn untwice<'b>(expression: &'b Expression<'b>) -> &'b Expression<'b> {
     expression.without_parentheses()
 }
 
-fn narrows<'b>(context: &Context<'_, 'b>, other: &Expression, value: &str) -> bool {
+fn narrows(context: &Context<'_, '_>, other: &Expression, value: &str) -> bool {
     let Expression::BinaryExpression(binary) = other.without_parentheses() else {
         return false;
     };
@@ -47,7 +47,7 @@ fn narrows<'b>(context: &Context<'_, 'b>, other: &Expression, value: &str) -> bo
 
 pub fn tested<'b>(context: &Context<'_, 'b>, test: &'b Expression<'b>) -> Vec<Value<'b>> {
     let mut all = Vec::new();
-    operands(test, &mut all);
+    operands(test, LogicalOperator::And, &mut all);
     let values = all.iter().filter_map(|operand| context.value(untwice(operand)));
     values
         .filter(|value| {

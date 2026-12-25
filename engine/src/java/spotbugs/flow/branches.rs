@@ -27,10 +27,10 @@ impl<'t> Walker<'_, '_, 't> {
                 "update_expression" => named_children(inner).into_iter().next(),
                 _ => None,
             };
-            if let Some(target) = target.filter(|target| target.kind() == "identifier") {
-                if let Some(item) = caught.get_mut(self.context.text(target)) {
-                    *item = Item::Other;
-                }
+            if let Some(target) = target.filter(|target| target.kind() == "identifier")
+                && let Some(item) = caught.get_mut(self.context.text(target))
+            {
+                *item = Item::Other;
             }
         });
         let mut ends = Vec::new();

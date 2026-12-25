@@ -41,15 +41,15 @@ fn is_action(name: &str) -> bool {
     let mut words: Vec<String> = vec![String::new()];
     let mut previous = ' ';
     for character in name.chars() {
-        if !character.is_ascii_alphanumeric() {
-            words.push(String::new());
-        } else {
+        if character.is_ascii_alphanumeric() {
             if character.is_ascii_uppercase() && (previous.is_ascii_lowercase() || previous.is_ascii_digit()) {
                 words.push(String::new());
             }
             if let Some(word) = words.last_mut() {
                 word.push(character.to_ascii_lowercase());
             }
+        } else {
+            words.push(String::new());
         }
         previous = character;
     }

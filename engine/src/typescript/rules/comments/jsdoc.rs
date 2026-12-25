@@ -122,7 +122,7 @@ fn tag_line(line: &str) -> Option<(&str, &str)> {
     (length > 0).then(|| (&rest[..length], &rest[length..]))
 }
 
-fn take_type(text: &str) -> Option<(String, String)> {
+pub fn take_type(text: &str) -> Option<(String, String)> {
     if !text.starts_with('{') {
         return None;
     }

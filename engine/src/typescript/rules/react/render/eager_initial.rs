@@ -166,10 +166,11 @@ pub fn check(context: &mut Context) {
             }
             let name = node.node("callee").and_then(|callee| callee_parts(callee).1);
             let factory = name.filter(|name| STATEFUL_FACTORIES.contains(&name.as_str()));
-            if let Some(name) = factory {
-                if !is_state_hook(parent_hook(context, node).as_deref()) && is_body_level(node, filename) {
-                    recreated(context, node, &name);
-                }
+            if let Some(name) = factory
+                && !is_state_hook(parent_hook(context, node).as_deref())
+                && is_body_level(node, filename)
+            {
+                recreated(context, node, &name);
             }
         } else if node.is("NewExpression") {
             let name = node.node("callee").and_then(|callee| callee_parts(callee).1);

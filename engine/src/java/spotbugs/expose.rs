@@ -64,7 +64,7 @@ struct Site<'c, 'a, 't> {
 
 impl Site<'_, '_, '_> {
     fn returned(&self, at: Node, line: usize, field: &FieldRef) {
-        if field.is_public() || field.name.contains("EMPTY") || !self.nest.iter().any(|class| *class == field.via) {
+        if field.is_public() || field.name.contains("EMPTY") || !self.nest.contains(&field.via) {
             return;
         }
         let changeable = mutable(self.context.resolver.index, &field.kind);
@@ -122,10 +122,10 @@ impl Site<'_, '_, '_> {
     fn check(&self, found: &Trace) {
         let mut seen = HashSet::new();
         for (node, item) in &found.returns {
-            if let Item::Field(field) = item {
-                if seen.insert((field.declaring.clone(), field.name.clone())) {
-                    self.returned(self.method, self.context.line(*node), field);
-                }
+            if let Item::Field(field) = item
+                && seen.insert((field.declaring.clone(), field.name.clone()))
+            {
+                self.returned(self.method, self.context.line(*node), field);
             }
         }
         let mut kept = HashSet::new();
@@ -163,8 +163,7 @@ pub fn parameter_name(parameter: Node) -> Option<Node> {
 fn parameters(declaration: Node) -> Vec<Node> {
     declaration
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
 }
 
 /// Whether an inner class keeps the hidden field for its outer instance: the compiler drops it unless code outside
@@ -177,7 +176,7 @@ fn keeps_outer(context: &Context, class: Node, own: &str, outer: &str) -> bool {
     let uses = |node: Node| match node.kind() {
         "identifier" => {
             let above = parent(node);
-            let role = above.map(|above| above.kind()).unwrap_or_default();
+            let role = above.map_or_default(|above| above.kind());
             let name = context.text(node);
             if role == "method_invocation" && above.is_some_and(|call| call.child_by_field_name("name") == Some(node)) {
                 let bare = above.is_some_and(|call| call.child_by_field_name("object").is_none());

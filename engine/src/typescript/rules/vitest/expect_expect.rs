@@ -51,7 +51,7 @@ impl<'v> ExpectExpect<'v> {
             &["expect", "assert"]
         };
         let names = strings(given.and_then(|given| given.get("assertFunctionNames")))
-            .unwrap_or_else(|| default.iter().map(|name| name.to_string()).collect());
+            .unwrap_or_else(|| default.iter().map(ToString::to_string).collect());
         let assertions = names.iter().map(|name| pattern(name)).collect::<Option<Vec<_>>>()?;
         let extra_blocks =
             strings(given.and_then(|given| given.get("additionalTestBlockFunctions"))).unwrap_or_default();

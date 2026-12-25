@@ -118,8 +118,7 @@ fn target<'t>(context: &Context, current: Node<'t>) -> Option<(Type, Option<Node
     if holder.kind() == "method_invocation" && holder.child_by_field_name("object") == Some(inner) {
         let method = holder
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         let plain = matches!(
             method,
             "toString"
@@ -210,8 +209,7 @@ fn rewritable(context: &Context, declarator: Node) -> bool {
         if receiver {
             let method = holder
                 .and_then(|holder| holder.child_by_field_name("name"))
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             if !matches!(
                 method,
                 "toString"
@@ -266,8 +264,7 @@ pub fn unnecessary_string_builder(context: &Context, node: Node) {
     {
         let name = call
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         if !exact_builder(context, current) {
             return;
         }

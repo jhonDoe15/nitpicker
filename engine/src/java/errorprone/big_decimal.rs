@@ -186,7 +186,7 @@ pub fn big_decimal_literal_double(context: &Context, creation: Node) {
             .method
             .parameters
             .iter()
-            .map(|kind| kind.name())
+            .map(super::super::types::model::Type::name)
             .ne(["double".to_string()])
     }) {
         return;

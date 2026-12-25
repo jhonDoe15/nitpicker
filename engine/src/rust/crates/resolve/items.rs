@@ -136,10 +136,11 @@ impl<'f> Model<'f> {
         let mut at = Some(module);
         while let Some(inner) = at {
             if let Some(name) = inner.child_by_field_name("name").filter(|_| inner.kind() == "mod_item") {
-                within.insert(0, scope::plain(self.file.text_of(name)));
+                within.push(scope::plain(self.file.text_of(name)));
             }
             at = parent(inner);
         }
+        within.reverse();
         Some((module, within))
     }
 

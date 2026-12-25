@@ -6,6 +6,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::type_flags as f;
+use std::borrow::Cow;
 use std::cell::RefCell;
 
 const DELETE: &str = "delete";
@@ -88,11 +89,10 @@ fn method_name(top: Node) -> String {
         .filter(|property| top.is("MemberExpression") && property.is("Identifier"));
     property
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+        .map_or_default(Cow::into_owned)
 }
 
-impl<'v> Uses<'_, '_, 'v> {
+impl Uses<'_, '_, '_> {
     fn source(&self, node: Node) -> &str {
         &self.text[node.start() as usize..node.end() as usize]
     }
@@ -160,7 +160,7 @@ impl<'v> Uses<'_, '_, 'v> {
     }
 
     fn is_pure_call(&self, call: Node) -> bool {
-        let method = call.node("callee").map(method_name).unwrap_or_default();
+        let method = call.node("callee").map_or_default(method_name);
         self.is_harmless_call(call) || READING_METHODS.contains(&method.as_str())
     }
 

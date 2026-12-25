@@ -116,7 +116,7 @@ impl<'s> Search<'_, '_, 's> {
     }
 
     fn is_skip_recorded(&self, skip: Node<'s>) -> bool {
-        let siblings = skip.parent().map(statements_of).unwrap_or_default();
+        let siblings = skip.parent().map_or_default(statements_of);
         let before: Vec<Node> = siblings
             .into_iter()
             .filter(|sibling| sibling.end() <= skip.start())

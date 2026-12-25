@@ -4,6 +4,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{defs, resolve_constant};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const MOCKS: [&str; 4] = [
     "vi.mock('testcontainers'",
@@ -35,7 +36,7 @@ fn image_argument<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<'s
     let constructed = if node.is("NewExpression") {
         node.node("callee")?
     } else if node.is("CallExpression") && node.node("callee")?.is("Super") {
-        std::iter::successors(node.parent(), |parent| parent.parent())
+        std::iter::successors(node.parent(), Node::parent)
             .find(|parent| parent.is("ClassDeclaration") || parent.is("ClassExpression"))?
             .node("superClass")?
     } else {
@@ -70,7 +71,7 @@ fn is_container<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> bool {
 fn literal_of<'s>(scopes: &Scopes<'_, 's>, argument: Node<'s>) -> Option<String> {
     let node = resolve_constant(scopes, Some(argument))?;
     if node.is("Literal") && matches!(node.get("value"), Value::Text(..)) {
-        return node.text("value").map(|text| text.into_owned());
+        return node.text("value").map(Cow::into_owned);
     }
     if !node.is("TemplateLiteral") || !node.list("expressions").is_empty() {
         return None;
@@ -79,5 +80,5 @@ fn literal_of<'s>(scopes: &Scopes<'_, 's>, argument: Node<'s>) -> Option<String>
     let Value::Node(index) = quasi.get("value") else {
         return None;
     };
-    quasi.view.at(index).text("cooked").map(|text| text.into_owned())
+    quasi.view.at(index).text("cooked").map(Cow::into_owned)
 }

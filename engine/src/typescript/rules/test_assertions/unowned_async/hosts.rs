@@ -1,10 +1,11 @@
 //! `hosts.mts`: the calls that run a callback later (timers, microtasks, listeners, Node callback APIs), and the
 //! bindings of the file that decide what each name stands for.
 use super::nodes::{
-    Env, FileBindings, ModuleBindings, all_nodes, imported_callee_name, in_set, module_bindings, name, nodes_in,
+    Env, FileBindings, ModuleBindings, all_nodes, imported_callee_name, in_set, module_bindings, nodes_in,
     property_name,
 };
 use crate::typescript::rules::security_values::{defs, is_function_node};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::resolved_function;
@@ -132,7 +133,7 @@ fn imported_assertion_names(program: Node) -> Vec<String> {
         .filter(|specifier| {
             !(specifier.is("ImportSpecifier") && specifier.text("importKind").as_deref() == Some("type"))
         })
-        .filter_map(|specifier| name(specifier.node("local")))
+        .filter_map(|specifier| name_of(specifier.node("local")))
         .filter(|local| is_assertion_import_name(local))
         .collect()
 }
@@ -168,7 +169,7 @@ fn is_global_name(scopes: &Scopes, identifier: Node) -> bool {
 }
 
 fn bare_timer(scopes: &Scopes, callee: Node, bindings: &FileBindings) -> Option<String> {
-    let called = name(Some(callee))?;
+    let called = name_of(Some(callee))?;
     if let Some(imported) = bindings.timers.named.get(&called) {
         return Some(imported.clone());
     }
@@ -179,7 +180,7 @@ fn member_timer(scopes: &Scopes, callee: Node, bindings: &FileBindings) -> Optio
     let owner = callee
         .node("object")
         .filter(|owner| callee.is("MemberExpression") && owner.is("Identifier"))?;
-    let owner_name = name(Some(owner))?;
+    let owner_name = name_of(Some(owner))?;
     let is_owner = bindings.timers.namespaces.contains(&owner_name)
         || (TIMER_OWNERS.contains(&owner_name.as_str()) && is_global_name(scopes, owner));
     if is_owner { property_name(Some(callee)) } else { None }
@@ -248,7 +249,7 @@ pub fn host_shape<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, bindings: &FileBi
         "NewExpression" => {
             let callee = node.node("callee")?;
             let found = if callee.is("Identifier") {
-                name(Some(callee))
+                name_of(Some(callee))
             } else {
                 property_name(Some(callee))
             };

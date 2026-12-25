@@ -15,7 +15,7 @@ fn ordered(cmp: Cmp, left: &str, right: &str) -> bool {
     }
 }
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     fn against(&self, cmp: Cmp, value: &Value, literals: &[Item]) -> Option<bool> {
         let plain = match value {
             Value::Text(text) => {

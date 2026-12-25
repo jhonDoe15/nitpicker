@@ -154,8 +154,8 @@ fn the_plugin_is_offered_only_what_the_match_accepts() {
 fn a_java_plugin_rule_gets_type_answers_from_the_project() {
     let subtype =
         r#"(import "nitpicker:rule/java@1.0.0" "subtype-of" (func $subtype (param i32 i32 i32) (result i32)))"#;
-    let check = r#"(if (call $subtype (local.get $node) (i32.const 256) (i32.const 9)) (then
-      (i32.store (i32.const 0) (i32.const 0)) (i32.store (i32.const 8) (i32.const 0)) (return (i32.const 0))))"#;
+    let check = r"(if (call $subtype (local.get $node) (i32.const 256) (i32.const 9)) (then
+      (i32.store (i32.const 0) (i32.const 0)) (i32.store (i32.const 8) (i32.const 0)) (return (i32.const 0))))";
     let rule = rule("shapes", "java", "ClassDeclaration", "a shape");
     let root = project(
         "java-types",
@@ -389,7 +389,7 @@ fn a_plugin_that_keeps_stopping_is_no_longer_started() {
         .iter()
         .filter(|row| row.ends_with("the plugin was not run: it stopped on 5 other files of this run"))
         .count();
-    assert!(skipped >= 1 && skipped <= 7, "{found:?}");
+    assert!((1..=7).contains(&skipped), "{found:?}");
 }
 
 #[test]

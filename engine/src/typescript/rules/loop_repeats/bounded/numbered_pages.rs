@@ -2,7 +2,7 @@
 //! of what it read.
 use super::counted::counted_pages::is_counted_page;
 use super::counted::page_numbers::{
-    counters_of, has_operator, identifier_name, is_page_offset, is_same_amount, number, picks_by_number,
+    counters_of, has_operator, identifier_name, is_page_offset, is_same_amount, picks_by_number,
 };
 use super::page_reads::{page_offsets, page_sizes, result_target};
 use super::pass_changes::pass_nodes;
@@ -11,6 +11,7 @@ use crate::typescript::rules::loop_repeats::names::{
     callee_name, descendants, is_function, name_of, pattern_names, referenced_names,
 };
 use crate::typescript::rules::loop_repeats::paging::{is_arithmetic_self_update, is_identifier_assignment, names_in};
+use crate::typescript::rules::support::nodes::number_value;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::retry_loops::exits_loop;
 use std::collections::HashSet;
@@ -61,7 +62,7 @@ fn size_ends_loop(lp: Node, nodes: &[Node], names: &[String]) -> bool {
         measures(value, names) || sizes.iter().any(|size| read.contains(size))
     };
     let test = lp.node("test");
-    let flags = test.map(referenced_names).unwrap_or_default();
+    let flags = test.map_or_default(referenced_names);
     let ends_loop = |branch: Node| {
         exits_loop(branch)
             || descendants(branch, is_function)
@@ -117,7 +118,7 @@ pub fn numbered_page_names(call: Node, lp: Node) -> Vec<String> {
         return Vec::new();
     }
     let (nodes, names) = (pass_nodes(lp), pattern_names(Some(target)));
-    let single = sizes.iter().any(|size| number(Some(*size)) == Some(1.0));
+    let single = sizes.iter().any(|size| number_value(Some(*size)) == Some(1.0));
     let rows = with_parts(&names, &nodes);
     let counters = counters_of(lp, &nodes);
     let advanced = advanced_names(call, &rows, &nodes);

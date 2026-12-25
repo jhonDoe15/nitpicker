@@ -527,15 +527,12 @@ impl Complexity<'_> {
             }
             "switch_label" => self.branches += u64::from(!is_default(self.file, node)),
             "switch_expression" => {
-                let rules: Vec<Node> = node
-                    .child_by_field_name("body")
-                    .map(|block| {
-                        children(block)
-                            .into_iter()
-                            .filter(|part| part.kind() == "switch_rule")
-                            .collect()
-                    })
-                    .unwrap_or_default();
+                let rules: Vec<Node> = node.child_by_field_name("body").map_or_default(|block| {
+                    children(block)
+                        .into_iter()
+                        .filter(|part| part.kind() == "switch_rule")
+                        .collect()
+                });
                 if is_flat(node, &rules) {
                     self.count_once(node, &rules);
                     return;
@@ -624,7 +621,7 @@ struct Collector<'a, 't> {
     scopes: Vec<Vec<(String, Option<Node<'t>>)>>,
 }
 
-impl<'a, 't> Collector<'a, 't> {
+impl<'t> Collector<'_, 't> {
     /// A type declaration and its members; an anonymous class is its `class_body`.
     fn visit_type(&mut self, node: Node<'t>, owner: &str) {
         let (name, members, parameters) = match node.kind() {
@@ -632,11 +629,10 @@ impl<'a, 't> Collector<'a, 't> {
             kind if is_class_like(node) => {
                 let name = node
                     .child_by_field_name("name")
-                    .map(|n| self.file.text_of(n).to_string())
-                    .unwrap_or_default();
+                    .map_or_default(|n| self.file.text_of(n).to_string());
                 let body = node.child_by_field_name("body");
                 let mut members = Vec::new();
-                for member in body.map(named_parts).unwrap_or_default() {
+                for member in body.map_or_default(named_parts) {
                     if kind == "enum_declaration" && member.kind() == "enum_body_declarations" {
                         members.extend(named_parts(member));
                     } else {
@@ -662,7 +658,7 @@ impl<'a, 't> Collector<'a, 't> {
     fn visit_member(&mut self, node: Node<'t>, owner: &str) {
         match node.kind() {
             "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
-                self.visit_method(node, owner)
+                self.visit_method(node, owner);
             }
             "field_declaration" | "constant_declaration" => {
                 let declarators: Vec<Node> = children(node)
@@ -725,13 +721,12 @@ impl<'a, 't> Collector<'a, 't> {
         } else {
             node.child_by_field_name("parameters")
         };
-        list.map(|list| {
+        list.map_or_default(|list| {
             named_parts(list)
                 .into_iter()
                 .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
                 .collect()
         })
-        .unwrap_or_default()
     }
 
     /// The written type of a parameter and the arrays around it: `[]` after the name and `...`.
@@ -990,8 +985,7 @@ impl ClassCollector<'_> {
         if is_class_like(node) {
             let simple = node
                 .child_by_field_name("name")
-                .map(|n| self.file.text_of(n).to_string())
-                .unwrap_or_default();
+                .map_or_default(|n| self.file.text_of(n).to_string());
             let qualified = if owner.is_empty() {
                 simple
             } else {
@@ -1032,13 +1026,13 @@ impl ClassCollector<'_> {
                 _ => {}
             }
         }
-        if kind == "record" {
-            if let Some(header) = node.child_by_field_name("parameters") {
-                fields += named_parts(header)
-                    .iter()
-                    .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
-                    .count();
-            }
+        if kind == "record"
+            && let Some(header) = node.child_by_field_name("parameters")
+        {
+            fields += named_parts(header)
+                .iter()
+                .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+                .count();
         }
         let mut entry = Map::new();
         entry.insert("file".into(), json!(self.name));
@@ -1047,18 +1041,17 @@ impl ClassCollector<'_> {
         entry.insert("kind".into(), json!(kind));
         entry.insert("methods".into(), json!(methods));
         entry.insert("fields".into(), json!(fields));
-        if kind == "class" {
-            if let Some(extended) = node
+        if kind == "class"
+            && let Some(extended) = node
                 .child_by_field_name("superclass")
                 .and_then(|clause| named_parts(clause).into_iter().next())
-            {
-                let raw = if extended.kind() == "generic_type" {
-                    named_parts(extended)[0]
-                } else {
-                    extended
-                };
-                entry.insert("extends".into(), json!(print_type(self.file, raw)));
-            }
+        {
+            let raw = if extended.kind() == "generic_type" {
+                named_parts(extended)[0]
+            } else {
+                extended
+            };
+            entry.insert("extends".into(), json!(print_type(self.file, raw)));
         }
         self.classes.push(Value::Object(entry));
     }
@@ -1072,7 +1065,7 @@ fn has_static(member: Node) -> bool {
 
 fn members_of(node: Node) -> Vec<Node> {
     let mut members = Vec::new();
-    for member in node.child_by_field_name("body").map(named_parts).unwrap_or_default() {
+    for member in node.child_by_field_name("body").map_or_default(named_parts) {
         if member.kind() == "enum_body_declarations" {
             members.extend(named_parts(member));
         } else {

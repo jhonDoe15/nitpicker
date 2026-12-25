@@ -351,10 +351,10 @@ fn stored_vars(context: &Context, group: Node) -> Vec<Var> {
 /// Drops the variables an expression reads from the stores still waiting for one.
 fn read_by(context: &Context, node: Node, pending: &mut Vec<Var>) {
     crate::engine::source::walk(node, |inner| {
-        if matches!(inner.kind(), "identifier" | "field_access") {
-            if let Some(var) = variable(context, inner) {
-                pending.retain(|stored| *stored != var);
-            }
+        if matches!(inner.kind(), "identifier" | "field_access")
+            && let Some(var) = variable(context, inner)
+        {
+            pending.retain(|stored| *stored != var);
         }
     });
 }
@@ -380,15 +380,15 @@ fn lost_stores<'t>(context: &Context, groups: &[Node<'t>], falls_into: &[bool]) 
                 if let Some(left) = left.filter(|left| !matches!(left.kind(), "identifier" | "field_access")) {
                     read_by(context, left, &mut pending);
                 }
-                if let Some(var) = left.and_then(|left| variable(context, left)) {
-                    if pending.contains(&var) {
-                        pending.retain(|stored| *stored != var);
-                        lost.push(Lost {
-                            at: assignment,
-                            var,
-                            to_throw: false,
-                        });
-                    }
+                if let Some(var) = left.and_then(|left| variable(context, left))
+                    && pending.contains(&var)
+                {
+                    pending.retain(|stored| *stored != var);
+                    lost.push(Lost {
+                        at: assignment,
+                        var,
+                        to_throw: false,
+                    });
                 }
                 continue;
             }
@@ -447,10 +447,10 @@ fn preceding_line_gap(context: &Context, member: Node, switch: Node, start_line:
             if let Some(class_body) = parent(member) {
                 collect_instance_initializers(context, class_body, &mut record);
             }
-        } else if member.kind() == "static_initializer" {
-            if let Some(class_body) = parent(member) {
-                collect_static_initializers(context, class_body, member.start_byte(), &mut record);
-            }
+        } else if member.kind() == "static_initializer"
+            && let Some(class_body) = parent(member)
+        {
+            collect_static_initializers(context, class_body, member.start_byte(), &mut record);
         }
         collect_code_lines(context, body, switch.start_byte(), &mut record);
     }

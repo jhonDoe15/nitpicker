@@ -48,13 +48,10 @@ pub fn is_handled_elsewhere(scopes: &Scopes, function: Node) -> bool {
 }
 
 fn writes(call: Node) -> bool {
-    call.nodes("arguments")
-        .iter()
-        .flat_map(|argument| argument.descendants())
-        .any(|node| {
-            let is_method = node.is("Property") && name_of(node.node("key")).as_deref() == Some("method");
-            is_method && node.node("value").and_then(string_of).as_deref() != Some("GET")
-        })
+    call.nodes("arguments").iter().flat_map(Node::descendants).any(|node| {
+        let is_method = node.is("Property") && name_of(node.node("key")).as_deref() == Some("method");
+        is_method && node.node("value").and_then(string_of).as_deref() != Some("GET")
+    })
 }
 
 fn is_address(node: Node) -> bool {

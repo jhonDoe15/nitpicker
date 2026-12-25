@@ -108,6 +108,6 @@ pub fn references_in<'v>(scopes: &Scopes<'_, 'v>, entry: &ResourceRegion<'v>) ->
         .filter(|identifier| entry.region.contains(*identifier))
         .collect();
     found.extend(namespaced_parts(scopes, entry));
-    found.sort_by_key(|identifier| identifier.start());
+    found.sort_by_key(Node::start);
     found
 }

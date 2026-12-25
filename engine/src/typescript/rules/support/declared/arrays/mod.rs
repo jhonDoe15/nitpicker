@@ -157,8 +157,7 @@ impl Search {
         let text = name_of(Some(name)).unwrap_or_default();
         let arguments = node
             .node("typeArguments")
-            .map(|arguments| arguments.nodes("params"))
-            .unwrap_or_default();
+            .map_or_default(|arguments| arguments.nodes("params"));
         match (text.as_str(), arguments.as_slice()) {
             ("Promise", [argument]) if way.awaited => self.shape(module, *argument, way),
             ("Array" | "ReadonlyArray", _) => self.list(module, &arguments, way),
@@ -225,7 +224,7 @@ impl Search {
     fn asked(&mut self, module: Module, identifier: Node, role: Role, way: &Way) -> Shape {
         let mut shape = None;
         declaration_of(module, identifier, &mut |declared| {
-            shape = self.declared(declared, role, way)
+            shape = self.declared(declared, role, way);
         });
         shape
     }

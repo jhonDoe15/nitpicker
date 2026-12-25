@@ -137,12 +137,14 @@ static SLOT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$\{([^}]*)\}").exp
 
 /// The code without its texts, keeping what a template puts into one.
 fn code(written: &str) -> String {
-    let kept = |text: &regex::Captures| match text[0].starts_with('`') {
-        true => SLOT
-            .captures_iter(&text[0])
-            .map(|slot| format!(" {} ", &slot[1]))
-            .collect(),
-        false => "''".to_string(),
+    let kept = |text: &regex::Captures| {
+        if text[0].starts_with('`') {
+            SLOT.captures_iter(&text[0])
+                .map(|slot| format!(" {} ", &slot[1]))
+                .collect()
+        } else {
+            "''".to_string()
+        }
     };
     TEXT.replace_all(written, kept).into_owned()
 }

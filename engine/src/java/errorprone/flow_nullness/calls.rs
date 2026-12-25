@@ -91,16 +91,13 @@ pub fn cast_names<'f>(file: &'f crate::engine::source::SourceFile, cast: Node) -
                     parts.into_iter().filter(annotation).collect()
                 }
             }
-            "array_type" => kind
-                .child_by_field_name("dimensions")
-                .map(|dimensions| {
-                    children(dimensions)
-                        .into_iter()
-                        .take_while(|part| part.kind() != "[")
-                        .filter(annotation)
-                        .collect()
-                })
-                .unwrap_or_default(),
+            "array_type" => kind.child_by_field_name("dimensions").map_or_default(|dimensions| {
+                children(dimensions)
+                    .into_iter()
+                    .take_while(|part| part.kind() != "[")
+                    .filter(annotation)
+                    .collect()
+            }),
             "scoped_type_identifier" => parts.into_iter().filter(annotation).collect(),
             "generic_type" => {
                 at = parts.first().copied();

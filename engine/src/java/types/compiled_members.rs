@@ -56,22 +56,19 @@ pub fn add_written(info: &mut ClassInfo, class: &CompiledClass) {
         !replaced && held(method)
     });
     for mut method in written {
-        match info
+        if let Some(known) = info
             .methods
             .iter_mut()
             .find(|other| other.name == method.name && other.parameters == method.parameters)
         {
-            Some(known) => {
-                known.flags |= method.flags & (flag::NULLABLE | flag::NULLABLE_VARARGS);
-                known.nullable_parameters |= method.nullable_parameters;
+            known.flags |= method.flags & (flag::NULLABLE | flag::NULLABLE_VARARGS);
+            known.nullable_parameters |= method.nullable_parameters;
+        } else {
+            let kept = re_derived_names.remove(&(method.name.clone(), method.parameters.len()));
+            if method.names.is_empty() {
+                method.names = kept.unwrap_or_default();
             }
-            None => {
-                let kept = re_derived_names.remove(&(method.name.clone(), method.parameters.len()));
-                if method.names.is_empty() {
-                    method.names = kept.unwrap_or_default();
-                }
-                info.methods.push(method);
-            }
+            info.methods.push(method);
         }
     }
     let inner = class
@@ -219,7 +216,7 @@ mod tests {
         read.map(|method| {
             let mut method = method.clone();
             method.name = renamed.to_string();
-            method.names = names.iter().map(|name| name.to_string()).collect();
+            method.names = names.iter().map(ToString::to_string).collect();
             method.detail.access = ACC_PRIVATE;
             method.detail.generated = true;
             method

@@ -5,6 +5,7 @@ use super::scope::Scopes;
 use super::{Written, refuse, shared_concept};
 use crate::java::pmd::xpath::parse::Parser;
 use crate::java::pmd::xpath::vouched::{self, Facts};
+use std::sync::PoisonError;
 use std::sync::{Arc, Mutex};
 
 /// A build asks for one list for its main sources and one for its tests. Each thread copy takes megabytes.
@@ -56,7 +57,7 @@ impl std::ops::Deref for Lent {
 
 impl Drop for Lent {
     fn drop(&mut self) {
-        let most = std::thread::available_parallelism().map_or(1, |cores| cores.get());
+        let most = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
         if let Some(mut idle) = self.home.idle.lock().ok().filter(|idle| idle.len() < most) {
             idle.push(std::mem::take(&mut self.copy));
         }
@@ -73,20 +74,19 @@ static KEPT: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
 
 /// The rules of a list, narrowed to the names of `only`. The set used longest ago is dropped first.
 pub fn of(listed: &Arc<Vec<Written>>, only: Option<Vec<String>>) -> Arc<Prepared> {
-    let mut kept = KEPT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let entry = match kept
+    let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+    let entry = if let Some(at) = kept
         .iter()
         .position(|entry| Arc::ptr_eq(&entry.listed, listed) && entry.only == only)
     {
-        Some(at) => kept.remove(at),
-        None => {
-            let named = |rule: &&Written| only.as_ref().is_none_or(|only| only.contains(&rule.name));
-            let prepared = Arc::new(prepare(listed.iter().filter(named).cloned().collect()));
-            Entry {
-                listed: listed.clone(),
-                only,
-                prepared,
-            }
+        kept.remove(at)
+    } else {
+        let named = |rule: &&Written| only.as_ref().is_none_or(|only| only.contains(&rule.name));
+        let prepared = Arc::new(prepare(listed.iter().filter(named).cloned().collect()));
+        Entry {
+            listed: listed.clone(),
+            only,
+            prepared,
         }
     };
     let prepared = entry.prepared.clone();
@@ -122,9 +122,10 @@ fn prepare(written: Vec<Written>) -> Prepared {
             Some(problem) => refuse(&format!("rule {}: {problem}", rule.name)),
             None => {}
         }
-        let query = match rule.port.is_empty() {
-            true => Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()).map(|(query, _)| query),
-            false => Err(String::new()),
+        let query = if rule.port.is_empty() {
+            Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()).map(|(query, _)| query)
+        } else {
+            Err(String::new())
         };
         let suppress = (!rule.suppress.trim().is_empty())
             .then(|| Parser::parse(&rule.suppress, Vec::new()).map(|(query, _)| query));

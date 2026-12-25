@@ -20,8 +20,7 @@ impl Walker<'_, '_> {
             "if_expression" => {
                 let condition = view
                     .field(node, "condition")
-                    .map(|inner| self.run(inner, in_handler))
-                    .unwrap_or_default();
+                    .map_or_default(|inner| self.run(inner, in_handler));
                 if condition.is_final() {
                     condition
                 } else {
@@ -31,8 +30,7 @@ impl Walker<'_, '_> {
             "match_expression" => {
                 let value = view
                     .field(node, "value")
-                    .map(|inner| self.run(inner, in_handler))
-                    .unwrap_or_default();
+                    .map_or_default(|inner| self.run(inner, in_handler));
                 if value.is_final() {
                     value
                 } else {
@@ -58,8 +56,8 @@ impl Walker<'_, '_> {
             inner
         } else {
             inner.then(Flow {
-                stops,
                 gives_error,
+                stops,
                 ..Flow::default()
             })
         }
@@ -145,7 +143,7 @@ impl Walker<'_, '_> {
 
     fn returned(&self, node: u32, in_handler: bool) -> Flow {
         let value = self.file.view.children(node).first().copied();
-        let inner = value.map(|value| self.run(value, in_handler)).unwrap_or_default();
+        let inner = value.map_or_default(|value| self.run(value, in_handler));
         if inner.is_final() {
             inner
         } else {
@@ -155,7 +153,7 @@ impl Walker<'_, '_> {
 
     pub fn body_of(&self, node: u32, in_handler: bool) -> Flow {
         let body = self.file.view.field(node, "body");
-        let mut flow = body.map(|body| self.run(body, in_handler)).unwrap_or_default();
+        let mut flow = body.map_or_default(|body| self.run(body, in_handler));
         if flow.jump == Some(node) {
             flow.jump = None;
             flow.stops = false;
@@ -166,7 +164,7 @@ impl Walker<'_, '_> {
     fn repeated(&self, node: u32, in_handler: bool) -> Flow {
         let view = &self.file.view;
         let head = view.field(node, "value").or_else(|| view.field(node, "condition"));
-        let head = head.map(|head| self.run(head, in_handler)).unwrap_or_default();
+        let head = head.map_or_default(|head| self.run(head, in_handler));
         if head.is_final() {
             head
         } else {
@@ -176,11 +174,7 @@ impl Walker<'_, '_> {
 
     fn halves(&self, node: u32, in_handler: bool) -> Flow {
         let view = &self.file.view;
-        let side = |name: &str| {
-            view.field(node, name)
-                .map(|side| self.run(side, in_handler))
-                .unwrap_or_default()
-        };
+        let side = |name: &str| view.field(node, name).map_or_default(|side| self.run(side, in_handler));
         let left = side("left");
         if left.is_final() {
             return left;
@@ -198,8 +192,7 @@ impl Walker<'_, '_> {
             .file
             .view
             .field(node, "value")
-            .map(|value| self.run(value, in_handler))
-            .unwrap_or_default();
+            .map_or_default(|value| self.run(value, in_handler));
         if value.is_final() {
             value
         } else {
@@ -225,17 +218,13 @@ impl Walker<'_, '_> {
         match view.kind(node) {
             "if_expression" if view.field(node, "condition").is_some_and(|head| self.known.holds(head)) => view
                 .field(node, "consequence")
-                .map(|taken| self.run(taken, in_handler))
-                .unwrap_or_default(),
+                .map_or_default(|taken| self.run(taken, in_handler)),
             "if_expression" => {
                 let sides = [view.field(node, "consequence"), view.field(node, "alternative")];
                 self.joined(node, &sides, in_handler, false)
             }
             "match_expression" => {
-                let arms = view
-                    .field(node, "body")
-                    .map(|body| view.children(body))
-                    .unwrap_or_default();
+                let arms = view.field(node, "body").map_or_default(|body| view.children(body));
                 let arms = arms.iter().filter(|arm| view.kind(**arm) == "match_arm");
                 let values: Vec<Option<u32>> = arms.map(|arm| view.field(*arm, "value")).collect();
                 self.joined(node, &values, in_handler, false)
@@ -250,10 +239,7 @@ impl Walker<'_, '_> {
             .field(node, "condition")
             .map(|condition| view.text(condition).to_string());
         let patterns = || {
-            let arms = view
-                .field(node, "body")
-                .map(|body| view.children(body))
-                .unwrap_or_default();
+            let arms = view.field(node, "body").map_or_default(|body| view.children(body));
             let patterns = arms
                 .iter()
                 .filter_map(|arm| view.field(*arm, "pattern"))
@@ -264,7 +250,7 @@ impl Walker<'_, '_> {
     }
 
     fn joined(&self, node: u32, branches: &[Option<u32>], in_handler: bool, is_one_enough: bool) -> Flow {
-        let run = |branch: &Option<u32>| branch.map(|branch| self.run(branch, in_handler)).unwrap_or_default();
+        let run = |branch: &Option<u32>| branch.map_or_default(|branch| self.run(branch, in_handler));
         let flows: Vec<Flow> = branches.iter().map(run).collect();
         let is_known = self.choices.contains_key(&node);
         let leaves_sometimes = flows.iter().any(Flow::leaves);
@@ -317,7 +303,7 @@ impl Walker<'_, '_> {
             .iter()
             .filter(|flow| flow.jump.is_some())
             .min_by_key(|flow| flow.waits_for_a_statement());
-        let before_the_jump = jumping.map(|flow| flow.unless.clone()).unwrap_or_default();
+        let before_the_jump = jumping.map_or_default(|flow| flow.unless.clone());
         Flow {
             stops,
             gives_error,

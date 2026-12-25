@@ -2,6 +2,7 @@
 use super::method_call;
 use crate::typescript::rules::repeated_runs::{member_name, unwrapped};
 use crate::typescript::rules::support::view::Node;
+use crate::wording::mirrored_comparison;
 
 const NON_EMPTY: &[&str] = &[">0", "!==0", "!=0", ">=1"];
 const EMPTY: &[&str] = &["===0", "==0", "<1"];
@@ -11,16 +12,6 @@ const CALLS: &[&str] = &[
     "TaggedTemplateExpression",
     "AwaitExpression",
 ];
-
-fn mirrored(operator: &str) -> &str {
-    match operator {
-        "<" => ">",
-        ">" => "<",
-        "<=" => ">=",
-        ">=" => "<=",
-        other => other,
-    }
-}
 
 fn length_read(node: Node) -> Option<Node> {
     let value = unwrapped(node);
@@ -71,7 +62,7 @@ fn length_test<'a>(node: Node, text: &'a str) -> Option<(&'a str, String)> {
     let operator = if on_left {
         operator.as_ref()
     } else {
-        mirrored(operator.as_ref())
+        mirrored_comparison(operator.as_ref())
     };
     let count = super::number_value(Some(bound));
     let read = length_read(length)?;

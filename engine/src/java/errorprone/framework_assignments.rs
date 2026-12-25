@@ -64,9 +64,9 @@ fn variable_annotations(context: &Context, target: Node) -> Vec<String> {
         "identifier" => {
             let name = context.text(target);
             match named(context, target) {
-                Some(Named::Variable(declarator)) => parent(declarator)
-                    .map(|holder| written(context, holder))
-                    .unwrap_or_default(),
+                Some(Named::Variable(declarator)) => {
+                    parent(declarator).map_or_default(|holder| written(context, holder))
+                }
                 Some(Named::Other(declaration)) => written(context, declaration),
                 None => match context.resolver.binding(target, name) {
                     Some(crate::java::types::expr::Binding::Field(_, _, field)) => field.annotations.clone(),
@@ -82,15 +82,14 @@ fn variable_annotations(context: &Context, target: Node) -> Vec<String> {
                 return Vec::new();
             };
             let owner = match context.resolver.receiver(object) {
-                Some(Receiver::Static(owner)) | Some(Receiver::Value(Type::Class(owner, _))) => owner,
+                Some(Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _))) => owner,
                 _ => return Vec::new(),
             };
             context
                 .resolver
                 .index
                 .field(&owner, context.text(field))
-                .map(|(_, found)| found.annotations.clone())
-                .unwrap_or_default()
+                .map_or_default(|(_, found)| found.annotations.clone())
         }
         _ => Vec::new(),
     }

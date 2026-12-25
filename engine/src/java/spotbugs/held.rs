@@ -52,10 +52,7 @@ pub fn parameter_fields(context: &Context, class: Node, own: &str, members: &[No
         let Some(block) = member.child_by_field_name("body") else {
             continue;
         };
-        let formals = member
-            .child_by_field_name("parameters")
-            .map(named_children)
-            .unwrap_or_default();
+        let formals = member.child_by_field_name("parameters").map_or_default(named_children);
         for store in trace(context, &formals, block).stores {
             let Some(found) = seen.get_mut(&store.field.name).filter(|_| store.field.declaring == own) else {
                 continue;

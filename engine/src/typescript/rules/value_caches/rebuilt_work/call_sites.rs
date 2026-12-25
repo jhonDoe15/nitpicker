@@ -54,9 +54,7 @@ fn calls_of<'v>(scopes: &Scopes<'_, 'v>, function: Node<'v>) -> Vec<Node<'v>> {
     }) {
         return method_calls(parent);
     }
-    function_binding(function)
-        .map(|binding| function_calls(scopes, binding))
-        .unwrap_or_default()
+    function_binding(function).map_or_default(|binding| function_calls(scopes, binding))
 }
 
 /// `calledRepeatedly`.

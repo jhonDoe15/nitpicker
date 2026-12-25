@@ -105,3 +105,9 @@ impl Parser {
         Some(Tree(Arc::new(build::flat(&parsed, text.as_ref(), grammar))))
     }
 }
+
+impl Default for Parser {
+    fn default() -> Self {
+        Self::new()
+    }
+}

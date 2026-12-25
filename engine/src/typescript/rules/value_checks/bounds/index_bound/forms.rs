@@ -1,5 +1,6 @@
 //! The pieces of an index bound: the comparison, its operands, the reads it guards and the text tests.
 use super::super::guard::{enclosing_unit, escape_text, regex_test, text_of};
+use crate::typescript::rules::support::nodes::joined_parts;
 use crate::typescript::rules::support::view::Node;
 
 const LENGTH_NAMES: [&str; 3] = ["length", "size", "count"];
@@ -33,7 +34,7 @@ fn owner_of_length(source: &str, node: Node) -> Option<String> {
         .then(|| text_of(source, object).to_string())
 }
 
-fn sides_of<'v>(node: Node<'v>, kind: Kind) -> Option<(Node<'v>, Node<'v>)> {
+fn sides_of(node: Node<'_>, kind: Kind) -> Option<(Node<'_>, Node<'_>)> {
     let (direct, flipped) = if kind == Kind::Rejecting {
         (">", "<")
     } else {
@@ -71,17 +72,7 @@ pub fn is_operation(node: Node, operator: &str) -> bool {
 
 /// `chain`: the operands of a run of one logical operator, left to right.
 pub fn chain<'v>(node: Node<'v>, operator: &str) -> Vec<Node<'v>> {
-    let mut found = Vec::new();
-    let mut pending = vec![node];
-    while let Some(current) = pending.pop() {
-        if is_operation(current, operator) {
-            pending.extend(current.node("right"));
-            pending.extend(current.node("left"));
-        } else {
-            found.push(current);
-        }
-    }
-    found
+    joined_parts(node, |part| is_operation(part, operator))
 }
 
 fn is_write(node: Node) -> bool {

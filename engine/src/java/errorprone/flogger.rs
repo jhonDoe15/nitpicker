@@ -134,7 +134,7 @@ fn switch_matcher(context: &Context, expression: Node) -> bool {
         let body = named_children(*rule)
             .into_iter()
             .filter(|part| !matches!(part.kind(), "switch_label") && !part.kind().ends_with("comment"))
-            .last();
+            .next_back();
         match body {
             Some(part) if part.kind() == "throw_statement" => true,
             Some(part) if part.kind() == "expression_statement" => {
@@ -265,7 +265,7 @@ pub(super) fn declaration_of<'t>(context: &Context, usage: Node<'t>) -> Option<(
             }
             "method_declaration" | "constructor_declaration" | "lambda_expression" => {
                 let list = at.child_by_field_name("parameters");
-                let holder = list.map(named_children).unwrap_or_default();
+                let holder = list.map_or_default(named_children);
                 let found = holder.into_iter().find(|part| {
                     matches!(part.kind(), "formal_parameter" | "spread_parameter")
                         && parameter_name(context, *part) == name
@@ -398,7 +398,7 @@ fn instance_initializer<'t>(context: &Context<'t>, class: &str, field: &str) -> 
         {
             return;
         }
-        for member in super::junit_init::members(node)
+        for member in crate::java::helpers::class_members(node)
             .into_iter()
             .filter(|member| member.kind() == "field_declaration")
         {

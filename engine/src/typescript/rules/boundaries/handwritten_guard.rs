@@ -3,7 +3,9 @@
 use super::instanceof_guards::is_narrowed_by_instanceof;
 use super::schema_receivers::{Library, Receivers};
 use crate::typescript::rules::Context;
-use crate::typescript::rules::api_shape::bare_type;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
+use std::borrow::Cow;
+
 use crate::typescript::rules::comments::jsdoc;
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::DefKind;
@@ -37,7 +39,7 @@ static TYPE_PREDICATE: LazyLock<Regex> = LazyLock::new(|| {
 fn annotation_of(node: Node) -> Option<Node> {
     node.node("typeAnnotation")
         .and_then(|annotation| annotation.node("typeAnnotation"))
-        .map(bare_type)
+        .map(unparenthesized_type)
 }
 
 fn is_untyped_input(kind: Option<Node>) -> bool {
@@ -50,7 +52,7 @@ fn is_untyped_input(kind: Option<Node>) -> bool {
             .and_then(|arguments| arguments.nodes("params").get(1).copied())
             .filter(|_| record);
         match value {
-            Some(value) => current = Some(bare_type(value)),
+            Some(value) => current = Some(unparenthesized_type(value)),
             None => break,
         }
     }
@@ -121,15 +123,14 @@ fn narrowed_identifier(node: Node) -> Option<Node> {
 
 fn statements_of(node: Option<Node>) -> Vec<Node> {
     node.filter(|node| matches!(node.kind(), "Program" | "BlockStatement" | "TSModuleBlock"))
-        .map(|node| node.nodes("body"))
-        .unwrap_or_default()
+        .map_or_default(|node| node.nodes("body"))
 }
 
 fn is_overload_cast(node: Node) -> bool {
     let returned = node
         .node("returnType")
         .and_then(|returned| returned.node("typeAnnotation"))
-        .map(bare_type);
+        .map(unparenthesized_type);
     if !returned.is_some_and(|kind| kind.is("TSUnknownKeyword") || kind.is("TSAnyKeyword")) {
         return false;
     }
@@ -171,12 +172,7 @@ fn is_json_copy(node: Node) -> bool {
     else {
         return false;
     };
-    let name = |key: &str| {
-        callee
-            .node(key)
-            .and_then(|part| part.name())
-            .map(|name| name.into_owned())
-    };
+    let name = |key: &str| callee.node(key).and_then(|part| part.name()).map(Cow::into_owned);
     callee.is("MemberExpression")
         && name("object").as_deref() == Some("JSON")
         && name("property").as_deref() == Some("stringify")

@@ -88,10 +88,10 @@ pub fn super_call_to_object_method(context: &Context, call: Node) {
         Some("hashCode") => false,
         _ => return,
     };
-    if !context
+    if context
         .resolver
         .resolve_call(call)
-        .is_some_and(|resolved| resolved.declaring == "java.lang.Object")
+        .is_none_or(|resolved| resolved.declaring != "java.lang.Object")
         || only_returns_super(call)
     {
         return;
@@ -286,18 +286,16 @@ impl<'t> Returns<'_, '_, 't> {
                     settled,
                     node.child_by_field_name("value"),
                     node.child_by_field_name("name"),
-                ) {
-                    if is_this(value) {
-                        self.thises.push(name.id());
-                    }
+                ) && is_this(value)
+                {
+                    self.thises.push(name.id());
                 }
             }
             "resource" => {
                 if let (Some(value), Some(name)) = (node.child_by_field_name("value"), node.child_by_field_name("name"))
+                    && is_this(value)
                 {
-                    if is_this(value) {
-                        self.thises.push(name.id());
-                    }
+                    self.thises.push(name.id());
                 }
             }
             _ => {}

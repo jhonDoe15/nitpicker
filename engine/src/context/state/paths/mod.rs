@@ -162,7 +162,7 @@ impl Walk {
                     for path in &paths {
                         self.leave(path, Leave::Call);
                     }
-                    let thrown: Vec<Path> = paths.iter().map(|path| path.throwing()).collect();
+                    let thrown: Vec<Path> = paths.iter().map(Path::throwing).collect();
                     paths.extend(thrown);
                 }
             }
@@ -173,7 +173,7 @@ impl Walk {
                     path.checks
                         .retain(|check| !self.fields.iter().any(|field| check.mentions(field)));
                 }
-                let rejected: Vec<Path> = paths.iter().map(|path| path.throwing()).collect();
+                let rejected: Vec<Path> = paths.iter().map(Path::throwing).collect();
                 paths.extend(rejected);
             }
             Step::Forget(name) => paths

@@ -2,16 +2,14 @@
 //! Buffer or URLSearchParams in place, found by the type that declares the method.
 use super::mutating_methods::{is_array_mutator, mutated_owner, static_name};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::fills;
 use crate::typescript::rules::support::view::Node;
 
 const RULE: &str = "no-mutating-method-in-domain";
 const INDIRECT_CALLS: &[&str] = &["call", "apply", "bind"];
 
 fn is_plain_callee(node: Node) -> bool {
-    !node.flag("computed")
-        && node
-            .parent()
-            .is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node))
+    !node.flag("computed") && fills(node, "CallExpression", "callee")
 }
 
 fn is_reported_by_syntax(node: Node, method: &str) -> bool {

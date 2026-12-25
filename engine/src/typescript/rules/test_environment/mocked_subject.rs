@@ -6,6 +6,7 @@ use crate::typescript::rules::test_runtime::production_runtime::is_runtime_impor
 use crate::typescript::rules::test_runtime::runner_apis::{Apis, member_name, module_mocks};
 use crate::typescript::rules::testing_library::nodes::string_literal;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
@@ -44,15 +45,14 @@ fn module_name(source: &str) -> String {
     let folder = source
         .trim_end_matches('/')
         .rsplit_once('/')
-        .map(|(folder, _)| folder)
-        .unwrap_or("");
+        .map_or("", |(folder, _)| folder);
     comparable(base_name(folder))
 }
 
 fn loaded_module(node: Node) -> Option<Option<String>> {
     let callee = node.node("callee")?;
     let name = if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         member_name(callee)
     }?;

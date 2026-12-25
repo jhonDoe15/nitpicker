@@ -14,7 +14,7 @@ pub struct CloseScope<'v> {
 
 /// Follows member objects from `expression` to the member whose object is `this`, or to the last expression that
 /// is not a member of something else.
-fn chain_end<'v>(start: Node<'v>) -> Node<'v> {
+fn chain_end(start: Node<'_>) -> Node<'_> {
     let mut current = start;
     loop {
         let inner = unwrap_expression(current);

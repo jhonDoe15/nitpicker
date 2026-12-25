@@ -75,10 +75,10 @@ pub fn iterable_and_iterator(context: &Context, class: Node) {
         return;
     }
     for parent in parents(class) {
-        if let Some(Type::Class(above, _)) = context.resolver.type_node(parent) {
-            if both(context, &above) {
-                return;
-            }
+        if let Some(Type::Class(above, _)) = context.resolver.type_node(parent)
+            && both(context, &above)
+        {
+            return;
         }
     }
     let message = "Class should not implement both `Iterable` and `Iterator`";

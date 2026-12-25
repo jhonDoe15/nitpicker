@@ -5,7 +5,8 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::property_name;
 use crate::typescript::rules::test_checks::is_expect_call;
 use crate::typescript::rules::test_quality::test_calls::chain_of;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const RULE: &str = "no-unpinned-assertion";
@@ -48,7 +49,7 @@ type Bindings = HashMap<String, String>;
 
 fn text_of(node: Option<Node>) -> Option<String> {
     node.and_then(|node| node.name().or_else(|| node.text("value")))
-        .map(|text| text.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn remember_import(bindings: &mut Bindings, statement: Node) {
@@ -65,7 +66,7 @@ fn remember_import(bindings: &mut Bindings, statement: Node) {
         let Some(local) = specifier
             .node("local")
             .and_then(|local| local.name())
-            .map(|local| local.into_owned())
+            .map(Cow::into_owned)
         else {
             continue;
         };
@@ -93,25 +94,25 @@ fn required_module(init: Option<Node>) -> Option<String> {
         .flatten()
         .filter(|first| first.is("Literal"))?;
     matches!(first.get("value"), Value::Text(..))
-        .then(|| first.text("value").map(|value| value.into_owned()))
+        .then(|| first.text("value").map(Cow::into_owned))
         .flatten()
 }
 
 fn property_key(key: Option<Node>) -> Option<String> {
     let key = key?;
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if !key.is("Literal") {
         return None;
     }
     match key.get("value") {
-        Value::Text(..) => key.text("value").map(|value| value.into_owned()),
+        Value::Text(..) => key.text("value").map(Cow::into_owned),
         Value::Number(number) => Some(js_number(number)),
         Value::Bool(value) => Some(value.to_string()),
         Value::Null => key
             .text("bigint")
-            .map(|digits| digits.into_owned())
+            .map(Cow::into_owned)
             .or_else(|| Some("null".to_string())),
         _ => None,
     }
@@ -267,8 +268,7 @@ fn later_statements(statement: Node) -> Vec<Node> {
     };
     body.iter()
         .position(|item| *item == statement)
-        .map(|index| body[index + 1..].to_vec())
-        .unwrap_or_default()
+        .map_or_default(|index| body[index + 1..].to_vec())
 }
 
 /// `isNarrowingGuard`: `assert.ok(value)` whose following statements read `value` through a member, a call or an

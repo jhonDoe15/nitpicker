@@ -301,9 +301,7 @@ pub fn throw_if_unchecked_known_checked(context: &Context, node: Node) {
     while let Some(up) = statement.filter(|up| up.kind() == "argument_list") {
         statement = parent(up).and_then(parent);
     }
-    let fix = statement
-        .map(|up| Fix::replace(up.start_byte(), up.end_byte(), ""))
-        .unwrap_or_default();
+    let fix = statement.map_or_default(|up| Fix::replace(up.start_byte(), up.end_byte(), ""));
     context.report_fixed(
         "ThrowIfUncheckedKnownChecked",
         node,

@@ -74,7 +74,7 @@ fn own_children(node: Node) -> Vec<Node> {
         .into_iter()
         .filter(|child| Some(*child) != skipped)
         .collect();
-    children.sort_by_key(|child| child.start());
+    children.sort_by_key(Node::start);
     children
 }
 

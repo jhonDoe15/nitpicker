@@ -40,10 +40,7 @@ fn on_optional(context: &Context, call: Node, names: &[&str]) -> bool {
 }
 
 fn only_argument(call: Node) -> Option<Node> {
-    let list: Vec<Node> = call
-        .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default();
+    let list: Vec<Node> = call.child_by_field_name("arguments").map_or_default(named_children);
     let mut given = list
         .into_iter()
         .filter(|argument| !argument.kind().ends_with("comment"));
@@ -197,13 +194,12 @@ impl<'t> Flow<'_, 't> {
         let mut at = parent(object);
         let (lambda, position) = loop {
             let node = at?;
-            if node.kind() == "lambda_expression" {
-                if let Some(position) = parameter_names(context, node)
+            if node.kind() == "lambda_expression"
+                && let Some(position) = parameter_names(context, node)
                     .iter()
                     .position(|name| *name == context.text(object))
-                {
-                    break (node, position);
-                }
+            {
+                break (node, position);
             }
             at = parent(node);
         };

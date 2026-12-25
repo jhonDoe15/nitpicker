@@ -14,6 +14,7 @@ pub use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 pub const IMMUTABILITY: &str = immutability::RULE;
 pub const PURITY: &str = purity::RULE;
@@ -100,7 +101,7 @@ pub fn assignment_targets(node: Node) -> Vec<Node> {
             .flatten()
             .flat_map(assignment_targets)
             .collect(),
-        "AssignmentPattern" => target.node("left").map(assignment_targets).unwrap_or_default(),
+        "AssignmentPattern" => target.node("left").map_or_default(assignment_targets),
         "ObjectPattern" => target
             .nodes("properties")
             .into_iter()
@@ -110,10 +111,10 @@ pub fn assignment_targets(node: Node) -> Vec<Node> {
                 } else {
                     "value"
                 };
-                property.node(key).map(assignment_targets).unwrap_or_default()
+                property.node(key).map_or_default(assignment_targets)
             })
             .collect(),
-        "RestElement" => target.node("argument").map(assignment_targets).unwrap_or_default(),
+        "RestElement" => target.node("argument").map_or_default(assignment_targets),
         _ => Vec::new(),
     }
 }
@@ -122,10 +123,10 @@ pub fn assignment_targets(node: Node) -> Vec<Node> {
 pub fn property_name(property: Node) -> Option<String> {
     let key = unwrap(property.node("key")?);
     if key.is("Identifier") && !property.flag("computed") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if key.is("Literal") && matches!(key.get("value"), Value::Text(..)) {
-        return key.text("value").map(|value| value.into_owned());
+        return key.text("value").map(Cow::into_owned);
     }
     if key.is("TemplateLiteral") && key.nodes("expressions").is_empty() {
         let quasi = key.nodes("quasis").into_iter().next()?;
@@ -133,10 +134,7 @@ pub fn property_name(property: Node) -> Option<String> {
             return None;
         };
         let value = quasi.view.at(index);
-        return value
-            .text("cooked")
-            .or_else(|| value.text("raw"))
-            .map(|text| text.into_owned());
+        return value.text("cooked").or_else(|| value.text("raw")).map(Cow::into_owned);
     }
     None
 }

@@ -63,8 +63,7 @@ pub fn inline_trivial_constant(context: &Context, root: Node) {
             context.text(node)
         } else {
             node.child_by_field_name("field")
-                .map(|part| context.text(part))
-                .unwrap_or_default()
+                .map_or_default(|part| context.text(part))
         };
         if !EMPTY_NAMES.contains(&name) {
             return;

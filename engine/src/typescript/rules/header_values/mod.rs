@@ -5,6 +5,7 @@ use crate::typescript::rules::security_values::{member_name, static_key, unwrapp
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-non-latin1-header-value";
@@ -41,14 +42,14 @@ static DATA_HEADER: LazyLock<Regex> =
 fn plain_name(node: Node) -> Option<String> {
     let target = unwrapped(node);
     if target.is("Identifier") {
-        return target.name().map(|name| name.into_owned());
+        return target.name().map(Cow::into_owned);
     }
     (target.is("MemberExpression") && !target.flag("computed"))
         .then(|| {
             target
                 .node("property")
                 .and_then(|property| property.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         })
         .flatten()
 }
@@ -62,10 +63,7 @@ fn is_request_data(node: Node) -> bool {
     {
         chain.push(unwrapped(object));
     }
-    let root = chain
-        .last()
-        .filter(|root| root.is("Identifier"))
-        .and_then(|root| root.name());
+    let root = chain.last().filter(|root| root.is("Identifier")).and_then(Node::name);
     if !chain[0].is("MemberExpression") || !root.is_some_and(|root| REQUEST_ROOTS.contains(&root.as_ref())) {
         return false;
     }
@@ -227,7 +225,7 @@ pub fn check(context: &mut Context) {
         let values = match node.kind() {
             "CallExpression" => header_values(node).into_iter().chain(written_headers(node)).collect(),
             "NewExpression" => written_headers(node),
-            "Property" if is_headers_property(node) => node.node("value").map(object_values).unwrap_or_default(),
+            "Property" if is_headers_property(node) => node.node("value").map_or_default(object_values),
             _ => Vec::new(),
         };
         found.extend(

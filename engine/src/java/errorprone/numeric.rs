@@ -30,10 +30,10 @@ pub fn long_double_conversion(context: &Context, node: Node) {
         if context.resolver.type_of(argument) != Some(Type::Primitive("long")) {
             continue;
         }
-        if let Some(Const::Long(value)) = constant(context, argument) {
-            if value == (value as f64) as i64 {
-                continue;
-            }
+        if let Some(Const::Long(value)) = constant(context, argument)
+            && value == (value as f64) as i64
+        {
+            continue;
         }
         if target_type(context, argument) == Some(Type::Primitive("double")) {
             let fix = Fix::replace(
@@ -128,10 +128,10 @@ pub fn narrow_calculation(context: &Context, node: Node) {
         if let (Some(a), Some(b)) = (
             constant(context, left).as_ref().and_then(whole),
             constant(context, right).as_ref().and_then(whole),
-        ) {
-            if b != 0 && a.wrapping_div(b).wrapping_mul(b) == a {
-                return;
-            }
+        ) && b != 0
+            && a.wrapping_div(b).wrapping_mul(b) == a
+        {
+            return;
         }
         let message =
             "This division will discard the fractional part of the result, despite being assigned to a float.";

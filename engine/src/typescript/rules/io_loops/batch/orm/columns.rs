@@ -247,8 +247,7 @@ impl Types {
             let arguments = decorator
                 .child("expression")
                 .filter(|call| call.is(k::CALL_EXPRESSION))
-                .map(|call| call.listed("arguments"))
-                .unwrap_or_default();
+                .map_or_default(|call| call.listed("arguments"));
             arguments
                 .iter()
                 .filter(|argument| argument.is(k::ARRAY_LITERAL_EXPRESSION))

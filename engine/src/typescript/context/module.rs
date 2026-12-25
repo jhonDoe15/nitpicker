@@ -49,7 +49,7 @@ fn default_name(declaration: &ExportDefaultDeclarationKind) -> Option<String> {
     .map(|id| id.name.to_string())
 }
 
-fn bound<'a>(program: &[Statement<'a>]) -> HashSet<String> {
+fn bound(program: &[Statement<'_>]) -> HashSet<String> {
     let mut names = HashSet::new();
     for statement in program {
         let declaration = match statement {

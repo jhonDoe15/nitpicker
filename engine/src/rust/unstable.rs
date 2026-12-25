@@ -29,7 +29,7 @@ pub fn names(file: &SourceFile, function: Node) -> HashSet<String> {
             found.written.insert("self".to_string());
         }
         "assignment_expression" | "compound_assignment_expr" => {
-            write(file, node.child_by_field_name("left"), &mut found)
+            write(file, node.child_by_field_name("left"), &mut found);
         }
         "reference_expression" if mutable(node) => write(file, node.child_by_field_name("value"), &mut found),
         _ => {}

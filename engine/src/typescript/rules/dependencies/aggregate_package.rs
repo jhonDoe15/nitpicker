@@ -6,6 +6,7 @@ use crate::typescript::rules::security_values::{resolve_constant, string_value, 
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 const RULE: &str = "no-aggregate-package-for-one-member";
@@ -63,9 +64,7 @@ fn member_of(identifier: Node) -> Option<String> {
 }
 
 fn binding_members(scopes: &Scopes, id: Node) -> Members {
-    let references = variable_of(scopes, id)
-        .map(|variable| scopes.references_with_types(variable))
-        .unwrap_or_default();
+    let references = variable_of(scopes, id).map_or_default(|variable| scopes.references_with_types(variable));
     references
         .iter()
         .filter(|reference| reference.identifier != id)
@@ -138,7 +137,7 @@ pub fn check(context: &mut Context) {
             "ImportDeclaration" if node.text("importKind").as_deref() != Some("type") => node
                 .node("source")
                 .and_then(|source| source.text("value"))
-                .map(|value| value.into_owned()),
+                .map(Cow::into_owned),
             _ => None,
         };
         let Some(name) = name.filter(|name| name == "typescript-eslint") else {

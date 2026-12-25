@@ -147,12 +147,11 @@ struct State<'s> {
 
 impl<'s> State<'s> {
     fn entry(&mut self, effect: Node<'s>) -> &mut Entry<'s> {
-        let at = match self.effects.iter().position(|(known, _)| *known == effect) {
-            Some(at) => at,
-            None => {
-                self.effects.push((effect, Entry::default()));
-                self.effects.len() - 1
-            }
+        let at = if let Some(at) = self.effects.iter().position(|(known, _)| *known == effect) {
+            at
+        } else {
+            self.effects.push((effect, Entry::default()));
+            self.effects.len() - 1
         };
         &mut self.effects[at].1
     }
@@ -194,10 +193,12 @@ fn check_setter_use<'s>(state: &mut State<'s>, chain: &[Node<'s>], node: Node<'s
     }
     let Some(callee) = callee else { return };
     let promised = callee_name(callee).is_some_and(|name| PROMISE_CALLBACKS.contains(&name.as_str()));
-    if promised && node.list("arguments").into_iter().any(is_state_setter) && callee.is("MemberExpression") {
-        if let Some(object) = callee.node("object") {
-            state.record_async(chain, object);
-        }
+    if promised
+        && node.list("arguments").into_iter().any(is_state_setter)
+        && callee.is("MemberExpression")
+        && let Some(object) = callee.node("object")
+    {
+        state.record_async(chain, object);
     }
 }
 

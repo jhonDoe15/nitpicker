@@ -5,6 +5,7 @@ pub mod release_handle;
 use crate::typescript::rules::runtime::lifecycles::close::is_close_name;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const SPACE: &str = r"[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]";
@@ -24,10 +25,10 @@ static BOUNDED_RECEIVER: LazyLock<Regex> = LazyLock::new(|| {
 pub fn callee_property(call: Node) -> Option<String> {
     let callee = call.node("callee")?;
     if callee.is("MemberExpression") && !callee.flag("computed") {
-        return callee.node("property")?.name().map(|name| name.into_owned());
+        return callee.node("property")?.name().map(Cow::into_owned);
     }
     if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         None
     }

@@ -99,44 +99,43 @@ impl Code<'_, '_> {
     pub(super) fn several_bounds(&self, object: Node) -> bool {
         let resolver = self.context.resolver;
         let object = unwrap(object);
-        if let Some(Type::Class(name, _)) = resolver.type_of(object) {
-            if name.contains('&') {
-                return true;
-            }
+        if let Some(Type::Class(name, _)) = resolver.type_of(object)
+            && name.contains('&')
+        {
+            return true;
         }
         let mut declared_in = object;
-        let variable = match resolver.symbolic().type_of(object) {
-            Some(Type::Variable(name)) => Some(name),
-            _ => {
-                let field = match object.kind() {
-                    "identifier" => Some(object),
-                    "field_access"
-                        if object
-                            .child_by_field_name("object")
-                            .is_some_and(|owner| owner.kind() == "this") =>
-                    {
-                        object.child_by_field_name("field")
-                    }
-                    _ => None,
-                };
-                // Only a field of a class around the code has the variable of that class; an inherited one has the
-                // type the subclass gives it, which `type_of` already knows.
-                let around = crate::java::types::scope::enclosing_types(resolver.scope, object);
-                field.and_then(|field| match resolver.binding(field, self.context.text(field)) {
-                    Some(Binding::Field(
-                        _,
-                        info,
-                        Field {
-                            generic: Type::Variable(name),
-                            ..
-                        },
-                    )) if around.contains(&info.name) => {
-                        declared_in = self.context.classes.get(&info.name).copied()?;
-                        Some(name.clone())
-                    }
-                    _ => None,
-                })
-            }
+        let variable = if let Some(Type::Variable(name)) = resolver.symbolic().type_of(object) {
+            Some(name)
+        } else {
+            let field = match object.kind() {
+                "identifier" => Some(object),
+                "field_access"
+                    if object
+                        .child_by_field_name("object")
+                        .is_some_and(|owner| owner.kind() == "this") =>
+                {
+                    object.child_by_field_name("field")
+                }
+                _ => None,
+            };
+            // Only a field of a class around the code has the variable of that class; an inherited one has the
+            // type the subclass gives it, which `type_of` already knows.
+            let around = crate::java::types::scope::enclosing_types(resolver.scope, object);
+            field.and_then(|field| match resolver.binding(field, self.context.text(field)) {
+                Some(Binding::Field(
+                    _,
+                    info,
+                    Field {
+                        generic: Type::Variable(name),
+                        ..
+                    },
+                )) if around.contains(&info.name) => {
+                    declared_in = self.context.classes.get(&info.name).copied()?;
+                    Some(name.clone())
+                }
+                _ => None,
+            })
         };
         let Some(parameter) =
             variable.and_then(|name| crate::java::types::scope::type_parameter(self.context.file, declared_in, &name))
@@ -174,7 +173,7 @@ impl Code<'_, '_> {
             "object_creation_expression" => node.child_by_field_name("type"),
             "method_reference"
                 if node
-                    .child(node.child_count().saturating_sub(1) as u32)
+                    .child(node.child_count().saturating_sub(1))
                     .is_some_and(|last| last.kind() == "new") =>
             {
                 node.child(0)
@@ -190,7 +189,7 @@ impl Code<'_, '_> {
     /// `Class::new` for a class that takes the instance around it or variables of the method: javac hands them
     /// to the lambda it writes.
     pub(super) fn creates_inner(&self, reference: Node) -> bool {
-        let last = reference.child(reference.child_count().saturating_sub(1) as u32);
+        let last = reference.child(reference.child_count().saturating_sub(1));
         last.is_some_and(|last| last.kind() == "new") && self.takes_values(reference.child(0))
     }
 

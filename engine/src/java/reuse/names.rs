@@ -141,8 +141,7 @@ pub fn file_scope(src: &str, program: Node) -> FileScope {
     let package = children
         .iter()
         .find(|child| child.kind() == "package_declaration")
-        .map(|declaration| stripped(text(src, present(code_children(*declaration).first().copied()))))
-        .unwrap_or_default();
+        .map_or_default(|declaration| stripped(text(src, present(code_children(*declaration).first().copied()))));
     FileScope { imported, package }
 }
 
@@ -200,13 +199,13 @@ fn member_names(src: &str, body: Node) -> MemberNames {
 
 /// The scope of a class body inside `outer`: its own fields and methods hide the outer ones of the same name.
 pub fn class_scope(src: &str, outer: &ClassScope, qualifier: &str, body: Option<Node>) -> ClassScope {
-    let own = body.map(|body| member_names(src, body)).unwrap_or_default();
+    let own = body.map_or_default(|body| member_names(src, body));
     let enum_body = body.filter(|body| body.kind() == "enum_body").and_then(|body| {
         code_children(body)
             .into_iter()
             .find(|child| child.kind() == "enum_body_declarations")
     });
-    let extra = enum_body.map(|body| member_names(src, body)).unwrap_or_default();
+    let extra = enum_body.map_or_default(|body| member_names(src, body));
     let declared: HashSet<&String> = own.fields.iter().chain(&extra.fields).collect();
     let mut scope = ClassScope {
         unstable: outer

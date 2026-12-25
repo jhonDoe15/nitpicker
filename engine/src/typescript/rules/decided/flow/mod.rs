@@ -63,7 +63,7 @@ fn declared_names(statements: &[Node]) -> HashSet<String> {
                     .flat_map(pattern_names),
             ),
             "FunctionDeclaration" | "ClassDeclaration" => {
-                names.extend(statement.node("id").map(pattern_names).unwrap_or_default())
+                names.extend(statement.node("id").map_or_default(pattern_names))
             }
             _ => {}
         }
@@ -81,16 +81,12 @@ fn nested_lists(node: Node) -> Vec<Vec<Node>> {
             .map(|case| case.nodes("consequent"))
             .collect(),
         "TryStatement" => {
-            let block = node.node("block").map(|block| block.nodes("body")).unwrap_or_default();
+            let block = node.node("block").map_or_default(|block| block.nodes("body"));
             let handler = node
                 .node("handler")
                 .and_then(|handler| handler.node("body"))
-                .map(|body| body.nodes("body"))
-                .unwrap_or_default();
-            let finalizer = node
-                .node("finalizer")
-                .map(|block| block.nodes("body"))
-                .unwrap_or_default();
+                .map_or_default(|body| body.nodes("body"));
+            let finalizer = node.node("finalizer").map_or_default(|block| block.nodes("body"));
             vec![block, handler, finalizer]
         }
         _ => Vec::new(),

@@ -44,12 +44,8 @@ impl Visitor for Calls {
         });
     }
 
-    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, _ctx: Ctx) {
-        self.0.push(Call {
-            flow: flow.clone(),
-            index,
-            target: target.clone(),
-        });
+    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, ctx: Ctx) {
+        self.visit(flow, index, target, ctx);
     }
 }
 
@@ -164,7 +160,7 @@ fn check(
         let Some(kind) = kind.filter(|kind| !(limited && *kind == REMOTE)) else {
             continue;
         };
-        let path: Vec<String> = kinds.get(kind).map(|path| path.to_vec()).unwrap_or_default();
+        let path: Vec<String> = kinds.get(kind).map_or_default(|path| path.to_vec());
         let detail = format!("{}|{}", flow.name, path.join(">"));
         let extra = vec![
             ("kind", kind.into()),

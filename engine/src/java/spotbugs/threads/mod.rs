@@ -19,8 +19,8 @@ use super::fields::field_key;
 use super::statements::member_label;
 use crate::engine::source::{children, parent};
 use crate::java::helpers::has_modifier;
+use crate::java::spotbugs::classes::instances::own_code;
 use crate::java::types::model::Type;
-use crate::java::types::scope::TYPE_DECLARATIONS;
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -36,18 +36,6 @@ pub struct Method<'a> {
     pub nodes: Vec<Node<'a>>,
     held: locks::Held,
     synchronized: bool,
-}
-
-/// Every node of a member's code outside lambdas and classes declared inside.
-fn own_nodes<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>) {
-    for part in children(node) {
-        if part.kind() == "class_body" || part.kind() == "lambda_expression" || TYPE_DECLARATIONS.contains(&part.kind())
-        {
-            continue;
-        }
-        out.push(part);
-        own_nodes(part, out);
-    }
 }
 
 fn in_monitor(node: Node, member: Node) -> bool {
@@ -108,8 +96,7 @@ fn private_calls<'a>(context: &Context<'a>, own: &str, methods: &[Method<'a>]) -
             let parameters = method
                 .declaration
                 .child_by_field_name("parameters")
-                .map(children)
-                .unwrap_or_default();
+                .map_or_default(children);
             let types = parameters
                 .into_iter()
                 .filter(|part| part.kind().ends_with("parameter"))
@@ -202,7 +189,7 @@ pub fn threads<'a>(context: &Context<'a>, class: Node<'a>) {
             continue;
         };
         let mut nodes = Vec::new();
-        own_nodes(code, &mut nodes);
+        own_code(code, &mut nodes);
         methods.push(Method {
             declaration: *member,
             nodes,

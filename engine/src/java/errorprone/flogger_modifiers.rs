@@ -176,7 +176,7 @@ struct Walk<'c, 'a> {
     local: Option<LocalLogger>,
 }
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     fn invocation(&mut self, call: Node<'a>) {
         if !is_init_logger(self.context, call) {
             return;
@@ -323,12 +323,11 @@ impl<'c, 'a> Walk<'c, 'a> {
             self.local = Some(found);
         }
         let Some(logger) = self.local.as_ref() else { return };
-        if logger.present {
-            if let Some(target) = &logger.symbol {
-                if self.self_assignment(expr, target) {
-                    return;
-                }
-            }
+        if logger.present
+            && let Some(target) = &logger.symbol
+            && self.self_assignment(expr, target)
+        {
+            return;
         }
         let name = logger.name.clone();
         let holder =

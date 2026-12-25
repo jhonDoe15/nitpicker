@@ -2,7 +2,7 @@ use super::{binding, file, node};
 use crate::rust::bindings::End;
 use crate::rust::rules::support::View;
 
-const FLOWS: &str = r#"
+const FLOWS: &str = r"
 async fn flows(m: &Mutex<u8>, other: &Mutex<u8>) {
     let dropped = m.lock().unwrap();
     drop(dropped);
@@ -31,7 +31,7 @@ async fn flows(m: &Mutex<u8>, other: &Mutex<u8>) {
     let returned = m.lock().unwrap();
     return returned;
 }
-"#;
+";
 
 #[test]
 fn let_values_live_to_their_block_end_drop_move_or_reassignment() {

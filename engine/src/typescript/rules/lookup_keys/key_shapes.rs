@@ -2,8 +2,9 @@
 //! a `+` chain.
 use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::security_values::{member_name, resolve_constant, string_value};
+use crate::typescript::rules::support::nodes::cooked_or_empty;
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space as is_js_space;
 use crate::typescript::unicode::is_letter_or_number;
 
@@ -23,24 +24,12 @@ fn is_delimiter(node: Option<Node>) -> bool {
     is_delimiter_text(&string_value(node).unwrap_or_default())
 }
 
-fn cooked(quasi: Node) -> String {
-    match quasi.get("value") {
-        Value::Node(index) => quasi
-            .view
-            .at(index)
-            .text("cooked")
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
-        _ => String::new(),
-    }
-}
-
 fn template_parts(node: Node) -> Option<Vec<Node>> {
     let quasis = node.nodes("quasis");
     let separated = quasis
         .iter()
         .enumerate()
-        .any(|(index, quasi)| index > 0 && index + 1 < quasis.len() && is_delimiter_text(&cooked(*quasi)));
+        .any(|(index, quasi)| index > 0 && index + 1 < quasis.len() && is_delimiter_text(&cooked_or_empty(*quasi)));
     let expressions = node.nodes("expressions");
     (separated && expressions.len() >= MIN_PARTS).then_some(expressions)
 }

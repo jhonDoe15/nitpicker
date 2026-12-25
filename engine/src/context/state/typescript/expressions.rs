@@ -2,6 +2,7 @@ use super::{Lower, ordered, written};
 use crate::context::state::facts::Step;
 use crate::context::state::facts::Value;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub(super) const MUTATING: &[&str] = &[
     "push",
@@ -161,7 +162,7 @@ impl Lower<'_> {
     fn call(&mut self, node: Node, out: &mut Vec<Step>) {
         let Some(callee) = node.node("callee") else { return };
         let arguments = node.nodes("arguments");
-        let name = callee.text("name").map(|name| name.into_owned());
+        let name = callee.text("name").map(Cow::into_owned);
         if let Some(field) = name
             .as_ref()
             .filter(|it| !self.local(it))
@@ -183,7 +184,7 @@ impl Lower<'_> {
         let property = callee
             .node("property")
             .and_then(|it| it.text("name"))
-            .map(|it| it.into_owned());
+            .map(Cow::into_owned);
         let on_this = object.is_some_and(|it| it.is("ThisExpression"));
         if object.is_some_and(|it| self.source(it) == "Object") && property.as_deref() == Some("assign") {
             self.reflective |= arguments.first().is_some_and(|it| it.is("ThisExpression"));

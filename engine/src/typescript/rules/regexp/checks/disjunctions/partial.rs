@@ -20,7 +20,7 @@ pub fn nested_alternatives(pattern: &Pattern, alternative: Id, out: &mut Vec<Id>
                 nested_alternatives(pattern, *inner, out);
             }
         }
-        if node.kind == Kind::CharacterClass && !node.negate {
+        if node.is_plain_class() {
             let mut nested = Vec::new();
             for inner in &node.children {
                 class_parts(pattern, *inner, &mut nested);
@@ -153,7 +153,7 @@ impl<'a, 'p, 'r> PartialParser<'a, 'p, 'r> {
                 let (min, max, lazy) = (node.min, node.max, !node.greedy);
                 let inner = self.pattern.element(id);
                 let alternatives = if matches!(self.pattern.node(inner).kind, Kind::Group | Kind::CapturingGroup) {
-                    self.alternatives(&self.pattern.children(inner).to_vec())?
+                    self.alternatives(self.pattern.children(inner))?
                 } else {
                     vec![Concat {
                         elements: vec![self.element(inner)?],

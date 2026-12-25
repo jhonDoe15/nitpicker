@@ -11,13 +11,13 @@ pub fn check(context: &mut Context) {
     for statement in &context.file.program.body {
         match statement {
             Statement::VariableDeclaration(declaration) if declaration.kind == VariableDeclarationKind::Let => {
-                spans.push(declaration.span)
+                spans.push(declaration.span);
             }
             Statement::ExportDeclaration(export) => {
-                if let Declaration::VariableDeclaration(declaration) = &export.declaration {
-                    if declaration.kind == VariableDeclarationKind::Let {
-                        spans.push(declaration.span);
-                    }
+                if let Declaration::VariableDeclaration(declaration) = &export.declaration
+                    && declaration.kind == VariableDeclarationKind::Let
+                {
+                    spans.push(declaration.span);
                 }
             }
             _ => {}

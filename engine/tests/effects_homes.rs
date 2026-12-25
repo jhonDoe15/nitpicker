@@ -195,7 +195,7 @@ fn a_dependency_no_module_of_the_run_compiled_is_analysed_by_the_module_that_use
     let folder = work("alone");
     let (helper, store) = (classes("homes/helper"), classes("homes/store"));
     let (client, stubs) = (classes("homes/client"), classes("stubs"));
-    let libraries = [&helper, &store, &client, &stubs].map(|entry| entry.as_str());
+    let libraries = [&helper, &store, &client, &stubs].map(String::as_str);
     let caller = module(
         &folder,
         "caller",

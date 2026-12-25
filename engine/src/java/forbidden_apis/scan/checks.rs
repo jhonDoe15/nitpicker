@@ -63,10 +63,8 @@ impl<'a> Checker<'a> {
         interfaces_first: bool,
         visit: &mut Visit,
     ) -> Option<String> {
-        if interfaces_first {
-            if let Some(found) = self.interfaces(cls, previous_in_runtime, interfaces_first, visit) {
-                return Some(found);
-            }
+        if interfaces_first && let Some(found) = self.interfaces(cls, previous_in_runtime, interfaces_first, visit) {
+            return Some(found);
         }
         if let Some(found) = self.superclass(cls, previous_in_runtime, interfaces_first, visit) {
             return Some(found);
@@ -206,10 +204,8 @@ impl<'a> Checker<'a> {
             if let Some(printout) = self.signatures.method(&ancestor.name, name, wanted) {
                 return Flow::Found(format!("Forbidden method invocation: {printout}"));
             }
-            if !as_interface {
-                if let Some(found) = self.class_use(&ancestor.name, "class") {
-                    return Flow::Found(found);
-                }
+            if !as_interface && let Some(found) = self.class_use(&ancestor.name, "class") {
+                return Flow::Found(found);
             }
             rest
         })
@@ -233,10 +229,8 @@ impl<'a> Checker<'a> {
             if let Some(printout) = self.signatures.field(&ancestor.name, field) {
                 return Flow::Found(format!("Forbidden field access: {printout}"));
             }
-            if !as_interface {
-                if let Some(found) = self.class_use(&ancestor.name, "class") {
-                    return Flow::Found(found);
-                }
+            if !as_interface && let Some(found) = self.class_use(&ancestor.name, "class") {
+                return Flow::Found(found);
             }
             Flow::Stop
         })

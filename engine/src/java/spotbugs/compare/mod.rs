@@ -86,7 +86,7 @@ pub fn merged(context: &Context, first: &Option<Type>, second: &Option<Type>) ->
 }
 
 /// The member of a named class whose code holds a node: walking it covers lambdas and classes inside.
-fn member_of<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn member_of(node: Node<'_>) -> Option<Node<'_>> {
     let mut found = None;
     let mut at = parent(node);
     while let Some(current) = at {

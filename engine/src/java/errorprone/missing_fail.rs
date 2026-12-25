@@ -4,7 +4,7 @@ use super::assert_throws_fix::{Namer, catch_parameter, catch_type, catches, try_
 use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::guice::has_annotation;
-use super::junit_init::{TEST, annotated_on_overridden, members, runner_annotation};
+use super::junit_init::{TEST, annotated_on_overridden, runner_annotation};
 use super::missing_fail_parts::{
     any_argument, called, contains, field_or_variable, instance_field, log_call, on_asserts, real_assert, strip,
     throw_or_fail,
@@ -12,7 +12,8 @@ use super::missing_fail_parts::{
 use super::shape::is_class;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{ancestor, named_children, parent, walk};
-use crate::java::helpers::{enclosing_method, has_modifier};
+use crate::java::helpers::class_members;
+use crate::java::helpers::{enclosing_method, has_modifier, is_within};
 use std::cell::Cell;
 use tree_sitter::Node;
 
@@ -32,7 +33,7 @@ fn test_class(context: &Context, class: Node) -> bool {
     let name = context.resolver.scope.names.get(&class.id()).cloned();
     name.is_some_and(|name| context.resolver.index.is_subtype(&name, "junit.framework.TestCase"))
         || (is_class(class) && runner_annotation(context, class, None, &RUNNERS).is_some())
-        || members(class)
+        || class_members(class)
             .into_iter()
             .any(|member| member.kind() == "method_declaration" && annotated_on_overridden(context, member, &[TEST]))
 }
@@ -187,17 +188,7 @@ fn matches_try(context: &Context, tree: Node, block: Node) -> bool {
 
 /// The scan does not enter nested classes: Error Prone matches their methods on their own.
 fn same_method(node: Node, method: Node) -> bool {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if at.id() == method.id() {
-            return true;
-        }
-        if at.kind() == "class_body" {
-            return false;
-        }
-        current = parent(at);
-    }
-    false
+    is_within(node, method, |at| at.kind() == "class_body")
 }
 
 pub fn missing_fail(context: &Context, method: Node) {

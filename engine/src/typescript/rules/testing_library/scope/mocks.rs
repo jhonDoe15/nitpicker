@@ -1,6 +1,10 @@
 //! The modules a test file replaces at its top level, by the mocking call of each test runner and mocking library.
 use super::super::nodes::{identifier_name, string_literal};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::test_runtime::runner_apis::mocks::{loader_mocks_of, module_mocks_of};
+use crate::typescript::rules::test_runtime::runner_apis::produced;
+pub use crate::typescript::rules::test_runtime::runner_apis::required;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const DEFAULT: &str = "default";
@@ -40,32 +44,6 @@ fn spec_for(source: &str) -> Option<(&'static [&'static str], &'static str)> {
         .iter()
         .find(|(module, _, _)| *module == source)
         .map(|(_, names, kind)| (*names, *kind))
-}
-
-fn module_mocks(kind: &str) -> &'static [&'static str] {
-    match kind {
-        "vitest" => &["mock", "doMock"],
-        "jest" => &["mock", "doMock", "unstable_mockModule", "setMock"],
-        "node" => &["module"],
-        "testdouble" => &["replace"],
-        "quibble" => &["esm"],
-        _ => &[],
-    }
-}
-
-fn loader_mocks(kind: &str) -> Option<&'static [&'static str]> {
-    match kind {
-        "proxyquire" => Some(&["load"]),
-        "esmock" => Some(&["strict", "strictest", "partial", "p"]),
-        _ => None,
-    }
-}
-
-/// `requiredLiteral`: the module of a direct `require('module')`.
-pub fn required(node: Option<Node>) -> Option<String> {
-    let call = node.filter(|node| node.is("CallExpression"))?;
-    identifier_name(call.node("callee")).filter(|name| name == "require")?;
-    string_literal(call.list("arguments").first().copied().flatten())
 }
 
 fn chained_require(init: Option<Node>) -> Option<Node> {
@@ -116,14 +94,6 @@ fn functions_of(kind: &str) -> &'static [&'static str] {
     }
 }
 
-fn produced(kind: &str, method: &str) -> Option<&'static str> {
-    match (kind, method) {
-        ("sinon", "createSandbox") => Some("sinon"),
-        ("sinon", "useFakeTimers") | ("fakeTimers", "install" | "createClock") => Some("clock"),
-        _ => None,
-    }
-}
-
 impl Apis {
     pub fn of(program: Node) -> Apis {
         let globals = HashMap::from([
@@ -164,7 +134,7 @@ impl Apis {
                 _ => specifier.node("imported").and_then(|imported| {
                     imported
                         .name()
-                        .map(|name| name.into_owned())
+                        .map(Cow::into_owned)
                         .or_else(|| string_literal(Some(imported)))
                 }),
             };
@@ -266,7 +236,7 @@ impl Apis {
         .unwrap_or_default();
         let method = method.unwrap_or_default();
         let arguments = call.list("arguments");
-        if loader_mocks(kind).is_some_and(|methods| direct || methods.contains(&method.as_str())) {
+        if loader_mocks_of(kind).is_some_and(|methods| direct || methods.contains(&method.as_str())) {
             return arguments
                 .iter()
                 .skip(1)
@@ -280,7 +250,7 @@ impl Apis {
         let mocks = if direct {
             matches!(kind, "mockRequire" | "quibble")
         } else {
-            module_mocks(kind).contains(&method.as_str())
+            module_mocks_of(kind).contains(&method.as_str())
         };
         match arguments.first() {
             Some(source) if mocks => vec![Mocked {

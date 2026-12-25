@@ -2,6 +2,7 @@ mod plugins;
 
 use super::Bundler;
 use super::names::Source;
+use crate::typescript::client_env::code::module::literal;
 use crate::typescript::resolve::{Modules, with_side_parsed};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
@@ -38,16 +39,6 @@ impl Settings {
             Source::ImportMeta => "import.meta.env.",
         };
         self.named.contains(name) || self.named.contains(&format!("{prefix}{name}"))
-    }
-}
-
-fn text_of(expression: &Expression) -> Option<String> {
-    match expression.get_inner_expression() {
-        Expression::StringLiteral(literal) => literal.value.as_str().map(String::from),
-        Expression::TemplateLiteral(template) if template.expressions.is_empty() => {
-            template.quasis.first().map(|quasi| quasi.value.raw.to_string())
-        }
-        _ => None,
     }
 }
 
@@ -106,9 +97,9 @@ impl<'b> Reader<'b> {
             Expression::ArrayExpression(list) => list
                 .elements
                 .iter()
-                .map(|each| each.as_expression().and_then(text_of))
+                .map(|each| each.as_expression().and_then(literal))
                 .collect(),
-            other => text_of(other).map(|one| vec![one]),
+            other => literal(other).map(|one| vec![one]),
         };
         match listed {
             Some(prefixes) => self.settings.prefixes = prefixes,
@@ -195,7 +186,13 @@ impl<'b> Reader<'b> {
     }
 
     fn read(mut self) -> Settings {
-        let kinds: Vec<AstKind<'b>> = self.nodes.semantic.nodes().iter().map(|node| node.kind()).collect();
+        let kinds: Vec<AstKind<'b>> = self
+            .nodes
+            .semantic
+            .nodes()
+            .iter()
+            .map(oxc_semantic::AstNode::kind)
+            .collect();
         for kind in kinds {
             match kind {
                 AstKind::ObjectProperty(property) => {

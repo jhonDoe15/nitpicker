@@ -97,7 +97,7 @@ macro_rules! handler_cases {
             const CASES: &str = include_str!(concat!("send_without_return/cases/", stringify!($file), ".txt"));
             $(#[test]
             fn $name() {
-                crate::send_without_return::holds(CASES, stringify!($name));
+                $crate::send_without_return::holds(CASES, stringify!($name));
             })*
             #[test]
             fn every_case_has_a_test() {

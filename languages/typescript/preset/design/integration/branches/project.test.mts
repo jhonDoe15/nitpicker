@@ -129,6 +129,7 @@ describe('the design part planned for the engine', () => {
       anySpecifier: false,
       pathPrefixes: ['lib', 'lib/'],
       published: true,
+      implicitAny: true,
     });
   });
 

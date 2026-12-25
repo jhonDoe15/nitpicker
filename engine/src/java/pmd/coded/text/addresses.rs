@@ -21,7 +21,7 @@ pub fn avoid_using_hard_coded_ip(ctx: &Ctx, out: &mut Vec<Hit>) {
         };
         let units: Vec<u16> = value.encode_utf16().collect();
         let Some(&first) = units.first() else { continue };
-        let first = char::from_u32(u32::from(first)).map_or(first, |first| upper(first));
+        let first = char::from_u32(u32::from(first)).map_or(first, upper);
         if kinds.v4 && v4(first, &value) || v6(first, &value, &kinds) {
             out.push(hit(literal));
         }

@@ -51,8 +51,7 @@ fn makes_string(view: &View, value: u32) -> bool {
         "call_expression" => {
             let function = view
                 .field(value, "function")
-                .map(|function| view.text(function))
-                .unwrap_or_default();
+                .map_or_default(|function| view.text(function));
             function.starts_with("String::") || callee(view, value).is_some_and(|name| MAKES_STRING.contains(&name))
         }
         _ => false,
@@ -68,10 +67,10 @@ pub fn text_names(view: &View, function: u32) -> HashSet<String> {
         let made = view.kind(node) == "let_declaration"
             && view.field(node, "type").is_none()
             && view.field(node, "value").is_some_and(|value| makes_string(view, value));
-        if typed || made {
-            if let Some(pattern) = view.field(node, "pattern") {
-                names.extend(bound(view, pattern));
-            }
+        if (typed || made)
+            && let Some(pattern) = view.field(node, "pattern")
+        {
+            names.extend(bound(view, pattern));
         }
     }
     names

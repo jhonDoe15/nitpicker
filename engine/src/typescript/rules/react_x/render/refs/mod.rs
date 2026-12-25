@@ -13,6 +13,7 @@ use facts::{Facts, Site};
 use guards::{after_terminating_guard, in_null_branch, is_guard_test};
 use oxc_semantic::SymbolId;
 use resolver::Resolver;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 pub const RULE: &str = "react-x/refs";
@@ -192,12 +193,12 @@ fn ref_violations<'v>(
 /// `getPassSiteCalleeName`.
 fn pass_callee_name(callee: Node) -> Option<String> {
     if is_identifier(callee, None) {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     let property = callee.node("property").filter(|property| {
         callee.is("MemberExpression") && !callee.flag("computed") && is_identifier(*property, None)
     })?;
-    property.name().map(|name| name.into_owned())
+    property.name().map(Cow::into_owned)
 }
 
 /// Not in eslint-react: a function of the file that returns a function, which reads the ref when it runs, not
@@ -245,9 +246,7 @@ fn pass_violations<'v>(
             continue;
         }
         let arguments = if tagged {
-            node.node("quasi")
-                .map(|quasi| quasi.nodes("expressions"))
-                .unwrap_or_default()
+            node.node("quasi").map_or_default(|quasi| quasi.nodes("expressions"))
         } else {
             node.nodes("arguments")
         };

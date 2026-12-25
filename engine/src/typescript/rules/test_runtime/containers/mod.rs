@@ -25,7 +25,7 @@ fn is_fixture(context: &Context, rule: &str) -> bool {
 }
 
 /// The name of `object.name` when it is written without brackets.
-fn member_property<'v>(callee: Node<'v>) -> Option<std::borrow::Cow<'v, str>> {
+fn member_property(callee: Node<'_>) -> Option<std::borrow::Cow<'_, str>> {
     if !callee.is("MemberExpression") || callee.flag("computed") {
         return None;
     }

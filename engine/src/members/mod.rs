@@ -40,9 +40,12 @@ fn tree(root: &Path, list: &str) -> Files {
 
 fn read(root: &Path, (name, text): &(String, String)) -> Result<Read, Value> {
     let path = root.join(name);
-    let read = crate::engine::guard::file(PASS, name, || match name.ends_with(".java") {
-        true => java::read(name, text),
-        false => typescript::read(&path.to_string_lossy(), name, text),
+    let read = crate::engine::guard::file(PASS, name, || {
+        if name.ends_with(".java") {
+            java::read(name, text)
+        } else {
+            typescript::read(&path.to_string_lossy(), name, text)
+        }
     });
     let lost = |why: &str| report::fact_hand_back(name, Reason::Unparsed, Some(why));
     read.map_err(|why| lost(&why))?.ok_or_else(|| lost("cannot parse"))
@@ -114,12 +117,11 @@ pub fn run(args: &[String]) {
     let base_files = arguments.required(base_files, "--base-files");
     let (old, new) = (tree(&base, &base_files), tree(&root, &files));
     let mut hand_backs = Vec::new();
-    let found = match touches_a_set(&old, &new) {
-        true => {
-            let before = all(&base, &old, &mut Vec::new());
-            findings(&before, &all(&root, &new, &mut hand_backs), &root)
-        }
-        false => Vec::new(),
+    let found = if touches_a_set(&old, &new) {
+        let before = all(&base, &old, &mut Vec::new());
+        findings(&before, &all(&root, &new, &mut hand_backs), &root)
+    } else {
+        Vec::new()
     };
     let rows: Vec<Value> = found
         .iter()

@@ -239,7 +239,7 @@ fn way(commands: &Commands, command: u32) -> Way {
             "reference_expression" => at = holder,
             "arguments" => {
                 let helper = view.parent(holder).and_then(|call| callee(view, call));
-                let declared = helper.map(|name| commands.declared(name)).unwrap_or_default();
+                let declared = helper.map_or_default(|name| commands.declared(name));
                 let kept = !declared.is_empty() && declared.iter().all(|function| keeps(view, *function));
                 return if kept { Way::Stays } else { Way::Leaves };
             }

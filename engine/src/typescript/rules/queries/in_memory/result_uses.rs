@@ -147,7 +147,7 @@ fn is_length_read(member: Node) -> bool {
     member_name(member).as_deref() == Some("length") && !assigned && !parent.is("UpdateExpression")
 }
 
-fn extreme_of_map<'s>(call: Node<'s>) -> Option<Node<'s>> {
+fn extreme_of_map(call: Node<'_>) -> Option<Node<'_>> {
     let spread = outer_of(call).parent().filter(|spread| spread.is("SpreadElement"))?;
     let outer = spread.parent().filter(|outer| outer.is("CallExpression"))?;
     let callee = outer

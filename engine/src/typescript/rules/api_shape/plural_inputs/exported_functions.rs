@@ -1,5 +1,6 @@
 //! `exported-functions`: the functions a module exports, the public methods of its exported classes included.
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const FUNCTION_VALUES: [&str; 5] = [
     "FunctionDeclaration",
@@ -31,7 +32,7 @@ fn value_functions(node: Option<Node>) -> Vec<Node> {
     if !is_class(node) {
         return Vec::new();
     }
-    let members = node.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+    let members = node.node("body").map_or_default(|body| body.nodes("body"));
     members
         .into_iter()
         .filter(|member| is_public_method(*member))
@@ -83,7 +84,7 @@ fn local_functions<'v>(program: Node<'v>) -> Vec<(String, Vec<Node<'v>>)> {
         } else {
             Some(statement)
         };
-        for (name, functions) in declaration.map(declared_names).unwrap_or_default() {
+        for (name, functions) in declaration.map_or_default(declared_names) {
             match locals.iter_mut().find(|(known, _)| *known == name) {
                 Some(entry) => entry.1.extend(functions),
                 None => locals.push((name, functions)),
@@ -97,8 +98,7 @@ fn local<'v>(locals: &[(String, Vec<Node<'v>>)], name: Option<&str>) -> Vec<Node
     locals
         .iter()
         .find(|(known, _)| Some(known.as_str()) == name)
-        .map(|(_, functions)| functions.clone())
-        .unwrap_or_default()
+        .map_or_default(|(_, functions)| functions.clone())
 }
 
 fn exported_from<'v>(statement: Node<'v>, locals: &[(String, Vec<Node<'v>>)]) -> Vec<Node<'v>> {
@@ -159,10 +159,7 @@ pub fn parameter_of(parameter: Node) -> (Option<String>, Option<Node>, bool) {
     } else {
         inner
     };
-    let name = target
-        .name()
-        .filter(|_| target.is("Identifier"))
-        .map(|name| name.into_owned());
+    let name = target.name().filter(|_| target.is("Identifier")).map(Cow::into_owned);
     let annotation = target
         .node("typeAnnotation")
         .and_then(|annotation| annotation.node("typeAnnotation"));

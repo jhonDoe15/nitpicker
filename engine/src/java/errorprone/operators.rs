@@ -7,7 +7,7 @@ use crate::java::types::identity::compares_identity;
 use crate::java::types::model::{OBJECT, Type};
 use tree_sitter::Node;
 
-pub fn operator<'t>(binary: Node<'t>) -> Option<Node<'t>> {
+pub fn operator(binary: Node<'_>) -> Option<Node<'_>> {
     binary.child_by_field_name("operator")
 }
 
@@ -215,10 +215,10 @@ pub fn reference_equality(context: &Context, node: Node) {
         if in_comparison_method(context, node, &class, &kind) {
             return;
         }
-        if let Type::Class(name, _) = &kind {
-            if compares_identity(context.resolver.index, name) {
-                return;
-            }
+        if let Type::Class(name, _) = &kind
+            && compares_identity(context.resolver.index, name)
+        {
+            return;
         }
     }
     if excludes_self(context, node) || super::equality::equality_skipped(context, node) {

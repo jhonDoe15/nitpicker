@@ -1,5 +1,5 @@
 //! `analysis/constant-resolution.mts`: constants, constant numbers and local functions, resolved through scopes.
-use crate::typescript::rules::fan_out::resolve::numeric_value;
+use crate::typescript::rules::fan_out::resolve::{is_const, numeric_value, operand_nodes};
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -26,24 +26,14 @@ impl Clone for Env<'_, '_> {
 impl Copy for Env<'_, '_> {}
 
 /// The only definition of the variable an identifier names.
-pub fn single_def<'a, 's>(env: Env<'a, 's>, identifier: Node<'s>) -> Option<Def<'s>> {
+pub fn single_def<'s>(env: Env<'_, 's>, identifier: Node<'s>) -> Option<Def<'s>> {
     let symbol = env.scopes.variable_named(identifier)?;
     let mut defs = env.scopes.defs(symbol);
     if defs.len() == 1 { defs.pop() } else { None }
 }
 
-fn is_const(definition: &Def) -> bool {
-    definition.kind == DefKind::Variable
-        && definition
-            .node
-            .parent()
-            .and_then(|declaration| declaration.text("kind"))
-            .as_deref()
-            == Some("const")
-}
-
 /// The initializer of a `const` with a plain identifier as its name.
-pub fn const_init<'a, 's>(env: Env<'a, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
+pub fn const_init<'s>(env: Env<'_, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
     let definition = single_def(env, identifier).filter(is_const)?;
     definition.node.node("id").filter(|id| id.is("Identifier"))?;
     definition.node.node("init")
@@ -74,7 +64,7 @@ pub fn resolve_constant<'a, 's>(env: Env<'a, 's>, node: Option<Node<'s>>, depth:
 }
 
 /// The function an identifier names: a function declaration, or a `const` holding a function.
-pub fn resolve_function<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> Option<Node<'s>> {
+pub fn resolve_function<'s>(env: Env<'_, 's>, node: Node<'s>) -> Option<Node<'s>> {
     if !node.is("Identifier") {
         return None;
     }
@@ -92,18 +82,6 @@ struct Entry<'s> {
     node: Option<Node<'s>>,
     depth: usize,
     parent: Option<usize>,
-}
-
-fn operand_nodes<'s>(node: Option<Node<'s>>) -> Vec<Node<'s>> {
-    let Some(node) = node else { return Vec::new() };
-    let operator = node.text("operator");
-    if node.is("UnaryExpression") && matches!(operator.as_deref(), Some("-" | "+")) {
-        return node.node("argument").into_iter().collect();
-    }
-    if node.is("BinaryExpression") && matches!(operator.as_deref(), Some("*" | "+" | "-" | "/")) {
-        return node.node("left").into_iter().chain(node.node("right")).collect();
-    }
-    Vec::new()
 }
 
 pub fn constant_number<'a, 's>(env: Env<'a, 's>, node: Option<Node<'s>>) -> Option<f64> {

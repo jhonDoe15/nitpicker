@@ -5,14 +5,13 @@
 //! read from the source (`processor_values` reads the values from the syntax tree); and the class files next to a
 //! file's classes that none of them accounts for. A type the index could not resolve compares by its written name.
 //! Not compared: code.
-use super::processor_audit::{body_members, body_of, class_file, record_components};
+use super::processor_audit::{body_members, class_file, record_components};
 use super::processor_values::{
     annotation_nodes, constant_difference, names_match, parameter_difference, throws_differ, type_surplus,
     value_difference,
 };
-use crate::engine::source::Up;
-use crate::engine::source::{SourceFile, named_children};
-use crate::java::helpers::has_modifier;
+use crate::engine::source::{SourceFile, Up, named_children};
+use crate::java::helpers::{class_body, has_modifier};
 use crate::java::types::classfile::{descriptor_method, descriptor_type};
 use crate::java::types::compiled::{ACC_PRIVATE, ACC_STATIC, CompiledClass};
 use crate::java::types::index::TypeIndex;
@@ -79,7 +78,7 @@ pub fn shape_difference(
     if let Some(extra) = type_surplus(
         file,
         declaration,
-        &body_of(declaration).into_iter().collect::<Vec<_>>(),
+        &class_body(declaration).into_iter().collect::<Vec<_>>(),
         &class.type_annotations,
     ) {
         return Some(format!("type annotation {extra}"));
@@ -328,7 +327,7 @@ fn header_annotations(file: &SourceFile, declaration: Node, name: &str) -> Vec<S
 
 /// The annotations written on an enum constant, which the type index does not keep.
 fn constant_annotations(file: &SourceFile, declaration: Node, name: &str) -> Vec<String> {
-    let Some(body) = body_of(declaration) else {
+    let Some(body) = class_body(declaration) else {
         return Vec::new();
     };
     let constant = named_children(body).into_iter().find(|part| {
@@ -337,14 +336,12 @@ fn constant_annotations(file: &SourceFile, declaration: Node, name: &str) -> Vec
                 .child_by_field_name("name")
                 .is_some_and(|found| file.text_of(found) == name)
     });
-    constant
-        .map(|node| {
-            crate::java::helpers::annotation_names(file, node)
-                .into_iter()
-                .map(String::from)
-                .collect()
-        })
-        .unwrap_or_default()
+    constant.map_or_default(|node| {
+        crate::java::helpers::annotation_names(file, node)
+            .into_iter()
+            .map(String::from)
+            .collect()
+    })
 }
 
 /// The superclass, the interfaces and the class's own `final`, `abstract`, `static` and visibility, against the source.
@@ -371,7 +368,7 @@ fn class_difference(
         .clone()
         .filter(|_| kind == "class_declaration")
         .unwrap_or_else(|| implied_super.to_string());
-    let superclass = class.superclass.as_ref().map(dotted).unwrap_or_default();
+    let superclass = class.superclass.as_ref().map_or_default(dotted);
     if !same_name(&wanted, &superclass) {
         return Some(format!("superclass {superclass}"));
     }

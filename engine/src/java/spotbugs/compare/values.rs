@@ -88,7 +88,7 @@ pub enum Hit {
 
 pub type Value = (u32, Option<Type>);
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl Walk<'_, '_> {
     pub fn fresh(&mut self, origin: Origin) -> u32 {
         self.origins.push(origin);
         (self.origins.len() - 1) as u32
@@ -185,14 +185,14 @@ impl<'c, 'a> Walk<'c, 'a> {
         if primitive && target.is_some_and(|target| matches!(target, Type::Class(..) | Type::Variable(_))) {
             return (self.fresh(Origin::Boxed(value.0)), Some(Type::class(BOOLEAN)));
         }
-        if let (Some(Type::Primitive(name)), Some(Type::Class(..) | Type::Variable(_))) = (&value.1, target) {
-            if let Some(boxed) = box_of(name) {
-                let short = boxed.trim_start_matches("java.lang.");
-                return (
-                    self.fresh(Origin::Call(format!("{short}.valueOf({name})"))),
-                    Some(Type::class(boxed)),
-                );
-            }
+        if let (Some(Type::Primitive(name)), Some(Type::Class(..) | Type::Variable(_))) = (&value.1, target)
+            && let Some(boxed) = box_of(name)
+        {
+            let short = boxed.trim_start_matches("java.lang.");
+            return (
+                self.fresh(Origin::Call(format!("{short}.valueOf({name})"))),
+                Some(Type::class(boxed)),
+            );
         }
         let object = matches!(&value.1, Some(Type::Class(name, _)) if name == BOOLEAN);
         if object && matches!(target, Some(Type::Primitive("boolean"))) {

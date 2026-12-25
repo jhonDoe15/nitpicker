@@ -57,12 +57,11 @@ pub fn find_in_type<Hit>(
             continue;
         }
         seen.insert(kind.id);
-        match matcher(types, &kind) {
-            Some(hit) => found.push(hit),
-            None => {
-                let parts = parts_of(types, &kind);
-                pending.extend(parts.into_iter().map(|part| (part, depth + 1)));
-            }
+        if let Some(hit) = matcher(types, &kind) {
+            found.push(hit)
+        } else {
+            let parts = parts_of(types, &kind);
+            pending.extend(parts.into_iter().map(|part| (part, depth + 1)));
         }
         if types.refused.is_some() {
             break;

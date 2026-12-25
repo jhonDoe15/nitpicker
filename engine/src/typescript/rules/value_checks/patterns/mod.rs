@@ -4,7 +4,7 @@ mod affixes;
 mod comparators;
 mod null_branches;
 
-pub use null_branches::{callee_name, is_leaving_call, throwing_names};
+pub use null_branches::{is_leaving_call, throwing_names};
 mod round_trips;
 mod shared_regex;
 

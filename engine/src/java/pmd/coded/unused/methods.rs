@@ -77,20 +77,17 @@ fn candidate(ctx: &Ctx, method: u32) -> Candidate {
         .enclosing_type(method)
         .and_then(|owner| ctx.class_name(owner))
         .unwrap_or_default();
-    let parameters = ctx
-        .kid(method, "FormalParameters")
-        .map(|list| {
-            ctx.kids_named(list, "FormalParameter")
-                .filter(|formal| !receiver(ctx, *formal))
-                .map(|formal| {
-                    ctx.kid(formal, "VariableId")
-                        .and_then(|id| ctx.type_of(id))
-                        .filter(|kind| !ctx.machine.unresolved(kind))
-                        .map(|kind| kind.erased())
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let parameters = ctx.kid(method, "FormalParameters").map_or_default(|list| {
+        ctx.kids_named(list, "FormalParameter")
+            .filter(|formal| !receiver(ctx, *formal))
+            .map(|formal| {
+                ctx.kid(formal, "VariableId")
+                    .and_then(|id| ctx.type_of(id))
+                    .filter(|kind| !ctx.machine.unresolved(kind))
+                    .map(|kind| kind.erased())
+            })
+            .collect()
+    });
     Candidate {
         method,
         owner,

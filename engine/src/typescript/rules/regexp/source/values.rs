@@ -5,6 +5,7 @@ use crate::typescript::rules::support::static_value::calls::joined;
 use crate::typescript::rules::support::static_value::coerce::{number_of, primitive, string_of};
 use crate::typescript::rules::support::static_value::{Js, static_value};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 /// `findSimpleVariable`: the one `{var,let,const} name = ...` definition of what `identifier` names.
@@ -101,10 +102,10 @@ pub fn flatten_plus<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> Vec<No
         return found;
     }
     let followed = dereference_owned(scopes, expression);
-    if followed != expression {
-        flatten_plus(scopes, followed)
-    } else {
+    if followed == expression {
         vec![expression]
+    } else {
+        flatten_plus(scopes, followed)
     }
 }
 
@@ -115,7 +116,7 @@ pub fn property_name(scopes: Option<&Scopes>, member: Node) -> Option<String> {
         return None;
     }
     if !member.flag("computed") {
-        return property.name().map(|name| name.into_owned());
+        return property.name().map(Cow::into_owned);
     }
     match scopes {
         Some(scopes) => string_if_constant(scopes, property),
@@ -125,7 +126,7 @@ pub fn property_name(scopes: Option<&Scopes>, member: Node) -> Option<String> {
 
 pub fn string_literal(node: Node) -> Option<String> {
     (node.is("Literal") && matches!(node.get("value"), Value::Text(..)))
-        .then(|| node.text("value").map(|text| text.into_owned()))
+        .then(|| node.text("value").map(Cow::into_owned))
         .flatten()
 }
 
@@ -186,7 +187,7 @@ pub fn plugin_static(scopes: &Scopes, node: Node) -> Option<Js> {
             }
             let quasis = node.nodes("quasis");
             let cooked = |index: usize| match quasis.get(index).map(|quasi| quasi.get("value")) {
-                Some(Value::Node(at)) => node.view.at(at).text("cooked").map(|text| text.into_owned()),
+                Some(Value::Node(at)) => node.view.at(at).text("cooked").map(Cow::into_owned),
                 _ => None,
             };
             let mut text = cooked(0).unwrap_or_else(|| "null".to_string());

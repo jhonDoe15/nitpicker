@@ -47,7 +47,7 @@ fn class_files(folders: &[PathBuf]) -> Vec<PathBuf> {
                 .filter(|entry| {
                     entry.file_type().is_file() && entry.path().extension().is_some_and(|kind| kind == "class")
                 })
-                .map(|entry| entry.into_path()),
+                .map(walkdir::DirEntry::into_path),
         );
     }
     found
@@ -79,7 +79,7 @@ fn check(
     let violations = Scan::new(&checker, &class, &more, suppress).run();
     Ok(Checked {
         name: class.name.replace('/', "."),
-        source: class.source_file.as_ref().map(|name| name.to_string()),
+        source: class.source_file.as_ref().map(ToString::to_string),
         violations,
     })
 }
@@ -112,7 +112,7 @@ pub fn run(args: &[String]) {
     if files.is_empty() {
         hand_back("no class files in the folders");
     }
-    let suppress: Vec<String> = SUPPRESS_ANNOTATIONS.iter().map(|name| name.to_string()).collect();
+    let suppress: Vec<String> = SUPPRESS_ANNOTATIONS.iter().map(ToString::to_string).collect();
     let checked: Result<Vec<Checked>, String> = files
         .par_iter()
         .map(|path| check(path, &classes, &signatures, &suppress))

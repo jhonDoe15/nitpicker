@@ -67,9 +67,8 @@ fn adjacent_condition(mut node: Node) -> Option<Node> {
         match up.kind() {
             "parenthesized_expression" | "unary_expression" => node = up,
             "if_statement" | "do_statement" if up.child_by_field_name("condition") == Some(node) => {
-                let next = || {
-                    std::iter::successors(up.next_named_sibling(), |s| s.next_named_sibling()).find(|s| !s.is_extra())
-                };
+                let next =
+                    || std::iter::successors(up.next_named_sibling(), Node::next_named_sibling).find(|s| !s.is_extra());
                 let statement = if up.kind() == "do_statement" {
                     next()?
                 } else {

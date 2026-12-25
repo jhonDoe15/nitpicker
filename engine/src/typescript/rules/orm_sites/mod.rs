@@ -7,6 +7,7 @@ pub mod table_names;
 use crate::typescript::rules::secrets::nodes::unwrapped;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum OrmKind {
@@ -51,13 +52,13 @@ fn member_name(member: Node) -> Option<String> {
     if member.flag("computed") {
         string_value(Some(property))
     } else {
-        property.name().map(|name| name.into_owned())
+        property.name().map(Cow::into_owned)
     }
 }
 
 fn root_name(node: Node) -> Option<String> {
     if node.is("Identifier") {
-        return node.name().map(|name| name.into_owned());
+        return node.name().map(Cow::into_owned);
     }
     node.is("ThisExpression").then(|| "this".to_string())
 }
@@ -82,10 +83,7 @@ pub fn call_chain(call: Node) -> CallChain {
                 });
                 current = callee.node("object").map(unwrapped);
             } else {
-                let name = callee
-                    .name()
-                    .filter(|_| callee.is("Identifier"))
-                    .map(|name| name.into_owned());
+                let name = callee.name().filter(|_| callee.is("Identifier")).map(Cow::into_owned);
                 steps.push(ChainStep {
                     name: name.clone(),
                     args,

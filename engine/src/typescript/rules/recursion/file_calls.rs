@@ -1,6 +1,7 @@
 //! `recursion/graph/file-calls.mts`: the module-level functions and class members of a file, keyed by owner and
 //! name, and the key a call reaches.
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 const MODULE: &str = "";
@@ -35,10 +36,10 @@ fn param_names(function: Node) -> Vec<String> {
         } else {
             inner
         };
-        if let Some(name) = named.and_then(|named| named.name()) {
-            if !names.iter().any(|known| *known == name) {
-                names.push(name.into_owned());
-            }
+        if let Some(name) = named.and_then(|named| named.name())
+            && !names.iter().any(|known| *known == name)
+        {
+            names.push(name.into_owned());
         }
     }
     names
@@ -59,7 +60,7 @@ fn class_name(body: Node) -> String {
     let name = parent
         .and_then(|parent| parent.node("id"))
         .and_then(|id| id.name())
-        .map_or_else(|| "class".to_string(), |name| name.into_owned());
+        .map_or_else(|| "class".to_string(), Cow::into_owned);
     format!("{name}@{}", parent.map_or(0, |parent| parent.start()))
 }
 
@@ -90,7 +91,7 @@ fn module_entry(node: Node) -> Option<FileFunction> {
 }
 
 /// The functions a call graph of the file joins; a later function with the same key takes the earlier one's place.
-pub fn functions_of<'v>(program: Node<'v>) -> Vec<FileFunction<'v>> {
+pub fn functions_of(program: Node<'_>) -> Vec<FileFunction<'_>> {
     let mut functions: Vec<FileFunction> = Vec::new();
     let mut places: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for node in program.descendants() {
@@ -104,12 +105,11 @@ pub fn functions_of<'v>(program: Node<'v>) -> Vec<FileFunction<'v>> {
             module_entry(node).into_iter().collect()
         };
         for function in found {
-            match places.get(&function.key) {
-                Some(place) => functions[*place] = function,
-                None => {
-                    places.insert(function.key.clone(), functions.len());
-                    functions.push(function);
-                }
+            if let Some(place) = places.get(&function.key) {
+                functions[*place] = function
+            } else {
+                places.insert(function.key.clone(), functions.len());
+                functions.push(function);
             }
         }
     }
@@ -127,7 +127,7 @@ pub fn called_key(call: Node, owner: &str) -> Option<String> {
     let property = callee
         .node("property")
         .and_then(|property| property.name())
-        .map_or_else(|| "undefined".to_string(), |name| name.into_owned());
+        .map_or_else(|| "undefined".to_string(), Cow::into_owned);
     on_this.then(|| format!("{owner}#{property}"))
 }
 
@@ -153,7 +153,7 @@ pub fn calls_of(function: &FileFunction, keys: &HashSet<String>) -> HashSet<Stri
 }
 
 /// The file's functions in the order the call graph joins them, and the keys each one reaches.
-pub fn file_calls<'v>(program: Node<'v>) -> (Vec<FileFunction<'v>>, HashMap<String, HashSet<String>>) {
+pub fn file_calls(program: Node<'_>) -> (Vec<FileFunction<'_>>, HashMap<String, HashSet<String>>) {
     let functions = functions_of(program);
     let keys: HashSet<String> = functions.iter().map(|function| function.key.clone()).collect();
     let calls = functions
@@ -193,10 +193,10 @@ pub fn method_call(node: Node) -> Option<(String, String)> {
         };
     let receiver = receiver_node
         .and_then(|receiver| receiver.name())
-        .map_or_else(String::new, |name| name.into_owned());
+        .map_or_else(String::new, Cow::into_owned);
     let method = callee
         .node("property")
         .and_then(|property| property.name())
-        .map_or_else(|| "undefined".to_string(), |name| name.into_owned());
+        .map_or_else(|| "undefined".to_string(), Cow::into_owned);
     Some((receiver, method))
 }

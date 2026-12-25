@@ -18,7 +18,7 @@ fn invalid(run: &Run, alternatives: &[Id], ahead: bool, found: &mut Vec<Id>) {
             Kind::Quantifier
                 if node.min != node.max && !run.pattern.has_descendant(node.children[0], Kind::CapturingGroup) =>
             {
-                found.push(last)
+                found.push(last);
             }
             Kind::Group => invalid(run, &node.children, ahead, found),
             _ => {}

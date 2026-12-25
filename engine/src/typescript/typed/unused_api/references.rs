@@ -189,10 +189,7 @@ fn handle_module_load(analysis: &mut Analysis, state: &State, call: u32, callee:
     }
     match specifier {
         Some(template) if table.kind(template) == K::TEMPLATE_EXPRESSION => {
-            let prefix = table
-                .child(template, "head")
-                .map(|head| text(table, head))
-                .unwrap_or_default();
+            let prefix = table.child(template, "head").map_or_default(|head| text(table, head));
             if prefix.starts_with('.') {
                 let directory = paths::join(directory, &prefix);
                 escape_files(analysis, state, |file| file.starts_with(&directory))?;
@@ -282,17 +279,17 @@ fn handle_call(analysis: &mut Analysis, state: &mut State, call: u32) -> Result<
         )
     }) {
         handle_element_call(analysis, state, call, &name)?;
-    } else if may_be_target(state, callee) {
-        if let Some(target) = target_of(analysis, state.path, table, callee)? {
-            consume(state, callee);
-            let found = &analysis.registry.targets[target];
-            let passes = if found.kind == "function" {
-                options_passes(table, call, found.index)
-            } else {
-                Passes::everything()
-            };
-            record(analysis, target, state, "call", Some(passes));
-        }
+    } else if may_be_target(state, callee)
+        && let Some(target) = target_of(analysis, state.path, table, callee)?
+    {
+        consume(state, callee);
+        let found = &analysis.registry.targets[target];
+        let passes = if found.kind == "function" {
+            options_passes(table, call, found.index)
+        } else {
+            Passes::everything()
+        };
+        record(analysis, target, state, "call", Some(passes));
     }
     if is_wrapper_call(table, call) {
         let aliased = table
@@ -346,7 +343,7 @@ fn is_declaration_name(
     identifier: u32,
 ) -> Result<bool, String> {
     let own = state.table.handle(identifier, state.path);
-    for declaration in symbol.map(|symbol| symbol.declarations.clone()).unwrap_or_default() {
+    for declaration in symbol.map_or_default(|symbol| symbol.declarations.clone()) {
         let (table, index) = declared(analysis, &declaration)?;
         let (_, _, path) = crate::typescript::types::nodes::parse_handle(&declaration).expect("handle");
         if name_of_declaration(&table, index)?.is_some_and(|name| table.handle(name, path) == own) {
@@ -365,7 +362,7 @@ fn handle_identifier(analysis: &mut Analysis, state: &State, identifier: u32) ->
     let name = text(table, identifier);
     if state.namespaces.contains(&name)
         && !is_benign_access(table, identifier)
-        && !parent.is_some_and(|parent| table.kind(parent) == K::NAMESPACE_IMPORT)
+        && parent.is_none_or(|parent| table.kind(parent) != K::NAMESPACE_IMPORT)
     {
         let symbol = referenced_symbol(analysis, state.path, table, identifier)?;
         if let Some(module) = symbol.filter(|symbol| symbol.flags & symbol_flags::VALUE_MODULE != 0) {

@@ -546,9 +546,8 @@ impl<'a, 's> Scopes<'a, 's> {
         let scope = scoping
             .scope_descendants_from_root()
             .find(|scope| self.block_of(*scope).is_some_and(|(_, block)| block == container));
-        let mut variables: Vec<SymbolId> = scope
-            .map(|scope| scoping.get_bindings(scope).values().copied().collect())
-            .unwrap_or_default();
+        let mut variables: Vec<SymbolId> =
+            scope.map_or_default(|scope| scoping.get_bindings(scope).values().copied().collect());
         variables.sort_by_key(|symbol| scoping.symbol_span(*symbol).start);
         variables
     }
@@ -568,6 +567,26 @@ impl<'a, 's> Scopes<'a, 's> {
             })
             .collect()
     }
+}
+
+/// typescript-eslint unwraps one `as`, `<T>` or `!` around a direct `x = v`, `x += v` or `x++` target; behind
+/// `satisfies` or two wrappers the name is only read.
+fn writes_through_wrappers(identifier: Node) -> bool {
+    let mut outer = identifier;
+    let (mut wrappers, mut satisfies) = (0, false);
+    while let Some(parent) = outer.parent().filter(|parent| parent.node("expression") == Some(outer)) {
+        match parent.kind() {
+            "TSSatisfiesExpression" => satisfies = true,
+            "TSAsExpression" | "TSNonNullExpression" | "TSTypeAssertion" => {}
+            _ => break,
+        }
+        wrappers += 1;
+        outer = parent;
+    }
+    let target = outer.parent().is_some_and(|parent| {
+        parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(outer))
+    });
+    !(target && (satisfies || wrappers > 1))
 }
 
 #[cfg(test)]
@@ -739,24 +758,4 @@ mod tests {
             "scopes of {depth} nested blocks took {spent:?}"
         );
     }
-}
-
-/// typescript-eslint unwraps one `as`, `<T>` or `!` around a direct `x = v`, `x += v` or `x++` target; behind
-/// `satisfies` or two wrappers the name is only read.
-fn writes_through_wrappers(identifier: Node) -> bool {
-    let mut outer = identifier;
-    let (mut wrappers, mut satisfies) = (0, false);
-    while let Some(parent) = outer.parent().filter(|parent| parent.node("expression") == Some(outer)) {
-        match parent.kind() {
-            "TSSatisfiesExpression" => satisfies = true,
-            "TSAsExpression" | "TSNonNullExpression" | "TSTypeAssertion" => {}
-            _ => break,
-        }
-        wrappers += 1;
-        outer = parent;
-    }
-    let target = outer.parent().is_some_and(|parent| {
-        parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(outer))
-    });
-    !(target && (satisfies || wrappers > 1))
 }

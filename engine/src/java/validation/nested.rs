@@ -8,6 +8,7 @@ use crate::engine::{FileRule, Project};
 use crate::java::helpers::{annotation_names, modifiers};
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Resolver, class_at};
+use crate::java::validation::provider::carries;
 use crate::java::wiring::in_main;
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
@@ -36,13 +37,6 @@ fn validated_without_group(file: &SourceFile, scope: &FileScope, parameter: Node
         && modifiers(parameter).is_some_and(|holder| !file.text_of(holder).contains(".class"))
 }
 
-/// Whether an annotation's simple name is one of `wanted`.
-fn carries(file: &SourceFile, node: Node, wanted: &[&str]) -> bool {
-    annotation_names(file, node)
-        .iter()
-        .any(|written| wanted.contains(&simple(written)))
-}
-
 /// Whether something checks the parameter: `@Validated` on it, or `@Valid` where Spring or a container looks.
 fn entry(file: &SourceFile, scope: &FileScope, parameter: Node) -> bool {
     let method = parent(parameter)
@@ -59,10 +53,7 @@ fn entry(file: &SourceFile, scope: &FileScope, parameter: Node) -> bool {
 /// The types `name` extends or implements, however far up, those outside the run included.
 fn above<'c>(classes: &'c HashMap<String, Class>, name: &str) -> HashSet<&'c String> {
     let mut found = HashSet::new();
-    let mut open: Vec<&String> = classes
-        .get(name)
-        .map(|class| class.supers.iter().collect())
-        .unwrap_or_default();
+    let mut open: Vec<&String> = classes.get(name).map_or_default(|class| class.supers.iter().collect());
     while let Some(next) = open.pop() {
         if found.insert(next) {
             open.extend(classes.get(next).into_iter().flat_map(|class| &class.supers));
@@ -130,7 +121,7 @@ impl FileRule for NestedConstraintsNotCascaded {
             }
             "formal_parameter" if entry(file, &scope, node) => {
                 let kind = node.child_by_field_name("type");
-                entries.extend(kind.map(|kind| held(file, &resolver, kind)).unwrap_or_default());
+                entries.extend(kind.map_or_default(|kind| held(file, &resolver, kind)));
             }
             "type_identifier" if by_hand => mentioned.push(file.text_of(node).to_string()),
             "method_invocation" if by_hand => {

@@ -6,6 +6,7 @@ use super::nodes::position;
 use super::vars::{Named, named};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent};
+use crate::java::errorprone::owners::is_descendant;
 use crate::java::helpers::arguments;
 use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
@@ -32,7 +33,7 @@ enum Fixer<'t> {
     Extension(Node<'t>),
 }
 
-fn resolved<'t>(context: &Context, node: Node<'t>) -> Option<(Call, String)> {
+fn resolved(context: &Context, node: Node<'_>) -> Option<(Call, String)> {
     if node.kind() != "method_invocation" {
         return None;
     }
@@ -42,17 +43,16 @@ fn resolved<'t>(context: &Context, node: Node<'t>) -> Option<(Call, String)> {
 }
 
 fn parameters(call: &Call) -> Vec<String> {
-    call.method.parameters.iter().map(|kind| kind.name()).collect()
-}
-
-fn descends(context: &Context, owner: &str, classes: &[&str]) -> bool {
-    classes
+    call.method
+        .parameters
         .iter()
-        .any(|class| context.resolver.index.is_subtype(owner, class))
+        .map(super::super::types::model::Type::name)
+        .collect()
 }
 
 fn is_proto_call(context: &Context, node: Node) -> bool {
-    resolved(context, node).is_some_and(|(call, owner)| !call.method.is_static && descends(context, &owner, &PROTO))
+    resolved(context, node)
+        .is_some_and(|(call, owner)| !call.method.is_static && is_descendant(context, &owner, &PROTO))
 }
 
 fn returns_list(context: &Context, node: Node) -> bool {
@@ -93,11 +93,11 @@ fn matches_fixer<'t>(context: &Context, tree: Node<'t>) -> Option<Fixer<'t>> {
     if call.method.is_static
         && name == "valueOf"
         && parameters(&call) == ["java.lang.String"]
-        && descends(context, &owner, &["java.lang.Enum", "java.lang.Number"])
+        && is_descendant(context, &owner, &["java.lang.Enum", "java.lang.Number"])
     {
         return Some(Fixer::Empty);
     }
-    if call.method.is_static || !descends(context, &owner, &PROTO) {
+    if call.method.is_static || !is_descendant(context, &owner, &PROTO) {
         return None;
     }
     let args = arguments(tree);
@@ -112,15 +112,19 @@ fn matches_fixer<'t>(context: &Context, tree: Node<'t>) -> Option<Fixer<'t>> {
         return Some(Fixer::Vector(tree));
     }
     let params = parameters(&call);
-    let no_fix = (descends(context, &owner, &[MESSAGE_OR_BUILDER])
+    let no_fix = (is_descendant(context, &owner, &[MESSAGE_OR_BUILDER])
         && name == "getRepeatedField"
         && params == [FIELD_DESCRIPTOR, "int"])
-        || (descends(context, &owner, &[EXTENDABLE]) && name == "getExtension" && params == [EXTENSION_LITE, "int"])
-        || (descends(context, &owner, &[MESSAGE_OR_BUILDER]) && name == "getField" && params == [FIELD_DESCRIPTOR]);
+        || (is_descendant(context, &owner, &[EXTENDABLE])
+            && name == "getExtension"
+            && params == [EXTENSION_LITE, "int"])
+        || (is_descendant(context, &owner, &[MESSAGE_OR_BUILDER])
+            && name == "getField"
+            && params == [FIELD_DESCRIPTOR]);
     if no_fix {
         return Some(Fixer::Empty);
     }
-    if descends(context, &owner, &[EXTENDABLE]) && name == "getExtension" && params == [EXTENSION_LITE] {
+    if is_descendant(context, &owner, &[EXTENDABLE]) && name == "getExtension" && params == [EXTENSION_LITE] {
         let given = context.resolver.type_of(*args.first()?)?;
         return Some(match index.arguments_as(&given, EXTENSION_LITE) {
             Some(parts)

@@ -1,5 +1,6 @@
 //! The documentation comments of `no-unknown-in-domain`: the tags whose type mentions `unknown` as a member, read
 //! as the plugin's JSDoc parser reads them (`unknownMemberTags`). Only the tags that can be selected are parsed.
+use crate::typescript::rules::comments::jsdoc::take_type;
 use crate::typescript::strings::is_space;
 use fancy_regex::{Error, Regex};
 use std::sync::LazyLock;
@@ -35,24 +36,6 @@ fn trim(text: &str) -> &str {
 
 fn without_strings(kind: &str) -> String {
     STRING_LITERAL.replace_all(kind, "\"\"").into_owned()
-}
-
-fn take_type(text: &str) -> Option<(String, String)> {
-    if !text.starts_with('{') {
-        return None;
-    }
-    let mut depth = 0i32;
-    for (index, character) in text.char_indices() {
-        depth += match character {
-            '{' => 1,
-            '}' => -1,
-            _ => 0,
-        };
-        if depth == 0 {
-            return Some((trim(&text[1..index]).to_string(), trim(&text[index + 1..]).to_string()));
-        }
-    }
-    None
 }
 
 fn parse_tag(tag: &str, body: &str) -> Result<Option<Tag>, Error> {
@@ -116,10 +99,10 @@ fn regions(text: &str) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
     let mut open: Vec<(u16, usize)> = Vec::new();
     for (index, unit) in units.iter().copied().enumerate() {
-        if unit == b'(' as u16 || unit == b'{' as u16 {
+        if unit == u16::from(b'(') || unit == u16::from(b'{') {
             open.push((unit, index));
         }
-        if unit == b')' as u16 || unit == b'}' as u16 {
+        if unit == u16::from(b')') || unit == u16::from(b'}') {
             let Some((kind, start)) = open.pop() else { continue };
             let arrow = || {
                 let rest = &units[index + 1..];
@@ -127,9 +110,9 @@ fn regions(text: &str) -> Vec<(usize, usize)> {
                     .iter()
                     .take_while(|unit| char::from_u32(u32::from(**unit)).is_some_and(is_space))
                     .count();
-                rest[skipped..].starts_with(&[b'=' as u16, b'>' as u16])
+                rest[skipped..].starts_with(&[u16::from(b'='), u16::from(b'>')])
             };
-            if kind == b'{' as u16 || arrow() {
+            if kind == u16::from(b'{') || arrow() {
                 found.push((start, index));
             }
         }

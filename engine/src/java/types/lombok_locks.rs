@@ -73,23 +73,20 @@ impl Resolver<'_> {
         if !self.index.lombok || method.kind() != "method_declaration" || has_modifier(method, "abstract") {
             return None;
         }
-        let annotations = modifiers(method).map(children).unwrap_or_default();
-        let annotation = annotations
+        let annotations = modifiers(method).map_or_default(children);
+        let mut annotation = annotations
             .into_iter()
             .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"));
-        let (annotation, kind) = annotation
-            .filter_map(|part| Some((part, self.lock_annotation(method, part)?)))
-            .next()?;
+        let (annotation, kind) = annotation.find_map(|part| Some((part, self.lock_annotation(method, part)?)))?;
         let arguments = annotation
             .field("arguments")
-            .map(|list| self.file.text_of(list))
-            .unwrap_or_default();
+            .map_or_default(|list| self.file.text_of(list));
         let value = arguments.split('"').nth(1).unwrap_or_default();
         let made = value.is_empty();
         let name = match () {
-            _ if !made => value.to_string(),
-            _ if has_modifier(method, "static") => "$LOCK".to_string(),
-            _ => "$lock".to_string(),
+            () if !made => value.to_string(),
+            () if has_modifier(method, "static") => "$LOCK".to_string(),
+            () => "$lock".to_string(),
         };
         Some(LombokLock { kind, name, made })
     }

@@ -10,6 +10,7 @@ use crate::typescript::rules::repeated_work::first_def;
 use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::value_collections::costly_forms::lookup::receivers::is_callee;
 use kept::{adds_nothing_new, rewrites, stays_short};
 
 const LISTENING: &[&str] = &["addEventListener", "addListener", "on", "prependListener"];
@@ -41,17 +42,10 @@ fn is_repeated_part(parent: Node, child: Node) -> bool {
             .any(|key| parent.node(key) == Some(child))
 }
 
-pub(super) fn is_called_at_once(function: Node) -> bool {
-    let outer = outer_of(function);
-    outer
-        .parent()
-        .is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(outer))
-}
-
 pub(super) fn repeated_region(node: Node, listeners: bool) -> Option<Node> {
     let mut child = node;
     for parent in node.ancestors() {
-        if is_function(parent) && !is_called_at_once(parent) {
+        if is_function(parent) && !is_callee(parent) {
             let repeats = callback_role(parent) == Some(Role::Callback) || (listeners && is_data_listener(parent));
             return repeats.then_some(parent);
         }

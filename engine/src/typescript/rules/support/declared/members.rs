@@ -1,6 +1,7 @@
 //! `analysis/imported/member-steps.mts`: the members an expression goes through, and the values of an object literal.
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub enum Step {
@@ -14,8 +15,8 @@ pub fn key_of(node: Node) -> Option<String> {
         return name_of(Some(key));
     }
     match key.get("value") {
-        Value::Text(..) => key.text("value").map(|text| text.into_owned()),
-        _ => key.text("raw").map(|text| text.into_owned()),
+        Value::Text(..) => key.text("value").map(Cow::into_owned),
+        _ => key.text("raw").map(Cow::into_owned),
     }
 }
 

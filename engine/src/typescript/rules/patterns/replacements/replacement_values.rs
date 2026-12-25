@@ -1,9 +1,8 @@
 //! `replacement-values.mts`: whether a replacement string can hold a `$` that `replace` would expand.
 use super::authored_values::is_authored_text;
-use crate::typescript::rules::patterns::syntax::{
-    callee_name_of, operands_of, resolve_constant, string_value, unwrapped,
-};
+use crate::typescript::rules::patterns::syntax::{operands_of, resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::signatures::Scope;
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -39,7 +38,7 @@ fn is_escaping_replace(call: Node) -> bool {
     let Some(callee) = call.node("callee") else {
         return false;
     };
-    if !matches!(callee_name_of(callee).as_deref(), Some("replace" | "replaceAll")) {
+    if !matches!(callee_name(callee).as_deref(), Some("replace" | "replaceAll")) {
         return false;
     }
     let Some(pattern) = call.nodes("arguments").first().copied() else {
@@ -58,7 +57,7 @@ fn is_escaping_replace(call: Node) -> bool {
 fn text_source(call: Node) -> Option<Node> {
     let callee = call.node("callee")?;
     if callee.is("MemberExpression") {
-        let method = callee_name_of(callee)?;
+        let method = callee_name(callee)?;
         return if TEXT_METHODS.contains(&method.as_str()) {
             callee.node("object")
         } else {
@@ -119,7 +118,7 @@ fn structure_plan(target: Node) -> Plan {
         "CallExpression" => {
             let source = text_source(target);
             let escaping =
-                callee_name_of(target.node("callee").unwrap_or(target)).is_some_and(|name| ESCAPE_NAME.is_match(&name));
+                callee_name(target.node("callee").unwrap_or(target)).is_some_and(|name| ESCAPE_NAME.is_match(&name));
             if is_escaping_replace(target) || escaping {
                 return Plan {
                     settled: true,

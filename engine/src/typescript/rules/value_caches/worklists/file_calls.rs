@@ -21,7 +21,7 @@ fn is_module_level(statement: Option<Node>) -> bool {
     statement.is_some_and(|statement| statement.is("Program") || statement.is("ExportNamedDeclaration"))
 }
 
-fn member_entry<'v>(member: Node<'v>, owner: u32) -> Option<(Key, Node<'v>)> {
+fn member_entry(member: Node<'_>, owner: u32) -> Option<(Key, Node<'_>)> {
     if !(member.is("MethodDefinition") || member.is("PropertyDefinition")) || member.flag("computed") {
         return None;
     }

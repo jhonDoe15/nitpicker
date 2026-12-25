@@ -89,7 +89,7 @@ fn always_throws(graph: &Cfg) -> bool {
                     && block
                         .steps
                         .last()
-                        .is_some_and(|last| matches!(last.kind(), "throw_statement" | "method_invocation"))
+                        .is_some_and(|last| matches!(last.kind(), "throw_statement" | "method_invocation"));
             }
             Exit::Jump(to) => todo.push(*to),
             Exit::Branch(_, holds, fails) => todo.extend([*holds, *fails]),
@@ -101,7 +101,7 @@ fn always_throws(graph: &Cfg) -> bool {
     throws && !returns
 }
 
-impl<'a> Context<'a> {
+impl Context<'_> {
     /// What a call does after it returns, for the flow graphs of the detectors: nothing, or it never returns.
     pub fn guards(&self, call: Node) -> Vec<Guard> {
         if self.halts(call) {
@@ -133,8 +133,7 @@ impl<'a> Context<'a> {
 
     /// The method a call made as a statement names. A call whose result is used is taken to return.
     fn statement_call(&self, call: Node) -> Option<Call> {
-        if call.kind() != "method_invocation"
-            || !parent(call).is_some_and(|above| above.kind() == "expression_statement")
+        if call.kind() != "method_invocation" || parent(call).is_none_or(|above| above.kind() != "expression_statement")
         {
             return None;
         }

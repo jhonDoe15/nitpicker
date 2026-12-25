@@ -9,6 +9,7 @@ use crate::typescript::rules::test_quality::runner_words::runner_word;
 use crate::typescript::rules::test_runtime::runner_apis::{Apis, sets_fake_clock, spied_pair};
 use crate::typescript::rules::test_values::find_variable;
 use crate::typescript::rules::testing_library::nodes::string_literal;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const RULE: &str = "no-real-time-random-or-network";
@@ -57,7 +58,7 @@ fn track_import(bindings: &mut HashMap<String, Binding>, node: Node) {
             specifier
                 .node("imported")
                 .and_then(|imported| imported.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         } else {
             Some("*".into())
         };

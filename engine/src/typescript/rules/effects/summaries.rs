@@ -117,8 +117,7 @@ impl State {
         }
         let body = At::of(types, function).and_then(|function| function.child("body"));
         let found: Vec<Resolved> = body
-            .map(|body| calls_in(&body))
-            .unwrap_or_default()
+            .map_or_default(|body| calls_in(&body))
             .iter()
             .filter_map(|call| self.resolve(types, call))
             .collect();

@@ -126,7 +126,7 @@ fn pretty(origin: &str, entry: &Entry) -> String {
     format!("{name}({})", simple_names(&entry.1.shown.replace(", ", ",")))
 }
 
-fn class_members<'t>(node: Node<'t>) -> Vec<Node<'t>> {
+fn class_members(node: Node<'_>) -> Vec<Node<'_>> {
     let body = match node.kind() {
         "object_creation_expression" => children(node).into_iter().find(|part| part.kind() == "class_body"),
         _ => node.child_by_field_name("body"),

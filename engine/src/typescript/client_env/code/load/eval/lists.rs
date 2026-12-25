@@ -5,7 +5,7 @@ use super::Eval;
 use oxc_ast::ast::{ArrayExpression, Expression};
 use oxc_span::GetSpan;
 
-impl<'m, 'b> Eval<'m, 'b> {
+impl<'b> Eval<'_, 'b> {
     pub(super) fn list(&mut self, list: &'b ArrayExpression<'b>) -> Evaluated {
         let mut values = Vec::new();
         for each in &list.elements {

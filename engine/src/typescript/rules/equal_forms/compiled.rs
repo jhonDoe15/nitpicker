@@ -8,6 +8,7 @@ use crate::typescript::rules::repeated_runs::{called_member, member_name, unwrap
 use crate::typescript::rules::repeated_work::is_global;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 /// What a method of the cheaper form is called on: a part of the slower form, or a global such as `Object`.
@@ -50,7 +51,7 @@ fn globals(root: Node) -> Vec<String> {
         .filter_map(|member| member.node("object"));
     objects
         .filter(|object| object.is("Identifier") && meta(*object).is_none())
-        .filter_map(|object| object.name().map(|name| name.into_owned()))
+        .filter_map(|object| object.name().map(Cow::into_owned))
         .collect()
 }
 

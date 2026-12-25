@@ -98,7 +98,7 @@ fn parameters(context: &Context, call: Node, wanted: &[&str]) -> bool {
             .parameters
             .iter()
             .map(Type::name)
-            .eq(wanted.iter().map(|name| name.to_string()))
+            .eq(wanted.iter().map(ToString::to_string))
     })
 }
 
@@ -188,16 +188,16 @@ fn junit(context: &Context, call: Node, kind: Kind) -> bool {
     } else {
         return false;
     };
-    if let (Some(tolerance), Some(actual)) = (number_as(context, tolerance, kind), number_as(context, actual, kind)) {
-        if let Some(gap) = kind.intolerant(tolerance, actual) {
-            let last = list[list.len() - 1];
-            report(
-                context,
-                call,
-                gap,
-                Fix::replace(last.start_byte(), last.end_byte(), "0"),
-            );
-        }
+    if let (Some(tolerance), Some(actual)) = (number_as(context, tolerance, kind), number_as(context, actual, kind))
+        && let Some(gap) = kind.intolerant(tolerance, actual)
+    {
+        let last = list[list.len() - 1];
+        report(
+            context,
+            call,
+            gap,
+            Fix::replace(last.start_byte(), last.end_byte(), "0"),
+        );
     }
     true
 }
@@ -228,8 +228,7 @@ fn truth(context: &Context, call: Node, kind: Kind) -> bool {
     let Some(assertion) = receiver(within) else { return true };
     let method = within
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let replacement = if method.contains("Not") {
         "isNotEqualTo"
     } else {

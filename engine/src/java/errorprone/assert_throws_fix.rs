@@ -180,7 +180,7 @@ pub fn try_fail_to_assert_throws(
         (Some(first), Some(end)) => {
             fix = fix
                 .and(last.end(), first.start_byte(), "\n")
-                .and(end.end_byte(), tree.end_byte(), suffix)
+                .and(end.end_byte(), tree.end_byte(), suffix);
         }
         _ => fix = fix.and(last.end(), tree.end_byte(), suffix),
     }

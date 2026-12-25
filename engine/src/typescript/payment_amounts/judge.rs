@@ -101,9 +101,10 @@ impl Judge {
             return None;
         }
         let fallback = candidate.written.unwrap_or(candidate.call);
-        let place = match self.lexical(candidate.call) {
-            true => fallback,
-            false => picked.handed.unwrap_or(fallback),
+        let place = if self.lexical(candidate.call) {
+            fallback
+        } else {
+            picked.handed.unwrap_or(fallback)
         };
         Some(Finding {
             place,
@@ -125,7 +126,7 @@ impl Judge {
 
 impl<'a> Rules<'a> for Judge {
     fn call(&mut self, call: &Call<'_, 'a>) -> Option<Value<'a>> {
-        let name = call.segments.last().map(String::as_str).unwrap_or_default();
+        let name = call.segments.last().map_or_default(String::as_str);
         if words::asks_for_a_role(name) || words::checks_a_signature(name) {
             self.silenced = true;
         }

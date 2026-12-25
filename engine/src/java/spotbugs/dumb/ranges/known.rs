@@ -388,10 +388,7 @@ impl<'c, 'a> Known<'c, 'a> {
             "method_invocation" => {
                 let name = self.context.text(node.child_by_field_name("name")?);
                 let object = unwrap(node.child_by_field_name("object")?);
-                let listed = node
-                    .child_by_field_name("arguments")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let listed = node.child_by_field_name("arguments").map_or_default(named_children);
                 if !listed.is_empty() {
                     return None;
                 }

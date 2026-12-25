@@ -53,7 +53,7 @@ fn max_depth() -> usize {
 }
 
 /// The tree the scan reports, by the rule above: the slot at depth `max + 2` makes its parent the hit.
-fn last_hit<'t>(slots: &[Slot<'t>], max: usize) -> (Hit, Option<usize>) {
+fn last_hit(slots: &[Slot<'_>], max: usize) -> (Hit, Option<usize>) {
     let mut parents: Vec<usize> = Vec::new();
     let mut hit = Hit::None;
     let mut at = None;
@@ -145,7 +145,7 @@ fn lombok_reaches(context: &Context, slots: &[Slot], max: usize) -> bool {
 
 pub fn deeply_nested(context: &Context, root: Node) {
     if let Some(folder) = crate::engine::settings::debug_value("javac-tree-out") {
-        dump(context, root, &folder);
+        dump(context, root, folder);
     }
     let max = max_depth();
     let depth = parse_depth(root);

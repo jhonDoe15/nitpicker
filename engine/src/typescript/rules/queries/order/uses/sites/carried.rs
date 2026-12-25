@@ -6,9 +6,10 @@ use crate::typescript::rules::queries::order::uses::{first_argument, later_refer
 use crate::typescript::rules::security_values::{
     call_name, defs, is_function_node, member_name, resolve_constant, static_key, string_value, unwrapped,
 };
+use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -97,15 +98,7 @@ fn is_bound_name(name: Option<String>) -> bool {
 }
 
 fn raw_text(quasi: Node) -> String {
-    match quasi.get("value") {
-        Value::Node(index) => quasi
-            .view
-            .at(index)
-            .text("raw")
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
-        _ => String::new(),
-    }
+    nodes::raw_text(quasi).unwrap_or_default()
 }
 
 /// `isPageBound`: a filter or an offset says with this value where a page of rows starts.

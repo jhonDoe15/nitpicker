@@ -1,7 +1,7 @@
 use super::derive::HandwrittenDerive;
 use crate::rust::rules::lines;
 
-const DERIVED: &str = r#"
+const DERIVED: &str = r"
 use std::hash::{Hash, Hasher};
 pub struct Point { x: i32, y: String }
 impl Clone for Point {
@@ -31,9 +31,9 @@ impl Copy for Id {}
 impl std::cmp::PartialEq for Id {
     fn eq(&self, rhs: &Self) -> bool { self.0 == rhs.0 && self.1 == rhs.1 }
 }
-"#;
+";
 
-const OWN: &str = r#"
+const OWN: &str = r"
 use std::hash::{Hash, Hasher};
 use crate::traits::PartialEq as Same;
 pub struct Point { x: i32, y: i32 }
@@ -149,7 +149,7 @@ pub struct Versus { a: u8 }
 impl PartialEq<u8> for Versus {
     fn eq(&self, other: &u8) -> bool { self.a == *other }
 }
-"#;
+";
 
 #[test]
 fn an_impl_that_derive_gives_is_reported() {
@@ -161,7 +161,7 @@ fn an_impl_that_does_anything_else_is_left_alone() {
     assert_eq!(lines(&HandwrittenDerive, "src/a.rs", OWN), Vec::<usize>::new());
 }
 
-const NESTED: &str = r#"
+const NESTED: &str = r"
 use std::{hash::{Hash as Digest, /* { */ Hasher}, fmt::{self}};
 use {core::clone::Clone, crate::{traits::{Copy}, other::*}};
 #[derive(PartialEq, Eq)]
@@ -180,7 +180,7 @@ impl Clone for B {
 #[derive(Clone)]
 pub struct C(u32);
 impl Copy for C {}
-"#;
+";
 
 #[test]
 fn a_trait_is_known_through_a_nested_use_list() {

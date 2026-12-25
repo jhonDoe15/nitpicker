@@ -30,7 +30,7 @@ pub fn tracked<'v>(program: Node<'v>, tracking: Tracking, mut visit: impl FnMut(
         }
         visit(node, &bindings);
         let mut children = node.children();
-        children.sort_by_key(|child| child.start());
+        children.sort_by_key(Node::start);
         pending.extend(children.into_iter().rev());
     }
 }

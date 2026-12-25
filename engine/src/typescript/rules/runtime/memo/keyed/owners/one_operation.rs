@@ -83,7 +83,7 @@ fn constructor_of(body: Node) -> Option<Node> {
 }
 
 pub fn is_class_for_one_operation(source: &str, body: Node) -> bool {
-    let decorators = body.parent().map(|class| class.nodes("decorators")).unwrap_or_default();
+    let decorators = body.parent().map_or_default(|class| class.nodes("decorators"));
     decorators
         .into_iter()
         .any(|decorator| OPERATION_SCOPE.is_match(source_of(source, decorator)))

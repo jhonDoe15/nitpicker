@@ -230,11 +230,7 @@ impl crate::engine::FileRule for IoInLoop {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let files = self
-            .0
-            .lock()
-            .map(|mut files| std::mem::take(&mut *files))
-            .unwrap_or_default();
+        let files = self.0.lock().map_or_default(|mut files| std::mem::take(&mut *files));
         let (mut seen, mut twice) = (HashSet::new(), HashSet::new());
         for name in files.values().flat_map(|found| &found.declared) {
             if !seen.insert(name) {

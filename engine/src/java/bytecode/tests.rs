@@ -109,7 +109,11 @@ fn a_ret_returns_to_the_node_after_the_jsr_with_the_callers_values_in_unused_loc
         .expect("method");
     let frames = analysis::analyze(&class.name, method, &mut SourceInterpreter).expect("analysable");
     let after_jsr = frames[3].as_ref().expect("reached");
-    let producers: Vec<&[u32]> = after_jsr.locals().iter().map(|value| value.producers()).collect();
+    let producers: Vec<&[u32]> = after_jsr
+        .locals()
+        .iter()
+        .map(super::analysis::source::SourceValue::producers)
+        .collect();
     assert_eq!(producers, [&[][..], &[7], &[6]]);
     let ret = frames[8].as_ref().expect("reached");
     assert_eq!(ret.locals()[2].producers(), [6]);

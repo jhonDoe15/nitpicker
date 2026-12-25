@@ -53,9 +53,7 @@ pub fn check(context: &mut Context) {
         }
     }
     for (start, end, declaration) in found {
-        let conditions = declaration
-            .map(|path| vec![(CONDITION.to_string(), path)])
-            .unwrap_or_default();
+        let conditions = declaration.map_or_default(|path| vec![(CONDITION.to_string(), path)]);
         context.report_when(RULE, start, Some(end), MESSAGE.to_string(), conditions);
     }
 }

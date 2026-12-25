@@ -19,9 +19,7 @@ fn nodes<'f>(reader: &Reader<'f>, site: &Site) -> Vec<Node<'f>> {
         .within
         .iter()
         .fold(root, |holder, name| declared::module_body(file, holder?, name));
-    holder
-        .map(|holder| declared::items(file, holder, site))
-        .unwrap_or_default()
+    holder.map_or_default(|holder| declared::items(file, holder, site))
 }
 
 fn attributes<'f>(reader: &Reader<'f>, item: Node<'f>) -> Vec<&'f str> {

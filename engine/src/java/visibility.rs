@@ -24,8 +24,7 @@ pub fn imports(file: &SourceFile) -> Vec<String> {
             let name = children(node)
                 .into_iter()
                 .find(|child| matches!(child.kind(), "scoped_identifier" | "identifier"))
-                .map(|child| file.text_of(child).to_string())
-                .unwrap_or_default();
+                .map_or_default(|child| file.text_of(child).to_string());
             if star { format!("{name}.*") } else { name }
         })
         .collect()

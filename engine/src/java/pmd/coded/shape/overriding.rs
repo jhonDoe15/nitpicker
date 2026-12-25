@@ -24,13 +24,11 @@ fn visibility_of(method: &crate::java::types::model::Method) -> &'static str {
 }
 
 fn formals(ctx: &Ctx, method: u32) -> Vec<u32> {
-    ctx.kid(method, "FormalParameters")
-        .map(|list| {
-            ctx.kids_named(list, "FormalParameter")
-                .filter_map(|formal| ctx.kid(formal, "VariableId"))
-                .collect()
-        })
-        .unwrap_or_default()
+    ctx.kid(method, "FormalParameters").map_or_default(|list| {
+        ctx.kids_named(list, "FormalParameter")
+            .filter_map(|formal| ctx.kid(formal, "VariableId"))
+            .collect()
+    })
 }
 
 fn mentions_variable(kind: &Type) -> bool {
@@ -61,8 +59,7 @@ fn calls_overridden(ctx: &Ctx, method: u32, call: u32) -> Option<(&'static str, 
     let index = ctx.machine.resolver.index;
     let package = index
         .get(&resolved.declaring)
-        .map(|info| info.package.clone())
-        .unwrap_or_default();
+        .map_or_default(|info| info.package.clone());
     Some((visibility_of(target), package))
 }
 

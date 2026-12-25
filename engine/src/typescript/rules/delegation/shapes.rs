@@ -3,6 +3,7 @@
 use super::names::string_literal;
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const WRAPPERS: &[&str] = &[
     "TSNonNullExpression",
@@ -25,7 +26,7 @@ pub fn stripped(node: Node) -> Node {
 fn property_name(member: Node) -> Option<String> {
     let property = member.node("property")?;
     if property.is("Identifier") && !member.flag("computed") {
-        return property.name().map(|name| name.into_owned());
+        return property.name().map(Cow::into_owned);
     }
     string_literal(property)
 }
@@ -79,8 +80,7 @@ pub fn is_void_annotation(annotation: Option<Node>) -> bool {
     }
     let arguments = kind
         .node("typeArguments")
-        .map(|arguments| arguments.nodes("params"))
-        .unwrap_or_default();
+        .map_or_default(|arguments| arguments.nodes("params"));
     arguments
         .first()
         .is_some_and(|argument| matches!(argument.kind(), "TSVoidKeyword" | "TSUndefinedKeyword"))

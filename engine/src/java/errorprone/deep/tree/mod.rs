@@ -10,6 +10,7 @@ use super::{CHECK, Slot};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::children;
+pub use crate::java::errorprone::positions::token;
 use tree_sitter::Node;
 
 pub struct Build<'c, 't> {
@@ -46,14 +47,6 @@ pub fn written_type(holder: Node) -> Option<Node> {
             .into_iter()
             .find(|part| !skipped.contains(&part.kind()))
     })
-}
-
-/// The first token child with this text.
-pub fn token(node: Node, text: &str) -> Option<usize> {
-    children(node)
-        .into_iter()
-        .find(|part| !part.is_named() && part.kind() == text)
-        .map(|part| part.start_byte())
 }
 
 pub const CLASSES: [&str; 5] = [
@@ -164,10 +157,7 @@ impl<'c, 't> Build<'c, 't> {
         self.push(
             0,
             "COMPILATION_UNIT",
-            Some(
-                all.first()
-                    .map_or(self.context.file.text.len(), |first| first.start_byte()),
-            ),
+            Some(all.first().map_or(self.context.file.text.len(), Node::start_byte)),
             Some(root),
         );
         match items.iter().find(|part| part.kind() == "package_declaration") {
@@ -203,7 +193,7 @@ impl<'c, 't> Build<'c, 't> {
             let dot = children(import)
                 .into_iter()
                 .filter(|part| part.kind() == ".")
-                .last()
+                .next_back()
                 .map(|part| part.start_byte());
             self.push(2, "MEMBER_SELECT", dot, Some(import));
             self.name(*name, 3);
@@ -273,7 +263,7 @@ impl<'c, 't> Build<'c, 't> {
         } else {
             class.child_by_field_name("body")
         };
-        let mut items: Vec<Node<'t>> = body.map(code_children).unwrap_or_default();
+        let mut items: Vec<Node<'t>> = body.map_or_default(code_children);
         if let Some(position) = items.iter().position(|part| part.kind() == "enum_body_declarations") {
             let tail = code_children(items.remove(position));
             items.extend(tail);
@@ -302,7 +292,7 @@ impl<'c, 't> Build<'c, 't> {
         match item.kind() {
             "field_declaration" | "constant_declaration" => self.fields(item, level),
             "method_declaration" | "constructor_declaration" | "annotation_type_element_declaration" => {
-                self.method(item, level)
+                self.method(item, level);
             }
             "compact_constructor_declaration" => self.compact_constructor(item, level),
             "block" => self.statement(item, level),

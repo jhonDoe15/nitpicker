@@ -105,8 +105,7 @@ impl Classes {
         self.class(name)
             .and_then(|class| class.signature.as_deref())
             .and_then(signature::class)
-            .map(|found| found.parameters)
-            .unwrap_or_default()
+            .map_or_default(|found| found.parameters)
     }
 
     /// ArchUnit's `getSuperclass` with its type arguments; an interface has none.

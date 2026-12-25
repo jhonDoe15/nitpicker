@@ -1,6 +1,7 @@
 //! The members of the run's own classes as javac wrote them into the build's class files: access bits, the methods
 //! Lombok wrote (`@lombok.Generated`), their first lines and the fields their code loads and stores. Read only for
 //! runs over code compiled with Lombok, from the class directories the build gives (`Options::classes`).
+use super::classfile::Reader;
 use rayon::prelude::*;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -163,33 +164,6 @@ impl CompiledClass {
     /// The lowest line any method has code on: where SpotBugs places findings about the whole class.
     pub fn first_line(&self) -> Option<usize> {
         self.methods.iter().filter_map(|method| method.line).min()
-    }
-}
-
-struct Reader<'a> {
-    data: &'a [u8],
-    at: usize,
-}
-
-impl Reader<'_> {
-    fn u1(&mut self) -> Option<u8> {
-        let value = *self.data.get(self.at)?;
-        self.at += 1;
-        Some(value)
-    }
-    fn u2(&mut self) -> Option<u16> {
-        let bytes = self.data.get(self.at..self.at + 2)?;
-        self.at += 2;
-        Some(u16::from_be_bytes([bytes[0], bytes[1]]))
-    }
-    fn u4(&mut self) -> Option<u32> {
-        let bytes = self.data.get(self.at..self.at + 4)?;
-        self.at += 4;
-        Some(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
-    }
-    fn skip(&mut self, count: usize) -> Option<()> {
-        self.at = self.at.checked_add(count)?;
-        (self.at <= self.data.len()).then_some(())
     }
 }
 
@@ -434,15 +408,12 @@ fn class_signature(bytes: &[u8], mut at: usize, out: &mut BTreeSet<String>) -> u
             }
             at += 1;
         }
-        match bytes.get(at) {
-            Some(b'.') => {
-                name.push('$');
-                at += 1;
-            }
-            _ => {
-                at += 1;
-                break;
-            }
+        if let Some(b'.') = bytes.get(at) {
+            name.push('$');
+            at += 1;
+        } else {
+            at += 1;
+            break;
         }
     }
     out.insert(name);
@@ -954,6 +925,13 @@ pub fn read(directories: &[PathBuf]) -> HashMap<String, CompiledClass> {
 
 /// A method's erased parameter types the way SpotBugs prints them: simple binary names, `[]` for arrays.
 pub fn shown_parameters(descriptor: &str) -> Vec<String> {
+    parameters_shown_as(descriptor, |name| {
+        name.rsplit('/').next().unwrap_or_default().to_string()
+    })
+}
+
+/// The parameter types of a method descriptor in source form, with `named` for the names of classes.
+pub fn parameters_shown_as(descriptor: &str, named: impl Fn(&str) -> String) -> Vec<String> {
     let inside = descriptor
         .strip_prefix('(')
         .and_then(|rest| rest.split_once(')'))
@@ -966,10 +944,7 @@ pub fn shown_parameters(descriptor: &str) -> Vec<String> {
             arrays += 1;
         }
         let base = match letters.next() {
-            Some('L') => {
-                let name: String = letters.by_ref().take_while(|letter| *letter != ';').collect();
-                name.rsplit('/').next().unwrap_or_default().to_string()
-            }
+            Some('L') => named(&letters.by_ref().take_while(|letter| *letter != ';').collect::<String>()),
             Some(letter) => primitive(letter).to_string(),
             None => break,
         };

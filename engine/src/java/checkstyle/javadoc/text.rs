@@ -47,12 +47,11 @@ impl Parser<'_> {
                 break;
             }
             let tok = &self.toks[index];
-            match tok.ch() {
-                Some(c) => push_char(&mut text, tok, c),
-                None => {
-                    flush(&mut text, &mut inner);
-                    inner.push(tok.node());
-                }
+            if let Some(c) = tok.ch() {
+                push_char(&mut text, tok, c)
+            } else {
+                flush(&mut text, &mut inner);
+                inner.push(tok.node());
             }
             index += 1;
         }

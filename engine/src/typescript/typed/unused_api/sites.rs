@@ -114,8 +114,7 @@ fn is_fixed(table: &NodeTable, attribute: u32) -> bool {
 fn fixed_of(table: &NodeTable, opening: u32) -> HashSet<String> {
     let attributes = table
         .child(opening, "attributes")
-        .map(|attributes| table.listed(attributes, "properties"))
-        .unwrap_or_default();
+        .map_or_default(|attributes| table.listed(attributes, "properties"));
     let written = attributes
         .into_iter()
         .filter(|attribute| table.kind(*attribute) == K::JSX_ATTRIBUTE && is_fixed(table, *attribute));

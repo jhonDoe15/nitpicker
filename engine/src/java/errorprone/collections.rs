@@ -93,8 +93,7 @@ fn same_collection(context: &Context, collection: Node, looped: Node) -> bool {
     };
     let name = looped
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     same_variable(context, collection, receiver)
         && matches!(name, "entrySet" | "keySet" | "values")
         && context
@@ -115,13 +114,12 @@ fn enclosing_loop(context: &Context, call: Node, collection: Node) -> bool {
             | "interface_declaration"
             | "enum_declaration"
             | "record_declaration" => return false,
-            "enhanced_for_statement" => {
+            "enhanced_for_statement"
                 if up
                     .child_by_field_name("value")
-                    .is_some_and(|looped| same_collection(context, collection, looped))
-                {
-                    return true;
-                }
+                    .is_some_and(|looped| same_collection(context, collection, looped)) =>
+            {
+                return true;
             }
             _ => {}
         }
@@ -136,8 +134,7 @@ pub fn modify_collection_in_enhanced_for_loop(context: &Context, node: Node) {
     }
     let name = node
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if !COLLECTION.contains(&name) && !MAP.contains(&name) {
         return;
     }

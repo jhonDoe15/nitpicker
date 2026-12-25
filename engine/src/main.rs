@@ -69,7 +69,7 @@ fn main() {
         .spawn(move || run(command, &rest));
     if let Err(payload) = work
         .map_err(|problem| cli::fail(&format!("no work thread: {problem}")))
-        .and_then(|work| work.join())
+        .and_then(std::thread::JoinHandle::join)
     {
         std::process::exit(
             payload

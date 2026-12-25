@@ -1,5 +1,6 @@
 //! The shape of a class method that forwards its parameters to another method of `this`, read from the tree.
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const PUBLISHED_NAMES: [&str; 2] = ["of", "from"];
@@ -8,10 +9,10 @@ pub fn key_name(member: Node) -> Option<String> {
     let key = member.node("key")?;
     match key.kind() {
         "PrivateIdentifier" => key.name().map(|name| format!("#{name}")),
-        "Identifier" => key.name().map(|name| name.into_owned()),
-        "Literal" if key.text("bigint").is_some() => key.text("bigint").map(|text| text.into_owned()),
+        "Identifier" => key.name().map(Cow::into_owned),
+        "Literal" if key.text("bigint").is_some() => key.text("bigint").map(Cow::into_owned),
         "Literal" => match key.get("value") {
-            Value::Text(..) => key.text("value").map(|text| text.into_owned()),
+            Value::Text(..) => key.text("value").map(Cow::into_owned),
             Value::Number(number) if number.fract() == 0.0 && number.abs() < 1e15 => Some(format!("{}", number as i64)),
             Value::Number(number) => Some(number.to_string()),
             Value::Bool(flag) => Some(flag.to_string()),
@@ -22,7 +23,7 @@ pub fn key_name(member: Node) -> Option<String> {
 }
 
 pub fn property_name(property: Node) -> String {
-    let name = property.name().map(|name| name.into_owned()).unwrap_or_default();
+    let name = property.name().map_or_default(Cow::into_owned);
     if property.is("PrivateIdentifier") {
         format!("#{name}")
     } else {
@@ -127,15 +128,13 @@ pub fn alias_call(member: Node) -> Option<Node> {
 pub fn callee_name(call: Node) -> String {
     call.node("callee")
         .and_then(|callee| callee.node("property"))
-        .map(property_name)
-        .unwrap_or_default()
+        .map_or_default(property_name)
 }
 
 pub fn methods_of(class: Node) -> Vec<Node> {
     class
         .node("body")
-        .map(|body| body.nodes("body"))
-        .unwrap_or_default()
+        .map_or_default(|body| body.nodes("body"))
         .into_iter()
         .filter(|element| element.is("MethodDefinition"))
         .collect()
@@ -157,7 +156,7 @@ pub fn is_later_of_mutual(class: Node, member: Node, call: Node) -> bool {
 
 pub fn names_written_on_this(class: Node) -> HashSet<String> {
     let mut names = HashSet::new();
-    for node in class.node("body").map(|body| body.descendants()).unwrap_or_default() {
+    for node in class.node("body").map_or_default(|body| body.descendants()) {
         let Some(left) = node.is("AssignmentExpression").then(|| node.node("left")).flatten() else {
             continue;
         };
@@ -165,7 +164,7 @@ pub fn names_written_on_this(class: Node) -> HashSet<String> {
             names.insert(if left.flag("computed") {
                 "[]".to_string()
             } else {
-                left.node("property").map(property_name).unwrap_or_default()
+                left.node("property").map_or_default(property_name)
             });
         }
     }

@@ -127,7 +127,7 @@ pub fn words_of(name: &str) -> Vec<String> {
     NOT_WORD
         .split(&spaced)
         .filter(|word| !word.is_empty())
-        .map(|word| word.to_ascii_lowercase())
+        .map(str::to_ascii_lowercase)
         .collect()
 }
 
@@ -145,7 +145,7 @@ fn is_io_method(name: &str) -> bool {
 
 fn owner_kind(owner: &str, method: &str) -> Option<IoKind> {
     let words = words_of(owner);
-    let last = words.last().map(String::as_str).unwrap_or_default();
+    let last = words.last().map_or_default(String::as_str);
     let stored = |word: &str| DATABASE_OWNERS.contains(&word) || MORE_DATABASE_OWNERS.contains(&word);
     if !words.is_empty() && (stored(last) || (last == "pool" && POOL_METHODS.contains(&method))) {
         return Some(IoKind::Database);

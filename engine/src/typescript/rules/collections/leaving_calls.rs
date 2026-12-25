@@ -23,7 +23,7 @@ fn is_target_of(jump: Node, node: Node) -> bool {
     is_loop(node) || (jump.is("BreakStatement") && node.is("SwitchStatement"))
 }
 
-fn jump_target<'v>(jump: Node<'v>) -> Option<Node<'v>> {
+fn jump_target(jump: Node<'_>) -> Option<Node<'_>> {
     jump.ancestors().find(|ancestor| is_target_of(jump, *ancestor))
 }
 

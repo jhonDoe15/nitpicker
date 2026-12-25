@@ -132,8 +132,7 @@ fn fix_exceptions(context: &Context, call: Node, fix: &mut Fix) -> bool {
             .into_iter()
             .find(|part| part.kind() == "catch_formal_parameter")
             .and_then(|part| part.child_by_field_name("name"))
-            .map(|name| context.text(name))
-            .unwrap_or("e");
+            .map_or("e", |name| context.text(name));
         let text = format!(
             "catch (ReflectiveOperationException {name}) {{ throw new LinkageError({name}.getMessage(), {name}); }}"
         );
@@ -142,7 +141,7 @@ fn fix_exceptions(context: &Context, call: Node, fix: &mut Fix) -> bool {
     }
     let mut calls_new_instance = false;
     walk(catches[reflective[0]], |inner| {
-        calls_new_instance |= is_new_instance(context, inner)
+        calls_new_instance |= is_new_instance(context, inner);
     });
     if calls_new_instance {
         let (kind, _) = &infos[*reflective.last().unwrap_or(&0)];

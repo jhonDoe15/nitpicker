@@ -93,7 +93,7 @@ pub fn captured<'a>(context: &Context<'a>, step: Node<'a>, class: &str) -> Vec<C
                     Some(Binding::Local(_))
                 ) =>
             {
-                found.push(Captured::Value(object))
+                found.push(Captured::Value(object));
             }
             _ => {}
         }
@@ -121,7 +121,7 @@ pub fn captured<'a>(context: &Context<'a>, step: Node<'a>, class: &str) -> Vec<C
                 match context.resolver.binding(node, context.text(node)) {
                     Some(Binding::Field(_, _, declared)) => own |= declared.flags & flag::STATIC == 0,
                     Some(Binding::Local(_)) if !declared_inside(context, node, step) => {
-                        found.push(Captured::Value(node))
+                        found.push(Captured::Value(node));
                     }
                     _ => {}
                 }
@@ -160,10 +160,7 @@ pub fn stores(context: &Context, call: &Call) -> Vec<(String, String)> {
     let Some(class) = context.classes.get(&call.declaring) else {
         return Vec::new();
     };
-    let members = class
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let members = class.child_by_field_name("body").map_or_default(named_children);
     let declared = members.into_iter().find(|member| {
         member.kind() == "method_declaration"
             && member

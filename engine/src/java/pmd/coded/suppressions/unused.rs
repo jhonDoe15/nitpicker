@@ -61,7 +61,7 @@ fn unused_type_parameters(ctx: &Ctx, scope: u32) -> bool {
     !parameters.is_empty()
 }
 
-fn rank(visibility: &str) -> u8 {
+pub fn visibility_rank(visibility: &str) -> u8 {
     match visibility {
         "anonymous" => 0,
         "local" => 1,
@@ -78,7 +78,7 @@ fn private(ctx: &Ctx, declaration: u32) -> bool {
         ctx.ancestors(declaration)
             .filter(|at| crate::java::pmd::coded::ctx::TYPE_DECLARATIONS.contains(&ctx.name(*at))),
     );
-    types.map(|at| rank(&ctx.text(at, "Visibility"))).min() == Some(2)
+    types.map(|at| visibility_rank(&ctx.text(at, "Visibility"))).min() == Some(2)
 }
 
 /// PMD looks for uses with `getRoot().descendants()`, which does not enter nested types or lambdas.

@@ -135,10 +135,7 @@ pub fn default_case(file: &crate::engine::source::SourceFile, last: Option<&Node
     let switch = last
         .and_then(|last| parent(*last))
         .filter(|above| above.kind() == "switch_expression")?;
-    let cases: Vec<Node> = switch
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let cases: Vec<Node> = switch.child_by_field_name("body").map_or_default(named_children);
     cases
         .into_iter()
         .filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule"))

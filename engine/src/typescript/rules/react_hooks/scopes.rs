@@ -1,5 +1,6 @@
 //! The scopes typescript-eslint's scope manager nests, worked out from where a node sits: which scope a name is
 //! read from (`reference.from`), which scope holds each scope (`upper`), and which scope a variable belongs to.
+use crate::typescript::rules::support::nodes::is_lexical;
 use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::Node;
 
@@ -53,12 +54,6 @@ impl Scope<'_> {
     }
 }
 
-fn lexical(declaration: Option<Node>) -> bool {
-    declaration.is_some_and(|declaration| {
-        declaration.is("VariableDeclaration") && declaration.text("kind").as_deref() != Some("var")
-    })
-}
-
 fn holds(parent: Node, key: &str, child: Node) -> bool {
     parent.node(key) == Some(child)
 }
@@ -85,8 +80,8 @@ fn opened<'v>(parent: Node<'v>, child: Node<'v>, module: bool) -> Option<Scope<'
             None
         }
         "BlockStatement" => scope(Kind::Block),
-        "ForStatement" if lexical(parent.node("init")) => scope(Kind::For),
-        "ForInStatement" | "ForOfStatement" if lexical(parent.node("left")) => scope(Kind::For),
+        "ForStatement" if is_lexical(parent.node("init")) => scope(Kind::For),
+        "ForInStatement" | "ForOfStatement" if is_lexical(parent.node("left")) => scope(Kind::For),
         "SwitchStatement" if !holds(parent, "discriminant", child) => scope(Kind::Switch),
         "CatchClause" => scope(Kind::Catch),
         "WithStatement" if holds(parent, "body", child) => scope(Kind::With),
@@ -183,7 +178,7 @@ impl Tree {
     pub fn of_definition<'v>(&self, def: &Def<'v>) -> Scope<'v> {
         let node = def.node;
         match def.kind {
-            DefKind::Variable if node.parent().is_some_and(|declaration| !lexical(Some(declaration))) => {
+            DefKind::Variable if node.parent().is_some_and(|declaration| !is_lexical(Some(declaration))) => {
                 self.variable_scope(node)
             }
             DefKind::Variable => self.scope_of(def.name),

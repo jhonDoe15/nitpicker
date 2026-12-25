@@ -148,9 +148,10 @@ impl Rule<'_, '_, '_> {
             if self.is_nan(left) {
                 return Some((left.start(), left.end()));
             }
-            return match self.leaks(left)? {
-                false => self.visit(node.node("right"), seen),
-                true => Some((left.start(), left.end())),
+            return if !self.leaks(left)? {
+                self.visit(node.node("right"), seen)
+            } else {
+                Some((left.start(), left.end()))
             };
         }
         if node.is("ConditionalExpression") {

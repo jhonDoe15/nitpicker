@@ -1,7 +1,7 @@
 //! The collaborators a class is handed: an instance field whose value a constructor takes as a parameter, a record
 //! component, an injected field, or a `final` field that a Lombok constructor takes.
 use crate::engine::source::{SourceFile, children, walk};
-use crate::java::helpers::{annotation_names, declarators, has_modifier, simple_name};
+use crate::java::helpers::{annotated, declarators, has_modifier};
 use crate::java::types::index::TypeIndex;
 use crate::java::types::scope::{FileScope, Resolver};
 use std::collections::HashSet;
@@ -51,12 +51,6 @@ const TYPES: &[(&str, Kind)] = &[
 const INJECTED: &[&str] = &["Autowired", "Inject", "Resource"];
 const LOMBOK_ALL: &[&str] = &["AllArgsConstructor", "Value"];
 const LOMBOK_FINAL: &[&str] = &["RequiredArgsConstructor", "Data"];
-
-fn annotated(file: &SourceFile, node: Node, names: &[&str]) -> bool {
-    annotation_names(file, node)
-        .iter()
-        .any(|found| names.contains(&simple_name(found)))
-}
 
 pub fn of(file: &SourceFile, scope: &FileScope, index: &TypeIndex, class: Node) -> Vec<Handed> {
     let Some(name) = scope.names.get(&class.id()) else {

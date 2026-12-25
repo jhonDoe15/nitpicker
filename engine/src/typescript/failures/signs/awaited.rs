@@ -45,7 +45,7 @@ fn taken(nodes: &Nodes, id: NodeId, call: &CallExpression, from: Span, depth: us
                 .is_some_and(|value| value.get_inner_expression().is_function())
     });
     let is_each = method(call).is_some_and(|(_, name)| EACH.contains(&name));
-    let runs_it = is_function && !method(call).is_some_and(|(_, name)| name == "forEach");
+    let runs_it = is_function && method(call).is_none_or(|(_, name)| name != "forEach");
     (is_each || runs_it || is_combined(call)) && climb(nodes, id, depth)
 }
 

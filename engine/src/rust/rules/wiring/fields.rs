@@ -103,10 +103,7 @@ fn is_http_client(imports: &Serde, written: &str) -> bool {
 /// Whether a constructor takes an HTTP client: a function without `self` that returns the type.
 fn takes_client(view: &View, imports: &Serde, name: &str, impls: &[u32]) -> bool {
     let takes = |node: u32| {
-        let returns = view
-            .field(node, "return_type")
-            .map(|kind| view.text(kind))
-            .unwrap_or_default();
+        let returns = view.field(node, "return_type").map_or_default(|kind| view.text(kind));
         let makes_it = returns
             .split(|c: char| !c.is_alphanumeric() && c != '_')
             .any(|word| word == "Self" || word == name);

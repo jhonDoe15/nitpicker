@@ -122,7 +122,7 @@ fn item_names(view: &View, around: u32) -> Vec<String> {
     let pattern = view
         .field(around, "pattern")
         .or_else(|| view.field(around, "parameters"));
-    pattern.map(|pattern| bound(view, pattern)).unwrap_or_default()
+    pattern.map_or_default(|pattern| bound(view, pattern))
 }
 
 fn reads_outside(view: &View, node: u32, except: u32, item: &str) -> bool {

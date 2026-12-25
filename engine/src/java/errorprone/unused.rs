@@ -58,7 +58,7 @@ fn is_statement(node: Node) -> bool {
 
 /// The place of a call whose value nobody takes: `Some(lambda)` when it is the body of a lambda, `Some(call)` when
 /// it stands as a statement.
-pub fn dropped<'t>(node: Node<'t>) -> Option<Node<'t>> {
+pub fn dropped(node: Node<'_>) -> Option<Node<'_>> {
     let holder = parent(node)?;
     match holder.kind() {
         "expression_statement" => {
@@ -149,8 +149,7 @@ fn expects_exception(context: &Context, method: Node) -> bool {
         .any(|annotation| {
             let pairs = annotation
                 .child_by_field_name("arguments")
-                .map(named_children)
-                .unwrap_or_default();
+                .map_or_default(named_children);
             pairs
                 .iter()
                 .filter(|pair| pair.kind() == "element_value_pair")
@@ -158,8 +157,7 @@ fn expects_exception(context: &Context, method: Node) -> bool {
                     let key = pair.child_by_field_name("key").map(|key| context.text(key));
                     let value = pair
                         .child_by_field_name("value")
-                        .map(|value| context.text(value))
-                        .unwrap_or_default();
+                        .map_or_default(|value| context.text(value));
                     key == Some("expected") && !value.ends_with("None.class")
                 })
         });
@@ -179,8 +177,7 @@ pub fn exception_testing(context: &Context, node: Node) -> bool {
     let block: Vec<Node> = ancestors
         .iter()
         .find(|at| matches!(at.kind(), "block" | "constructor_body"))
-        .map(|block| code_children(*block))
-        .unwrap_or_default();
+        .map_or_default(|block| code_children(*block));
     let place = block.iter().position(|each| each.id() == statement.id());
     let last = place.is_some_and(|place| place + 1 == block.len());
     let rule_call = place
@@ -223,7 +220,7 @@ pub fn exception_testing(context: &Context, node: Node) -> bool {
 
 /// The argument expression when `node` is a method reference or the sole call of a lambda (either its expression body
 /// or the single statement of its block body), unwrapping surrounding parentheses and casts.
-fn sole_lambda_argument<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn sole_lambda_argument(node: Node<'_>) -> Option<Node<'_>> {
     let mut expr = if node.kind() == "method_reference" {
         node
     } else {
@@ -267,8 +264,7 @@ fn mocked_static_call(context: &Context, node: Node) -> bool {
     };
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if !matches!(name, "when" | "verify") {
         return false;
     }
@@ -307,8 +303,7 @@ pub fn mocking(context: &Context, node: Node) -> bool {
     };
     let name = object
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if !matches!(name, "verify" | "when") {
         return false;
     }

@@ -62,7 +62,7 @@ pub fn literal_text(expression: &Expression) -> Option<String> {
     }
 }
 
-pub fn member<'a>(kind: AstKind<'a>) -> Option<Member<'a>> {
+pub fn member(kind: AstKind<'_>) -> Option<Member<'_>> {
     match kind {
         AstKind::StaticMemberExpression(found) => Some(Member {
             id: found.node_id(),

@@ -135,52 +135,51 @@ fn collect(session: &mut Session, sources: &Sources, own_root: &str, plans: &[Fi
             };
             let implementation = session.types_at(&[class_handle])?.into_iter().next().flatten();
             for (kind, symbol, declaration) in entries {
-                let contract = match contract_of.get(&declaration) {
-                    Some(contract) => *contract,
-                    None => {
-                        let mut own = Vec::new();
-                        for member in session.server.properties_of(&session.project, kind.id)? {
-                            if is_library_member(session, &member.declarations)? {
-                                continue;
-                            }
-                            let Some(member_type) =
-                                session
-                                    .server
-                                    .type_of_symbol_at(&session.project, member.id, &declaration)?
-                            else {
-                                continue;
-                            };
-                            if !session
-                                .server
-                                .signatures_of(&session.project, member_type.id, false)?
-                                .is_empty()
-                            {
-                                own.push(found.methods.len());
-                                found.methods.push(Method {
-                                    name: member.name,
-                                    declarations: member.declarations.into_iter().collect(),
-                                    implementations: HashSet::new(),
-                                });
-                            }
+                let contract = if let Some(contract) = contract_of.get(&declaration) {
+                    *contract
+                } else {
+                    let mut own = Vec::new();
+                    for member in session.server.properties_of(&session.project, kind.id)? {
+                        if is_library_member(session, &member.declarations)? {
+                            continue;
                         }
-                        let (_, _, declared_in) = parse_handle(&declaration).expect("handle");
-                        found.contracts.push(Contract {
-                            name: symbol.name.clone(),
-                            file: declared_in.to_string(),
-                            methods: own,
-                        });
-                        contract_of.insert(declaration.clone(), found.contracts.len() - 1);
-                        found.contracts.len() - 1
+                        let Some(member_type) =
+                            session
+                                .server
+                                .type_of_symbol_at(&session.project, member.id, &declaration)?
+                        else {
+                            continue;
+                        };
+                        if !session
+                            .server
+                            .signatures_of(&session.project, member_type.id, false)?
+                            .is_empty()
+                        {
+                            own.push(found.methods.len());
+                            found.methods.push(Method {
+                                name: member.name,
+                                declarations: member.declarations.into_iter().collect(),
+                                implementations: HashSet::new(),
+                            });
+                        }
                     }
+                    let (_, _, declared_in) = parse_handle(&declaration).expect("handle");
+                    found.contracts.push(Contract {
+                        name: symbol.name.clone(),
+                        file: declared_in.to_string(),
+                        methods: own,
+                    });
+                    contract_of.insert(declaration.clone(), found.contracts.len() - 1);
+                    found.contracts.len() - 1
                 };
                 for method in found.contracts[contract].methods.clone() {
                     found.methods[method].implementations.insert((file, class.place.start));
-                    if let Some(implementation) = &implementation {
-                        if let Some(property) = session.property_of(implementation.id, &found.methods[method].name)? {
-                            found.methods[method]
-                                .declarations
-                                .extend(property.declarations.iter().cloned());
-                        }
+                    if let Some(implementation) = &implementation
+                        && let Some(property) = session.property_of(implementation.id, &found.methods[method].name)?
+                    {
+                        found.methods[method]
+                            .declarations
+                            .extend(property.declarations.iter().cloned());
                     }
                 }
             }

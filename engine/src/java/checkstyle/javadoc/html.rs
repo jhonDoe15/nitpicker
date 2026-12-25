@@ -54,13 +54,17 @@ impl Parser<'_> {
         self.start_tag_at(at) || self.end_tag_at(at) || self.comment_at(at)
     }
 
-    fn word(&self, mut at: usize) -> (String, usize) {
-        let mut word = String::new();
-        while let Some(c) = self.ch(at).filter(|c| name_part(*c)) {
-            word.push(c);
+    fn word(&self, at: usize) -> (String, usize) {
+        self.run_of(at, name_part)
+    }
+
+    pub(super) fn run_of(&self, mut at: usize, belongs: fn(char) -> bool) -> (String, usize) {
+        let mut run = String::new();
+        while let Some(c) = self.ch(at).filter(|c| belongs(*c)) {
+            run.push(c);
             at += 1;
         }
-        (word, at)
+        (run, at)
     }
 
     fn spaces(&self, mut at: usize, into: &mut Vec<JNode>) -> usize {

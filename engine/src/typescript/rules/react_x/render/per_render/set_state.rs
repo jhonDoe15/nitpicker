@@ -162,7 +162,7 @@ pub fn check(context: &mut Context) {
         }
     }
     for call in found {
-        let name = callee(call).map(|callee| text_of(context, callee)).unwrap_or_default();
+        let name = callee(call).map_or_default(|callee| text_of(context, callee));
         let message = format!(
             "Do not call the 'set' function '{name}' unconditionally during render. This will trigger an infinite render loop."
         );

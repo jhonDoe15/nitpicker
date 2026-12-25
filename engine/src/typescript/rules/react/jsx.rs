@@ -1,4 +1,5 @@
 //! `jsx.mts`: element names, attributes and their literal values.
+pub use crate::typescript::rules::support::nodes::element_name;
 use crate::typescript::rules::support::view::{Node, Value};
 
 const FIELD_ELEMENTS: [&str; 3] = ["input", "textarea", "select"];
@@ -15,15 +16,6 @@ pub fn is_button_like_input_type(literal: Option<Node>) -> bool {
 pub fn is_fixed_value_input_type(literal: Option<Node>) -> bool {
     literal_text(literal)
         .is_some_and(|text| BUTTON_LIKE_INPUT_TYPES.contains(&text.as_str()) || text == "checkbox" || text == "radio")
-}
-
-/// `elementName`: the name of an element written as a plain identifier.
-pub fn element_name(opening: Node) -> Option<String> {
-    opening
-        .node("name")
-        .filter(|name| name.is("JSXIdentifier"))
-        .and_then(|name| name.name())
-        .map(|name| name.into_owned())
 }
 
 /// `attributeNamed`: the first attribute of that plain name.

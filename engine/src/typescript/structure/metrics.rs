@@ -169,10 +169,10 @@ fn body_metrics(shape: &Shape, unit: u32) -> Body {
         own: 0,
         nesting: 0,
     };
-    if let Some(root) = shape.body(unit) {
-        if !shape.function_like(root) {
-            measure(shape, root, 0, &mut body);
-        }
+    if let Some(root) = shape.body(unit)
+        && !shape.function_like(root)
+    {
+        measure(shape, root, 0, &mut body);
     }
     body
 }

@@ -51,8 +51,7 @@ pub(super) struct Class<'a, 't> {
 
 pub(super) fn arguments(node: Node) -> Vec<Node> {
     node.child_by_field_name("arguments")
-        .map(|list| list.named_children(&mut list.walk()).collect())
-        .unwrap_or_default()
+        .map_or_default(|list| list.named_children(&mut list.walk()).collect())
 }
 
 pub(super) fn declarations<'t>(body: Node<'t>, kind: &str) -> Vec<Node<'t>> {
@@ -65,8 +64,7 @@ pub(super) fn declarations<'t>(body: Node<'t>, kind: &str) -> Vec<Node<'t>> {
 pub(super) fn takes(member: Node, count: usize) -> bool {
     let declared: Vec<Node> = member
         .child_by_field_name("parameters")
-        .map(|list| list.named_children(&mut list.walk()).collect())
-        .unwrap_or_default();
+        .map_or_default(|list| list.named_children(&mut list.walk()).collect());
     match declared.last() {
         Some(last) if last.kind() == "spread_parameter" => count + 1 >= declared.len(),
         _ => declared.len() == count,
@@ -100,7 +98,7 @@ fn handed(resolver: &Resolver, value: Node) -> bool {
             })
 }
 
-impl<'p> Search<'p> {
+impl Search<'_> {
     /// The class that `value` builds and the client it cannot be given.
     pub(super) fn value(&mut self, resolver: &Resolver, value: Node) -> Option<(String, &'static str)> {
         let value = unwrap(value);

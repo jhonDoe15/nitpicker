@@ -39,8 +39,7 @@ fn rank(word: &str) -> Option<usize> {
 fn add_synchronized(method: Node) -> Fix {
     let own = modifiers(method);
     let words: Vec<(usize, Node)> = own
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| !part.is_named())
         .filter_map(|part| rank(part.kind()).map(|at| (at, part)))

@@ -80,7 +80,7 @@ pub fn picks_one(view: &View, around: u32, call: u32) -> bool {
     let pattern = view
         .field(around, "pattern")
         .or_else(|| view.field(around, "parameters"));
-    let items = pattern.map(|pattern| bound(view, pattern)).unwrap_or_default();
+    let items = pattern.map_or_default(|pattern| bound(view, pattern));
     view.below(around)
         .filter(|node| view.kind(*node) == "if_expression")
         .any(|node| {
@@ -181,10 +181,7 @@ fn different(view: &View, branch: u32, call: u32, own: Option<Statement>) -> boo
 fn siblings(view: &View, outer: u32, at: u32) -> Vec<u32> {
     match view.kind(outer) {
         "match_arm" => {
-            let arms = view
-                .parent(outer)
-                .map(|block| view.children(block).to_vec())
-                .unwrap_or_default();
+            let arms = view.parent(outer).map_or_default(|block| view.children(block).to_vec());
             arms.into_iter().filter(|arm| *arm != outer).collect()
         }
         "if_expression" if view.field(outer, "condition") != Some(at) => {

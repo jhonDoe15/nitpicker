@@ -139,8 +139,7 @@ fn replacement(context: &Context, creation: Node, kind: &Kind, lines: &[String])
                     .collect::<Vec<_>>()
                     .join(", ")
             })
-            .map(|joined| format!("<{joined}>"))
-            .unwrap_or_default();
+            .map_or_default(|joined| format!("<{joined}>"));
         let puts: String = lines.iter().map(|line| format!(".put({line})")).collect();
         return format!("ImmutableMap.{type_arguments}builder(){puts}.buildOrThrow()");
     }

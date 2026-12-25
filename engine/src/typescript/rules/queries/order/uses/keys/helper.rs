@@ -193,8 +193,7 @@ impl<'s, 'p> Bindings<'_, '_, '_, 's, '_, '_, 'p> {
             "RestElement" => slot
                 .pattern
                 .node("argument")
-                .map(|pattern| self.of(Slot { pattern, ..slot }))
-                .unwrap_or_default(),
+                .map_or_default(|pattern| self.of(Slot { pattern, ..slot })),
             "Identifier" => self.named(slot).into_iter().collect(),
             _ => Vec::new(),
         }
@@ -246,7 +245,7 @@ fn is_readable(module: Module, called: Node) -> bool {
     READABLE.answer(import, || {
         let mut readable = false;
         declaration_of(module, called, &mut |declared| {
-            readable = returning(&declared).is_some()
+            readable = returning(&declared).is_some();
         });
         readable
     })

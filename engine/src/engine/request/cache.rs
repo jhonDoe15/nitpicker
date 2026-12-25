@@ -33,17 +33,14 @@ impl<T> Kept<T> {
 /// The cache of `slot` for the request numbered `number`, started empty when the slot holds none for it.
 pub fn for_request<T: Default>(slot: &RefCell<Kept<T>>, number: u64) -> RefMut<'_, T> {
     let mut held = slot.borrow_mut();
-    match held.0.iter().position(|(known, _)| *known == number) {
-        Some(at) => {
-            let entry = held.0.remove(at);
-            held.0.push(entry);
+    if let Some(at) = held.0.iter().position(|(known, _)| *known == number) {
+        let entry = held.0.remove(at);
+        held.0.push(entry);
+    } else {
+        if held.0.len() >= KEEPING.load(Ordering::Relaxed) {
+            held.0.remove(0);
         }
-        None => {
-            if held.0.len() >= KEEPING.load(Ordering::Relaxed) {
-                held.0.remove(0);
-            }
-            held.0.push((number, T::default()));
-        }
+        held.0.push((number, T::default()));
     }
     RefMut::map(held, |kept| &mut kept.0.last_mut().expect("just pushed").1)
 }

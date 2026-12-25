@@ -21,6 +21,7 @@ use super::super::taint::lines::line as invoke_line;
 use super::super::{Context, names, place};
 use crate::engine::source::{named_children, walk};
 use crate::java::helpers::arguments;
+use crate::java::spotbugs::dumb::calls::randoms::call_line;
 use crate::java::types::expr::{Binding, unwrap};
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::enclosing_types;
@@ -48,11 +49,6 @@ pub const PATTERNS: &[&str] = &[
 
 const RUNNABLE: &str = "java.lang.Runnable";
 const THREAD: &str = "java.lang.Thread";
-
-fn call_line(context: &Context, node: Node) -> usize {
-    node.child_by_field_name("arguments")
-        .map_or_else(|| context.line(node), |arguments| context.line(arguments))
-}
 
 /// The name of the method javac writes: `<init>`, `<clinit>`, or the name in the label.
 fn method_name(label: &str) -> &str {
@@ -114,8 +110,7 @@ fn launcher(context: &Context, method: &Compiled) -> bool {
         .is_some_and(|kind| context.text(kind) == "void");
     let given: Vec<Node> = member
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| part.kind().ends_with("parameter"))
         .collect();
@@ -164,8 +159,7 @@ fn finalizes(context: &Context, node: Node) -> bool {
         .is_some_and(|name| context.text(name) == "runFinalizersOnExit");
     let object = node
         .child_by_field_name("object")
-        .map(|object| context.text(object))
-        .unwrap_or_default();
+        .map_or_default(|object| context.text(object));
     named && matches!(object, "System" | "Runtime" | "java.lang.System" | "java.lang.Runtime")
 }
 
@@ -280,10 +274,7 @@ fn thread_passed(context: &Context, node: Node) -> Option<(String, String)> {
         "<init>".to_string()
     };
     let nest = enclosing_types(context.resolver.scope, node).into_iter().next();
-    let own = nest
-        .as_deref()
-        .map(|own| names::binary(context, own))
-        .unwrap_or_default();
+    let own = nest.as_deref().map_or_default(|own| names::binary(context, own));
     let anonymous = (node.kind() == "object_creation_expression"
         && crate::engine::source::children(node)
             .iter()
@@ -364,8 +355,7 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
                 let owner = enclosing_types(context.resolver.scope, node)
                     .into_iter()
                     .next()
-                    .map(|own| names::binary(context, &own))
-                    .unwrap_or_default();
+                    .map_or_default(|own| names::binary(context, &own));
                 let place = format!("function:{called}|{}@{shown}", names::package_of(&owner));
                 context.report_listed(THREAD_PASSED, node, line, message, place, 2, vec![label.clone()]);
             }

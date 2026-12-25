@@ -9,7 +9,7 @@ use crate::typescript::rules::jsx_a11y::traits::roles::{explicit_role, implicit_
 use crate::typescript::rules::jsx_a11y::traits::suggest::suggestions;
 use crate::typescript::rules::jsx_a11y::{Checked, Run};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 use serde_json::Value as Json;
 
 pub fn attribute(run: &mut Run, node: Node, tag: &Tag) {
@@ -60,7 +60,7 @@ fn permits(permitted: &[Json], value: &V) -> bool {
 
 fn valid(value: &V, kind: &str, permitted: &[Json]) -> bool {
     match (kind, value) {
-        ("boolean", V::Bool(_)) | ("string" | "id" | "idlist", V::Str(_)) | ("tristate", V::Bool(_)) => true,
+        ("boolean" | "tristate", V::Bool(_)) | ("string" | "id" | "idlist", V::Str(_)) => true,
         ("tristate", V::Str(text)) => text == "mixed",
         ("integer" | "number", value) => !matches!(value, V::Bool(_)) && !value.number().is_nan(),
         ("token", V::Str(text)) => permits(permitted, &V::text(text.to_lowercase())),

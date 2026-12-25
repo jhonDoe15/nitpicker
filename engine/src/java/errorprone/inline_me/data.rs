@@ -29,8 +29,7 @@ fn simple_name<'t>(context: &'t Context, annotation: Node) -> &'t str {
 /// The annotations on a declaration whose simple name is the given one.
 pub fn annotations_named<'t>(context: &Context, declaration: Node<'t>, name: &str) -> Vec<Node<'t>> {
     modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation") && simple_name(context, *part) == name)
         .collect()
@@ -40,17 +39,15 @@ pub fn annotations_named<'t>(context: &Context, declaration: Node<'t>, name: &st
 pub fn element<'t>(context: &Context, annotation: Node<'t>, key: &str) -> Option<Node<'t>> {
     let arguments = annotation.child_by_field_name("arguments")?;
     let pairs = named_children(arguments);
-    if key == "value" {
-        if let [only] = pairs
+    if key == "value"
+        && let [only] = pairs
             .iter()
             .filter(|part| !part.kind().ends_with("comment"))
             .collect::<Vec<_>>()
             .as_slice()
-        {
-            if only.kind() != "element_value_pair" {
-                return Some(**only);
-            }
-        }
+        && only.kind() != "element_value_pair"
+    {
+        return Some(**only);
     }
     pairs
         .into_iter()
@@ -72,10 +69,10 @@ pub fn strings(context: &Context, value: Option<Node>) -> Vec<String> {
     };
     let mut found: Vec<String> = Vec::new();
     for item in listed.into_iter().filter(|part| !part.kind().ends_with("comment")) {
-        if let Some(text) = context.resolver.constant_string(item) {
-            if !found.contains(&text) {
-                found.push(text);
-            }
+        if let Some(text) = context.resolver.constant_string(item)
+            && !found.contains(&text)
+        {
+            found.push(text);
         }
     }
     found
@@ -151,12 +148,12 @@ pub fn expected(context: &Context, scopes: &Scopes, method: Node, body: Node) ->
     scan(body, true, &mut |event| {
         match event {
             Event::Select(node) => {
-                if !selected(node).is_some_and(is_select) && !super::tree::qualified_super(node) {
-                    if let Some(found) = sym::select(context, node).filter(|found| found.is_static) {
-                        if let Some(owner) = &found.owner {
-                            add_import(&mut imports, &sym::javac_name(owner));
-                        }
-                    }
+                if !selected(node).is_some_and(is_select)
+                    && !super::tree::qualified_super(node)
+                    && let Some(found) = sym::select(context, node).filter(|found| found.is_static)
+                    && let Some(owner) = &found.owner
+                {
+                    add_import(&mut imports, &sym::javac_name(owner));
                 }
             }
             Event::Ident(node) => {
@@ -188,7 +185,7 @@ pub fn expected(context: &Context, scopes: &Scopes, method: Node, body: Node) ->
                     {
                         add_import(&mut imports, &found.qualified);
                     } else {
-                        let owner = found.owner.as_deref().map(sym::javac_name).unwrap_or_default();
+                        let owner = found.owner.as_deref().map_or_default(sym::javac_name);
                         static_imports.insert(format!("{owner}.{}", found.qualified));
                     }
                 } else if member {

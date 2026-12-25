@@ -63,10 +63,10 @@ fn unquote(pattern: &[u32]) -> Vec<u32> {
                 Some(c)
                     if c.is_ascii_alphanumeric() && (at > first + 1 || c.is_ascii_alphabetic()) || !c.is_ascii() =>
                 {
-                    out.push(quoted)
+                    out.push(quoted);
                 }
                 Some(c) if c.is_ascii_digit() && at == first + 1 => {
-                    out.extend("\\x3".chars().map(u32::from).chain([quoted]))
+                    out.extend("\\x3".chars().map(u32::from).chain([quoted]));
                 }
                 _ => out.extend([u32::from('\\'), quoted]),
             }

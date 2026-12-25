@@ -1,5 +1,6 @@
 use super::super::expression::Expr;
-use super::{DEPTH, Source, children, methods, parse};
+use super::{DEPTH, Source, methods, parse};
+use crate::engine::nodes::sitter::code_children;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
@@ -39,8 +40,7 @@ impl<'a> Source<'a> {
                 arguments
                     .first()
                     .zip(actual)
-                    .map(|(expected, actual)| vec![(*expected, actual)])
-                    .unwrap_or_default()
+                    .map_or_default(|(expected, actual)| vec![(*expected, actual)])
             }
             _ => Vec::new(),
         }
@@ -50,13 +50,13 @@ impl<'a> Source<'a> {
         if depth > DEPTH {
             return;
         }
-        for child in children(node) {
+        for child in code_children(node) {
             if self.declared(child, names) {
                 continue;
             }
             match child.kind() {
                 "assignment_expression" | "update_expression" => {
-                    if let Some(target) = children(child).first() {
+                    if let Some(target) = code_children(child).first() {
                         names.insert(self.of(*target).to_string(), Expr::Unknown);
                     }
                 }
@@ -88,9 +88,9 @@ impl<'a> Source<'a> {
     }
 
     fn typed(&self, node: Node, types: &mut HashMap<String, String>, depth: usize) {
-        for child in children(node) {
+        for child in code_children(node) {
             if matches!(child.kind(), "field_declaration" | "local_variable_declaration") {
-                for declarator in children(child)
+                for declarator in code_children(child)
                     .into_iter()
                     .filter(|part| part.kind() == "variable_declarator")
                 {
@@ -115,10 +115,10 @@ impl<'a> Source<'a> {
     }
 
     fn is_test(&self, method: Node) -> bool {
-        children(method)
+        code_children(method)
             .into_iter()
             .filter(|part| part.kind() == "modifiers")
-            .flat_map(children)
+            .flat_map(code_children)
             .any(|annotation| self.field(annotation, "name").ends_with("Test"))
     }
 }

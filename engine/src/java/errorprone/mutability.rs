@@ -114,17 +114,17 @@ pub fn mixed_mutability_return_type(context: &Context, node: Node) {
         else {
             continue;
         };
-        if value.kind() == "identifier" {
-            if let Some(Named::Variable(declarator)) = named(context, value) {
-                let (fixed, open) = variable_sides(context, declarator);
-                if open || fixed {
-                    if open {
-                        mutable.push(value)
-                    } else {
-                        immutable.push(value)
-                    }
-                    continue;
+        if value.kind() == "identifier"
+            && let Some(Named::Variable(declarator)) = named(context, value)
+        {
+            let (fixed, open) = variable_sides(context, declarator);
+            if open || fixed {
+                if open {
+                    mutable.push(value);
+                } else {
+                    immutable.push(value);
                 }
+                continue;
             }
         }
         let (fixed, open) = sides(context, value);

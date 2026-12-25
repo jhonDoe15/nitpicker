@@ -4,6 +4,7 @@
 //! symbol, and also gives the function's symbol the write.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::resolve::symbol_references;
+use crate::typescript::rules::security_values::leaves::clause_declaring;
 use crate::typescript::rules::support::scope::{Def, DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -19,23 +20,7 @@ const SCOPES: [&str; 6] = [
 
 /// The `catch` clause whose parameter has the name of a `var` declared in its body, outside nested functions.
 fn catching_clause(name: Node) -> Option<Node> {
-    let text = name.name()?;
-    let declaration = name.ancestors().find(|node| node.is("VariableDeclaration"))?;
-    if declaration.text("kind").as_deref() != Some("var") {
-        return None;
-    }
-    for owner in declaration.ancestors() {
-        if SCOPES.contains(&owner.kind()) {
-            return None;
-        }
-        let param = owner
-            .node("param")
-            .filter(|param| owner.is("CatchClause") && param.is("Identifier"));
-        if param.is_some_and(|param| param.name().as_deref() == Some(text.as_ref())) {
-            return Some(owner);
-        }
-    }
-    None
+    clause_declaring(name, &SCOPES)
 }
 
 /// Whether oxc gave the parameter's symbol the `var` of its body.

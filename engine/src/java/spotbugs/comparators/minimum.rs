@@ -79,7 +79,7 @@ impl<'t> Walk<'_, '_, 't> {
                 self.enter();
                 let mut head = state;
                 for _ in 0..2 {
-                    let out = field("body").map_or(false, |body| self.statement(body, head && !array));
+                    let out = field("body").is_some_and(|body| self.statement(body, head && !array));
                     head = state || out || *self.continues.last().unwrap_or(&false);
                 }
                 let broken = self.leave();
@@ -93,7 +93,7 @@ impl<'t> Walk<'_, '_, 't> {
                         "catch_clause" => {
                             out |= part
                                 .child_by_field_name("body")
-                                .map_or(state, |body| self.statement(body, state))
+                                .map_or(state, |body| self.statement(body, state));
                         }
                         "finally_clause" => {
                             let block = named_children(part).into_iter().find(|block| block.kind() == "block");

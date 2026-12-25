@@ -97,8 +97,7 @@ impl Keys {
                     Some(object) if !matches!(object.kind(), "this" | "super") && valued(context, object) => {
                         let name = node
                             .child_by_field_name("field")
-                            .map(|field| context.text(field))
-                            .unwrap_or_default();
+                            .map_or_default(|field| context.text(field));
                         format!("{}.{name}", self.of(context, object))
                     }
                     _ => self.field(context, node),
@@ -290,7 +289,7 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
         .iter()
         .flat_map(|block| &block.steps)
         .filter(|step| step.kind() == "method_invocation" && resource.fresh(context, **step))
-        .map(|step| step.id())
+        .map(Node::id)
         .collect();
     let keys = Keys {
         fresh: Rc::new(fresh),

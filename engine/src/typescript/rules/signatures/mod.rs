@@ -20,7 +20,7 @@ pub struct Scope<'c, 'a, 's> {
     pub text: &'a str,
 }
 
-impl<'v> Scope<'_, '_, 'v> {
+impl Scope<'_, '_, '_> {
     pub fn source(&self, node: Node) -> &str {
         &self.text[node.start() as usize..node.end() as usize]
     }

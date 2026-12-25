@@ -134,10 +134,10 @@ pub(super) fn declared<'a>(site: &Site<'_, 'a>, node: NodeId) -> Option<Declared
             let name = id.name.to_string();
             let symbol = id.symbol_id.get();
             Some(Declared {
-                name,
-                symbol,
                 inner,
                 asynchronous,
+                name,
+                symbol,
                 node,
                 params,
                 annotation,

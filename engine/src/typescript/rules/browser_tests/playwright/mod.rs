@@ -8,6 +8,7 @@ mod web_first;
 use super::Found;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value, View};
+use std::borrow::Cow;
 
 const HANDLE: &str = "playwright/no-element-handle";
 const NETWORK_IDLE: &str = "playwright/no-networkidle";
@@ -66,7 +67,7 @@ fn network_idle(call: Node, found: &mut Found) {
             .filter(|argument| is_string_node(*argument, Some("networkidle")))
     } else if arguments.len() >= 2 {
         let options = arguments[1].filter(|options| options.is("ObjectExpression"));
-        let properties = options.map(|options| options.nodes("properties")).unwrap_or_default();
+        let properties = options.map_or_default(|options| options.nodes("properties"));
         let values = properties
             .into_iter()
             .filter(|property| property.is("Property"))
@@ -90,12 +91,8 @@ passes too early. Wait for what the test needs instead: {RETRYING_ASSERTION}."
 pub fn string_value(node: Option<Node>) -> String {
     let Some(node) = node else { return String::new() };
     match node.kind() {
-        "Identifier" => node.name().map(|name| name.into_owned()).unwrap_or_default(),
-        "TemplateLiteral" => node
-            .nodes("quasis")
-            .first()
-            .map(|quasi| raw(*quasi))
-            .unwrap_or_default(),
+        "Identifier" => node.name().map_or_default(Cow::into_owned),
+        "TemplateLiteral" => node.nodes("quasis").first().map_or_default(|quasi| raw(*quasi)),
         "Literal" if matches!(node.get("value"), Value::Text(..)) => {
             node.text("value").unwrap_or_default().into_owned()
         }

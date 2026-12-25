@@ -39,8 +39,7 @@ fn runtime_rules_report_what_the_eslint_rules_report() {
         let setting = OPTIONS
             .iter()
             .find(|(named, _)| named == rule)
-            .map(|(named, setting)| format!("\t{named}.{setting}"))
-            .unwrap_or_default();
+            .map_or_default(|(named, setting)| format!("\t{named}.{setting}"));
         lines.extend(
             names_in(&fixtures.join(rule))
                 .into_iter()
