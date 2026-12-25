@@ -532,7 +532,7 @@ impl<'c, 'a> Code<'c, 'a> {
                 .context
                 .resolver
                 .resolve_call(call)
-                .map(|call| (call.method.parameters, call.method.varargs)),
+                .map(|call| (call.method.parameters.clone(), call.method.varargs)),
             _ => None,
         };
         let arguments: Vec<Node> = call

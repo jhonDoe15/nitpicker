@@ -30,14 +30,18 @@ fn is_mock_call(context: &Context, node: Node) -> bool {
     let Some(resolved) = context.resolver.resolve_call(node) else {
         return false;
     };
-    let parameters = resolved.method.parameters;
+    let parameters = resolved.method.parameters.clone();
     parameters == [Type::class("java.lang.Class")]
         || parameters == [Type::Array(Box::new(Type::class("java.lang.Object")))]
 }
 
 fn symbol_of(context: &Context, call: Node) -> Option<Symbol> {
     let resolved = context.resolver.resolve_call(call)?;
-    Some((resolved.declaring, resolved.method.name, resolved.method.parameters))
+    Some((
+        resolved.declaring,
+        resolved.method.name.clone(),
+        resolved.method.parameters.clone(),
+    ))
 }
 
 /// A value that makes a variable real: anything but a `mock(...)` call, cast or parenthesized, or `null` (a tear-down
@@ -326,7 +330,7 @@ impl<'a> Scan<'_, 'a> {
                     "object_creation_expression" => context
                         .resolver
                         .resolve_constructor(first)
-                        .map(|made| (made.declaring, made.method.name, made.method.parameters)),
+                        .map(|made| (made.declaring, made.method.name.clone(), made.method.parameters.clone())),
                     _ => None,
                 });
                 self.real.extend(symbol);

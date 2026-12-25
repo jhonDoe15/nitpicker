@@ -78,7 +78,7 @@ impl Resolver<'_> {
                 call.method
                     .generic_returns
                     .substitute(&self.call_map(&call, object, true)),
-                call.method.type_parameters,
+                call.method.type_parameters.clone(),
             )
         } else {
             (self.type_of(object)?, Vec::new())

@@ -93,7 +93,7 @@ fn utf16_prefix(value: &str) -> String {
 }
 
 fn return_type_name(context: &Context, call: Node) -> Option<(String, String)> {
-    match context.resolver.resolve_call(call)?.method.returns {
+    match context.resolver.resolve_call(call)?.method.returns.clone() {
         Type::Class(name, _) => Some((simple_name(&name).to_string(), name)),
         _ => None,
     }

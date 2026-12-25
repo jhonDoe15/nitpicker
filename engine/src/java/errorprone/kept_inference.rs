@@ -10,6 +10,7 @@
 use super::kept_wildcards::{Walk, has_wildcard, member_map};
 use crate::engine::source::named_children;
 use crate::java::types::expr::{Call, Receiver};
+use crate::java::types::model::Bindings;
 use crate::java::types::model::Type;
 use std::collections::HashMap;
 use tree_sitter::Node;
@@ -155,8 +156,8 @@ impl System {
     }
 
     /// The variables with a proper answer, each worked out once the variables its bounds name have theirs.
-    fn solve(&mut self, walk: &Walk) -> HashMap<String, Type> {
-        let mut solved: HashMap<String, Type> = HashMap::new();
+    fn solve(&mut self, walk: &Walk) -> Bindings {
+        let mut solved: Bindings = Bindings::default();
         loop {
             let mut progress = false;
             for (name, bounds) in &self.vars {
@@ -313,7 +314,7 @@ impl<'t> Walk<'_, 't> {
         resolved: &Call,
         receiver: Option<&Type>,
         bodies: bool,
-    ) -> Option<HashMap<String, Type>> {
+    ) -> Option<Bindings> {
         let mut system = System::default();
         let (renamed, _) = self.gather(call, resolved, receiver, &mut system, bodies)?;
         let solved = system.solve(self);
@@ -328,7 +329,7 @@ impl<'t> Walk<'_, 't> {
         )
     }
 
-    fn doubt_map(&self) -> Option<HashMap<String, Type>> {
+    fn doubt_map(&self) -> Option<Bindings> {
         self.unsure.set(true);
         None
     }
@@ -354,7 +355,7 @@ impl<'t> Walk<'_, 't> {
             .iter()
             .map(|name| (name.clone(), format!("{name}#{}", system.fresh)))
             .collect();
-        let fresh: HashMap<String, Type> = renamed
+        let fresh: Bindings = renamed
             .iter()
             .map(|(name, var)| (name.clone(), Type::Variable(var.clone())))
             .collect();

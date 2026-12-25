@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::sync::Arc;
 
 pub const OBJECT: &str = "java.lang.Object";
 
@@ -53,7 +53,7 @@ impl Type {
             other => other.clone(),
         }
     }
-    pub fn substitute(&self, map: &HashMap<String, Type>) -> Type {
+    pub fn substitute(&self, map: &Bindings) -> Type {
         match self {
             Type::Variable(name) => map.get(name).cloned().unwrap_or_else(|| self.clone()),
             Type::Class(name, arguments) => Type::Class(
@@ -116,6 +116,9 @@ impl Type {
         }
     }
 }
+
+/// What type variables stand for, by name.
+pub type Bindings = rustc_hash::FxHashMap<String, Type>;
 
 /// Facts about a class, method or field beyond what type resolution needs, as bits of `flags`.
 pub mod flag {
@@ -257,8 +260,40 @@ pub struct Field {
     pub flags: u32,
 }
 
+/// A method of a class. A clone shares its parts, so that a resolved call costs no copy of the method it names; a
+/// change makes a copy of its own.
 #[derive(Clone, Debug)]
-pub struct Method {
+pub struct Method(Arc<MethodParts>);
+
+impl From<MethodParts> for Method {
+    fn from(parts: MethodParts) -> Method {
+        Method(Arc::new(parts))
+    }
+}
+
+impl Method {
+    /// The parts, copied when another method shares them.
+    pub fn into_parts(self) -> MethodParts {
+        Arc::unwrap_or_clone(self.0)
+    }
+}
+
+impl std::ops::Deref for Method {
+    type Target = MethodParts;
+
+    fn deref(&self) -> &MethodParts {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Method {
+    fn deref_mut(&mut self) -> &mut MethodParts {
+        Arc::make_mut(&mut self.0)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct MethodParts {
     pub name: String,
     /// Erased parameter and return types, as in the class file descriptor.
     pub parameters: Vec<Type>,

@@ -3,8 +3,8 @@
 //! `@Nullable` that is no such nickname says nothing to SpotBugs' null detector. All lookups use the SpotBugs view:
 //! a mark, nickname or inherited mark on a class SpotBugs cannot load does not count.
 use crate::java::types::index::TypeIndex;
+use crate::java::types::model::Bindings;
 use crate::java::types::model::{ClassInfo, Field, Method, Type, flag};
-use std::collections::HashMap;
 
 fn flagged(index: &TypeIndex, class: &ClassInfo, flags: u32) -> bool {
     let nickname = |name: &String| {
@@ -186,7 +186,7 @@ fn overridden<'i>(index: &'i TypeIndex, declaring: &str, method: &Method) -> Vec
         .iter()
         .map(|(name, bound)| (name.clone(), bound.clone()))
         .collect();
-    let mut pending: Vec<(String, HashMap<String, Type>)> = vec![(declaring.to_string(), bounds)];
+    let mut pending: Vec<(String, Bindings)> = vec![(declaring.to_string(), bounds)];
     let mut seen = vec![declaring.to_string()];
     while let Some((name, map)) = pending.pop() {
         let Some(info) = index.get_seen(&name) else { continue };

@@ -2,6 +2,7 @@
 use super::classfile;
 use super::model::{ClassInfo, Field, Method, OBJECT, Type, flag};
 use super::wildcard_names::{ClassFileNames, WildcardNames};
+use crate::java::types::model::Bindings;
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::{HashMap, HashSet};
@@ -38,6 +39,8 @@ pub struct TypeIndex {
     lineages: std::sync::RwLock<FxHashMap<String, std::sync::Arc<Vec<String>>>>,
     /// The same for the SpotBugs view (`lineage_seen`): a hidden ancestor is listed and not expanded.
     lineages_seen: std::sync::RwLock<FxHashMap<String, std::sync::Arc<Vec<String>>>>,
+    /// What `enclosing_parameters` found, kept like the ancestors.
+    surrounding: std::sync::RwLock<FxHashMap<String, Option<Arc<Bindings>>>>,
     /// What each constant field came to, by owner, name and how deep it was asked, kept like the ancestors: a
     /// constant that uses the one before twice would otherwise be folded twice as often with every step.
     pub(super) folded_fields: std::sync::RwLock<HashMap<(String, String, usize), Option<super::guards::Value>>>,
@@ -752,9 +755,9 @@ impl TypeIndex {
             })
     }
 
-    fn bindings(&self, info: &ClassInfo, arguments: &[Type]) -> HashMap<String, Type> {
+    fn bindings(&self, info: &ClassInfo, arguments: &[Type]) -> Bindings {
         if info.type_parameters.is_empty() {
-            return HashMap::new();
+            return Bindings::default();
         }
         let raw = arguments.len() != info.type_parameters.len();
         let given = |position: usize| {
@@ -762,18 +765,20 @@ impl TypeIndex {
                 .get(position)
                 .filter(|given| !raw && **given != Type::Wildcard)
         };
-        let written: HashMap<String, Type> = info
-            .type_parameters
-            .iter()
-            .enumerate()
-            .filter_map(|(position, (name, _))| given(position).map(|given| (name.clone(), given.clone())))
-            .collect();
-        let unwritten: HashMap<String, Type> = info
-            .type_parameters
-            .iter()
-            .filter(|(name, _)| !written.contains_key(name))
-            .map(|(name, _)| (name.clone(), Type::Wildcard))
-            .collect();
+        let names = info.type_parameters.iter().map(|(name, _)| name).enumerate();
+        // A bound that names other parameters is rare, so the two maps it needs are made on its first ask.
+        let known = std::cell::OnceCell::new();
+        let fill = |bound: &Type| {
+            let (written, unwritten): &(Bindings, Bindings) = known.get_or_init(|| {
+                let (written, unwritten): (Vec<_>, Vec<_>) = names.clone().partition(|(at, _)| given(*at).is_some());
+                let written = written.into_iter();
+                let written = written.filter_map(|(at, name)| Some((name.clone(), given(at)?.clone())));
+                let unwritten = unwritten.into_iter().map(|(_, name)| (name.clone(), Type::Wildcard));
+                (written.collect(), unwritten.collect())
+            });
+            bound.substitute(written).substitute(unwritten)
+        };
+        let any_given = names.clone().any(|(at, _)| given(at).is_some());
         info.type_parameters
             .iter()
             .enumerate()
@@ -782,11 +787,7 @@ impl TypeIndex {
                 // `Assert<?, E>` with `SELF extends Assert<SELF, E>` is an `Assert<?, E>` of the written `E`.
                 let filled = match (given(position), info.written_bounds.get(position)) {
                     (Some(given), _) => given.clone(),
-                    (None, Some(Type::Class(owner, bounds))) if !written.is_empty() && !bounds.is_empty() => {
-                        Type::Class(owner.clone(), bounds.clone())
-                            .substitute(&written)
-                            .substitute(&unwritten)
-                    }
+                    (None, Some(written @ Type::Class(_, bounds))) if any_given && !bounds.is_empty() => fill(written),
                     // A bound written with type arguments is not a raw type, whatever the arguments are.
                     (None, Some(Type::Class(owner, bounds))) if !bounds.is_empty() => {
                         Type::Class(owner.clone(), vec![Type::Wildcard; bounds.len()])
@@ -854,45 +855,68 @@ impl TypeIndex {
     }
 
     /// `interface_map` with the bounded wildcards the supertypes on the way are written with.
-    pub fn declared_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
+    pub fn declared_map(&self, receiver: &Type, declaring: &str) -> Bindings {
         let Some(info) = self.get(declaring) else {
-            return HashMap::new();
+            return Bindings::default();
         };
-        self.bindings(
-            info,
-            &self.declared_arguments_as(receiver, declaring).unwrap_or_default(),
-        )
+        self.reached(info, || self.declared_arguments_as(receiver, declaring))
+    }
+
+    /// `bindings` of the arguments a receiver gives the class; not asked for when the class takes none.
+    fn reached(&self, info: &ClassInfo, arguments: impl FnOnce() -> Option<Vec<Type>>) -> Bindings {
+        if info.type_parameters.is_empty() {
+            return Bindings::default();
+        }
+        self.bindings(info, &arguments().unwrap_or_default())
     }
 
     /// What the type parameters of `declaring` stand for when a member is used through `receiver`.
     /// `member_map` without the type parameters of the classes around `declaring`: for an interface, which never sees
     /// them, so a variable in the receiver's arguments stays the caller's own.
-    pub fn interface_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
+    pub fn interface_map(&self, receiver: &Type, declaring: &str) -> Bindings {
         let Some(info) = self.get(declaring) else {
-            return HashMap::new();
+            return Bindings::default();
         };
-        self.bindings(info, &self.arguments_as(receiver, declaring).unwrap_or_default())
+        self.reached(info, || self.arguments_as(receiver, declaring))
     }
 
-    pub fn member_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
+    /// The type parameters of the classes around a class with their bounds, the nearest of a name; `None` without any.
+    fn enclosing_parameters(&self, name: &str) -> Option<Arc<Bindings>> {
+        if let Some(known) = self.surrounding.read().ok().and_then(|known| known.get(name).cloned()) {
+            return known;
+        }
+        let mut found = Bindings::default();
+        let mut inner = name;
+        while let Some((outer, _)) = inner.rsplit_once('.') {
+            let parameters = self.get(outer).map(|info| info.type_parameters.as_slice());
+            for (name, bound) in parameters.unwrap_or_default() {
+                found.entry(name.clone()).or_insert_with(|| bound.clone());
+            }
+            inner = outer;
+        }
+        let found = (!found.is_empty()).then(|| Arc::new(found));
+        if let Some(mut known) = self.surrounding.write().ok().filter(|_| self.settled) {
+            known.insert(name.to_string(), found.clone());
+        }
+        found
+    }
+
+    pub fn member_map(&self, receiver: &Type, declaring: &str) -> Bindings {
         let Some(info) = self.get(declaring) else {
-            return HashMap::new();
+            return Bindings::default();
         };
-        let arguments = self.arguments_as(receiver, declaring).unwrap_or_default();
-        let mut map = self.bindings(info, &arguments);
+        let mut map = self.reached(info, || self.arguments_as(receiver, declaring));
         // An inner class also sees the type parameters of the classes around it; those stand for their bounds here.
-        let mut around: HashMap<String, Type> = HashMap::new();
-        for start in [receiver.name(), declaring.to_string()] {
-            let mut outer = start.as_str();
-            while let Some((parent, _)) = outer.rsplit_once('.') {
-                for (name, bound) in self
-                    .get(parent)
-                    .map(|info| info.type_parameters.as_slice())
-                    .unwrap_or_default()
-                {
-                    around.entry(name.clone()).or_insert_with(|| bound.clone());
-                }
-                outer = parent;
+        let mut around = Bindings::default();
+        for outer in [
+            self.enclosing_parameters(&receiver.name()),
+            self.enclosing_parameters(declaring),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            for (name, bound) in outer.iter() {
+                around.entry(name.clone()).or_insert_with(|| bound.clone());
             }
         }
         if !around.is_empty() {

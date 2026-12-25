@@ -6,6 +6,7 @@ use super::javadoc::comment_before;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::has_modifier;
+use crate::java::types::model::Bindings;
 use crate::java::types::model::Type;
 use std::collections::HashMap;
 use tree_sitter::Node;
@@ -387,7 +388,7 @@ fn implicit_super_throws(context: &Context, constructor: Node, body: Node) -> Op
         .and_then(parent)
         .and_then(|owner| owner.child_by_field_name("superclass"))
         .and_then(|clause| clause.named_child(0));
-    let mut map = std::collections::HashMap::new();
+    let mut map = Bindings::default();
     if let Some(Type::Class(name, arguments)) = extended.and_then(|written| context.resolver.type_node(written)) {
         if let Some(info) = context
             .resolver

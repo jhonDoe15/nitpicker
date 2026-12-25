@@ -1,11 +1,11 @@
 //! Static types of expressions, as far as declarations, the index and erased signatures give them.
 use super::constant::{Constant, cast, char_value, literal, unary};
-use super::model::{ClassInfo, Field, Method, OBJECT, Type};
+use super::model::{ClassInfo, Field, Method, MethodParts, OBJECT, Type};
 use super::scope::{Resolver, class_at, enclosing_type, enclosing_types};
 use crate::engine::source::Up;
 use crate::engine::source::children;
 use crate::java::fields::Fields;
-use std::collections::HashMap;
+use crate::java::types::model::Bindings;
 use std::rc::Rc;
 use tree_sitter::Node;
 mod bodies;
@@ -1608,7 +1608,7 @@ impl<'a> Resolver<'a> {
             && call.field("type_arguments").is_none()
         {
             if let Some(wanted) = self.target(call, true).filter(|wanted| !wanted.open()) {
-                let mut wider = HashMap::new();
+                let mut wider = Bindings::default();
                 let mut own = self.member_map(&resolved.receiver, &resolved.declaring);
                 own.retain(|name, _| !method.type_parameters.contains(name));
                 let made = method.generic_returns.substitute(&own);
@@ -1656,7 +1656,7 @@ impl<'a> Resolver<'a> {
             return Some(resolved.method.throws.iter().map(Type::erased).collect());
         }
         let map = if resolved.raw {
-            HashMap::new()
+            Bindings::default()
         } else {
             self.call_map(&resolved, call, true)
         };
@@ -1953,7 +1953,7 @@ impl<'a> Resolver<'a> {
         let info = self.index.get(&owner.name())?;
         let mut call = if info.is_interface && children(creation).iter().any(|part| part.kind() == "class_body") {
             let void = Type::Primitive("void");
-            let method = Method {
+            let method = Method::from(MethodParts {
                 name: "<init>".to_string(),
                 parameters: Vec::new(),
                 returns: void.clone(),
@@ -1974,7 +1974,7 @@ impl<'a> Resolver<'a> {
                 detail: Default::default(),
                 contract: String::new(),
                 starts: false,
-            };
+            });
             Call {
                 raw: false,
                 receiver: owner,
@@ -2113,7 +2113,7 @@ impl<'a> Resolver<'a> {
             variables.iter().cloned().map(Type::Variable).collect(),
         );
         let parts = self.index.arguments_as(&made, &to)?;
-        let mut map = HashMap::new();
+        let mut map = Bindings::default();
         self.unify(&Type::Class(to.clone(), parts), &wanted, &variables, &mut map);
         let inferred: Option<Vec<Type>> = variables.iter().map(|name| map.get(name).cloned()).collect();
         inferred
@@ -2121,7 +2121,7 @@ impl<'a> Resolver<'a> {
             .map(|inferred| Type::Class(info.name.clone(), inferred))
     }
 
-    fn unify(&self, pattern: &Type, actual: &Type, variables: &[String], map: &mut HashMap<String, Type>) {
+    fn unify(&self, pattern: &Type, actual: &Type, variables: &[String], map: &mut Bindings) {
         match (pattern, actual) {
             (_, Type::Null | Type::Wildcard) => {}
             (Type::Bounded(_, part), _) => self.unify(part, &self.plain(actual.clone()), variables, map),
@@ -2316,7 +2316,7 @@ impl<'a> Resolver<'a> {
             for name in &method.type_parameters {
                 map.remove(name);
             }
-            let mut inferred = HashMap::new();
+            let mut inferred = Bindings::default();
             for (pattern, actual) in method
                 .generic_parameters
                 .iter()
@@ -2414,7 +2414,7 @@ impl<'a> Resolver<'a> {
     }
 
     /// What the type variables of the called method and of its class stand for at this call.
-    pub fn call_map(&self, resolved: &Call, call: Node, functions: bool) -> HashMap<String, Type> {
+    pub fn call_map(&self, resolved: &Call, call: Node, functions: bool) -> Bindings {
         let turns = *self.mapping.borrow().get(&call.id()).unwrap_or(&0u8);
         self.mapping.borrow_mut().insert(call.id(), turns + 1);
         let map = self.fill_map(resolved, call, functions, turns > 0);
@@ -2447,7 +2447,7 @@ impl<'a> Resolver<'a> {
         self.scope.names.get(&creation.id()).map(|name| Type::class(name))
     }
 
-    fn fill_map(&self, resolved: &Call, call: Node, functions: bool, nested: bool) -> HashMap<String, Type> {
+    fn fill_map(&self, resolved: &Call, call: Node, functions: bool, nested: bool) -> Bindings {
         let mut map = self.member_map(&resolved.receiver, &resolved.declaring);
         let method = &resolved.method;
         for (name, kind) in self.outer_map(call, &resolved.declaring) {
@@ -2471,8 +2471,8 @@ impl<'a> Resolver<'a> {
                 other => Some(other),
             }
         };
-        let mut inferred = HashMap::new();
-        let mut open = HashMap::new();
+        let mut inferred = Bindings::default();
+        let mut open = Bindings::default();
         if let Some(list) = call.field("type_arguments") {
             let given = crate::engine::source::named_children(list);
             for (name, written) in method.type_parameters.iter().zip(given) {
@@ -2541,7 +2541,7 @@ impl<'a> Resolver<'a> {
         for (name, kind) in open {
             inferred.entry(name).or_insert(kind);
         }
-        let mut upper = HashMap::new();
+        let mut upper = Bindings::default();
         for (position, argument) in arguments.iter().enumerate() {
             let argument = unwrap(*argument);
             let Some(pattern) = formal(position).filter(|_| FUNCTIONS.contains(&argument.kind())) else {
@@ -2563,9 +2563,9 @@ impl<'a> Resolver<'a> {
             }
             if argument.kind() == "method_reference" {
                 let (declared, unbound) = self.reference_parameters(argument).unwrap_or_default();
-                let mut bounded = HashMap::new();
+                let mut bounded = Bindings::default();
                 let decided = inferred.clone();
-                let mut found = HashMap::new();
+                let mut found = Bindings::default();
                 for (wanted, declared) in taken.iter().zip(declared) {
                     self.unify(
                         wanted,
@@ -2618,7 +2618,7 @@ impl<'a> Resolver<'a> {
         let loose = |kind: &Type| matches!(kind, Type::Class(name, _) if name == OBJECT);
         if (inferred.len() < method.type_parameters.len() || inferred.values().any(loose)) && self.claim(call) {
             if let Some(wanted) = self.target(call, true) {
-                let mut wider = HashMap::new();
+                let mut wider = Bindings::default();
                 let made = match self.index.get(&resolved.declaring) {
                     Some(info) if method.name == "<init>" => Type::Class(
                         info.name.clone(),
@@ -2668,8 +2668,8 @@ impl<'a> Resolver<'a> {
     /// What the type parameters of the classes around an inner class stand for at a place in the file: a class
     /// there that extends the outer class sees the inner class with the type arguments it gives to the outer one,
     /// `Base<String>.Inner` for `Inner` written in a class that extends `Base<String>`.
-    fn outer_map(&self, at: Node, declaring: &str) -> HashMap<String, Type> {
-        let mut map = HashMap::new();
+    fn outer_map(&self, at: Node, declaring: &str) -> Bindings {
+        let mut map = Bindings::default();
         let mut hidden: Vec<String> = Vec::new();
         let mut inner = declaring;
         while let Some((outer, _)) = inner.rsplit_once('.') {

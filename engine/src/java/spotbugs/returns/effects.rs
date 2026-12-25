@@ -180,20 +180,20 @@ impl Scan<'_, '_> {
             }
             "object_creation_expression" => {
                 let call = resolver.resolve_constructor(node).map(|call| Call {
-                    method: crate::java::types::model::Method {
+                    method: crate::java::types::model::Method::from(crate::java::types::model::MethodParts {
                         name: "<init>".to_string(),
-                        ..call.method
-                    },
+                        ..call.method.into_parts()
+                    }),
                     ..call
                 });
                 self.call(node, call);
             }
             "explicit_constructor_invocation" => {
                 let call = resolver.resolve_delegation(node).map(|call| Call {
-                    method: crate::java::types::model::Method {
+                    method: crate::java::types::model::Method::from(crate::java::types::model::MethodParts {
                         name: "<init>".to_string(),
-                        ..call.method
-                    },
+                        ..call.method.into_parts()
+                    }),
                     ..call
                 });
                 self.call(node, call);

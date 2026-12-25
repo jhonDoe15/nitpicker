@@ -5,9 +5,9 @@ use crate::engine::source::{SourceFile, children};
 use crate::java::fields::Fields;
 use crate::java::pmd::xpath::quick::names::Named;
 use crate::java::types::expr::{Receiver, literal_text};
+use crate::java::types::model::Bindings;
 use crate::java::types::model::Type;
 use crate::java::types::scope::Resolver;
-use std::collections::HashMap;
 use tree_sitter::Node;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1635,7 +1635,7 @@ impl<'a, 't> Builder<'a, 't> {
                     .collect()
             })
             .unwrap_or_default();
-        let class_bounds: HashMap<String, Type> = info
+        let class_bounds: Bindings = info
             .map(|info| info.type_parameters.iter().cloned().collect())
             .unwrap_or_default();
         let receiver = Type::Class(own.clone(), variables);

@@ -216,7 +216,7 @@ fn unboxed_raw(context: &Context, node: Node) -> bool {
             let formals = context
                 .resolver
                 .call_formals(call)
-                .map(|(call, _)| call.method.parameters);
+                .map(|(call, _)| call.method.parameters.clone());
             let Some((at, formals)) = at.zip(formals) else {
                 return false;
             };

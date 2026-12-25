@@ -1,6 +1,6 @@
 //! Name resolution inside one file: package, imports, enclosing types, type parameters.
 use super::index::TypeIndex;
-use super::model::{BoundedMember, ClassInfo, Field, Method, OBJECT, Type};
+use super::model::{BoundedMember, ClassInfo, Field, Method, MethodParts, OBJECT, Type};
 use crate::engine::source::Up;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::fields::Fields;
@@ -1791,7 +1791,7 @@ impl<'a> Resolver<'a> {
         });
         let Some(body) = body else { return };
         let has = super::super::helpers::has_modifier;
-        let plain = |name: &str, parameters: Vec<Type>, returns: Type| Method {
+        let plain = |name: &str, parameters: Vec<Type>, returns: Type| MethodParts {
             name: name.to_string(),
             generic_parameters: parameters.clone(),
             parameters,
@@ -1997,7 +1997,7 @@ impl<'a> Resolver<'a> {
                             });
                         }
                     }
-                    info.methods.push(Method {
+                    info.methods.push(Method::from(MethodParts {
                         name: self.file.text_of(name).to_string(),
                         parameters,
                         returns: returned(false).erased(),
@@ -2027,7 +2027,7 @@ impl<'a> Resolver<'a> {
                             },
                         throws: self.thrown(member),
                         detail: self.detail(member, info.is_interface),
-                    });
+                    }));
                 }
                 "constructor_declaration" => {
                     let (parameters, generic_parameters, varargs) = self.parameters(member.field("parameters"));
@@ -2045,7 +2045,7 @@ impl<'a> Resolver<'a> {
                         });
                     }
                     let (type_parameters, type_bounds) = self.own_parameters(member);
-                    info.methods.push(Method {
+                    info.methods.push(Method::from(MethodParts {
                         generic_parameters,
                         type_parameters,
                         type_bounds,
@@ -2064,7 +2064,7 @@ impl<'a> Resolver<'a> {
                         nullable_parameters: self.nullable_parameters(member),
                         contract: self.contract(member),
                         ..plain("<init>", parameters, Type::Primitive("void"))
-                    });
+                    }));
                 }
                 _ => {}
             }
@@ -2087,24 +2087,24 @@ impl<'a> Resolver<'a> {
             } else {
                 0
             };
-            info.methods.push(Method {
+            info.methods.push(Method::from(MethodParts {
                 detail: super::model::Detail {
                     access,
                     ..Default::default()
                 },
                 ..plain("<init>", Vec::new(), Type::Primitive("void"))
-            });
+            }));
         }
         if declaration.kind() == "enum_declaration" {
             let own = Type::class(&info.name);
-            info.methods.push(Method {
+            info.methods.push(Method::from(MethodParts {
                 is_static: true,
                 ..plain("values", Vec::new(), Type::Array(Box::new(own.clone())))
-            });
-            info.methods.push(Method {
+            }));
+            info.methods.push(Method::from(MethodParts {
                 is_static: true,
                 ..plain("valueOf", vec![Type::class("java.lang.String")], own)
-            });
+            }));
         }
         if declaration.kind() == "record_declaration" {
             let (parameters, generic_parameters, varargs) = self.parameters(declaration.field("parameters"));
@@ -2146,7 +2146,7 @@ impl<'a> Resolver<'a> {
                 });
                 let base = plain("<init>", parameters, Type::Primitive("void"));
                 let flags = base.flags | if deprecated { super::model::flag::DEPRECATED } else { 0 };
-                info.methods.push(Method {
+                info.methods.push(Method::from(MethodParts {
                     generic_parameters,
                     varargs,
                     nullable_parameters: self.nullable_parameters(declaration),
@@ -2154,7 +2154,7 @@ impl<'a> Resolver<'a> {
                     detail,
                     flags,
                     ..base
-                });
+                }));
             }
             for component in declaration.field("parameters").map(children).unwrap_or_default() {
                 // A variable arity component is an array field; its name sits one level down.
@@ -2231,12 +2231,12 @@ impl<'a> Resolver<'a> {
                 let flags = accessor.flags
                     | deprecated
                     | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL);
-                info.methods.push(Method {
+                info.methods.push(Method::from(MethodParts {
                     detail,
                     generic_returns: generic,
                     flags,
                     ..accessor
-                });
+                }));
             }
         }
     }

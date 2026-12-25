@@ -5,6 +5,7 @@ use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::positions::arguments;
 use crate::engine::source::{children, named_children};
+use crate::java::types::model::Bindings;
 use crate::java::types::model::mentions;
 use crate::java::types::model::{Method, Type};
 use crate::java::types::scope::Resolver;
@@ -118,7 +119,7 @@ fn kept_return(context: &Context, site: Node) -> Option<Type> {
         resolver.index.arguments_as(&receiver, &call.declaring)?
     };
     let exact = given.len() == declaring.type_parameters.len() && !given.iter().any(Type::has_wildcard);
-    let map: std::collections::HashMap<String, Type> = declaring
+    let map: Bindings = declaring
         .type_parameters
         .iter()
         .map(|(name, _)| name.clone())

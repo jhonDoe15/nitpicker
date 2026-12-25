@@ -3,9 +3,9 @@
 //! `Bounded` or `Wildcard` at the top of a type stands for the variable javac captures the wildcard to.
 use super::{Call, Resolver};
 use crate::engine::source::{children, named_children, parent};
+use crate::java::types::model::Bindings;
 use crate::java::types::model::{ClassInfo, Field, Method, OBJECT, Type, flag};
 use crate::java::types::scope::type_parameter;
-use std::collections::HashMap;
 use tree_sitter::Node;
 
 /// The type a captured wildcard extends, through arrays; any other type as it is.
@@ -22,7 +22,7 @@ impl Resolver<'_> {
     /// What the type parameters of `declaring` stand for when a member is used through `receiver`. Where members are
     /// read as declared, the type arguments of the receiver stay as they are, with no bound in place of a variable of
     /// the class around it.
-    pub(super) fn member_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
+    pub(super) fn member_map(&self, receiver: &Type, declaring: &str) -> Bindings {
         if !self.as_declared {
             return self.index.member_map(receiver, declaring);
         }

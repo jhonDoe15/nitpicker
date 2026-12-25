@@ -130,7 +130,7 @@ fn anonymous_parameters(context: &Context, creation: Node) -> Vec<Parameter> {
     } + usize::from(
         creation.kind() == "object_creation_expression" && creation.child(0).is_some_and(|first| first.kind() != "new"),
     );
-    let names = called.map(|(call, _)| call.method.names).unwrap_or_default();
+    let names = called.map(|(call, _)| call.method.names.clone()).unwrap_or_default();
     let mut found = Vec::new();
     for (at, kind) in types.into_iter().enumerate() {
         if (leading..leading + passed).contains(&at) {

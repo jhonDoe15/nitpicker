@@ -5,6 +5,7 @@ use super::owners::{is_descendant, receiver_name};
 use super::parts::arguments;
 use super::shape::qualify_type;
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::types::model::Bindings;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -163,12 +164,7 @@ fn written(context: &Context, at: Node, kind: &Type) -> String {
 }
 
 /// What the type the call is expected to give says about the method's own type variables: javac takes them from there first.
-fn from_target(
-    context: &Context,
-    call: Node,
-    resolved: &crate::java::types::expr::Call,
-    map: &mut std::collections::HashMap<String, Type>,
-) {
+fn from_target(context: &Context, call: Node, resolved: &crate::java::types::expr::Call, map: &mut Bindings) {
     let Some(Type::Class(wanted, given)) = context.resolver.expected(call) else {
         return;
     };
