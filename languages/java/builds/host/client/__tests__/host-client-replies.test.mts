@@ -33,7 +33,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 const ALLOWED: Readonly<Record<string, HostedTool>> = {
   'probe.Probe': PLAIN_TOOL,
-  'probe.Fresh': { paths: 'resolved', loader: 'fresh' },
+  'probe.Fresh': { paths: 'resolved', loader: 'fresh', pooled: false, launchedInCwd: false },
 };
 const LONG_MS = 20_000;
 const LATER_MS = 10 * 60 * 1000;

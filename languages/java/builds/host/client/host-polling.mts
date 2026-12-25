@@ -50,12 +50,12 @@ export function inFreeSlot<Reply>(
   slots: number,
   converseIn: (slot: number, waits: boolean) => Reply | 'busy',
 ): Reply | undefined {
-  let result: Reply | 'busy' = 'busy';
-  for (let slot = 0; slots > 1 && result === 'busy' && slot < slots; slot += 1) {
-    result = converseIn(slot, false);
+  for (const slot of slots > 1 ? Array.from({ length: slots }, (_, index) => index) : []) {
+    const reply = converseIn(slot, false);
+    if (reply !== 'busy') {
+      return reply;
+    }
   }
-  if (result === 'busy') {
-    result = converseIn(process.pid % slots, true);
-  }
-  return result === 'busy' ? undefined : result;
+  const reply = converseIn(process.pid % slots, true);
+  return reply === 'busy' ? undefined : reply;
 }

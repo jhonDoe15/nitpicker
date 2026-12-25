@@ -169,7 +169,7 @@ export type Dispatch = {
   readonly timeout: number | undefined;
   readonly label: string;
   readonly waitWhenBusy: boolean;
-  readonly pooled?: boolean;
+  readonly pooled: boolean;
   readonly launchIn?: string | undefined;
 };
 
@@ -222,7 +222,7 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
     maxHosts: config.maxHosts,
     cwd: job.launchIn,
   };
-  const slots = job.pooled === true ? pooledSlots(config.maxHosts) : 1;
+  const slots = job.pooled ? pooledSlots(config.maxHosts) : 1;
   const reply = inFreeSlot(slots, (slot, waits) =>
     exchange(
       {
@@ -253,11 +253,7 @@ export function hostedRun(
   return dispatchToHost({
     java: run.java,
     jvmArgs: run.jvmArgs ?? [],
-    identity: [
-      classpath,
-      tool.loader === 'fresh',
-      ...(tool.launchedInCwd === true ? [run.cwd] : []),
-    ],
+    identity: [classpath, tool.loader === 'fresh', ...(tool.launchedInCwd ? [run.cwd] : [])],
     cwd: run.cwd,
     request: [
       'run',
@@ -271,8 +267,8 @@ export function hostedRun(
     timeout,
     label: run.mainClass,
     waitWhenBusy: false,
-    ...(tool.pooled === true ? { pooled: true } : {}),
-    ...(tool.launchedInCwd === true ? { launchIn: run.cwd } : {}),
+    pooled: tool.pooled,
+    ...(tool.launchedInCwd ? { launchIn: run.cwd } : {}),
   });
 }
 

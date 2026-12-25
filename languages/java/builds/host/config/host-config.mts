@@ -12,11 +12,16 @@ export type HostConfig = {
 export type HostedTool = {
   readonly paths: 'absolute' | 'resolved';
   readonly loader: 'warm' | 'fresh';
-  readonly pooled?: boolean;
-  readonly launchedInCwd?: boolean;
+  readonly pooled: boolean;
+  readonly launchedInCwd: boolean;
 };
 
-export const PLAIN_TOOL: HostedTool = { paths: 'absolute', loader: 'warm' };
+export const PLAIN_TOOL: HostedTool = {
+  paths: 'absolute',
+  loader: 'warm',
+  pooled: false,
+  launchedInCwd: false,
+};
 const RESOLVING_TOOL: HostedTool = { ...PLAIN_TOOL, paths: 'resolved' };
 const POOLED_TOOL: HostedTool = { ...PLAIN_TOOL, pooled: true };
 const COMPILER_TOOL: HostedTool = { ...RESOLVING_TOOL, pooled: true, launchedInCwd: true };
