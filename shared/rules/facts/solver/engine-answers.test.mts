@@ -162,6 +162,12 @@ describe('solverAnswers with a stub engine', () => {
     ]);
   });
 
+  it('starts no engine without a question', () => {
+    const answer = solverAnswers(engineAt(stubEngine([], 2), REQUIRED));
+
+    expect(answer?.([])).toEqual([]);
+  });
+
   it('keeps the counterexamples and the proofs that there is none, but not the open ones', () => {
     const answer = solverAnswers(engineAt(stubEngine(['name:"x" = 3.0', 'none', 'open', ''])));
 

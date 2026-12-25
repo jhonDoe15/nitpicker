@@ -82,6 +82,7 @@ const WORKER_TASKS = [
 // running: a task of the same project can only start meanwhile when the tool task handed its work to a worker.
 const HAND_OFF_TASKS = `
 def started = java.util.concurrent.ConcurrentHashMap.newKeySet()
+def previous = null
 ${JSON.stringify(WORKER_TASKS).replaceAll('"', "'")}.each { name ->
     tasks.matching { it.name == name }.configureEach { doFirst { started << name } }
     tasks.register("handOff_\${name}") {
@@ -93,6 +94,11 @@ ${JSON.stringify(WORKER_TASKS).replaceAll('"', "'")}.each { name ->
             note.text = !started.contains(name) ? 'not started' : (tool.state.executed ? 'finished' : 'on a worker')
         }
     }
+    if (previous != null) {
+        def before = previous
+        tasks.matching { it.name == name }.configureEach { mustRunAfter "handOff_\${before}" }
+    }
+    previous = name
 }
 `;
 // Records when Gradle resolves Error Prone's own jars, and keeps SpotBugs' jars out of every repository,
