@@ -123,7 +123,10 @@ function isLoopBody(loop: LoopNode, child: TSESTree.Node): boolean {
   );
 }
 
-function isIterationCallback(fn: FunctionNode, context: Context): boolean {
+export function isIterationCallback(
+  fn: FunctionNode | TSESTree.CallExpressionArgument,
+  context: Context,
+): boolean {
   const call = fn.parent;
   if (
     call.type !== AST_NODE_TYPES.CallExpression ||

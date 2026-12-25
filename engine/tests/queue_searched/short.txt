@@ -1,0 +1,285 @@
+## only the best few are kept
+    void best(Node start, int limit) {
+        PriorityQueue<Node> beam = new PriorityQueue<>(BY_COST);
+        beam.add(start);
+        while (!beam.isEmpty()) {
+            Node node = beam.poll();
+            for (Node next : node.next) {
+                if (!beam.contains(next)) {
+                    beam.add(next);
+                }
+            }
+            while (beam.size() > limit) {
+                beam.poll();
+            }
+        }
+    }
+## nothing is added when the queue is full
+    static final int MOST = 20;
+
+    void full(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            for (Node next : queue.poll().next) {
+                if (queue.size() < MOST && !queue.contains(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## another method of the class keeps the field short
+    private final Deque<Node> recent = new ArrayDeque<>();
+
+    void remember(Node node) {
+        recent.addLast(node);
+        while (recent.size() > 50) {
+            recent.removeFirst();
+        }
+    }
+
+    void replay() {
+        while (!recent.isEmpty()) {
+            for (Node next : recent.poll().next) {
+                if (!recent.contains(next)) {
+                    remember(next);
+                    recent.add(next);
+                }
+            }
+        }
+    }
+## queues with a capacity
+    void capacity(Node start) {
+        Queue<Node> array = new ArrayBlockingQueue<>(10);
+        Queue<Node> linked = new LinkedBlockingQueue<>(10);
+        array.add(start);
+        linked.add(start);
+        while (!array.isEmpty() && !linked.isEmpty()) {
+            Node node = array.poll();
+            linked.poll();
+            for (Node next : node.next) {
+                if (!array.contains(next) && !linked.contains(next)) {
+                    array.offer(next);
+                    linked.offer(next);
+                }
+            }
+        }
+    }
+## each turn puts back what it took, so the queue does not grow
+    void rounds(Deque<Node> players) {
+        ArrayDeque<Node> order = new ArrayDeque<>(players);
+        while (order.size() > 1) {
+            Node player = order.poll();
+            order.remove(player.parent);
+            order.add(player);
+        }
+    }
+## the queue is only emptied
+    void emptied(List<Node> nodes) {
+        PriorityQueue<Node> queue = new PriorityQueue<>(nodes);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                queue.remove(next);
+            }
+        }
+    }
+## a path is pushed and popped in the same loop
+    void visit(Node node, Deque<Node> ignored) {
+        ArrayDeque<Node> path = new ArrayDeque<>();
+        for (Node child : node.next) {
+            for (Node next : child.next) {
+                if (path.contains(next)) {
+                    throw new IllegalStateException("cycle at " + next.id);
+                }
+                path.push(next);
+                visit(next, path);
+                path.pop();
+            }
+        }
+    }
+## a new short queue for every element
+    void perNode(List<Node> nodes) {
+        for (Node node : nodes) {
+            Deque<Node> own = new ArrayDeque<>();
+            for (Node next : node.next) {
+                own.add(next);
+            }
+            use(own.contains(node));
+            use(own.poll());
+        }
+    }
+## a few fixed rounds
+    void fixed(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        for (int round = 0; round < 3; round++) {
+            Node node = queue.remove();
+            for (Node next : node.next) {
+                if (!queue.contains(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## an inner loop empties the queue for every start
+    void components(List<Node> nodes) {
+        Deque<Node> queue = new ArrayDeque<>();
+        for (Node start : nodes) {
+            if (queue.contains(start)) {
+                continue;
+            }
+            queue.add(start);
+            while (!queue.isEmpty()) {
+                for (Node next : queue.poll().next) {
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## a batch that is filled, searched and emptied for every element
+    void buffer(List<Node> nodes) {
+        Deque<Node> batch = new ArrayDeque<>();
+        for (Node node : nodes) {
+            for (Node next : node.next) {
+                batch.add(next);
+            }
+            if (batch.contains(node)) {
+                use(node);
+            }
+            while (!batch.isEmpty()) {
+                use(batch.poll());
+            }
+        }
+    }
+## the queue is cleared for every element
+    void cleared(List<Node> nodes) {
+        Deque<Node> own = new ArrayDeque<>();
+        for (Node node : nodes) {
+            own.clear();
+            own.addAll(node.next);
+            use(own.contains(node));
+            use(own.poll());
+        }
+    }
+## a job that still waits for another goes back to the end once
+    void postponed(List<Node> tasks) {
+        Deque<Node> queue = new ArrayDeque<>(tasks);
+        while (!queue.isEmpty()) {
+            Node task = queue.poll();
+            for (Node need : task.next) {
+                if (queue.contains(need)) {
+                    queue.addLast(task);
+                    break;
+                }
+            }
+        }
+    }
+## one step deeper or one step back
+    void descend(Node start) {
+        Deque<Node> path = new ArrayDeque<>();
+        path.push(start);
+        while (!path.isEmpty()) {
+            Node top = path.peek();
+            boolean deeper = false;
+            for (Node next : top.next) {
+                if (!next.open && !path.contains(next)) {
+                    next.open = true;
+                    path.push(next);
+                    deeper = true;
+                    break;
+                }
+            }
+            if (!deeper) {
+                path.pop();
+            }
+        }
+    }
+## a lambda for at most one element
+    void parents(Collection<Node> nodes) {
+        Deque<Node> queue = new ArrayDeque<>(nodes);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            Optional.ofNullable(node.parent).ifPresent(parent -> {
+                if (!queue.contains(parent)) {
+                    queue.add(parent);
+                }
+            });
+        }
+    }
+## a blocking queue that does not show its capacity here
+    void declared(LinkedBlockingQueue<Node> queue, LinkedBlockingDeque<Node> other) throws InterruptedException {
+        while (true) {
+            Node node = queue.take();
+            other.poll();
+            for (Node next : node.next) {
+                if (!queue.contains(next) && !other.contains(next)) {
+                    queue.offer(next);
+                    other.offer(next);
+                }
+            }
+        }
+    }
+## another method may shorten the queue
+    void trimmed(Node start, int limit) {
+        PriorityQueue<Node> open = new PriorityQueue<>(BY_COST);
+        open.add(start);
+        while (!open.isEmpty()) {
+            for (Node next : open.poll().next) {
+                if (!open.contains(next)) {
+                    open.add(next);
+                }
+            }
+            trim(open, limit);
+        }
+    }
+
+    private static void trim(PriorityQueue<Node> heap, int limit) {
+        while (heap.size() > limit) {
+            heap.poll();
+        }
+    }
+## the size is compared through a variable
+    void waiting(Node start, int limit) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            for (Node next : queue.poll().next) {
+                int waiting = queue.size();
+                if (waiting < limit && !queue.contains(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## a small method asks whether the field is full
+    private final Deque<Node> bounded = new ArrayDeque<>();
+
+    private boolean isFull() {
+        return bounded.size() >= 25;
+    }
+
+    void bounded() {
+        while (!bounded.isEmpty()) {
+            for (Node next : bounded.poll().next) {
+                if (!isFull() && !bounded.contains(next)) {
+                    bounded.add(next);
+                }
+            }
+        }
+    }
+## commands either add or take
+    void commands(List<Node> commands) {
+        Deque<Node> stack = new ArrayDeque<>();
+        for (Node command : commands) {
+            if (command.open) {
+                for (Node next : command.next) {
+                    stack.push(next);
+                }
+            } else if (command.cost == 0) {
+                stack.poll();
+            } else {
+                use(stack.contains(command));
+            }
+        }
+    }

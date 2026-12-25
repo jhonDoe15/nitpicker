@@ -32,7 +32,7 @@ const INVALID_RULESET = [
 describe('pmdRulesNotRun', () => {
   it('names a rule PMD refused to initialize, with the reason', () => {
     expect(pmdRulesNotRun(refused('IoCallInLoop'))).toEqual([
-      expect.objectContaining({
+      {
         tool: 'pmd',
         rule: 'rule-not-run',
         path: '.',
@@ -40,25 +40,41 @@ describe('pmdRulesNotRun', () => {
         classification: 'descriptive',
         message:
           "PMD did not run the rule IoCallInLoop, so this report has no findings from it: Namespace prefix 'x' has not been declared",
-      }),
+      },
     ]);
   });
 
-  it('names a rule PMD removed as misconfigured', () => {
-    const log = `[main] WARN ${CLI} - Removed misconfigured rule: Empty cause: Missing XPath expression`;
-
-    expect(pmdRulesNotRun(log).map(({ message }) => message)).toEqual([
+  it.each([
+    [
+      'names a rule PMD removed as misconfigured',
+      `[main] WARN ${CLI} - Removed misconfigured rule: Empty cause: Missing XPath expression`,
       'PMD did not run the rule Empty, so this report has no findings from it: Missing XPath expression',
-    ]);
+    ],
+    [
+      'keeps what PMD says of a ruleset when it marked no cause',
+      `[main] ERROR ${CLI} - Cannot load ruleset two.xml: 2 XML validation errors occurred`,
+      'PMD did not load the ruleset two.xml, so none of its rules ran: 2 XML validation errors occurred',
+    ],
+    [
+      'keeps the reason PMD gives for a ruleset it cannot find',
+      `[main] ERROR ${CLI} - Cannot load ruleset gone.xml: Cannot resolve rule/ruleset reference 'gone.xml'.`,
+      "PMD did not load the ruleset gone.xml, so none of its rules ran: Cannot resolve rule/ruleset reference 'gone.xml'.",
+    ],
+  ])('%s', (_name, log, message) => {
+    expect(pmdRulesNotRun(log).map((note) => note.message)).toEqual([message]);
   });
 
   it('names a ruleset PMD rejected, without its folder', () => {
     expect(pmdRulesNotRun(INVALID_RULESET)).toEqual([
-      expect.objectContaining({
+      {
+        tool: 'pmd',
+        rule: 'rule-not-run',
+        path: '.',
         identity: 'rule-not-run:ruleset:team.xml',
+        classification: 'descriptive',
         message:
           "PMD did not load the ruleset team.xml, so none of its rules ran: Cannot set non-existent property 'nope' on rule BadProp",
-      }),
+      },
     ]);
   });
 
@@ -96,14 +112,6 @@ describe('pmdRulesNotRun', () => {
     ]);
   });
 
-  it('keeps what PMD says of a ruleset when it marked no cause', () => {
-    const log = `[main] ERROR ${CLI} - Cannot load ruleset two.xml: 2 XML validation errors occurred`;
-
-    expect(pmdRulesNotRun(log).map(({ message }) => message)).toEqual([
-      'PMD did not load the ruleset two.xml, so none of its rules ran: 2 XML validation errors occurred',
-    ]);
-  });
-
   it('ignores the same words in the source PMD prints for a crashed rule', () => {
     const log = [
       `[main] WARN net.sourceforge.pmd.lang.rule.internal.RuleApplicator - Exception applying rule X on file B.java, continuing with next rule`,
@@ -115,14 +123,6 @@ describe('pmdRulesNotRun', () => {
     ].join('\n');
 
     expect(pmdRulesNotRun(log)).toEqual([]);
-  });
-
-  it('keeps the reason PMD gives for a ruleset it cannot find', () => {
-    const log = `[main] ERROR ${CLI} - Cannot load ruleset gone.xml: Cannot resolve rule/ruleset reference 'gone.xml'.`;
-
-    expect(pmdRulesNotRun(log).map(({ message }) => message)).toEqual([
-      "PMD did not load the ruleset gone.xml, so none of its rules ran: Cannot resolve rule/ruleset reference 'gone.xml'.",
-    ]);
   });
 
   it('notes a rule once however often the log names it', () => {

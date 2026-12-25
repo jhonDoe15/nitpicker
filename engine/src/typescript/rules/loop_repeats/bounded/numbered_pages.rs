@@ -3,11 +3,13 @@
 use super::page_reads::{page_offsets, page_sizes, result_target};
 use super::pass_changes::pass_nodes;
 use crate::typescript::rules::loop_repeats::chains::chain_arguments;
+use crate::typescript::rules::loop_repeats::followed::last_rows::{member_root, starts_after_last_row};
+use crate::typescript::rules::loop_repeats::followed::picked_items::{declared_bindings, takes_picked};
 use crate::typescript::rules::loop_repeats::names::{
     callee_name, descendants, is_function, name_of, pattern_names, referenced_names,
 };
 use crate::typescript::rules::loop_repeats::paging::{
-    is_arithmetic_self_update, is_counter_step, is_identifier_assignment,
+    is_arithmetic_self_update, is_counter_step, is_identifier_assignment, names_in,
 };
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::retry_loops::exits_loop;
@@ -56,9 +58,8 @@ fn is_page_number(node: Option<Node>, counters: &HashSet<String>) -> bool {
     identifier_name(read).is_some_and(|name| counters.contains(&name))
 }
 
-fn picks_by_number(call: Node, counters: &HashSet<String>) -> bool {
-    let mut read = chain_arguments(call).into_iter().flat_map(|argument| descendants(argument, is_function));
-    read.any(|node| {
+fn picks_by_number(call: Node, nodes: &[Node], counters: &HashSet<String>) -> bool {
+    takes_picked(&chain_arguments(call), &declared_bindings(nodes), &|node| {
         node.is("MemberExpression") && node.flag("computed") && is_page_number(node.node("property"), counters)
     })
 }
@@ -71,21 +72,29 @@ fn is_page_offset<'v>(offset: Node<'v>, nodes: &[Node<'v>], counters: &HashSet<S
     is_page_number(Some(value), counters)
 }
 
-fn root(start: Node) -> Node {
-    std::iter::successors(Some(start), |node| node.node("object").filter(|_| node.is("MemberExpression")))
-        .last()
-        .unwrap_or(start)
+fn measured_root(length: Node) -> Node {
+    let found = member_root(length);
+    found.node("left").filter(|_| found.is("LogicalExpression")).map_or(found, member_root)
 }
 
 fn measures(value: Node, names: &[String]) -> bool {
     let mut lengths = descendants(value, is_function)
         .into_iter()
         .filter(|node| node.is("MemberExpression") && callee_name(Some(*node)) == "length");
-    lengths.any(|length| name_of(Some(root(length))).is_some_and(|name| names.contains(&name)))
+    lengths.any(|length| name_of(Some(measured_root(length))).is_some_and(|name| names.contains(&name)))
 }
 
 fn assigns_flag(node: Node, flags: &HashSet<String>) -> bool {
     is_identifier_assignment(node) && name_of(node.node("left")).is_some_and(|name| flags.contains(&name))
+}
+
+/// `withParts`: the names of the page, and those declared from it.
+fn with_parts(page: &[String], nodes: &[Node]) -> Vec<String> {
+    let parts = nodes.iter().filter(|node| {
+        let read = node.node("init").filter(|_| node.is("VariableDeclarator")).map(names_in);
+        read.is_some_and(|read| page.iter().any(|name| read.contains(name)))
+    });
+    page.iter().cloned().chain(parts.flat_map(|declarator| pattern_names(declarator.node("id")))).collect()
 }
 
 fn size_ends_loop(lp: Node, nodes: &[Node], names: &[String]) -> bool {
@@ -115,16 +124,18 @@ fn size_ends_loop(lp: Node, nodes: &[Node], names: &[String]) -> bool {
 /// `numberedPageNames`: the names the page is bound to, none when the call does not read a numbered page.
 pub fn numbered_page_names(call: Node, lp: Node) -> Vec<String> {
     let Some(target) = result_target(call) else { return Vec::new() };
-    let offsets = page_offsets(call);
-    if offsets.is_empty() {
+    let (offsets, sizes) = (page_offsets(call), page_sizes(call));
+    if offsets.is_empty() && sizes.is_empty() {
         return Vec::new();
     }
     let (nodes, names) = (pass_nodes(lp), pattern_names(Some(target)));
-    let single = page_sizes(call).into_iter().any(|size| number(Some(size)) == Some(1.0));
+    let single = sizes.iter().any(|size| number(Some(*size)) == Some(1.0));
+    let rows = with_parts(&names, &nodes);
     let counters: HashSet<String> = nodes.iter().filter_map(|node| raised_name(*node)).collect();
+    let numbered = offsets.into_iter().any(|offset| is_page_offset(offset, &nodes, &counters))
+        && !picks_by_number(call, &nodes, &counters);
     let walks = !single
-        && !picks_by_number(call, &counters)
-        && offsets.into_iter().any(|offset| is_page_offset(offset, &nodes, &counters))
-        && size_ends_loop(lp, &nodes, &names);
+        && (numbered || (!sizes.is_empty() && starts_after_last_row(call, &rows, &nodes)))
+        && size_ends_loop(lp, &nodes, &rows);
     if walks { names } else { Vec::new() }
 }
