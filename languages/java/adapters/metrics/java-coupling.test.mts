@@ -205,10 +205,10 @@ describe('readCouplingFindings', () => {
   });
 
   it.each([
-    ['another folder', 'src/main/java/tools/Orders.java'],
+    ['a folder of another package', 'src/main/java/tools/Orders.java'],
     ['a Groovy folder', 'src/main/groovy/demo/Orders.java'],
     ['a Scala folder', 'src/main/scala/tools/Orders.java'],
-  ])('names the file of a Java class in %s than its package', (_, file) => {
+  ])('names the file of a Java class that lies in %s', (_, file) => {
     const { root, reportRoot } = reportsWith({
       'jdeps.txt': '',
       'jdeps-classes.txt': 'demo.Orders\n',
