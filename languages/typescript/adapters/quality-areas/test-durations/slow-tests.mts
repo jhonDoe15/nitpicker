@@ -1,3 +1,4 @@
+import { isInsideRoot, relativeToRoot } from '../../../preset/layout/source-root/root-paths.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
@@ -55,10 +56,10 @@ export function changedTestLines(options: {
 
 function isIntegrationTest(file: string, testRoots: readonly string[]): boolean {
   return testRoots.some((root) => {
-    if (!file.startsWith(`${root}/`)) {
+    if (!isInsideRoot(file, root)) {
       return false;
     }
-    const [folder] = file.slice(root.length + 1).split('/');
+    const [folder] = relativeToRoot(file, root).split('/');
     return [path.posix.basename(root), String(folder)].some((name) =>
       INTEGRATION_FOLDERS.includes(name),
     );

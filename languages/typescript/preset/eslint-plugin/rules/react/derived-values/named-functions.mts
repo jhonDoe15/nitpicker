@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { isCallback, type FunctionNode } from '../../typed/syntax-views.mts';
 import { constFunctionOf } from '../react-effects.mts';
-import { plainExpression } from '../stores/fresh-values.mts';
+import { plainExpression } from '../module-values/fresh-values.mts';
 
 export function functionOf(sourceCode: SourceCode, node: TSESTree.Node): FunctionNode | undefined {
   const plain = plainExpression(node);

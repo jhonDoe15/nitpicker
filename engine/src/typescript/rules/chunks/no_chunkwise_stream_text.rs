@@ -21,8 +21,9 @@ const DECODED: &str = "This `decode` call decodes one chunk on its own, so a mul
 
 fn matched(method: &str) -> String {
     format!(
-        "`{method}` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an \
-         accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail."
+        "`{method}` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk \
+         together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to \
+         join them once."
     )
 }
 

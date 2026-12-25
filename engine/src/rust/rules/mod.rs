@@ -2,6 +2,7 @@
 //! code the language has a simpler form for.
 pub mod clients;
 pub mod crates;
+pub mod dropped;
 pub mod files;
 pub mod flags;
 pub mod honesty;
@@ -69,6 +70,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(unused::UnusedPublicItem::default()),
         Box::new(files::UnbufferedFileIo::default()),
         Box::new(clients::HttpClientPerCall::default()),
+        Box::new(dropped::SilentErrorDrop::default()),
     ];
     rules.extend(locks::rules());
     rules

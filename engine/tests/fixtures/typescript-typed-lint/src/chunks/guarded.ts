@@ -58,3 +58,17 @@ export function guarded() {
   });
   return out;
 }
+
+export function oneByteSeparators() {
+  const NEWLINE = '\n';
+  socket.on('data', (chunk) => {
+    chunk.includes('\n');
+    chunk.includes(NEWLINE);
+  });
+  child.stderr.on('data', (chunk) => {
+    const text = chunk.toString();
+    text.indexOf(';');
+    text.startsWith('{');
+    text.endsWith('\n');
+  });
+}
