@@ -1,9 +1,6 @@
 //! The name under which a function is exported, when the rule looks at it.
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
-
-fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
 
 fn is_member(node: Node) -> bool {
     matches!(node.kind(), "MethodDefinition" | "PropertyDefinition")

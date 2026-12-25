@@ -1,16 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { pathInside as untypedPathInside } from '../../../../../shared/filesystem.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { pathInside } from '../../../../../shared/filesystem.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import BROWSER_FRAMEWORKS from '../../../../../shared/library-behaviours/browser-frameworks.json' with { type: 'json' };
 import { SQL_LIBRARIES } from '../../eslint-plugin/rules/security/sql/no-sql-string-building.mts';
 import { codeExtensions } from '../../layout.mts';
 import { nonProductionFolders } from '../../structure/reuse/reuse-paths.mts';
-import {
-  packageMajorOf as untypedPackageMajorOf,
-  readDependencyNames as untypedReadDependencyNames,
-  storyGlobs as untypedStoryGlobs,
-} from '../scope-support.mts';
+import { packageMajorOf, readDependencyNames, storyGlobs } from '../scope-support.mts';
 import { GIT_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
 
 export type SecurityFacts = {
@@ -25,13 +21,6 @@ export type SecurityScope = {
   readonly react: boolean;
   readonly security?: Partial<SecurityFacts> | undefined;
 };
-
-const pathInside: (root: string, file: string) => string | undefined = untypedPathInside;
-const packageMajorOf: (projectRoot: string, name: string) => number | undefined =
-  untypedPackageMajorOf;
-const readDependencyNames: (projectRoot: string) => string[] = untypedReadDependencyNames;
-const storyGlobs: readonly string[] = untypedStoryGlobs;
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 
 export const SECURITY_RULES = [
   'nitpicker/no-disabled-tls-verification',

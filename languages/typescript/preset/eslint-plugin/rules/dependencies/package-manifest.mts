@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../../shared/filesystem.mts';
+import { ancestorDirectories } from '../../../../../../shared/filesystem.mts';
 
 type ManifestObject = Readonly<Record<string, unknown>>;
 export type Manifest =
@@ -15,8 +15,6 @@ export type Manifest =
       readonly moduleType: string | undefined;
       readonly runtimeVersions: ReadonlyMap<string, string>;
     };
-
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 
 const DEVELOPMENT_SECTION = 'devDependencies';
 const DEPENDENCY_SECTIONS = [

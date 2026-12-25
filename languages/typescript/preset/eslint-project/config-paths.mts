@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { builtinModules, createRequire } from 'node:module';
 import path from 'node:path';
-import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../shared/filesystem.mts';
+import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { ancestorDirectories } from '../../../../shared/filesystem.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { packageName } from '../modules/specifiers/package-name.mts';
 
@@ -20,9 +20,6 @@ export type Located =
   | { readonly kind: 'file'; readonly full: string };
 
 export type PackageFacts = { version?: string; workspace?: string[] };
-
-const resolveInside: (root: string, relative: string) => string | undefined = untypedResolveInside;
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 
 const NODE_MODULES = `${path.sep}node_modules${path.sep}`;
 const BUILTINS = new Set(builtinModules);

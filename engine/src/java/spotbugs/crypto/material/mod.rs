@@ -16,6 +16,7 @@
 //! call that runs before is looser than "always" in places (#2778).
 mod before;
 
+use crate::java::helpers::arguments;
 use super::super::idioms::Compiled;
 use super::super::idioms::encoding::written_owner;
 use super::super::statements::random::super_calls;
@@ -35,10 +36,6 @@ pub const STATIC_IV: &str = "STATIC_IV";
 const PAIRS: &str = "java.security.KeyPairGenerator";
 const KEYS: &str = "javax.crypto.KeyGenerator";
 const SPEC: &str = "javax.crypto.spec.IvParameterSpec";
-
-fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(|arguments| children(arguments).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")).collect()).unwrap_or_default()
-}
 
 /// The parameter types of the method a call of one of the class's methods with this name runs.
 fn called(context: &Context, node: Node, class: &str, name: &str) -> Option<Vec<String>> {

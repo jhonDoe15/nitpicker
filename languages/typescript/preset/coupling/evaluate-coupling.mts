@@ -2,11 +2,9 @@ import type { Finding } from '../../adapters/static-checks/shared.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { folderCycleFindings } from './cycles/folder-cycles.mts';
 import type { ImportEdge } from './cycles/cycle-views.mts';
-import {
-  evaluateCouplingMetrics,
-  exceptionMatcher,
-  sharedUsageFindings,
-} from './typed/typed-rules.mts';
+import { evaluateCoupling as evaluateCouplingMetrics } from '../../../../shared/rules/coupling/coupling.mts';
+import { exceptionMatcher } from '../../../../shared/rules/exceptions.mts';
+import { sharedUsageFindings } from '../../../../shared/rules/features/shared-usage.mts';
 
 function importEdge(entry: unknown): ImportEdge {
   return {

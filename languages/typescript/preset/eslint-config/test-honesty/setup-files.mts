@@ -1,30 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
-import {
-  firstFileIn as untypedFirstFileIn,
-  isDirectory as untypedIsDirectory,
-  isFile as untypedIsFile,
-} from '../../../../../shared/filesystem.mts';
+import { firstFileIn, isDirectory, isFile } from '../../../../../shared/filesystem.mts';
 import { manifestScripts, testScriptCommands } from '../../test-runner/detection/test-scripts.mts';
 import {
-  optionEntries as untypedOptionEntries,
-  rootDirIn as untypedRootDirIn,
-  scriptPreloads as untypedScriptPreloads,
-  scriptPreloadsBesideTests as untypedScriptPreloadsBesideTests,
-  withoutComments as untypedWithoutComments,
+  optionEntries,
+  rootDirIn,
+  scriptPreloads,
+  scriptPreloadsBesideTests,
+  withoutComments,
 } from './setup-option-text.mts';
 import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
-
-const firstFileIn: (root: string, names: readonly string[]) => string | undefined =
-  untypedFirstFileIn;
-const isDirectory: (directory: string) => boolean = untypedIsDirectory;
-const isFile: (file: string) => boolean = untypedIsFile;
-const optionEntries: (text: string, keys: readonly string[]) => string[] = untypedOptionEntries;
-const rootDirIn: (text: string) => string | undefined = untypedRootDirIn;
-const scriptPreloads: (command: string) => string[] = untypedScriptPreloads;
-const scriptPreloadsBesideTests: (command: string) => string[] = untypedScriptPreloadsBesideTests;
-const withoutComments: (text: string, file: string) => string = untypedWithoutComments;
 
 const VITEST = 'vitest';
 const SETUP_FILES = 'setupFiles';

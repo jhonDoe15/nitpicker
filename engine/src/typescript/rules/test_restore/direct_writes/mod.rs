@@ -4,9 +4,10 @@ mod restore_signals;
 mod state_writes;
 mod write_keys;
 
+use crate::typescript::rules::support::nodes::enclosing_function;
 use restore_signals::{
-    CLEARING_HOOKS, Placed, enclosing_function_name, in_each_hook, innermost_function, is_named_page_function,
-    is_put_back_by_later_write, is_stubbed_away, restores_later, stubbed_name,
+    CLEARING_HOOKS, Placed, enclosing_function_name, in_each_hook, is_named_page_function, is_put_back_by_later_write,
+    is_stubbed_away, restores_later, stubbed_name,
 };
 use state_writes::{
     COOKIE_KEY, STORAGE_KEYS, asserted_empty_storage, cookie_key, is_cypress_spec, runs_in_page, saved_value_key,
@@ -63,7 +64,7 @@ impl<'a, 'v, 's> WriteTracker<'a, 'v, 's> {
 
     fn puts_back_later(&self, node: Node, key: &str) -> bool {
         is_put_back_by_later_write(key)
-            && self.writes.iter().any(|write| write.key == key && innermost_function(write.node) == innermost_function(node))
+            && self.writes.iter().any(|write| write.key == key && enclosing_function(write.node) == enclosing_function(node))
     }
 
     fn sort_write(&mut self, node: Node<'s>, key: String, clears: bool) {

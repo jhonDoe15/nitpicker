@@ -6,12 +6,7 @@ import { withMovesFile } from '../../../../core/diff/git/patches/moves-file.mts'
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { runQualityAreaReport } from '../quality-areas-runner.mts';
 import { parseArguments } from './arguments.mts';
-import { baselinePathsOf as untypedBaselinePathsOf } from '../../../../shared/rules/facts/baseline.mts';
-
-const baselinePathsOf: (options: {
-  readonly snapshot: string;
-  readonly baselineMovesFile: string | undefined;
-}) => Map<string, string> = untypedBaselinePathsOf;
+import { baselinePathsOf } from '../../../../shared/rules/facts/baseline.mts';
 
 const PRICE = [
   'export function formatPrice(cents: number, currency: string): string {',

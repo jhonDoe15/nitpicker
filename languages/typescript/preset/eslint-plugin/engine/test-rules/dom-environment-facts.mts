@@ -1,4 +1,4 @@
-import { readLayout } from '../../rules/typed/policy-views.mts';
+import { readLayout } from '../../../head-policy.mts';
 import { projectRelative, runnerOf } from '../../rules/runner-apis/runner-option.mts';
 import { closureUsesDom } from '../../rules/test-runtime/environment/module-closure.mts';
 import {

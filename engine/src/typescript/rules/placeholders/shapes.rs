@@ -1,9 +1,8 @@
 //! `standInShape` of `no-placeholder-implementation`: the kind of stand-in a statement is by its shape alone.
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, is_function, unwrap};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};
 
 const DELAY_NAMES: [&str; 4] = ["sleep", "delay", "wait", "setTimeout"];
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Shape {
@@ -24,10 +23,6 @@ impl Shape {
             Shape::Empty => "the function does nothing",
         }
     }
-}
-
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
 }
 
 fn plain(node: Node) -> Node {

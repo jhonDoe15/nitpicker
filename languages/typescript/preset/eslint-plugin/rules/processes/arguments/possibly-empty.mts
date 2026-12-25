@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { enclosingFunction } from '../../typed/syntax-views.mts';
 import { callsMethodIn } from '../../loops/repeats/loop-names.mts';
 import { isListing } from './list-sources.mts';

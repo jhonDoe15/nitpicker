@@ -1,7 +1,9 @@
 import ast
 import re
 
-from checks.common import dotted_name, finding, is_log_owner, own_nodes
+from checks.common import finding, is_log_owner, own_nodes
+from nodes.names import awaited_call_name
+from nodes.values import unwrap_await
 from processes.subprocess_calls import (
     ASYNC_EXEC_CALLS,
     ASYNC_OPEN_CALLS,
@@ -28,17 +30,6 @@ OUTPUT_CALLS = {"subprocess.check_output"} | NO_TIMEOUT_CALLS
 PROCESS_FACTORIES = POPEN_CALLS | ASYNC_EXEC_CALLS | ASYNC_SHELL_CALLS | ASYNC_OPEN_CALLS
 
 
-def unwrap_await(node):
-    return node.value if isinstance(node, ast.Await) else node
-
-
-def call_dotted(node, aliases):
-    inner = unwrap_await(node)
-    if isinstance(inner, ast.Call):
-        return dotted_name(inner.func, aliases) or ""
-    return ""
-
-
 def collect_output_vars(scope, aliases):
     output_vars = set()
     result_vars = set()
@@ -46,7 +37,8 @@ def collect_output_vars(scope, aliases):
     for node in own_nodes(scope):
         if isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
-                if isinstance(item.optional_vars, ast.Name) and call_dotted(item.context_expr, aliases) in PROCESS_FACTORIES:
+                called = awaited_call_name(item.context_expr, aliases)
+                if isinstance(item.optional_vars, ast.Name) and called in PROCESS_FACTORIES:
                     proc_vars.add(item.optional_vars.id)
         if not isinstance(node, (ast.Assign, ast.AnnAssign)):
             continue
@@ -69,7 +61,7 @@ def record_output_target(target, value, aliases, output_vars, result_vars, proc_
         return
     if not isinstance(target, ast.Name):
         return
-    dotted = call_dotted(value, aliases)
+    dotted = awaited_call_name(value, aliases)
     if dotted in OUTPUT_CALLS:
         output_vars.add(target.id)
     elif dotted in RESULT_CALLS:
@@ -88,7 +80,7 @@ def is_output_text(node, output_vars, result_vars, aliases):
         return False
     if isinstance(base, ast.Name):
         return OUTPUT_NAME.search(base.id) is not None or base.id in output_vars
-    return call_dotted(base, aliases) in OUTPUT_CALLS
+    return awaited_call_name(base, aliases) in OUTPUT_CALLS
 
 
 def is_measured_end(node):

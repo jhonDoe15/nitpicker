@@ -67,10 +67,6 @@ def all_nodes(root):
     return cached
 
 
-def position(node):
-    return (node.lineno, node.col_offset)
-
-
 def call_line(call):
     func = call.func
     return func.end_lineno if isinstance(func, ast.Attribute) else call.lineno

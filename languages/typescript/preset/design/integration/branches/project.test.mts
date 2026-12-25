@@ -10,7 +10,9 @@ import { designFacts } from '../../facts.mts';
 import { withCallFacts } from '../../model/call-facts.mts';
 import { moduleFacts } from '../../project.mts';
 import { publicSurface } from '../../publication.mts';
-import { createContext, loadPackages, readLayout } from '../../typed/views.mts';
+import { createContext } from '../../../unused-api/context.mts';
+import { loadPackages } from '../../../unused-api/workspace/packages.mts';
+import { readLayout } from '../../../head-policy.mts';
 
 const hasEngine = findEngine(process.env) !== undefined;
 

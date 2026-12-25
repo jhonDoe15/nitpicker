@@ -1,7 +1,9 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../analysis/constant-resolution.mts';
 import { memberName, type Context } from '../security/security-values.mts';
-import { ancestorsOf, chainOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import {
   createOrigins,
   descendants,

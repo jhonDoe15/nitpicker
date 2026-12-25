@@ -1,5 +1,6 @@
 //! The documentation comments of `no-unknown-in-domain`: the tags whose type mentions `unknown` as a member, read
 //! as the plugin's JSDoc parser reads them (`unknownMemberTags`). Only the tags that can be selected are parsed.
+use crate::typescript::strings::is_space;
 use fancy_regex::{Error, Regex};
 use std::sync::LazyLock;
 
@@ -25,10 +26,6 @@ struct Tag {
     name: String,
     kind: Option<String>,
     given: Option<String>,
-}
-
-fn is_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | '\u{feff}') || (character.is_whitespace() && character != '\u{85}')
 }
 
 fn trim(text: &str) -> &str {

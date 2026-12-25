@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { literalText as plainText } from '../../analysis/node/call-text.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 

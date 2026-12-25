@@ -9,6 +9,7 @@ from design.support.astutil import (
     chain,
     chain_text,
 )
+from nodes.names import is_super_call
 
 MAX_ALIAS_DEPTH = 4
 
@@ -18,14 +19,6 @@ class Resolution:
         self.target = target
         self.receiver = receiver
         self.shift = shift
-
-
-def is_super_call(node):
-    return (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "super"
-    )
 
 
 def resolve_call(scope, call):

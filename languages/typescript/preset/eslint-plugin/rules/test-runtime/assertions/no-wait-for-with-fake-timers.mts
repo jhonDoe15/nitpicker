@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, chainOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { createRunnerApis, runnerApiVisitors } from '../../runner-apis/runner-apis.mts';
 import { type TimerChange, fakeTimerChange, waitKind } from '../../runner-apis/runner-doubles.mts';
 

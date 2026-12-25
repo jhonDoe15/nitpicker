@@ -29,7 +29,7 @@ fn fields(node: Node) -> String {
 fn semantics(node: Node) -> String {
     if source::language() == "java" {
         let ask = |name: &str| format!("{}/{}/{}", answer(java::type_is(node, name)), answer(java::subtype_of(node, name)), answer(java::annotated(node, name)));
-        return format!("{} {}", ask("Deprecated"), ask("java.lang.Object"));
+        return format!("{} {}", ask("java.lang.Deprecated"), ask("java.lang.Object"));
     }
     let imported = typescript::imported_as(node).map_or("-".into(), |found| format!("{}#{}", found.module, found.name));
     let declared = typescript::declaration(node).map_or("-".into(), |found| format!("{}@{}", kind(Some(found)), tree::place(found).line));
@@ -47,8 +47,8 @@ fn walked(node: Node, stop: &[tree::Name], found: &mut Vec<(Node, tree::Name)>) 
     }
 }
 
-fn descendants(node: Node) -> String {
-    let Some(parent) = tree::parent(node) else { return "-".into() };
+fn descendants(node: Node) -> (String, bool) {
+    let Some(parent) = tree::parent(node) else { return ("-".into(), true) };
     let stop = [tree::name_of("BlockStatement"), tree::name_of("Block")];
     let (listed, mut expected) = (tree::descendants(parent, &[], &stop), Vec::new());
     walked(parent, &stop, &mut expected);
@@ -59,7 +59,7 @@ fn descendants(node: Node) -> String {
     let only: Vec<_> = expected.iter().copied().filter(|(_, kind)| asked.contains(kind)).collect();
     let kinds: Vec<String> = listed.iter().map(|(_, kind)| tree::name_text(*kind)).collect();
     let agrees = listed == expected && all == everything && tree::descendants(parent, &asked, &stop) == only;
-    format!("{} agrees={agrees}", kinds.join(","))
+    (kinds.join(","), agrees)
 }
 
 struct Probe;
@@ -68,25 +68,27 @@ impl Guest for Probe {
     fn check(node: Node) -> Result<Vec<Report>, String> {
         let place = tree::place(node);
         let named = tree::name_of("name");
+        let (listed, agrees) = descendants(node);
         let mut captures = vec![
-            ("kind".to_string(), kind(Some(node))),
-            ("place".into(), format!("{}:{}-{}:{}@{}..{}", place.line, place.column, place.end_line, place.end_column, place.start, place.end)),
-            ("text".into(), tree::text(node)),
-            ("parent".into(), kind(tree::parent(node))),
-            ("children".into(), tree::children(node).iter().map(|child| kind(Some(*child))).collect::<Vec<_>>().join(",")),
-            ("siblings".into(), format!("{}<>{}", kind(tree::previous_sibling(node)), kind(tree::next_sibling(node)))),
-            ("in".into(), tree::field_of(node).map_or("-".into(), tree::name_text)),
-            ("fields".into(), fields(node)),
-            ("name".into(), tree::attribute(node, named).unwrap_or_else(|| "-".into())),
-            ("named".into(), tree::is_named(node).to_string()),
-            ("file".into(), format!("{} {}", source::path(), source::language())),
-            ("line".into(), source::line(place.line).unwrap_or_default()),
-            ("self".into(), (source::capture("SELF") == vec![node]).to_string()),
-            ("semantics".into(), semantics(node)),
-            ("descendants".into(), descendants(node)),
+            ("KIND".to_string(), kind(Some(node))),
+            ("PLACE".into(), format!("{}:{}-{}:{}@{}..{}", place.line, place.column, place.end_line, place.end_column, place.start, place.end)),
+            ("TEXT".into(), tree::text(node)),
+            ("PARENT".into(), kind(tree::parent(node))),
+            ("CHILDREN".into(), tree::children(node).iter().map(|child| kind(Some(*child))).collect::<Vec<_>>().join(",")),
+            ("SIBLINGS".into(), format!("{}<>{}", kind(tree::previous_sibling(node)), kind(tree::next_sibling(node)))),
+            ("IN".into(), tree::field_of(node).map_or("-".into(), tree::name_text)),
+            ("FIELDS".into(), fields(node)),
+            ("NAME".into(), tree::attribute(node, named).unwrap_or_else(|| "-".into())),
+            ("NAMED".into(), tree::is_named(node).to_string()),
+            ("FILE".into(), format!("{} {}", source::path(), source::language())),
+            ("LINE".into(), source::line(place.line).unwrap_or_default()),
+            ("SELF".into(), (source::capture("SELF") == vec![node]).to_string()),
+            ("SEMANTICS".into(), semantics(node)),
+            ("DESCENDANTS".into(), listed),
+            ("AGREES".into(), agrees.to_string()),
         ];
         if source::line(0).is_some() || source::line(u32::MAX).is_some() {
-            captures.push(("lines".into(), "outside".into()));
+            captures.push(("LINES".into(), "outside".into()));
         }
         Ok(vec![Report { node, captures }])
     }

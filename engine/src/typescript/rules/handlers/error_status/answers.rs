@@ -1,6 +1,7 @@
 //! `error-answers.mts`: the response a call sends when its chain gives no status, whether its body only reports a
 //! failure, and whether a status is set around the `catch` it sits in.
-use super::super::walk::{any_inside, chain_of, first_def, is_function, name_of, named_member};
+use crate::typescript::rules::support::nodes::name_of;
+use super::super::walk::{any_inside, chain_of, first_def, is_function, named_member};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 

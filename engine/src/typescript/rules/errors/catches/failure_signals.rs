@@ -1,22 +1,18 @@
 //! Catch bodies that report the failure without a throw: a boolean predicate that answers `false` (or `true`) when
 //! the attempt fails, and a call that records the failure in UI state or shows it to the user.
+use crate::typescript::rules::support::nodes::enclosing_function;
 use super::super::silent::names::last_name;
 use super::shapes::{property_name, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
 
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 const COMPARISONS: [&str; 10] = ["===", "!==", "==", "!=", "<", ">", "<=", ">=", "instanceof", "in"];
 static STATE_SETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^set[A-Z][A-Za-z0-9_]*$").expect("setter"));
 static FAILURE_STATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)error|fail|invalid|warning|problem").expect("state"));
 static NOTIFIERS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(?:toast|notify|showError|addError|reportError|addToast|showToast|showNotification|enqueueSnackbar)$").expect("notifiers")
 });
-
-fn enclosing_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
-}
 
 fn is_boolean_literal(node: Option<Node>) -> bool {
     node.is_some_and(|node| node.is("Literal") && matches!(node.get("value"), Value::Bool(_)))

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { resolveTool } from '../../typed/tooling.mts';
+import { resolveTool } from '../../../../../core/tooling/tool-resolution.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import { ownNativeDiagnostics } from '../native-diagnostics.mts';
 import { projectFiles } from '../reported/reported-files.mts';

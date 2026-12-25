@@ -1,7 +1,9 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { chainOf, isNode, variableNamed, type SourceCode } from '../typed/node-views.mts';
+import { isNode, type SourceCode } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { memberKeyOf } from '../typed/syntax-views.mts';
 import { savedValuesOf } from './atomic-updates/saved-values.mts';
 import { reportedNode, ruleModule, withReportFilter, type Context } from './report-filter.mts';

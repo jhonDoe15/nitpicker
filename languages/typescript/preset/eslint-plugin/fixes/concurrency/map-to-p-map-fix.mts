@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../rules/analysis/constant-resolution.mts';
 import type { Context } from '../../rules/security/security-values.mts';
-import { ancestorsOf } from '../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../rules/analysis/ancestry/ancestry.mts';
 import { hasCommentIn, replacing, type ReportFix } from '../support/ranges.mts';
 import { isUnderDeadline } from './facts/deadline-guard.mts';
 import { hasPlainItems } from './facts/element-types.mts';

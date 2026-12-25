@@ -1,5 +1,27 @@
-use super::packages;
+use super::imports::Package;
+use crate::typescript::knip::unused_files::analysed;
 use serde_json::{Value, json};
+use std::path::Path;
+
+/// knip's `imports.external` and `imports.unresolved` of every project file, in knip's order.
+fn packages(dir: &Path, config: &Value) -> Value {
+    let known = match analysed(dir, config) {
+        Ok(known) => known,
+        Err(reasons) => return json!({ "handBack": reasons }),
+    };
+    let files = known.facts.iter().map(|(path, found)| {
+        let imports: Vec<Value> = found.packages.iter().map(import_of).collect();
+        json!({ "file": path.to_string_lossy(), "imports": imports, "unclassified": found.unclassified })
+    });
+    json!({ "files": files.collect::<Vec<Value>>() })
+}
+
+fn import_of(item: &Package) -> Value {
+    json!({
+        "specifier": item.specifier, "identifier": item.identifier, "pos": item.pos, "line": item.line,
+        "col": item.col, "isTypeOnly": item.type_only, "resolved": item.resolved,
+    })
+}
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("knip-packages-{name}-{}", std::process::id()));

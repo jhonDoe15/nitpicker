@@ -1,7 +1,7 @@
 import ast
 
 from checks.common import last_name
-from checks.loop_scope import ancestors as loop_scope_ancestors
+from checks.loop_scope import chain_from
 from reach.callees import callee_key
 from reach.flow import walk_scope
 from signatures.annotations import FUNCTION_TYPES
@@ -131,7 +131,7 @@ def direct_reads(nodes, key, context, through_calls=True):
 
 
 def ancestors(node, context):
-    return loop_scope_ancestors(node, context.parents)[1:]
+    return chain_from(node, context.parents)[1:]
 
 
 def parent_pairs(node, context):

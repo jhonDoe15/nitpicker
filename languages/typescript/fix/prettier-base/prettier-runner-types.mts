@@ -2,10 +2,6 @@ import { readFileSync } from 'node:fs';
 import type * as prettier from 'prettier';
 import { prettierPrecedence as untypedPrecedence } from '../../preset/head-policy.mts';
 import {
-  isIgnoredByLayers as untypedIsIgnoredByLayers,
-  layeredPrettierOptions as untypedLayeredOptions,
-} from '../../adapters/prettier/prettier-layers.mts';
-import {
   fieldOf,
   fieldsOf,
   listOf,
@@ -13,7 +9,7 @@ import {
   textOf,
 } from '../../../../shared/values/readers.mts';
 
-export type PolicyOptions = Readonly<Record<string, unknown>>;
+type PolicyOptions = Readonly<Record<string, unknown>>;
 
 export type SourceFile = {
   readonly path: string;
@@ -34,18 +30,6 @@ export type Layers = {
   readonly projectRoot: string;
   readonly liveProjectRoot: string;
 };
-
-type LayerRequest = Layers & { readonly relativePath: string };
-
-export const isIgnoredByLayers: (
-  prettierModule: typeof prettier,
-  layers: LayerRequest,
-) => Promise<boolean> = untypedIsIgnoredByLayers;
-
-export const layeredPrettierOptions: (
-  prettierModule: typeof prettier,
-  layers: LayerRequest,
-) => Promise<PolicyOptions> = untypedLayeredOptions;
 
 function readPolicy(file: string | undefined): string {
   return readFileSync(file ?? '', 'utf8');

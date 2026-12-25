@@ -1,20 +1,17 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { parseProgram } from '../../../../../conventions/measures/parsing/estree-program.mts';
-import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
+import { resolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import { readTextFile } from '../../react/support/file-reads.mts';
-import { readStamped, type StampedCache } from '../../react/support/typed-sources.mts';
+import type { StampedCache } from '../../react/support/typed-sources.mts';
+import { readStamped } from '../../../../modules/stamped-file-cache.mts';
 import type { FunctionNode } from '../../typed/node-views.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import { exportedFunction, type Found, type FunctionLookup } from './exported-functions.mts';
 import { isReadOnlyBody, type IsRead } from './read-only-bodies.mts';
 import { SCRIPT_FILE } from '../../../../../../../shared/patterns/file-patterns.mts';
 
-type Resolution = { readonly kind: string; readonly path?: string };
-
-const resolveModuleSpecifier: (written: string, containingFile: string) => Resolution =
-  untypedResolve;
 const MAX_CHARACTERS = 500_000;
 const MAX_HOPS = 4;
 const programs: StampedCache<TSESTree.Program | undefined> = new Map();

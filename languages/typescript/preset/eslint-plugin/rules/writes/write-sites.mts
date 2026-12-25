@@ -5,7 +5,8 @@ import type { HeldScope } from '../effects/scopes/scope-types.mts';
 import type { Context } from '../security/security-values.mts';
 import type { Effects } from '../support/io/call-tags.mts';
 import { estreeCallView } from '../support/io/call-views.mts';
-import { ancestorsOf, contains, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
 
 export type Site = {
   readonly call: TSESTree.CallExpression | TSESTree.TaggedTemplateExpression;

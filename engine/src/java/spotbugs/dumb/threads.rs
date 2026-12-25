@@ -15,6 +15,7 @@
 //!   writes `Object.wait` for an interface), seen through casts to `Object`; priority 1, once per method.
 //! - DM_USELESS_THREAD is priority 3 only; DMI_SCHEDULED_THREAD_POOL_EXECUTOR_WITH_ZERO_CORE_THREADS is not
 //!   reported for `new ScheduledThreadPoolExecutor(0)` nor `Executors.newScheduledThreadPool(0)`.
+use crate::java::helpers::arguments;
 use super::super::idioms::{Compiled, called};
 use super::super::idioms::encoding::written_owner;
 use super::super::taint::lines::line as invoke_line;
@@ -38,10 +39,6 @@ pub const PATTERNS: &[&str] = &[GC, EXIT, FINALIZERS, THREAD_PASSED, FUTILE, CON
 
 const RUNNABLE: &str = "java.lang.Runnable";
 const THREAD: &str = "java.lang.Thread";
-
-fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(|list| named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()).unwrap_or_default()
-}
 
 fn call_line(context: &Context, node: Node) -> usize {
     node.child_by_field_name("arguments").map_or_else(|| context.line(node), |arguments| context.line(arguments))

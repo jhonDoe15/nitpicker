@@ -1,16 +1,13 @@
 //! `repeated-starts.mts`: whether a call runs once for each of many items, in a loop or a fan-out.
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, keep_references};
 use crate::typescript::rules::fan_out::resolve::Env;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
 const FAN_OUTS: [&str; 11] =
     ["map", "forEach", "flatMap", "all", "allSettled", "pMap", "mapLimit", "eachLimit", "mapConcurrent", "parallel", "limit"];
 const LOOPS: [&str; 5] = ["ForStatement", "ForOfStatement", "ForInStatement", "WhileStatement", "DoWhileStatement"];
-
-fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
 
 fn is_fan_out_callback(function: Node) -> bool {
     let Some(parent) = function.parent().filter(|parent| parent.is("CallExpression")) else { return false };

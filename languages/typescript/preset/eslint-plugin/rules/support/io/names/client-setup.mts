@@ -1,4 +1,5 @@
-import { ownerName, type CallView } from '../call-views.mts';
+import { ownerName } from '../call-views.mts';
+import type { CallView } from '../views/call-shapes.mts';
 
 const SUPABASE_SETUP = new Set([
   'removeChannel',

@@ -1,7 +1,8 @@
 import type TypeScript from 'typescript';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { ts } from '../../typed/typescript-views.mts';
-import { type CallView, tsCallee, tsCallView, type TsCall } from './call-views.mts';
+import type { CallView } from './views/call-shapes.mts';
+import { tsCallee, tsCallView, type TsCall } from './views/ts-call-views.mts';
 import { directEffects, namedKind, type Effects } from './call-tags.mts';
 import { isTerminalMethod, isTsConsumed } from '../flow/consumed.mts';
 import {

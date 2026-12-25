@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, string_value
+from nodes.values import is_singleton, keyword_value
 from persistence.foreign_keys.keys import Column, Model, with_bases
 
 DJANGO_ROOT = "django."
@@ -15,14 +16,6 @@ def django_name(call, context):
         return None
     name = dotted_name(call.func, context.aliases) or ""
     return name.rsplit(".", 1)[-1] if name.startswith(DJANGO_ROOT) else None
-
-
-def keyword_value(call, name):
-    return next((item.value for item in call.keywords if item.arg == name), None)
-
-
-def is_constant(node, value):
-    return isinstance(node, ast.Constant) and node.value is value
 
 
 def names_of(node):
@@ -61,10 +54,10 @@ def meta_options(model, meta, context):
 
 
 def field_column(name, call):
-    unindexed = is_constant(keyword_value(call, "db_index"), False)
-    constrained = not is_constant(keyword_value(call, "db_constraint"), False)
-    primary = is_constant(keyword_value(call, "primary_key"), True)
-    unique = is_constant(keyword_value(call, "unique"), True)
+    unindexed = is_singleton(keyword_value(call, "db_index"), False)
+    constrained = not is_singleton(keyword_value(call, "db_constraint"), False)
+    primary = is_singleton(keyword_value(call, "primary_key"), True)
+    unique = is_singleton(keyword_value(call, "unique"), True)
     flags = {"foreign"} if unindexed and constrained else set()
     flags |= {"primary"} if primary else set()
     flags |= {"indexed"} if unique else set()

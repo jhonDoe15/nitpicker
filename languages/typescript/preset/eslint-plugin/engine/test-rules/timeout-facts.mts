@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { readHeadPolicyFile } from '../../../../../../shared/head-policy.mts';
-import { isIntegrationTestFor } from '../../rules/test-runtime/assertions/no-raised-test-timeout.mts';
+import { isIntegrationTestFor } from '../../../layout/end-to-end-tests.mts';
 import {
   timeoutLimits,
   timeoutPolicy,

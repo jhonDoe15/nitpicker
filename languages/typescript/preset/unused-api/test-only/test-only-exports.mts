@@ -4,7 +4,10 @@ import type { PackagesInfo } from '../workspace/workspace-types.mts';
 import { entriesOf, keyOf } from './knip-report.mts';
 import type { KnipReport } from './typed/knip-types.mts';
 import { type ReexportScan, reexportedTestOnlyEntries } from './reexported-exports.mts';
-import { TYPESCRIPT_TEST_ONLY_MESSAGES, testOnlyFindings } from './typed/judgement-views.mts';
+import {
+  TYPESCRIPT_TEST_ONLY_MESSAGES,
+  testOnlyFindings,
+} from '../../../../../shared/rules/test-only/test-only-judgement.mts';
 
 function isPublishedFile(packagesInfo: PackagesInfo, absoluteFile: string): boolean {
   return packagesInfo.packageOf(absoluteFile)?.published === true;

@@ -1,10 +1,5 @@
 import type { Finding } from '../../static-checks/shared.mts';
 import type { Ratchet } from '../../../../../core/diff/comparison/model/finding-types.mts';
-import type { EslintOptions } from '../arguments.mts';
-import {
-  testEnvironmentNotices as untypedTestEnvironmentNotices,
-  testEnvironmentsFor as untypedTestEnvironmentsFor,
-} from '../../../preset/test-environment/resolve-environment.mts';
 
 export type EslintFinding = Finding & {
   allowedForm?: string;
@@ -38,11 +33,3 @@ type EslintResult = { readonly filePath?: unknown; readonly messages?: unknown }
 export function isFieldRecord(value: unknown): value is EslintMessage & EslintResult {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
-
-export const testEnvironmentsFor: (options: EslintOptions) => TestEnvironments =
-  untypedTestEnvironmentsFor;
-
-export const testEnvironmentNotices: (request: {
-  readonly testEnvironments: TestEnvironments;
-  readonly analyzerName: string;
-}) => Finding[] = untypedTestEnvironmentNotices;

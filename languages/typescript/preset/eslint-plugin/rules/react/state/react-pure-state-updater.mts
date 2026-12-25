@@ -1,6 +1,8 @@
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, contains, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
+import { contains, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction, unwrapped, type FunctionNode } from '../../typed/syntax-views.mts';
 import { hookName, nodesOutsideNestedFunctions } from '../react-effects.mts';
 import { functionLabel, isComponentName } from '../support/component-names.mts';

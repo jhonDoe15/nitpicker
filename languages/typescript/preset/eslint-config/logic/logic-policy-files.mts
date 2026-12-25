@@ -21,7 +21,6 @@ export const LOGIC_POLICY_FILES = [
   'shared/logic/shorter/find-shorter.mjs',
   'shared/logic/shorter/render.mjs',
   'languages/typescript/preset/eslint-plugin/rules/analysis/logic/estree-terms.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/analysis/logic/term-views.mjs',
   'shared/logic/comparisons/constant-verdicts.mjs',
   'shared/logic/normalize.mjs',
   'shared/logic/print.mjs',

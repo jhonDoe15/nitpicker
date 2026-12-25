@@ -1,4 +1,4 @@
-import { globMatcher as untypedGlobMatcher } from '../../../../../shared/paths/glob.mts';
+import { globMatcher } from '../../../../../shared/paths/glob.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { fieldOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { unusedRuleIds, withUnusedRules } from './directive-messages.mts';
@@ -9,7 +9,6 @@ import {
 
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
 
-const globMatcher: (glob: string) => { test(file: string): boolean } = untypedGlobMatcher;
 const PREFERRED_REPORTER = 'eslint-lint';
 
 type Globs = { readonly include: readonly string[]; readonly exclude: readonly string[] };

@@ -1,8 +1,8 @@
 import ast
 
-from checks.common import dotted_name, finding
+from checks.common import dotted_name, finding, string_value
 from security.resolve.booleans import is_none
-from security.resolve.calls import argument, effective_calls, keyword_entries, text_of
+from security.resolve.calls import argument, effective_calls, keyword_entries
 from security.resolve.scopes import where_of
 from security.support import exempt
 from security.timeouts.factories import (
@@ -99,7 +99,7 @@ def method_parts(call):
         return function.value, function.attr
     if isinstance(function, ast.Call) and isinstance(function.func, ast.Name):
         if function.func.id == "getattr" and len(function.args) >= 2:
-            return function.args[0], text_of(function.args[1]) or "request"
+            return function.args[0], string_value(function.args[1]) or "request"
     return None, None
 
 

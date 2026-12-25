@@ -1,7 +1,8 @@
 import { linterConfigs } from '../typed/config-types.mts';
 import { scriptTolerantParser } from '../../syntax/diagnostics/script-parser.mts';
 import { errorWrappingPolicy } from './error-wrapping-policy.mts';
-import { applyMatchingRuleExceptions, readHeadPolicy, readLayout } from '../typed/policy-views.mts';
+import { applyMatchingRuleExceptions } from '../exceptions.mts';
+import { readHeadPolicy, readLayout } from '../../head-policy.mts';
 import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
 
 export function codingStandardsConfig(): ReturnType<typeof linterConfigs> {

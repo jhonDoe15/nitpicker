@@ -1,7 +1,7 @@
 import ast
 
 from checks.common import dotted_name
-from checks.loop_scope import FUNCTIONS, ancestors, in_loop_body
+from checks.loop_scope import FUNCTIONS, chain_from, in_loop_body
 from smells.raising import never_returns
 
 LOOPS = (ast.For, ast.AsyncFor, ast.While)
@@ -152,7 +152,7 @@ def around(ends, child, parent, context):
 
 
 def leaves_loops(node, context):
-    chain = ancestors(node, context.parents)
+    chain = chain_from(node, context.parents)
     inside = True
     loops = []
     for child, parent in zip(chain, chain[1:]):

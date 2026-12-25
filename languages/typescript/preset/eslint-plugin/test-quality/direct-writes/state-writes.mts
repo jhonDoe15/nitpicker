@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { variableNamed, type SourceCode } from '../../rules/typed/node-views.mts';
+import type { SourceCode } from '../../rules/typed/node-views.mts';
+import { variableNamed } from '../../rules/analysis/ancestry/ancestry.mts';
 import { memberKeyOf } from '../../rules/typed/syntax-views.mts';
 
 export type StateCall = { readonly key: string; readonly writes: boolean };

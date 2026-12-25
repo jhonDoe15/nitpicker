@@ -8,20 +8,19 @@ import {
 } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { temporaryProjectPath } from './test-run.mts';
-import { consoleEntry, writeReportFile } from './typed/runner-tools.mts';
+import { consoleEntry } from './typed/runner-tools.mts';
 import type { TestConsole, TestOptions } from './typed/runner-types.mts';
 import {
   LINES_VARIABLE,
   REPORT_VARIABLE,
   ROOT_VARIABLE,
   RUNNER_VARIABLE,
+  writeReportFile,
 } from '../../preset/test-console/console-report.mts';
 
 import type { RunnerName } from '../../preset/test-runner/typed/command-types.mts';
 
 type RecordedCall = { readonly content: string; readonly [field: string]: unknown };
-
-const sourcePath: (file: string) => string = checkoutModulePath;
 
 const PRODUCER_FOLDER = 'languages/typescript/preset/test-console';
 
@@ -37,7 +36,7 @@ export function consoleProducerPath(
   options: TestOptions,
   runner: keyof typeof CONSOLE_PRODUCERS,
 ): string {
-  return sourcePath(path.join(options.policyRoot, CONSOLE_PRODUCERS[runner]));
+  return checkoutModulePath(path.join(options.policyRoot, CONSOLE_PRODUCERS[runner]));
 }
 
 export function jestAssertImport(options: TestOptions): string {

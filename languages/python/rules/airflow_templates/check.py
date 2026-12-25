@@ -2,6 +2,7 @@ import ast
 
 from airflow_templates.operators import init_of, is_operator, template_fields
 from checks.common import finding, parameter_names, walk_statements
+from nodes.positions import position_or_zero
 
 GUARDED = True
 RULE = "templated-field-used-in-init"
@@ -79,13 +80,9 @@ def skipped_nodes(init, plain):
     return skipped
 
 
-def position(node):
-    return getattr(node, "lineno", 0), getattr(node, "col_offset", 0)
-
-
 def uses(init, names, fields, plain):
     skipped = skipped_nodes(init, plain)
-    ordered = sorted(ast.walk(init), key=position)
+    ordered = sorted(ast.walk(init), key=position_or_zero)
     for node in ordered:
         if id(node) in skipped or not isinstance(getattr(node, "ctx", None), ast.Load):
             continue

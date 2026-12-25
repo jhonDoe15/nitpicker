@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { syntaxChildren } from '../../decided/syntax.mts';
-import { depthFirst } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 
 const FUNCTIONS = new Set<string>([
   AST_NODE_TYPES.FunctionDeclaration,

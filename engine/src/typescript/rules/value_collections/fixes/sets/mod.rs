@@ -9,19 +9,18 @@ use crate::typescript::rules::repeated_runs::outer_of;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::{has_comment_in, is_declared, text_of};
+use crate::typescript::rules::support::nodes::{enclosing_function, unparenthesized_type};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::costly_forms::lookup::read_only::is_assignment_target;
 use crate::typescript::rules::value_collections::costly_forms::runs::{eslint_references, method_call_on};
 use guards::is_guarded_push;
 use membership::{membership_of, Membership};
-use crate::typescript::rules::support::nodes::unparenthesized_type;
 
 const SAFE_PARENTS: &[&str] = &[
     "IfStatement", "WhileStatement", "DoWhileStatement", "ConditionalExpression", "LogicalExpression", "UnaryExpression", "ReturnStatement",
     "ExpressionStatement", "VariableDeclarator", "ArrowFunctionExpression", "CallExpression", "ArrayExpression",
 ];
-const FUNCTIONS: &[&str] = &["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
 /// One replacement, and whether it compares strictly.
 struct Change {
@@ -35,10 +34,6 @@ impl Change {
     fn of(node: Node, text: String, strict: bool) -> Change {
         Change { start: node.start(), end: node.end(), text, strict }
     }
-}
-
-fn enclosing_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
 }
 
 fn element_type_text<'a>(context: &Context<'a, '_>, id: Node) -> Option<&'a str> {

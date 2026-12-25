@@ -2,16 +2,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, fieldsOf, listOf, stringsIn } from '../../../../../shared/values/readers.mts';
 import type { Layout } from '../../typed/head-policy.mts';
-import type { KnipConfig } from '../typed/policy.mts';
+import type { KnipConfig } from '../../../preset/unused-api/test-only/typed/knip-types.mts';
 import { testFileEntryGlobs } from '../../../preset/unused-api/test-only/production-config.mts';
 import { bundlerEntries, conventionalEntries } from './entries/bundler-entries.mts';
 import { siblingImportEntries } from './entries/sibling-entries.mts';
-import {
-  compareText,
-  hasProjectFile,
-  parsedTsconfig,
-  projectFilesUnder,
-} from './typed/entry-views.mts';
+import { compareText } from '../../../../../shared/paths/path-order.mts';
+import { hasProjectFile } from '../../../preset/test-runner/detection/project-files.mts';
+import { parsedTsconfig } from '../../../preset/modules/tsconfig-files.mts';
+import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
 
 type Mapping = { readonly output: string; readonly source: string };
 

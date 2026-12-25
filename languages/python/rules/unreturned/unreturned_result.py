@@ -1,23 +1,19 @@
 import ast
 
 from checks.common import finding, functions_of, own_nodes, shown
+from nodes.functions import is_generator
+from nodes.values import unwrap_await
 from unreturned.annotations import result_names
-from unreturned.callees import call_type, unwrapped
+from unreturned.callees import call_type
 from unreturned.endings import argument_returned, ends_branch, ends_function
 
 RULE = "unreturned-result"
 GUARDED = True
 
 
-def is_generator(function):
-    return any(
-        isinstance(node, (ast.Yield, ast.YieldFrom)) for node in own_nodes(function)
-    )
-
-
 def returned_calls(function):
     return [
-        unwrapped(node.value)
+        unwrap_await(node.value)
         for node in own_nodes(function)
         if isinstance(node, ast.Return) and node.value is not None
     ]
@@ -41,7 +37,7 @@ def function_type(function, context):
 def dropped_calls(function):
     for node in own_nodes(function):
         if isinstance(node, ast.Expr):
-            call = unwrapped(node.value)
+            call = unwrap_await(node.value)
             if isinstance(call, ast.Call):
                 yield node, call
 

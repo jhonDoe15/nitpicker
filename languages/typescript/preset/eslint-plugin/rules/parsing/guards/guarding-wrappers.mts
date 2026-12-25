@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import { descendants } from '../../../../../conventions/measures/typescript-syntax.mts';
 import { functionInScope, type ImportedFunction } from '../../analysis/imported/declarations.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { ts } from '../../typed/typescript-views.mts';
 
 const MAX_WRAPPERS = 3;

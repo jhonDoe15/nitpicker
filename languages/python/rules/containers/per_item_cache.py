@@ -1,7 +1,7 @@
 import ast
 
 from checks.common import finding
-from checks.loop_scope import ancestors, enclosing_loop
+from checks.loop_scope import chain_from, enclosing_loop
 from security.support import exempt
 
 RULE = "per-item-cache-growth"
@@ -116,7 +116,7 @@ def is_item_loop(loop):
 
 
 def inside(loop, node, parents):
-    return any(link is stmt for link in ancestors(node, parents) for stmt in loop.body)
+    return any(link is stmt for link in chain_from(node, parents) for stmt in loop.body)
 
 
 def method_call(use, parents):

@@ -131,10 +131,6 @@ exits 2 (`src/java/selection.rs`). A name that is both an engine rule and a chec
 rule; `--errorprone-only ParameterName` runs the check. The SpotBugs patterns the engine reports are listed in
 `src/java/spotbugs/patterns.txt`; a nitpicker test checks that every pattern nitpicker hands the engine is there.
 
-`structure --language <id>` and `reuse --language <id>` run the structure facts and the near-duplicate units of
-`java`, `rust` or `typescript`; the other flags and the output are those of the language's own command, which keeps
-its older name (`java-structure`, `rust-reuse`, `typescript-reuse`...).
-
 ### Findings report
 
 `java` and `typescript-lint` write one report (`src/engine/report.rs`, schema `../spec/engine-report.schema.json`,
@@ -184,9 +180,9 @@ in the same format, so nothing that reads them changes.
 The `java` families are lenses over one visit: each file of their union is outlined once for every lens that needs a
 project and parsed once for every lens's rules, and the first `java-structure` family takes its facts from the same
 tree (a file the lenses do not list is parsed for it alone). Each lens keeps its own rules, settings, class path and
-project, built from the outlines of its own files in its own order, so its findings are those of its own call. As in
-`java-requests`, each class path entry is listed and read once for all the lenses that name it
-(`types::index::entries`), and each lens builds its own index over the listings in its own order. Lenses
+project, built from the outlines of its own files in its own order, so its findings are those of its own call. Each
+class path entry is listed and read once for all the lenses that name it (`types::index::entries`), and each lens
+builds its own index over the listings in its own order. Lenses
 share a visit only when they read files in the same character set; `java-structure` reads UTF-8, so it joins the
 lenses without `--encoding`. Thread caches keep as many requests as a visit has lenses (at least `request::cache::KEPT`),
 so lenses that interleave on a thread do not refill each other's. `cpd` (its own lexer), `java-reuse` (the tree of the raw text),
@@ -920,34 +916,6 @@ parsed again for its rules and dropped when they are done, so the peak does not 
 whole project. Class files are listed at start and read on first use. A Rust call is the exception: its passes
 share one tree per file, kept until the call ends.
 
-### Several Java calls in one process (`java-requests`)
-
-`nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [--custom-rules <path>]...` answers
-several Java calls in one process. Each non-empty line of the request file is the JSON array of one call's own
-arguments, as `java` takes them: the sources or `--files`, `--out` (required), `--classpath`, `--module-path`,
-`--spotbugs-classpath`, `--classes`, `--release`, `--source`, `--encoding`, `--lombok`, `--lombok-version`,
-`--android-compatible`, `--test-only` and `--duplicates`, and the settings of a request (`PER_REQUEST`, see above)
-and `--rules`. A line's request settings come on top of the command line's, as if the flag were given once more; a
-line's `--rules` replaces the command line's, which hold for the lines that name none. The other settings, the debug
-switches and `--custom-rules` hold for the whole process and go on the command line once; a line that names one is
-refused with exit status 2, as is `--audit-calls`. Every line is read and checked before the first request runs: its JSON,
-its flags, `--out`, and that its `--files` list or its source folders exist. After each
-request, one JSON line goes to stdout: `{request, out, files, findings, ms, peakMb}` (`peakMb`: the process's peak
-resident memory so far, `null` off Linux). Each request's report is the one a `java` call with the same arguments
-writes.
-
-Each class path entry (a class folder, jar or jmod, the JDK's `lib/modules`, `ct.sym` for a release) is listed once,
-keyed by its canonical path, size and modification time, and each of its class files is read, parsed and scanned
-once, for all the requests that name the entry (`src/java/types/entries.rs`). Each request still builds its own index
-over those listings in the order of its own class path and module path, so two requests whose class paths hold the
-same class in a different order each find their own copy. The JDK's class names are indexed once for the process and
-looked up after the request's own (`src/java/types/class_names.rs`). The SpotBugs view, the ancestor and nullness caches
-stay per request. An entry is dropped after the last request that names it; the JDK's entries stay until the process
-ends. Each request runs on a worker pool of its own, so nothing a request's workers kept on their threads reaches the
-next request, except the copies of the prepared XPath rules (`src/java/pmd/rules/prepared.rs`). On stderr, the last line gives the store's totals: entries listed, listings reused, entries dropped and
-kept, and the peak memory. The `custom-stats` debug file is written after each request with the sums of the
-requests so far.
-
 ## Speed rules for engine code
 
 - `use tree_sitter::Node` names the engine's own node (`src/engine/tree/`), not the parser library's. Right after
@@ -1369,9 +1337,8 @@ new language is in [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-language).
   `names` or `broken` where the grammar falls short, and `outline` and `project` for rules that need the whole
   project. Settings only this language reads go in `Options::language`. TypeScript is the exception: it parses with
   oxc and does not implement the trait.
-- **Commands.** A `cli` module for the language's subcommands, their dispatch in `src/main.rs`, their help in
-  `src/cli/help.rs`, and the language in the `STRUCTURE` and `REUSE` tables of `src/cli/facts.rs`, so that
-  `structure --language` and `reuse --language` take it.
+- **Commands.** A `cli` module for the language's subcommands, their dispatch in `src/main.rs` and their help in
+  `src/cli/help.rs`.
 - **Units.** A `Grammar` table and, for what a table cannot describe, `Hooks` (see "Near-duplicate units").
 - **Code model** (optional): for the design rules that read it, fill the model of "Code model" from the language's tree,
   as `src/java/context/units.rs` does. Java, Rust and TypeScript fill it (`src/rust/context/`, `src/typescript/context/`).
@@ -1400,7 +1367,6 @@ the TypeScript version its tables were generated from (`src/typescript/types/com
 nitpicker-engine typescript-typed --compiler <tsc of TypeScript 7> --project <tsconfig.json> --checks <name,name>
     [--input <check>=<json file>] [--all-reads] [--out <file>] [--server <address>]
 nitpicker-engine typescript-typed-serve
-nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json>
 ```
 
 | Check              | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -1511,9 +1477,6 @@ JavaScript compiler in its own process. When the engine is off (`NITPICKER_ENGIN
 missing or stops in any other way, the checks report nothing and an engine notice instead (docs/internals/presets/java.md, Engine
 notices); `NITPICKER_TYPED_ENGINE=required` fails instead when the engine or the compiler is missing or the engine stops
 in any other way.
-
-`typescript-type-replay` asks the compiler the questions `parity/typescript-type-questions.mts` recorded from
-the plugin rules and counts matching answers; `--kinds` is the compiler's `SyntaxKind` table as JSON.
 
 In a JavaScript file TypeScript 7 turns documentation comments into syntax (a parameter's type from `@param`,
 a type alias from `@typedef`). The JavaScript compiler's tree has no such nodes, so the tree reader leaves

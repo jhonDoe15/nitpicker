@@ -1,28 +1,21 @@
 import type { Linter } from 'eslint';
-import {
-  canonicalRule as untypedCanonicalRule,
-  isAddedRule as untypedIsAddedRule,
-} from '../../../../shared/exceptions/rule-names.mts';
+import { canonicalRule, isAddedRule } from '../../../../shared/exceptions/rule-names.mts';
 import { TYPESCRIPT_SIZE_RULES } from '../../../../shared/project-rules/size-rules.mts';
 import {
   MUTATION_EXCEPTION_RULES,
   SHARED_EXCEPTION_RULES,
   TEST_RUN_EXCEPTION_RULES,
-  TYPESCRIPT_PROJECT_EXCEPTION_RULES as untypedProjectExceptionRules,
+  TYPESCRIPT_PROJECT_EXCEPTION_RULES,
 } from '../../../../shared/policy.mts';
-import { PACKAGE_EXCEPTION_RULES as untypedPackageExceptionRules } from '../../../../shared/project-rules/hygiene-rules.mts';
+import { PACKAGE_EXCEPTION_RULES } from '../../../../shared/project-rules/hygiene-rules.mts';
 import { STRICT_BOUNDARY_RULE_NAMES } from '../architecture/strict-boundary-rules.mts';
 
 export type ExceptionRule = {
   readonly rule: string;
   readonly paths: readonly string[];
   readonly reason?: string;
+  readonly function?: string;
 };
-
-const canonicalRule: (rule: string) => string = untypedCanonicalRule;
-const isAddedRule: (rule: string) => boolean = untypedIsAddedRule;
-const TYPESCRIPT_PROJECT_EXCEPTION_RULES: readonly string[] = untypedProjectExceptionRules;
-const PACKAGE_EXCEPTION_RULES: readonly string[] = untypedPackageExceptionRules;
 
 export const RULE_EXCEPTION_ENTRY = 'nitpicker/rule-exception';
 

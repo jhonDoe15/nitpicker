@@ -6,11 +6,14 @@ mod outcomes;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::defs;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use both_orders::answers_alike;
 use checks::{is_side_independent, tests_missing_both_sides, tests_present_both_sides};
-use outcomes::{Comparator, branches_of, comparator_of, is_function, is_non_zero_number, outcomes_of, returned_values, sorts_unique_items};
+use outcomes::{
+    Comparator, branches_of, comparator_of, is_non_zero_number, outcomes_of, returned_values, sorts_unique_items,
+};
 
 const RULE: &str = "no-inconsistent-comparator";
 const NEVER_EQUAL: &str = "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.";

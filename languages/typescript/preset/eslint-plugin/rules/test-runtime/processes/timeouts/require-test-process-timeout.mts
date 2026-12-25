@@ -8,7 +8,7 @@ import {
   type ModuleBindings,
 } from '../../../analysis/subprocess-calls.mts';
 import { memberName } from '../../../analysis/test-code-analysis.mts';
-import { variableNamed } from '../../../typed/node-views.mts';
+import { variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import {
   lacksProcessTimeout,
   optionsArgument,

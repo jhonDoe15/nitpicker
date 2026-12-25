@@ -1,4 +1,5 @@
-use super::unused_exports;
+use super::issues_in;
+use crate::typescript::knip::unused_files::analysed;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
@@ -16,7 +17,8 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 
 pub(super) fn answer(name: &str, files: &[(&str, &str)], config: Value) -> Value {
     let dir = workspace(name, files);
-    let answer = unused_exports(&dir, &config);
+    let read = analysed(&dir, &config).and_then(|known| issues_in(&known, &config));
+    let answer = read.map_or_else(|reasons| json!({ "handBack": reasons }), |issues| json!({ "issues": issues }));
     std::fs::remove_dir_all(&dir).expect("clean");
     answer
 }
@@ -79,7 +81,7 @@ fn issues_carry_knip_positions() {
     let found = answer("positions", &files, json!({}));
     let expected = json!({ "file": "src/a.ts", "exports": [{ "name": "f", "line": 2, "col": 17, "pos": 21 }],
         "types": [], "enumMembers": [], "namespaceMembers": [], "duplicates": [] });
-    assert_eq!(found, json!({ "issues": [expected], "handBack": null }));
+    assert_eq!(found, json!({ "issues": [expected] }));
 }
 
 // getIssueType: type aliases, interfaces and enums are `types`.
@@ -197,8 +199,6 @@ fn opaque_imports_and_require_reference_exports() {
 // Constructs the port does not follow hand the workspace back to knip.
 #[test]
 fn unported_constructs_hand_back() {
-    let plain = [("package.json", MANIFEST), ("src/index.ts", "export const x = 1;\n")];
-    assert_eq!(hand_back("config", &plain, json!({ "tags": ["-x"] })), "config tags");
     let common = [
         ("package.json", MANIFEST),
         ("src/index.ts", "import './a.js';\n"),

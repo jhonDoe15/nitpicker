@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import finding, is_log_owner, last_name, type_text
+from nodes.names import is_name, names_in
 
 RULE = "catch-log-without-exception"
 ERROR_METHODS = {"warning", "warn", "error", "critical"}
@@ -59,10 +60,6 @@ def handler_nodes(statements, enter_handlers=True):
             pending.extend(ast.iter_child_nodes(node))
 
 
-def is_name(node, name):
-    return isinstance(node, ast.Name) and node.id == name
-
-
 def reraises(handler):
     if any(
         isinstance(node, ast.Raise) and node.exc is None
@@ -81,10 +78,6 @@ def reraises(handler):
         )
         for node in handler_nodes(handler.body)
     )
-
-
-def names_in(node):
-    return {child.id for child in ast.walk(node) if isinstance(child, ast.Name)}
 
 
 def derived_names(handler):

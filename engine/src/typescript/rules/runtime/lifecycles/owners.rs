@@ -1,8 +1,9 @@
 //! Ported from `closeScope` of `scope/close-owners.mts`: the long-lived scope a field or a variable belongs to, when
 //! it has a close function.
+use crate::typescript::rules::support::nodes::unwrap_expression;
 use crate::typescript::rules::runtime::catch_names::defs_of;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};
-use super::close::{closers_of, unwrap_expression};
+use super::close::closers_of;
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 

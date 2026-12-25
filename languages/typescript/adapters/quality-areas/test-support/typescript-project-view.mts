@@ -1,5 +1,3 @@
-import { createTypescriptProject as untypedCreateTypescriptProject } from '../../../../../core/diff/tests/policy/base-red/test-support/typescript-project.mts';
-
 type GateResult = {
   readonly exitCode: unknown;
   readonly text: string;
@@ -23,9 +21,3 @@ export type TypescriptProject = {
   ) => GateResult;
   readonly remove: () => void;
 };
-
-export const createTypescriptProject: (options: {
-  readonly packageRoot: string;
-  readonly prefix: string;
-  readonly files: Readonly<Record<string, string>>;
-}) => TypescriptProject = untypedCreateTypescriptProject;

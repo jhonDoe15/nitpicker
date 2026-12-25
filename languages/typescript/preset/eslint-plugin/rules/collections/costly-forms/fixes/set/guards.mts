@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, type SourceCode } from '../../../../typed/node-views.mts';
+import type { SourceCode } from '../../../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../../../shared/traversal.mts';
 import { operandsOf } from '../../../../typed/syntax-views.mts';
 import { someNode, unwrapped } from '../../repeated-runs.mts';
 import { isSimpleValue } from '../simple-values.mts';

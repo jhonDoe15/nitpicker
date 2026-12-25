@@ -3,6 +3,7 @@ import ast
 from checks.common import dotted_name, walk_statements
 from effect_kinds.tables import DATABASE, REMOTE
 from kinds.sites import outer_calls
+from nodes.enclosing import steps_up_to
 from transactions.scopes import TRANSACTIONS
 
 LOOPS = (ast.For, ast.AsyncFor)
@@ -11,14 +12,6 @@ SUPPRESSORS = {"contextlib.suppress"}
 LITERALS = (ast.List, ast.Tuple, ast.Set, ast.Dict)
 COUNTERS = {"range", "count"}
 TRANSACTION_METHODS = {"atomic", "begin", "begin_nested", "transaction"}
-
-
-def ancestors(node, parents, stop):
-    child = node
-    parent = parents.get(id(child))
-    while parent is not None and parent is not stop:
-        yield child, parent
-        child, parent = parent, parents.get(id(parent))
 
 
 def last_name(node):
@@ -54,7 +47,7 @@ def isolates(child, parent, aliases):
 def is_isolated(call, loop, context):
     return any(
         isolates(child, parent, context.aliases)
-        for child, parent in ancestors(call, context.parents, loop)
+        for child, parent in steps_up_to(call, context.parents, loop)
     )
 
 
@@ -65,7 +58,7 @@ def is_literal_loop(loop):
 
 
 def in_transaction(loop, context):
-    for _child, parent in ancestors(loop, context.parents, None):
+    for _child, parent in steps_up_to(loop, context.parents, None):
         if isinstance(parent, (ast.With, ast.AsyncWith)):
             for item in parent.items:
                 expression = item.context_expr
@@ -104,6 +97,6 @@ def outer_loops(function, parents):
         for loop in loops
         if not any(
             isinstance(parent, LOOPS) and child in parent.body
-            for child, parent in ancestors(loop, parents, function)
+            for child, parent in steps_up_to(loop, parents, function)
         )
     ]

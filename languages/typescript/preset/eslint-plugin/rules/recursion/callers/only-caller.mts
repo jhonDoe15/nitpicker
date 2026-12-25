@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { referencesOf, type SourceContext } from '../../analysis/constant-resolution.mts';
-import { contains, functionBinding } from '../../typed/node-views.mts';
+import { functionBinding } from '../../typed/node-views.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
 import type { FileFunction } from '../graph/file-calls.mts';
 
 function declaredName({ node }: FileFunction): TSESTree.Identifier | undefined {

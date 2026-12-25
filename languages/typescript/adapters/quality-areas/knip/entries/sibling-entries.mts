@@ -4,7 +4,7 @@ import path from 'node:path';
 import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { GIT_TIMEOUT_MS } from '../../../../../../shared/processes/deadlines.mts';
 import { loadPackages } from '../../../../preset/unused-api/workspace/packages.mts';
-import { projectFilesUnder } from '../typed/entry-views.mts';
+import { projectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
 import { CODE_FILE } from '../../../../../../shared/patterns/file-patterns.mts';
 import { enteredFiles, enteringLines } from './siblings/entering-imports.mts';
 

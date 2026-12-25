@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
-import { readLayout } from '../../typed/policy-views.mts';
+import { readLayout } from '../../../../head-policy.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { addToGroup, lastOf } from '../../../../../../../shared/lists/lists.mts';
 

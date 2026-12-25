@@ -4,11 +4,11 @@ import {
   fileNameRuleOptions,
   fittingCasings,
   folderCasing,
+  fileNameComplies,
 } from './file-name-casing.mts';
 import { conventionChoices } from '../../../shared/conventions/detect.mts';
 import type { Convention } from '../../../shared/conventions/convention-types.mts';
 import { detectedFor } from './measures/test-support/convention-lookup.mts';
-import { fileNameComplies } from './typed/convention-views.mts';
 
 function vote(file: string): string | undefined {
   return FILE_NAME_CONVENTION.measure(undefined, file);

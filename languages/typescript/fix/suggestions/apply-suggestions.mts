@@ -1,10 +1,6 @@
 import { keepsBehaviour } from './suggestion-checks.mts';
-import {
-  isRuleSelected,
-  pickedSuggestions,
-  suggestionName,
-  type LintMessage,
-} from './typed/suggestion-views.mts';
+import type { LintMessage } from './typed/suggestion-views.mts';
+import { isRuleSelected, pickedSuggestions, suggestionName } from './suggestion-rules.mts';
 
 const BYTE_ORDER_MARK = '﻿';
 

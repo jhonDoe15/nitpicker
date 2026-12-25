@@ -14,8 +14,10 @@ import {
   functionLike,
   type TsFunction,
 } from '../support/io/implementations.mts';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
-import { parentOf, ts } from '../typed/typescript-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { ts } from '../typed/typescript-views.mts';
+import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
 import {
   decoratedRelation,
   tsLazyRelation,

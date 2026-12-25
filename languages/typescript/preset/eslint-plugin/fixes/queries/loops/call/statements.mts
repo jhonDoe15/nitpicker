@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { contains } from '../../../../rules/typed/node-views.mts';
+import { contains } from '../../../../rules/analysis/ancestry/ancestry.mts';
 
 export type LoopCall = {
   readonly hoistBefore: TSESTree.Statement;

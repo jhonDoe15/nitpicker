@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { reactRuleIds, reactTestRuleIds, restrictedBrowserGlobals } from './react-rules.mts';
 import { restrictedSyntaxFor, strictSyntaxConfig, strictSyntaxConfigFor } from '../strict.mts';
-import { failureMessagesFor } from '../../failure-messages/test-support/typed/lint-fixture.mts';
+import { failureMessagesFor } from '../../failure-messages/test-support/harness.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { usePresetConfig } from '../../test-support/preset-config-import.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';

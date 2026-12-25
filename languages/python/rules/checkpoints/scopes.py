@@ -8,6 +8,7 @@ from checkpoints.effects import (
 )
 from checkpoints.paths import CLEAN, Analysis, is_dirty
 from checks.common import dotted_name, finding
+from nodes.values import keyword_value
 
 RULE = "timeout-scope-path-without-checkpoint"
 DEADLINE_SCOPES = {
@@ -25,14 +26,10 @@ WAIT_FOR = "asyncio.wait_for"
 LEAVING = ("normal", "return", "break", "continue")
 
 
-def keyword(call, name):
-    return next((item.value for item in call.keywords if item.arg == name), None)
-
-
 def is_shield_only(call):
-    shield = keyword(call, "shield")
+    shield = keyword_value(call, "shield")
     shielded = isinstance(shield, ast.Constant) and shield.value is True
-    return shielded and keyword(call, "deadline") is None
+    return shielded and keyword_value(call, "deadline") is None
 
 
 def scope_name(item, aliases):

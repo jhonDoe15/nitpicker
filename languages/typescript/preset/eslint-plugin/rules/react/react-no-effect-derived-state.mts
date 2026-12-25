@@ -1,12 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  contains,
-  nameOf,
-  nodeChildren,
-  variableNamed,
-  type SourceCode,
-  isUndeclared,
-} from '../typed/node-views.mts';
+import { nameOf, nodeChildren, type SourceCode, isUndeclared } from '../typed/node-views.mts';
+import { contains, variableNamed } from '../analysis/ancestry/ancestry.mts';
 import {
   calleeNameOf,
   descendantsOf,

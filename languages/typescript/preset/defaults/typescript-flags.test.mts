@@ -3,13 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { resolveLayout } from '../layout.mts';
-import { layoutTransformFor as untypedLayoutTransformFor } from '../tool-configs.mts';
+import { layoutTransformFor } from '../tool-configs.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-
-const layoutTransformFor: (
-  name: string,
-  layout: ReturnType<typeof resolveLayout>,
-) => ((text: string, configPath: string) => string) | undefined = untypedLayoutTransformFor;
 
 const FLAGS = [
   'exactOptionalPropertyTypes',

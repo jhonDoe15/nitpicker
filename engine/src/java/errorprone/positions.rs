@@ -1,13 +1,10 @@
 //! Where javac reports a tree: its preferred position, and small helpers over argument lists and receivers.
+pub use crate::java::helpers::arguments;
 use super::Context;
-use crate::engine::source::{children, named_children};
+use crate::engine::source::children;
 use tree_sitter::Node;
 
 /// The named children of an argument list, without comments.
-pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    call.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 /// The first child of a node that is the token with this text.
 fn token(node: Node, text: &str) -> Option<usize> {
     children(node).into_iter().find(|part| !part.is_named() && part.kind() == text).map(|part| part.start_byte())

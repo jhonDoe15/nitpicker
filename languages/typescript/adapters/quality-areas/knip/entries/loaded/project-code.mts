@@ -3,7 +3,7 @@ import { globsMatcher } from '../../../../../../../shared/paths/glob.mts';
 import { CODE_FILE } from '../../../../../../../shared/patterns/file-patterns.mts';
 import type { Environment } from '../../../../../../../shared/processes/environment.mts';
 import type { Layout } from '../../../../typed/head-policy.mts';
-import { projectFilesUnder } from '../../typed/entry-views.mts';
+import { projectFilesUnder } from '../../../../../../../shared/project-files/project-files.mts';
 
 export type LoadingProject = {
   readonly projectRoot: string;
