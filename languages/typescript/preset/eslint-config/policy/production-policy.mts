@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { Linter } from 'eslint';
 import {
+  equalFormEntries,
   productionGuardEntries,
   transactionGuardEntries,
 } from '../production/production-rules.mts';
@@ -123,9 +124,7 @@ function productionRules({ react, routeHandlers }: ProductionScope): RuleEntries
     'nitpicker/no-costly-collection-form': 'error',
     'nitpicker/no-collected-stream-rows': 'error',
     'nitpicker/no-wasted-collection-step': 'error',
-    'nitpicker/no-full-list-for-early-answer': 'error',
-    'nitpicker/no-key-list-lookup': 'error',
-    'nitpicker/no-full-split-for-first-part': 'error',
+    ...equalFormEntries,
     'nitpicker/no-raw-http-value': 'error',
     'nitpicker/no-repeated-string-literal': 'error',
     'nitpicker/no-hardcoded-secret': 'error',
