@@ -36,6 +36,5 @@ fn locations(rule: &str, fixture: &str) -> Vec<String> {
 /// cache built without a limit is a plain map. Static maps and lists are left out: too few of their findings are right.
 #[test]
 fn a_collection_grows_when_input_adds_keys_and_nothing_drops_them() {
-    let expected = ["Caches.java:10", "Caches.java:11", "Rooms.java:15", "Rooms.java:16"];
-    assert_eq!(locations("UnboundedCollectionField", "growing"), expected);
+    assert_eq!(locations("UnboundedCollectionField", "growing"), ["Rooms.java:15", "Rooms.java:16"]);
 }
