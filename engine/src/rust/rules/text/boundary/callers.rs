@@ -27,14 +27,21 @@ fn slot(view: &View, function: u32, used: u32, name: &str) -> Option<Slot> {
     Some((at, Some(view.children(pattern).iter().position(|part| names(*part))?)))
 }
 
-/// Whether only the file itself can call the function: it has no `pub`, and no trait declares it.
+/// Whether the file has a module in another file, whose code can call private functions here.
+fn has_child_files(view: &View) -> bool {
+    let mut modules = view.all().filter(|node| view.kind(*node) == "mod_item" && view.field(*node, "body").is_none());
+    modules.any(|module| !in_test(view, module))
+}
+
+/// Whether only the file itself can call the function: it has no `pub`, no trait declares it, and the file has no
+/// modules in other files.
 fn is_private(view: &View, function: u32) -> bool {
     let shown = view.children(function).iter().any(|part| view.kind(*part) == "visibility_modifier");
     let holder = view.parent(function).and_then(|list| view.parent(list));
     let of_trait = holder.is_some_and(|holder| {
         view.kind(holder) == "trait_item" || (view.kind(holder) == "impl_item" && view.field(holder, "trait").is_some())
     });
-    !shown && !of_trait
+    !shown && !of_trait && !has_child_files(view)
 }
 
 fn argument(view: &View, call: u32, (at, part): Slot, count: usize) -> Option<u32> {

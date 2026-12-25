@@ -177,11 +177,25 @@ fn nothing_has_happened() {
 #[test]
 fn nothing_was_sent() {
     let (sender, receiver) = channel();
-    start(sender);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen: Arc<Mutex<Vec<Row>>> = Arc::new(Mutex::new(Vec::new()));
+    start(sender, calls.clone(), seen.clone());
     sleep(STEP);
     assert!(receiver.try_recv().is_err());
     assert_eq!(calls.load(Ordering::SeqCst), 0);
     assert!(seen.lock().unwrap().is_empty());
+}
+fn poll() {
+    loop {
+        sleep(STEP);
+        if ready() { return; }
+    }
+}
+#[test]
+fn a_helper_that_polls() {
+    start();
+    poll();
+    assert!(path.exists());
 }
 "#;
 
@@ -229,11 +243,32 @@ fn a_value_is_read_first() {
     let answer = read();
     assert_eq!(answer, 3);
 }
+#[test]
+fn the_jobs_given_at_the_start_are_done() {
+    let queue = Arc::new(Mutex::new(vec![job]));
+    let running = AtomicBool::new(true);
+    let pending = pool_with_jobs(3);
+    start(&queue, &running);
+    sleep(STEP);
+    assert!(queue.lock().unwrap().is_empty());
+    sleep(STEP);
+    assert!(!running.load(Ordering::SeqCst));
+    sleep(STEP);
+    assert_eq!(pending.len(), 0);
+}
+#[test]
+fn a_value_is_read_before_the_next_wait() {
+    start();
+    sleep(STEP);
+    let first = read();
+    sleep(STEP);
+    assert_eq!(first, 3);
+}
 "#;
 
 #[test]
 fn a_wait_that_cannot_be_too_short_is_left_alone() {
     let found = lines(&SleepBeforeAssertion, "src/a.rs", NOT_TOO_SHORT);
     assert!(found.is_empty(), "{found:?}");
-    assert_eq!(lines(&SleepBeforeAssertion, "src/a.rs", TOO_SHORT), [9, 16, 22, 29, 35, 41]);
+    assert_eq!(lines(&SleepBeforeAssertion, "src/a.rs", TOO_SHORT), [9, 16, 22, 29, 35, 41, 51, 53, 55, 61, 63]);
 }

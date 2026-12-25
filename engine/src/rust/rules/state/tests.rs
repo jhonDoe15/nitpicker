@@ -215,10 +215,18 @@ impl Texts {
         let ids = wanted.iter().filter(|id| !other.contains_key(*id));
         self.words.extend(ids.map(|id| read(id)));
     }
+    fn renamed(&mut self, wanted: &[String]) {
+        let ids = wanted.iter().filter(|id| !self.words.contains_key(*id));
+        self.words.extend(ids.map(|id| (id.to_lowercase(), read(id))));
+    }
+    fn paired(&mut self, wanted: &[String]) {
+        let ids = wanted.iter().filter(|id| !self.words.contains_key(*id));
+        self.words.extend(ids.map(|id| (id.clone(), read(id.trim()))));
+    }
 }
 "#;
 
 #[test]
 fn entries_made_only_for_keys_the_map_does_not_hold_replace_nothing() {
-    assert_eq!(lines(&ReplacingCollectionMerge, "src/a.rs", FRESH), [15, 20, 24, 28]);
+    assert_eq!(lines(&ReplacingCollectionMerge, "src/a.rs", FRESH), [15, 20, 24, 28, 32]);
 }

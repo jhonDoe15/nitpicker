@@ -32,8 +32,12 @@ fn only_sleeps(view: &View, call: u32) -> bool {
     let item = items.find(|item| view.field(*item, "name").is_some_and(|name| view.text(name) == view.text(called)));
     let body = item.and_then(|item| view.field(item, "body")).map(|body| view.children(body)).unwrap_or_default();
     let [only] = body else { return false };
-    let mut inner = view.below(*only).filter(|node| view.kind(*node) == "call_expression");
-    let slept = inner.next().and_then(|call| resolved(view, call));
+    let mut held = *only;
+    while matches!(view.kind(held), "expression_statement" | "await_expression") {
+        let Some(inner) = view.children(held).first() else { return false };
+        held = *inner;
+    }
+    let slept = resolved(view, held).filter(|_| view.kind(held) == "call_expression");
     slept.is_some_and(|path| path == BLOCKS || SLEEPS.contains(&path.as_str()))
 }
 

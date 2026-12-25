@@ -44,6 +44,17 @@ fn another_list(mut wanted: Condition) {
         rows = page.rows();
     }
 }
+fn ends(rows: &mut Vec<Row>) {
+    for _ in 0..9 {
+        rows.remove(0);
+        leave_with("done");
+    }
+    for _ in 0..9 {
+        rows.remove(0);
+        std::process::exit(1);
+    }
+}
+fn leave_with(text: &str) -> ! { panic!("{text}") }
 "#;
 
 const AGAIN: &str = r#"
@@ -77,6 +88,11 @@ fn from_itself(mut rows: Vec<Row>) {
         rows.remove(0);
         if late() { rows = other(); }
     }
+    while rows.len() > 1 {
+        rows.remove(0);
+        if late() { continue; }
+        rows = other();
+    }
 }
 "#;
 
@@ -87,5 +103,5 @@ fn a_shift_that_ends_its_loop_or_moves_on_to_another_list_is_left_alone() {
 
 #[test]
 fn a_shift_that_can_run_again_is_reported() {
-    assert_eq!(lines(&VecFrontShift, "src/a.rs", AGAIN), [4, 8, 14, 19, 25, 29]);
+    assert_eq!(lines(&VecFrontShift, "src/a.rs", AGAIN), [4, 8, 14, 19, 25, 29, 33]);
 }

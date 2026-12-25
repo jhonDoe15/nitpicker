@@ -7,6 +7,35 @@ use std::collections::HashSet;
 /// Calls that bring entries from another place into a list, so not all of its keys were tested.
 const ADDS: &[&str] = &["chain", "extend", "append", "union", "push", "insert"];
 
+/// Calls that make another key of a tested one, which the map can hold already.
+const RENAMES: &[&str] = &[
+    "to_lowercase",
+    "to_uppercase",
+    "to_ascii_lowercase",
+    "to_ascii_uppercase",
+    "trim",
+    "trim_start",
+    "trim_end",
+    "trim_matches",
+    "replace",
+    "strip_prefix",
+    "strip_suffix",
+    "split",
+    "parent",
+    "with_extension",
+];
+
+/// Whether a callback changes the key: anywhere in it, or in the first part of the pair it makes.
+fn renames(view: &View, call: u32) -> bool {
+    let given = arguments(view, call);
+    let body = given.first().filter(|given| view.kind(**given) == "closure_expression");
+    let Some(mut made) = body.and_then(|callback| view.field(*callback, "body")) else { return false };
+    if view.kind(made) == "tuple_expression" {
+        made = view.children(made).first().copied().unwrap_or(made);
+    }
+    calls(view, made).into_iter().any(|inner| callee(view, inner).is_some_and(|name| RENAMES.contains(&name)))
+}
+
 /// Whether the call filters its elements by `!target.contains_key(..)`, alone or joined with `&&`.
 fn keeps_new(view: &View, call: u32, target: &str) -> bool {
     let given = arguments(view, call);
@@ -41,7 +70,9 @@ fn grown(view: &View, function: u32, name: &str) -> bool {
 }
 
 /// Whether the entries that a call adds to `target` come from keys that were tested to be new, over as many `let`s and
-/// loops as lie between. A name that is filled in another way, or a source with a second list in it, is not followed.
+/// loops as lie between. A name that is filled in another way, a second list
+/// that is chained on, or a key changed after the test is not followed. One tested source is enough, since the others are
+/// mostly the place that the values are read from.
 pub fn fresh_keys(view: &View, call: u32, target: &str) -> bool {
     let Some(function) = outer_function(view, call) else { return false };
     let mut open: Vec<u32> = arguments(view, call);
@@ -52,6 +83,9 @@ pub fn fresh_keys(view: &View, call: u32, target: &str) -> bool {
     while let Some(source) = open.pop() {
         let made = calls(view, source);
         if made.iter().any(|call| callee(view, *call).is_some_and(|name| ADDS.contains(&name))) {
+            return false;
+        }
+        if made.iter().any(|call| matches!(callee(view, *call), Some("map" | "filter_map" | "flat_map")) && renames(view, *call)) {
             return false;
         }
         if made.iter().any(|call| keeps_new(view, *call, target)) {

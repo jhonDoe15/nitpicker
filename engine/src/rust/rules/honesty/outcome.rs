@@ -2,7 +2,7 @@
 //! beside it, and the test then asserts that this work is done.
 use super::asserts;
 use crate::rust::rules::crates::resolved;
-use crate::rust::rules::support::{View, arguments, callee, calls, receiver};
+use crate::rust::rules::support::{View, arguments, bound, callee, calls, declaration, receiver};
 
 /// Calls that ask for something which work running beside the test brings about.
 const ARRIVALS: &[&str] = &[
@@ -18,6 +18,10 @@ const ARRIVALS: &[&str] = &[
     "load",
     "try_wait",
 ];
+/// Those of them that ask a place outside the test, or the work itself, and not a value that the test made.
+const OUTSIDE: &[&str] = &["exists", "is_file", "is_dir", "is_finished", "is_completed", "has_changed", "try_wait"];
+/// Functions that make a value with nothing in it when they get no value to hold.
+const MAKES: &[&str] = &["new", "default", "with_capacity", "channel", "unbounded_channel", "unbounded", "sync_channel", "bounded"];
 const EMPTY: &[&str] = &["is_none", "is_empty"];
 const TRIES: &[&str] = &["try_recv", "recv_timeout", "try_next", "try_iter"];
 const COUNTS: &[&str] = &["len", "count", "load"];
@@ -50,19 +54,51 @@ const WRITES: &[&str] = &[
     "std::fs::copy",
     "std::fs::File::create",
 ];
-/// Words in the name of a call that starts work beside the test.
+/// Starts of a word in the name of a call that starts work beside the test.
 const STARTS: &[&str] = &[
     "spawn", "start", "launch", "serve", "server", "watch", "listen", "run", "connect", "session", "subscribe",
-    "schedule", "background", "thread", "worker", "daemon", "status",
+    "schedule", "background", "thread", "worker", "daemon",
 ];
 
 /// The variable or field that a chain of calls asks: `cache` of `cache.lock().unwrap()`.
-fn asked<'f>(view: &View<'f>, on: u32) -> &'f str {
+fn asked_node(view: &View, on: u32) -> u32 {
     let mut at = on;
     while let Some(inner) = receiver(view, at).filter(|_| arguments(view, at).is_empty() || callee(view, at) == Some("get")) {
         at = inner;
     }
-    view.text(at).trim_start_matches(['&', '*'])
+    at
+}
+
+fn asked<'f>(view: &View<'f>, on: u32) -> &'f str {
+    view.text(asked_node(view, on)).trim_start_matches(['&', '*'])
+}
+
+/// Whether a value holds nothing yet: `Arc::new(Mutex::new(Vec::new()))`, `AtomicBool::new(false)`, `channel()`.
+fn holds_nothing(view: &View, value: u32) -> bool {
+    match view.kind(value) {
+        "call_expression" => {
+            let makes = callee(view, value).is_some_and(|name| MAKES.contains(&name));
+            let given = arguments(view, value);
+            let sized = matches!(callee(view, value), Some("with_capacity" | "channel" | "sync_channel" | "bounded"));
+            makes && (sized || given.iter().all(|part| holds_nothing(view, *part)))
+        }
+        "macro_invocation" => {
+            let text: String = view.text(value).split_whitespace().collect();
+            matches!(text.as_str(), "vec![]" | "vec!()" | "vec!{}")
+        }
+        _ => matches!(view.text(value), "0" | "false" | "None" | "\"\""),
+    }
+}
+
+/// Whether the test made the asked variable with nothing in it.
+fn starts_empty(view: &View, on: u32) -> bool {
+    let mut at = asked_node(view, on);
+    while view.kind(at) == "reference_expression" || view.kind(at) == "unary_expression" {
+        let Some(inner) = view.children(at).last() else { return false };
+        at = *inner;
+    }
+    let holder = declaration(view, at, view.text(at)).filter(|_| view.kind(at) == "identifier");
+    holder.and_then(|holder| view.field(holder, "value")).is_some_and(|value| holds_nothing(view, value))
 }
 
 /// Whether the test put something where the assertion looks: then its absence is what the wait is for.
@@ -73,6 +109,20 @@ fn put_before(view: &View, test: u32, wait: u32, thing: &str) -> bool {
         let mut named = receiver(view, call).into_iter().chain(given).map(|part| asked(view, part));
         puts && named.any(|part| part == thing)
     })
+}
+
+/// The words of a path, in lower case: `file`, `watcher`, `new` of `FileWatcher::new`.
+fn words(name: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    for letter in name.chars() {
+        if letter.is_uppercase() || !letter.is_alphanumeric() {
+            words.push(String::new());
+        }
+        if let Some(word) = words.last_mut().filter(|_| letter.is_alphanumeric()) {
+            word.extend(letter.to_lowercase());
+        }
+    }
+    words
 }
 
 struct Wait<'v, 'f> {
@@ -103,7 +153,9 @@ impl Wait<'_, '_> {
         let named = view.kind(call) == "call_expression" && callee(view, call).is_some_and(|name| names.contains(&name));
         named
             && receiver(view, call).is_some_and(|on| {
-                self.received(on) || !put_before(view, self.test, self.at, asked(view, on))
+                let outside = callee(view, call).is_some_and(|name| OUTSIDE.contains(&name));
+                self.received(on)
+                    || (outside || starts_empty(view, on)) && !put_before(view, self.test, self.at, asked(view, on))
             })
     }
 
@@ -132,19 +184,30 @@ impl Wait<'_, '_> {
         }
     }
 
-    /// The assertions that the wait stands before, up to the next step of the test or the next wait.
+    /// The assertions that the wait stands before, up to the next step of the test. Past the next wait only those count
+    /// that read a value taken between the two.
     fn guarded(&self, waits: &dyn Fn(u32) -> bool) -> Vec<u32> {
         let view = self.view;
         let end = view.nodes[self.at as usize].end;
         let mut found: Vec<u32> = Vec::new();
+        let mut taken: Vec<String> = Vec::new();
+        let mut waited_again = false;
         for node in view.below(self.test).filter(|node| view.nodes[*node as usize].start >= end) {
             let step = view.kind(node) == "expression_statement"
                 && view.children(node).first().is_some_and(|call| view.kind(*call) == "call_expression")
                 && !view.below(node).any(|inner| asserts(view, inner));
-            if view.kind(node) == "call_expression" && waits(node) || step && !found.is_empty() {
+            let waits_again = view.kind(node) == "call_expression" && waits(node);
+            if (waits_again || step) && !found.is_empty() || waits_again && taken.is_empty() {
                 break;
             }
-            if asserts(view, node) {
+            waited_again |= waits_again;
+            if view.kind(node) == "let_declaration" && !waited_again {
+                taken.extend(view.field(node, "pattern").map(|pattern| bound(view, pattern)).unwrap_or_default());
+            }
+            let reads_taken = || {
+                view.below(node).any(|part| view.kind(part) == "identifier" && taken.iter().any(|name| name == view.text(part)))
+            };
+            if asserts(view, node) && (!waited_again || reads_taken()) {
                 found.push(node);
             }
         }
@@ -156,8 +219,8 @@ impl Wait<'_, '_> {
     fn only_moves_the_clock(&self, first: u32) -> bool {
         let view = self.view;
         let starts = |call: u32| {
-            let name = view.field(call, "function").map(|function| view.text(function).to_lowercase());
-            name.is_some_and(|name| STARTS.iter().any(|word| name.contains(word)))
+            let name = view.field(call, "function").map(|function| view.text(function)).unwrap_or_default();
+            words(name).iter().any(|word| STARTS.iter().any(|start| word.starts_with(start)))
         };
         let made = calls(view, self.test);
         let after = view.nodes[self.at as usize].end..view.nodes[first as usize].start;

@@ -1,15 +1,17 @@
 //! Whether a loop comes back to a place in it: a `return` or `break` that always follows ends the loop there, and a
 //! `break` hands the question to the loop around it.
-use crate::rust::rules::support::{LOOPS, View};
+use crate::rust::rules::support::{LOOPS, View, callee};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Leave {
+pub enum Leave {
     Function,
     /// The loop that a `break` ends: the one with the label, or the innermost.
     Loop(u32),
 }
 
-const DIVERGING: &[&str] = &["panic", "unreachable", "todo", "unimplemented", "bail"];
+/// Macros and functions after which the function does not go on.
+pub const STOPS: &[&str] = &["panic", "bail", "unreachable", "todo", "unimplemented"];
+pub const EXITS: &[&str] = &["exit", "abort", "resume_unwind"];
 
 /// The innermost loop that runs a node on each pass: its body or condition, a closure in them included. The
 /// collection a `for` walks is read once, so a node there belongs to the loops around that `for`.
@@ -58,15 +60,26 @@ fn all(view: &View, branches: impl Iterator<Item = Option<u32>>) -> Option<Leave
     found
 }
 
+/// Whether a call never comes back: `exit(..)`, or a function of the file that returns `!`.
+fn never_returns(view: &View, call: u32) -> bool {
+    let name = callee(view, call).unwrap_or_default();
+    EXITS.contains(&name)
+        || view.all().filter(|node| view.kind(*node) == "function_item").any(|item| {
+            view.field(item, "name").is_some_and(|other| view.text(other) == name)
+                && view.field(item, "return_type").is_some_and(|written| view.text(written) == "!")
+        })
+}
+
 /// How a statement or expression leaves on every path through it; nothing when a path goes on.
-fn leaves(view: &View, node: u32) -> Option<Leave> {
+pub fn leaves(view: &View, node: u32) -> Option<Leave> {
     match view.kind(node) {
         "return_expression" => Some(Leave::Function),
         "break_expression" => broken(view, node),
         "macro_invocation" => {
             let name = view.field(node, "macro").map(|name| view.text(name)).unwrap_or_default();
-            DIVERGING.contains(&name.rsplit("::").next().unwrap_or(name)).then_some(Leave::Function)
+            STOPS.contains(&name.rsplit("::").next().unwrap_or(name)).then_some(Leave::Function)
         }
+        "call_expression" => never_returns(view, node).then_some(Leave::Function),
         "expression_statement" | "else_clause" => leaves(view, *view.children(node).first()?),
         "block" => after(view, view.children(node)),
         "if_expression" => all(view, ["consequence", "alternative"].into_iter().map(|part| view.field(node, part))),
@@ -78,7 +91,8 @@ fn leaves(view: &View, node: u32) -> Option<Leave> {
     }
 }
 
-fn goes_on(view: &View, statement: u32) -> bool {
+/// Whether the statement can start the next pass of a loop.
+pub fn goes_on(view: &View, statement: u32) -> bool {
     view.below(statement).any(|node| view.kind(node) == "continue_expression")
 }
 

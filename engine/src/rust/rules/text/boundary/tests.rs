@@ -78,6 +78,14 @@ fn copied(text: &str, out: &mut String) {
         at += width;
     }
 }
+fn paired(text: &str, first: char) {
+    for (at, letter) in text.char_indices() {
+        let width = letter.len_utf8();
+        drop(&text[at..at + width]);
+        let wide = first.len_utf8();
+        drop(&text[at..at + wide]);
+    }
+}
 fn matched(text: &str, pattern: &Regex, at: usize) -> bool {
     let at = text.find('a').unwrap_or(at);
     let Some(found) = pattern.find(&text[at..]) else { return false };
@@ -90,6 +98,7 @@ fn matched(text: &str, pattern: &Regex, at: usize) -> bool {
         [
             "out.push_str(&text[at..at + fixed]);",
             "out.push_str(&text[at..at + count]);",
+            "drop(&text[at..at + wide]);",
             "text[at + found.end()..].is_empty() || text[at + other.end()..].is_empty()",
         ]
     );
@@ -189,6 +198,8 @@ fn a_function_that_others_can_call_is_judged_by_itself() {
     assert_eq!(reported(&HELPERS.replacen("fn word", "pub(crate) fn word", 1)), slice, "of the crate");
     assert_eq!(reported(&format!("{HELPERS}const TEST: Test = word_after;\n")), slice, "handed on");
     assert_eq!(reported(&HELPERS.replace("word_after(text, found", "other(text, found")), slice, "never called");
+    assert_eq!(reported(&format!("mod child;\n{HELPERS}"))[..1], slice, "called from a child file");
+    assert_eq!(reported(&format!("#[cfg(test)]\nmod tests;\n{HELPERS}")), [""; 0], "only tests in a child file");
     let of_trait = "impl Cut for Cutter {\n    fn cut(&self, text: &str, at: usize) {\n        drop(&text[at..]);\n    }\n}\nfn run(cutter: Cutter) {\n    cutter.cut(\"a\", 0);\n}\n";
     assert_eq!(reported(of_trait), ["drop(&text[at..]);"], "of a trait");
     let own = of_trait.replace("Cut for ", "");

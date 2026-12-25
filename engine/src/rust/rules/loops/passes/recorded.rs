@@ -1,11 +1,10 @@
 //! A filter that writes down every element it leaves out, with a function that ends when anything was written down:
 //! past that point nothing was left out.
-use super::leaving::enclosing_loop;
+use super::leaving::{Leave, enclosing_loop, leaves};
 use crate::rust::rules::support::{View, arguments, callee, calls, receiver};
 
 const FILTERS: &[&str] = &["filter_map", "flat_map"];
 const GROWS: &[&str] = &["push", "extend", "insert", "append", "resize", "extend_from_slice"];
-const ENDS: &[&str] = &["exit", "abort"];
 
 /// The list that a statement before `leaf` in its block pushes to.
 fn pushed_before<'f>(view: &View<'f>, leaf: u32) -> Option<&'f str> {
@@ -64,31 +63,6 @@ fn lists_of<'f>(view: &View<'f>, filter: u32) -> Option<Vec<&'f str>> {
     recorded.then_some(lists)
 }
 
-/// Whether a call never comes back: `exit(..)`, or a function of the file that returns `!`.
-fn never_returns(view: &View, call: u32) -> bool {
-    let name = callee(view, call).unwrap_or_default();
-    ENDS.contains(&name)
-        || view.all().filter(|node| view.kind(*node) == "function_item").any(|item| {
-            view.field(item, "name").is_some_and(|other| view.text(other) == name)
-                && view.field(item, "return_type").is_some_and(|written| view.text(written) == "!")
-        })
-}
-
-fn leaves(view: &View, block: u32) -> bool {
-    let Some(last) = view.children(block).last().copied() else { return false };
-    let inner = view.children(last).first().copied().filter(|_| view.kind(last) == "expression_statement");
-    let exit = inner.unwrap_or(last);
-    match view.kind(exit) {
-        "return_expression" => true,
-        "call_expression" => never_returns(view, exit),
-        "macro_invocation" => {
-            let name = view.field(exit, "macro").map(|name| view.text(name)).unwrap_or_default();
-            ["panic", "bail", "unreachable"].contains(&name.rsplit("::").next().unwrap_or(name))
-        }
-        _ => false,
-    }
-}
-
 /// Whether a statement between the two bytes leaves the function when the list holds anything.
 fn left_when_filled(view: &View, span: &std::ops::Range<usize>, pairing: u32, list: &str) -> bool {
     let at = view.nodes[pairing as usize].start;
@@ -100,7 +74,7 @@ fn left_when_filled(view: &View, span: &std::ops::Range<usize>, pairing: u32, li
         let filled = [format!("!{list}.is_empty()"), format!("{list}.len()>0"), format!("{list}.len()!=0")];
         around
             && tested.is_some_and(|tested| filled.contains(&tested))
-            && view.field(check, "consequence").is_some_and(|block| leaves(view, block))
+            && view.field(check, "consequence").is_some_and(|block| leaves(view, block) == Some(Leave::Function))
     })
 }
 

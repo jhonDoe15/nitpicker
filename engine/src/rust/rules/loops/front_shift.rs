@@ -1,7 +1,7 @@
 //! `no-vec-front-shift-in-loop` (#3995): `v.remove(0)` or `v.insert(0, x)` inside a loop, on a vector declared
 //! outside it: a work list drained from the front, or leading items stripped or prepended one at a time. Each call
 //! shifts every element, so n passes cost O(n^2). clippy's `manual_while_let_some` only covers `pop()`.
-use super::passes::leaving::repeating_loop;
+use super::passes::leaving::{goes_on, repeating_loop};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::support::{
@@ -54,7 +54,10 @@ fn moves_on(view: &View, pass: u32, call: u32, on: u32, variable: u32) -> bool {
     };
     let body = view.field(pass, "body");
     let statements = body.map(|body| view.children(body)).unwrap_or_default();
-    statements.iter().filter_map(|statement| view.children(*statement).first()).any(|set| {
+    let shift = statements.iter().position(|statement| view.below(*statement).contains(&call)).unwrap_or_default();
+    let skipped = |at: usize| at > shift && statements[shift..at].iter().any(|statement| goes_on(view, *statement));
+    let firsts = statements.iter().enumerate().filter(|(at, _)| !skipped(*at));
+    firsts.filter_map(|(_, statement)| view.children(*statement).first()).any(|set| {
         view.kind(*set) == "assignment_expression"
             && view.field(*set, "left").is_some_and(|left| view.text(left) == name)
             && view.field(*set, "right").is_some_and(is_other)

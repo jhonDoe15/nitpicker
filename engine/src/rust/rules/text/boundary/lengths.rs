@@ -1,7 +1,7 @@
 //! Counts that lead from one char boundary of a string to another: the width of the character there, the length of a
 //! prefix that the string was tested for, or what was trimmed off its end.
 use super::{ascii, assigned, bound_value};
-use crate::rust::rules::support::{Origin, View, arguments, callee, calls, origin, outer_function, receiver};
+use crate::rust::rules::support::{Origin, View, arguments, callee, calls, declaration, origin, outer_function, receiver};
 
 const LAST: &[&str] = &["chars().last()", "chars().next_back()", "bytes().last()", "bytes().next_back()", "as_bytes().last()"];
 
@@ -18,6 +18,14 @@ fn value_text(view: &View, name: u32) -> Option<String> {
 
 fn is_width(view: &View, value: u32) -> bool {
     view.below(value).any(|node| matches!(view.kind(node), "identifier" | "field_identifier") && view.text(node) == "len_utf8")
+}
+
+/// Whether a value is `c.len_utf8()` of the character `c` at the offset: read from there, or bound with it as `(at, c)`.
+fn is_width_at(view: &View, value: u32, left: u32, from: &str) -> bool {
+    let Some(letter) = receiver(view, value).filter(|_| callee(view, value) == Some("len_utf8")) else { return false };
+    let holder = declaration(view, letter, view.text(letter));
+    let paired = holder.is_some() && holder == declaration(view, left, view.text(left));
+    paired || value_text(view, letter).is_some_and(|read| read.starts_with(from))
 }
 
 /// Whether the string was tested for a start of `named` and at least `count` more ASCII characters.
@@ -41,7 +49,7 @@ pub fn leads_on(view: &View, left: u32, right: u32, base: &str) -> bool {
     match view.kind(right) {
         "identifier" => {
             let value = bound_value(view, right, view.text(right)).filter(|value| is_width(view, *value));
-            value.is_some_and(|value| compact(view.text(value)).starts_with(&from) || view.text(value).ends_with(".len_utf8()"))
+            value.is_some_and(|value| compact(view.text(value)).starts_with(&from) || is_width_at(view, value, left, &from))
         }
         "call_expression" if matches!(callee(view, right), Some("start" | "end")) => {
             let found = receiver(view, right).filter(|found| view.kind(*found) == "identifier");
