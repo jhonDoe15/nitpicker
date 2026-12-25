@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { callbackOwner, enclosingFunction, isSuiteCall } from './test-calls.mts';
 import { depthFirst, isNode, objectChildren } from '../rules/typed/node-views.mts';
+import { sharedConstants } from './shared-state/collections.mts';
 
 const RESET_HOOKS = new Set(['beforeEach', 'afterEach']);
 const MOCK_OBJECTS = new Set(['jest', 'vi']);
@@ -90,19 +91,32 @@ function isTopLevelOrSuiteLevel(declaration: TSESTree.VariableDeclaration): bool
   );
 }
 
-export const rule: TSESLint.RuleModule<'sharedState'> = {
+type Candidate = { readonly node: TSESTree.VariableDeclarator; readonly name: string };
+
+function initialised({ declarations }: TSESTree.VariableDeclaration): Candidate[] {
+  return declarations.flatMap((node) =>
+    node.init !== null && node.id.type === AST_NODE_TYPES.Identifier
+      ? [{ node, name: node.id.name }]
+      : [],
+  );
+}
+
+export const rule: TSESLint.RuleModule<'sharedState' | 'sharedConstant'> = {
   meta: {
     type: 'problem',
-    docs: { description: 'Ban initialised let state shared by the tests of a file' },
+    docs: { description: 'Ban state shared and changed by the tests of a file' },
     schema: [],
     messages: {
       sharedState:
         'Shared mutable state makes tests depend on their order. Keep `{{name}}` inside the test, or declare it without a value and set it in `beforeEach`.',
+      sharedConstant:
+        'Shared mutable state makes tests depend on their order, and a constant can still be changed. Keep `{{name}}` inside the test, or create it again in `beforeEach`.',
     },
   },
   create(context) {
     const reset = new Set<string>();
-    const candidates: { readonly node: TSESTree.VariableDeclarator; readonly name: string }[] = [];
+    const candidates: Candidate[] = [];
+    const constants: TSESTree.VariableDeclarator[] = [];
     return {
       CallExpression(node) {
         for (const name of resetNames(node)) {
@@ -110,12 +124,16 @@ export const rule: TSESLint.RuleModule<'sharedState'> = {
         }
       },
       VariableDeclaration(node) {
-        if (node.kind !== 'let' || !isTopLevelOrSuiteLevel(node)) {
+        if (!isTopLevelOrSuiteLevel(node)) {
           return;
         }
-        for (const declarator of node.declarations) {
-          if (declarator.init !== null && declarator.id.type === AST_NODE_TYPES.Identifier) {
-            candidates.push({ node: declarator, name: declarator.id.name });
+        if (node.kind === 'const') {
+          for (const declarator of node.declarations) {
+            constants.push(declarator);
+          }
+        } else if (node.kind === 'let') {
+          for (const candidate of initialised(node)) {
+            candidates.push(candidate);
           }
         }
       },
@@ -123,6 +141,11 @@ export const rule: TSESLint.RuleModule<'sharedState'> = {
         for (const { node, name } of candidates) {
           if (!reset.has(name)) {
             context.report({ node, messageId: 'sharedState', data: { name } });
+          }
+        }
+        for (const { node, name } of sharedConstants(context, constants)) {
+          if (!reset.has(name)) {
+            context.report({ node, messageId: 'sharedConstant', data: { name } });
           }
         }
       },

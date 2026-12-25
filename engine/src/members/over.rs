@@ -160,6 +160,14 @@ impl<'r> Project<'r> {
     }
 
     pub fn is_over(&self, switch: &Switch, set: &ClosedSet) -> bool {
+        if let Some(tag) = &set.tag {
+            return match &switch.over {
+                Over::Member { owner: Some(owner), name } => {
+                    name == tag && self.is_type(&switch.file, owner, &set.file, &set.name)
+                }
+                _ => false,
+            };
+        }
         if let Some(owner) = &switch.owner {
             return set.qualified && self.is_type(&switch.file, owner, &set.file, &set.name);
         }

@@ -1,0 +1,186 @@
+=== the store refuses a second one with the same id
+--- src/coupons.ts
+import { stripe } from './stripe';
+export async function couponFor(couponId: string) {
+  const existing = await stripe.coupons.retrieve(couponId).catch(() => null);
+  if (existing) return existing;
+  return stripe.coupons.create({ id: couponId, duration: 'once' });
+}
+=== the id is written out in both calls
+--- src/views.ts
+import { views } from './views-client';
+export async function ensureView() {
+  const viewExists = await views.get('default_view').catch(() => false);
+  if (!viewExists) await views.createAndSave({ id: 'default_view', title: 'All' });
+}
+=== another field than the id does not refuse a second one
+--- src/coupons.ts
+import { stripe } from './stripe';
+export async function couponFor(code: string) {
+  const existing = await stripe.coupons.find(code).catch(() => «null»);
+  if (existing) return existing;
+  return stripe.coupons.create({ code, duration: 'once' });
+}
+=== a request to a cloud names the thing by its unique name
+--- src/destination.ts
+import { CreateDestinationCommand, DescribeDestinationCommand } from '@aws-sdk/client-eventbridge';
+export class Destinations {
+  constructor(private client: any) {}
+  async find(entityName: string) {
+    try {
+      const found = await this.client.send(new DescribeDestinationCommand({ Name: entityName }));
+      return found.Arn;
+    } catch {
+      return undefined;
+    }
+  }
+  async ensure(entityName: string) {
+    const existingArn = await this.find(entityName);
+    if (!existingArn) await this.client.send(new CreateDestinationCommand({ Name: entityName }));
+  }
+}
+=== a revision guards the document
+--- src/plugins.ts
+import { db, quotas } from './db';
+export async function savePlugin(id: string, plugin: object) {
+  let rev;
+  try {
+    const existing = await db.get(id);
+    rev = existing._rev;
+  } catch {
+    rev = undefined;
+  }
+  const doc = { _id: id, _rev: rev, ...plugin };
+  if (!rev) return quotas.addPlugin(() => db.put(doc));
+  return db.put(doc);
+}
+=== a question about a quality is no question whether there is one
+--- src/feedback.ts
+import { get } from './edge-config';
+import { db } from './db';
+export const isBlockedEmail = async (email: string) => {
+  let blocked;
+  try {
+    blocked = await get('emails');
+  } catch {
+    blocked = [];
+  }
+  if (blocked.length === 0) return false;
+  return blocked.includes(email);
+};
+export async function sendFeedback(email: string) {
+  if (await isBlockedEmail(email)) return;
+  await db.sentEmail.create({ data: { email } });
+}
+=== what is made is only an object to work with
+--- src/checkpoints.ts
+import { createGit, search } from './tools';
+const nestedGit = async (folder: string) => {
+  try {
+    return (await search(folder))[0] ?? null;
+  } catch {
+    return null;
+  }
+};
+const getNestedGit = async (folder: string) => search(folder).catch(() => null);
+export async function init(folder: string) {
+  if (await getNestedGit(folder)) throw new Error('Nested');
+  const git = createGit(folder);
+  return (await git.version()) + (await nestedGit(folder));
+}
+=== what is made is the content of the next write
+--- src/archive.ts
+import { readMetadata, createMetadata, writeMetadata } from './metadata';
+export async function repair(path: string) {
+  const known = await readMetadata(path).catch(() => null);
+  if (!known) await writeMetadata(path, await createMetadata(path));
+}
+=== a tab of the browser is no stored thing
+--- src/worker.ts
+import { createTab, loadTab } from './tabs';
+export async function show(url: string) {
+  const existingTab = await loadTab(url).catch(() => null);
+  if (!existingTab) await createTab(url);
+}
+=== every failure of the insert counts as there already
+--- src/members.ts
+import { findMember, addMember } from './members-store';
+export async function join(team: string, user: string) {
+  const member = await findMember(team, user).catch(() => null);
+  if (member) return 'ALREADY_MEMBER';
+  try {
+    await addMember(team, user);
+  } catch {
+    return 'ALREADY_MEMBER';
+  }
+}
+=== a map that is null says that the devices could not be read
+--- src/devices.ts
+import { listDevices, registerDevice } from './devices-api';
+export async function register(rows: { id: string; registered: boolean }[]) {
+  let known: Map<string, unknown> | null = null;
+  try {
+    const devices = await listDevices();
+    known = new Map(devices.map((device) => [device.id, device]));
+  } catch {
+    known = null;
+  }
+  for (const row of rows) {
+    if (known?.get(row.id)) continue;
+    if (!known && row.registered) continue;
+    await registerDevice(row.id);
+  }
+}
+=== the last read of the block is the one that the default stands for
+--- src/comments.ts
+import { api, findApp } from './api';
+export async function hasNotice(id: string) {
+  try {
+    const app = await findApp(id);
+    const comments = await api.listComments(app);
+    return comments.some((comment) => comment.notice);
+  } catch {
+    return «false»;
+  }
+}
+export async function notice(id: string) {
+  const alreadyThere = await hasNotice(id);
+  if (alreadyThere) return;
+  await api.createComment({ issue: id });
+}
+=== the path that both calls name is taken only once
+--- src/variables.ts
+import { VariableService } from './services';
+export async function setVariable(path: string, value: string) {
+  const held = await VariableService.getVariable({ path }).catch(() => undefined);
+  if (held) return VariableService.updateVariable({ path, value });
+  return VariableService.createVariable({ requestBody: { path, value } });
+}
+=== the id stands in an object that is spread
+--- src/coupons.ts
+import { stripe } from './stripe';
+export async function couponFor(couponId: string) {
+  const existing = await stripe.coupons.retrieve(couponId).catch(() => null);
+  if (existing) return existing;
+  const base = { id: couponId, duration: 'once' };
+  return stripe.coupons.create({ ...base, percent_off: 100 });
+}
+=== the collection of both calls is the same
+--- src/baseline.ts
+import { pb } from './pocketbase';
+export async function seed(key: string) {
+  const row = await pb.collection('baseline').getFirstListItem(key).catch(() => «null»);
+  if (!row) await pb.collection('baseline').create({ key });
+}
+=== a query builder names its table with a variable
+--- src/invites.ts
+import { db } from './db';
+import { invites, members } from './tables';
+export async function invite(email: string) {
+  const [invite] = await db.select().from(invites).where({ email }).catch(() => «[]»);
+  if (!invite) await db.insert(invites).values({ email });
+}
+export async function join(email: string) {
+  const [invite] = await db.select().from(invites).where({ email }).catch(() => []);
+  if (!invite) await db.insert(members).values({ email });
+}

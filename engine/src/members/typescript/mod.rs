@@ -1,5 +1,7 @@
+mod chains;
 mod declared;
 mod names;
+mod tagged;
 mod unions;
 
 use super::model::{ClosedSet, Read, Switch};
@@ -34,7 +36,8 @@ impl<'a> Source<'_, 'a> {
             }
         }
         let mut add = |name: &str, members: Vec<String>, qualified| {
-            found.push(ClosedSet { name: name.to_string(), members, file: self.file.to_string(), qualified });
+            let (name, file) = (name.to_string(), self.file.to_string());
+            found.push(ClosedSet { name, members, file, qualified, tag: None });
         };
         // A union may name one that is declared below it.
         for _ in 0..3 {
@@ -123,6 +126,10 @@ pub fn read(path: &str, file: &str, text: &str) -> Option<Read> {
         });
         let names = HashMap::from([(file.to_string(), names::of(parsed, file))]);
         let fields = declared::fields(&semantic, file);
-        Some(Read { switches: switches.collect(), sets: source.sets(), fields, names })
+        let mut switches: Vec<Switch> = switches.collect();
+        switches.extend(chains::of(&source));
+        let mut sets = source.sets();
+        sets.extend(tagged::sets(&semantic, file));
+        Some(Read { switches, sets, fields, names })
     })
 }

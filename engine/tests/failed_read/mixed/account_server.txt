@@ -1,0 +1,59 @@
+=== right and wrong routes of one server
+--- server/account.ts
+import { Router } from 'express';
+import { randomUUID } from 'node:crypto';
+import { db } from './db';
+import { logger } from './logger';
+import { sendMail } from './mail';
+
+export const account = Router();
+
+account.get('/account', async (req, res) => {
+  const user = await db.user.findUniqueOrThrow({ where: { id: req.user.id } });
+  const searches = await db.search.findMany({ where: { userId: user.id }, take: 5 }).catch(() => []);
+  const tips = await db.tip.findMany().catch((error) => {
+    logger.warn('No tips', error);
+    return [];
+  });
+  res.json({ ok: true, user, searches: searches.map((search) => search.text), tips });
+});
+
+account.post('/account/password', async (req, res) => {
+  await db.user.update({ where: { id: req.user.id }, data: { hash: req.hash } });
+  const sessions = await db.session.findMany({ where: { userId: req.user.id } }).catch((error) => {
+    logger.error('Could not list the sessions', error);
+    return «[]»;
+  });
+  await Promise.all(sessions.map((session) => db.session.delete({ where: { id: session.id } })));
+  res.json({ ok: true, message: 'You are signed out everywhere' });
+});
+
+account.post('/account/sign-out', async (req, res) => {
+  const sessions = await db.session.findMany({ where: { userId: req.user.id } });
+  await Promise.all(sessions.map((session) => db.session.delete({ where: { id: session.id } })));
+  res.json({ ok: true });
+});
+
+account.post('/account/invites', async (req, res) => {
+  const { email } = req.body;
+  const invited = await db.user.findUnique({ where: { email } }).catch(() => null);
+  if (!invited) {
+    res.status(404).json({ error: 'Nobody has this address' });
+    return;
+  }
+  const existing = await db.invite.findFirst({ where: { userId: invited.id } }).catch(() => «null»);
+  if (existing) {
+    res.status(409).json({ error: 'Already invited' });
+    return;
+  }
+  const invite = await db.invite.create({ data: { id: randomUUID(), userId: invited.id } });
+  await sendMail(email, invite.id).catch((error) => logger.error('Could not send the invite', error));
+  res.status(201).json({ ok: true });
+});
+
+account.delete('/account/invites/:id', async (req, res) => {
+  const invite = await db.invite.findUnique({ where: { id: req.params.id } }).catch(() => null);
+  if (!invite) return res.sendStatus(404);
+  await db.invite.delete({ where: { id: invite.id } });
+  return res.sendStatus(204);
+});

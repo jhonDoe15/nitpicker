@@ -1,4 +1,6 @@
+mod chains;
 mod declared;
+mod sealed;
 
 use super::model::{ClosedSet, Field, Import, Names, Read, Switch, last};
 use crate::engine::source::{ParentTable, Up, named_children};
@@ -43,7 +45,8 @@ impl<'a> Source<'a> {
             .filter(|part| part.kind() == "enum_constant")
             .filter_map(|part| Some(self.of(part.child_by_field_name("name")?).to_string()))
             .collect();
-        Some(ClosedSet { name: self.path(declaration)?, members, file: self.file.to_string(), qualified: false })
+        let (name, file) = (self.path(declaration)?, self.file.to_string());
+        Some(ClosedSet { name, members, file, qualified: false, tag: None })
     }
 
     /// The fields, record components and methods without parameters of a type.
@@ -70,6 +73,16 @@ impl<'a> Source<'a> {
         found
     }
 
+    /// The type that a `case Circle circle` label asks for.
+    fn pattern(&self, label: Node) -> Option<String> {
+        let kind = if label.kind() == "pattern" { children(label).into_iter().next()? } else { label };
+        let written = children(kind)
+            .into_iter()
+            .next()
+            .filter(|_| matches!(kind.kind(), "type_pattern" | "record_pattern"))?;
+        Some(last(self.of(written).split('<').next()?).to_string())
+    }
+
     fn switch(&self, lines: &LineTable, node: Node) -> Option<Switch> {
         let mut found = Switch { file: self.file.to_string(), ..Switch::default() };
         let condition = node.child_by_field_name("condition")?;
@@ -85,11 +98,13 @@ impl<'a> Source<'a> {
                 let listed = children(*label);
                 let whole = self.of(*label).trim_end();
                 is_default |= whole.starts_with("default") || whole.ends_with("default");
-                for value in listed {
+                let guarded = listed.iter().any(|value| value.kind() == "guard");
+                for value in listed.into_iter().filter(|value| !guarded && value.kind() != "guard") {
                     match value.kind() {
                         "identifier" => found.named.push(self.of(value).to_string()),
                         "field_access" => found.named.push(last(self.of(value)).to_string()),
                         "null_literal" => {}
+                        "pattern" | "type_pattern" | "record_pattern" => found.named.push(self.pattern(value)?),
                         _ => return None,
                     }
                 }
@@ -148,6 +163,7 @@ pub fn read(file: &str, text: &str) -> Option<Read> {
         match node.kind() {
             kind if TYPES.contains(&kind) => {
                 read.sets.extend(source.constants(node).filter(|_| kind == "enum_declaration"));
+                read.sets.extend(sealed::set(&source, node, root));
                 if let Some(path) = source.path(node) {
                     read.fields.extend(source.fields(node, &path));
                     names.types.insert(path);
@@ -156,6 +172,7 @@ pub fn read(file: &str, text: &str) -> Option<Read> {
             "switch_expression" | "switch_statement" => read.switches.extend(source.switch(&lines, node)),
             _ => {}
         }
+        chains::of(&source, &lines, node, &mut read.switches);
         open.extend(children(node));
     }
     read.names.insert(file.to_string(), names);

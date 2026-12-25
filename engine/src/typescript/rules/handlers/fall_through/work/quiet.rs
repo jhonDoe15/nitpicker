@@ -10,8 +10,18 @@ use crate::typescript::rules::support::view::Node;
 const LOGGERS: [&str; 6] = ["console", "logger", "log", "winston", "debug", "logging"];
 const METRICS: [&str; 3] = ["inc", "dec", "observe"];
 const METRIC_OBJECTS: [&str; 3] = ["metrics", "statsd", "telemetry"];
-const CLEAN_UPS: [&str; 8] =
-    ["release", "close", "end", "off", "removeListener", "removeEventListener", "$disconnect", "endSession"];
+const CLEAN_UPS: [&str; 10] = [
+    "release",
+    "close",
+    "closeSync",
+    "end",
+    "off",
+    "removeListener",
+    "removeAllListeners",
+    "removeEventListener",
+    "$disconnect",
+    "endSession",
+];
 const CLEAN_UP_NAMES: [&str; 9] = [
     "cleanup",
     "clean_up",
