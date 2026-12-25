@@ -108,8 +108,8 @@ fn placeholder_of(file: &SourceFile, class: Node, name: &str) -> Option<String> 
     let copied = file.text_of(class).contains(&format!("this.{name} = {name};"));
     walk(class, |node| {
         let own = match node.kind() {
-            "field_declaration" => declarators(node).iter().any(|own| named(file, *own, name)),
-            "formal_parameter" => copied && named(file, node, name),
+            "field_declaration" => declarators(node).iter().any(|own| is_named(file, *own, name)),
+            "formal_parameter" => copied && is_named(file, node, name),
             _ => false,
         };
         if own && let Some(value) = VALUE.captures(file.text_of(node)) {
@@ -119,7 +119,7 @@ fn placeholder_of(file: &SourceFile, class: Node, name: &str) -> Option<String> 
     found
 }
 
-fn named(file: &SourceFile, declaration: Node, name: &str) -> bool {
+pub fn is_named(file: &SourceFile, declaration: Node, name: &str) -> bool {
     declaration.field("name").is_some_and(|own| file.text_of(own) == name)
 }
 

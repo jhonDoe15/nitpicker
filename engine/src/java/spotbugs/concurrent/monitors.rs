@@ -8,8 +8,9 @@
 //! parentheses and casts, a leading `this.` or `Outer.this.`, and a local variable assigned once, are looked through.
 use super::super::{Context, lombok, names};
 use crate::engine::source::{ancestor, children, parent, walk};
-use crate::java::helpers::{declarators, has_modifier};
-use crate::java::types::expr::{Binding, unwrap};
+use crate::java::helpers::{declarators, has_modifier, uncast};
+pub use crate::java::spotbugs::dumb::calls::randoms::call_line as line;
+use crate::java::types::expr::Binding;
 use std::collections::BTreeSet;
 use tree_sitter::Node;
 
@@ -100,7 +101,7 @@ pub fn locks(context: &Context, method: Node, nodes: &[Node]) -> bool {
 /// How an expression names an object: its text without blanks, parentheses, casts and a leading `this.` or `Outer.this.`; a class
 /// literal by its simple name; a local variable that was assigned once by what it was assigned.
 pub fn name<'a>(context: &Context<'a>, method: Node<'a>, expression: Node<'a>) -> String {
-    let mut expression = plain(expression);
+    let mut expression = uncast(expression);
     for _ in 0..ALIAS_DEPTH {
         let local = expression.kind() == "identifier"
             && matches!(
@@ -108,7 +109,7 @@ pub fn name<'a>(context: &Context<'a>, method: Node<'a>, expression: Node<'a>) -
                 Some(Binding::Local(_))
             );
         match local.then(|| assigned_once(context, method, expression)).flatten() {
-            Some(value) => expression = plain(value),
+            Some(value) => expression = uncast(value),
             None => break,
         }
     }
@@ -121,19 +122,6 @@ pub fn name<'a>(context: &Context<'a>, method: Node<'a>, expression: Node<'a>) -
     match text.strip_suffix(".class") {
         Some(class) => format!("{}.class", class.rsplit('.').next().unwrap_or(class)),
         None => text,
-    }
-}
-
-fn plain(mut node: Node) -> Node {
-    loop {
-        node = unwrap(node);
-        match node.kind() {
-            "cast_expression" => match node.child_by_field_name("value") {
-                Some(value) => node = value,
-                None => return node,
-            },
-            _ => return node,
-        }
     }
 }
 
@@ -216,10 +204,4 @@ pub fn target<'a>(context: &Context<'a>, method: Node<'a>, call: Node<'a>) -> St
         Some(object) if object.kind() != "super" => name(context, method, object),
         _ => "this".to_string(),
     }
-}
-
-/// The line javac gives a call: the one of its `(`.
-pub fn line(context: &Context, call: Node) -> usize {
-    call.child_by_field_name("arguments")
-        .map_or_else(|| context.line(call), |arguments| context.line(arguments))
 }

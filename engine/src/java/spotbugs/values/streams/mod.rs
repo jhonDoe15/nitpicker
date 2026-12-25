@@ -18,6 +18,7 @@ mod tests;
 use super::super::{Context, compare, folds, names, place, statements};
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::flow::cfg::{self, Exit, unwrap};
+use crate::java::helpers::calls_this_first;
 use crate::java::types::expr::Binding;
 use std::collections::{HashMap, HashSet};
 use tests::{read_call, tested};
@@ -379,20 +380,6 @@ fn report<'a>(context: &Context<'a>, label: String, hit: Option<Hit<'a>>) {
     );
 }
 
-fn delegates(constructor: Node) -> bool {
-    let first = constructor.child_by_field_name("body").and_then(|body| {
-        named_children(body)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-    });
-    first.is_some_and(|first| {
-        first.kind() == "explicit_constructor_invocation"
-            && first
-                .child_by_field_name("constructor")
-                .is_some_and(|called| called.kind() == "this")
-    })
-}
-
 /// The code a member adds to the constructors (`fixed` false) or to the static initializer: an initializer block,
 /// or the value of each field it declares.
 fn pieces<'a>(member: Node<'a>, fixed: bool) -> Vec<Node<'a>> {
@@ -451,7 +438,7 @@ fn constructors<'a>(context: &Context<'a>, class: Node<'a>) {
         };
         let own_code =
             constructor.and_then(|constructor| constructor.child_by_field_name("body").map(|body| (constructor, body)));
-        let before = constructor.is_none_or(|constructor| !delegates(constructor));
+        let before = constructor.is_none_or(|constructor| !calls_this_first(constructor));
         let first = before
             .then_some(&initializers)
             .into_iter()

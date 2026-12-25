@@ -4,13 +4,14 @@
 mod calls;
 
 use super::fields::Fields;
-use super::helpers::{annotation_names, declarators, report};
+use super::helpers::{declarators, report};
 use super::serial_fixtures::is_test_source;
 use super::types::model::Type;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver};
 use crate::engine::source::{SourceFile, Up, children, walk};
 use crate::engine::{FileRule, Project, finding::Finding};
+use crate::java::helpers::annotated;
 use calls::Sites;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -94,12 +95,6 @@ fn read(project: &JavaProject, is_test: &dyn Fn(&str) -> bool) -> Read {
 
 fn ancestor<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
     std::iter::successors(node.up(), |outer| outer.up()).find(|outer| outer.kind() == kind)
-}
-
-fn annotated(file: &SourceFile, declaration: Node, wanted: &[&str]) -> bool {
-    annotation_names(file, declaration)
-        .iter()
-        .any(|name| wanted.contains(&name.rsplit('.').next().unwrap_or(name)))
 }
 
 /// Whether the node sits in a class that starts the whole application context.

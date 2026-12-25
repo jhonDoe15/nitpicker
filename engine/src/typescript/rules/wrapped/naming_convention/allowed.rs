@@ -1,5 +1,6 @@
 //! Our filter on the upstream reports: a PascalCase schema constant (derived from zod, valibot or yup, or from an
 //! imported PascalCase schema through a derivation method) and a PascalCase component parameter are allowed.
+use crate::typescript::rules::support::nodes::is_pascal_case;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -40,12 +41,6 @@ const WRAPPERS: [&str; 7] = [
     "ChainExpression",
     "AwaitExpression",
 ];
-
-fn is_pascal_case(name: &str) -> bool {
-    let mut characters = name.chars();
-    characters.next().is_some_and(|first| first.is_ascii_uppercase())
-        && characters.all(|character| character.is_ascii_alphanumeric())
-}
 
 fn next_link(node: Node) -> Option<Node> {
     match node.kind() {

@@ -1,7 +1,7 @@
 //! `env-reads` of the preset: which expression is an environment object and which variable a read names.
-use super::{first_argument, name, string_value};
+use super::{first_argument, string_value};
 use crate::typescript::rules::security_values::variable_of;
-use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::nodes::{name_or_empty, unwrap};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -55,9 +55,9 @@ impl<'v> EnvReads<'_, 'v, '_> {
 
     fn is_process(&self, node: Node<'v>) -> bool {
         let global_member = node.is("MemberExpression")
-            && node
-                .node("object")
-                .is_some_and(|object| object.is("Identifier") && GLOBAL_OBJECTS.contains(&name(Some(object)).as_str()))
+            && node.node("object").is_some_and(|object| {
+                object.is("Identifier") && GLOBAL_OBJECTS.contains(&name_or_empty(Some(object)).as_str())
+            })
             && property_name(node).as_deref() == Some("process");
         self.is_global(node, "process") || global_member
     }
@@ -70,7 +70,7 @@ impl<'v> EnvReads<'_, 'v, '_> {
         let Some(owner) = plain.node("object").map(bare) else {
             return false;
         };
-        let import_meta = owner.is("MetaProperty") && name(owner.node("meta")) == "import";
+        let import_meta = owner.is("MetaProperty") && name_or_empty(owner.node("meta")) == "import";
         self.is_process(owner) || self.is_global(owner, "Bun") || import_meta
     }
 

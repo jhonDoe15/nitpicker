@@ -1,6 +1,7 @@
 //! The name helpers of the affix rules: `nameText`, `wordsOf` and the word sets, plus the small node helpers they share.
+pub use crate::typescript::rules::support::nodes::cooked;
 use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, unwrap};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -31,14 +32,6 @@ static LOCATION: LazyLock<HashSet<&str>> =
 pub fn unwrapped(node: Node) -> Node {
     unwrap(node, NULLISH_WRAPPERS)
 }
-/// A template element's cooked text; `None` when the escape is invalid.
-pub fn cooked(quasi: Node) -> Option<String> {
-    match quasi.get("value") {
-        Value::Node(index) => quasi.view.at(index).text("cooked").map(|text| text.into_owned()),
-        _ => None,
-    }
-}
-
 fn is_separator(c: char) -> bool {
     c == '_' || c == '-' || is_space(c)
 }

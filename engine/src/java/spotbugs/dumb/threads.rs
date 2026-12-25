@@ -21,6 +21,7 @@ use super::super::taint::lines::line as invoke_line;
 use super::super::{Context, names, place};
 use crate::engine::source::{named_children, walk};
 use crate::java::helpers::arguments;
+use crate::java::spotbugs::dumb::calls::randoms::call_line;
 use crate::java::types::expr::{Binding, unwrap};
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::enclosing_types;
@@ -48,11 +49,6 @@ pub const PATTERNS: &[&str] = &[
 
 const RUNNABLE: &str = "java.lang.Runnable";
 const THREAD: &str = "java.lang.Thread";
-
-fn call_line(context: &Context, node: Node) -> usize {
-    node.child_by_field_name("arguments")
-        .map_or_else(|| context.line(node), |arguments| context.line(arguments))
-}
 
 /// The name of the method javac writes: `<init>`, `<clinit>`, or the name in the label.
 fn method_name(label: &str) -> &str {

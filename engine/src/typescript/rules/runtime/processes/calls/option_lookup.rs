@@ -37,7 +37,7 @@ pub fn resolved_through<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Opt
     current
 }
 
-fn is_nothing(node: Option<Node>) -> bool {
+pub fn is_nothing(node: Option<Node>) -> bool {
     node.is_none_or(|node| {
         is_null_literal(node) || (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
     })

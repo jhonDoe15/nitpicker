@@ -5,6 +5,7 @@ use crate::engine::runner::parse_text;
 use crate::engine::source::{Names, SourceFile, walk};
 use crate::java::Java;
 use crate::java::errorprone::javac_print::annotation_printed;
+use crate::java::helpers::dimension_count;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
@@ -75,15 +76,9 @@ impl<'t> Arrays<'t> {
     }
 
     pub fn erased(&self, file: &SourceFile, node: Node, variables: &Variables) -> String {
-        let extra = count(self.inner) + usize::from(self.spread.is_some());
+        let extra = dimension_count(self.inner) + usize::from(self.spread.is_some());
         format!("{}{}", erased_name(file, node, variables), "[]".repeat(extra))
     }
-}
-
-fn count(dimensions: Option<Node>) -> usize {
-    dimensions.map_or(0, |list| {
-        children(list).iter().filter(|part| part.kind() == "[").count()
-    })
 }
 
 fn dimension(annotations: &str) -> String {
@@ -186,7 +181,7 @@ pub fn erased_name(file: &SourceFile, node: Node, variables: &Variables) -> Stri
             format!(
                 "{}{}",
                 erased_name(file, element, variables),
-                "[]".repeat(count(node.child_by_field_name("dimensions")))
+                "[]".repeat(dimension_count(node.child_by_field_name("dimensions")))
             )
         }
         "annotated_type" => erased_name(file, *named_parts(node).last().expect("type"), variables),

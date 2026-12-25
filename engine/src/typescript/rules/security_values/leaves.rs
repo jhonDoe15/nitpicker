@@ -3,7 +3,8 @@
 use super::{defs, flattened_properties, member_name, property_named, resolve_constant, resolved_value, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::writes::syntax::{js_number, string_value};
+use crate::typescript::rules::writes::syntax::string_value;
+use crate::typescript::support::numbers::js_number;
 use std::collections::HashSet;
 
 const MAX_DEPTH: usize = 8;
@@ -259,13 +260,18 @@ pub fn declared_writes(definition: Node) -> Vec<Node> {
 /// The catch clause whose parameter takes the writes of a `var` of the same name declared in its body: ESLint
 /// resolves the declarator's write in the catch scope.
 fn catching_clause(name: Node) -> Option<Node> {
+    clause_declaring(name, &FUNCTION_SCOPES)
+}
+
+/// The `catch` whose parameter a `var` of the same name declares again, inside the nearest of the scopes.
+pub fn clause_declaring<'v>(name: Node<'v>, scopes: &[&str]) -> Option<Node<'v>> {
     let text = name.name()?;
     let declaration = name.ancestors().find(|node| node.is("VariableDeclaration"))?;
     if declaration.text("kind").as_deref() != Some("var") {
         return None;
     }
     for owner in declaration.ancestors() {
-        if FUNCTION_SCOPES.contains(&owner.kind()) {
+        if scopes.contains(&owner.kind()) {
             return None;
         }
         let param = owner

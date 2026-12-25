@@ -23,7 +23,7 @@ fn squeezed(context: &Context, node: Node) -> String {
 }
 
 /// The values of an annotation as written: `(name, value)`, `value` for a single unnamed one.
-fn values<'t>(context: &Context, annotation: Node<'t>) -> Vec<(String, Node<'t>)> {
+pub fn argument_pairs<'t>(context: &Context, annotation: Node<'t>) -> Vec<(String, Node<'t>)> {
     let Some(arguments) = annotation.child_by_field_name("arguments") else {
         return Vec::new();
     };
@@ -46,7 +46,7 @@ pub fn tree_annotation(context: &Context, annotation: Node) -> String {
         .child_by_field_name("name")
         .map(|name| squeezed(context, name))
         .unwrap_or_default();
-    let given = values(context, annotation);
+    let given = argument_pairs(context, annotation);
     if given.is_empty() {
         return format!("@{name}");
     }
@@ -143,7 +143,7 @@ fn integer(written: &str) -> Option<String> {
 /// An annotation as a type's text shows it; `None` when a value is not one the engine can print.
 pub fn type_annotation(context: &Context, annotation: Node) -> Option<String> {
     let class = annotation_class(context, annotation)?;
-    let given = values(context, annotation);
+    let given = argument_pairs(context, annotation);
     if given.is_empty() {
         return Some(format!("@{class}"));
     }

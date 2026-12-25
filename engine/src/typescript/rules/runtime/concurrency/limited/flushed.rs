@@ -3,6 +3,7 @@ use super::parts::enclosing_loop_statement;
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node, member_name, skipped};
 use crate::typescript::rules::lookups::fixed::Fixed;
 use crate::typescript::rules::runtime::walk::walk;
+use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashMap;
 
@@ -16,12 +17,10 @@ fn within(root: Node) -> Vec<Node> {
     walk(root, |node| is_function_node(node))
 }
 
-fn is_list(node: Option<Node>, list: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(list))
-}
-
 fn is_size_of(node: Node, list: &str) -> bool {
-    node.is("MemberExpression") && member_name(node).as_deref() == Some("length") && is_list(node.node("object"), list)
+    node.is("MemberExpression")
+        && member_name(node).as_deref() == Some("length")
+        && is_identifier(node.node("object"), list)
 }
 
 fn compares_size<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>, list: &str) -> bool {
@@ -46,7 +45,7 @@ fn is_race(node: Node) -> bool {
         .and_then(|target| target.node("callee"));
     callee.is_some_and(|callee| {
         callee.is("MemberExpression")
-            && is_list(callee.node("object"), "Promise")
+            && is_identifier(callee.node("object"), "Promise")
             && matches!(member_name(callee).as_deref(), Some("race" | "any"))
     })
 }
@@ -57,7 +56,7 @@ fn is_whole_list(node: Node, list: &str) -> bool {
         member.node("object") == Some(node)
             && member_name(member).is_some_and(|name| STARTED_WORK.contains(&name.as_str()))
     };
-    is_list(Some(node), list) && member.is_none_or(started)
+    is_identifier(Some(node), list) && member.is_none_or(started)
 }
 
 fn waits_for(node: Node, list: &str) -> bool {
@@ -81,7 +80,7 @@ fn empties(node: Node, list: &str) -> bool {
             return false;
         };
         let emptied = right.is("ArrayExpression") && right.list("elements").is_empty();
-        return if is_list(Some(left), list) {
+        return if is_identifier(Some(left), list) {
             emptied
         } else {
             is_size_of(left, list) && is_zero(Some(right))
@@ -90,8 +89,9 @@ fn empties(node: Node, list: &str) -> bool {
     let callee = node
         .node("callee")
         .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"));
-    let splices = callee
-        .is_some_and(|callee| is_list(callee.node("object"), list) && member_name(callee).as_deref() == Some("splice"));
+    let splices = callee.is_some_and(|callee| {
+        is_identifier(callee.node("object"), list) && member_name(callee).as_deref() == Some("splice")
+    });
     let arguments = node.nodes("arguments");
     splices && is_zero(arguments.first().copied()) && arguments.get(1).is_none_or(|count| is_size_of(*count, list))
 }
@@ -115,12 +115,15 @@ fn is_below_size<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>, list: &str) 
 fn counts(node: Node, name: &str) -> bool {
     let operator = node.text("operator");
     if node.is("UpdateExpression") {
-        return operator.as_deref() == Some("++") && is_list(node.node("argument"), name);
+        return operator.as_deref() == Some("++") && is_identifier(node.node("argument"), name);
     }
     let by_one = node
         .node("right")
         .is_some_and(|right| right.is("Literal") && right.get("value") == Value::Number(1.0));
-    node.is("AssignmentExpression") && operator.as_deref() == Some("+=") && is_list(node.node("left"), name) && by_one
+    node.is("AssignmentExpression")
+        && operator.as_deref() == Some("+=")
+        && is_identifier(node.node("left"), name)
+        && by_one
 }
 
 /// A number that grows by one each round: a counter of the loop, or the length of the list.

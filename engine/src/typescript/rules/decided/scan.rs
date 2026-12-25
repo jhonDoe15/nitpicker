@@ -5,7 +5,7 @@ use super::facts::Fact;
 use crate::typescript::ParsedFile;
 use crate::typescript::rules::logic_terms::ValueModel;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in_value};
-use crate::typescript::rules::support::nodes::is_function;
+use crate::typescript::rules::support::nodes::{is_function, walk_through};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::typed::types::Types;
@@ -36,24 +36,12 @@ pub struct Scan<'s, 'a> {
 
 /// `inside`: the node and the syntax below it, not entering the functions nested in it.
 pub fn inside<'v>(root: Node<'v>) -> Vec<Node<'v>> {
-    walk(root, &|node| !(is_function(node) && node != root))
+    walk_through(root, &|node| !(is_function(node) && node != root))
 }
 
 /// `outsideFunctions`: the syntax of an expression outside the functions in it; none when it is a function.
 pub fn outside_functions<'v>(root: Node<'v>) -> Vec<Node<'v>> {
-    walk(root, &|node| !is_function(node))
-}
-
-fn walk<'v>(root: Node<'v>, enters: &dyn Fn(Node<'v>) -> bool) -> Vec<Node<'v>> {
-    let mut found = Vec::new();
-    let mut pending = vec![root];
-    while let Some(node) = pending.pop() {
-        found.push(node);
-        if enters(node) {
-            pending.extend(node.children().into_iter().rev());
-        }
-    }
-    found
+    walk_through(root, &|node| !is_function(node))
 }
 
 /// `patternNames`: every identifier written in the pattern, type annotations and defaults too.

@@ -3,6 +3,7 @@
 use super::migrations::is_migration_file;
 use crate::typescript::rules::tree_sitter::grammar::ancestor_directories;
 use crate::typescript::rules::tree_sitter::json::{Json, parse};
+use crate::typescript::sibling_files::text::dirname;
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 
@@ -52,15 +53,6 @@ const POSTGRES_DRIVERS: [&str; 7] = [
 const MIKRO_ORM_UNINDEXED: [&str; 2] = ["@mikro-orm/postgresql", "@mikro-orm/mssql"];
 
 static WALKED: LazyLock<Mutex<HashMap<String, bool>>> = LazyLock::new(Default::default);
-
-/// `path.dirname` of an absolute path.
-fn dirname(path: &str) -> String {
-    match path.rfind('/') {
-        Some(0) => "/".to_string(),
-        Some(slash) => path[..slash].to_string(),
-        None => ".".to_string(),
-    }
-}
 
 fn join(directory: &str, name: &str) -> String {
     if directory.ends_with('/') {
@@ -113,11 +105,11 @@ fn manifests_above(directory: &str) -> Vec<Manifest> {
     let mut next = nearest_manifest(directory);
     while let Some(manifest) = next {
         let folder = dirname(&manifest.file);
-        let parent = dirname(&folder);
+        let parent = dirname(folder);
         next = if parent == folder {
             None
         } else {
-            nearest_manifest(&parent)
+            nearest_manifest(parent)
         };
         manifests.push(manifest);
     }
@@ -185,7 +177,7 @@ pub fn schema_source(directory: &str) -> SchemaSource {
         .iter()
         .flat_map(|manifest| manifest.names.iter().flatten().cloned())
         .collect();
-    let from_migrations = manifests.last().is_some_and(|top| has_migrations(&dirname(&top.file)));
+    let from_migrations = manifests.last().is_some_and(|top| has_migrations(dirname(&top.file)));
     SchemaSource {
         dependencies,
         from_migrations,

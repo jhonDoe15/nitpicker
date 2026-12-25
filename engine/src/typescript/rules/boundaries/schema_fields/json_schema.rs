@@ -3,6 +3,7 @@
 use super::forms::library;
 use super::library_nodes::property_name;
 use crate::typescript::rules::boundaries::schema_receivers::Receivers;
+use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::time_zones::bindings::{is_from_packages, of_definition};
 use crate::typescript::rules::writes::syntax::constant_initializer;
@@ -26,17 +27,8 @@ struct Entry<'v> {
 }
 
 /// `unwrapOf(node, TYPE_ASSERTIONS)`.
-fn unwrapped(mut node: Node) -> Node {
-    while matches!(
-        node.kind(),
-        "TSAsExpression" | "TSSatisfiesExpression" | "TSTypeAssertion"
-    ) {
-        match node.node("expression") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+fn unwrapped(node: Node) -> Node {
+    unwrap(node, &["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion"])
 }
 
 impl<'v> Receivers<'_, 'v, '_> {

@@ -5,8 +5,8 @@ use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::positions::arguments;
 use crate::engine::source::{children, named_children};
-use crate::java::types::model::mentions;
-use crate::java::types::model::{Method, Type};
+use crate::java::javac::lint::unchecked::varargs::variables;
+use crate::java::types::model::{Method, Type, mentions};
 use crate::java::types::scope::Resolver;
 use tree_sitter::Node;
 
@@ -183,15 +183,6 @@ fn agrees(kept: &Type, bounded: &Type) -> bool {
         }
         (Type::Array(a), Type::Array(b)) => agrees(a, b),
         _ => kept == bounded,
-    }
-}
-
-fn variables(kind: &Type) -> Vec<String> {
-    match kind {
-        Type::Variable(name) => vec![name.clone()],
-        Type::Class(_, arguments) => arguments.iter().flat_map(variables).collect(),
-        Type::Array(element) | Type::Bounded(_, element) => variables(element),
-        _ => Vec::new(),
     }
 }
 

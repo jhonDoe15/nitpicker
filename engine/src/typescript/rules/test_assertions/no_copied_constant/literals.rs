@@ -2,6 +2,7 @@
 //! identifiers a statement mentions.
 use super::module::Value;
 use super::report::{is_trivial, js_number};
+use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value as Field, View};
 
@@ -50,10 +51,7 @@ fn literal_text(node: Option<Node>) -> Option<String> {
 }
 
 fn cooked(template: Node) -> Option<String> {
-    match template.nodes("quasis").first()?.get("value") {
-        Field::Node(index) => template.view.at(index).text("cooked").map(|text| text.into_owned()),
-        _ => None,
-    }
+    nodes::cooked(*template.nodes("quasis").first()?)
 }
 
 /// `chainRootName`.

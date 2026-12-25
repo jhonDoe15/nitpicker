@@ -6,6 +6,7 @@ use super::guard::{
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::wording::contains_folded;
 
 const RULE: &str = "no-negative-count";
 const MESSAGE: &str = "`{{sink}}` throws a `RangeError` for a negative count, and `{{text}}` is negative when the right side is larger; use `Math.max(0, {{text}})`, or guard it with a comparison first.";
@@ -50,14 +51,7 @@ fn resolve<'v>(scopes: &Scopes<'_, 'v>, argument: Node<'v>) -> Option<Subtractio
 }
 
 fn is_largest(text: &str) -> bool {
-    let folded: String = text
-        .chars()
-        .flat_map(char::to_lowercase)
-        .map(|character| if character == '\u{17f}' { 's' } else { character })
-        .collect();
-    ["max", "largest", "longest", "lengths"]
-        .iter()
-        .any(|word| folded.contains(word))
+    contains_folded(text, &["max", "largest", "longest", "lengths"])
 }
 
 fn is_clamped<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {

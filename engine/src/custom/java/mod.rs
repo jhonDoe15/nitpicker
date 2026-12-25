@@ -380,22 +380,8 @@ pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
 
 /// Writes time and findings per rule to the file `--debug custom-stats` names, one tab-separated line per rule.
 pub fn write_stats(active: Option<&Active>) {
-    let (Some(active), Some(path)) = (active, crate::engine::settings::debug_value("custom-stats")) else {
-        return;
-    };
-    let Some(stats) = &active.stats else { return };
-    let lines: String = active
-        .rules
-        .iter()
-        .zip(stats)
-        .map(|(rule, (nanos, found))| {
-            format!(
-                "custom/{}\t{:.3}\t{}\n",
-                rule.id,
-                nanos.load(Ordering::Relaxed) as f64 / 1e6,
-                found.load(Ordering::Relaxed)
-            )
-        })
-        .collect();
-    let _ = std::fs::write(path, format!("rule\tms\tfindings\n{lines}"));
+    if let Some((active, stats)) = active.and_then(|active| Some((active, active.stats.as_ref()?))) {
+        let rules = active.rules.iter().map(|rule| format!("custom/{}", rule.id));
+        super::language::write_stats(rules.zip(stats));
+    }
 }

@@ -1,7 +1,8 @@
 //! InconsistentHashCode: `hashCode` reads fields that `equals` does not.
 use super::Context;
 use super::equals_methods::{equals_declaration, hash_code_declaration};
-use super::junit_init::members;
+use crate::java::helpers::class_members;
+
 use super::lookup::field_of;
 use super::time_with::names_variable;
 use crate::engine::nodes::java_kinds::Tag;
@@ -65,7 +66,7 @@ impl Scan<'_, '_> {
         }
         let accepted = match self.acceptable {
             Acceptable::Nothing => false,
-            Acceptable::HashCode => method.name == "hashCode" && method.parameters.is_empty(),
+            Acceptable::HashCode => method.is_hash_code(),
             Acceptable::EqualsOrGetClass => {
                 method.name == "getClass"
                     || (method.name == "equals"
@@ -121,7 +122,7 @@ pub fn inconsistent_hash_code(context: &Context, class: Node) {
     let Some(name) = context.resolver.scope.names.get(&class.id()).cloned() else {
         return;
     };
-    let members: Vec<Node> = members(class);
+    let members: Vec<Node> = class_members(class);
     let (mut equals, mut hash_code) = (None, None);
     for member in &members {
         if hash_code_declaration(context, *member) {

@@ -4,6 +4,7 @@ use super::super::Context;
 use crate::engine::source::{named_children, parent};
 use crate::java::flow::cfg::{self, unwrap};
 pub(crate) use crate::java::helpers::arguments;
+use crate::java::helpers::used_by;
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
 use tree_sitter::Node;
@@ -482,11 +483,7 @@ fn primitive_kind(kind: &Type) -> Option<&'static str> {
 
 /// The condition of an `if`, a loop or `?:` itself, not an operand of `&&`, `||` or `!` inside it.
 pub fn condition(node: Node) -> bool {
-    let mut place = node;
-    while let Some(around) = parent(place).filter(|around| around.kind() == "parenthesized_expression") {
-        place = around;
-    }
-    parent(place).is_some_and(|around| {
+    used_by(node).is_some_and(|(around, place)| {
         matches!(
             around.kind(),
             "if_statement" | "while_statement" | "do_statement" | "for_statement" | "ternary_expression"

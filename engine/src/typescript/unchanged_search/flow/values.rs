@@ -253,7 +253,7 @@ impl Flow {
         self.answers.answer(self, (module, function), || {
             let code = self.world.module(module);
             let function_code = code.function(function);
-            if function_code.waits || function_code.yields {
+            if function_code.is_suspended() {
                 return Value::outside();
             }
             let answers = code.answers(function);

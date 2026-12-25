@@ -1,7 +1,7 @@
 //! `path-operands.mts`: whether a compared value is a file system path or a URI authority, how sure the name makes
 //! that, and whether it was case folded.
 use super::{PATH_CALLS, PATH_OBJECTS};
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_or_empty, unwrap};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{CONSTANT_NAME, quasi_raw};
 use regex::Regex;
@@ -56,21 +56,15 @@ fn operand<'s>(kind: Kind, strong: bool, name: &str) -> Operand<'s> {
     }
 }
 
-fn name(node: Option<Node>) -> String {
-    node.and_then(|node| node.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
-}
-
 fn path_call(callee: Node) -> bool {
     if callee.is("Identifier") {
-        return PATH_CALLS.contains(&name(Some(callee)).as_str());
+        return PATH_CALLS.contains(&name_or_empty(Some(callee)).as_str());
     }
     if !callee.is("MemberExpression") || callee.flag("computed") {
         return false;
     }
-    let method = name(callee.node("property"));
-    let owner = name(callee.node("object"));
+    let method = name_or_empty(callee.node("property"));
+    let owner = name_or_empty(callee.node("object"));
     (PATH_METHODS.contains(&method.as_str()) && PATH_OBJECTS.contains(&owner.as_str()))
         || PATH_CALLS.contains(&method.as_str())
         || (method == "cwd" && owner == "process")
@@ -78,11 +72,12 @@ fn path_call(callee: Node) -> bool {
 
 fn folding_call(callee: Node) -> bool {
     if callee.is("MemberExpression") && !callee.flag("computed") {
-        let method = name(callee.node("property"));
+        let method = name_or_empty(callee.node("property"));
         return FOLDING_METHODS.contains(&method.as_str())
-            || (NAMES.folding.is_match(&method) && !PATH_OBJECTS.contains(&name(callee.node("object")).as_str()));
+            || (NAMES.folding.is_match(&method)
+                && !PATH_OBJECTS.contains(&name_or_empty(callee.node("object")).as_str()));
     }
-    callee.is("Identifier") && NAMES.folding.is_match(&name(Some(callee)))
+    callee.is("Identifier") && NAMES.folding.is_match(&name_or_empty(Some(callee)))
 }
 
 fn by_name<'s>(name: &str) -> Option<Operand<'s>> {
@@ -102,14 +97,14 @@ fn by_name<'s>(name: &str) -> Option<Operand<'s>> {
 fn is_foreign_owner(owner: Node) -> bool {
     !owner.is("ThisExpression")
         && !owner.is("MetaProperty")
-        && !(owner.is("Identifier") && NATIVE_OWNERS.contains(&name(Some(owner)).as_str()))
+        && !(owner.is("Identifier") && NATIVE_OWNERS.contains(&name_or_empty(Some(owner)).as_str()))
 }
 
 fn by_property<'s>(node: Node<'s>) -> Option<Operand<'s>> {
     let property = if node.flag("computed") {
         String::new()
     } else {
-        name(node.node("property"))
+        name_or_empty(node.node("property"))
     };
     if node.node("object").is_some_and(|object| object.is("MetaProperty")) {
         return (property == "dirname" || property == "filename").then(|| operand(Kind::Path, true, &property));
@@ -160,7 +155,7 @@ fn call_step<'s>(value: Node<'s>) -> Step<'s> {
 fn operand_step<'s>(value: Node<'s>) -> Step<'s> {
     match value.kind() {
         "ChainExpression" => value.node("expression").map_or(Step::Found(None), Step::Next),
-        "Identifier" => Step::Found(by_name(&name(Some(value)))),
+        "Identifier" => Step::Found(by_name(&name_or_empty(Some(value)))),
         "MemberExpression" => Step::Found(by_member(value)),
         "BinaryExpression" if value.text("operator").as_deref() == Some("+") => {
             value.node("left").map_or(Step::Found(None), Step::Next)

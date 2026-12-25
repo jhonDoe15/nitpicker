@@ -288,9 +288,10 @@ fn method_form(context: &Context, call: Node) {
                 else {
                     return;
                 };
-                strings.insert(0, text);
+                strings.push(text);
                 current = receiver;
             }
+            strings.reverse();
             let Some(creation) = current
                 .child_by_field_name("object")
                 .filter(|object| object.kind() == "object_creation_expression")

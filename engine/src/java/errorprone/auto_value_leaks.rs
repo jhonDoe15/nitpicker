@@ -3,6 +3,7 @@ use super::Context;
 use super::inject_checks::{annotation_class, annotations_of};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent, walk};
+use crate::java::errorprone::owners::is_annotated_class;
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
 
@@ -56,11 +57,7 @@ fn in_generated_class(context: &Context, node: Node) -> bool {
 }
 
 fn has_auto_value(context: &Context, class: &str) -> bool {
-    context
-        .resolver
-        .index
-        .get(class)
-        .is_some_and(|info| info.class_annotations.iter().any(|full| full == AUTO_VALUE))
+    is_annotated_class(context, class, AUTO_VALUE)
 }
 
 /// The `@AutoValue` classes of this file, and the ones the `AutoValue_` classes of this file extend.

@@ -179,7 +179,7 @@ fn index_of(value: &Ranged) -> usize {
     }
 }
 
-fn negated(value: &Ranged) -> Ranged {
+pub fn negated(value: &Ranged) -> Ranged {
     Ranged {
         value: Rc::new(Arith::Negated(value.value.clone())),
         least: -&value.most,

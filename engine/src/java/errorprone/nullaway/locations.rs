@@ -5,6 +5,7 @@
 use super::super::Context;
 use super::locations_fix::{self, Location, Moving, parts};
 use crate::engine::source::{children, parent};
+use crate::java::errorprone::nullness_placement;
 use tree_sitter::Node;
 
 const CHECK: &str = "JSpecifyUnrecognizedAnnotationLocation";
@@ -322,16 +323,10 @@ fn dimensions<'t>(context: &Context, annotation: Node<'t>, holder: Node<'t>) -> 
 
 /// The annotations of a dimensions node, grouped by the bracket they stand before.
 fn bracket_groups(dimensions: Node) -> Vec<Vec<Node>> {
-    let mut groups = Vec::new();
-    let mut current = Vec::new();
-    for part in children(dimensions) {
-        if is_annotation(part) {
-            current.push(part);
-        } else if part.kind() == "[" {
-            groups.push(std::mem::take(&mut current));
-        }
-    }
-    groups
+    nullness_placement::bracket_groups(dimensions)
+        .into_iter()
+        .map(|(annotations, _)| annotations)
+        .collect()
 }
 
 /// NullAway's walk out from an annotated type to the declaration or expression it belongs to.

@@ -5,6 +5,7 @@ use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::react::effects::declared_variables;
 use crate::typescript::rules::runtime::catch_names::{defs_of, variable_references};
 use crate::typescript::rules::runtime::walk::without_nested;
+use crate::typescript::rules::support::nodes::{callee_name, member_root};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
@@ -31,24 +32,6 @@ fn is_accessor(name: &str) -> bool {
             .is_some_and(|rest| rest.chars().next().is_none_or(|first| first.is_ascii_uppercase()))
     });
     prefixed || PLAIN_ACCESSORS.contains(&name)
-}
-
-fn callee_name(callee: Node) -> Option<String> {
-    if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
-    }
-    let property = callee
-        .node("property")
-        .filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))?;
-    property.name().map(|name| name.into_owned())
-}
-
-fn member_root(start: Node) -> Node {
-    let mut current = start;
-    while let Some(object) = current.node("object").filter(|_| current.is("MemberExpression")) {
-        current = object;
-    }
-    current
 }
 
 fn is_cheap_call(call: Node) -> bool {

@@ -8,7 +8,7 @@ use crate::typescript::rules::test_assertions::unowned_async::nodes::{
     ModuleBindings, imported_callee_name, module_bindings,
 };
 use crate::typescript::rules::test_checks::fixed_sleep::numbers::constant_number;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;

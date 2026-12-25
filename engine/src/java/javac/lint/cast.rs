@@ -8,6 +8,7 @@ use super::shown::type_shown;
 use super::unchecked::casts::var_local;
 use crate::engine::source::{children, parent};
 use crate::java::fields::Fields;
+use crate::java::helpers::declares_anonymous_class;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::Resolver;
@@ -65,7 +66,7 @@ fn redundant(resolver: &Resolver, cast: Node) -> Option<Option<Type>> {
     let [written] = types.as_slice() else { return Some(None) };
     let value = unwrap(cast.child_by_field_name("value")?);
     if matches!(value.kind(), "lambda_expression" | "method_reference")
-        || anonymous(value)
+        || declares_anonymous_class(value)
         || anonymous_var(resolver, value)
         || typed_by_cast(resolver, value)
     {
@@ -182,11 +183,6 @@ pub(super) fn generic_outer(lint: &Lint, kind: &Type) -> bool {
     }
 }
 
-/// A class instance creation with a body: its type is the anonymous class.
-fn anonymous(value: Node) -> bool {
-    value.kind() == "object_creation_expression" && children(value).iter().any(|part| part.kind() == "class_body")
-}
-
 /// A local `var` set to an anonymous class instance, which has the anonymous class as its type.
 fn anonymous_var(resolver: &Resolver, value: Node) -> bool {
     if value.kind() != "identifier" {
@@ -215,7 +211,7 @@ fn anonymous_var(resolver: &Resolver, value: Node) -> bool {
             if let Some(declarator) = declared {
                 return declarator
                     .field("value")
-                    .is_some_and(|initial| anonymous(crate::java::types::expr::unwrap(initial)));
+                    .is_some_and(|initial| declares_anonymous_class(crate::java::types::expr::unwrap(initial)));
             }
         }
         current = holder;

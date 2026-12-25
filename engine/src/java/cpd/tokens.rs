@@ -43,11 +43,15 @@ fn image(text: &[u16], token: &Token) -> String {
 }
 
 fn is_operator(text: &[u16], token: &Token, operator: &str) -> bool {
-    token.kind == Kind::Operator && text[token.start..token.end].iter().copied().eq(operator.encode_utf16())
+    token.kind == Kind::Operator && is_written(text, token, operator)
 }
 
 fn is_keyword(text: &[u16], token: &Token, word: &str) -> bool {
-    token.kind == Kind::Keyword && text[token.start..token.end].iter().copied().eq(word.encode_utf16())
+    token.kind == Kind::Keyword && is_written(text, token, word)
+}
+
+fn is_written(text: &[u16], token: &Token, wanted: &str) -> bool {
+    text[token.start..token.end].iter().copied().eq(wanted.encode_utf16())
 }
 
 /// The file text with each `.class` overwritten by `const` and spaces, as `CpdReport.lexable` does; when its lexer

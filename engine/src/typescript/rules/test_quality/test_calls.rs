@@ -1,6 +1,8 @@
 //! `test-calls.mts`: suite and case calls of the test runners, and the function a case runs, with the runner
 //! binding followed through `const` extensions such as `const test = base.extend(...)`.
+use crate::typescript::rules::fan_out::resolve::is_const;
 use crate::typescript::rules::security_values::{defs, is_function_node};
+pub use crate::typescript::rules::support::nodes::chain_of;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -57,15 +59,6 @@ fn link_of(current: Node) -> Option<Node> {
         "MemberExpression" => current.node("object"),
         _ => None,
     }
-}
-
-/// `chainOf(start, next)`.
-pub fn chain_of<'v>(start: Option<Node<'v>>, next: impl Fn(Node<'v>) -> Option<Node<'v>>) -> Vec<Node<'v>> {
-    let mut nodes: Vec<Node> = start.into_iter().collect();
-    while let Some(following) = nodes.last().and_then(|last| next(*last)) {
-        nodes.push(following);
-    }
-    nodes
 }
 
 fn links(callee: Node) -> Vec<Node> {
@@ -148,16 +141,6 @@ fn is_test_source(definition: &Def) -> bool {
         DefKind::Variable => is_require_of_test_module(definition.node.node("init")),
         _ => false,
     }
-}
-
-fn is_const(definition: &Def) -> bool {
-    definition.kind == DefKind::Variable
-        && definition
-            .node
-            .parent()
-            .and_then(|declaration| declaration.text("kind"))
-            .as_deref()
-            == Some("const")
 }
 
 fn extended_from<'v>(definition: &Def<'v>) -> Option<Node<'v>> {

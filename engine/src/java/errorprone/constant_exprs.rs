@@ -6,6 +6,7 @@ use super::nodes::position;
 use super::target::target_type;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::named_children;
+use crate::java::types::expr::widens;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -140,15 +141,6 @@ pub fn complex_boolean_constant(context: &Context, node: Node) {
     let fix = Fix::replace(node.start_byte(), node.end_byte(), value.to_string());
     let message = format!("This expression always evaluates to `{value}`, prefer a boolean literal for clarity.");
     context.report_fixed("ComplexBooleanConstant", node, position(node), &message, &[fix]);
-}
-
-fn widens(from: &str, to: &str) -> bool {
-    const ORDER: &[&str] = &["byte", "short", "int", "long", "float", "double"];
-    let place = |name: &str| ORDER.iter().position(|known| *known == name);
-    match (if from == "char" { Some(1) } else { place(from) }, place(to)) {
-        (Some(a), Some(b)) => a < b && !(from == "char" && to == "short"),
-        _ => false,
-    }
 }
 
 fn precedence(context: &Context, node: Node) -> Option<u8> {

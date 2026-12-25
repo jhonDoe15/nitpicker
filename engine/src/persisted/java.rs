@@ -82,6 +82,13 @@ pub(super) fn child<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
     children(node).into_iter().find(|part| part.kind() == kind)
 }
 
+pub(super) fn has_modifier(declaration: Node, keyword: &str) -> bool {
+    child(declaration, "modifiers").is_some_and(|modifiers| {
+        let mut cursor = modifiers.walk();
+        modifiers.children(&mut cursor).any(|part| part.kind() == keyword)
+    })
+}
+
 struct Source<'a> {
     text: &'a str,
     path: &'a str,
@@ -116,17 +123,10 @@ impl<'a> Source<'a> {
             .collect()
     }
 
-    fn modifier(&self, declaration: Node, keyword: &str) -> bool {
-        child(declaration, "modifiers").is_some_and(|modifiers| {
-            let mut cursor = modifiers.walk();
-            modifiers.children(&mut cursor).any(|part| part.kind() == keyword)
-        })
-    }
-
     fn field(&self, declaration: Node) -> Vec<Field> {
         let annotations = self.annotations(declaration);
-        let skipped = self.modifier(declaration, "static")
-            || self.modifier(declaration, "transient")
+        let skipped = has_modifier(declaration, "static")
+            || has_modifier(declaration, "transient")
             || annotations
                 .iter()
                 .any(|annotation| MAPPED_BY_CODE.contains(&annotation.name));

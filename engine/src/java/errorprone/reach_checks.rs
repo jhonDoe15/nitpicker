@@ -8,10 +8,16 @@ use super::reach::{
     rule_body,
 };
 use crate::engine::source::{children, named_children, parent};
+use crate::java::errorprone::parts::first_of_kind;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 const MISSING_DEFAULT: &str = "The Google Java Style Guide requires that each switch statement includes a default statement group (even if it contains no code) unless the switch statement covers all values of an enum.";
+
+/// Where javac's case tree starts: its `case` or `default`, never a comment before it.
+fn case_start(case: Node) -> usize {
+    first_of_kind(case, "switch_label")
+}
 
 /// Where javac's case tree ends: its last statement, its rule body, or the `:` after its label.
 fn case_end(case: Node) -> usize {
@@ -26,14 +32,6 @@ fn case_end(case: Node) -> usize {
         .filter(|part| matches!(part.kind(), ":" | "switch_label"))
         .last()
         .map_or(case.end_byte(), |part| part.end_byte())
-}
-
-/// Where javac's case tree starts: its `case` or `default`, never a comment before it.
-fn case_start(case: Node) -> usize {
-    children(case)
-        .into_iter()
-        .find(|part| part.kind() == "switch_label")
-        .map_or(case.start_byte(), |label| label.start_byte())
 }
 
 fn word(character: Option<char>) -> bool {

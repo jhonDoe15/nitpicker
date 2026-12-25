@@ -6,6 +6,7 @@ use super::rows::store_read;
 use crate::engine::source::{SourceFile, Up, ancestor, named_children, walk};
 use crate::java::fields::Fields;
 use crate::java::helpers::{call_name, enclosing_method};
+use crate::java::live_jobs::switches::is_named;
 use crate::java::types::project::JavaProject;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -66,7 +67,11 @@ fn with_helpers<'f>(file: &'f SourceFile, method: Node) -> Option<Vec<&'f str>> 
         });
         next += 1;
         for name in called {
-            let own: Vec<Node> = methods.iter().copied().filter(|own| named(file, *own, name)).collect();
+            let own: Vec<Node> = methods
+                .iter()
+                .copied()
+                .filter(|own| is_named(file, *own, name))
+                .collect();
             if own.is_empty() && inherits && !IMPORTED.is_match(name) && !file.text.contains(&format!(".{name};")) {
                 return None;
             }
@@ -78,10 +83,6 @@ fn with_helpers<'f>(file: &'f SourceFile, method: Node) -> Option<Vec<&'f str>> 
         }
     }
     Some(read.into_iter().map(|method| file.text_of(method)).collect())
-}
-
-fn named(file: &SourceFile, declaration: Node, name: &str) -> bool {
-    declaration.field("name").is_some_and(|own| file.text_of(own) == name)
 }
 
 /// Whether the method runs apart from the timer's thread or waits for a result that either run may bring.

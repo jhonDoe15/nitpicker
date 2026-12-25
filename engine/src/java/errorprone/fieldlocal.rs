@@ -6,6 +6,7 @@ use super::nodes::{is_variable_use, name_position};
 use super::symbols::{VarSym, variable_symbol};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
+use crate::java::errorprone::symbols::field_of_declarator;
 use crate::java::helpers::{has_modifier, modifiers};
 use crate::java::types::model::target;
 use std::collections::{HashMap, HashSet};
@@ -76,7 +77,7 @@ fn collect<'t>(context: &Context, node: Node<'t>, found: &mut Vec<Candidate<'t>>
                 if context.text(name).starts_with("unused") {
                     continue;
                 }
-                if let Some(symbol) = field_symbol(context, declarator) {
+                if let Some(symbol) = field_of_declarator(context, declarator) {
                     found.push(Candidate {
                         symbol,
                         declarator,
@@ -90,14 +91,6 @@ fn collect<'t>(context: &Context, node: Node<'t>, found: &mut Vec<Candidate<'t>>
             collect(context, part, found);
         }
     }
-}
-
-fn field_symbol(context: &Context, declarator: Node) -> Option<VarSym> {
-    let class = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, declarator)?;
-    Some(VarSym::Field(
-        class,
-        context.text(declarator.child_by_field_name("name")?).to_string(),
-    ))
 }
 
 impl<'a, 't> State<'a, 't> {

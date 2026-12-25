@@ -1,5 +1,5 @@
 mod calls;
-mod facts;
+pub(crate) mod facts;
 mod harms;
 mod reading;
 #[cfg(test)]

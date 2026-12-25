@@ -1,6 +1,7 @@
 //! Numbers for local and anonymous classes (`Outer$1`, `Outer$1Local`), in the order the compiler gives them.
 mod callee;
 
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use callee::Callee;
@@ -70,13 +71,6 @@ fn inferred_class(file: &SourceFile, written: Node) -> bool {
         && diamond(file, written)
 }
 
-fn arguments_of(list: Node) -> Vec<Node> {
-    named_children(list)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect()
-}
-
 /// Numbers local and anonymous classes in the order the compiler meets them, which decides `Outer$1`, `Outer$2`.
 /// That is source order, except inside a call: its plain arguments, then its receiver, then the arguments in
 /// `decided_late`. An anonymous class gets its number between the two argument groups, or after both when it is
@@ -109,7 +103,7 @@ impl ClassNamer<'_, '_> {
     fn arguments(&mut self, list: Node, late: bool, callee: &Callee, enclosing: &str, top: bool) {
         let mut inferred = Vec::new();
         let mut waiting = Vec::new();
-        for (position, argument) in arguments_of(list).into_iter().enumerate() {
+        for (position, argument) in code_children(list).into_iter().enumerate() {
             if decided_late(self.file, argument) != late {
                 continue;
             }

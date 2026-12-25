@@ -5,8 +5,8 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::comments::api_node::token_after;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::writes::syntax::js_number;
 use crate::typescript::strings::is_space;
+use crate::typescript::support::numbers::js_number;
 
 /// `hasCommentIn`: a comment overlaps `start..end`.
 pub fn has_comment_in(context: &Context, start: u32, end: u32) -> bool {

@@ -6,6 +6,7 @@ use crate::typescript::rules::security_values::{
     call_name, is_function_node, member_name, static_key, string_value, unwrapped,
 };
 use crate::typescript::rules::support::declared::{Answers, Module, exported_constants, imported_from, value_at};
+use crate::typescript::rules::support::nodes::called_on;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -56,16 +57,9 @@ static KEYS: LazyLock<Answers<(PathBuf, String), Vec<UniqueKey>>> = LazyLock::ne
 /// The keys of the tables in an object that a file exports.
 static LISTED: LazyLock<Listed<Vec<UniqueKey>>> = LazyLock::new(Listed::default);
 
-fn called_on<'s>(node: &Node<'s>) -> Option<Node<'s>> {
-    let callee = node
-        .node("callee")
-        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
-    callee.node("object")
-}
-
 /// `chained`: a node and what each method call of it is called on.
 fn chained(node: Node) -> Vec<Node> {
-    std::iter::successors(Some(unwrapped(node)), called_on).collect()
+    std::iter::successors(Some(unwrapped(node)), |node| called_on(*node)).collect()
 }
 
 fn calls_of(node: Node) -> Vec<(Option<String>, Node)> {

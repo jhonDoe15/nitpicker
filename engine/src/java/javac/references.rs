@@ -7,7 +7,7 @@ use tree_sitter::Node;
 
 const SERIALIZABLE: &str = "java.io.Serializable";
 
-fn local_name(class: &str) -> bool {
+pub fn is_local_class(class: &str) -> bool {
     class
         .split('.')
         .any(|part| part.starts_with(|first: char| first.is_ascii_digit()))
@@ -82,7 +82,7 @@ pub fn becomes_lambda(resolver: &Resolver, reference: Node) -> bool {
         None
     };
     if last.kind() == "new" {
-        return class.is_some_and(|class| local_name(&class) || inner_class(resolver, &class));
+        return class.is_some_and(|class| is_local_class(&class) || inner_class(resolver, &class));
     }
     let name = file.text_of(last);
     let variable = first.kind() == "identifier" && resolver.is_variable(first, &written);

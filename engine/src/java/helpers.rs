@@ -4,6 +4,9 @@ use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::fields::Fields;
 use tree_sitter::Node;
 
+mod shapes;
+pub use shapes::*;
+
 /// The declarations that own a method body: methods, constructors and compact record constructors.
 pub const METHODS: &[&str] = &[
     "method_declaration",
@@ -252,4 +255,17 @@ pub fn edit_distance(from: &str, to: &str) -> usize {
         row = next;
     }
     row[to.len()]
+}
+
+/// A whole number as `java.text.MessageFormat` writes it, with grouping separators.
+pub fn grouped(number: usize) -> String {
+    let digits = number.to_string();
+    let mut out = String::new();
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
 }

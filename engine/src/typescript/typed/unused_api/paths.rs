@@ -1,4 +1,6 @@
 //! The two path operations of Node the check relies on: `path.posix.join` and `path.posix.matchesGlob`.
+pub use crate::typescript::sibling_files::text::dirname;
+use crate::typescript::sibling_files::text::wildcard;
 
 /// `path.posix.join(directory, specifier)`.
 pub fn join(directory: &str, specifier: &str) -> String {
@@ -38,14 +40,6 @@ fn normalize(path: &str) -> String {
         out.push('/');
     }
     if absolute { format!("/{out}") } else { out }
-}
-
-pub fn dirname(path: &str) -> &str {
-    match path.rfind('/') {
-        Some(0) => "/",
-        Some(at) => &path[..at],
-        None => ".",
-    }
 }
 
 /// A glob the engine can match exactly like Node: literal text, `*`, `?` and `**` as a whole segment that is
@@ -99,15 +93,6 @@ fn segment_matches(pattern: &str, text: &str) -> bool {
     let pattern: Vec<char> = pattern.chars().collect();
     let text: Vec<char> = text.chars().collect();
     wildcard(&pattern, &text)
-}
-
-fn wildcard(pattern: &[char], text: &[char]) -> bool {
-    match pattern.split_first() {
-        None => text.is_empty(),
-        Some(('*', rest)) => (0..=text.len()).any(|skip| wildcard(rest, &text[skip..])),
-        Some(('?', rest)) => !text.is_empty() && wildcard(rest, &text[1..]),
-        Some((literal, rest)) => text.first() == Some(literal) && wildcard(rest, &text[1..]),
-    }
 }
 
 #[cfg(test)]

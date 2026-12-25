@@ -123,7 +123,7 @@ fn may_have_host(cwd: &str, manifest: &Value, name: &str) -> bool {
     })
 }
 
-fn dirname(path: &str) -> String {
+pub fn dirname(path: &str) -> String {
     match path.rfind('/') {
         Some(0) => "/".to_string(),
         Some(slash) => path[..slash].to_string(),

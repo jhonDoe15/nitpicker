@@ -1,6 +1,6 @@
 //! SpotBugs' DumbMethods, DumbMethodInvocations and URLProblems detectors, one family of patterns per module.
 mod boxing;
-mod calls;
+pub(crate) mod calls;
 pub(super) mod found;
 pub(super) mod numbers;
 mod order;

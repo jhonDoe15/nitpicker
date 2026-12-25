@@ -1,5 +1,5 @@
 use crate::typescript::rules::Context;
-use crate::typescript::rules::support::nodes::is_function;
+use crate::typescript::rules::support::nodes::{fills, is_function};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
 
@@ -15,10 +15,7 @@ const LOOPS: [&str; 5] = [
 const NESTED: [&str; 3] = ["ConditionalExpression", "SwitchStatement", "CatchClause"];
 
 fn is_else_if(node: Node) -> bool {
-    node.is("IfStatement")
-        && node
-            .parent()
-            .is_some_and(|parent| parent.is("IfStatement") && parent.node("alternate") == Some(node))
+    node.is("IfStatement") && fills(node, "IfStatement", "alternate")
 }
 
 fn nests_child(parent: Node, child: Node) -> bool {

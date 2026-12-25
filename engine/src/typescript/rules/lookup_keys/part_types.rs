@@ -1,6 +1,6 @@
 //! `part-types.mts`: what the compiler says about a key part (a runtime string, an object, or neither), the name of
 //! a receiver's type, and whether a type has a string index signature.
-use crate::typescript::rules::signatures::name_of;
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
@@ -21,16 +21,6 @@ static SAFE_NAME: LazyLock<Regex> = LazyLock::new(|| {
 pub enum PartKind {
     Text,
     Object,
-}
-
-/// `calleeNameOf` of the part itself: its name, or the property of a plain member access.
-fn part_name(part: Node) -> Option<String> {
-    if part.is("Identifier") {
-        return name_of(Some(part));
-    }
-    (part.is("MemberExpression") && !part.flag("computed"))
-        .then(|| name_of(part.node("property")))
-        .flatten()
 }
 
 fn converted_value(part: Node) -> Option<Option<Node>> {
@@ -82,7 +72,7 @@ fn kind_of_member(types: &mut Types, member: &Type) -> Option<PartKind> {
 
 /// `partKind`: whether a key part is a runtime string or an object, `None` when it is neither or safe.
 pub fn part_kind(types: &mut Types, part: Node) -> Option<PartKind> {
-    if SAFE_NAME.is_match(&part_name(part).unwrap_or_default()) {
+    if SAFE_NAME.is_match(&callee_name(part).unwrap_or_default()) {
         return None;
     }
     if let Some(Some(converted)) = converted_value(part) {

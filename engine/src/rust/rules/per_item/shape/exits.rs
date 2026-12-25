@@ -1,11 +1,7 @@
+use crate::rust::rules::per_item::batch::within;
 use crate::rust::rules::support::{View, bound, reads};
 
 const EXITS: &[&str] = &["return_expression", "break_expression"];
-
-fn covers(view: &View, outer: u32, inner: u32) -> bool {
-    let (outer, inner) = (&view.nodes[outer as usize], &view.nodes[inner as usize]);
-    outer.start <= inner.start && inner.end <= outer.end
-}
 
 fn leaves(view: &View, statement: u32) -> bool {
     let inner = match view.kind(statement) {
@@ -79,7 +75,7 @@ pub fn runs_once(view: &View, around: u32, call: u32) -> bool {
         .and_then(|held| view.field(held, "pattern"))
         .map(|pattern| bound(view, pattern));
     let names = names.unwrap_or_default();
-    let depends = |node: u32| covers(view, node, call) || names.iter().any(|name| reads(view, node, name));
+    let depends = |node: u32| within(view, node, call) || names.iter().any(|name| reads(view, node, name));
     let fallback = held.is_some_and(|held| {
         view.field(held, "alternative").is_some()
             && view
@@ -89,7 +85,7 @@ pub fn runs_once(view: &View, around: u32, call: u32) -> bool {
     view.below(around)
         .filter(|node| EXITS.contains(&view.kind(*node)))
         .any(|exit| {
-            if fallback && held.is_some_and(|held| !covers(view, held, exit)) {
+            if fallback && held.is_some_and(|held| !within(view, held, exit)) {
                 return true;
             }
             let mut at = view.parent(exit);

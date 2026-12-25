@@ -1,6 +1,7 @@
 //! Where a text sits: the owner of the value it is part of, and whether that is a color position, a style object
 //! or a place colors are not looked for.
 use crate::typescript::rules::react::styling::objects::literal_text;
+use crate::typescript::rules::support::nodes::element_name;
 use crate::typescript::rules::support::view::Node;
 
 const CSS_TAG_ROOTS: [&str; 4] = ["styled", "css", "keyframes", "createGlobalStyle"];
@@ -214,14 +215,6 @@ fn is_non_color_attribute(name: &str) -> bool {
 }
 
 const ARTWORK_ATTRIBUTES: [&str; 5] = ["fill", "stroke", "stopColor", "floodColor", "lightingColor"];
-
-fn element_name(opening: Node) -> Option<String> {
-    opening
-        .node("name")
-        .filter(|name| name.is("JSXIdentifier"))
-        .and_then(|name| name.name())
-        .map(|name| name.into_owned())
-}
 
 /// Not in the rule as first written: a paint attribute of an element inside `<svg>` is part of the drawing
 /// (an illustration, a logo, a gradient stop), and `<meta content>` needs a literal.

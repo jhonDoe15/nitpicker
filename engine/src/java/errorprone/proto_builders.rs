@@ -6,6 +6,7 @@ use super::lookup::field_of;
 use super::owners::{is_descendant, receiver_name};
 use super::parts::{arguments, preferred};
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::owners::is_annotated_class;
 use crate::java::errorprone::parts::name_text;
 use crate::java::types::model::Type;
 use regex::Regex;
@@ -141,11 +142,7 @@ fn setter_name() -> &'static Regex {
 }
 
 fn in_auto_value_builder(context: &Context, class: &str) -> bool {
-    context.resolver.index.get(class).is_some_and(|info| {
-        info.class_annotations
-            .iter()
-            .any(|name| name == "com.google.auto.value.AutoValue.Builder")
-    })
+    is_annotated_class(context, class, "com.google.auto.value.AutoValue.Builder")
 }
 
 /// A setter of a protocol buffer builder, or an abstract method of an `@AutoValue.Builder` that returns the builder.

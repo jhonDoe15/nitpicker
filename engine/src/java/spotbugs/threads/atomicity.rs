@@ -384,11 +384,7 @@ pub fn report<'a>(
 }
 
 fn is_static(context: &Context, key: &Key) -> bool {
-    context
-        .resolver
-        .index
-        .field(&key.0, &key.1)
-        .is_some_and(|(_, field)| field.flags & flag::STATIC != 0)
+    context.resolver.index.field_has(&key.0, &key.1, flag::STATIC)
 }
 
 /// The calls and conditions javac marks a line for, in the order of their code.

@@ -30,9 +30,10 @@ impl Path {
         let mut parts = Vec::new();
         let mut current = expression;
         while let Expression::StaticMemberExpression(member) = current {
-            parts.insert(0, member.property.name.to_string());
+            parts.push(member.property.name.to_string());
             current = &member.object;
         }
+        parts.reverse();
         let Expression::Identifier(root) = current else {
             return None;
         };
@@ -47,9 +48,10 @@ impl Path {
         let mut parts = Vec::new();
         let mut current = name;
         while let TSTypeName::QualifiedName(qualified) = current {
-            parts.insert(0, qualified.right.name.to_string());
+            parts.push(qualified.right.name.to_string());
             current = &qualified.left;
         }
+        parts.reverse();
         let TSTypeName::IdentifierReference(root) = current else {
             return None;
         };

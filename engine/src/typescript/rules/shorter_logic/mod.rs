@@ -11,14 +11,15 @@ use self::guards::GuardOptions;
 use self::render::render;
 use self::search::find_shorter;
 use self::skeleton::{Leaf, skeleton_of};
+use crate::near::units::flat;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::decided::built::Built;
 use crate::typescript::rules::decided::scan::{Scan, inside};
 use crate::typescript::rules::logic_terms::{Term, key};
 use crate::typescript::rules::support::fixes::{Edit, Fixes};
+use crate::typescript::rules::support::nodes::fills_any;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
-use crate::typescript::strings::is_space;
 use crate::typescript::types::tables::type_flags;
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -41,24 +42,6 @@ const TEST_PARENTS: [&str; 5] = [
 ];
 const REFERENCES: [&str; 4] = ["name", "member", "index", "this"];
 
-/// `text.replaceAll(/\s+/gu, ' ')`.
-fn single_line(text: &str) -> String {
-    let mut line = String::with_capacity(text.len());
-    let mut in_space = false;
-    for character in text.chars() {
-        if is_space(character) {
-            if !in_space {
-                line.push(' ');
-            }
-            in_space = true;
-        } else {
-            line.push(character);
-            in_space = false;
-        }
-    }
-    line
-}
-
 fn is_connective(node: Option<Node>) -> bool {
     let Some(node) = node else { return false };
     match node.kind() {
@@ -77,8 +60,7 @@ fn top_of(node: Node) -> Node {
 }
 
 fn is_test(node: Node) -> bool {
-    node.parent()
-        .is_some_and(|parent| TEST_PARENTS.contains(&parent.kind()) && parent.node("test") == Some(node))
+    fills_any(node, &TEST_PARENTS, "test")
 }
 
 fn strip_negations(term: &Term) -> &Term {
@@ -154,7 +136,7 @@ fn check_top(top: Node, scan: &Scan, types: Option<&RefCell<Types>>, comments: &
     let term = ranged(&scan.condition_term(top));
     let text = |part: &Term| {
         let (start, end) = part.range.unwrap_or((0, 0));
-        single_line(&source[start as usize..end as usize])
+        flat(&source[start as usize..end as usize])
     };
     let skeleton = skeleton_of(&term, &text);
     let parts = inside(top);
@@ -180,7 +162,7 @@ fn check_top(top: Node, scan: &Scan, types: Option<&RefCell<Types>>, comments: &
             source[from as usize..to as usize].to_string()
         })
     });
-    let condition = single_line(&source[start as usize..end as usize]);
+    let condition = flat(&source[start as usize..end as usize]);
     let message = format!(
         "`{condition}` can be written as `{}`: {}.",
         found.form,

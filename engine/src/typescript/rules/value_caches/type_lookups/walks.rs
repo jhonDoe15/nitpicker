@@ -1,6 +1,6 @@
 //! The tree walks a lookup can sit in: lint listeners on broad selectors, visitor callbacks and `for...of` loops.
 //! Ported from `type-lookups/walk-contexts.mts`.
-use crate::typescript::rules::support::nodes::{function_binding, is_function};
+use crate::typescript::rules::support::nodes::{called_name, function_binding, is_function};
 use crate::typescript::rules::support::view::Node;
 
 pub struct Walk<'v> {
@@ -62,23 +62,8 @@ fn listener_selector(function: Node) -> Option<String> {
         .then_some(selector)
 }
 
-fn callee_name(call: Node) -> Option<String> {
-    let callee = call.node("callee")?;
-    if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
-    }
-    if callee.is("MemberExpression") && !callee.flag("computed") {
-        return callee
-            .node("property")
-            .filter(|property| property.is("Identifier"))
-            .and_then(|property| property.name())
-            .map(|name| name.into_owned());
-    }
-    None
-}
-
 fn is_child_walk(call: Node) -> bool {
-    call.is("CallExpression") && callee_name(call).is_some_and(|name| CHILD_WALKERS.contains(&name.as_str()))
+    call.is("CallExpression") && called_name(call).is_some_and(|name| CHILD_WALKERS.contains(&name.as_str()))
 }
 
 fn walks_itself(function: Node, name: &str) -> bool {

@@ -2,6 +2,7 @@ use crate::java::bytecode::annotations::Annotation;
 use crate::java::bytecode::class::{ACC_RECORD, ACC_STATIC, ACC_SYNTHETIC, ClassFile, Method};
 use crate::java::bytecode::code::{Code, Insn, Operand, opcodes};
 use crate::java::bytecode::descriptor;
+use crate::wording::capitalized;
 
 const RENAMES: &str = "Lorg/springframework/boot/context/properties/bind/Name;";
 const PRIVATE: u32 = 0x0002;
@@ -27,13 +28,6 @@ pub fn understood(annotation: &Annotation) -> bool {
 
 pub fn understood_name(desc: &str) -> bool {
     desc != RENAMES && UNDERSTOOD.iter().any(|known| desc.starts_with(known))
-}
-
-fn capitalized(field: &str) -> String {
-    let mut letters = field.chars();
-    letters
-        .next()
-        .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 pub fn setter(field: &str) -> String {

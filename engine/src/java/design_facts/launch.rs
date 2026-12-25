@@ -1,6 +1,7 @@
 //! Whether a method named `main` can start a program.
 use super::{parts, raw_type, segments};
-use crate::engine::source::{SourceFile, children};
+use crate::engine::source::SourceFile;
+use crate::java::helpers::dimension_count;
 use tree_sitter::Node;
 
 /// `Surface.launchable`: the parameters of a `main` that starts a program, none or one `String[]`.
@@ -10,12 +11,6 @@ pub(super) fn launchable(file: &SourceFile, parameters: &[Node]) -> bool {
         [only] => is_string_array(file, *only),
         _ => false,
     }
-}
-
-fn brackets(dimensions: Option<Node>) -> usize {
-    dimensions.map_or(0, |written| {
-        children(written).iter().filter(|part| part.kind() == "[").count()
-    })
 }
 
 fn is_string_array(file: &SourceFile, parameter: Node) -> bool {
@@ -35,9 +30,9 @@ fn is_string_array(file: &SourceFile, parameter: Node) -> bool {
     let Some(mut element) = written.map(raw_type) else {
         return false;
     };
-    let mut dimensions = usize::from(spread) + brackets(named);
+    let mut dimensions = usize::from(spread) + dimension_count(named);
     while element.kind() == "array_type" {
-        dimensions += brackets(element.child_by_field_name("dimensions"));
+        dimensions += dimension_count(element.child_by_field_name("dimensions"));
         let Some(inner) = element.child_by_field_name("element") else {
             return false;
         };

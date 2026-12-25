@@ -78,7 +78,7 @@ impl Resolver<'_> {
     /// The result of a call whose method and type variables are known, as javac gives it: erased through a raw type.
     pub(super) fn result_as_declared(&self, call: Node, resolved: &Call) -> Option<Type> {
         let method = &resolved.method;
-        if method.name == "getClass" && method.parameters.is_empty() {
+        if method.is_get_class() {
             let of = self.bounded_erasure(call, &resolved.receiver);
             return Some(Type::Class(
                 "java.lang.Class".to_string(),

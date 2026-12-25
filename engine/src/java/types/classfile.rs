@@ -3,28 +3,29 @@ use super::annotation_values::{Element, KEPT, KEPT_SIMPLE, Kept, modified_utf8};
 use super::model::{BoundedMember, ClassInfo, Detail, Field, Hidden, Method, OBJECT, Type, flag};
 use super::typemarks::{self, Mark};
 
-struct Reader<'a> {
-    data: &'a [u8],
-    at: usize,
+/// Reads the big-endian numbers of a class file.
+pub(super) struct Reader<'a> {
+    pub(super) data: &'a [u8],
+    pub(super) at: usize,
 }
 
 impl<'a> Reader<'a> {
-    fn u1(&mut self) -> Option<u8> {
+    pub(super) fn u1(&mut self) -> Option<u8> {
         let value = *self.data.get(self.at)?;
         self.at += 1;
         Some(value)
     }
-    fn u2(&mut self) -> Option<u16> {
+    pub(super) fn u2(&mut self) -> Option<u16> {
         let bytes = self.data.get(self.at..self.at + 2)?;
         self.at += 2;
         Some(u16::from_be_bytes([bytes[0], bytes[1]]))
     }
-    fn u4(&mut self) -> Option<u32> {
+    pub(super) fn u4(&mut self) -> Option<u32> {
         let bytes = self.data.get(self.at..self.at + 4)?;
         self.at += 4;
         Some(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
     }
-    fn skip(&mut self, count: usize) -> Option<()> {
+    pub(super) fn skip(&mut self, count: usize) -> Option<()> {
         self.at = self.at.checked_add(count)?;
         (self.at <= self.data.len()).then_some(())
     }

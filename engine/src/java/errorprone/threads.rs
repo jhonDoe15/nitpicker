@@ -4,9 +4,8 @@ use super::fixes::Fix;
 use super::inference::created_arguments;
 use super::nodes::{name_position, position, token};
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::nodes::sitter::code_children;
-use crate::engine::source::ancestor;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{ancestor, children, named_children, parent};
+use crate::java::errorprone::equals_methods::only_returned;
 use crate::java::errorprone::parts::name_text;
 use crate::java::helpers::{has_modifier, in_interface_or_annotation, modifiers};
 use crate::java::types::expr::Call;
@@ -289,16 +288,7 @@ fn is_constant(context: &Context, expression: Node) -> bool {
 }
 
 fn returns_constant(context: &Context, method: Node) -> bool {
-    let Some(body) = method.child_by_field_name("body") else {
-        return false;
-    };
-    let all = code_children(body);
-    let [only] = all.as_slice() else { return false };
-    only.kind() == "return_statement"
-        && named_children(*only)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-            .is_some_and(|value| is_constant(context, value))
+    only_returned(method).is_some_and(|value| is_constant(context, value))
 }
 
 fn is_test_class(context: &Context, class: Node) -> bool {

@@ -1,7 +1,7 @@
 //! Where a timer stands in a test: in code the test runs and waits for, or in a function it hands to the code under
 //! test, which plays slow work.
 use crate::typescript::rules::security_values::{is_function_node, variable_of};
-use crate::typescript::rules::support::nodes::is_identifier_in;
+use crate::typescript::rules::support::nodes::{declared_function_name, is_identifier_in};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::property_name;
@@ -86,16 +86,6 @@ fn asserts_after(function: Node, sleep: Node) -> bool {
         })
 }
 
-pub fn declared_id(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    let declarator = function
-        .parent()
-        .filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(function))?;
-    declarator.node("id").filter(|id| id.is("Identifier"))
-}
-
 pub fn references_of<'s>(scopes: &Scopes<'_, 's>, id: Node<'s>) -> Vec<Node<'s>> {
     let Some(symbol) = variable_of(scopes, id) else {
         return Vec::new();
@@ -153,7 +143,7 @@ fn given_away<'s>(scopes: &Scopes<'_, 's>, function: Node<'s>) -> bool {
     });
     kept || is_value_of_property(function)
         || assigned_to_member(function)
-        || declared_id(function).is_some_and(|id| references_of(scopes, id).into_iter().any(passed_on))
+        || declared_function_name(function).is_some_and(|id| references_of(scopes, id).into_iter().any(passed_on))
 }
 
 pub fn handed_over<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {

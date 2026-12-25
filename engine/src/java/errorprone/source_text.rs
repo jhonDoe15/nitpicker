@@ -2,6 +2,7 @@
 use super::Context;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{parent, walk};
+use crate::java::helpers::is_plus;
 use tree_sitter::Node;
 
 fn string_pieces<'t>(node: Node<'t>, pieces: &mut Vec<Node<'t>>) {
@@ -16,20 +17,13 @@ fn string_pieces<'t>(node: Node<'t>, pieces: &mut Vec<Node<'t>>) {
     }
 }
 
-fn plus(node: Node) -> bool {
-    node.kind() == "binary_expression"
-        && node
-            .child_by_field_name("operator")
-            .is_some_and(|operator| operator.kind() == "+")
-}
-
 /// Whether the `+` chain under a node is folded into one string; the largest folded parts of a chain that is not
 /// go into `tops`, so a chain is looked at once from its outermost node.
 fn folded_tops<'t>(node: Node<'t>, tops: &mut Vec<Node<'t>>) -> bool {
     if node.kind() == "string_literal" {
         return true;
     }
-    if !plus(node) {
+    if !is_plus(node) {
         return false;
     }
     let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
@@ -82,7 +76,7 @@ pub fn misleading_escaped_space(context: &Context, node: Node) {
             context.report_fixed("MisleadingEscapedSpace", node, node.start_byte(), message, &[]);
         }
         "string_literal" | "binary_expression" => {
-            if parent(node).is_some_and(plus) {
+            if parent(node).is_some_and(is_plus) {
                 return;
             }
             let mut tops = Vec::new();

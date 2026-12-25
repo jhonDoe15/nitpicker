@@ -151,9 +151,10 @@ impl<'b> Live<'_, 'b> {
         let mut members = Vec::new();
         let mut callee = call.callee.get_inner_expression();
         while let Expression::StaticMemberExpression(member) = callee {
-            members.insert(0, member.property.name.to_string());
+            members.push(member.property.name.to_string());
             callee = member.object.get_inner_expression();
         }
+        members.reverse();
         let Expression::Identifier(identifier) = callee else {
             return;
         };

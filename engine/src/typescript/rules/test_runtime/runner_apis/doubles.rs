@@ -26,7 +26,7 @@ fn timers_off(kind: &str) -> &'static [&'static str] {
     }
 }
 
-fn spy_methods(kind: &str) -> &'static [&'static str] {
+pub fn spy_methods(kind: &str) -> &'static [&'static str] {
     match kind {
         "vitest" | "jest" => &["spyOn"],
         "node" => &["method", "getter", "setter"],

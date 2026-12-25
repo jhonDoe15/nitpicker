@@ -3,6 +3,7 @@
 //! statement puts the key into the map, called just before the read.
 use super::super::Context;
 use crate::engine::source::{children, named_children, parent, walk};
+use crate::java::errorprone::exposed_fixes::declaration_named;
 use crate::java::types::expr::{Binding, Call, Receiver};
 use crate::java::types::model::{Field, Type, flag};
 use crate::java::types::scope::enclosing_type;
@@ -62,21 +63,7 @@ fn map_field<'a>(context: &'a Context, node: Node) -> Option<(String, &'a Field)
 }
 
 fn declaration<'t>(context: &Context, root: Node<'t>, class: &str) -> Option<Node<'t>> {
-    let mut found = None;
-    walk(root, |node| {
-        if found.is_none()
-            && TYPES.contains(&node.kind())
-            && context
-                .resolver
-                .scope
-                .names
-                .get(&node.id())
-                .is_some_and(|name| name == class)
-        {
-            found = Some(node);
-        }
-    });
-    found
+    declaration_named(root, &context.resolver.scope, &TYPES, class)
 }
 
 /// Every use of the field in the file asks the map for an entry, puts one in, or tests for one.

@@ -1,6 +1,7 @@
 //! `createFactCollector` of the refs rule: bindings, call edges, places a ref may be passed on, JSX `ref` targets and
 //! every `.current` access, each inside a function.
-use super::super::{enclosing_function, is_identifier, is_type_expression};
+use super::super::{enclosing_function, is_identifier};
+use crate::typescript::rules::react_x::render::parent_past_types;
 use crate::typescript::rules::react_x::unwrap;
 use crate::typescript::rules::support::view::{Node, View};
 
@@ -41,14 +42,6 @@ pub struct Facts<'v> {
     pub passes: Vec<Site<'v>>,
     pub jsx_refs: Vec<Node<'v>>,
     pub accesses: Vec<Access<'v>>,
-}
-
-fn parent_past_types(node: Node) -> Option<Node> {
-    let mut parent = node.parent();
-    while let Some(wrapper) = parent.filter(|parent| is_type_expression(*parent)) {
-        parent = wrapper.parent();
-    }
-    parent
 }
 
 fn is_or_wraps(slot: Option<Node>, node: Node) -> bool {

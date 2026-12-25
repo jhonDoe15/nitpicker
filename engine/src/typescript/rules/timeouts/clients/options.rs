@@ -2,6 +2,7 @@
 use super::super::config::is_absent;
 use crate::typescript::rules::database::options::is_env_read;
 use crate::typescript::rules::security_values::{resolved_value, static_key, variable_of};
+use crate::typescript::rules::support::nodes::is_concatenation;
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, string_value};
@@ -34,10 +35,6 @@ pub fn either(states: &[State]) -> State {
     } else {
         State::Missing
     }
-}
-
-fn is_concatenation(node: Option<Node>) -> bool {
-    node.is_some_and(|node| node.is("BinaryExpression") && node.text("operator").as_deref() == Some("+"))
 }
 
 fn piece_text(piece: Option<Node>) -> (String, bool) {

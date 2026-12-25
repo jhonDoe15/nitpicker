@@ -1,8 +1,9 @@
 //! `sql/sql-sinks.mts`: whether an expression is consumed as SQL text, by a query call, a raw fragment or a
 //! query builder clause, directly or through the variable it is assigned to.
-use super::chains::assigned_target;
+
 use crate::typescript::rules::security_values::leaves::leaf_values;
-use crate::typescript::rules::security_values::{member_name, resolve_constant, unwrapped};
+use crate::typescript::rules::security_values::{last_name, member_name, resolve_constant, unwrapped};
+use crate::typescript::rules::support::nodes::assignment_target;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
@@ -59,7 +60,7 @@ static LITERAL_OWNER: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)sequeli
 static BUILDER_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:qb|[0-9A-Za-z_]*(?:QueryBuilder|queryBuilder|Qb))$").expect("pattern"));
 
-fn callee_name<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> Option<String> {
+pub fn callee_name<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> Option<String> {
     let target = unwrapped(callee);
     if target.is("MemberExpression") {
         return member_name(target);
@@ -76,16 +77,8 @@ fn callee_name<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> Option<String> 
     }
 }
 
-fn owner_name(callee: Node) -> Option<String> {
-    let owner = unwrapped(callee.node("object")?);
-    if owner.is("Identifier") {
-        return owner.name().map(|name| name.into_owned());
-    }
-    if owner.is("MemberExpression") {
-        member_name(owner)
-    } else {
-        None
-    }
+pub fn owner_name(callee: Node) -> Option<String> {
+    last_name(callee.node("object")?)
 }
 
 fn constant<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<'s>> {
@@ -192,5 +185,5 @@ fn variable_sink<'s>(scopes: &Scopes<'_, 's>, target: Node<'s>) -> Option<Sink> 
 
 /// `sinkFor`: how `node` reaches SQL, itself or through the variable it is assigned to.
 pub fn sink_for<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Sink> {
-    consuming_sink(scopes, node).or_else(|| assigned_target(node).and_then(|target| variable_sink(scopes, target)))
+    consuming_sink(scopes, node).or_else(|| assignment_target(node).and_then(|target| variable_sink(scopes, target)))
 }

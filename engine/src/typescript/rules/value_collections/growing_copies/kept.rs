@@ -1,10 +1,10 @@
 //! `kept-short.mts`: why a copy made on every pass does not grow without bound.
 use crate::typescript::rules::repeated_runs::{member_name, some_node, unwrapped};
-use crate::typescript::rules::repeated_work::{first_def, text_of};
+use crate::typescript::rules::repeated_work::{first_def, reads_name, text_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::costly_forms::lookup::read_only::is_assignment_target;
-use crate::typescript::rules::value_collections::costly_forms::runs::{number_value, references_name};
+use crate::typescript::rules::value_collections::costly_forms::runs::number_value;
 use crate::typescript::rules::value_collections::costly_forms::scans::fixed::reads_element;
 
 const CUTTING: &[&str] = &["clear", "delete", "pop", "shift", "splice"];
@@ -185,7 +185,7 @@ fn for_one_key<'v>(scopes: &Scopes<'_, 'v>, region: Node<'v>, site: Node<'v>) ->
                         .is_some_and(|right| right.is("Literal") && right.text("value").is_some())
             });
             let held = test.and_then(|test| test.node("left"));
-            if held.is_some_and(|held| names.iter().any(|name| references_name(held, name))) {
+            if held.is_some_and(|held| names.iter().any(|name| reads_name(held, name))) {
                 return true;
             }
         }

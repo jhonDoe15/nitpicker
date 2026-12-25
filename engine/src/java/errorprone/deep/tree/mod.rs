@@ -10,6 +10,7 @@ use super::{CHECK, Slot};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::children;
+pub use crate::java::errorprone::positions::token;
 use tree_sitter::Node;
 
 pub struct Build<'c, 't> {
@@ -46,14 +47,6 @@ pub fn written_type(holder: Node) -> Option<Node> {
             .into_iter()
             .find(|part| !skipped.contains(&part.kind()))
     })
-}
-
-/// The first token child with this text.
-pub fn token(node: Node, text: &str) -> Option<usize> {
-    children(node)
-        .into_iter()
-        .find(|part| !part.is_named() && part.kind() == text)
-        .map(|part| part.start_byte())
 }
 
 pub const CLASSES: [&str; 5] = [

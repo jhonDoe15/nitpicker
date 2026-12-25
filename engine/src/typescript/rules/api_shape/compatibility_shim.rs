@@ -1,7 +1,8 @@
 //! `no-compatibility-shim`: a `@deprecated` JSDoc block (unless the `jsdoc` option leaves tags to `no-comments`)
 //! and a second exported name for something the module already exports.
-use super::bare_type;
+
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::collections::HashSet;
@@ -88,7 +89,7 @@ fn alias_of(declaration: Option<Node>) -> Option<(String, Option<String>)> {
         .and_then(|id| id.name())
         .map(|name| name.into_owned());
     if declaration.is("TSTypeAliasDeclaration") {
-        let annotation = bare_type(declaration.node("typeAnnotation")?);
+        let annotation = unparenthesized_type(declaration.node("typeAnnotation")?);
         let type_name = annotation.node("typeName").filter(|name| name.is("Identifier"));
         let plain = annotation.is("TSTypeReference")
             && annotation.node("typeArguments").is_none()

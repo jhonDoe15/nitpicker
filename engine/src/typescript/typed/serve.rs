@@ -133,7 +133,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
     Ok(request)
 }
 
-fn absolute(path: &str) -> String {
+pub fn absolute(path: &str) -> String {
     std::path::absolute(path)
         .ok()
         .and_then(|path| path.to_str().map(String::from))

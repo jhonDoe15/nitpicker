@@ -25,6 +25,7 @@ use super::idioms::{compiled, delegates, initializes};
 use super::taint::lines;
 use super::{Context, fields};
 use crate::engine::source::{children, named_children, parent, walk};
+use crate::java::helpers::used_by;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -34,17 +35,6 @@ use tree_sitter::Node;
 pub const QUESTIONABLE: &str = "NS_NON_SHORT_CIRCUIT";
 pub const DANGEROUS: &str = "NS_DANGEROUS_NON_SHORT_CIRCUIT";
 pub const PATTERNS: &[&str] = &[QUESTIONABLE, DANGEROUS];
-
-/// The node an `&` or `|` hands its value to, past parentheses.
-fn user(node: Node) -> Option<(Node, Node)> {
-    let mut child = node;
-    let mut above = parent(node)?;
-    while above.kind() == "parenthesized_expression" {
-        child = above;
-        above = parent(above)?;
-    }
-    Some((above, child))
-}
 
 const CONDITIONS: &[&str] = &[
     "if_statement",
@@ -65,7 +55,9 @@ fn boolean_field(context: &Context, target: Node) -> bool {
 /// Whether javac tests the value of an expression next: a condition, the operand of `!`, `&&` or `||`, or a branch of
 /// a conditional or a switch whose value is tested.
 fn tested(context: &Context, node: Node) -> bool {
-    let Some((above, child)) = user(node) else { return false };
+    let Some((above, child)) = used_by(node) else {
+        return false;
+    };
     let operator = above
         .child_by_field_name("operator")
         .map(|operator| context.text(operator))
@@ -98,7 +90,9 @@ fn judged(context: &Context, op: Node) -> bool {
     if context.text(op.child_by_field_name("operator").unwrap_or(op)) != "&" {
         return false;
     }
-    let Some((above, child)) = user(op) else { return false };
+    let Some((above, child)) = used_by(op) else {
+        return false;
+    };
     let operator = above
         .child_by_field_name("operator")
         .map(|operator| context.text(operator))
@@ -170,7 +164,7 @@ fn strong(context: &Context, right: Node) -> bool {
 
 /// The line of the instruction after the operator: javac starts the line of a `return` again before returning.
 fn line(context: &Context, op: Node) -> usize {
-    match user(op) {
+    match used_by(op) {
         Some((above, _)) if above.kind() == "return_statement" => context.line(above),
         _ => lines::after(context, op),
     }

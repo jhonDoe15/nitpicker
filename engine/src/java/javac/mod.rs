@@ -8,7 +8,7 @@ pub mod classes;
 mod lambdas;
 pub mod lint;
 pub mod locals;
-mod references;
+pub(crate) mod references;
 pub(crate) use references::inner_class;
 pub mod rule;
 

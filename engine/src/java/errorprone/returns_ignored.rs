@@ -298,7 +298,7 @@ fn new_class(context: &Context, node: Node) {
     );
 }
 
-fn owner(context: &Context, qualifier: Node) -> Option<String> {
+pub fn qualifier_owner(context: &Context, qualifier: Node) -> Option<String> {
     match context.resolver.receiver(qualifier) {
         Some(Receiver::Value(kind)) => Some(kind.name()),
         Some(Receiver::Static(name)) => Some(name),
@@ -327,7 +327,7 @@ fn reference(context: &Context, node: Node) {
         return;
     }
     let name = if constructor { "<init>" } else { context.text(last) };
-    let Some(receiver) = owner(context, qualifier) else {
+    let Some(receiver) = qualifier_owner(context, qualifier) else {
         return;
     };
     let candidates = referenced(context, qualifier, name, function.parameters.len());

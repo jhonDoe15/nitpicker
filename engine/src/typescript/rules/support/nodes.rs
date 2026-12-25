@@ -1,6 +1,16 @@
 //! Small questions about ESTree view nodes that many rules ask: names, wrappers and parenthesized types.
 use super::view::{Node, Value};
 
+mod names;
+mod places;
+mod shapes;
+mod values;
+
+pub use names::*;
+pub use places::*;
+pub use shapes::*;
+pub use values::*;
+
 pub const ASSERTIONS: &[&str] = &[
     "TSAsExpression",
     "TSSatisfiesExpression",
@@ -83,8 +93,7 @@ pub fn enclosing_function(node: Node) -> Option<Node> {
 
 /// Whether the node is the callee of a call.
 pub fn is_called(node: Node) -> bool {
-    node.parent()
-        .is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node))
+    fills(node, "CallExpression", "callee")
 }
 
 /// The next call of a chain: `a().b()` around `a()`.

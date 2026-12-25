@@ -8,7 +8,7 @@ use super::names::Env;
 use super::names::resolve::{member_name, resolve_constant, resolve_function, unwrapped};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::string_value;
-use crate::typescript::rules::support::nodes::{is_function, name_of};
+use crate::typescript::rules::support::nodes::{fills, is_function, name_of};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 
@@ -50,10 +50,7 @@ fn has_other_this(node: Node, root: Node) -> bool {
 }
 
 fn is_this_alias(node: Node) -> bool {
-    node.is("ThisExpression")
-        && node
-            .parent()
-            .is_some_and(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(node))
+    node.is("ThisExpression") && fills(node, "VariableDeclarator", "init")
 }
 
 fn field_references<'v>(class_body: Node<'v>, key: &str, written: Option<Node<'v>>) -> Vec<Node<'v>> {

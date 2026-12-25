@@ -1,7 +1,7 @@
 //! `moduleSpecifierOf`, `isOpaqueModuleCall` and the packages that mean a DOM, on the ESTree-shaped view. The
 //! compiler's tree keeps parentheses, the view does not: a child that starts later than its parent is parenthesized.
-use crate::typescript::rules::support::nodes::is_identifier;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::{is_identifier, only_quasi};
+use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -41,12 +41,7 @@ pub struct Import {
 }
 
 fn cooked(node: Node) -> Option<String> {
-    let quasis = node.nodes("quasis");
-    let [only] = quasis.as_slice() else { return None };
-    match only.get("value") {
-        Value::Node(index) => node.view.at(index).text("cooked").map(|text| text.into_owned()),
-        _ => None,
-    }
+    only_quasi(node, "cooked")
 }
 
 /// `ts.isStringLiteralLike` and its text.

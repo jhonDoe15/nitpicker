@@ -58,12 +58,14 @@ fn only_kind_tests(scopes: &Scopes, value: Node) -> bool {
     if is_kind_test(value) {
         return true;
     }
-    let Some(declarator) = value
+    let declarator = value
         .parent()
-        .filter(|declarator| declarator.is("VariableDeclarator") && declarator.node("init") == Some(value))
-    else {
-        return false;
-    };
+        .filter(|declarator| declarator.is("VariableDeclarator") && declarator.node("init") == Some(value));
+    declarator.is_some_and(|declarator| every_use(scopes, declarator, is_kind_test))
+}
+
+/// Whether the declared name is used at all, and each use passes the test.
+pub fn every_use(scopes: &Scopes, declarator: Node, accepts: fn(Node) -> bool) -> bool {
     let Some(id) = declarator.node("id").filter(|id| id.is("Identifier")) else {
         return false;
     };
@@ -71,13 +73,13 @@ fn only_kind_tests(scopes: &Scopes, value: Node) -> bool {
         return false;
     };
     let names: Vec<Node> = scopes.defs(symbol).iter().map(|definition| definition.name).collect();
-    let reads: Vec<Node> = scopes
+    let uses: Vec<Node> = scopes
         .references(symbol)
         .into_iter()
         .map(|reference| reference.identifier)
         .filter(|identifier| !names.contains(identifier))
         .collect();
-    !reads.is_empty() && reads.into_iter().all(is_kind_test)
+    !uses.is_empty() && uses.into_iter().all(accepts)
 }
 
 pub fn check(context: &mut Context) {

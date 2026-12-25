@@ -25,27 +25,15 @@ fn lookup(context: &Context, class: &str, name: &str, package: &str, methods_see
     for interface in &info.interfaces {
         lookup(context, interface, name, package, false, out);
     }
-    let visible = |public: bool, protected: bool, private: bool| {
-        !private && (public || info.package == package || (protected && info.package == package))
-    };
+    let visible = |public: bool, private: bool| !private && (public || info.package == package);
     let methods = methods_seen
         && info.methods.iter().any(|method| {
-            method.name == name
-                && method.is_static
-                && visible(
-                    method.flags & flag::PUBLIC != 0,
-                    method.flags & flag::PROTECTED != 0,
-                    method.is_private,
-                )
+            method.name == name && method.is_static && visible(method.flags & flag::PUBLIC != 0, method.is_private)
         });
     let fields = info.fields.iter().any(|field| {
         field.name == name
             && field.flags & flag::STATIC != 0
-            && visible(
-                field.flags & flag::PUBLIC != 0 || info.is_interface,
-                field.flags & flag::PROTECTED != 0,
-                field.is_private,
-            )
+            && visible(field.flags & flag::PUBLIC != 0 || info.is_interface, field.is_private)
     });
     if methods || fields {
         out.push(Member {

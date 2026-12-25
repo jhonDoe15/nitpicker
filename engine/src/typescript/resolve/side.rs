@@ -13,7 +13,7 @@ thread_local! {
     static UNREAD: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-fn is_typescript(path: &str) -> bool {
+pub fn is_typescript(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     [".ts", ".tsx", ".mts", ".cts"]
         .iter()

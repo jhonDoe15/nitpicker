@@ -5,7 +5,8 @@ use crate::typescript::rules::html_text::parts::js_trim;
 use crate::typescript::rules::orm_sites::table_names::table_key;
 use crate::typescript::rules::orm_sites::{ChainStep, FoundSite, OrmKind, first_string, orm_site};
 use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::raw_text;
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use crate::typescript::strings::is_space;
 use regex::Regex;
@@ -138,20 +139,10 @@ fn is_lone_column_argument(node: Node, text: &str) -> bool {
 }
 
 fn template_raw(node: Node) -> String {
-    let raws: Vec<String> = node
-        .nodes("quasis")
-        .into_iter()
-        .map(|quasi| match quasi.get("value") {
-            Value::Node(index) => quasi
-                .view
-                .at(index)
-                .text("raw")
-                .map(|raw| raw.into_owned())
-                .unwrap_or_default(),
-            _ => String::new(),
-        })
-        .collect();
-    raws.join("?")
+    let raws = node.nodes("quasis").into_iter();
+    raws.map(|quasi| raw_text(quasi).unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join("?")
 }
 
 fn text_mentions(node: Node) -> Vec<Mention> {

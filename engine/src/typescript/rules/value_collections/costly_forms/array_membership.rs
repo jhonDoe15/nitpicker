@@ -1,10 +1,9 @@
 //! `arrayMembership`: an array that is appended to and searched, where a `Set` fits.
 use super::runs::{
-    MethodUse, equality_sides, method_call_on, number_value, references_name, repeated_role, returned_expression,
-    single_parameter,
+    MethodUse, equality_sides, method_call_on, number_value, repeated_role, returned_expression, single_parameter,
 };
 use crate::typescript::rules::repeated_runs::{outer_of, unwrapped};
-use crate::typescript::rules::repeated_work::first_def;
+use crate::typescript::rules::repeated_work::{first_def, reads_name};
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -72,8 +71,8 @@ fn is_identity_callback(function: Option<Node>) -> bool {
         return false;
     };
     let (own, other) = (unwrapped(left), unwrapped(right));
-    (own.is("Identifier") && own.name().as_deref() == Some(name.as_str()) && !references_name(other, &name))
-        || (other.is("Identifier") && other.name().as_deref() == Some(name.as_str()) && !references_name(own, &name))
+    (own.is("Identifier") && own.name().as_deref() == Some(name.as_str()) && !reads_name(other, &name))
+        || (other.is("Identifier") && other.name().as_deref() == Some(name.as_str()) && !reads_name(own, &name))
 }
 
 fn is_spread_append(reference: &Reference, name: &str) -> bool {

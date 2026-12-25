@@ -3,6 +3,7 @@
 use super::super::sources::{Place, Sources, argument, method};
 use super::header::from_header;
 use super::limits::{SHORT, value};
+use crate::typescript::server_actions::scan::called;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{BinaryExpression, CallExpression, Expression};
 use oxc_semantic::NodeId;
@@ -67,15 +68,6 @@ pub fn measures<'b>(sources: &Sources<'b>, expression: &Expression, place: &Plac
     })
 }
 
-/// `header` of `header`, `this.header` or `frame.header`.
-pub fn last_name<'b>(object: &'b Expression) -> Option<&'b str> {
-    match object.get_inner_expression() {
-        Expression::Identifier(name) => Some(name.name.as_str()),
-        Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),
-        _ => None,
-    }
-}
-
 /// Whether what an operator leaves of a number is short, whatever the number was.
 fn cuts_short<'b>(sources: &Sources<'b>, sum: &'b BinaryExpression<'b>) -> bool {
     let small = |side: &'b Expression<'b>, most: f64| value(sources, side, 0).is_some_and(|value| value <= most);
@@ -97,7 +89,7 @@ impl Lengths {
     }
 
     fn is_field(&self, object: &Expression, property: &str) -> bool {
-        last_name(object).is_some_and(|owner| self.fields.contains(&(owner.to_string(), property.to_string())))
+        called(object).is_some_and(|owner| self.fields.contains(&(owner.to_string(), property.to_string())))
     }
 
     /// Arithmetic on a length that was read from the data.

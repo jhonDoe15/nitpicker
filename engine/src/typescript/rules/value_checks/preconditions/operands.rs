@@ -23,18 +23,19 @@ pub fn operand_names(node: Node) -> Vec<String> {
         let inner = pending[index];
         index += 1;
         if inner.is("Identifier") {
-            names.insert(0, inner.name().unwrap_or_default().into_owned());
+            names.push(inner.name().unwrap_or_default().into_owned());
         } else if inner.is("ThisExpression") {
-            names.insert(0, "this".to_string());
+            names.push("this".to_string());
         } else if inner.is("MemberExpression") {
             if let Some(property) = inner.node("property").filter(|property| property.is("Identifier")) {
-                names.insert(0, property.name().unwrap_or_default().into_owned());
+                names.push(property.name().unwrap_or_default().into_owned());
                 if let Some(object) = inner.node("object") {
                     pending.push(unwrapped(object));
                 }
             }
         }
     }
+    names.reverse();
     names
 }
 

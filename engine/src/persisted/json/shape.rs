@@ -1,6 +1,7 @@
 use super::super::java::{child, children, column};
 use super::model::{Converter, File, Property, Root, Type};
 use super::text::{capitalized, class_named, decapitalized, explicit, quoted};
+use crate::persisted::java::has_modifier;
 use tree_sitter::{Node, Parser};
 
 const CUSTOM: [&str; 11] = [
@@ -60,13 +61,6 @@ impl<'a> Source<'a> {
         )
     }
 
-    fn modifier(&self, declaration: Node, keyword: &str) -> bool {
-        child(declaration, "modifiers").is_some_and(|modifiers| {
-            let mut cursor = modifiers.walk();
-            modifiers.children(&mut cursor).any(|part| part.kind() == keyword)
-        })
-    }
-
     fn names(&self, member: Node) -> Vec<&'a str> {
         let declarators = if member.kind() == "formal_parameter" {
             vec![member]
@@ -111,16 +105,14 @@ impl<'a> Source<'a> {
             let Some(kind) = member.child_by_field_name("type") else {
                 continue;
             };
-            if self.modifier(member, "static")
-                || self.modifier(member, "transient")
-                || marks.get("JsonIgnore").is_some()
+            if has_modifier(member, "static") || has_modifier(member, "transient") || marks.get("JsonIgnore").is_some()
             {
                 continue;
             }
             for name in self.names(member) {
                 let upper = capitalized(name);
                 let read = all_read
-                    || self.modifier(member, "public")
+                    || has_modifier(member, "public")
                     || marks.get("JsonProperty").is_some()
                     || marks.get("Getter").is_some()
                     || body.contains(&format!(" get{upper}("))
@@ -158,8 +150,7 @@ impl<'a> Source<'a> {
             let native = marks
                 .get("JdbcTypeCode")
                 .is_some_and(|text| text.contains("SqlTypes.JSON"));
-            if self.modifier(member, "static") || marks.get("Transient").is_some() || self.modifier(member, "transient")
-            {
+            if has_modifier(member, "static") || marks.get("Transient").is_some() || has_modifier(member, "transient") {
                 continue;
             }
             for name in self.names(member) {

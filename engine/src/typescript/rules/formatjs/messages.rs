@@ -3,7 +3,8 @@
 //! descriptor's `defaultMessage` and `description`. Each site records how it matched, so a rule that reads the
 //! plugin's settings differently (`enforce-placeholders` leaves declarations out, `no-missing-icu-plural-one-placeholders`
 //! reads no additional names) skips the sites it would not have found.
-use super::super::support::view::{Node, Value};
+use super::super::support::view::Node;
+use crate::typescript::rules::support::nodes::only_quasi;
 
 const FORMAT_FUNCTIONS: [&str; 3] = ["$formatMessage", "formatMessage", "$t"];
 const COMPONENT: &str = "FormattedMessage";
@@ -203,12 +204,7 @@ fn described(expression: Node) -> Option<Result<Message, &'static str>> {
 }
 
 fn cooked(template: Node) -> Option<String> {
-    let quasis = template.nodes("quasis");
-    let [quasi] = quasis.as_slice() else { return None };
-    match quasi.get("value") {
-        Value::Node(at) => quasi.view.at(at).text("cooked").map(|text| text.into_owned()),
-        _ => None,
-    }
+    only_quasi(template, "cooked")
 }
 
 /// `getStaticStringFromMessageExpression`, which throws for a tagged template with substitutions.

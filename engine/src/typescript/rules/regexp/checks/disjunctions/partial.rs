@@ -20,7 +20,7 @@ pub fn nested_alternatives(pattern: &Pattern, alternative: Id, out: &mut Vec<Id>
                 nested_alternatives(pattern, *inner, out);
             }
         }
-        if node.kind == Kind::CharacterClass && !node.negate {
+        if node.is_plain_class() {
             let mut nested = Vec::new();
             for inner in &node.children {
                 class_parts(pattern, *inner, &mut nested);

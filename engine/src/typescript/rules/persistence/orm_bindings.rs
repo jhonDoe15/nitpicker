@@ -3,7 +3,7 @@ use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
-use crate::typescript::rules::time_zones::bindings::{Binding, library_binding};
+use crate::typescript::rules::time_zones::bindings::{Binding, is_from_packages, library_binding};
 use crate::typescript::rules::writes::syntax::constant_initializer;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -89,9 +89,7 @@ pub fn orm_of<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>, names: &[&str]) -> 
 }
 
 fn is_orm_source(source: &str, orm: Orm) -> bool {
-    packages(orm)
-        .iter()
-        .any(|name| source == *name || source.strip_prefix(name).is_some_and(|rest| rest.starts_with('/')))
+    is_from_packages(source, packages(orm))
 }
 
 /// `requiredLiteral`: the string a `require('...')` initializer loads.

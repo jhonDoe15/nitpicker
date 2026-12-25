@@ -2,6 +2,7 @@
 //! handed on is left alone, because the receiver can still add one.
 use crate::typescript::rules::module_values::{Bindings, imported_function};
 use crate::typescript::rules::security_values::{member_name, variable_of};
+use crate::typescript::rules::support::nodes::is_declarator_id;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::timeouts::config::{Config, config_state, is_absent};
@@ -64,14 +65,8 @@ fn uses_of<'s>(scopes: &Scopes<'_, 's>, id: Node<'s>) -> Vec<Node<'s>> {
     references
         .into_iter()
         .map(|reference| reference.identifier)
-        .filter(|identifier| !is_declared_here(*identifier))
+        .filter(|identifier| !is_declarator_id(*identifier))
         .collect()
-}
-
-fn is_declared_here(identifier: Node) -> bool {
-    identifier
-        .parent()
-        .is_some_and(|parent| parent.is("VariableDeclarator") && parent.node("id") == Some(identifier))
 }
 
 fn end_of<'s>(scopes: &Scopes<'_, 's>, request: Node<'s>) -> Next<'s> {

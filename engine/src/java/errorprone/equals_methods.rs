@@ -4,8 +4,7 @@ use super::fixes::Fix;
 use super::nodes::{is_variable_use, name_position, position, token};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::code_children;
-use crate::engine::source::ancestor;
-use crate::engine::source::{children, named_children, walk};
+use crate::engine::source::{ancestor, children, named_children, walk};
 use crate::java::errorprone::parts::name_text;
 use crate::java::helpers::{has_modifier, in_interface_or_annotation, modifiers};
 use crate::java::types::model::{OBJECT, Type};
@@ -82,16 +81,16 @@ pub(super) fn instance_equals_call(context: &Context, expression: Node) -> bool 
 }
 
 fn single_return_of_equals(context: &Context, method: Node) -> bool {
-    let Some(body) = method.child_by_field_name("body") else {
-        return false;
-    };
-    let all = code_children(body);
-    let [only] = all.as_slice() else { return false };
-    only.kind() == "return_statement"
-        && named_children(*only)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-            .is_some_and(|value| instance_equals_call(context, value))
+    only_returned(method).is_some_and(|value| instance_equals_call(context, value))
+}
+
+/// The value of a method whose body is one `return`.
+pub fn only_returned<'t>(method: Node<'t>) -> Option<Node<'t>> {
+    let all = code_children(method.child_by_field_name("body")?);
+    let [only] = all.as_slice() else { return None };
+    (only.kind() == "return_statement")
+        .then(|| code_children(*only).first().copied())
+        .flatten()
 }
 
 fn members<'t>(class: Node<'t>) -> Vec<Node<'t>> {

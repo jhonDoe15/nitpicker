@@ -1,6 +1,6 @@
 //! `link-sinks.mts` of the ESLint plugin: the attributes, calls and assignments that make a value a link, a frame
 //! source or a navigation target.
-use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::nodes::{name_or_empty, unwrap};
 use crate::typescript::rules::support::view::Node;
 
 const ANCHOR_ELEMENTS: [&str; 2] = ["a", "area"];
@@ -9,15 +9,9 @@ const FORM_ELEMENTS: [&str; 3] = ["form", "button", "input"];
 const NAVIGATION_METHODS: [&str; 2] = ["assign", "replace"];
 const ASSERTION_FORMS: [&str; 3] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"];
 
-fn name_of(node: Option<Node>) -> String {
-    node.and_then(|node| node.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
-}
-
 fn jsx_name(node: Option<Node>) -> String {
     node.filter(|node| node.is("JSXIdentifier"))
-        .map(|node| name_of(Some(node)))
+        .map(|node| name_or_empty(Some(node)))
         .unwrap_or_default()
 }
 
@@ -32,8 +26,8 @@ fn is_location(node: Node) -> bool {
     }
     value.is("MemberExpression")
         && !value.flag("computed")
-        && name_of(value.node("property")) == "location"
-        && name_of(value.node("object")) == "window"
+        && name_or_empty(value.node("property")) == "location"
+        && name_or_empty(value.node("object")) == "window"
 }
 
 /// `attributeSink`: the expression of an `href`, `src`, `action` or `formAction` attribute of an element that
@@ -57,9 +51,9 @@ pub fn call_sink(node: Node) -> Option<Node> {
         .node("callee")
         .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     let argument = node.list("arguments").first().copied().flatten()?;
-    let method = name_of(callee.node("property"));
+    let method = name_or_empty(callee.node("property"));
     let object = callee.node("object")?;
-    let opens_window = method == "open" && !is_location(object) && name_of(Some(object)) == "window";
+    let opens_window = method == "open" && !is_location(object) && name_or_empty(Some(object)) == "window";
     let navigates = NAVIGATION_METHODS.contains(&method.as_str()) && is_location(object);
     ((opens_window || navigates) && !argument.is("SpreadElement")).then_some(argument)
 }
@@ -69,7 +63,7 @@ pub fn assignment_sink(node: Node) -> Option<Node> {
     let left = node.node("left")?;
     let to_href = left.is("MemberExpression")
         && !left.flag("computed")
-        && name_of(left.node("property")) == "href"
+        && name_or_empty(left.node("property")) == "href"
         && left.node("object").is_some_and(is_location);
     (node.text("operator").as_deref() == Some("=") && (to_href || is_location(left)))
         .then(|| node.node("right"))

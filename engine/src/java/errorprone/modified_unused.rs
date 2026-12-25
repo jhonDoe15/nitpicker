@@ -5,8 +5,9 @@ use super::positions::{arguments, enclosing_statement, preferred};
 use super::targets::target_type;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{ancestor, parent, walk};
+use crate::java::errorprone::owners::is_descendant;
 use crate::java::errorprone::parts::name_text;
-use crate::java::helpers::{declarators, has_modifier};
+use crate::java::helpers::{declarators, has_modifier, used_by};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -58,14 +59,8 @@ fn collections() -> Vec<String> {
     all
 }
 
-fn descends(context: &Context, class: &str, owners: &[String]) -> bool {
-    owners
-        .iter()
-        .any(|owner| context.resolver.index.is_subtype(class, owner))
-}
-
 fn type_descends(context: &Context, kind: &Option<Type>, owners: &[String]) -> bool {
-    matches!(kind, Some(Type::Class(name, _)) if descends(context, name, owners))
+    matches!(kind, Some(Type::Class(name, _)) if is_descendant(context, name, owners))
 }
 
 /// Whether the call is an instance call on a descendant of one of the classes, with a name the test accepts.
@@ -74,7 +69,7 @@ fn instance_on(context: &Context, call: Node, owners: &[String], named: &dyn Fn(
         return false;
     }
     context.resolver.resolve_call(call).is_some_and(|resolved| {
-        !resolved.method.is_static && descends(context, &resolved.receiver.erased().name(), owners)
+        !resolved.method.is_static && is_descendant(context, &resolved.receiver.erased().name(), owners)
     })
 }
 
@@ -83,7 +78,7 @@ fn static_on(context: &Context, call: Node, owners: &[String], named: &dyn Fn(&s
         return false;
     }
     context.resolver.resolve_call(call).is_some_and(|resolved| {
-        resolved.method.is_static && descends(context, &resolved.receiver.erased().name(), owners)
+        resolved.method.is_static && is_descendant(context, &resolved.receiver.erased().name(), owners)
     })
 }
 
@@ -111,7 +106,7 @@ fn creates(context: &Context, creation: Node, owners: &[String]) -> bool {
         && creation
             .child_by_field_name("type")
             .and_then(|written| context.resolver.type_node(written))
-            .is_some_and(|kind| descends(context, &kind.erased().name(), owners))
+            .is_some_and(|kind| is_descendant(context, &kind.erased().name(), owners))
 }
 
 fn fluent_constructor(context: &Context, node: Node) -> bool {
@@ -235,22 +230,14 @@ fn collection_used(context: &Context, identifier: Node) -> bool {
 
 /// `list.remove(i).countDown()`: the call's result is read.
 fn receiver(call: Node) -> bool {
-    let mut at = call;
-    while let Some(up) = parent(at).filter(|up| up.kind() == "parenthesized_expression") {
-        at = up;
-    }
-    parent(at).is_some_and(|up| {
+    used_by(call).is_some_and(|(up, at)| {
         matches!(up.kind(), "method_invocation" | "field_access") && up.child_by_field_name("object") == Some(at)
     })
 }
 
 /// The body of an expression lambda, whose target is the function's result even when that is `void`.
 fn lambda_result(call: Node) -> bool {
-    let mut at = call;
-    while let Some(up) = parent(at).filter(|up| up.kind() == "parenthesized_expression") {
-        at = up;
-    }
-    parent(at).is_some_and(|up| up.kind() == "lambda_expression" && up.child_by_field_name("body") == Some(at))
+    used_by(call).is_some_and(|(up, at)| up.kind() == "lambda_expression" && up.child_by_field_name("body") == Some(at))
 }
 
 fn fluent_builder_used(context: &Context, identifier: Node) -> bool {

@@ -1,6 +1,6 @@
 //! `extractNameForMember`: the name a class member is declared or reached by, when it can be read from the source.
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Key {

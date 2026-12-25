@@ -12,6 +12,7 @@ use super::support::static_value::calls::take_unsure;
 use super::support::view::Node;
 use super::{Context, Reported};
 use crate::engine::finding::Finding;
+use crate::typescript::rules::support::nodes::plain_callee_name;
 
 pub const RULES: &[&str] = &[
     dom::INNER_HTML,
@@ -101,14 +102,7 @@ pub fn unwrap(node: Node) -> Node {
 
 /// `Extract.getCalleeName`.
 pub fn callee_name(call: Node) -> Option<String> {
-    let callee = unwrap(call.node("callee")?);
-    if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
-    }
-    let property = callee
-        .node("property")
-        .filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
-    property.name().map(|name| name.into_owned())
+    plain_callee_name(unwrap(call.node("callee")?))
 }
 
 /// `Extract.getFullyQualifiedName`.

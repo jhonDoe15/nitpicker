@@ -2,10 +2,9 @@
 use super::keys::{is_null_literal, property_key_name};
 use super::mutations::options_may_change;
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node};
-use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
+pub use crate::typescript::rules::runtime::processes::calls::option_lookup::resolved_through;
+use crate::typescript::rules::runtime::processes::calls::options_argument::is_undefined;
 use crate::typescript::rules::support::view::Node;
-
-const ASSERTION_FORMS: [&str; 3] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"];
 
 #[derive(Clone, Copy)]
 enum OptionValue<'v> {
@@ -17,21 +16,6 @@ enum OptionValue<'v> {
 struct Entry<'v> {
     node: Option<Node<'v>>,
     ancestors: Vec<Node<'v>>,
-}
-
-/// `resolvedThrough` with the assertion forms: constants followed and `as`, `satisfies` and `!` looked through.
-pub fn resolved_through<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
-    let mut current = env.resolve_constant(node);
-    while let Some(inner) = current.and_then(|current| wrapped_expression(current, &ASSERTION_FORMS)) {
-        current = env.resolve_constant(Some(inner));
-    }
-    current
-}
-
-fn is_undefined(env: Env<'_, '_, '_>, node: Option<Node>) -> bool {
-    node.is_some_and(|node| {
-        node.is("Identifier") && node.name().as_deref() == Some("undefined") && env.undeclared(node, "undefined")
-    })
 }
 
 fn is_nothing(env: Env<'_, '_, '_>, node: Option<Node>) -> bool {

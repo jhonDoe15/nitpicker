@@ -21,7 +21,7 @@ const PARSER_MODULES: &[&str] = &[
 ];
 const FUNCTIONS: &[&str] = &["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
-fn imported_name(specifier: Node) -> Option<String> {
+pub fn imported_name(specifier: Node) -> Option<String> {
     let imported = specifier.node("imported")?;
     if imported.is("Identifier") {
         name_of(Some(imported))

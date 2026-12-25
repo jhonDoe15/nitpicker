@@ -2,5 +2,5 @@
 //! relay loops, writes committed before the publish, and the program's message brokers.
 pub mod no_dual_write;
 mod publishers;
-mod relays;
+pub(crate) mod relays;
 mod sites;

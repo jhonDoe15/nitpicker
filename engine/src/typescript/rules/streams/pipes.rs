@@ -1,6 +1,8 @@
 //! `no-pipe-dropping-errors`: a `.pipe()` chain whose earlier streams have no error listener, so a failure of the
 //! source or of a middle stream is never reported. Ported from `no-pipe-dropping-errors.mts` and `pipe-origins.mts`.
 use crate::typescript::rules::Context;
+use crate::typescript::rules::runtime::stream_rows::sources::unwrapped;
+use crate::typescript::rules::support::nodes::literal_text;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{
@@ -46,13 +48,6 @@ const MAX_DEPTH: usize = 3;
 const COMPLETION_EVENTS: &[&str] = &["finish", "end", "close", "error"];
 const PIPELINES: &[&str] = &["pipeline", "finished"];
 const FINISH_EVENTS: &[&str] = &["finish", "end", "close"];
-const WRAPPERS: &[&str] = &[
-    "ChainExpression",
-    "TSAsExpression",
-    "TSSatisfiesExpression",
-    "TSNonNullExpression",
-    "TSTypeAssertion",
-];
 
 struct Env<'e, 'a, 's> {
     text: &'a str,
@@ -66,23 +61,6 @@ struct Facts {
     completed: HashSet<String>,
 }
 
-/// `unwrapped` of `stream-sources.mts`: under awaits, optional chains and type assertions, repeatedly.
-fn unwrapped(mut node: Node) -> Node {
-    loop {
-        let inner = if node.is("AwaitExpression") {
-            node.node("argument")
-        } else if WRAPPERS.contains(&node.kind()) {
-            node.node("expression")
-        } else {
-            None
-        };
-        match inner {
-            Some(inner) => node = inner,
-            None => return node,
-        }
-    }
-}
-
 fn name_of(node: Node) -> String {
     node.name().map(|name| name.into_owned()).unwrap_or_default()
 }
@@ -93,12 +71,6 @@ fn args(call: Node) -> Vec<Option<Node>> {
 
 fn first_arg(call: Node) -> Option<Node> {
     args(call).first().copied().flatten()
-}
-
-fn string_literal(node: Option<Node>) -> Option<String> {
-    node.filter(|node| node.is("Literal"))
-        .and_then(|node| node.text("value"))
-        .map(|text| text.into_owned())
 }
 
 /// `memberCall`: the object and name of a call through a plain (not computed) member.
@@ -114,7 +86,7 @@ fn member_call(call: Node) -> Option<(Node, String)> {
 
 fn listens_for_error(call: Node) -> bool {
     member_call(call).is_some_and(|(_, name)| LISTENERS.contains(&name.as_str()))
-        && string_literal(first_arg(call)).as_deref() == Some("error")
+        && literal_text(first_arg(call)).as_deref() == Some("error")
 }
 
 /// `listenedEvent`: the event of an `on` or `once` call, also through a computed member.
@@ -153,11 +125,12 @@ fn chain_of_pipes(outer: Node) -> Vec<Node> {
     while index < receivers.len() {
         let receiver = receivers[index];
         if is_pipe(receiver) {
-            pipes.insert(0, receiver);
+            pipes.push(receiver);
             receivers.extend(pipe_receiver(receiver).map(unwrapped));
         }
         index += 1;
     }
+    pipes.reverse();
     pipes
 }
 

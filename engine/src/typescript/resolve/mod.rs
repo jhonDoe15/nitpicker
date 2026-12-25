@@ -3,7 +3,7 @@
 mod builtin;
 mod compiler;
 mod named;
-mod side;
+pub(crate) mod side;
 
 pub use builtin::is_builtin;
 pub use side::{note_unread, side_parsed_in, take_unread, with_named_parsed, with_side_parsed};
@@ -118,7 +118,7 @@ fn is_package_specifier(specifier: &str) -> bool {
     !name.is_empty() && name.chars().all(is_word) && !specifier.starts_with("node:") && !builtin
 }
 
-fn is_declaration(file: &Path) -> bool {
+pub fn is_declaration(file: &Path) -> bool {
     let name = file.to_string_lossy();
     [".d.ts", ".d.mts", ".d.cts"]
         .iter()

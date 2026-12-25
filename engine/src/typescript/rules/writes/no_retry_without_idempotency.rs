@@ -12,7 +12,7 @@ use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::get;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::held_scopes::estree_calls::calls_within;
-use crate::typescript::rules::held_scopes::owners::compiler_call;
+use crate::typescript::rules::held_scopes::owners::{compiler_call, compiler_node_at};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -55,13 +55,12 @@ pub fn compiler_node(types: &mut Types, node: Node) -> Option<At> {
         "CallExpression" => Some(k::CALL_EXPRESSION),
         _ => None,
     };
-    let found = types
-        .handle_at(kind, node.start(), node.end())
-        .and_then(|handle| At::of(types, &handle));
-    if found.is_none() {
-        types.refuse("the compiler has no node for an expression of the file");
-    }
-    found
+    compiler_node_at(
+        types,
+        kind,
+        node,
+        "the compiler has no node for an expression of the file",
+    )
 }
 
 impl Check<'_, '_, '_> {

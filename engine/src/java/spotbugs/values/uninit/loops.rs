@@ -11,7 +11,7 @@ const LOOPS: [&str; 4] = [
     "enhanced_for_statement",
 ];
 
-fn label(context: &super::super::super::Context, jump: Node) -> Option<String> {
+pub fn label(context: &super::super::super::Context, jump: Node) -> Option<String> {
     named_children(jump)
         .into_iter()
         .find(|part| part.kind() == "identifier")

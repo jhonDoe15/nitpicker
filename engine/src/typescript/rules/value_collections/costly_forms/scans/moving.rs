@@ -1,9 +1,10 @@
 //! `moving.mts`: whether what is searched for, or what it is searched by, changes while the search repeats.
 use super::super::matches::comparison::Comparison;
-use super::super::runs::{eslint_references, references_name};
+use super::super::runs::eslint_references;
 use super::fixed::repeats;
 use super::key_writes::{Walked, writes_key};
 use crate::typescript::rules::repeated_runs::{called_member, member_name, outer_of, some_node, unwrapped};
+use crate::typescript::rules::repeated_work::reads_name;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -99,7 +100,7 @@ fn position_waited_on(nearest: Node, search: &Search) -> bool {
         .flatten()
         .collect();
     some_node(nearest, &mut |child| {
-        awaits(child) && (child.contains(search.node) || names.iter().any(|name| references_name(child, name)))
+        awaits(child) && (child.contains(search.node) || names.iter().any(|name| reads_name(child, name)))
     })
 }
 

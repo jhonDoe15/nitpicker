@@ -37,7 +37,7 @@ fn item_types(types: &mut Types, member: &Type) -> Option<Vec<Type>> {
     if !types.is_array_type(member) {
         return None;
     }
-    types.entity_number_index(member).map(|item| vec![item])
+    types.number_index_type(member).map(|item| vec![item])
 }
 
 /// The type at a node; a declared name is asked without the type annotation its ESTree range takes in.
@@ -111,7 +111,7 @@ fn is_plain_concat_member(types: &mut Types, member: &Type, arrays: bool) -> boo
         return arrays && !items.iter().any(|item| may_be_hole(types, item));
     }
     member.flags & type_flags::OBJECT != 0
-        && types.entity_number_index(member).is_none()
+        && types.number_index_type(member).is_none()
         && !types
             .properties(member)
             .iter()

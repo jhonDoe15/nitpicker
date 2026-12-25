@@ -1,6 +1,7 @@
 //! The uses after an `await` that nothing guards. Ported from `after-await-uses.mts`.
 use super::flags::{is_guard_name, nodes_of};
 use crate::typescript::rules::runtime::walk::name_of;
+use crate::typescript::rules::support::nodes::{member_root, plain_callee_name};
 use crate::typescript::rules::support::view::Node;
 
 const EVENT_METHODS: &[&str] = &["fire", "emit"];
@@ -29,14 +30,7 @@ pub struct Use<'v> {
 }
 
 fn roots_at_this(node: Node) -> bool {
-    let mut current = node;
-    while current.is("MemberExpression") {
-        match current.node("object") {
-            Some(object) => current = object,
-            None => break,
-        }
-    }
-    current.is("ThisExpression")
+    member_root(node).is("ThisExpression")
 }
 
 fn member_resource(name: &str, receiver: Option<Node>) -> bool {
@@ -46,23 +40,12 @@ fn member_resource(name: &str, receiver: Option<Node>) -> bool {
         || (PROCESS_RECEIVERS.contains(&owner.as_str()) && RESOURCE_CALLS.contains(&name))
 }
 
-/// `calleeName` of `call-text.mts`.
-fn callee_name(callee: Node) -> Option<String> {
-    if callee.is("Identifier") {
-        return name_of(Some(callee));
-    }
-    let property = callee
-        .node("property")
-        .filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
-    name_of(Some(property))
-}
-
 fn use_of(node: Node) -> Option<Use> {
     if !node.is("CallExpression") {
         return None;
     }
     let callee = node.node("callee")?;
-    let name = callee_name(callee)?;
+    let name = plain_callee_name(callee)?;
     let member = Some(callee).filter(|callee| callee.is("MemberExpression"));
     if let Some(member) = member
         && EVENT_METHODS.contains(&name.as_str())

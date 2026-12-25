@@ -4,6 +4,7 @@ mod text;
 use self::text::has_insecure_text;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::database::options::is_test_expression;
+use crate::typescript::rules::security_values::last_name;
 use crate::typescript::rules::security_values::leaves::leaf_values;
 use crate::typescript::rules::security_values::{
     is_function_node, is_true, member_name, property_named, static_key, unwrapped,
@@ -105,15 +106,7 @@ fn is_server_options<'s>(scopes: &Scopes<'_, 's>, property: Node<'s>) -> bool {
 }
 
 fn target_name(left: Node) -> Option<String> {
-    let target = unwrapped(left);
-    if target.is("MemberExpression") {
-        return member_name(target);
-    }
-    if target.is("Identifier") {
-        target.name().map(|name| name.into_owned())
-    } else {
-        None
-    }
+    last_name(left)
 }
 
 fn disables<'s>(scopes: &Scopes<'_, 's>, name: Option<String>, value: Option<Node<'s>>) -> bool {

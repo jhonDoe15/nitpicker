@@ -1,7 +1,7 @@
 //! `path-keys.mts`: a key that adds one step to the path kept in a property (`` `${owner.key}.${field}` `` kept as
 //! `key` again) in a collection whose keys the file splits on the same delimiter.
 use crate::typescript::rules::security_values::{defs, is_text, resolve_constant, variable_of};
-use crate::typescript::rules::support::nodes::name_of;
+use crate::typescript::rules::support::nodes::{function_binding, name_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
@@ -112,17 +112,6 @@ fn iterated_collection(iterated: Node) -> Option<Node> {
     }
 }
 
-fn bound_function_name(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    function
-        .parent()
-        .filter(|parent| parent.is("VariableDeclarator"))?
-        .node("id")
-        .filter(|id| id.is("Identifier"))
-}
-
 /// The variable itself and, for a parameter of a function of this file, the variables its calls give for it.
 fn given_variables<'s>(scopes: &Scopes<'_, 's>, variable: SymbolId) -> Vec<SymbolId> {
     let mut given = vec![variable];
@@ -142,7 +131,7 @@ fn given_variables<'s>(scopes: &Scopes<'_, 's>, variable: SymbolId) -> Vec<Symbo
     else {
         return given;
     };
-    let Some(function) = bound_function_name(definition.node).and_then(|name| variable_of(scopes, name)) else {
+    let Some(function) = function_binding(definition.node).and_then(|name| variable_of(scopes, name)) else {
         return given;
     };
     for reference in scopes.references(function) {

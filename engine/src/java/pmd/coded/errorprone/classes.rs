@@ -66,13 +66,13 @@ pub fn detached_test_case(ctx: &Ctx, out: &mut Vec<Hit>) {
     }
 }
 
-fn clone_method(ctx: &Ctx, method: u32) -> bool {
-    ctx.text(method, "Name") == "clone" && ctx.arity(method) == 0 && !ctx.has_modifier(method, "static")
+fn is_instance_method_without_parameters(ctx: &Ctx, method: u32, name: &str) -> bool {
+    ctx.text(method, "Name") == name && ctx.arity(method) == 0 && !ctx.has_modifier(method, "static")
 }
 
 pub fn proper_clone_implementation(ctx: &Ctx, out: &mut Vec<Hit>) {
     for &method in ctx.all("MethodDeclaration") {
-        if !clone_method(ctx, method) || ctx.has_modifier(method, "abstract") {
+        if !is_instance_method_without_parameters(ctx, method, "clone") || ctx.has_modifier(method, "abstract") {
             continue;
         }
         let Some(owner) = ctx.enclosing_type(method) else {
@@ -96,7 +96,7 @@ pub fn proper_clone_implementation(ctx: &Ctx, out: &mut Vec<Hit>) {
 
 pub fn clone_method_must_implement_cloneable(ctx: &Ctx, out: &mut Vec<Hit>) {
     for &method in ctx.all("MethodDeclaration") {
-        if !clone_method(ctx, method) {
+        if !is_instance_method_without_parameters(ctx, method, "clone") {
             continue;
         }
         if let Some(body) = ctx.kid(method, "Block")
@@ -130,10 +130,6 @@ fn equals_method(ctx: &Ctx, method: u32) -> bool {
         && !ctx.has_modifier(method, "static")
 }
 
-fn hash_code_method(ctx: &Ctx, method: u32) -> bool {
-    ctx.text(method, "Name") == "hashCode" && ctx.arity(method) == 0 && !ctx.has_modifier(method, "static")
-}
-
 pub fn override_both_equals_and_hashcode(ctx: &Ctx, out: &mut Vec<Hit>) {
     let mut types = Vec::new();
     for name in ["ClassDeclaration", "RecordDeclaration", "AnonymousClassDeclaration"] {
@@ -156,7 +152,7 @@ pub fn override_both_equals_and_hashcode(ctx: &Ctx, out: &mut Vec<Hit>) {
                 if hash_code.is_some() {
                     break;
                 }
-            } else if hash_code_method(ctx, method) {
+            } else if is_instance_method_without_parameters(ctx, method, "hashCode") {
                 hash_code = Some(method);
                 if equals.is_some() {
                     break;

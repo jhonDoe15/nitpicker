@@ -42,7 +42,7 @@ impl Types {
             self.refuse("no type for loaded rows");
             return None;
         };
-        self.entity_number_index(&rows)
+        self.number_index_type(&rows)
             .filter(|element| element.flags & LOOSE_TYPES == 0)
     }
 

@@ -9,17 +9,11 @@ use super::java_text::{double_to_string, escape_java_chars, float_to_string};
 use super::odd_calls::receiver_class;
 use super::positions::{arguments, preferred};
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::format_checks::string_constant;
 use crate::java::helpers::call_name;
 use crate::java::types::model::Type;
 use std::collections::HashSet;
 use tree_sitter::Node;
-
-fn string_constant(context: &Context, node: Node) -> Option<String> {
-    match constant(context, node)? {
-        Const::Str(text) => Some(text),
-        _ => None,
-    }
-}
 
 /// An identity for a constant that tells `Integer` from `Long` and `Character` the way `equals` does, and its `toString`.
 pub(super) fn key_of(value: &Const) -> (String, String) {

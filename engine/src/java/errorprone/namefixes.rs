@@ -36,15 +36,13 @@ pub fn qualify_type(context: &Context, at: Node, class: &str, imports: &mut bool
     let Some(packages) = class_depth(context, &parts) else {
         return class.to_string();
     };
-    let mut names: Vec<&str> = Vec::new();
     for end in (packages + 1..=parts.len()).rev() {
-        names.insert(0, parts[end - 1]);
         let own = parts[..end].join(".");
         match find_ident(context, at, parts[end - 1]) {
-            Ident::Class(found) if found == own => return names.join("."),
+            Ident::Class(found) if found == own => return parts[end - 1..].join("."),
             Ident::Nothing => {
                 *imports = true;
-                return names.join(".");
+                return parts[end - 1..].join(".");
             }
             _ => {}
         }

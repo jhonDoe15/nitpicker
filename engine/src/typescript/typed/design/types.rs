@@ -1,6 +1,7 @@
 //! The project's types: classes, interfaces, object type aliases, enums and each file as a module.
 use super::syntax::*;
 use super::{At, Cx, Found, TypeEntry, wiring};
+use crate::typescript::typed::design::syntax::type_name;
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::kind as K;
@@ -155,18 +156,9 @@ fn literal_text(t: T, node: u32) -> Option<String> {
     }
 }
 
-fn reference_name(t: T, reference: u32) -> Option<u32> {
-    let name = t.child(reference, "typeName")?;
-    if t.kind(name) == K::QUALIFIED_NAME {
-        t.child(name, "right")
-    } else {
-        Some(name)
-    }
-}
-
 fn referenced_alias(cx: &mut Cx, at: At) -> Found<Option<At>> {
     let table = cx.table(at.file);
-    let Some(name) = reference_name(&table, at.node) else {
+    let Some(name) = type_name(&table, at.node) else {
         return Ok(None);
     };
     let symbol = cx.symbol(At {

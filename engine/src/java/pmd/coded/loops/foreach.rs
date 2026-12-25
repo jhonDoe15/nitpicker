@@ -27,7 +27,7 @@ fn call_matching(ctx: &Ctx, id: Option<u32>, written: &str) -> bool {
     id.is_some_and(|at| ctx.is(at, "MethodCall") && ctx.matches_sig(at, written))
 }
 
-fn initializer(ctx: &Ctx, variable: u32) -> Option<u32> {
+pub fn initializer(ctx: &Ctx, variable: u32) -> Option<u32> {
     let declarator = ctx
         .parent(variable)
         .filter(|parent| ctx.is(*parent, "VariableDeclarator"))?;

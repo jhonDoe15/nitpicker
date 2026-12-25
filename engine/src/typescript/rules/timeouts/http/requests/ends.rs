@@ -1,6 +1,7 @@
 //! `forms/request-ends.mts`: whether a request that is never answered still ends: a limit on its socket, or code that
 //! destroys it and does not wait for the answer.
 use crate::typescript::rules::security_values::{is_function_node, member_name, variable_of};
+use crate::typescript::rules::support::nodes::function_binding;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::timeouts::config::resolve_function;
@@ -25,16 +26,6 @@ const BEFORE_ANSWER: [&str; 2] = ["socket", "finish"];
 
 fn event_of(call: Node) -> Option<String> {
     string_value(call.list("arguments").first().copied().flatten())
-}
-
-fn function_name(node: Node) -> Option<Node> {
-    if node.is("FunctionDeclaration") {
-        return node.node("id");
-    }
-    node.parent()
-        .filter(|parent| parent.is("VariableDeclarator"))?
-        .node("id")
-        .filter(|id| id.is("Identifier"))
 }
 
 fn member_read(value: Node) -> Option<String> {
@@ -75,7 +66,7 @@ impl<'c, 'a, 's> SentRequest<'c, 'a, 's> {
     }
 
     fn uses_of_function(&self, node: Node<'s>) -> Vec<Node<'s>> {
-        let Some(name) = function_name(node) else {
+        let Some(name) = function_binding(node) else {
             return Vec::new();
         };
         let references = variable_of(self.scopes, name)

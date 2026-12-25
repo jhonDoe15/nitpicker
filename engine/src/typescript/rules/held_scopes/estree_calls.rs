@@ -3,6 +3,7 @@
 use crate::typescript::rules::effects::flow::is_sync_callee;
 use crate::typescript::rules::effects::views::{Argument, CallView, Literal, SPREAD, Step, view_of};
 pub use crate::typescript::rules::support::nodes::is_function;
+use crate::typescript::rules::support::nodes::raw_text;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
@@ -41,16 +42,6 @@ fn step<'v>(node: &Node<'v>) -> Step<Node<'v>, Node<'v>> {
         step.name = Some("this".to_string());
     }
     step
-}
-
-/// `TemplateElement.value.raw`: the value is an object without a node type, so `Node::node` skips it.
-fn raw_text(quasi: Node) -> Option<String> {
-    match quasi.get("value") {
-        crate::typescript::rules::support::view::Value::Node(index) => {
-            quasi.view.at(index).text("raw").map(|raw| raw.into_owned())
-        }
-        _ => None,
-    }
 }
 
 fn text_of(node: Node) -> Option<String> {

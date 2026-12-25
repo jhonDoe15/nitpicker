@@ -85,25 +85,23 @@ fn is_public(method: Node, in_interface: bool) -> bool {
 }
 
 fn is_comparator_method(context: &Context, method: Node, in_interface: bool) -> bool {
-    method
-        .child_by_field_name("name")
-        .is_some_and(|name| context.text(name) == "compare")
+    is_public_comparison(context, method, in_interface, "compare", 2)
+}
+
+fn is_public_comparison(context: &Context, method: Node, in_interface: bool, name: &str, arity: usize) -> bool {
+    let reads = |field: &str, text: &str| {
+        method
+            .child_by_field_name(field)
+            .is_some_and(|part| context.text(part) == text)
+    };
+    reads("name", name)
         && is_public(method, in_interface)
-        && method
-            .child_by_field_name("type")
-            .is_some_and(|kind| context.text(kind) == "int")
-        && super::hierarchy::formals(method).len() == 2
+        && reads("type", "int")
+        && super::hierarchy::formals(method).len() == arity
 }
 
 fn is_compare_to(context: &Context, method: Node, in_interface: bool) -> bool {
-    method
-        .child_by_field_name("name")
-        .is_some_and(|name| context.text(name) == "compareTo")
-        && is_public(method, in_interface)
-        && method
-            .child_by_field_name("type")
-            .is_some_and(|kind| context.text(kind) == "int")
-        && super::hierarchy::formals(method).len() == 1
+    is_public_comparison(context, method, in_interface, "compareTo", 1)
 }
 
 pub fn comparison_contract_violated(context: &Context, method: Node) {

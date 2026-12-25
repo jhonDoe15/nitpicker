@@ -27,13 +27,12 @@ pub fn compiler_call(types: &mut Types, call: Node) -> Option<At> {
     } else {
         k::CALL_EXPRESSION
     };
-    let found = types
-        .handle_at(Some(kind), call.start(), call.end())
-        .and_then(|handle| At::of(types, &handle));
-    if found.is_none() {
-        types.refuse("the compiler has no node for a call of the file");
-    }
-    found
+    compiler_node_at(
+        types,
+        Some(kind),
+        call,
+        "the compiler has no node for a call of the file",
+    )
 }
 
 fn single_permit(scopes: &Scopes, call: Node) -> bool {
@@ -104,4 +103,15 @@ pub fn is_owned(types: Option<&mut Types>, scopes: &Scopes, kind: ScopeKind, ope
         (ScopeKind::Lock, None) => named_lock(scopes, opener),
         (ScopeKind::Lock, Some(origin)) => typed_lock(scopes, &origin, opener),
     }
+}
+
+/// The compiler's node of the kind at the place of an ESTree node.
+pub fn compiler_node_at(types: &mut Types, kind: Option<u32>, node: Node, missing: &'static str) -> Option<At> {
+    let found = types
+        .handle_at(kind, node.start(), node.end())
+        .and_then(|handle| At::of(types, &handle));
+    if found.is_none() {
+        types.refuse(missing);
+    }
+    found
 }

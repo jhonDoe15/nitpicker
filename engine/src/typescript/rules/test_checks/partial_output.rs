@@ -3,6 +3,7 @@ use super::runner_assertions::{IsArray, Verdict, runner_assertion_verdict};
 use super::{is_expect_call, is_fragment_match, is_known_array, is_text_argument, member_links};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::declared::{Module, arrays::is_declared_array};
+use crate::typescript::rules::support::nodes::called_node;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::property_name;
 use crate::typescript::rules::test_quality::runner_words::runner_word;
@@ -113,15 +114,6 @@ fn verdict_of<'s>(call: Node<'s>, is_array: &IsArray<'_, 's>) -> Option<Verdict>
     runner_assertion_verdict(call, is_array)
 }
 
-fn reported_node(call: Node) -> Option<Node> {
-    let callee = call.node("callee")?;
-    if callee.is("MemberExpression") {
-        callee.node("property")
-    } else {
-        Some(callee)
-    }
-}
-
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let module = Module {
@@ -135,7 +127,7 @@ pub fn check(context: &mut Context) {
         .filter(|node| node.is("CallExpression"))
         .filter_map(|call| {
             let verdict = verdict_of(call, &is_array)?;
-            let reported = reported_node(call)?;
+            let reported = called_node(call)?;
             Some((verdict, reported.start(), reported.end()))
         })
         .collect();

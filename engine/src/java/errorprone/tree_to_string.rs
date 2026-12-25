@@ -109,7 +109,7 @@ fn field_visible(context: &Context, node: Node, field: &FieldFacts) -> bool {
             current = parent(at);
         }
     }
-    field.reachable || (field.same_package && !field.is_private) || !field.is_private
+    field.reachable || !field.is_private
 }
 
 fn ancestors_have_owner(context: &Context, from: Node, owner: &str) -> bool {

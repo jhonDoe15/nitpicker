@@ -149,3 +149,9 @@ pub fn out_of_scope(
         .map(|access| tree.nodes[*access as usize].start)
         .collect()
 }
+
+pub fn next_sibling(ctx: &ctx::Ctx, node: u32) -> Option<u32> {
+    let siblings = ctx.kids(ctx.parent(node)?);
+    let at = siblings.iter().position(|sibling| *sibling == node)?;
+    siblings.get(at + 1).copied()
+}

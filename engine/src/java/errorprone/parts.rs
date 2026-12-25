@@ -12,10 +12,15 @@ pub fn open_paren(call: Node) -> usize {
 }
 
 pub fn new_keyword(creation: Node) -> usize {
-    crate::engine::source::children(creation)
+    first_of_kind(creation, "new")
+}
+
+/// Where the first child of the kind starts, or the node itself without one.
+pub fn first_of_kind(node: Node, kind: &str) -> usize {
+    crate::engine::source::children(node)
         .into_iter()
-        .find(|part| part.kind() == "new")
-        .map_or(creation.start_byte(), |new| new.start_byte())
+        .find(|part| part.kind() == kind)
+        .map_or(node.start_byte(), |part| part.start_byte())
 }
 
 pub fn name_text<'f>(context: &'f Context, named: Node) -> &'f str {

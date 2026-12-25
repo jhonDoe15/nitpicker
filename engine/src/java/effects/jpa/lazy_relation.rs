@@ -13,6 +13,7 @@ use crate::java::effects::flow::walk::Walker;
 use crate::java::effects::jdk;
 use crate::java::effects::kinds::summaries;
 use crate::java::effects::report::Report;
+use crate::java::effects::scopes::simple;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -112,10 +113,6 @@ fn parameter(flow: &MethodFlow, origins: &Origins, value: Option<Sources<'_>>) -
     let slots = origins.identity(Some(value?)).parameters;
     let count = descriptor::argument_count(&flow.def().desc);
     (0..count).find(|position| slots.contains(flow.parameter_slot(*position)))
-}
-
-fn simple(kind: &str) -> String {
-    kind[kind.rfind('/').map_or(0, |slash| slash + 1)..].replace('$', ".")
 }
 
 impl LazyRelation<'_> {

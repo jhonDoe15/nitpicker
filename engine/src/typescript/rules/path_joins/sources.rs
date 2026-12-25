@@ -2,6 +2,7 @@
 //! as written, and iteration callbacks that only read their parameters.
 use super::references::{has_unsafe_object_references, references_of};
 use crate::typescript::rules::security_values::{defs, variable_of};
+use crate::typescript::rules::support::nodes::is_key;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -93,10 +94,7 @@ pub fn is_module_call(scopes: &Scopes, call: Node, modules: &[&str]) -> bool {
 }
 
 fn is_encoding_key(key: Node) -> bool {
-    if key.is("Identifier") {
-        return key.name().as_deref() == Some("encoding");
-    }
-    key.is("Literal") && matches!(key.get("value"), Value::Text(..)) && key.text("value").as_deref() == Some("encoding")
+    is_key(key, "encoding")
 }
 
 /// `usesOrdinaryEncoding`: no options, or `utf8` given as a string or as the only kind of `encoding` option.

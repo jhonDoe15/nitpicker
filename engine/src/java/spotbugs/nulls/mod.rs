@@ -42,7 +42,7 @@ mod ways;
 
 use super::{Context, names};
 use crate::engine::source::{children, parent};
-use crate::java::helpers::has_modifier;
+use crate::java::helpers::{body_children, has_modifier};
 use effects::{How, Mode, Shared, Unit};
 pub use elsewhere::Elsewhere;
 use forward::{Flow, Kind, NULL, Site};
@@ -71,26 +71,6 @@ struct MemberUnit<'a> {
     initializer: Option<Initializer>,
 }
 
-fn body_of(class: Node) -> Option<Node> {
-    class
-        .child_by_field_name("body")
-        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
-}
-
-fn members(class: Node) -> Vec<Node> {
-    let Some(body) = body_of(class) else {
-        return Vec::new();
-    };
-    let mut found = children(body);
-    found.extend(
-        children(body)
-            .into_iter()
-            .filter(|part| part.kind() == "enum_body_declarations")
-            .flat_map(children),
-    );
-    found
-}
-
 struct Labels<'c, 'a> {
     context: &'c Context<'a>,
     own: &'c str,
@@ -114,7 +94,7 @@ impl<'a> Labels<'_, 'a> {
 
     fn constructor(&self) -> String {
         let outer = self.outer();
-        let first = members(self.class)
+        let first = body_children(self.class)
             .into_iter()
             .find(|member| member.kind() == "constructor_declaration");
         match first {
@@ -460,7 +440,7 @@ fn class<'a>(shared: &Shared<'_, 'a>, class: Node<'a>, own: &str) {
     let labels = Labels { context, own, class };
     let mut instance_nulls: HashMap<String, bool> = HashMap::new();
     let mut static_nulls: HashMap<String, bool> = HashMap::new();
-    for member in members(class) {
+    for member in body_children(class) {
         for MemberUnit {
             body,
             parameters,

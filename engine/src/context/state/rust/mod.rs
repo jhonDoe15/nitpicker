@@ -6,9 +6,9 @@ pub mod project;
 mod statements;
 mod values;
 
-use super::facts::Open;
-use super::facts::{Body, Declared};
-use crate::engine::source::{ParentTable, SourceFile, named_children, walk};
+use super::facts::{Body, Declared, Open};
+use crate::engine::nodes::sitter::code_children as children;
+use crate::engine::source::{ParentTable, SourceFile, walk};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
@@ -98,12 +98,5 @@ pub fn of(file: &SourceFile) -> Vec<Declared> {
             };
             owners::declared(file, item, &reach, owners::visit(file, target, &code))
         })
-        .collect()
-}
-
-fn children(node: Node) -> Vec<Node> {
-    named_children(node)
-        .into_iter()
-        .filter(|child| !child.kind().ends_with("comment"))
         .collect()
 }

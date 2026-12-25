@@ -4,7 +4,7 @@ mod fetch;
 pub mod find;
 pub mod render;
 mod value;
-mod walk;
+pub(crate) mod walk;
 
 use crate::typescript::ParsedFile;
 use crate::typescript::support::each_file::{Check, each_file, has_extension};

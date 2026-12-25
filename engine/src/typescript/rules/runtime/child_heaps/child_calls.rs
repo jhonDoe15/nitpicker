@@ -2,6 +2,7 @@
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::bindings::subprocess_bindings;
 use crate::typescript::rules::runtime::processes::callees::callee_method;
+use crate::typescript::rules::support::nodes::name_or_empty;
 use crate::typescript::rules::support::view::{Node, Value, View};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -86,12 +87,6 @@ pub fn static_text<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Option<S
     Some(value.nodes("quasis").into_iter().map(cooked).collect())
 }
 
-fn name_of(node: Option<Node>) -> String {
-    node.and_then(|node| node.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
-}
-
 /// `isCommand`: a command whose text matches the path pattern, or whose name matches the name pattern.
 pub fn is_command<'v>(env: Env<'_, '_, 'v>, command: Option<Node<'v>>, patterns: &Patterns) -> bool {
     if let Some(text) = static_text(env, command) {
@@ -104,7 +99,7 @@ pub fn is_command<'v>(env: Env<'_, '_, 'v>, command: Option<Node<'v>>, patterns:
             Some(command)
         }
     });
-    patterns.name.is_match(&name_of(name.flatten()))
+    patterns.name.is_match(&name_or_empty(name.flatten()))
 }
 
 /// `argumentTexts`: the text of every argument that is not spread, empty for the ones that are not static.
@@ -130,7 +125,7 @@ pub fn static_arguments<'v>(env: Env<'_, '_, 'v>, args: Node<'v>) -> Option<Vec<
             } else {
                 Some(element)
             };
-            static_text(env, Some(element)).or_else(|| (!FLAG_NAMES.is_match(&name_of(named))).then(String::new))
+            static_text(env, Some(element)).or_else(|| (!FLAG_NAMES.is_match(&name_or_empty(named))).then(String::new))
         })
         .collect()
 }

@@ -8,7 +8,8 @@ use super::hierarchy::{declared_method, formals, super_methods};
 use super::members::members;
 use super::nodes::name_position;
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::source::{named_children, parent};
+use crate::engine::source::named_children;
+use crate::java::errorprone::auto_value_fields::{is_abstract, methods};
 use crate::java::errorprone::parts::name_text;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::{Type, target};
@@ -29,23 +30,6 @@ const CLASS_KINDS: &[&str] = &[
 struct Getter<'t> {
     method: Node<'t>,
     fix: Fix,
-}
-
-fn methods<'t>(class: Node<'t>) -> Vec<Node<'t>> {
-    let Some(body) = class.child_by_field_name("body") else {
-        return Vec::new();
-    };
-    members(body)
-        .into_iter()
-        .filter(|member| member.kind() == "method_declaration")
-        .collect()
-}
-
-/// The `ABSTRACT` flag of the method's symbol: written, or implied for an interface method without a body.
-fn is_abstract(method: Node) -> bool {
-    has_modifier(method, "abstract")
-        || (parent(method).is_some_and(|body| body.kind() == "interface_body")
-            && method.child_by_field_name("body").is_none())
 }
 
 fn returned<'t>(method: Node<'t>) -> Option<Node<'t>> {

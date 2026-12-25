@@ -5,14 +5,13 @@
 //! read from the source (`processor_values` reads the values from the syntax tree); and the class files next to a
 //! file's classes that none of them accounts for. A type the index could not resolve compares by its written name.
 //! Not compared: code.
-use super::processor_audit::{body_members, body_of, class_file, record_components};
+use super::processor_audit::{body_members, class_file, record_components};
 use super::processor_values::{
     annotation_nodes, constant_difference, names_match, parameter_difference, throws_differ, type_surplus,
     value_difference,
 };
-use crate::engine::source::Up;
-use crate::engine::source::{SourceFile, named_children};
-use crate::java::helpers::has_modifier;
+use crate::engine::source::{SourceFile, Up, named_children};
+use crate::java::helpers::{class_body, has_modifier};
 use crate::java::types::classfile::{descriptor_method, descriptor_type};
 use crate::java::types::compiled::{ACC_PRIVATE, ACC_STATIC, CompiledClass};
 use crate::java::types::index::TypeIndex;
@@ -79,7 +78,7 @@ pub fn shape_difference(
     if let Some(extra) = type_surplus(
         file,
         declaration,
-        &body_of(declaration).into_iter().collect::<Vec<_>>(),
+        &class_body(declaration).into_iter().collect::<Vec<_>>(),
         &class.type_annotations,
     ) {
         return Some(format!("type annotation {extra}"));
@@ -328,7 +327,7 @@ fn header_annotations(file: &SourceFile, declaration: Node, name: &str) -> Vec<S
 
 /// The annotations written on an enum constant, which the type index does not keep.
 fn constant_annotations(file: &SourceFile, declaration: Node, name: &str) -> Vec<String> {
-    let Some(body) = body_of(declaration) else {
+    let Some(body) = class_body(declaration) else {
         return Vec::new();
     };
     let constant = named_children(body).into_iter().find(|part| {

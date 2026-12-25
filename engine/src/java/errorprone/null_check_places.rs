@@ -128,7 +128,7 @@ impl<'a> Gate<'a> {
 
     /// The accessor javac writes for a record component, when the record does not write it.
     pub(super) fn record_accessor(&self, method: &Method, declaration: Node<'a>) -> Option<bool> {
-        if !method.parameters.is_empty() || method.is_static {
+        if !method.takes_only_receiver() {
             return None;
         }
         let component = self.component(declaration, &method.name)?;

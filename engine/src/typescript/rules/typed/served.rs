@@ -8,7 +8,7 @@ use crate::engine::finding::Finding;
 use crate::typescript::rules::support::fixes::{Offered, Resolved};
 use crate::typescript::rules::{self, Listed, Reported};
 use crate::typescript::strings::Halves;
-use crate::typescript::typed::serve::{self, Answer, Kept};
+use crate::typescript::typed::serve::{self, Answer, Kept, absolute};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::path::Path;
@@ -150,13 +150,6 @@ fn received(sent: Sent) -> Reported {
         offered: Offered { fix, suggest },
         halves,
     }
-}
-
-fn absolute(path: &str) -> String {
-    std::path::absolute(path)
-        .ok()
-        .and_then(|path| path.to_str().map(String::from))
-        .unwrap_or_else(|| path.to_string())
 }
 
 /// What the server answered for the typed rules: their findings, or why it gives no types (the project does not load

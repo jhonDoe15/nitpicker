@@ -113,7 +113,7 @@ fn useless_classes(run: &mut Run, id: Id) {
     }
     let pattern = run.pattern;
     let node = pattern.node(id);
-    if node.kind != Kind::CharacterClass || node.negate {
+    if !node.is_plain_class() {
         return;
     }
     let parent = pattern.parent(id).map(|parent| pattern.node(parent).kind);

@@ -1,8 +1,8 @@
 //! Per-file facts for project passes: a token stream for duplicate detection and per-method metrics.
+use crate::engine::nodes::sitter::token_kind;
 use crate::engine::source::{SourceFile, Token};
 use crate::engine::{FileFacts, FunctionMetric};
 use crate::java::fields::Fields;
-use std::hash::{Hash, Hasher};
 use tree_sitter::Node;
 
 const DECISIONS: &[&str] = &[
@@ -26,15 +26,6 @@ const NESTING: &[&str] = &[
     "switch_expression",
     "lambda_expression",
 ];
-
-fn token_kind(file: &SourceFile, node: Node) -> u32 {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    node.kind_id().hash(&mut hasher);
-    if node.is_named() {
-        file.text_of(node).hash(&mut hasher);
-    }
-    hasher.finish() as u32
-}
 
 fn metric(file: &SourceFile, method: Node) -> FunctionMetric {
     let mut cyclomatic = 1u32;

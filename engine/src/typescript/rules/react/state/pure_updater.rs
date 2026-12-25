@@ -7,6 +7,7 @@ use crate::typescript::rules::react::effects::argument;
 use crate::typescript::rules::react::names::{function_label, is_component_name, unwrapped};
 use crate::typescript::rules::react::{hook_name, is_function, name_of, own_nodes, references_of};
 use crate::typescript::rules::security_values::defs;
+use crate::typescript::rules::support::nodes::outermost_member;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -74,20 +75,9 @@ fn effect_of<'s>(context: &Context, scopes: &Scopes<'_, 's>, node: Node<'s>) -> 
     })
 }
 
-fn member_root(identifier: Node) -> Node {
-    let mut top = identifier;
-    while let Some(parent) = top
-        .parent()
-        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(top))
-    {
-        top = parent;
-    }
-    top
-}
-
 fn changes_in_place<'s>(identifier: Node<'s>, mutators: Mutators) -> Option<Node<'s>> {
     let direct = identifier.parent()?;
-    let top = member_root(identifier);
+    let top = outermost_member(identifier);
     let holder = top.parent().filter(|_| top != identifier)?;
     let assigned = (holder.is("AssignmentExpression") && holder.node("left") == Some(top))
         || holder.is("UpdateExpression")

@@ -66,7 +66,11 @@ fn only_mock_annotations(context: &Context, holder: Node) -> bool {
 }
 
 fn annotated(context: &Context, holder: Node, wanted: &[&str]) -> bool {
-    annotations_of(holder)
+    any_annotation_of(context, annotations_of(holder), wanted)
+}
+
+pub fn any_annotation_of(context: &Context, annotations: Vec<Node>, wanted: &[&str]) -> bool {
+    annotations
         .into_iter()
         .any(|annotation| annotation_class(context, annotation).is_some_and(|class| wanted.contains(&class.as_str())))
 }

@@ -125,7 +125,7 @@ fn step_above(node: Node) -> Option<(Node, Option<String>)> {
     Some((parent, member_name(parent)))
 }
 
-fn is_callee(node: Node) -> bool {
+pub fn is_callee(node: Node) -> bool {
     let outer = outer_of(node);
     outer
         .parent()

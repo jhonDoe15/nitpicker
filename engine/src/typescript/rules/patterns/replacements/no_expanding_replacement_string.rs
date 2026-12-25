@@ -3,7 +3,8 @@
 use super::dollar_guards::has_dollar_guard;
 use super::replacement_values::is_safe_replacement;
 use crate::typescript::rules::Context;
-use crate::typescript::rules::patterns::syntax::callee_name_of;
+use crate::typescript::rules::support::nodes::callee_name;
+
 use crate::typescript::rules::signatures::Scope;
 use crate::typescript::rules::support::view::Node;
 
@@ -17,7 +18,7 @@ fn message(method: &str, value: &str) -> String {
 
 fn replacement_of<'v>(call: Node<'v>) -> Option<(Node<'v>, Node<'v>, String)> {
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
-    let method = callee_name_of(callee).filter(|method| method == "replace" || method == "replaceAll")?;
+    let method = callee_name(callee).filter(|method| method == "replace" || method == "replaceAll")?;
     let arguments = call.nodes("arguments");
     let replacement = arguments
         .get(1)

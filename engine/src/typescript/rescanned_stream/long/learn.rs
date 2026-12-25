@@ -1,7 +1,8 @@
 //! What holds a length from the data: variables by their symbol, members of `this` by their class, members of other
 //! objects by the name of the object and their own, and the functions that return one.
 use super::super::sources::{Place, Sources};
-use super::length::{Lengths, is_measure, last_name};
+use super::length::{Lengths, is_measure};
+use crate::typescript::server_actions::scan::called as last_name;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
     AssignmentTarget, BindingPattern, Expression, ObjectExpression, ObjectPropertyKind, PropertyKey, VariableDeclarator,

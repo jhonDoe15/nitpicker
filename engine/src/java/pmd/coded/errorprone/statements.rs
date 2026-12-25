@@ -1,7 +1,7 @@
 //! Error prone rules about statements in loops and singleton getters.
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::design::paths::{Symbol, local, symbol};
-use crate::java::pmd::coded::hit;
+use crate::java::pmd::coded::{hit, next_sibling};
 
 fn nth_ancestor(ctx: &Ctx, id: u32, at: usize) -> Option<u32> {
     ctx.ancestors(id).nth(at)
@@ -56,12 +56,6 @@ fn field_target(ctx: &Ctx, target: Option<u32>) -> bool {
             Some(Symbol::Field(..)) => true,
             None => false,
         })
-}
-
-fn next_sibling(ctx: &Ctx, id: u32) -> Option<u32> {
-    let siblings = ctx.kids(ctx.parent(id)?);
-    let at = siblings.iter().position(|kid| *kid == id)?;
-    siblings.get(at + 1).copied()
 }
 
 fn chained_assignment(ctx: &Ctx, write: u32) -> bool {

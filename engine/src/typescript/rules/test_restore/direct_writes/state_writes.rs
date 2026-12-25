@@ -3,7 +3,7 @@ use crate::typescript::rules::escaping::is_valid_regex;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 
 pub struct StateCall {
     pub key: String,

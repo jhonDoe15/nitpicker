@@ -1,9 +1,10 @@
 //! `no-string-as-regex`: a string passed to `match`, `matchAll` or `search`, and a regular expression built from a
 //! runtime string that was not escaped.
 use super::input_dependence::depends_on_input;
-use super::syntax::{callee_name_of, operands_of, resolve_constant, string_value, unwrapped};
+use super::syntax::{operands_of, resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::signatures::{Scope, name_of};
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -64,7 +65,7 @@ fn pattern_parts(node: Node) -> Vec<Node> {
 fn callback_list<'s>(function: Node<'s>, name: Node<'s>) -> Option<Node<'s>> {
     let call = function.parent().filter(|call| call.is("CallExpression"))?;
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
-    let element = callee_name_of(callee).is_some_and(|method| ELEMENT_CALLBACKS.contains(&method.as_str()))
+    let element = callee_name(callee).is_some_and(|method| ELEMENT_CALLBACKS.contains(&method.as_str()))
         && call.nodes("arguments").first() == Some(&function)
         && function.nodes("params").first() == Some(&name);
     element.then(|| callee.node("object")).flatten()
@@ -182,7 +183,7 @@ impl<'s> State<'_, '_, 's> {
         let Some(callee) = node.node("callee").filter(|callee| callee.is("MemberExpression")) else {
             return;
         };
-        let method = callee_name_of(callee).filter(|method| PATTERN_METHODS.contains(&method.as_str()));
+        let method = callee_name(callee).filter(|method| PATTERN_METHODS.contains(&method.as_str()));
         let argument = node
             .nodes("arguments")
             .first()

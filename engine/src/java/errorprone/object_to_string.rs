@@ -21,21 +21,21 @@ pub(super) fn qualify_type(context: &Context, at: Node, qualified: &str) -> Stri
         .iter()
         .position(|part| part.starts_with(char::is_uppercase))
         .unwrap_or(parts.len() - 1);
-    let mut names: Vec<&str> = Vec::new();
+    let mut start = first;
     for position in (first..parts.len()).rev() {
-        names.insert(0, parts[position]);
+        start = position;
         let found = context.resolver.class_name(at, parts[position]);
         if found.as_deref() == Some(&parts[..=position].join(".")) {
             break;
         }
         if position == first {
             if found.is_some() || context.resolver.is_variable(at, parts[position]) {
-                names.splice(0..0, parts[..first].iter().copied());
+                start = 0;
             }
             break;
         }
     }
-    names.join(".")
+    parts[start..].join(".")
 }
 
 /// The type the way `SuggestedFixes.prettyType` prints it.

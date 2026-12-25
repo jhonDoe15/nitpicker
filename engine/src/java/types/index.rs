@@ -943,6 +943,21 @@ impl TypeIndex {
             })
     }
 
+    /// The access flags of a field the class itself declares.
+    pub fn declared_flags(&self, class: &str, field: &str) -> Option<u32> {
+        let info = self.get(class)?;
+        info.fields
+            .iter()
+            .find(|declared| declared.name == field)
+            .map(|declared| declared.flags)
+    }
+
+    /// Whether the field the name stands for in the class carries one of the access flags.
+    pub fn field_has(&self, class: &str, field: &str, wanted: u32) -> bool {
+        self.field(class, field)
+            .is_some_and(|(_, field)| field.flags & wanted != 0)
+    }
+
     /// The type arguments a type has when seen as one of its supertypes: ArrayList<String> as Iterable gives [String].
     pub fn arguments_as(&self, kind: &Type, target: &str) -> Option<Vec<Type>> {
         match kind {

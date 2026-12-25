@@ -1,4 +1,5 @@
 //! What a Rust rule may name: tree-sitter-rust's node kinds and fields, and the snippets a `pattern` holds.
+use super::whole;
 use std::sync::LazyLock;
 
 /// Each named node kind of the grammar with the fields it has.
@@ -94,21 +95,6 @@ pub fn placed(snippet: &str) -> Result<(String, usize, usize), String> {
         }
     }
     Err("it is no Rust expression, statement, item, impl member, type or match arm".into())
-}
-
-fn whole(holder: tree_sitter::Node, start: usize, end: usize) -> bool {
-    if holder.start_byte() == start && holder.end_byte() == end {
-        return true;
-    }
-    let mut cursor = holder.walk();
-    let touching: Vec<_> = holder
-        .children(&mut cursor)
-        .filter(|child| child.end_byte() > start && child.start_byte() < end)
-        .collect();
-    !touching.is_empty()
-        && touching
-            .iter()
-            .all(|child| child.start_byte() >= start && child.end_byte() <= end)
 }
 
 /// The snippet with each metavariable that stands alone in braces written as `by` says, so it reads where a bare

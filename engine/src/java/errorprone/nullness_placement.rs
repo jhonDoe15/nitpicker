@@ -187,7 +187,7 @@ pub(super) fn delete_all(annotations: &[Mark]) -> Fix {
 }
 
 /// Annotations grouped by the bracket of the dimensions they stand before, outermost first.
-fn bracket_groups(dimensions: Node) -> Vec<(Vec<Node>, Node)> {
+pub fn bracket_groups(dimensions: Node) -> Vec<(Vec<Node>, Node)> {
     let mut groups = Vec::new();
     let mut current = Vec::new();
     for part in children(dimensions) {

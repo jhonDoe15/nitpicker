@@ -9,6 +9,7 @@ use super::super::Context;
 use super::locks::Privates;
 use crate::engine::source::{children, parent};
 use crate::java::helpers::has_modifier;
+use crate::java::spotbugs::order::java_hash;
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use std::collections::HashMap;
@@ -106,11 +107,6 @@ fn anonymous(node: Node) -> bool {
         current = parent(holder);
     }
     false
-}
-
-fn java_hash(text: &str) -> u32 {
-    text.encode_utf16()
-        .fold(0u32, |hash, unit| hash.wrapping_mul(31).wrapping_add(u32::from(unit)))
 }
 
 fn slots(methods: usize) -> u32 {

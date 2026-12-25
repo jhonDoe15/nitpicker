@@ -122,15 +122,7 @@ pub fn is_text(node: Node, text: &str) -> bool {
 
 /// `callName`: the callee's name, or the name of the member it calls.
 pub fn call_name(call: Node) -> Option<String> {
-    let callee = unwrapped(call.node("callee")?);
-    if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
-    }
-    if callee.is("MemberExpression") {
-        member_name(callee)
-    } else {
-        None
-    }
+    last_name(call.node("callee")?)
 }
 
 fn constant_initializer<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, depth: usize) -> Option<Node<'s>> {
@@ -228,4 +220,17 @@ pub fn property_named<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>, name:
         .filter(|entry| entry.is("Property"))
         .rfind(|entry| static_key(*entry).as_deref() == Some(name));
     found.and_then(|entry| entry.node("value"))
+}
+
+/// The name of an identifier, or of the member that the expression reads.
+pub fn last_name(callee: Node) -> Option<String> {
+    let target = unwrapped(callee);
+    if target.is("Identifier") {
+        return target.name().map(|name| name.into_owned());
+    }
+    if target.is("MemberExpression") {
+        member_name(target)
+    } else {
+        None
+    }
 }

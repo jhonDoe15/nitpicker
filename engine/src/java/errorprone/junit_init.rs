@@ -9,7 +9,7 @@ use super::nodes::name_position;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::ancestors;
 use crate::engine::source::{children, named_children};
-use crate::java::helpers::{has_modifier, simple_name};
+use crate::java::helpers::{class_members, has_modifier, simple_name};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 
@@ -130,24 +130,9 @@ pub fn is_junit4_test_class_of_any_kind(context: &Context, class: Node) -> bool 
     if runner_annotation(context, class, None, &RUNNERS).is_some() {
         return true;
     }
-    members(class)
+    class_members(class)
         .into_iter()
         .any(|member| member.kind() == "method_declaration" && annotated_on_overridden(context, member, &[TEST]))
-}
-
-pub fn members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
-    let Some(body) = class.child_by_field_name("body") else {
-        return Vec::new();
-    };
-    let mut found = Vec::new();
-    for part in named_children(body) {
-        if part.kind() == "enum_body_declarations" {
-            found.extend(named_children(part));
-        } else {
-            found.push(part);
-        }
-    }
-    found
 }
 
 pub fn enclosing_class(node: Node) -> Option<Node> {

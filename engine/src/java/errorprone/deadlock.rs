@@ -4,6 +4,7 @@ use super::parts::preferred;
 use super::qualify::qualify;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children};
+use crate::java::errorprone::hierarchy::supers;
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::model::flag;
 use tree_sitter::Node;
@@ -67,18 +68,6 @@ fn non_private_instantiator(context: &Context, name: &str) -> bool {
     !simple.trim_start_matches('$').starts_with("AutoValue_")
 }
 
-fn direct_supers(context: &Context, name: &str) -> Vec<String> {
-    let Some(info) = context.resolver.index.get(name) else {
-        return Vec::new();
-    };
-    let mut list: Vec<String> = info.superclass.iter().cloned().collect();
-    if info.superclass.is_none() && name != "java.lang.Object" {
-        list.push("java.lang.Object".to_string());
-    }
-    list.extend(info.interfaces.iter().cloned());
-    list
-}
-
 fn closure_edges(
     context: &Context,
     current: &str,
@@ -89,7 +78,7 @@ fn closure_edges(
     if current == stop {
         return;
     }
-    for parent in direct_supers(context, current) {
+    for parent in supers(context.resolver.index, current) {
         if !edges.iter().any(|edge| edge.0 == current && edge.1 == parent) {
             edges.push((current.to_string(), parent.clone()));
         }

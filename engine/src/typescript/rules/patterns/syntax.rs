@@ -1,5 +1,4 @@
 //! The syntax helpers the pattern and replacement rules share: unwrapping, constants, string values, operands.
-use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
@@ -42,16 +41,6 @@ pub fn string_value(node: Option<Node>) -> Option<String> {
     None
 }
 
-/// `calleeNameOf`: a called name, or the property of a plain member callee.
-pub fn callee_name_of(callee: Node) -> Option<String> {
-    if callee.is("Identifier") {
-        return name_of(Some(callee));
-    }
-    (callee.is("MemberExpression") && !callee.flag("computed"))
-        .then(|| name_of(callee.node("property")))
-        .flatten()
-}
-
 /// `operandsOf`: the operands of a chain of one operator, found level by level.
 pub fn operands_of<'v>(root: Node<'v>, operator: &str) -> Vec<Node<'v>> {
     let mut pending = vec![root];
@@ -74,7 +63,7 @@ fn unwrap_types(node: Node) -> Node {
     unwrap(node, TYPE_WRAPPERS)
 }
 
-fn constant_initializer<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, depth: usize) -> Option<Node<'v>> {
+pub fn constant_initializer<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, depth: usize) -> Option<Node<'v>> {
     if !node.is("Identifier") || depth > MAX_RESOLVE_DEPTH {
         return None;
     }
