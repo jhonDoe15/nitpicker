@@ -69,7 +69,12 @@ pub struct Sources<'v, 'f> {
 
 impl<'v, 'f> Sources<'v, 'f> {
     pub fn of(view: &'v View<'f>, bindings: &'v Bindings) -> Sources<'v, 'f> {
-        Sources { view, bindings, typer: OnceCell::new(), callers: OnceCell::new() }
+        Sources {
+            view,
+            bindings,
+            typer: OnceCell::new(),
+            callers: OnceCell::new(),
+        }
     }
 
     pub fn breaks(&self, value: u32, call: u32) -> bool {
@@ -85,9 +90,10 @@ impl<'v, 'f> Sources<'v, 'f> {
         }
         match view.kind(node) {
             "string_literal" | "raw_string_literal" | "integer_literal" | "boolean_literal" => Source::Fixed,
-            "reference_expression" | "parenthesized_expression" | "try_expression" | "unary_expression" => {
-                view.children(node).last().map_or(Source::Unknown, |inner| self.source(*inner, steps))
-            }
+            "reference_expression" | "parenthesized_expression" | "try_expression" | "unary_expression" => view
+                .children(node)
+                .last()
+                .map_or(Source::Unknown, |inner| self.source(*inner, steps)),
             "call_expression" => self.called(node, steps),
             "identifier" => self.held(node, steps),
             "macro_invocation" => self.composed(node, steps),
@@ -98,7 +104,11 @@ impl<'v, 'f> Sources<'v, 'f> {
     }
 
     fn composed(&self, node: u32, steps: usize) -> Source {
-        let pieces = Reader { view: self.view, bindings: self.bindings }.read(node);
+        let pieces = Reader {
+            view: self.view,
+            bindings: self.bindings,
+        }
+        .read(node);
         let values = pieces.iter().filter_map(|piece| match piece {
             Piece::Value(value) if *value != node => Some(self.source(*value, steps - 1)),
             Piece::Value(_) => Some(Source::Unknown),
@@ -108,7 +118,11 @@ impl<'v, 'f> Sources<'v, 'f> {
         if sources.contains(&Source::Text) {
             return Source::Text;
         }
-        if sources.contains(&Source::Unknown) { Source::Unknown } else { Source::Fixed }
+        if sources.contains(&Source::Unknown) {
+            Source::Unknown
+        } else {
+            Source::Fixed
+        }
     }
 
     fn called(&self, call: u32, steps: usize) -> Source {
@@ -124,31 +138,51 @@ impl<'v, 'f> Sources<'v, 'f> {
         if matches!(name, "replace" | "replacen") {
             let kept = arguments(view, call).first().is_some_and(|from| {
                 let text = view.text(*from);
-                matches!(view.kind(*from), "string_literal" | "raw_string_literal" | "char_literal")
-                    && !["\\'", "\\x27", "\"'"].iter().any(|quote| text.contains(quote))
+                matches!(
+                    view.kind(*from),
+                    "string_literal" | "raw_string_literal" | "char_literal"
+                ) && !["\\'", "\\x27", "\"'"].iter().any(|quote| text.contains(quote))
             });
-            return if !kept { Source::Fixed } else { self.source(value, steps - 1) };
+            return if !kept {
+                Source::Fixed
+            } else {
+                self.source(value, steps - 1)
+            };
         }
         let from = self.source(value, steps - 1);
         if MAKES_TEXT.contains(&name) {
             return if from == Source::Fixed { from } else { Source::Text };
         }
-        if HANDS_ON.contains(&name) { from } else { Source::Unknown }
+        if HANDS_ON.contains(&name) {
+            from
+        } else {
+            Source::Unknown
+        }
     }
 
     fn told(&self, access: u32) -> bool {
-        let field = self.view.field(access, "field").map(|field| self.view.text(field)).unwrap_or_default();
+        let field = self
+            .view
+            .field(access, "field")
+            .map(|field| self.view.text(field))
+            .unwrap_or_default();
         !field.starts_with(|letter: char| letter.is_ascii_digit()) && !generated(self.view, self.bindings, access)
     }
 
     fn typed(&self, node: u32) -> Source {
-        let known = |read: u32| self.bindings.resolve(read).map_or(Hint::Unknown, |binding| binding.hint.clone());
+        let known = |read: u32| {
+            self.bindings
+                .resolve(read)
+                .map_or(Hint::Unknown, |binding| binding.hint.clone())
+        };
         read_hint(&self.typer.get_or_init(|| Typer::new(self.view)).value(node, &known))
     }
 
     fn held(&self, name: u32, steps: usize) -> Source {
         let view = self.view;
-        let Some(binding) = self.bindings.resolve(name) else { return Source::Fixed };
+        let Some(binding) = self.bindings.resolve(name) else {
+            return Source::Fixed;
+        };
         if let Some(assigned) = assigned::last(view, self.bindings, name) {
             let value = view.field(assigned, "right");
             return value.map_or(Source::Unknown, |value| self.source(value, steps - 1));
@@ -171,7 +205,9 @@ impl<'v, 'f> Sources<'v, 'f> {
 
     fn listed(&self, holder: u32, steps: usize) -> bool {
         let view = self.view;
-        let Some(mut list) = holder_value(view, holder) else { return false };
+        let Some(mut list) = holder_value(view, holder) else {
+            return false;
+        };
         while let Some(inner) = match view.kind(list) {
             "reference_expression" => view.children(list).last().copied(),
             "call_expression" => receiver(view, list),
@@ -194,9 +230,11 @@ impl<'v, 'f> Sources<'v, 'f> {
         };
         match view.kind(list) {
             "array_expression" | "tuple_expression" | "reference_expression" => all(list),
-            "macro_invocation" if view.text(list).starts_with("vec!") => {
-                view.children(list).iter().filter(|child| view.kind(**child) == "token_tree").all(|items| all(*items))
-            }
+            "macro_invocation" if view.text(list).starts_with("vec!") => view
+                .children(list)
+                .iter()
+                .filter(|child| view.kind(**child) == "token_tree")
+                .all(|items| all(*items)),
             "identifier" => match self.bindings.resolve(list) {
                 None => true,
                 Some(held) => view
@@ -208,8 +246,10 @@ impl<'v, 'f> Sources<'v, 'f> {
     }
 
     fn chosen(&self, node: u32) -> Source {
-        let text =
-            self.view.below(node).any(|inner| matches!(self.view.kind(inner), "string_literal" | "raw_string_literal"));
+        let text = self
+            .view
+            .below(node)
+            .any(|inner| matches!(self.view.kind(inner), "string_literal" | "raw_string_literal"));
         if text { Source::Fixed } else { Source::Unknown }
     }
 
@@ -219,7 +259,10 @@ impl<'v, 'f> Sources<'v, 'f> {
         let Some(function) = closed else { return Source::Text };
         let callers = self.callers.get_or_init(|| Callers::of(view));
         let given = callers.given(view, function, binding.holder).unwrap_or_default();
-        let fixed = !given.is_empty() && given.iter().all(|given| self.source(*given, steps - 1) == Source::Fixed);
+        let fixed = !given.is_empty()
+            && given
+                .iter()
+                .all(|given| self.source(*given, steps - 1) == Source::Fixed);
         if fixed { Source::Fixed } else { Source::Text }
     }
 }
@@ -230,7 +273,11 @@ fn read_hint(hint: &Hint) -> Source {
         Hint::Written(text) => {
             let base = crate::rust::bindings::base(text);
             let extractor = base == "Path" && text.contains('<');
-            if TEXT_TYPES.contains(&base) && !extractor { Source::Text } else { Source::Unknown }
+            if TEXT_TYPES.contains(&base) && !extractor {
+                Source::Text
+            } else {
+                Source::Unknown
+            }
         }
         _ => Source::Unknown,
     }

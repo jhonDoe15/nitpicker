@@ -21,7 +21,10 @@ pub struct TokenTexts<'t, 'a> {
 }
 
 fn collapsed(text: &str) -> String {
-    text.split(is_space).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ")
+    text.split(is_space)
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 impl<'t, 'a> TokenTexts<'t, 'a> {

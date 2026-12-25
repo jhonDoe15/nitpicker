@@ -36,21 +36,38 @@ fn lines(packages: Option<&str>) -> Vec<u64> {
     }
     std::fs::write(library.join("Text.java"), LIBRARY).expect("library");
     std::fs::write(sources.join("UsesText.java"), USES).expect("uses");
-    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME")).join("bin").join("javac");
-    let compiled = Command::new(javac).arg("-d").arg(&classes).arg(library.join("Text.java")).env_remove("JAVA_TOOL_OPTIONS").status().expect("javac runs");
+    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME"))
+        .join("bin")
+        .join("javac");
+    let compiled = Command::new(javac)
+        .arg("-d")
+        .arg(&classes)
+        .arg(library.join("Text.java"))
+        .env_remove("JAVA_TOOL_OPTIONS")
+        .status()
+        .expect("javac runs");
     assert!(compiled.success());
     let out = dir.join("out.json");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&sources).args(["--rules", "_ErrorProne", "--classpath"]).arg(&classes).arg("--out").arg(&out);
+    command
+        .arg(&sources)
+        .args(["--rules", "_ErrorProne", "--classpath"])
+        .arg(&classes)
+        .arg("--out")
+        .arg(&out);
     command.args(["--errorprone-only", "CheckReturnValue"]);
     if let Some(listed) = packages {
         command.args(["--checkreturnvalue-packages", listed]);
     }
     assert!(command.status().expect("engine runs").success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let findings = report["findings"].as_array().expect("findings").iter();
-    let mut found: Vec<u64> = findings.filter(|row| row["rule"] == "CheckReturnValue").map(|row| row["line"].as_u64().expect("line")).collect();
+    let mut found: Vec<u64> = findings
+        .filter(|row| row["rule"] == "CheckReturnValue")
+        .map(|row| row["line"].as_u64().expect("line"))
+        .collect();
     found.sort_unstable();
     found
 }

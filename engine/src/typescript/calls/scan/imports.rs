@@ -9,12 +9,18 @@ use oxc_span::GetSpan;
 
 fn built(site: &Site, node: NodeId, into: &mut Vec<(String, Call)>) {
     let (_, parent) = site.up(node);
-    let AstKind::VariableDeclarator(declarator) = site.kind(parent) else { return };
-    let BindingPattern::BindingIdentifier(id) = &declarator.id else { return };
+    let AstKind::VariableDeclarator(declarator) = site.kind(parent) else {
+        return;
+    };
+    let BindingPattern::BindingIdentifier(id) = &declarator.id else {
+        return;
+    };
     let Some(symbol) = id.symbol_id.get() else { return };
     for reference in site.semantic.symbol_references(symbol) {
         let (child, parent) = site.up(reference.node_id());
-        let AstKind::StaticMemberExpression(member) = site.kind(parent) else { continue };
+        let AstKind::StaticMemberExpression(member) = site.kind(parent) else {
+            continue;
+        };
         if member.object.span() != site.kind(child).span() {
             continue;
         }
@@ -28,7 +34,12 @@ fn built(site: &Site, node: NodeId, into: &mut Vec<(String, Call)>) {
 }
 
 pub(super) fn imported(site: &Site, source: &str, imported: Option<String>, symbol: SymbolId) -> Import {
-    let mut import = Import { source: source.to_string(), imported, uses: Vec::new(), built: Vec::new() };
+    let mut import = Import {
+        source: source.to_string(),
+        imported,
+        uses: Vec::new(),
+        built: Vec::new(),
+    };
     for reference in site.semantic.symbol_references(symbol) {
         if !reference.is_value() {
             import.uses.push((None, Found::Value("used as a type")));

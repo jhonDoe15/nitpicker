@@ -17,7 +17,11 @@ pub fn fields<'u>(files: impl Iterator<Item = &'u SourceFile>) -> HashSet<String
                 return;
             }
             for declarator in crate::java::helpers::declarators(node) {
-                found.extend(declarator.child_by_field_name("name").map(|name| file.text_of(name).to_string()));
+                found.extend(
+                    declarator
+                        .child_by_field_name("name")
+                        .map(|name| file.text_of(name).to_string()),
+                );
             }
         });
     }
@@ -58,7 +62,9 @@ impl Mentions {
             .collect();
         let mut found = Mentions::default();
         for text in &texts {
-            found.unread.extend(words(text).filter(|word| fields.contains(*word)).map(str::to_string));
+            found
+                .unread
+                .extend(words(text).filter(|word| fields.contains(*word)).map(str::to_string));
         }
         for file in files {
             quoted(file, fields, &mut found.quoted);

@@ -37,11 +37,17 @@ fn chained_subject<'t>(text: &'t str, node: Node) -> Option<&'t str> {
 }
 
 pub fn check(context: &mut Context) {
-    let Some(program) = effect_program(context, RULE) else { return };
+    let Some(program) = effect_program(context, RULE) else {
+        return;
+    };
     let text = context.file.text;
     let mut found = Vec::new();
     for node in program.subtree().filter(|node| node.is("ConditionalExpression")) {
-        let in_chain = node.parent().is_some_and(|parent| parent.is("ConditionalExpression") && parent.node("alternate") == Some(node) && chained_subject(text, parent).is_some());
+        let in_chain = node.parent().is_some_and(|parent| {
+            parent.is("ConditionalExpression")
+                && parent.node("alternate") == Some(node)
+                && chained_subject(text, parent).is_some()
+        });
         if in_chain {
             continue;
         }

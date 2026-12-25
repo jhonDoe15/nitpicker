@@ -34,7 +34,14 @@ impl ClassPath {
         };
         let ((directories, archives), (behind_directories, behind_archives)) = (split(entries), split(behind));
         let behind_listed = OnceLock::new();
-        ClassPath { store, directories, archives, behind_directories, behind_listed, behind_archives }
+        ClassPath {
+            store,
+            directories,
+            archives,
+            behind_directories,
+            behind_listed,
+            behind_archives,
+        }
     }
 
     pub fn store(&self) -> &Store {
@@ -44,10 +51,18 @@ impl ClassPath {
     /// The manifest of the jar the class is read from; `None` for a class of a folder or of the JDK.
     pub fn manifest(&self, internal_name: &str) -> Option<String> {
         let resource = format!("{internal_name}.class");
-        if self.directories.iter().any(|directory| directory.join(&resource).is_file()) {
+        if self
+            .directories
+            .iter()
+            .any(|directory| directory.join(&resource).is_file())
+        {
             return None;
         }
-        let jar = self.archives.iter().chain(&self.behind_archives).find(|archive| archive.has(&resource))?;
+        let jar = self
+            .archives
+            .iter()
+            .chain(&self.behind_archives)
+            .find(|archive| archive.has(&resource))?;
         String::from_utf8(jar.read("META-INF/MANIFEST.MF")?).ok()
     }
 
@@ -62,7 +77,10 @@ impl ClassPath {
         }
         let in_archive = |archives: &[Arc<Jar>]| {
             let archive = archives.iter().find(|archive| archive.has(&resource))?;
-            Some((format!("{}!{resource}", archive.path.display()), archive.read(&resource)))
+            Some((
+                format!("{}!{resource}", archive.path.display()),
+                archive.read(&resource),
+            ))
         };
         let packed = !resource.starts_with("META-INF/");
         if let Some((origin, bytes)) = in_archive(&self.archives).filter(|_| packed) {

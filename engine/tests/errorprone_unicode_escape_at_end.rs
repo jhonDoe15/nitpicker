@@ -33,13 +33,24 @@ fn escape_rows(name: &str, source: &str) -> Vec<(u64, u64)> {
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"] == "UnicodeEscape")
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column")))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["column"].as_u64().expect("column"),
+            )
+        })
         .collect()
 }
 
 #[test]
 fn a_file_that_ends_inside_an_escape_is_read_to_its_end() {
-    for (name, end) in [("one", "\\u"), ("two", "\\uu"), ("digit", "\\u0"), ("digits", "\\u004"), ("slash", "\\")] {
+    for (name, end) in [
+        ("one", "\\u"),
+        ("two", "\\uu"),
+        ("digit", "\\u0"),
+        ("digits", "\\u004"),
+        ("slash", "\\"),
+    ] {
         let source = format!("class Cut {{}} // \\u0041\n// {end}");
         assert_eq!(escape_rows(name, &source), vec![(1, 22)], "{source:?}");
     }

@@ -11,7 +11,10 @@ pub fn method<'b>(call: &'b CallExpression<'b>) -> Option<(&'b str, &'b Expressi
 }
 
 pub fn argument<'b>(call: &'b CallExpression<'b>, at: usize) -> Option<&'b Expression<'b>> {
-    call.arguments.get(at).and_then(Argument::as_expression).map(Expression::get_inner_expression)
+    call.arguments
+        .get(at)
+        .and_then(Argument::as_expression)
+        .map(Expression::get_inner_expression)
 }
 
 /// A separator as text, with a byte and a line pattern written as the character they stand for.

@@ -32,7 +32,11 @@ impl Parser {
 
     /// The class whose `[` (or the character before its first item) is at `at`; read past its `]` when `consume`.
     pub fn class(&mut self, consume: bool) -> Parsed<()> {
-        let mut items = Items { node: false, bits: false, last_bits: false };
+        let mut items = Items {
+            node: false,
+            bits: false,
+            last_bits: false,
+        };
         let mut c = self.next();
         loop {
             match char::from_u32(c).unwrap_or('\u{1}') {
@@ -67,7 +71,11 @@ impl Parser {
                         if !right && items.node && items.last_bits {
                             return fail("Bad intersection syntax", self.at - 1);
                         }
-                        items = Items { node: true, bits: false, last_bits: false };
+                        items = Items {
+                            node: true,
+                            bits: false,
+                            last_bits: false,
+                        };
                         continue;
                     }
                 }

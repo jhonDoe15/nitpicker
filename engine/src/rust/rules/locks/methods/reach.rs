@@ -18,11 +18,17 @@ impl<'f> Methods<'f> {
         for facts in files.values() {
             let Methods { by_id, fields } = packages.entry(&facts.package).or_default();
             for method in &facts.methods {
-                by_id.entry(method.id.as_str()).and_modify(|kept| *kept = None).or_insert(Some(method));
+                by_id
+                    .entry(method.id.as_str())
+                    .and_modify(|kept| *kept = None)
+                    .or_insert(Some(method));
             }
             for field in &facts.fields {
                 let key = (field.owner.as_str(), field.name.as_str());
-                fields.entry(key).and_modify(|kept| *kept = None).or_insert(Some(field.written.as_str()));
+                fields
+                    .entry(key)
+                    .and_modify(|kept| *kept = None)
+                    .or_insert(Some(field.written.as_str()));
             }
         }
         packages
@@ -38,7 +44,10 @@ impl<'f> Methods<'f> {
     }
 
     pub fn locks_again(&self, root: &'f Call, held: &Take, library: Library) -> Option<&'f str> {
-        self.reached(root).into_iter().find(|(_, take)| take.clashes(held, library)).map(|(name, _)| name)
+        self.reached(root)
+            .into_iter()
+            .find(|(_, take)| take.clashes(held, library))
+            .map(|(name, _)| name)
     }
 
     pub fn reached(&self, root: &'f Call) -> Vec<(&'f str, &'f Take)> {
@@ -46,12 +55,20 @@ impl<'f> Methods<'f> {
         let mut waiting = vec![root];
         let mut takes = Vec::new();
         while let Some(call) = waiting.pop() {
-            let Some(method) = self.by_id.get(call.target.as_str()).copied().flatten() else { continue };
+            let Some(method) = self.by_id.get(call.target.as_str()).copied().flatten() else {
+                continue;
+            };
             if (method.asynchronous && !call.awaited) || !seen.insert(method.id.as_str()) {
                 continue;
             }
             let open = |choice: &Choice| !choice.rules_out(&call.choice, &root.choice);
-            takes.extend(method.takes.iter().filter(|(_, choice)| open(choice)).map(|(take, _)| (&*call.name, take)));
+            takes.extend(
+                method
+                    .takes
+                    .iter()
+                    .filter(|(_, choice)| open(choice))
+                    .map(|(take, _)| (&*call.name, take)),
+            );
             waiting.extend(method.calls.iter().filter(|call| open(&call.choice)));
         }
         takes

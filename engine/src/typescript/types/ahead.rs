@@ -27,7 +27,9 @@ impl Ahead {
 
 /// The nodes rules mostly ask about: what is called, read from, passed, compared, tested or returned.
 pub fn likely_nodes(table: &NodeTable) -> Vec<u32> {
-    (ROOT + 1..table.count()).filter(|index| is_likely(table, *index)).collect()
+    (ROOT + 1..table.count())
+        .filter(|index| is_likely(table, *index))
+        .collect()
 }
 
 fn is_likely(table: &NodeTable, index: u32) -> bool {
@@ -39,8 +41,13 @@ fn is_likely(table: &NodeTable, index: u32) -> bool {
     match kind {
         ARROW_FUNCTION => table.kind(owner) == CALL_EXPRESSION,
         PARAMETER => table.kind(owner) == ARROW_FUNCTION,
-        IDENTIFIER | THIS_KEYWORD | PROPERTY_ACCESS_EXPRESSION | ELEMENT_ACCESS_EXPRESSION | CALL_EXPRESSION
-        | PREFIX_UNARY_EXPRESSION | BINARY_EXPRESSION => is_value_place(table, owner, index),
+        IDENTIFIER
+        | THIS_KEYWORD
+        | PROPERTY_ACCESS_EXPRESSION
+        | ELEMENT_ACCESS_EXPRESSION
+        | CALL_EXPRESSION
+        | PREFIX_UNARY_EXPRESSION
+        | BINARY_EXPRESSION => is_value_place(table, owner, index),
         _ => false,
     }
 }
@@ -48,8 +55,16 @@ fn is_likely(table: &NodeTable, index: u32) -> bool {
 fn is_value_place(table: &NodeTable, owner: u32, index: u32) -> bool {
     match table.kind(owner) {
         PROPERTY_ACCESS_EXPRESSION => table.child(owner, "expression") == Some(index),
-        CALL_EXPRESSION | ELEMENT_ACCESS_EXPRESSION | TYPE_OF_EXPRESSION | PREFIX_UNARY_EXPRESSION | BINARY_EXPRESSION
-        | CONDITIONAL_EXPRESSION | AS_EXPRESSION | EXPRESSION_STATEMENT | IF_STATEMENT | RETURN_STATEMENT => true,
+        CALL_EXPRESSION
+        | ELEMENT_ACCESS_EXPRESSION
+        | TYPE_OF_EXPRESSION
+        | PREFIX_UNARY_EXPRESSION
+        | BINARY_EXPRESSION
+        | CONDITIONAL_EXPRESSION
+        | AS_EXPRESSION
+        | EXPRESSION_STATEMENT
+        | IF_STATEMENT
+        | RETURN_STATEMENT => true,
         _ => false,
     }
 }

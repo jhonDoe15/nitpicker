@@ -18,9 +18,16 @@ fn mentions<'b>(sources: &Sources<'b>, expression: &'b Expression<'b>, seen: &mu
     }
     says(sources, expression.span())
         || sources.nodes.within(expression.span()).any(|(_, kind)| {
-            let AstKind::IdentifierReference(name) = kind else { return false };
-            let Some(symbol) = sources.nodes.symbol(name) else { return false };
-            let declared = sources.nodes.declarator(symbol).and_then(|declarator| declarator.init.as_ref());
+            let AstKind::IdentifierReference(name) = kind else {
+                return false;
+            };
+            let Some(symbol) = sources.nodes.symbol(name) else {
+                return false;
+            };
+            let declared = sources
+                .nodes
+                .declarator(symbol)
+                .and_then(|declarator| declarator.init.as_ref());
             declared.is_some_and(|value| mentions(sources, value, seen))
         })
 }

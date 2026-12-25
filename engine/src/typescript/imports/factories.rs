@@ -1,10 +1,10 @@
 //! The bindings the compiler counts as used beyond plain value references, and the references it does not count.
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{Class, Function, IdentifierReference, ImportDeclaration, ImportDeclarationSpecifier};
+use oxc_ast::ast::{Declaration, ExportDeclaration, TSImportEqualsDeclaration, TSModuleReference};
 use oxc_ast::ast::{Expression, JSXAttributeItem, JSXAttributeName, ObjectPropertyKind};
 use oxc_ast::ast::{JSXElementName, JSXOpeningElement, JSXOpeningFragment, PropertyDefinition};
 use oxc_ast::ast::{TSEnumDeclaration, TSExternalModuleDeclaration, TSGlobalDeclaration, TSMethodSignature};
-use oxc_ast::ast::{Declaration, ExportDeclaration, TSImportEqualsDeclaration, TSModuleReference};
 use oxc_ast::ast::{TSNamespaceDeclaration, TSPropertySignature, VariableDeclaration};
 use oxc_ast_visit::{Visit, walk};
 use oxc_semantic::Semantic;
@@ -55,7 +55,9 @@ impl<'s, 'a> Factories<'s, 'a> {
 
     /// Whether the compiler keeps the import: it has no bindings, or a binding has a use outside an ambient context.
     pub(super) fn emits(&self, import: &ImportDeclaration) -> bool {
-        let Some(specifiers) = &import.specifiers else { return true };
+        let Some(specifiers) = &import.specifiers else {
+            return true;
+        };
         if import.import_kind.is_type() {
             return false;
         }
@@ -94,7 +96,9 @@ impl<'s, 'a> Factories<'s, 'a> {
         let scoping = self.semantic.scoping();
         let root = scoping.root_scope_id();
         let import = |name: &str| {
-            scoping.get_binding(root, name.into()).is_some_and(|symbol| scoping.symbol_flags(symbol).is_import())
+            scoping
+                .get_binding(root, name.into())
+                .is_some_and(|symbol| scoping.symbol_flags(symbol).is_import())
         };
         if self.tags.iter().any(|name| import(name)) {
             return Some("a lowercase JSX tag named like an import");
@@ -150,7 +154,13 @@ impl<'a> Visit<'a> for Factories<'_, 'a> {
         }
         if self.ambient > 0 {
             self.ambient_reads.insert(id);
-        } else if let Some(symbol) = self.semantic.scoping().get_reference(id).symbol_id().filter(|_| self.in_key) {
+        } else if let Some(symbol) = self
+            .semantic
+            .scoping()
+            .get_reference(id)
+            .symbol_id()
+            .filter(|_| self.in_key)
+        {
             self.used.insert(symbol);
         }
     }
@@ -232,11 +242,14 @@ impl JsxImports {
 }
 
 fn spreads_props(item: &JSXAttributeItem) -> bool {
-    let JSXAttributeItem::SpreadAttribute(spread) = item else { return false };
+    let JSXAttributeItem::SpreadAttribute(spread) = item else {
+        return false;
+    };
     match spread.argument.without_parentheses() {
-        Expression::ObjectExpression(object) => {
-            object.properties.iter().any(|property| matches!(property, ObjectPropertyKind::SpreadProperty(_)))
-        }
+        Expression::ObjectExpression(object) => object
+            .properties
+            .iter()
+            .any(|property| matches!(property, ObjectPropertyKind::SpreadProperty(_))),
         _ => true,
     }
 }

@@ -31,12 +31,20 @@ pub struct FrameworkTypes {
 pub fn framework_types(program: Node) -> FrameworkTypes {
     let mut types = FrameworkTypes::default();
     for statement in program.nodes("body") {
-        let Some(module) = statement.node("source").filter(|_| statement.is("ImportDeclaration")).and_then(string_of) else { continue };
+        let Some(module) = statement
+            .node("source")
+            .filter(|_| statement.is("ImportDeclaration"))
+            .and_then(string_of)
+        else {
+            continue;
+        };
         if !MODULES.contains(&module.as_str()) {
             continue;
         }
         for specifier in statement.nodes("specifiers") {
-            let Some(local) = name_of(specifier.node("local")) else { continue };
+            let Some(local) = name_of(specifier.node("local")) else {
+                continue;
+            };
             if specifier.is("ImportSpecifier") {
                 let imported = name_of(specifier.node("imported")).unwrap_or_default();
                 types.named.insert(local, format!("{module}.{imported}"));
@@ -52,7 +60,9 @@ fn type_name(types: &FrameworkTypes, name: Node) -> Option<String> {
     if name.is("Identifier") {
         return types.named.get(name.name()?.as_ref()).cloned();
     }
-    let left = name.node("left").filter(|left| name.is("TSQualifiedName") && left.is("Identifier"))?;
+    let left = name
+        .node("left")
+        .filter(|left| name.is("TSQualifiedName") && left.is("Identifier"))?;
     let module = types.namespaces.get(left.name()?.as_ref())?;
     Some(format!("{module}.{}", name_of(name.node("right"))?))
 }
@@ -64,7 +74,11 @@ fn roles_of(types: &FrameworkTypes, annotated: Option<Node>, roles: &mut Vec<Rol
             roles_of(types, Some(part), roles);
         }
     } else if kind.is("TSTypeReference") {
-        roles.extend(kind.node("typeName").and_then(|name| type_name(types, name)).and_then(|name| role_of(&name)));
+        roles.extend(
+            kind.node("typeName")
+                .and_then(|name| type_name(types, name))
+                .and_then(|name| role_of(&name)),
+        );
     }
 }
 

@@ -61,20 +61,31 @@ fn with_index<T>(types: &mut Types, visit: impl FnOnce(&mut Types, &mut Index) -
 fn findings(types: &mut Types, path: &str) -> Vec<(Iteration, String)> {
     let known: Option<Vec<Iteration>> = {
         let Store(stored) = types.take_store();
-        let found = stored.as_ref().and_then(|built| built.as_ref().ok()).and_then(|index| index.by_file.get(path).cloned());
+        let found = stored
+            .as_ref()
+            .and_then(|built| built.as_ref().ok())
+            .and_then(|index| index.by_file.get(path).cloned());
         types.put_store(Store(stored));
         found
     };
     let iterations = match known {
         Some(iterations) => iterations,
         None => {
-            let Some(root) = root_of(types, path) else { return Vec::new() };
+            let Some(root) = root_of(types, path) else {
+                return Vec::new();
+            };
             iterations_in(types, &root)
         }
     };
     let mut found = Vec::new();
     for iteration in iterations.into_iter().filter(|iteration| !iteration.guarded) {
-        let followed = with_index(types, |types, index| if index.is_intended(&iteration.node) { None } else { index.followed(types, &iteration.flag.key) });
+        let followed = with_index(types, |types, index| {
+            if index.is_intended(&iteration.node) {
+                None
+            } else {
+                index.followed(types, &iteration.flag.key)
+            }
+        });
         let Some(followed) = followed.flatten() else { continue };
         let type_text = types.type_text(&iteration.element);
         let text = message(&iteration, &type_text, &followed);

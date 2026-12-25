@@ -9,10 +9,10 @@ mod sym;
 mod tokens;
 pub(super) mod tree;
 
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::nodes::name_position;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::parent;
 use tree_sitter::Node;
 
@@ -23,7 +23,13 @@ const DISABLED: &str = "com.google.errorprone.annotations.InlineMeValidationDisa
 fn disabled(context: &Context, node: Node) -> bool {
     let mut current = Some(node);
     while let Some(at) = current {
-        if super::DECLARATIONS.contains(&at.kind()) && context.resolver.annotation_names(at).iter().any(|name| name == DISABLED) {
+        if super::DECLARATIONS.contains(&at.kind())
+            && context
+                .resolver
+                .annotation_names(at)
+                .iter()
+                .any(|name| name == DISABLED)
+        {
             return true;
         }
         current = parent(at);
@@ -36,22 +42,41 @@ fn mismatch(inferred: &data::Data, written: &data::Data) -> Option<String> {
     let shown = |names: &[String]| format!("[{}]", names.join(", "));
     let mut message = String::new();
     if !tokens::equivalent(&written.replacement, &inferred.replacement) {
-        message.push_str(&format!("\nReplacement text: \n  InferredFromBody: {}\n  FromAnnotation: {}", inferred.replacement, written.replacement));
+        message.push_str(&format!(
+            "\nReplacement text: \n  InferredFromBody: {}\n  FromAnnotation: {}",
+            inferred.replacement, written.replacement
+        ));
     }
     if set(&inferred.imports) != set(&written.imports) {
-        message.push_str(&format!("\nImports: \n  InferredFromBody: {}\n  FromAnnotation: {}", shown(&inferred.imports), shown(&written.imports)));
+        message.push_str(&format!(
+            "\nImports: \n  InferredFromBody: {}\n  FromAnnotation: {}",
+            shown(&inferred.imports),
+            shown(&written.imports)
+        ));
     }
     if set(&inferred.static_imports) != set(&written.static_imports) {
-        message.push_str(&format!("\nStatic imports: \n  InferredFromBody: {}\n  FromAnnotation: {}", shown(&inferred.static_imports), shown(&written.static_imports)));
+        message.push_str(&format!(
+            "\nStatic imports: \n  InferredFromBody: {}\n  FromAnnotation: {}",
+            shown(&inferred.static_imports),
+            shown(&written.static_imports)
+        ));
     }
     (!message.is_empty()).then(|| format!("There is a mismatch between the implementation of the method and the replacement suggested in the annotation.{message}"))
 }
 
 pub fn inline_me_validator(context: &Context, method: Node) {
-    if !matches!(method.tag(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "annotation_type_element_declaration") {
+    if !matches!(
+        method.tag(),
+        "method_declaration"
+            | "constructor_declaration"
+            | "compact_constructor_declaration"
+            | "annotation_type_element_declaration"
+    ) {
         return;
     }
-    let Some((annotation, written)) = data::from_declaration(context, method) else { return };
+    let Some((annotation, written)) = data::from_declaration(context, method) else {
+        return;
+    };
     if disabled(context, method) {
         return;
     }

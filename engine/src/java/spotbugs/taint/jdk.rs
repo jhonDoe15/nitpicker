@@ -20,18 +20,33 @@ fn rows() -> &'static HashMap<Key, Row> {
     static ROWS: OnceLock<HashMap<Key, Row>> = OnceLock::new();
     ROWS.get_or_init(|| {
         let mut rows = HashMap::new();
-        for line in include_str!("jdk-taint.tsv").lines().filter(|line| !line.starts_with('#') && !line.is_empty()) {
+        for line in include_str!("jdk-taint.tsv")
+            .lines()
+            .filter(|line| !line.starts_with('#') && !line.is_empty())
+        {
             let parts: Vec<&str> = line.split('\t').collect();
-            let [owner, name, parameters, result, flags] = parts[..] else { continue };
+            let [owner, name, parameters, result, flags] = parts[..] else {
+                continue;
+            };
             let value = result.split('+').fold(Value::SAFE, |value, part| match part {
                 "tainted" => value.merge(Value::TAINTED),
                 "unknown" => value.merge(Value::UNKNOWN),
-                "this" => Value { params: value.params | THIS, ..value },
-                arg if arg.starts_with("arg") => Value { params: value.params | 1 << arg[3..].parse::<u32>().unwrap_or(0), ..value },
+                "this" => Value {
+                    params: value.params | THIS,
+                    ..value
+                },
+                arg if arg.starts_with("arg") => Value {
+                    params: value.params | 1 << arg[3..].parse::<u32>().unwrap_or(0),
+                    ..value
+                },
                 _ => value,
             });
             let tags = if flags.contains("xss") { XSS } else { 0 } | if flags.contains("crlf") { CRLF } else { 0 };
-            let row = Row { result: Value { tags, ..value }, mutates: flags.contains("mutates"), spoils: flags.contains("spoils") };
+            let row = Row {
+                result: Value { tags, ..value },
+                mutates: flags.contains("mutates"),
+                spoils: flags.contains("spoils"),
+            };
             rows.insert((owner.to_string(), name.to_string(), parameters.to_string()), row);
         }
         rows

@@ -1,7 +1,7 @@
 //! `findColor` and `namedColor` of `color-text.mts`.
-use super::declarations::{declared_values, named_values, Scan};
+use super::declarations::{Scan, declared_values, named_values};
 use super::forms::{arbitrary_value, function_call, hex_color, whole_function, whole_hex};
-use super::text::{encode, exact_word, folded_word, trimmed, Text};
+use super::text::{Text, encode, exact_word, folded_word, trimmed};
 
 /// What `findColor` knows about the place of the text.
 pub struct Context {
@@ -17,7 +17,12 @@ fn without_urls(text: Text) -> Vec<u32> {
     let mut index = 0;
     while index < text.len() {
         let opening = folded_word(text, index, "url(");
-        let closing = opening.and_then(|open| text[open..].iter().position(|code| *code == u32::from(b')')).map(|offset| open + offset));
+        let closing = opening.and_then(|open| {
+            text[open..]
+                .iter()
+                .position(|code| *code == u32::from(b')'))
+                .map(|offset| open + offset)
+        });
         match closing {
             Some(close) => index = close + 1,
             None if opening.is_some() => {
@@ -39,7 +44,9 @@ fn without_comments(text: Text) -> Vec<u32> {
     let mut index = 0;
     while index < text.len() {
         let closing = exact_word(text, index, "/*").and_then(|open| {
-            (open..text.len().saturating_sub(1)).find(|at| text[*at] == u32::from(b'*') && text[*at + 1] == u32::from(b'/')).map(|at| at + 2)
+            (open..text.len().saturating_sub(1))
+                .find(|at| text[*at] == u32::from(b'*') && text[*at + 1] == u32::from(b'/'))
+                .map(|at| at + 2)
         });
         match closing {
             Some(end) => index = end,
@@ -63,11 +70,15 @@ fn color_in(text: Text, css: bool) -> Option<String> {
 }
 
 fn declared_color(text: Text, scan: Scan) -> Option<String> {
-    declared_values(text, scan).into_iter().find_map(|(start, end)| color_in(&text[start..end], false))
+    declared_values(text, scan)
+        .into_iter()
+        .find_map(|(start, end)| color_in(&text[start..end], false))
 }
 
 fn declared_named_color(text: Text) -> Option<String> {
-    named_values(text).into_iter().find_map(|(start, end)| named_color(&text[start..end]))
+    named_values(text)
+        .into_iter()
+        .find_map(|(start, end)| named_color(&text[start..end]))
 }
 
 fn whole_color(text: Text, loose: bool) -> Option<String> {
@@ -77,9 +88,15 @@ fn whole_color(text: Text, loose: bool) -> Option<String> {
 /// `findColor`.
 pub fn find_color(raw: Text, context: &Context) -> Option<String> {
     let urls_removed = without_urls(raw);
-    let text = if context.css { without_comments(&urls_removed) } else { urls_removed };
+    let text = if context.css {
+        without_comments(&urls_removed)
+    } else {
+        urls_removed
+    };
     let loose = context.css || context.style || context.color_position;
-    if context.whole && let Some(color) = whole_color(trimmed(&text), loose) {
+    if context.whole
+        && let Some(color) = whole_color(trimmed(&text), loose)
+    {
         return Some(color);
     }
     let embedded = if loose { color_in(&text, context.css) } else { None };
@@ -97,25 +114,154 @@ pub fn named_color(text: Text) -> Option<String> {
 }
 
 const NAMED_COLORS: [&str; 148] = [
-    "aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black", "blanchedalmond",
-    "blue", "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate", "coral",
-    "cornflowerblue", "cornsilk", "crimson", "cyan", "darkblue", "darkcyan", "darkgoldenrod", "darkgray",
-    "darkgreen", "darkgrey", "darkkhaki", "darkmagenta", "darkolivegreen", "darkorange", "darkorchid",
-    "darkred", "darksalmon", "darkseagreen", "darkslateblue", "darkslategray", "darkslategrey", "darkturquoise",
-    "darkviolet", "deeppink", "deepskyblue", "dimgray", "dimgrey", "dodgerblue", "firebrick", "floralwhite",
-    "forestgreen", "fuchsia", "gainsboro", "ghostwhite", "gold", "goldenrod", "gray", "green", "greenyellow",
-    "grey", "honeydew", "hotpink", "indianred", "indigo", "ivory", "khaki", "lavender", "lavenderblush",
-    "lawngreen", "lemonchiffon", "lightblue", "lightcoral", "lightcyan", "lightgoldenrodyellow", "lightgray",
-    "lightgreen", "lightgrey", "lightpink", "lightsalmon", "lightseagreen", "lightskyblue", "lightslategray",
-    "lightslategrey", "lightsteelblue", "lightyellow", "lime", "limegreen", "linen", "magenta", "maroon",
-    "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple", "mediumseagreen", "mediumslateblue",
-    "mediumspringgreen", "mediumturquoise", "mediumvioletred", "midnightblue", "mintcream", "mistyrose",
-    "moccasin", "navajowhite", "navy", "oldlace", "olive", "olivedrab", "orange", "orangered", "orchid",
-    "palegoldenrod", "palegreen", "paleturquoise", "palevioletred", "papayawhip", "peachpuff", "peru", "pink",
-    "plum", "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue", "saddlebrown", "salmon",
-    "sandybrown", "seagreen", "seashell", "sienna", "silver", "skyblue", "slateblue", "slategray", "slategrey",
-    "snow", "springgreen", "steelblue", "tan", "teal", "thistle", "tomato", "turquoise", "violet", "wheat",
-    "white", "whitesmoke", "yellow", "yellowgreen",
+    "aliceblue",
+    "antiquewhite",
+    "aqua",
+    "aquamarine",
+    "azure",
+    "beige",
+    "bisque",
+    "black",
+    "blanchedalmond",
+    "blue",
+    "blueviolet",
+    "brown",
+    "burlywood",
+    "cadetblue",
+    "chartreuse",
+    "chocolate",
+    "coral",
+    "cornflowerblue",
+    "cornsilk",
+    "crimson",
+    "cyan",
+    "darkblue",
+    "darkcyan",
+    "darkgoldenrod",
+    "darkgray",
+    "darkgreen",
+    "darkgrey",
+    "darkkhaki",
+    "darkmagenta",
+    "darkolivegreen",
+    "darkorange",
+    "darkorchid",
+    "darkred",
+    "darksalmon",
+    "darkseagreen",
+    "darkslateblue",
+    "darkslategray",
+    "darkslategrey",
+    "darkturquoise",
+    "darkviolet",
+    "deeppink",
+    "deepskyblue",
+    "dimgray",
+    "dimgrey",
+    "dodgerblue",
+    "firebrick",
+    "floralwhite",
+    "forestgreen",
+    "fuchsia",
+    "gainsboro",
+    "ghostwhite",
+    "gold",
+    "goldenrod",
+    "gray",
+    "green",
+    "greenyellow",
+    "grey",
+    "honeydew",
+    "hotpink",
+    "indianred",
+    "indigo",
+    "ivory",
+    "khaki",
+    "lavender",
+    "lavenderblush",
+    "lawngreen",
+    "lemonchiffon",
+    "lightblue",
+    "lightcoral",
+    "lightcyan",
+    "lightgoldenrodyellow",
+    "lightgray",
+    "lightgreen",
+    "lightgrey",
+    "lightpink",
+    "lightsalmon",
+    "lightseagreen",
+    "lightskyblue",
+    "lightslategray",
+    "lightslategrey",
+    "lightsteelblue",
+    "lightyellow",
+    "lime",
+    "limegreen",
+    "linen",
+    "magenta",
+    "maroon",
+    "mediumaquamarine",
+    "mediumblue",
+    "mediumorchid",
+    "mediumpurple",
+    "mediumseagreen",
+    "mediumslateblue",
+    "mediumspringgreen",
+    "mediumturquoise",
+    "mediumvioletred",
+    "midnightblue",
+    "mintcream",
+    "mistyrose",
+    "moccasin",
+    "navajowhite",
+    "navy",
+    "oldlace",
+    "olive",
+    "olivedrab",
+    "orange",
+    "orangered",
+    "orchid",
+    "palegoldenrod",
+    "palegreen",
+    "paleturquoise",
+    "palevioletred",
+    "papayawhip",
+    "peachpuff",
+    "peru",
+    "pink",
+    "plum",
+    "powderblue",
+    "purple",
+    "rebeccapurple",
+    "red",
+    "rosybrown",
+    "royalblue",
+    "saddlebrown",
+    "salmon",
+    "sandybrown",
+    "seagreen",
+    "seashell",
+    "sienna",
+    "silver",
+    "skyblue",
+    "slateblue",
+    "slategray",
+    "slategrey",
+    "snow",
+    "springgreen",
+    "steelblue",
+    "tan",
+    "teal",
+    "thistle",
+    "tomato",
+    "turquoise",
+    "violet",
+    "wheat",
+    "white",
+    "whitesmoke",
+    "yellow",
+    "yellowgreen",
 ];
 
 /// Whether the lower-case name is a CSS color name.

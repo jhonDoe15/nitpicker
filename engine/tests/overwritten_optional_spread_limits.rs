@@ -35,5 +35,8 @@ overwritten_cases! {
 fn an_order_is_put_into_one_list_without_code() {
     let cases = include_str!("overwritten/halves/defaults.txt");
     let found = overwritten::only(COMMAND, cases, "an_order_by_two_columns");
-    overwritten::assert_says(&found, &["`orderBy`", "`start`", "into one list, in the order that counts."]);
+    overwritten::assert_says(
+        &found,
+        &["`orderBy`", "`start`", "into one list, in the order that counts."],
+    );
 }

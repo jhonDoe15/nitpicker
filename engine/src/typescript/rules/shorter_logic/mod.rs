@@ -7,26 +7,38 @@ mod render;
 mod search;
 mod skeleton;
 
-use crate::typescript::strings::is_space;
 use self::guards::GuardOptions;
 use self::render::render;
 use self::search::find_shorter;
-use self::skeleton::{skeleton_of, Leaf};
+use self::skeleton::{Leaf, skeleton_of};
+use crate::typescript::rules::Context;
 use crate::typescript::rules::decided::built::Built;
-use crate::typescript::rules::decided::scan::{inside, Scan};
-use crate::typescript::rules::logic_terms::{key, Term};
+use crate::typescript::rules::decided::scan::{Scan, inside};
+use crate::typescript::rules::logic_terms::{Term, key};
 use crate::typescript::rules::support::fixes::{Edit, Fixes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
-use crate::typescript::rules::Context;
+use crate::typescript::strings::is_space;
 use crate::typescript::types::tables::type_flags;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
 const RULE: &str = "shorter-boolean-logic";
-const TYPE_SYNTAX: [&str; 5] = ["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSInstantiationExpression"];
-const TEST_PARENTS: [&str; 5] = ["IfStatement", "WhileStatement", "DoWhileStatement", "ForStatement", "ConditionalExpression"];
+const TYPE_SYNTAX: [&str; 5] = [
+    "TSAsExpression",
+    "TSNonNullExpression",
+    "TSSatisfiesExpression",
+    "TSTypeAssertion",
+    "TSInstantiationExpression",
+];
+const TEST_PARENTS: [&str; 5] = [
+    "IfStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+    "ForStatement",
+    "ConditionalExpression",
+];
 const REFERENCES: [&str; 4] = ["name", "member", "index", "this"];
 
 /// `text.replaceAll(/\s+/gu, ' ')`.
@@ -65,7 +77,8 @@ fn top_of(node: Node) -> Node {
 }
 
 fn is_test(node: Node) -> bool {
-    node.parent().is_some_and(|parent| TEST_PARENTS.contains(&parent.kind()) && parent.node("test") == Some(node))
+    node.parent()
+        .is_some_and(|parent| TEST_PARENTS.contains(&parent.kind()) && parent.node("test") == Some(node))
 }
 
 fn strip_negations(term: &Term) -> &Term {
@@ -93,23 +106,33 @@ fn is_nullish(term: &Term) -> bool {
 fn is_narrowing_leaf(leaf: &Leaf, leaves: &[Rc<Leaf>]) -> bool {
     if let Some(reference) = bare_reference(&leaf.term) {
         let wanted = key(reference);
-        return leaves.iter().filter(|other| other.id != leaf.id).any(|other| used_beyond_truthiness(&other.term, &wanted));
+        return leaves
+            .iter()
+            .filter(|other| other.id != leaf.id)
+            .any(|other| used_beyond_truthiness(&other.term, &wanted));
     }
     if !leaf.term.is_equality() {
         return false;
     }
     let sides = &leaf.term.children;
     let is_typeof = |side: &Term| side.kind == "unary" && side.value() == Some("typeof");
-    (sides.iter().any(is_nullish) && sides.iter().any(|side| bare_reference(side).is_some())) || sides.iter().any(is_typeof)
+    (sides.iter().any(is_nullish) && sides.iter().any(|side| bare_reference(side).is_some()))
+        || sides.iter().any(is_typeof)
 }
 
 fn is_boolean_typed(types: Option<&RefCell<Types>>, node: Node) -> bool {
-    let Some(mut types) = types.map(RefCell::borrow_mut) else { return false };
+    let Some(mut types) = types.map(RefCell::borrow_mut) else {
+        return false;
+    };
     let Some(kind) = types.type_at(node.start(), node.end()) else {
         types.refuse("the compiler has no type for a part of a condition");
         return false;
     };
-    let parts = if kind.flags & type_flags::UNION != 0 { types.parts(&kind).to_vec() } else { vec![kind] };
+    let parts = if kind.flags & type_flags::UNION != 0 {
+        types.parts(&kind).to_vec()
+    } else {
+        vec![kind]
+    };
     parts.iter().all(|part| part.flags & type_flags::BOOLEAN_LIKE != 0)
 }
 
@@ -137,9 +160,16 @@ fn check_top(top: Node, scan: &Scan, types: Option<&RefCell<Types>>, comments: &
     let parts = inside(top);
     let is_boolean = |leaf: &Leaf| {
         let Some(range) = leaf.term.range else { return false };
-        parts.iter().filter(|node| node.kind() != "Literal" && (node.start(), node.end()) == range).any(|node| is_boolean_typed(types, *node))
+        parts
+            .iter()
+            .filter(|node| node.kind() != "Literal" && (node.start(), node.end()) == range)
+            .any(|node| is_boolean_typed(types, *node))
     };
-    let options = GuardOptions { boolean_context: term.is_not() || is_test(top), is_pinned: &is_narrowing_leaf, is_boolean: &is_boolean };
+    let options = GuardOptions {
+        boolean_context: term.is_not() || is_test(top),
+        is_pinned: &is_narrowing_leaf,
+        is_boolean: &is_boolean,
+    };
     let found = find_shorter(&skeleton, &options)?;
     let (start, end) = (top.start(), top.end());
     let holds_type_syntax = top.descendants().iter().any(|node| TYPE_SYNTAX.contains(&node.kind()));
@@ -151,8 +181,16 @@ fn check_top(top: Node, scan: &Scan, types: Option<&RefCell<Types>>, comments: &
         })
     });
     let condition = single_line(&source[start as usize..end as usize]);
-    let message = format!("`{condition}` can be written as `{}`: {}.", found.form, found.reasons.join("; "));
-    Some(Report { range: (start, end), message, fix })
+    let message = format!(
+        "`{condition}` can be written as `{}`: {}.",
+        found.form,
+        found.reasons.join("; ")
+    );
+    Some(Report {
+        range: (start, end),
+        message,
+        fix,
+    })
 }
 
 pub fn check(context: &mut Context) {
@@ -163,7 +201,13 @@ pub fn check(context: &mut Context) {
         return;
     }
     let scan = Scan::new(view, scopes, context.semantic, context.file, types);
-    let comments: Vec<(u32, u32)> = context.file.program.comments.iter().map(|comment| (comment.span.start, comment.span.end)).collect();
+    let comments: Vec<(u32, u32)> = context
+        .file
+        .program
+        .comments
+        .iter()
+        .map(|comment| (comment.span.start, comment.span.end))
+        .collect();
     let mut seen = HashSet::new();
     let mut reports = Vec::new();
     for node in view.nodes() {
@@ -179,9 +223,19 @@ pub fn check(context: &mut Context) {
             return;
         }
     }
-    for Report { range: (start, end), message, fix } in reports {
+    for Report {
+        range: (start, end),
+        message,
+        fix,
+    } in reports
+    {
         match fix {
-            Some(text) => context.report_fixing(RULE, (start, Some(end)), message, &Fixes::fix(vec![Edit::replace(start, end, text)])),
+            Some(text) => context.report_fixing(
+                RULE,
+                (start, Some(end)),
+                message,
+                &Fixes::fix(vec![Edit::replace(start, end, text)]),
+            ),
             None => context.report_range(RULE, start, Some(end), message),
         }
     }

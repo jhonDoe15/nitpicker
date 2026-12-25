@@ -31,7 +31,9 @@ fn effect_program<'s>(context: &Context<'_, 's>, rule: &str) -> Option<Node<'s>>
 
 /// `staticCallee`: `owner.method(...)` with both plain identifiers.
 fn static_callee<'v>(call: Node<'v>) -> Option<(Cow<'v, str>, Cow<'v, str>)> {
-    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let callee = call
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     let object = callee.node("object").filter(|object| object.is("Identifier"))?;
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;
     Some((object.name()?, property.name()?))
@@ -41,5 +43,7 @@ fn static_callee<'v>(call: Node<'v>) -> Option<(Cow<'v, str>, Cow<'v, str>)> {
 fn is_tag_read(node: Node) -> bool {
     node.is("MemberExpression")
         && !node.flag("computed")
-        && node.node("property").is_some_and(|property| property.is("Identifier") && property.name().as_deref() == Some("_tag"))
+        && node
+            .node("property")
+            .is_some_and(|property| property.is("Identifier") && property.name().as_deref() == Some("_tag"))
 }

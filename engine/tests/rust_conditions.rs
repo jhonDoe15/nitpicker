@@ -5,16 +5,29 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 static RUNS: AtomicUsize = AtomicUsize::new(0);
 
 fn changing(source: &str) -> Vec<String> {
-    let project = std::env::temp_dir().join(format!("nitpicker-engine-rust-changing-{}-{}", std::process::id(), RUNS.fetch_add(1, Ordering::Relaxed)));
+    let project = std::env::temp_dir().join(format!(
+        "nitpicker-engine-rust-changing-{}-{}",
+        std::process::id(),
+        RUNS.fetch_add(1, Ordering::Relaxed)
+    ));
     std::fs::create_dir_all(project.join("src")).expect("folder");
     std::fs::write(project.join("src/lib.rs"), source).expect("source");
-    let out = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["rust-reuse"]).arg(&project).output().expect("engine runs");
+    let out = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["rust-reuse"])
+        .arg(&project)
+        .output()
+        .expect("engine runs");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let report: Value = serde_json::from_slice(&out.stdout).expect("json");
     std::fs::remove_dir_all(&project).expect("clean up");
     report["nearDuplicateUnits"][0]["changing"]
         .as_array()
-        .map(|names| names.iter().filter_map(|name| name.as_str().map(str::to_string)).collect())
+        .map(|names| {
+            names
+                .iter()
+                .filter_map(|name| name.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
 }
 

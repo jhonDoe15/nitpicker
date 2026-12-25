@@ -7,9 +7,7 @@ mod record;
 use crate::rust::rules::per_item::batch::Statement;
 use crate::rust::rules::per_item::batch::miss::{binds_new_id, keeps_new_id, stops_early};
 use crate::rust::rules::support::View;
-use branch::{
-    changes_the_schema, in_a_scope_of_its_own, on_a_miss, on_a_path_that_leaves, picks_one, shows_progress,
-};
+use branch::{changes_the_schema, in_a_scope_of_its_own, on_a_miss, on_a_path_that_leaves, picks_one, shows_progress};
 use order::{adds_to_what_it_reads, changes_twice, locks_rows, reads_what_it_writes};
 
 pub fn worth_it(view: &View, around: u32, call: u32) -> bool {

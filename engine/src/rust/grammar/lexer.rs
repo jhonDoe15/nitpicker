@@ -25,7 +25,12 @@ impl<'s> Tokens<'s> {
             }
             at += length;
         }
-        let mut tokens = Tokens { text, partner: vec![None; spans.len()], around: Vec::with_capacity(spans.len()), spans };
+        let mut tokens = Tokens {
+            text,
+            partner: vec![None; spans.len()],
+            around: Vec::with_capacity(spans.len()),
+            spans,
+        };
         tokens.pair().then_some(tokens)
     }
 
@@ -39,7 +44,9 @@ impl<'s> Tokens<'s> {
                 _ => "",
             };
             if !closes.is_empty() {
-                let Some(start) = open.pop().filter(|start| self.at(*start) == closes) else { return false };
+                let Some(start) = open.pop().filter(|start| self.at(*start) == closes) else {
+                    return false;
+                };
                 self.partner[start] = Some(at);
                 self.partner[at] = Some(start);
             }
@@ -57,7 +64,9 @@ impl<'s> Tokens<'s> {
 
     /// The text of a token, empty past the last one.
     pub fn at(&self, token: usize) -> &'s str {
-        self.spans.get(token).map_or("", |(start, end)| &self.text[*start..*end])
+        self.spans
+            .get(token)
+            .map_or("", |(start, end)| &self.text[*start..*end])
     }
 
     /// The text of the token `back` before `token`, empty before the first one.
@@ -148,7 +157,10 @@ fn token(text: &str, first: char) -> (usize, bool) {
         '"' => quoted(text, '"'),
         '\'' => character(text),
         _ if in_word(first) => prefixed(text),
-        _ => JOINED.iter().find(|joined| text.starts_with(**joined)).map_or(first.len_utf8(), |joined| joined.len()),
+        _ => JOINED
+            .iter()
+            .find(|joined| text.starts_with(**joined))
+            .map_or(first.len_utf8(), |joined| joined.len()),
     };
     (length, true)
 }

@@ -9,9 +9,9 @@ pub mod units;
 pub mod untyped;
 
 use crate::engine::report;
-use crate::typescript::{ParsedFile, with_tokens};
 use crate::typescript::tokens::TokenTexts;
 use crate::typescript::tree::Tree;
+use crate::typescript::{ParsedFile, with_tokens};
 use rayon::prelude::*;
 use serde::Serialize;
 
@@ -33,13 +33,22 @@ pub struct FileFacts {
 /// `file` must have been parsed with its tokens kept.
 pub fn file_facts(file: &ParsedFile, display: &str) -> FileFacts {
     if file.panicked {
-        return FileFacts { path: display.to_string(), unparsed: Some(file.errors.join("; ")), ..FileFacts::default() };
+        return FileFacts {
+            path: display.to_string(),
+            unparsed: Some(file.errors.join("; ")),
+            ..FileFacts::default()
+        };
     }
     let tree = Tree::of(file.program);
     let texts = TokenTexts::of(file, &tree);
     let names = references::Names::of(&tree);
     let type_only = untyped::TypeOnly::of(file, &tree);
-    let reader = definitions::Reader { file, texts: &texts, names: &names, type_only: &type_only };
+    let reader = definitions::Reader {
+        file,
+        texts: &texts,
+        names: &names,
+        type_only: &type_only,
+    };
     let imports = modules::imports(file);
     let mut imported = std::collections::HashMap::new();
     for import in &imports {
@@ -84,9 +93,11 @@ pub fn write_facts(files: &[(String, String)], out: &mut dyn std::io::Write) -> 
                         }
                     })
                 };
-                crate::engine::guard::file("typescript-reuse", display, line).and_then(|line| line).unwrap_or_else(|reason| {
-                    report::fact_hand_back_line(display, report::Reason::Unparsed, Some(&reason)).to_string()
-                })
+                crate::engine::guard::file("typescript-reuse", display, line)
+                    .and_then(|line| line)
+                    .unwrap_or_else(|reason| {
+                        report::fact_hand_back_line(display, report::Reason::Unparsed, Some(&reason)).to_string()
+                    })
             })
             .collect();
         for line in lines {

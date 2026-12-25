@@ -26,19 +26,34 @@ impl<'f> Callers<'f> {
         for facts in files {
             let package = facts.package.as_path();
             for method in &facts.methods {
-                callers.methods.entry((package, &method.id)).and_modify(|kept| *kept = None).or_insert(Some(method));
+                callers
+                    .methods
+                    .entry((package, &method.id))
+                    .and_modify(|kept| *kept = None)
+                    .or_insert(Some(method));
             }
             for site in &facts.sites {
-                let around = if site.apart { Vec::new() } else { covering(facts, &site.caller, usize::MAX, site.at) };
+                let around = if site.apart {
+                    Vec::new()
+                } else {
+                    covering(facts, &site.caller, usize::MAX, site.at)
+                };
                 let caller = (!site.apart).then_some((package, site.caller.as_str()));
-                callers.sites.entry((package, &site.target)).or_default().push(Site { caller, around });
+                callers
+                    .sites
+                    .entry((package, &site.target))
+                    .or_default()
+                    .push(Site { caller, around });
             }
         }
         callers
     }
 
     pub fn method(&self, facts: &'f Facts, held: &'f Held) -> Option<&'f Method> {
-        self.methods.get(&(facts.package.as_path(), held.method.as_str())).copied().flatten()
+        self.methods
+            .get(&(facts.package.as_path(), held.method.as_str()))
+            .copied()
+            .flatten()
     }
 
     pub fn alone(&self, facts: &'f Facts, held: &'f Held) -> bool {
@@ -54,11 +69,15 @@ impl<'f> Callers<'f> {
     fn runs_alone(&self, first: Name<'f>, seen: &mut HashSet<Name<'f>>) -> bool {
         let mut waiting = vec![first];
         while let Some(name) = waiting.pop() {
-            let Some(method) = self.methods.get(&name).copied().flatten() else { return false };
+            let Some(method) = self.methods.get(&name).copied().flatten() else {
+                return false;
+            };
             if !method.shared || !seen.insert(name) {
                 continue;
             }
-            let Some(sites) = self.sites.get(&name).filter(|_| method.private) else { return false };
+            let Some(sites) = self.sites.get(&name).filter(|_| method.private) else {
+                return false;
+            };
             for site in sites {
                 let Some(caller) = site.caller else { return false };
                 waiting.push(caller);
@@ -71,15 +90,28 @@ impl<'f> Callers<'f> {
         if let Some(known) = self.always.borrow().get(&name) {
             return known.clone();
         }
-        let private = self.methods.get(&name).copied().flatten().is_some_and(|method| method.private);
-        let Some(sites) = self.sites.get(&name).filter(|_| private && depth < DEEPEST) else { return Some(Vec::new()) };
+        let private = self
+            .methods
+            .get(&name)
+            .copied()
+            .flatten()
+            .is_some_and(|method| method.private);
+        let Some(sites) = self.sites.get(&name).filter(|_| private && depth < DEEPEST) else {
+            return Some(Vec::new());
+        };
         self.always.borrow_mut().insert(name, None);
         let mut common: Option<Vec<Take>> = None;
         for site in sites {
-            if site.caller.is_some_and(|caller| self.runs_alone(caller, &mut HashSet::new())) {
+            if site
+                .caller
+                .is_some_and(|caller| self.runs_alone(caller, &mut HashSet::new()))
+            {
                 continue;
             }
-            let Some(outer) = site.caller.map_or(Some(Vec::new()), |caller| self.always(caller, depth + 1)) else {
+            let Some(outer) = site
+                .caller
+                .map_or(Some(Vec::new()), |caller| self.always(caller, depth + 1))
+            else {
                 continue;
             };
             let here: Vec<Take> = site.around.iter().cloned().chain(outer).collect();
@@ -99,7 +131,10 @@ fn covering(facts: &Facts, method: &str, before: usize, at: usize) -> Vec<Take> 
     let covers = |(of, take, live): &(&String, &Take, &std::ops::Range<usize>)| {
         *of == method && take.at < before && live.contains(&at) && (before == usize::MAX || live.contains(&before))
     };
-    held.chain(guards).filter(covers).map(|(_, take, _)| take.clone()).collect()
+    held.chain(guards)
+        .filter(covers)
+        .map(|(_, take, _)| take.clone())
+        .collect()
 }
 
 fn weaker(lock: &Take, others: &[Take]) -> Option<Take> {

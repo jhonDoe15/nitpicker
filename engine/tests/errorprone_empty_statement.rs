@@ -18,9 +18,15 @@ fn copy(from: &Path, to: &Path) {
 }
 
 fn reports(check: &str, source: &str) -> Vec<(u64, String)> {
-    let root: PathBuf = std::env::temp_dir().join(format!("nitpicker-engine-empty-statement-{}-{check}", std::process::id()));
+    let root: PathBuf = std::env::temp_dir().join(format!(
+        "nitpicker-engine-empty-statement-{}-{check}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
-    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/errorprone/org/junit"), &root.join("org/junit"));
+    copy(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/errorprone/org/junit"),
+        &root.join("org/junit"),
+    );
     std::fs::create_dir_all(root.join("e")).expect("dir");
     std::fs::write(root.join("e/T.java"), source).expect("write");
     let out = root.join("out.json");
@@ -28,18 +34,25 @@ fn reports(check: &str, source: &str) -> Vec<(u64, String)> {
         .arg(&root)
         .args(["--rules", "_ErrorProne", "--test-only", "--out"])
         .arg(&out)
-        .arg("--errorprone-only").arg(check)
+        .arg("--errorprone-only")
+        .arg(check)
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&root);
     let mut rows: Vec<(u64, String)> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"] == check)
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string()))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["message"].as_str().expect("message").to_string(),
+            )
+        })
         .collect();
     rows.sort();
     rows
@@ -74,7 +87,10 @@ public class T {
 
 #[test]
 fn a_lambda_block_with_an_empty_statement_is_not_the_one_call_under_test() {
-    let lines: Vec<u64> = reports("AssertThrowsMinimizer", MINIMIZER).into_iter().map(|row| row.0).collect();
+    let lines: Vec<u64> = reports("AssertThrowsMinimizer", MINIMIZER)
+        .into_iter()
+        .map(|row| row.0)
+        .collect();
     assert_eq!(lines, vec![17]);
 }
 

@@ -67,7 +67,11 @@ fn import_step(facts: &Facts, binding: &ImportedName) -> Step {
         return Step::Found(Resolved::Package(binding.clone()));
     };
     match facts_of_file(&file) {
-        Some(target) => Step::Next(Lookup { facts: target, name: binding.name.clone(), scope: Scope::Export }),
+        Some(target) => Step::Next(Lookup {
+            facts: target,
+            name: binding.name.clone(),
+            scope: Scope::Export,
+        }),
         None => Step::Nothing,
     }
 }
@@ -75,8 +79,15 @@ fn import_step(facts: &Facts, binding: &ImportedName) -> Step {
 fn export_step(lookup: &Lookup) -> Step {
     match lookup.facts.exports.get(&lookup.name) {
         None => Step::Nothing,
-        Some(Target::Value(shape)) => Step::Found(Resolved::Value { facts: lookup.facts.clone(), shape: shape.clone() }),
-        Some(Target::Local(name)) => Step::Next(Lookup { facts: lookup.facts.clone(), name: name.clone(), scope: Scope::Local }),
+        Some(Target::Value(shape)) => Step::Found(Resolved::Value {
+            facts: lookup.facts.clone(),
+            shape: shape.clone(),
+        }),
+        Some(Target::Local(name)) => Step::Next(Lookup {
+            facts: lookup.facts.clone(),
+            name: name.clone(),
+            scope: Scope::Local,
+        }),
         Some(Target::Forwarded(from)) => import_step(&lookup.facts, from),
     }
 }
@@ -87,17 +98,32 @@ fn local_step(lookup: &Lookup) -> Step {
     }
     match lookup.facts.values.get(&lookup.name) {
         None => Step::Nothing,
-        Some(Shape::Name(name)) => Step::Next(Lookup { facts: lookup.facts.clone(), name: name.clone(), scope: Scope::Local }),
-        Some(shape) => Step::Found(Resolved::Value { facts: lookup.facts.clone(), shape: shape.clone() }),
+        Some(Shape::Name(name)) => Step::Next(Lookup {
+            facts: lookup.facts.clone(),
+            name: name.clone(),
+            scope: Scope::Local,
+        }),
+        Some(shape) => Step::Found(Resolved::Value {
+            facts: lookup.facts.clone(),
+            shape: shape.clone(),
+        }),
     }
 }
 
 /// `localValue`: at most eight lookups, following aliases, imports and re-exports.
 pub fn local_value(facts: &Arc<Facts>, name: &str) -> Option<Resolved> {
-    let mut pending = vec![Lookup { facts: facts.clone(), name: name.to_string(), scope: Scope::Local }];
+    let mut pending = vec![Lookup {
+        facts: facts.clone(),
+        name: name.to_string(),
+        scope: Scope::Local,
+    }];
     let mut index = 0;
     while index < pending.len() {
-        let step = if pending[index].scope == Scope::Local { local_step(&pending[index]) } else { export_step(&pending[index]) };
+        let step = if pending[index].scope == Scope::Local {
+            local_step(&pending[index])
+        } else {
+            export_step(&pending[index])
+        };
         match step {
             Step::Found(found) => return Some(found),
             Step::Next(next) if pending.len() < MAX_LOOKUPS => pending.push(next),
@@ -118,7 +144,10 @@ pub fn callee_binding(facts: &Arc<Facts>, callee: &Callee) -> Option<ImportedNam
         Callee::Member { owner, name } => {
             let owner = facts.imports.get(owner)?;
             let namespace = owner.name == NAMESPACE_IMPORT || owner.name == DEFAULT_EXPORT;
-            namespace.then(|| ImportedName { source: owner.source.clone(), name: name.clone() })
+            namespace.then(|| ImportedName {
+                source: owner.source.clone(),
+                name: name.clone(),
+            })
         }
         Callee::Call { .. } => None,
     }

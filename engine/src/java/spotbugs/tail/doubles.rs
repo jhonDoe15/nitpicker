@@ -46,7 +46,11 @@ fn code(node: Node) -> bool {
 }
 
 fn statements(node: Node) -> Vec<Node> {
-    if node.kind() == "block" { named_children(node).into_iter().filter(|part| code(*part)).collect() } else { vec![node] }
+    if node.kind() == "block" {
+        named_children(node).into_iter().filter(|part| code(*part)).collect()
+    } else {
+        vec![node]
+    }
 }
 
 /// The field a name stands for, or the field a local was just copied from by the statement before `at`.
@@ -55,16 +59,34 @@ fn read(context: &Context, operand: Node, at: Node) -> Option<Key> {
     if let Some(key) = fields::field_key(context, operand) {
         return Some(key);
     }
-    if operand.kind() != "identifier" || !matches!(context.resolver.binding(operand, context.text(operand)), Some(Binding::Local(_))) {
+    if operand.kind() != "identifier"
+        || !matches!(
+            context.resolver.binding(operand, context.text(operand)),
+            Some(Binding::Local(_))
+        )
+    {
         return None;
     }
     let name = context.text(operand);
-    let before = std::iter::successors(at.prev_named_sibling(), |node| node.prev_named_sibling()).find(|node| code(*node))?;
+    let before =
+        std::iter::successors(at.prev_named_sibling(), |node| node.prev_named_sibling()).find(|node| code(*node))?;
     let value = match before.kind() {
-        "local_variable_declaration" => named_children(before).into_iter().find(|part| part.kind() == "variable_declarator" && part.child_by_field_name("name").is_some_and(|id| context.text(id) == name))?.child_by_field_name("value")?,
+        "local_variable_declaration" => named_children(before)
+            .into_iter()
+            .find(|part| {
+                part.kind() == "variable_declarator"
+                    && part
+                        .child_by_field_name("name")
+                        .is_some_and(|id| context.text(id) == name)
+            })?
+            .child_by_field_name("value")?,
         "expression_statement" => {
-            let assign = named_children(before).into_iter().find(|part| part.kind() == "assignment_expression")?;
-            assign.child_by_field_name("left").filter(|left| context.text(*left) == name)?;
+            let assign = named_children(before)
+                .into_iter()
+                .find(|part| part.kind() == "assignment_expression")?;
+            assign
+                .child_by_field_name("left")
+                .filter(|left| context.text(*left) == name)?;
             assign.child_by_field_name("right")?
         }
         _ => return None,
@@ -73,7 +95,11 @@ fn read(context: &Context, operand: Node, at: Node) -> Option<Key> {
 }
 
 fn field_type<'c>(context: &'c Context, key: &Key) -> Option<(Type, u32)> {
-    context.resolver.index.field(&key.0, &key.1).map(|(_, field)| (field.kind.clone(), field.flags))
+    context
+        .resolver
+        .index
+        .field(&key.0, &key.1)
+        .map(|(_, field)| (field.kind.clone(), field.flags))
 }
 
 /// The field and the test of the condition of an `if`.
@@ -82,14 +108,25 @@ fn tested(context: &Context, branch: Node) -> Option<(Key, Test)> {
     let (operand, test) = match condition.kind() {
         "binary_expression" => {
             let operator = context.text(condition.child_by_field_name("operator")?);
-            let (left, right) = (condition.child_by_field_name("left")?, condition.child_by_field_name("right")?);
-            let operand = if right.kind() == "null_literal" { left } else if left.kind() == "null_literal" { right } else { return None };
+            let (left, right) = (
+                condition.child_by_field_name("left")?,
+                condition.child_by_field_name("right")?,
+            );
+            let operand = if right.kind() == "null_literal" {
+                left
+            } else if left.kind() == "null_literal" {
+                right
+            } else {
+                return None;
+            };
             if !matches!(operator, "==" | "!=") {
                 return None;
             }
             (operand, Test::Null(operator == "=="))
         }
-        "unary_expression" if context.text(condition.child_by_field_name("operator")?) == "!" => (condition.child_by_field_name("operand")?, Test::Flag),
+        "unary_expression" if context.text(condition.child_by_field_name("operator")?) == "!" => {
+            (condition.child_by_field_name("operand")?, Test::Flag)
+        }
         _ => (condition, Test::Flag),
     };
     let key = read(context, operand, branch)?;
@@ -104,7 +141,22 @@ fn tested(context: &Context, branch: Node) -> Option<(Key, Test)> {
 /// A branch that only returns nothing or a plain value, short enough for the check to jump over.
 fn short(branch: Node) -> bool {
     let [only] = statements(branch)[..] else { return false };
-    only.kind() == "return_statement" && named_children(only).into_iter().filter(|part| code(*part)).all(|value| matches!(unwrap(value).kind(), "identifier" | "field_access" | "this" | "null_literal" | "true" | "false" | "decimal_integer_literal"))
+    only.kind() == "return_statement"
+        && named_children(only)
+            .into_iter()
+            .filter(|part| code(*part))
+            .all(|value| {
+                matches!(
+                    unwrap(value).kind(),
+                    "identifier"
+                        | "field_access"
+                        | "this"
+                        | "null_literal"
+                        | "true"
+                        | "false"
+                        | "decimal_integer_literal"
+                )
+            })
 }
 
 /// A rough size of the bytecode of a branch, as javac writes it for a `synchronized` block.
@@ -112,7 +164,13 @@ fn size(context: &Context, branch: Node) -> usize {
     let mut total = 19;
     walk(branch, |node| {
         total += match node.kind() {
-            "identifier" if parent(node).is_some_and(|up| up.kind() == "assignment_expression" && up.child_by_field_name("left") == Some(node)) => 0,
+            "identifier"
+                if parent(node).is_some_and(|up| {
+                    up.kind() == "assignment_expression" && up.child_by_field_name("left") == Some(node)
+                }) =>
+            {
+                0
+            }
             "identifier" => match context.resolver.binding(node, context.text(node)) {
                 Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC != 0 => 3,
                 Some(Binding::Field(..)) => 4,
@@ -135,7 +193,11 @@ fn size(context: &Context, branch: Node) -> usize {
 fn outer<'a>(context: &Context, block: Node<'a>) -> Option<(Node<'a>, Key)> {
     let up = parent(block)?;
     // The branch of an `if` the block opens: the block alone, or the `{ }` whose first statement it is.
-    let branch = if up.kind() == "block" && statements(up).first() == Some(&block) { up } else { block };
+    let branch = if up.kind() == "block" && statements(up).first() == Some(&block) {
+        up
+    } else {
+        block
+    };
     if let Some(check) = parent(branch).filter(|check| check.kind() == "if_statement") {
         let (key, test) = tested(context, check)?;
         let consequence = check.child_by_field_name("consequence")?;
@@ -151,7 +213,8 @@ fn outer<'a>(context: &Context, block: Node<'a>) -> Option<(Node<'a>, Key)> {
         };
         return kept.then_some((check, key));
     }
-    let check = std::iter::successors(block.prev_named_sibling(), |node| node.prev_named_sibling()).find(|node| code(*node))?;
+    let check =
+        std::iter::successors(block.prev_named_sibling(), |node| node.prev_named_sibling()).find(|node| code(*node))?;
     if check.kind() != "if_statement" || check.child_by_field_name("alternative").is_some() {
         return None;
     }
@@ -162,21 +225,38 @@ fn outer<'a>(context: &Context, block: Node<'a>) -> Option<(Node<'a>, Key)> {
 /// The check at the start of the block, after at most one copy of the field into a local.
 fn inner<'a>(context: &Context, block: Node<'a>) -> Option<(Node<'a>, Key)> {
     let body = statements(block.child_by_field_name("body")?);
-    let position = usize::from(body.first().is_some_and(|first| matches!(first.kind(), "local_variable_declaration" | "expression_statement")));
-    let check = body.get(position).copied().filter(|check| check.kind() == "if_statement")?;
+    let position = usize::from(
+        body.first()
+            .is_some_and(|first| matches!(first.kind(), "local_variable_declaration" | "expression_statement")),
+    );
+    let check = body
+        .get(position)
+        .copied()
+        .filter(|check| check.kind() == "if_statement")?;
     let (key, _) = tested(context, check)?;
     Some((check, key))
 }
 
 fn stored(context: &Context, node: Node, key: &Key) -> bool {
     node.kind() == "assignment_expression"
-        && node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=")
-        && node.child_by_field_name("left").and_then(|left| fields::field_key(context, unwrap(left))).as_ref() == Some(key)
+        && node
+            .child_by_field_name("operator")
+            .is_some_and(|operator| context.text(operator) == "=")
+        && node
+            .child_by_field_name("left")
+            .and_then(|left| fields::field_key(context, unwrap(left)))
+            .as_ref()
+            == Some(key)
 }
 
 /// A change made through the field itself: a call that may change fields, a store into the object or the array.
 fn exposing(context: &Context, node: Node, key: &Key) -> bool {
-    let through = |holder: Option<Node>| holder.and_then(|holder| fields::field_key(context, unwrap(holder))).as_ref() == Some(key);
+    let through = |holder: Option<Node>| {
+        holder
+            .and_then(|holder| fields::field_key(context, unwrap(holder)))
+            .as_ref()
+            == Some(key)
+    };
     match node.kind() {
         "method_invocation" => through(node.child_by_field_name("object")) && changes(context, node),
         "assignment_expression" => match node.child_by_field_name("left").map(unwrap) {
@@ -193,13 +273,33 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
         return;
     }
     for method in methods {
-        let Some(block) = method.nodes.iter().copied().find(|node| node.kind() == "synchronized_statement") else { continue };
-        let Some((outer_check, key)) = outer(context, block) else { continue };
-        let Some((inner_check, _)) = inner(context, block).filter(|(_, inner_key)| *inner_key == key) else { continue };
-        let after = inner_check.child_by_field_name("condition").map_or(inner_check.end_byte(), |condition| condition.end_byte());
+        let Some(block) = method
+            .nodes
+            .iter()
+            .copied()
+            .find(|node| node.kind() == "synchronized_statement")
+        else {
+            continue;
+        };
+        let Some((outer_check, key)) = outer(context, block) else {
+            continue;
+        };
+        let Some((inner_check, _)) = inner(context, block).filter(|(_, inner_key)| *inner_key == key) else {
+            continue;
+        };
+        let after = inner_check
+            .child_by_field_name("condition")
+            .map_or(inner_check.end_byte(), |condition| condition.end_byte());
         let ordered = in_order(&method.nodes);
-        let Some(position) = ordered.iter().position(|node| node.end_byte() > after && stored(context, *node, &key)) else { continue };
-        let Some((kind, flags)) = field_type(context, &key) else { continue };
+        let Some(position) = ordered
+            .iter()
+            .position(|node| node.end_byte() > after && stored(context, *node, &key))
+        else {
+            continue;
+        };
+        let Some((kind, flags)) = field_type(context, &key) else {
+            continue;
+        };
         if matches!(&kind, Type::Class(name, _) if name == "java.lang.String") {
             continue;
         }
@@ -209,17 +309,42 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
         let place = format!("member:{qualified}@{}", names::field(context, own, owner, &key.1));
         let arguments = vec![qualified.clone(), method.label.clone()];
         if flags & flag::VOLATILE == 0 {
-            context.report_listed(DOUBLE, outer_check, context.line(outer_check), format!("Possible double-check on {qualified} in {}", method.label), place, 2, arguments);
+            context.report_listed(
+                DOUBLE,
+                outer_check,
+                context.line(outer_check),
+                format!("Possible double-check on {qualified} in {}", method.label),
+                place,
+                2,
+                arguments,
+            );
             continue;
         }
         if matches!(kind, Type::Primitive(_)) {
             continue;
         }
         let store = ordered[position];
-        let limit = method.nodes.iter().filter(|node| node.kind() == "synchronized_statement" && node.start_byte() > store.start_byte()).map(|node| node.start_byte()).min();
-        let exposed = ordered[position + 1..].iter().copied().take_while(|node| limit.is_none_or(|limit| node.start_byte() < limit)).find(|node| exposing(context, *node, &key));
+        let limit = method
+            .nodes
+            .iter()
+            .filter(|node| node.kind() == "synchronized_statement" && node.start_byte() > store.start_byte())
+            .map(|node| node.start_byte())
+            .min();
+        let exposed = ordered[position + 1..]
+            .iter()
+            .copied()
+            .take_while(|node| limit.is_none_or(|limit| node.start_byte() < limit))
+            .find(|node| exposing(context, *node, &key));
         if let Some(node) = exposed {
-            context.report_listed(PARTIAL, node, lines::line(context, node), format!("Possible exposure of partially initialized object in {}", method.label), place, 2, arguments);
+            context.report_listed(
+                PARTIAL,
+                node,
+                lines::line(context, node),
+                format!("Possible exposure of partially initialized object in {}", method.label),
+                place,
+                2,
+                arguments,
+            );
         }
     }
 }

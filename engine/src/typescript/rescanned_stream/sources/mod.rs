@@ -31,25 +31,40 @@ pub struct Sources<'b> {
 
 impl Place {
     pub fn of(symbol: SymbolId) -> Place {
-        Place { symbol: Some(symbol), owner: 0, path: String::new() }
+        Place {
+            symbol: Some(symbol),
+            owner: 0,
+            path: String::new(),
+        }
     }
 
     pub fn with(&self, member: &str) -> Place {
-        let path = if self.path.is_empty() { member.to_string() } else { format!("{}.{member}", self.path) };
+        let path = if self.path.is_empty() {
+            member.to_string()
+        } else {
+            format!("{}.{member}", self.path)
+        };
         Place { path, ..self.clone() }
     }
 }
 
 impl<'b> Sources<'b> {
     pub fn of(nodes: &'b Nodes<'b>) -> Sources<'b> {
-        let mut sources = Sources { nodes, index: index::Index::of(nodes) };
+        let mut sources = Sources {
+            nodes,
+            index: index::Index::of(nodes),
+        };
         sources.link();
         sources
     }
 
     pub fn named(&self, name: &IdentifierReference) -> Option<Place> {
         let symbol = self.nodes.symbol(name)?;
-        Some(Place { symbol: Some(symbol), owner: 0, path: String::new() })
+        Some(Place {
+            symbol: Some(symbol),
+            owner: 0,
+            path: String::new(),
+        })
     }
 
     pub fn member(&self, member: &StaticMemberExpression) -> Option<Place> {
@@ -57,12 +72,19 @@ impl<'b> Sources<'b> {
         match member.object.get_inner_expression() {
             Expression::ThisExpression(this) => {
                 let owner = self.class_around(this.span);
-                Some(Place { symbol: None, owner, path: property.to_string() })
+                Some(Place {
+                    symbol: None,
+                    owner,
+                    path: property.to_string(),
+                })
             }
             object => {
                 let mut place = self.place(object)?;
-                place.path =
-                    if place.path.is_empty() { property.to_string() } else { format!("{}.{property}", place.path) };
+                place.path = if place.path.is_empty() {
+                    property.to_string()
+                } else {
+                    format!("{}.{property}", place.path)
+                };
                 Some(place)
             }
         }
@@ -72,9 +94,11 @@ impl<'b> Sources<'b> {
     pub fn private(&self, member: &PrivateFieldExpression) -> Option<Place> {
         let property = format!("#{}", member.field.name);
         match member.object.get_inner_expression() {
-            Expression::ThisExpression(this) => {
-                Some(Place { symbol: None, owner: self.class_around(this.span), path: property })
-            }
+            Expression::ThisExpression(this) => Some(Place {
+                symbol: None,
+                owner: self.class_around(this.span),
+                path: property,
+            }),
             object => {
                 let mut place = self.place(object)?;
                 place.path = format!("{}.{property}", place.path);
@@ -104,7 +128,13 @@ impl<'b> Sources<'b> {
     /// Where the innermost class around a span starts, or nothing for `this` outside a class.
     fn class_around(&self, span: Span) -> u32 {
         let around = |class: &&Span| class.start <= span.start && span.end <= class.end;
-        self.index.classes.iter().filter(around).map(|class| class.start + 1).max().unwrap_or(0)
+        self.index
+            .classes
+            .iter()
+            .filter(around)
+            .map(|class| class.start + 1)
+            .max()
+            .unwrap_or(0)
     }
 
     pub fn declared_in(&self, symbol: SymbolId, region: Span) -> bool {
@@ -150,14 +180,18 @@ impl<'b> Sources<'b> {
 
     /// The body of the loop that reads chunks around a node, else of the function around it.
     pub fn region(&self, id: NodeId) -> Option<Span> {
-        self.nodes.semantic.nodes().ancestor_ids(id).find_map(|above| match self.kind(above) {
-            AstKind::ForOfStatement(each) if each.r#await => Some(each.body.span()),
-            AstKind::WhileStatement(each) if self.reads(each.body.span()) => Some(each.body.span()),
-            AstKind::ForStatement(each) if self.reads(each.span) => Some(each.body.span()),
-            AstKind::Function(function) => function.body.as_ref().map(|body| body.span),
-            AstKind::ArrowFunctionExpression(arrow) => Some(arrow.span),
-            _ => None,
-        })
+        self.nodes
+            .semantic
+            .nodes()
+            .ancestor_ids(id)
+            .find_map(|above| match self.kind(above) {
+                AstKind::ForOfStatement(each) if each.r#await => Some(each.body.span()),
+                AstKind::WhileStatement(each) if self.reads(each.body.span()) => Some(each.body.span()),
+                AstKind::ForStatement(each) if self.reads(each.span) => Some(each.body.span()),
+                AstKind::Function(function) => function.body.as_ref().map(|body| body.span),
+                AstKind::ArrowFunctionExpression(arrow) => Some(arrow.span),
+                _ => None,
+            })
     }
 
     fn reads(&self, span: Span) -> bool {

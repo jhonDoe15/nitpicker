@@ -9,7 +9,17 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 const STARTS: [&str; 12] = [
-    "spawn", "spawnSync", "execFile", "execFileSync", "exec", "execSync", "fork", "execa", "execaSync", "execaNode", "execaCommand",
+    "spawn",
+    "spawnSync",
+    "execFile",
+    "execFileSync",
+    "exec",
+    "execSync",
+    "fork",
+    "execa",
+    "execaSync",
+    "execaNode",
+    "execaCommand",
     "execaCommandSync",
 ];
 const WRAPPERS: [&str; 2] = ["AwaitExpression", "TSAsExpression"];
@@ -18,7 +28,9 @@ fn starts_child_directly(node: Node, bindings: &ModuleBindings) -> bool {
     if !(node.is("CallExpression") || node.is("NewExpression")) {
         return false;
     }
-    node.node("callee").and_then(|callee| callee_method(callee, bindings)).is_some_and(|method| STARTS.contains(&method.as_str()))
+    node.node("callee")
+        .and_then(|callee| callee_method(callee, bindings))
+        .is_some_and(|method| STARTS.contains(&method.as_str()))
 }
 
 /// `stepCall`: the call a value is, under `await` and `as`.
@@ -41,7 +53,9 @@ impl ChildStarter {
         if let Some(known) = self.known.borrow().get(&body.index) {
             return *known;
         }
-        let starts = walk(body, |_| false).into_iter().any(|node| starts_child_directly(node, bindings));
+        let starts = walk(body, |_| false)
+            .into_iter()
+            .any(|node| starts_child_directly(node, bindings));
         self.known.borrow_mut().insert(body.index, starts);
         starts
     }
@@ -50,7 +64,9 @@ impl ChildStarter {
         if starts_child_directly(call, bindings) {
             return true;
         }
-        let body = env.resolve_function(call.node("callee")).and_then(|function| function.node("body"));
+        let body = env
+            .resolve_function(call.node("callee"))
+            .and_then(|function| function.node("body"));
         body.is_some_and(|body| self.body_starts_child(body, bindings))
     }
 }

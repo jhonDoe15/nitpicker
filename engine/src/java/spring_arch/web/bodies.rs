@@ -2,9 +2,9 @@
 //! body binds (through the handlers of controllers, their project supertypes, field types, superclasses and the
 //! subtypes of polymorphic types) holds untyped data or collects unknown properties (`@JsonAnySetter`).
 use super::super::layers::Roles;
-use super::super::{add, utf16_order, Classes, Found};
-use super::types::{name, Scope};
-use super::untyped::{describe, Untyped};
+use super::super::{Classes, Found, add, utf16_order};
+use super::types::{Scope, name};
+use super::untyped::{Untyped, describe};
 use crate::java::types::compiled::{Annotation, CompiledClass, CompiledField, CompiledMethod, Value};
 use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
@@ -12,8 +12,10 @@ use std::rc::Rc;
 const RULE: &str = "spring-typed-request-field";
 const WEB: &str = "org.springframework.web.bind.annotation.";
 const BODIES: [&str; 3] = ["RequestBody", "RequestPart", "ModelAttribute"];
-const MESSAGE_HANDLERS: [&str; 2] =
-    ["org.springframework.messaging.handler.annotation.MessageMapping", "org.springframework.messaging.simp.annotation.SubscribeMapping"];
+const MESSAGE_HANDLERS: [&str; 2] = [
+    "org.springframework.messaging.handler.annotation.MessageMapping",
+    "org.springframework.messaging.simp.annotation.SubscribeMapping",
+];
 const PAYLOAD: &str = "org.springframework.messaging.handler.annotation.Payload";
 const HTTP_ENTITY: &str = "org.springframework.http.HttpEntity";
 const NEUTRAL: [&str; 9] = [
@@ -27,10 +29,15 @@ const NEUTRAL: [&str; 9] = [
     "org.springframework.lang.",
     "kotlin.",
 ];
-const POLYMORPHIC: [&str; 2] = ["com.fasterxml.jackson.annotation.JsonTypeInfo", "com.fasterxml.jackson.annotation.JsonSubTypes"];
+const POLYMORPHIC: [&str; 2] = [
+    "com.fasterxml.jackson.annotation.JsonTypeInfo",
+    "com.fasterxml.jackson.annotation.JsonSubTypes",
+];
 const JACKSON: &str = "com.fasterxml.jackson.annotation.";
-const DESERIALIZERS: [&str; 2] =
-    ["com.fasterxml.jackson.databind.annotation.JsonDeserialize", "tools.jackson.databind.annotation.JsonDeserialize"];
+const DESERIALIZERS: [&str; 2] = [
+    "com.fasterxml.jackson.databind.annotation.JsonDeserialize",
+    "tools.jackson.databind.annotation.JsonDeserialize",
+];
 const ACC_PUBLIC: u16 = 0x0001;
 const ACC_STATIC: u16 = 0x0008;
 const ACC_TRANSIENT: u16 = 0x0080;
@@ -47,8 +54,17 @@ struct Bodies<'a> {
 }
 
 pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
-    let mut bodies = Bodies { classes, types: Untyped { classes }, found: BTreeMap::new(), visited: HashSet::new() };
-    let mut controllers: Vec<&String> = classes.main.keys().filter(|name| roles.is_controller(classes, name)).collect();
+    let mut bodies = Bodies {
+        classes,
+        types: Untyped { classes },
+        found: BTreeMap::new(),
+        visited: HashSet::new(),
+    };
+    let mut controllers: Vec<&String> = classes
+        .main
+        .keys()
+        .filter(|name| roles.is_controller(classes, name))
+        .collect();
     controllers.sort_by(|a, b| utf16_order(a, b));
     for controller in controllers {
         bodies.controller(controller);
@@ -60,30 +76,48 @@ pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
 
 /// ArchUnit's `getMethods`: no constructors, initializers, lambda bodies or synthetic accessors.
 pub fn declared_methods(class: &CompiledClass) -> impl Iterator<Item = &CompiledMethod> {
-    super::super::world::methods(class).filter(|method| !super::code::is_lambda(&method.name) && !super::code::is_accessor(&method.name))
+    super::super::world::methods(class)
+        .filter(|method| !super::code::is_lambda(&method.name) && !super::code::is_accessor(&method.name))
 }
 
 /// ArchUnit's `getFullName` of a method: `owner.name(raw, parameter, types)`.
 pub fn full_name(classes: &Classes, owner: &str, method: &CompiledMethod) -> String {
-    format!("{owner}.{}({})", method.name, raw_parameters(classes, &method.descriptor).join(", "))
+    format!(
+        "{owner}.{}({})",
+        method.name,
+        raw_parameters(classes, &method.descriptor).join(", ")
+    )
 }
 
 /// The raw parameter types of a method descriptor, by ArchUnit's class names.
 pub fn raw_parameters(classes: &Classes, descriptor: &str) -> Vec<String> {
-    let arguments = super::super::signature::method(descriptor).map(|found| found.arguments).unwrap_or_default();
+    let arguments = super::super::signature::method(descriptor)
+        .map(|found| found.arguments)
+        .unwrap_or_default();
     let context = classes.class_context("");
-    arguments.iter().map(|argument| name(&classes.convert(&context, argument))).collect()
+    arguments
+        .iter()
+        .map(|argument| name(&classes.convert(&context, argument)))
+        .collect()
 }
 
 fn sorted_methods<'a>(classes: &Classes, owner: &str, class: &'a CompiledClass) -> Vec<&'a CompiledMethod> {
-    let mut methods: Vec<(String, &CompiledMethod)> = declared_methods(class).map(|method| (full_name(classes, owner, method), method)).collect();
+    let mut methods: Vec<(String, &CompiledMethod)> = declared_methods(class)
+        .map(|method| (full_name(classes, owner, method), method))
+        .collect();
     methods.sort_by(|a, b| utf16_order(&a.0, &b.0));
     methods.into_iter().map(|(_, method)| method).collect()
 }
 
 /// The annotations of each parameter, merged over the visible and invisible attributes.
 pub fn parameter_annotations(method: &CompiledMethod, index: usize) -> Vec<String> {
-    method.parameter_attributes.iter().filter_map(|attribute| attribute.get(index)).flatten().map(|found| found.name.clone()).collect()
+    method
+        .parameter_attributes
+        .iter()
+        .filter_map(|attribute| attribute.get(index))
+        .flatten()
+        .map(|found| found.name.clone())
+        .collect()
 }
 
 fn values<'a>(annotations: &'a [Annotation], annotation: &str) -> Option<&'a Annotation> {
@@ -92,7 +126,12 @@ fn values<'a>(annotations: &'a [Annotation], annotation: &str) -> Option<&'a Ann
 
 /// `JacksonProperties.isEnabled`: annotated, with the switch not written as `false`.
 fn enabled(annotations: &[Annotation], annotation: &str, switch: &str) -> bool {
-    values(annotations, annotation).is_some_and(|found| !found.elements.iter().any(|(name, value)| name == switch && *value == Value::Boolean(false)))
+    values(annotations, annotation).is_some_and(|found| {
+        !found
+            .elements
+            .iter()
+            .any(|(name, value)| name == switch && *value == Value::Boolean(false))
+    })
 }
 
 impl Bodies<'_> {
@@ -105,16 +144,21 @@ impl Bodies<'_> {
         self.declare(controller, Rc::default(), &mut declaring, 0);
         let simple = super::super::contracts::simple_name(self.classes, controller).to_string();
         for (owner, scope) in declaring {
-            let Some(class) = self.classes.class(&owner) else { continue };
+            let Some(class) = self.classes.class(&owner) else {
+                continue;
+            };
             for method in sorted_methods(self.classes, &owner, class) {
                 let handler = format!("{simple}.{}", method.name);
-                let message = MESSAGE_HANDLERS.iter().any(|marker| self.classes.meta_in(&method.annotations, marker));
+                let message = MESSAGE_HANDLERS
+                    .iter()
+                    .any(|marker| self.classes.meta_in(&method.annotations, marker));
                 let raws = raw_parameters(self.classes, &method.descriptor);
                 for (index, ty) in self.classes.parameter_tys(&owner, method).iter().enumerate() {
                     let raw = raws.get(index).cloned().unwrap_or_default();
                     if self.is_bound(&parameter_annotations(method, index), &raw, message) {
                         let mut held = Vec::new();
-                        self.types.project_types(ty, &scope, &mut |class, bound| held.push((class.to_string(), bound)));
+                        self.types
+                            .project_types(ty, &scope, &mut |class, bound| held.push((class.to_string(), bound)));
                         for (class, bound) in held {
                             self.walk(&class, bound, &handler, 0);
                         }
@@ -142,17 +186,29 @@ impl Bodies<'_> {
         if BODIES.iter().any(|body| marked(&format!("{WEB}{body}"))) || self.classes.assignable(raw, HTTP_ENTITY) {
             return true;
         }
-        message && (marked(PAYLOAD) || annotations.iter().all(|found| NEUTRAL.iter().any(|prefix| found.starts_with(prefix))))
+        message
+            && (marked(PAYLOAD)
+                || annotations
+                    .iter()
+                    .all(|found| NEUTRAL.iter().any(|prefix| found.starts_with(prefix))))
     }
 
     fn walk(&mut self, class: &str, scope: Rc<Scope>, handler: &str, depth: usize) {
-        let enumeration = self.classes.class(class).is_some_and(|found| found.access & ACC_ENUM != 0);
+        let enumeration = self
+            .classes
+            .class(class)
+            .is_some_and(|found| found.access & ACC_ENUM != 0);
         if enumeration || depth > DEPTH || !self.visited.insert(format!("{class}{}", describe(&scope, 0))) {
             return;
         }
         if POLYMORPHIC.iter().any(|marker| self.classes.annotated(class, marker)) {
-            let mut subtypes: Vec<String> =
-                self.classes.main.keys().filter(|other| *other != class && self.classes.assignable(other, class)).cloned().collect();
+            let mut subtypes: Vec<String> = self
+                .classes
+                .main
+                .keys()
+                .filter(|other| *other != class && self.classes.assignable(other, class))
+                .cloned()
+                .collect();
             subtypes.sort_by(|a, b| utf16_order(a, b));
             for subtype in subtypes {
                 self.walk(&subtype, Rc::default(), handler, depth + 1);
@@ -161,7 +217,9 @@ impl Bodies<'_> {
         let (mut current, mut bound) = (class.to_string(), scope);
         while self.project(&current) {
             self.members(&current, &bound, handler, depth);
-            let Some(superclass) = self.classes.supertypes(&current).0 else { return };
+            let Some(superclass) = self.classes.supertypes(&current).0 else {
+                return;
+            };
             bound = self.types.supertype_scope(&superclass, &bound);
             current = self.classes.erasure(&superclass);
         }
@@ -182,13 +240,16 @@ impl Bodies<'_> {
                 self.record(owner, &field.name, "field", handler);
             }
             let mut held = Vec::new();
-            self.types.project_types(&ty, scope, &mut |class, bound| held.push((class.to_string(), bound)));
+            self.types
+                .project_types(&ty, scope, &mut |class, bound| held.push((class.to_string(), bound)));
             for (class, bound) in held {
                 self.walk(&class, bound, handler, depth + 1);
             }
         }
         for method in sorted_methods(self.classes, owner, class) {
-            if method.access & ACC_SYNTHETIC == 0 && enabled(&method.annotation_values, &format!("{JACKSON}JsonAnySetter"), "enabled") {
+            if method.access & ACC_SYNTHETIC == 0
+                && enabled(&method.annotation_values, &format!("{JACKSON}JsonAnySetter"), "enabled")
+            {
                 self.record(owner, &method.name, "any-setter", handler);
             }
         }
@@ -197,7 +258,9 @@ impl Bodies<'_> {
     fn record(&mut self, owner: &str, member: &str, kind: &str, handler: &str) {
         let shown = owner.rsplit('.').next().unwrap_or(owner).replace('$', ".");
         let detail = format!("{shown}.{member}:{kind}:{handler}");
-        self.found.entry(format!("{owner}#{member}")).or_insert_with(|| (owner.to_string(), detail));
+        self.found
+            .entry(format!("{owner}#{member}"))
+            .or_insert_with(|| (owner.to_string(), detail));
     }
 
     /// `JacksonProperties.isBound`: Jackson binds the field from a request.
@@ -210,14 +273,20 @@ impl Bodies<'_> {
             || field.annotations.iter().any(|found| found.starts_with(JACKSON));
         let ignore = format!("{JACKSON}JsonIgnore");
         let read_only = values(&field.annotation_values, &format!("{JACKSON}JsonProperty")).is_some_and(|property| {
-            property.elements.iter().any(|(name, value)| name == "access" && matches!(value, Value::Enum(_, constant) if constant == "READ_ONLY"))
+            property.elements.iter().any(|(name, value)| {
+                name == "access" && matches!(value, Value::Enum(_, constant) if constant == "READ_ONLY")
+            })
         });
         field.access & (ACC_STATIC | ACC_TRANSIENT | ACC_SYNTHETIC) == 0
             && visible
             && !enabled(&field.annotation_values, &ignore, "value")
-            && !accessors.iter().any(|accessor| enabled(&accessor.annotation_values, &ignore, "value"))
+            && !accessors
+                .iter()
+                .any(|accessor| enabled(&accessor.annotation_values, &ignore, "value"))
             && !ignored_by_owner(class, &field.name)
-            && !DESERIALIZERS.iter().any(|deserializer| field.annotations.iter().any(|found| found == deserializer))
+            && !DESERIALIZERS
+                .iter()
+                .any(|deserializer| field.annotations.iter().any(|found| found == deserializer))
             && !read_only
     }
 }
@@ -229,8 +298,13 @@ fn accessors<'a>(class: &'a CompiledClass, field: &str) -> Vec<&'a CompiledMetho
         let first = if upper.len() == 1 { upper[0] } else { first };
         std::iter::once(first).chain(letters).collect()
     });
-    let names: Vec<String> = ["", "get", "is", "set"].iter().map(|prefix| format!("{prefix}{capitalized}")).collect();
-    declared_methods(class).filter(|method| method.access & ACC_STATIC == 0 && (method.name == field || names.contains(&method.name))).collect()
+    let names: Vec<String> = ["", "get", "is", "set"]
+        .iter()
+        .map(|prefix| format!("{prefix}{capitalized}"))
+        .collect();
+    declared_methods(class)
+        .filter(|method| method.access & ACC_STATIC == 0 && (method.name == field || names.contains(&method.name)))
+        .collect()
 }
 
 fn ignored_by_owner(class: &CompiledClass, field: &str) -> bool {

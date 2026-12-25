@@ -69,14 +69,22 @@ fn unify(pattern: &Tree, found: &Tree, names: &[String], bindings: &mut Bindings
         let Some(other) = found.value.as_deref().filter(|_| found.is_bound()) else {
             return false;
         };
-        return bindings.locals.entry(name.to_string()).or_insert_with(|| other.to_string()) == other;
+        return bindings
+            .locals
+            .entry(name.to_string())
+            .or_insert_with(|| other.to_string())
+            == other;
     }
     !(pattern.is("name") && found.is_bound())
         && pattern.kind == found.kind
         && pattern.value == found.value
         && pattern.literal == found.literal
         && pattern.children.len() == found.children.len()
-        && pattern.children.iter().zip(&found.children).all(|(one, other)| unify(one, other, names, bindings))
+        && pattern
+            .children
+            .iter()
+            .zip(&found.children)
+            .all(|(one, other)| unify(one, other, names, bindings))
 }
 
 fn reads(node: &Node) -> usize {
@@ -109,7 +117,11 @@ fn pattern<'r>(callers: &Callers, row: &'r Row) -> Option<Pattern<'r>> {
     if !(only.is("return") || only.is("evaluate")) || !safety::replaceable(only.child(0)) {
         return None;
     }
-    Some(Pattern { row, expression: only.child(0).clone(), callers: callers.of(row) })
+    Some(Pattern {
+        row,
+        expression: only.child(0).clone(),
+        callers: callers.of(row),
+    })
 }
 
 fn declared_types(tree: &Tree) -> HashMap<String, String> {
@@ -124,12 +136,21 @@ fn declared_types(tree: &Tree) -> HashMap<String, String> {
 }
 
 fn argument(name: &str, expected: Option<&String>, found: &Tree, types: &HashMap<String, String>) -> Argument {
-    let kind = found.value.as_deref().filter(|_| found.is_bound()).and_then(|local| types.get(local)).cloned();
+    let kind = found
+        .value
+        .as_deref()
+        .filter(|_| found.is_bound())
+        .and_then(|local| types.get(local))
+        .cloned();
     let fits = expected.zip(kind.as_ref()).map(|(expected, kind)| expected == kind);
     Argument {
         fits,
         parameter: name.to_string(),
-        text: found.text.as_ref().or(found.value.as_ref()).map(|text| text.to_string()),
+        text: found
+            .text
+            .as_ref()
+            .or(found.value.as_ref())
+            .map(|text| text.to_string()),
         kind,
         pure: false,
     }
@@ -154,7 +175,10 @@ fn try_at(site: &Site, node: &Tree, pattern: &Pattern, reach: &Reach) -> Option<
             let expected = pattern.row.parameters.get(hole).and_then(Option::as_ref);
             let found = &bindings.holes[&hole];
             let pure = safety::movable(found, places[hole]);
-            Argument { pure, ..argument(name, expected, found, &site.types) }
+            Argument {
+                pure,
+                ..argument(name, expected, found, &site.types)
+            }
         })
         .collect();
     let ordered = bindings.order.iter().copied().eq(0..names.len());
@@ -182,16 +206,24 @@ fn search(site: &Site, node: &Tree, patterns: &Candidates, reach: &Reach, found:
 
 pub fn matches(index: &Index, rows: &[Row], reach: &Reach) -> Vec<Match> {
     let callers = Callers::of_index(index);
-    let patterns = Patterns { all: rows.par_iter().filter_map(|row| pattern(&callers, row)).collect() };
+    let patterns = Patterns {
+        all: rows.par_iter().filter_map(|row| pattern(&callers, row)).collect(),
+    };
     let needing = patterns.needing();
     let keys: HashMap<&str, &str> = rows.iter().map(|row| (row.id.as_str(), row.key.as_str())).collect();
     let in_source = |source: &Source| {
         let mut found = Vec::new();
-        let units = source.units.iter().map(|(unit, declared)| (unit, Some(declared.unit.as_str())));
+        let units = source
+            .units
+            .iter()
+            .map(|(unit, declared)| (unit, Some(declared.unit.as_str())));
         for (unit, label) in units.chain(source.others.iter().map(|unit: &Unit| (unit, None))) {
             let tree = canonical(source, unit);
             let own = label.map(|label| format!("{}#{label}", source.file));
-            let site = Site { source, types: declared_types(&tree) };
+            let site = Site {
+                source,
+                types: declared_types(&tree),
+            };
             let mut here = Vec::new();
             search(&site, &tree, &patterns.within(&tree, &needing), reach, &mut here);
             let body = own.as_deref().and_then(|own| keys.get(own));

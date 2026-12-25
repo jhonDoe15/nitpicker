@@ -1,15 +1,25 @@
 //! `no-time-only-unique-name`: a temp directory, file name or record id made unique only by the current time.
 //! Ported from `no-time-only-unique-name.mts`.
 use super::time_values::{has_clock, is_join, is_time_only_text, mentions_tmpdir};
+use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::Context;
 use crate::typescript::strings::is_space;
 use std::collections::HashSet;
 
 const RULE: &str = "no-time-only-unique-name";
-const WRITERS: [&str; 9] = ["mkdir", "mkdirSync", "writeFile", "writeFileSync", "appendFile", "appendFileSync", "createWriteStream", "outputFile", "ensureDir"];
+const WRITERS: [&str; 9] = [
+    "mkdir",
+    "mkdirSync",
+    "writeFile",
+    "writeFileSync",
+    "appendFile",
+    "appendFileSync",
+    "createWriteStream",
+    "outputFile",
+    "ensureDir",
+];
 const ID_NAMES: [&str; 5] = ["id", "_id", "uid", "key", "name"];
 const LABEL_NAMES: [&str; 2] = ["key", "name"];
 const DIRECTORY: &str = "This temp path is unique only by the current time, so two calls in the same millisecond share one directory. Create it with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))`.";
@@ -29,7 +39,11 @@ fn key_name(node: Node) -> Option<String> {
     if node.is("MemberExpression") && !node.flag("computed") {
         return name_of(node.node("property"));
     }
-    if node.is("Identifier") { name_of(Some(node)) } else { None }
+    if node.is("Identifier") {
+        name_of(Some(node))
+    } else {
+        None
+    }
 }
 
 fn holder_name(node: Node) -> Option<String> {
@@ -48,13 +62,22 @@ fn skip_spaces(text: &str) -> &str {
 
 /// `/slice\(0,\s*10\)|substring\(0,\s*10\)|toDateString|toLocaleDateString|split\(.T.\)\[0\]/u`
 fn is_date_only(text: &str) -> bool {
-    let cut = |name: &str| text.match_indices(name).any(|(at, _)| skip_spaces(&text[at + name.len()..]).starts_with("10)"));
+    let cut = |name: &str| {
+        text.match_indices(name)
+            .any(|(at, _)| skip_spaces(&text[at + name.len()..]).starts_with("10)"))
+    };
     let split = text.match_indices("split(").any(|(at, _)| {
         let mut rest = text[at + 6..].chars();
-        let any = |character: Option<char>| character.is_some_and(|character| !matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}'));
+        let any = |character: Option<char>| {
+            character.is_some_and(|character| !matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}'))
+        };
         any(rest.next()) && rest.next() == Some('T') && any(rest.next()) && rest.as_str().starts_with(")[0]")
     });
-    cut("slice(0,") || cut("substring(0,") || text.contains("toDateString") || text.contains("toLocaleDateString") || split
+    cut("slice(0,")
+        || cut("substring(0,")
+        || text.contains("toDateString")
+        || text.contains("toLocaleDateString")
+        || split
 }
 
 struct Check<'s, 'a, 'v> {
@@ -71,7 +94,9 @@ impl<'v> Check<'_, '_, 'v> {
     }
 
     fn is_time_id(&self, node: Node<'v>) -> bool {
-        let Some(name) = holder_name(node).filter(|name| ID_NAMES.contains(&name.as_str())) else { return false };
+        let Some(name) = holder_name(node).filter(|name| ID_NAMES.contains(&name.as_str())) else {
+            return false;
+        };
         if !is_time_only_text(self.env, node) {
             return false;
         }
@@ -84,7 +109,9 @@ impl<'v> Check<'_, '_, 'v> {
             return None;
         }
         let path = self.env.resolve_constant(Some(first))?;
-        (matches!(path.kind(), "TemplateLiteral" | "BinaryExpression" | "CallExpression") && is_time_only_text(self.env, path)).then_some(path)
+        (matches!(path.kind(), "TemplateLiteral" | "BinaryExpression" | "CallExpression")
+            && is_time_only_text(self.env, path))
+        .then_some(path)
     }
 
     fn call(&mut self, node: Node<'v>) {
@@ -111,10 +138,15 @@ impl<'v> Check<'_, '_, 'v> {
         match node.kind() {
             "CallExpression" => self.call(node),
             "TemplateLiteral" => self.text(node, node.parent().is_some_and(is_join)),
-            "BinaryExpression" if !node.parent().is_some_and(|parent| parent.is("BinaryExpression")) => self.text(node, false),
+            "BinaryExpression" if !node.parent().is_some_and(|parent| parent.is("BinaryExpression")) => {
+                self.text(node, false)
+            }
             "LogicalExpression" => {
                 let fallback = matches!(node.text("operator").as_deref(), Some("||" | "??"));
-                let named = node.node("left").and_then(key_name).is_some_and(|name| ID_NAMES.contains(&name.as_str()));
+                let named = node
+                    .node("left")
+                    .and_then(key_name)
+                    .is_some_and(|name| ID_NAMES.contains(&name.as_str()));
                 if fallback && named && node.node("right").is_some_and(|right| has_clock(self.env, right)) {
                     self.report(node, ID);
                 }
@@ -126,8 +158,15 @@ impl<'v> Check<'_, '_, 'v> {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let env = Env { scopes, source: context.file.text };
-    let mut check = Check { env, reported: HashSet::new(), found: Vec::new() };
+    let env = Env {
+        scopes,
+        source: context.file.text,
+    };
+    let mut check = Check {
+        env,
+        reported: HashSet::new(),
+        found: Vec::new(),
+    };
     for node in view.nodes() {
         check.visit(node);
     }

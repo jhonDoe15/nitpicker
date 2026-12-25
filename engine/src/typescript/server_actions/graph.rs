@@ -63,7 +63,9 @@ impl Graph {
 
     /// Where a module's exported name is declared.
     fn exported(&mut self, file: &Path, name: &str, depth: usize) -> Target {
-        let Some(module) = self.module(file).filter(|_| depth < 8) else { return Target::Lost };
+        let Some(module) = self.module(file).filter(|_| depth < 8) else {
+            return Target::Lost;
+        };
         let mut stars = Vec::new();
         for export in &module.exports {
             match export {
@@ -71,14 +73,24 @@ impl Graph {
                     return self.named(
                         file,
                         &module,
-                        &Mention { name: local.clone(), member: None, is_called: false },
+                        &Mention {
+                            name: local.clone(),
+                            member: None,
+                            is_called: false,
+                        },
                         depth,
                     );
                 }
-                Export::From { exported: Some(exported), imported, source } if exported == name => {
+                Export::From {
+                    exported: Some(exported),
+                    imported,
+                    source,
+                } if exported == name => {
                     return self.imported(file, source, imported.as_deref(), None, depth);
                 }
-                Export::From { exported: None, source, .. } => stars.push(source.clone()),
+                Export::From {
+                    exported: None, source, ..
+                } => stars.push(source.clone()),
                 _ => {}
             }
         }
@@ -109,7 +121,13 @@ impl Graph {
 
     fn named(&mut self, file: &Path, module: &Scanned, mention: &Mention, depth: usize) -> Target {
         if let Some(import) = module.imports.get(&mention.name) {
-            return self.imported(file, &import.source, import.name.as_deref(), mention.member.as_deref(), depth);
+            return self.imported(
+                file,
+                &import.source,
+                import.name.as_deref(),
+                mention.member.as_deref(),
+                depth,
+            );
         }
         match module.pieces.contains_key(&mention.name) {
             true => Target::Piece(file.to_path_buf(), mention.name.clone()),
@@ -130,7 +148,9 @@ impl Graph {
                 reach.hint = true;
                 continue;
             };
-            let Some(piece) = module.pieces.get(&at.1) else { continue };
+            let Some(piece) = module.pieces.get(&at.1) else {
+                continue;
+            };
             reach.add(piece);
             reach.hint |= seen.len() == 1 && piece.is_keyed;
             for mention in &piece.mentions {
@@ -150,14 +170,20 @@ impl Graph {
 
     /// The declarations that the file imports, under any name and through any barrel.
     pub fn imports(&mut self, file: &Path) -> Vec<(PathBuf, String)> {
-        let Some(module) = self.module(file) else { return Vec::new() };
+        let Some(module) = self.module(file) else {
+            return Vec::new();
+        };
         let mentions = module.pieces.values().flat_map(|piece| &piece.mentions);
         let members = mentions.filter_map(|mention| Some((mention.name.as_str(), mention.member.as_deref()?)));
         let members: HashSet<(&str, &str)> = members.collect();
         let mut found = Vec::new();
         for (local, import) in &module.imports {
-            let whole = members.iter().filter(|(name, _)| import.name.is_none() && name == local);
-            let names = whole.map(|(_, member)| Some(*member)).chain(import.name.as_ref().map(|_| None));
+            let whole = members
+                .iter()
+                .filter(|(name, _)| import.name.is_none() && name == local);
+            let names = whole
+                .map(|(_, member)| Some(*member))
+                .chain(import.name.as_ref().map(|_| None));
             for member in names {
                 if let Target::Piece(file, name) =
                     self.imported(file, &import.source, import.name.as_deref(), member, 0)
@@ -180,7 +206,9 @@ impl Graph {
 
     /// The exported functions of a server action module.
     pub fn actions(&mut self, file: &Path) -> Vec<Action> {
-        let Some(module) = self.module(file).filter(|module| module.has_actions) else { return Vec::new() };
+        let Some(module) = self.module(file).filter(|module| module.has_actions) else {
+            return Vec::new();
+        };
         let mut found: Vec<Action> = Vec::new();
         for export in &module.exports {
             if let Export::Local { exported, local } = export
@@ -195,7 +223,11 @@ impl Graph {
                     "default" => named.map_or_else(|| stem(file), |(name, _)| name.clone()),
                     name => name.to_string(),
                 };
-                found.push(Action { file: file.to_path_buf(), name, local: local.clone() });
+                found.push(Action {
+                    file: file.to_path_buf(),
+                    name,
+                    local: local.clone(),
+                });
             }
         }
         found

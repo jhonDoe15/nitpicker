@@ -6,8 +6,19 @@ use std::path::Path;
 
 fn in_package(relative: &str, text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(relative).to_string_lossy().into_owned();
-    SourceFile { path, text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(relative)
+        .to_string_lossy()
+        .into_owned();
+    SourceFile {
+        path,
+        text: text.to_string(),
+        tree,
+        names: Default::default(),
+        lone_returns: Vec::new(),
+        above: Default::default(),
+        patterns: Default::default(),
+    }
 }
 
 const IMPORTS: &str = r#"
@@ -35,7 +46,10 @@ fn types_carry_the_paths_their_imports_name() {
 fn a_glob_the_model_cannot_read_leaves_the_type_as_written() {
     let source = in_package("src/a.rs", "use unknown::*;\nfn f(state: &Mutex<u8>) {}\n");
     let view = View::of(&source);
-    assert_eq!(binding(&view.bindings(), "state", 0).hint, Hint::Written("&Mutex<u8>".into()));
+    assert_eq!(
+        binding(&view.bindings(), "state", 0).hint,
+        Hint::Written("&Mutex<u8>".into())
+    );
 }
 
 #[test]

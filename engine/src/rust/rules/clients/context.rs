@@ -69,33 +69,56 @@ fn turns(view: &View, around: u32, from: u32) -> bool {
 }
 
 fn awaits_an_answer(view: &View, around: u32) -> bool {
-    let sleeps = calls(view, around).into_iter().any(|call| callee(view, call) == Some("sleep"));
-    let condition = view.field(around, "condition").map_or("", |condition| view.text(condition));
-    let limited = ["elapsed", "deadline", "Instant::now"].iter().any(|word| condition.contains(word));
-    let answered = view.below(around).filter(|node| view.kind(*node) == "if_expression").any(|branch| {
-        let asked = view.field(branch, "condition").map_or("", |condition| view.text(condition));
-        let success = ["is_ok", "Ok(", "is_success"].iter().any(|word| asked.contains(word));
-        let done = |node: u32| matches!(view.kind(node), "return_expression" | "break_expression");
-        success && view.field(branch, "consequence").is_some_and(|body| view.below(body).any(done))
-    });
+    let sleeps = calls(view, around)
+        .into_iter()
+        .any(|call| callee(view, call) == Some("sleep"));
+    let condition = view
+        .field(around, "condition")
+        .map_or("", |condition| view.text(condition));
+    let limited = ["elapsed", "deadline", "Instant::now"]
+        .iter()
+        .any(|word| condition.contains(word));
+    let answered = view
+        .below(around)
+        .filter(|node| view.kind(*node) == "if_expression")
+        .any(|branch| {
+            let asked = view
+                .field(branch, "condition")
+                .map_or("", |condition| view.text(condition));
+            let success = ["is_ok", "Ok(", "is_success"].iter().any(|word| asked.contains(word));
+            let done = |node: u32| matches!(view.kind(node), "return_expression" | "break_expression");
+            success
+                && view
+                    .field(branch, "consequence")
+                    .is_some_and(|body| view.below(body).any(done))
+        });
     sleeps && (limited || answered)
 }
 
 fn streams(view: &View, call: u32) -> bool {
-    let each = matches!(callee(view, call), Some("map" | "for_each" | "then" | "for_each_concurrent"));
+    let each = matches!(
+        callee(view, call),
+        Some("map" | "for_each" | "then" | "for_each_concurrent")
+    );
     each && receiver(view, call).is_some_and(|on| view.text(on).contains("stream::iter(") && !fixed(view, on))
 }
 
 pub fn holder_of<'f>(view: &View<'f>, function: u32) -> &'f str {
     let holder = view.parent(function).and_then(|list| view.parent(list));
     let written = holder.and_then(|holder| view.field(holder, "type"));
-    written.and_then(|written| view.text(written).split('<').next()).unwrap_or_default()
+    written
+        .and_then(|written| view.text(written).split('<').next())
+        .unwrap_or_default()
 }
 
 fn command_types(view: &View) -> Vec<String> {
     view.all()
         .filter(|item| matches!(view.kind(*item), "struct_item" | "enum_item"))
-        .filter(|item| attributes(view, *item).iter().any(|one| COMMANDS.iter().any(|word| one.contains(word))))
+        .filter(|item| {
+            attributes(view, *item)
+                .iter()
+                .any(|one| COMMANDS.iter().any(|word| one.contains(word)))
+        })
         .filter_map(|item| view.field(item, "name").map(|name| view.text(name).to_string()))
         .collect()
 }
@@ -114,7 +137,11 @@ impl<'f> Known<'f> {
             .filter(|given| given.fields.iter().any(|field| field.kind == Kind::Http))
             .flat_map(|given| given.impls)
             .collect();
-        Known { commands: command_types(view), namesakes: Namesakes::of(view), given_a_client: given }
+        Known {
+            commands: command_types(view),
+            namesakes: Namesakes::of(view),
+            given_a_client: given,
+        }
     }
 }
 
@@ -153,7 +180,10 @@ pub fn serving_method(view: &View, known: &Known, function: u32) -> bool {
 }
 
 pub fn keys(view: &View, known: &Known, function: u32) -> Vec<String> {
-    declared(view, function).into_iter().chain(known.namesakes.in_file(view, function)).collect()
+    declared(view, function)
+        .into_iter()
+        .chain(known.namesakes.in_file(view, function))
+        .collect()
 }
 
 pub fn actix_handler(view: &View, function: u32) -> bool {
@@ -198,7 +228,12 @@ pub fn registered(view: &View, known: &Known, call: u32) -> Vec<String> {
         }
         found.extend(resolved(view, given));
         let name = view.text(given);
-        found.extend(known.namesakes.first(name).and_then(|function| known.namesakes.in_file(view, function)));
+        found.extend(
+            known
+                .namesakes
+                .first(name)
+                .and_then(|function| known.namesakes.in_file(view, function)),
+        );
     }
     found
 }

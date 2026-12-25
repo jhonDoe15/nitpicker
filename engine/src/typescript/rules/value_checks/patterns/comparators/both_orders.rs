@@ -23,7 +23,9 @@ impl Texts<'_, '_> {
     }
 
     fn other(&self, node: Node) -> Option<&str> {
-        let name = node.name().filter(|_| node.is("Identifier") && !is_property_name(node))?;
+        let name = node
+            .name()
+            .filter(|_| node.is("Identifier") && !is_property_name(node))?;
         (name == self.comparator.left.as_str() || name == self.comparator.right.as_str()).then(|| self.opposite(&name))
     }
 
@@ -53,19 +55,27 @@ impl Texts<'_, '_> {
     fn difference(&self, node: Option<Node>) -> Option<(String, String)> {
         let value = unwrap(node?, ASSERTION_FORMS);
         let subtracts = value.is("BinaryExpression") && value.text("operator").as_deref() == Some("-");
-        if subtracts { Some((self.plain(value.node("left")?), self.plain(value.node("right")?))) } else { None }
+        if subtracts {
+            Some((self.plain(value.node("left")?), self.plain(value.node("right")?)))
+        } else {
+            None
+        }
     }
 }
 
 /// The operator and both sides of a comparison for equality or difference with one of `operators`.
 fn compared<'v>(node: Node<'v>, operators: &[&str]) -> Option<(String, Node<'v>, Node<'v>)> {
-    let operator = node.text("operator").filter(|operator| node.is("BinaryExpression") && operators.contains(&operator.as_ref()))?;
+    let operator = node
+        .text("operator")
+        .filter(|operator| node.is("BinaryExpression") && operators.contains(&operator.as_ref()))?;
     Some((operator.into_owned(), node.node("left")?, node.node("right")?))
 }
 
 fn comparison_key(node: Node, text_of: &dyn Fn(Node) -> String) -> Vec<String> {
     let found = compared(node, &EQUAL).or_else(|| compared(node, &DIFFERENT));
-    let Some((operator, left, right)) = found else { return vec![text_of(node)] };
+    let Some((operator, left, right)) = found else {
+        return vec![text_of(node)];
+    };
     let mut sides = [text_of(left), text_of(right)];
     sides.sort();
     let [first, last] = sides;
@@ -78,19 +88,28 @@ fn is_symmetric(test: Node, texts: &Texts) -> bool {
     }
     ARMS.iter().any(|arms| {
         let tests = leaves(test, *arms);
-        let keys: HashSet<Vec<String>> = tests.iter().map(|each| comparison_key(*each, &|node| texts.plain(node))).collect();
-        tests.iter().all(|each| keys.contains(&comparison_key(*each, &|node| texts.swapped(node))))
+        let keys: HashSet<Vec<String>> = tests
+            .iter()
+            .map(|each| comparison_key(*each, &|node| texts.plain(node)))
+            .collect();
+        tests
+            .iter()
+            .all(|each| keys.contains(&comparison_key(*each, &|node| texts.swapped(node))))
     })
 }
 
 fn sign_of(node: Option<Node>) -> i8 {
-    let value = node.and_then(|node| number_of(unwrap(node, ASSERTION_FORMS))).unwrap_or(0.0);
+    let value = node
+        .and_then(|node| number_of(unwrap(node, ASSERTION_FORMS)))
+        .unwrap_or(0.0);
     i8::from(value > 0.0) - i8::from(value < 0.0)
 }
 
 /// Whether the test compares a value of one side with the same value of the other, with one of `operators`.
 fn compares_sides(test: Node, operators: &[&str], texts: &Texts) -> bool {
-    ARMS.iter().flat_map(|arms| leaves(test, *arms)).any(|each| compared(each, operators).is_some_and(|(_, left, right)| texts.plain(left) == texts.swapped(right)))
+    ARMS.iter()
+        .flat_map(|arms| leaves(test, *arms))
+        .any(|each| compared(each, operators).is_some_and(|(_, left, right)| texts.plain(left) == texts.swapped(right)))
 }
 
 fn same_constant(decision: &Branch, texts: &Texts) -> bool {
@@ -103,7 +122,10 @@ fn same_as_difference(decision: &Branch, texts: &Texts) -> bool {
     let tests = leaves(decision.test, and_arms);
     let missing = tests.iter().find_map(|test| missing_operand(*test));
     let present = tests.iter().find_map(|test| present_operand(*test));
-    let (Some(difference), Some(missing), Some(present)) = (texts.difference(decision.otherwise), missing, present) else { return false };
+    let (Some(difference), Some(missing), Some(present)) = (texts.difference(decision.otherwise), missing, present)
+    else {
+        return false;
+    };
     if tests.len() != 2 || texts.plain(present) != texts.swapped(missing) {
         return false;
     }

@@ -18,7 +18,10 @@ pub struct Onward<'a, 'f> {
 
 impl Onward<'_, '_> {
     fn every(&self, branches: &[Option<u32>]) -> Option<Way> {
-        let ways: Option<Vec<Way>> = branches.iter().map(|branch| branch.and_then(|branch| self.way(branch))).collect();
+        let ways: Option<Vec<Way>> = branches
+            .iter()
+            .map(|branch| branch.and_then(|branch| self.way(branch)))
+            .collect();
         ways?.into_iter().min_by_key(|way| match way {
             Way::Again(_) => 0,
             Way::Out(_) => 1,
@@ -31,7 +34,10 @@ impl Onward<'_, '_> {
         if view.kind(node) == "if_expression" {
             return self.every(&[view.field(node, "consequence"), view.field(node, "alternative")]);
         }
-        let arms = view.children(view.field(node, "body")?).iter().filter(|arm| view.kind(**arm) == "match_arm");
+        let arms = view
+            .children(view.field(node, "body")?)
+            .iter()
+            .filter(|arm| view.kind(**arm) == "match_arm");
         self.every(&arms.map(|arm| view.field(*arm, "value")).collect::<Vec<Option<u32>>>())
     }
 
@@ -47,18 +53,22 @@ impl Onward<'_, '_> {
             "return_expression" => Some(Way::Gone),
             "break_expression" => target(view, node).map(Way::Out),
             "continue_expression" => target(view, node).map(Way::Again),
-            "if_expression" => {
-                view.field(node, "condition").and_then(|head| self.way(head)).or_else(|| self.choice(node))
-            }
-            "match_expression" => {
-                view.field(node, "value").and_then(|head| self.way(head)).or_else(|| self.choice(node))
-            }
+            "if_expression" => view
+                .field(node, "condition")
+                .and_then(|head| self.way(head))
+                .or_else(|| self.choice(node)),
+            "match_expression" => view
+                .field(node, "value")
+                .and_then(|head| self.way(head))
+                .or_else(|| self.choice(node)),
             "let_declaration" => view.field(node, "value").and_then(|value| self.way(value)),
             "binary_expression" => view.field(node, "left").and_then(|left| self.way(left)),
             kind if LOOPS.contains(&kind) => None,
             "macro_invocation" => {
                 let name = view.field(node, "macro").map_or("", |name| view.text(name));
-                STOPS.contains(&name.rsplit("::").next().unwrap_or(name)).then_some(Way::Gone)
+                STOPS
+                    .contains(&name.rsplit("::").next().unwrap_or(name))
+                    .then_some(Way::Gone)
             }
             "call_expression" => inner().or_else(|| {
                 let ends = callee(view, node).is_some_and(|name| EXITS.contains(&name));
@@ -84,7 +94,10 @@ impl Onward<'_, '_> {
             "break_expression" => target(view, outer).map(Way::Out),
             "block" => {
                 let siblings = view.children(outer);
-                let next = siblings.iter().position(|sibling| *sibling == at).map_or(siblings.len(), |place| place + 1);
+                let next = siblings
+                    .iter()
+                    .position(|sibling| *sibling == at)
+                    .map_or(siblings.len(), |place| place + 1);
                 self.first(&siblings[next..])
             }
             "call_expression" if self.commits.contains(&outer) => Some(Way::Gone),
@@ -94,7 +107,10 @@ impl Onward<'_, '_> {
 
     fn is_a_choice_between(&self, outer: u32, at: u32, later: u32) -> bool {
         let view = &self.file.view;
-        let is_head = |node: u32| view.field(outer, "condition").is_some_and(|head| self.file.covers(head, node));
+        let is_head = |node: u32| {
+            view.field(outer, "condition")
+                .is_some_and(|head| self.file.covers(head, node))
+        };
         matches!(view.kind(outer), "if_expression" | "match_block") && !is_head(at) && !is_head(later)
     }
 

@@ -13,7 +13,11 @@ fn sign(unit: Option<&u16>) -> bool {
 /// `[-+]?[0-9]+` followed by the letter at `at`: the number's range and the position after the letter.
 fn number(text: &[u16], at: usize, letter: u8) -> Option<(usize, usize, usize)> {
     let digits = at + usize::from(sign(text.get(at)));
-    let end = digits + text[digits.min(text.len())..].iter().take_while(|unit| digit(**unit).is_some()).count();
+    let end = digits
+        + text[digits.min(text.len())..]
+            .iter()
+            .take_while(|unit| digit(**unit).is_some())
+            .count();
     (end > digits && text.get(end).is_some_and(|unit| ascii_is(*unit, letter))).then_some((at, end, end + 1))
 }
 
@@ -56,12 +60,22 @@ pub fn duration(text: &[u16]) -> Option<String> {
             }
         }
         let digits = at + usize::from(sign(text.get(at)));
-        let end = digits + text[digits.min(text.len())..].iter().take_while(|unit| digit(**unit).is_some()).count();
+        let end = digits
+            + text[digits.min(text.len())..]
+                .iter()
+                .take_while(|unit| digit(**unit).is_some())
+                .count();
         if end > digits {
             let mut close = end;
             let mut part = None;
-            if text.get(end).is_some_and(|unit| *unit == u16::from(b'.') || *unit == u16::from(b',')) {
-                let count = text[end + 1..].iter().take_while(|unit| digit(**unit).is_some()).count();
+            if text
+                .get(end)
+                .is_some_and(|unit| *unit == u16::from(b'.') || *unit == u16::from(b','))
+            {
+                let count = text[end + 1..]
+                    .iter()
+                    .take_while(|unit| digit(**unit).is_some())
+                    .count();
                 if count <= 9 {
                     close = end + 1 + count;
                     part = Some((end + 1, close));
@@ -146,7 +160,9 @@ pub fn period(text: &[u16]) -> Option<String> {
     let mut values = [0i128; 4];
     for slot in 0..4 {
         let Some(range) = groups[slot] else { continue };
-        let Some(value) = whole(text, range, i128::from(i32::MAX)) else { return Some(PERIOD.into()) };
+        let Some(value) = whole(text, range, i128::from(i32::MAX)) else {
+            return Some(PERIOD.into());
+        };
         let value = if negate { -value } else { value };
         if value > i128::from(i32::MAX) {
             return Some(PERIOD.into());
@@ -154,7 +170,11 @@ pub fn period(text: &[u16]) -> Option<String> {
         values[slot] = value;
     }
     let days = values[3] + values[2] * 7;
-    if values[2] * 7 > i128::from(i32::MAX) || values[2] * 7 < i128::from(i32::MIN) || days > i128::from(i32::MAX) || days < i128::from(i32::MIN) {
+    if values[2] * 7 > i128::from(i32::MAX)
+        || values[2] * 7 < i128::from(i32::MIN)
+        || days > i128::from(i32::MAX)
+        || days < i128::from(i32::MIN)
+    {
         return Some("ArithmeticException: integer overflow".into());
     }
     None
@@ -163,11 +183,20 @@ pub fn period(text: &[u16]) -> Option<String> {
 /// `Long.parseLong(text, start, end, 16)` failing: its message.
 fn parse_long_hex(text: &[u16], start: usize, end: usize, jdk: u32) -> Option<String> {
     if start == end {
-        let detail = if jdk >= 22 { "For input string: \"\" under radix 16" } else { "" };
+        let detail = if jdk >= 22 {
+            "For input string: \"\" under radix 16"
+        } else {
+            ""
+        };
         return Some(format!("NumberFormatException: {detail}"));
     }
     let quoted = String::from_utf16_lossy(&text[start..end]);
-    let error = |at: usize| Some(format!("NumberFormatException: Error at index {} in: \"{quoted}\"", at - start));
+    let error = |at: usize| {
+        Some(format!(
+            "NumberFormatException: Error at index {} in: \"{quoted}\"",
+            at - start
+        ))
+    };
     let mut at = start;
     let first = text[at];
     let negative = first == u16::from(b'-');
@@ -180,10 +209,16 @@ fn parse_long_hex(text: &[u16], start: usize, end: usize, jdk: u32) -> Option<St
     if at >= end {
         return error(at);
     }
-    let limit: i128 = if negative { i128::from(i64::MIN) } else { -i128::from(i64::MAX) };
+    let limit: i128 = if negative {
+        i128::from(i64::MIN)
+    } else {
+        -i128::from(i64::MAX)
+    };
     let mut result: i128 = 0;
     while at < end {
-        let Some(value) = hex_value(text[at]).map(i128::from) else { return error(at) };
+        let Some(value) = hex_value(text[at]).map(i128::from) else {
+            return error(at);
+        };
         if result < limit / 16 {
             return error(at);
         }
@@ -199,7 +234,10 @@ fn parse_long_hex(text: &[u16], start: usize, end: usize, jdk: u32) -> Option<St
 
 fn find_dash(text: &[u16], from: isize) -> isize {
     let from = from.max(0) as usize;
-    text.iter().skip(from).position(|unit| *unit == u16::from(b'-')).map_or(-1, |at| (at + from) as isize)
+    text.iter()
+        .skip(from)
+        .position(|unit| *unit == u16::from(b'-'))
+        .map_or(-1, |at| (at + from) as isize)
 }
 
 pub fn uuid(text: &[u16], jdk: u32) -> Option<String> {
@@ -215,8 +253,16 @@ pub fn uuid(text: &[u16], jdk: u32) -> Option<String> {
     if dash4 < 0 || dash5 >= 0 {
         return Some(format!("IllegalArgumentException: Invalid UUID string: {name}"));
     }
-    let bounds = [(0, dash1), (dash1 + 1, dash2), (dash2 + 1, dash3), (dash3 + 1, dash4), (dash4 + 1, text.len() as isize)];
-    bounds.iter().find_map(|(start, end)| parse_long_hex(text, *start as usize, *end as usize, jdk))
+    let bounds = [
+        (0, dash1),
+        (dash1 + 1, dash2),
+        (dash2 + 1, dash3),
+        (dash3 + 1, dash4),
+        (dash4 + 1, text.len() as isize),
+    ];
+    bounds
+        .iter()
+        .find_map(|(start, end)| parse_long_hex(text, *start as usize, *end as usize, jdk))
 }
 
 const HEX: &str = "NullPointerException: Cannot throw exception because the return value of \
@@ -231,9 +277,9 @@ pub fn hex(text: &[u16]) -> Option<String> {
 /// `Character.digit(unit, 16)`: outside ASCII, the decimal digit blocks of the Basic Multilingual Plane (the same on
 /// JDK 21 to 27) and the fullwidth Latin letters.
 const ZEROS: [u16; 36] = [
-    0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6, 0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20,
-    0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90, 0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0,
-    0xA9F0, 0xAA50, 0xABF0, 0xFF10,
+    0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6, 0x0D66, 0x0DE6, 0x0E50,
+    0x0ED0, 0x0F20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90, 0x1B50, 0x1BB0, 0x1C40, 0x1C50,
+    0xA620, 0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0, 0xFF10,
 ];
 
 pub fn hex_value(unit: u16) -> Option<u16> {
@@ -243,6 +289,9 @@ pub fn hex_value(unit: u16) -> Option<u16> {
         0x61..=0x66 => Some(unit - 0x61 + 10),
         0xFF21..=0xFF26 => Some(unit - 0xFF21 + 10),
         0xFF41..=0xFF46 => Some(unit - 0xFF41 + 10),
-        _ => ZEROS.iter().find(|zero| (**zero..**zero + 10).contains(&unit)).map(|zero| unit - zero),
+        _ => ZEROS
+            .iter()
+            .find(|zero| (**zero..**zero + 10).contains(&unit))
+            .map(|zero| unit - zero),
     }
 }

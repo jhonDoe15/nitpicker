@@ -7,19 +7,33 @@ use std::process::Command;
 type Row = (String, u64, u64);
 
 fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("threadlocals").join(name)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("threadlocals")
+        .join(name)
 }
 
 fn rows(name: &str, main_roots: &[PathBuf]) -> Vec<Row> {
     let source = fixture(name);
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-threadlocals-{name}-{}-{}.json", main_roots.len(), std::process::id()));
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-threadlocals-{name}-{}-{}.json",
+        main_roots.len(),
+        std::process::id()
+    ));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&source).args(["--rules", "ThreadLocalNeverRemoved", "--out"]).arg(&out);
+    command
+        .arg(&source)
+        .args(["--rules", "ThreadLocalNeverRemoved", "--out"])
+        .arg(&out);
     if !main_roots.is_empty() {
-        command.arg("--main-roots").arg(std::env::join_paths(main_roots).expect("paths"));
+        command
+            .arg("--main-roots")
+            .arg(std::env::join_paths(main_roots).expect("paths"));
     }
     assert!(command.status().expect("engine runs").success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", source.display());
     report["findings"]
@@ -28,13 +42,19 @@ fn rows(name: &str, main_roots: &[PathBuf]) -> Vec<Row> {
         .iter()
         .map(|finding| {
             let file = finding["file"].as_str().expect("file");
-            (file.strip_prefix(&prefix).unwrap_or(file).to_string(), finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column"))
+            (
+                file.strip_prefix(&prefix).unwrap_or(file).to_string(),
+                finding["line"].as_u64().expect("line"),
+                finding["column"].as_u64().expect("column"),
+            )
         })
         .collect()
 }
 
 fn expected(rows: &[(&str, u64, u64)]) -> Vec<Row> {
-    rows.iter().map(|(file, line, column)| (file.to_string(), *line, *column)).collect()
+    rows.iter()
+        .map(|(file, line, column)| (file.to_string(), *line, *column))
+        .collect()
 }
 
 /// A field set and removed in different files, a public field, a cache with an initial value, `set(null)`, a
@@ -45,7 +65,11 @@ fn expected(rows: &[(&str, u64, u64)]) -> Vec<Row> {
 fn a_thread_local_set_and_never_removed_in_the_project_is_reported_at_the_field() {
     assert_eq!(
         rows("leaks", &[]),
-        expected(&[("shop/context/LocaleHandler.java", 6, 39), ("shop/context/RequestContext.java", 10, 57), ("shop/netty/Channels.java", 7, 50)])
+        expected(&[
+            ("shop/context/LocaleHandler.java", 6, 39),
+            ("shop/context/RequestContext.java", 10, 57),
+            ("shop/netty/Channels.java", 7, 50)
+        ])
     );
 }
 

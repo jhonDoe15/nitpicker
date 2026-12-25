@@ -41,9 +41,16 @@ impl Condition {
     fn of(states: &States, text: &str, holds: bool, read: Span) -> Condition {
         let reads = states.reads(read);
         let scoping = states.nodes.semantic.scoping();
-        let variables = reads.iter().filter(|symbol| states.nodes.declarator(**symbol).is_some());
+        let variables = reads
+            .iter()
+            .filter(|symbol| states.nodes.declarator(**symbol).is_some());
         let from = variables.map(|symbol| scoping.symbol_declaration(*symbol)).collect();
-        Condition { text: text.to_string(), holds, reads, from }
+        Condition {
+            text: text.to_string(),
+            holds,
+            reads,
+            from,
+        }
     }
 
     fn is_apart(&self, other: &Condition) -> bool {
@@ -84,8 +91,15 @@ impl Shown {
         let span = nodes.kind(id).span();
         let entry =
             |test: &Expression, holds: bool| Condition::of(states, test.span().source_text(text), holds, test.span());
-        let mut shown = Shown { when: Vec::new(), returned: None, aside: false };
-        for above in nodes.ancestors(id).take_while(|above| body.contains_inclusive(above.kind().span())) {
+        let mut shown = Shown {
+            when: Vec::new(),
+            returned: None,
+            aside: false,
+        };
+        for above in nodes
+            .ancestors(id)
+            .take_while(|above| body.contains_inclusive(above.kind().span()))
+        {
             if let AstKind::ReturnStatement(found) = above.kind() {
                 shown.returned = Some(found.span.start);
             }
@@ -93,12 +107,23 @@ impl Shown {
             if let AstKind::SwitchCase(case) = above.kind()
                 && let AstKind::SwitchStatement(switch) = nodes.parent_kind(above.id())
             {
-                let start = case.test.as_ref().map_or(case.span.start, |test| test.span().start).to_string();
-                shown.when.push(Condition::of(states, &start, true, switch.discriminant.span()));
+                let start = case
+                    .test
+                    .as_ref()
+                    .map_or(case.span.start, |test| test.span().start)
+                    .to_string();
+                shown
+                    .when
+                    .push(Condition::of(states, &start, true, switch.discriminant.span()));
             }
-            shown.when.extend(condition(above.kind(), span).map(|(test, holds)| entry(test, holds)));
+            shown
+                .when
+                .extend(condition(above.kind(), span).map(|(test, holds)| entry(test, holds)));
         }
-        for statement in statements.iter().take_while(|statement| statement.span().end <= span.start) {
+        for statement in statements
+            .iter()
+            .take_while(|statement| statement.span().end <= span.start)
+        {
             if let Statement::IfStatement(branch) = statement
                 && returns(&branch.consequent)
             {
@@ -110,7 +135,12 @@ impl Shown {
 
     /// Nothing that decides about the one says anything else about the other.
     pub fn is_beside(&self, other: &Shown) -> bool {
-        let same = |one: &Condition| other.when.iter().any(|two| two.holds == one.holds && two.text == one.text);
+        let same = |one: &Condition| {
+            other
+                .when
+                .iter()
+                .any(|two| two.holds == one.holds && two.text == one.text)
+        };
         let apart = |one: &Condition| other.when.iter().all(|two| one.is_apart(two));
         self.returned.is_some()
             && self.returned == other.returned

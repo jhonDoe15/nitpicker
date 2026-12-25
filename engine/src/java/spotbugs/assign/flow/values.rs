@@ -14,7 +14,12 @@ pub enum Val {
     /// A value nothing else is known about; two different numbers are two different values.
     Fresh(u32),
     /// A value read from a field of the object `receiver`, while the field's values were as `epoch` says.
-    Load { field: Key, receiver: Box<Val>, epoch: (u32, u32), seen: Seen },
+    Load {
+        field: Key,
+        receiver: Box<Val>,
+        epoch: (u32, u32),
+        seen: Seen,
+    },
     /// `Mode::Stack`: a value of a variable that javac converts to another primitive type with an instruction.
     Converted(Box<Val>, String),
 }
@@ -102,7 +107,10 @@ pub fn merge(one: Option<State>, two: Option<State>, numbers: &Numbers) -> Optio
     let mut locals = HashMap::new();
     for (name, value) in &one.locals {
         if let Some(other) = two.locals.get(name) {
-            locals.insert(name.clone(), if value == other { value.clone() } else { numbers.fresh() });
+            locals.insert(
+                name.clone(),
+                if value == other { value.clone() } else { numbers.fresh() },
+            );
         }
     }
     Some(State { locals })

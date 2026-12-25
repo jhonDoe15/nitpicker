@@ -9,16 +9,23 @@ const DAY: &str = "java/time/LocalDate";
 const COMPARISONS: &[&str] = &["equals", "isEqual", "isBefore", "isAfter", "compareTo"];
 
 fn steps(flow: &MethodFlow, index: usize, operand: usize) -> bool {
-    let from = Origins::new(flow).identity(flow.operands(index).get(operand).copied()).terminals;
+    let from = Origins::new(flow)
+        .identity(flow.operands(index).get(operand).copied())
+        .terminals;
     loop_around(flow, index).is_some()
-        && from.items().iter().any(|at| flow.calls_one_of(*at as usize, &["plusDays", "plus"]))
+        && from
+            .items()
+            .iter()
+            .any(|at| flow.calls_one_of(*at as usize, &["plusDays", "plus"]))
 }
 
 fn only_compared(flow: &MethodFlow, day: usize) -> bool {
-    (0..flow.len()).filter(|at| flow.calls_one_of(*at, COMPARISONS)).any(|at| {
-        let of = flow.operands(at);
-        of.iter().any(|one| one.contains(&(day as u32))) && !(0..of.len()).any(|operand| steps(flow, at, operand))
-    })
+    (0..flow.len())
+        .filter(|at| flow.calls_one_of(*at, COMPARISONS))
+        .any(|at| {
+            let of = flow.operands(at);
+            of.iter().any(|one| one.contains(&(day as u32))) && !(0..of.len()).any(|operand| steps(flow, at, operand))
+        })
 }
 
 pub fn stops_before(eval: &Eval, flow: &Rc<MethodFlow>, ends: &[Id]) -> bool {

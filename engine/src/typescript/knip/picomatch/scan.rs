@@ -10,8 +10,13 @@ pub struct Scan {
 pub fn scan(input: &str, scan_to_end: bool) -> Scan {
     let chars: Vec<char> = input.chars().collect();
     let length = chars.len() as isize - 1;
-    let at =
-        |index: isize| if index >= 0 && (index as usize) < chars.len() { Some(chars[index as usize]) } else { None };
+    let at = |index: isize| {
+        if index >= 0 && (index as usize) < chars.len() {
+            Some(chars[index as usize])
+        } else {
+            None
+        }
+    };
     let mut slashes = Vec::new();
     let (mut index, mut start, mut finished, mut brace_escaped) = (-1isize, 0isize, false, false);
     let (mut is_glob, mut negated, mut braces) = (false, false, 0);
@@ -166,7 +171,11 @@ pub fn scan(input: &str, scan_to_end: bool) -> Scan {
         let from = previous.map_or(start, |p| p + 1).min(chars.len() as isize);
         parts.push(slice(from, chars.len()));
     }
-    Scan { is_glob, negated, parts }
+    Scan {
+        is_glob,
+        negated,
+        parts,
+    }
 }
 
 fn skip_parens(index: &mut isize, code: &mut Option<char>, chars: &[char], mut parens: i32) {

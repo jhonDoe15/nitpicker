@@ -42,10 +42,12 @@ const EXPRESSIONS: &[&str] = &[
 ];
 
 fn silent(site: &Site, tree: Node) -> bool {
-    parent(tree).filter(|above| above.kind() == "attribute").is_some_and(|attribute| {
-        let written = site.file.text_of(attribute);
-        WITHOUT_CALLS.contains(&super::declared::last_segment(written))
-    })
+    parent(tree)
+        .filter(|above| above.kind() == "attribute")
+        .is_some_and(|attribute| {
+            let written = site.file.text_of(attribute);
+            WITHOUT_CALLS.contains(&super::declared::last_segment(written))
+        })
 }
 
 fn wrapped(name: &str, inner: &str) -> String {
@@ -70,7 +72,10 @@ fn words(scan: &mut Scan, file: &SourceFile, tree: Node) {
     walk(tree, |node| {
         let text = file.text_of(node);
         let separator = node.next_sibling().filter(|next| file.text_of(*next) == "::");
-        let turbofish = |it: Node| it.next_sibling().is_some_and(|next| file.text_of(next).starts_with('<'));
+        let turbofish = |it: Node| {
+            it.next_sibling()
+                .is_some_and(|next| file.text_of(next).starts_with('<'))
+        };
         let path = separator.is_some_and(|it| !turbofish(it));
         let local = || values::visible(scan.site.file, scan.anchor, text);
         if node.kind() == "identifier" && !after_dot && !path && scan.site.table.names.contains(text) && !local() {
@@ -94,12 +99,16 @@ fn parsed(path: &str, name: &str, inner: &str) -> Option<SourceFile> {
         tree,
         names: Default::default(),
         lone_returns: Vec::new(),
-        above: Default::default(), patterns: Default::default(),
+        above: Default::default(),
+        patterns: Default::default(),
     })
 }
 
 fn literals(file: &SourceFile, call: Node) -> Vec<Argument> {
-    let arguments = call.child_by_field_name("arguments").map(values::listed).unwrap_or_default();
+    let arguments = call
+        .child_by_field_name("arguments")
+        .map(values::listed)
+        .unwrap_or_default();
     let read = |argument: &Node| match values::literal(file, *argument) {
         Some(value) => Argument::Constant { value: value.into() },
         None => Argument::Opaque,
@@ -187,5 +196,15 @@ pub fn of(site: &Site, tree: Node, found: &mut Found) {
     if silent(site, tree) {
         return;
     }
-    invocation(&mut Scan { site, anchor: tree, found }, site.file, tree, 0, 0);
+    invocation(
+        &mut Scan {
+            site,
+            anchor: tree,
+            found,
+        },
+        site.file,
+        tree,
+        0,
+        0,
+    );
 }

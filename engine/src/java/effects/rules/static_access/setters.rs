@@ -21,7 +21,9 @@ impl Access<'_> {
         if !self.ours(&field.owner) {
             return false;
         }
-        let Some(node) = self.program.index.node(&field.owner) else { return false };
+        let Some(node) = self.program.index.node(&field.owner) else {
+            return false;
+        };
         let methods = &node.class.methods;
         let mut stored: HashSet<Parameter> = HashSet::new();
         loop {
@@ -47,17 +49,23 @@ impl Access<'_> {
         field: &Member,
         stored: &HashSet<Parameter>,
     ) -> Vec<u32> {
-        let Some(body) = self.program.body(node, method) else { return Vec::new() };
+        let Some(body) = self.program.body(node, method) else {
+            return Vec::new();
+        };
         let receiver = u32::from(node.class.methods[method].access & ACC_STATIC == 0);
         let given = |value: Option<Sources<'_>>| Origins::new(&body).identity(value).parameters.items().to_vec();
         let mut found = Vec::new();
         for at in 0..body.len() {
             let sets = body.is(at, PUTSTATIC)
-                && body.field(at).is_some_and(|set| set.name == field.name && set.owner == field.owner);
+                && body
+                    .field(at)
+                    .is_some_and(|set| set.name == field.name && set.owner == field.owner);
             if sets {
                 found.extend(given(body.top(at)));
             } else if !stored.is_empty() {
-                self.handed_on(node, &body, at, stored).into_iter().for_each(|value| found.extend(given(value)));
+                self.handed_on(node, &body, at, stored)
+                    .into_iter()
+                    .for_each(|value| found.extend(given(value)));
             }
         }
         found.retain(|slot| *slot >= receiver);
@@ -72,12 +80,18 @@ impl Access<'_> {
         at: usize,
         stored: &HashSet<Parameter>,
     ) -> Vec<Option<Sources<'b>>> {
-        let Some(call) = body.call(at).filter(|call| call.owner == node.class.name) else { return Vec::new() };
+        let Some(call) = body.call(at).filter(|call| call.owner == node.class.name) else {
+            return Vec::new();
+        };
         let same = |method: usize| {
             let target = &node.class.methods[method];
             target.name == call.name && target.desc == call.desc
         };
-        let slots: Vec<u32> = stored.iter().filter(|(method, _)| same(*method)).map(|(_, slot)| *slot).collect();
+        let slots: Vec<u32> = stored
+            .iter()
+            .filter(|(method, _)| same(*method))
+            .map(|(_, slot)| *slot)
+            .collect();
         if slots.is_empty() {
             return Vec::new();
         }

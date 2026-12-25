@@ -15,7 +15,9 @@ impl<'w> Follow<'_, 'w> {
                 return self.ended(around, State::Throws);
             }
             if let AstKind::TryStatement(it) = around.kind() {
-                self.after.regions.extend(it.finalizer.as_ref().map(|last| around.to(&**last)));
+                self.after
+                    .regions
+                    .extend(it.finalizer.as_ref().map(|last| around.to(&**last)));
                 if let Some(handler) = it.handler.as_ref().filter(|_| around.to(&*it.block) == inner) {
                     return self.caught(around, around.to(&**handler));
                 }
@@ -25,10 +27,15 @@ impl<'w> Follow<'_, 'w> {
     }
 
     fn caught(&mut self, tried: At<'w>, clause: At<'w>) {
-        let AstKind::CatchClause(it) = clause.kind() else { return };
+        let AstKind::CatchClause(it) = clause.kind() else {
+            return;
+        };
         let body = clause.to(&*it.body);
         self.after.regions.push(body);
-        let error = it.param.as_ref().and_then(|param| param.pattern.get_binding_identifier());
+        let error = it
+            .param
+            .as_ref()
+            .and_then(|param| param.pattern.get_binding_identifier());
         let error = error.and_then(|error| clause.to(error).name());
         let exits = self.world.exits(body, error, None);
         self.leave(tried, &exits);
@@ -81,7 +88,10 @@ impl<'w> Follow<'_, 'w> {
     /// Whether the code after `at` leads to the next turn of the loop, and does not leave it unless a test says so.
     fn reaches_next_turn(&self, at: At<'w>) -> bool {
         let mut inner = at;
-        for above in at.ancestors().take_while(|above| !above.is_function() && !above.is_loop()) {
+        for above in at
+            .ancestors()
+            .take_while(|above| !above.is_function() && !above.is_loop())
+        {
             if self.world.exits_after(above, inner).is_some_and(|next| !next.falls) {
                 return false;
             }
@@ -92,7 +102,10 @@ impl<'w> Follow<'_, 'w> {
 
     /// The code after `at` runs, or the next turn of the loop around it.
     fn falls(&mut self, at: At<'w>, exits: &Exits<'w>) {
-        if let Some(around) = self.repeats(at).filter(|_| !exits.is_unsure && self.reaches_next_turn(at)) {
+        if let Some(around) = self
+            .repeats(at)
+            .filter(|_| !exits.is_unsure && self.reaches_next_turn(at))
+        {
             self.after.again.get_or_insert(around);
         }
         let mut inner = at;

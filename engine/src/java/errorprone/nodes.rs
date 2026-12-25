@@ -8,13 +8,19 @@ pub const TYPE_KEYWORDS: &[&str] = &["class", "interface", "enum", "record", "@i
 
 /// The position javac reports for a type declaration: its keyword, after the `@` of an annotation type.
 pub fn class_position(declaration: Node) -> usize {
-    let keyword = children(declaration).into_iter().find(|part| TYPE_KEYWORDS.contains(&part.kind()));
-    keyword.map_or(declaration.start_byte(), |word| word.start_byte() + usize::from(word.kind() == "@interface"))
+    let keyword = children(declaration)
+        .into_iter()
+        .find(|part| TYPE_KEYWORDS.contains(&part.kind()));
+    keyword.map_or(declaration.start_byte(), |word| {
+        word.start_byte() + usize::from(word.kind() == "@interface")
+    })
 }
 
 /// The position of a method or variable: its name.
 pub fn name_position(declaration: Node) -> usize {
-    declaration.child_by_field_name("name").map_or(declaration.start_byte(), |name| name.start_byte())
+    declaration
+        .child_by_field_name("name")
+        .map_or(declaration.start_byte(), |name| name.start_byte())
 }
 
 /// The first child of that kind.
@@ -35,7 +41,9 @@ pub fn position(node: Node) -> usize {
         "instanceof_expression" => at(token(node, "instanceof")),
         "array_access" => at(token(node, "[")),
         "update_expression" => {
-            let operator = children(node).into_iter().find(|part| matches!(part.kind(), "++" | "--"));
+            let operator = children(node)
+                .into_iter()
+                .find(|part| matches!(part.kind(), "++" | "--"));
             at(operator)
         }
         "unary_expression" => at(children(node).into_iter().next()),
@@ -47,14 +55,35 @@ pub fn position(node: Node) -> usize {
 /// a dot, a label or a part of a qualified name.
 pub fn is_variable_use(node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
-    let named = holder.child_by_field_name("name").is_some_and(|written| written.id() == node.id());
+    let named = holder
+        .child_by_field_name("name")
+        .is_some_and(|written| written.id() == node.id());
     match holder.kind() {
-        "variable_declarator" | "formal_parameter" | "catch_formal_parameter" | "enhanced_for_statement" | "resource" | "spread_parameter" | "labeled_statement" | "break_statement" | "continue_statement" => false,
-        "field_access" => holder.child_by_field_name("field").is_none_or(|field| field.id() != node.id()),
+        "variable_declarator"
+        | "formal_parameter"
+        | "catch_formal_parameter"
+        | "enhanced_for_statement"
+        | "resource"
+        | "spread_parameter"
+        | "labeled_statement"
+        | "break_statement"
+        | "continue_statement" => false,
+        "field_access" => holder
+            .child_by_field_name("field")
+            .is_none_or(|field| field.id() != node.id()),
         "method_invocation" => !named || holder.child_by_field_name("object").is_none(),
-        "method_reference" | "scoped_identifier" | "inferred_parameters" | "annotation" | "marker_annotation" | "element_value_pair" | "type_pattern" | "record_pattern_component" => false,
+        "method_reference"
+        | "scoped_identifier"
+        | "inferred_parameters"
+        | "annotation"
+        | "marker_annotation"
+        | "element_value_pair"
+        | "type_pattern"
+        | "record_pattern_component" => false,
         "instanceof_expression" => !named,
-        "lambda_expression" => holder.child_by_field_name("parameters").is_none_or(|list| list.id() != node.id()),
+        "lambda_expression" => holder
+            .child_by_field_name("parameters")
+            .is_none_or(|list| list.id() != node.id()),
         _ => true,
     }
 }

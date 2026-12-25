@@ -61,12 +61,17 @@ fn made_here(program: &Program, class: &str) -> bool {
         let insn = flow.insn(index).map(|insn| (insn.opcode, &insn.operand));
         matches!(insn, Some((NEW, Operand::Type(made))) if **made == *class)
     };
-    program.all().iter().any(|flow| (0..flow.len()).any(|index| made(flow, index)))
+    program
+        .all()
+        .iter()
+        .any(|flow| (0..flow.len()).any(|index| made(flow, index)))
 }
 
 fn published_here(program: &Program, flow: &MethodFlow) -> bool {
     let kinds = descriptor::arguments(&flow.def().desc);
-    let Some(event) = kinds.first().and_then(|kind| descriptor::object_name(kind)) else { return true };
+    let Some(event) = kinds.first().and_then(|kind| descriptor::object_name(kind)) else {
+        return true;
+    };
     let index = &program.index;
     let own = index.is_project(event) || index.is_external(event) || event.starts_with("java/");
     own || made_here(program, event)

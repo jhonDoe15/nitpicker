@@ -49,8 +49,12 @@ fn slashed(path: &Path) -> String {
 /// Whether the package has type packages of its own under a name the graph asks for: the compiler takes those, so the
 /// graph, which was listed without them, says nothing about this package.
 fn has_own_types(graph: &Graph, folder: &Path, end: &Path) -> bool {
-    let own = folder.ancestors().take_while(|parent| *parent != end).map(|parent| parent.join("node_modules/@types"));
-    own.filter(|types| types.is_dir()).any(|types| graph.types.iter().any(|name| types.join(types_folder(name)).exists()))
+    let own = folder
+        .ancestors()
+        .take_while(|parent| *parent != end)
+        .map(|parent| parent.join("node_modules/@types"));
+    own.filter(|types| types.is_dir())
+        .any(|types| graph.types.iter().any(|name| types.join(types_folder(name)).exists()))
 }
 
 struct Loaded {
@@ -61,7 +65,10 @@ struct Loaded {
 impl Loaded {
     fn of(files: &[String], homes: &mut Homes) -> Loaded {
         let sources = files.iter().filter(|file| !file.starts_with("bundled:"));
-        Loaded { files: files.iter().cloned().collect(), packages: sources.filter_map(|file| homes.of(file)).collect() }
+        Loaded {
+            files: files.iter().cloned().collect(),
+            packages: sources.filter_map(|file| homes.of(file)).collect(),
+        }
     }
 
     fn lacks_library(&self, name: &str) -> bool {
@@ -84,18 +91,25 @@ impl Loaded {
 
 /// Whether the file is the package's own source, whose errors are reported.
 fn is_own(file: &str, folder: &Path) -> bool {
-    Path::new(file).strip_prefix(folder).is_ok_and(|inside| !inside.components().any(|part| part.as_os_str() == "node_modules"))
+    Path::new(file)
+        .strip_prefix(folder)
+        .is_ok_and(|inside| !inside.components().any(|part| part.as_os_str() == "node_modules"))
 }
 
 /// Whether the ambient files bring sources of the package into its program that the narrowed one lacks: those they
 /// import, and the ones that the package's `paths` put in the place of its installed self.
 fn loses_own_sources(graph: &Graph, loaded: &Loaded, project: &Project, folder: &Path) -> bool {
     let missing = |file: &str| !loaded.files.contains(file);
-    let mapped = project.options["paths"].as_object().into_iter().flatten().filter(|(pattern, _)| {
-        !pattern.contains('*') && graph.homes.contains(&Some(packages::named(pattern)))
-    });
-    let mut targets = mapped.filter_map(|(_, targets)| targets[0].as_str()).map(|target| graph::normalized(&folder.join(target)));
-    graph.files.iter().any(|file| is_own(file, folder) && missing(file)) || targets.any(|target| Path::new(&target).is_file() && missing(&target))
+    let mapped = project.options["paths"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(pattern, _)| !pattern.contains('*') && graph.homes.contains(&Some(packages::named(pattern))));
+    let mut targets = mapped
+        .filter_map(|(_, targets)| targets[0].as_str())
+        .map(|target| graph::normalized(&folder.join(target)));
+    graph.files.iter().any(|file| is_own(file, folder) && missing(file))
+        || targets.any(|target| Path::new(&target).is_file() && missing(&target))
 }
 
 struct Narrowing<'n> {
@@ -125,7 +139,13 @@ impl Narrowing<'_> {
 
     /// The files of the graph whose needs `wanted` says yes to.
     fn needed(&self, wanted: impl Fn(&[Need]) -> bool) -> BTreeSet<usize> {
-        self.listed.graph.needs.iter().filter(|(_, needs)| wanted(needs)).map(|(at, _)| *at).collect()
+        self.listed
+            .graph
+            .needs
+            .iter()
+            .filter(|(_, needs)| wanted(needs))
+            .map(|(at, _)| *at)
+            .collect()
     }
 
     /// The files to begin with: those every program needs, those of the packages that the manifests name, those that
@@ -135,7 +155,9 @@ impl Narrowing<'_> {
         let graph = &self.listed.graph;
         let mut guessed = packages::depended_on(self.folder);
         let homes = |at: usize| graph.homes[at].as_ref();
-        let mut found: BTreeSet<usize> = (0..graph.files.len()).filter(|at| homes(*at).is_some_and(|home| guessed.contains(home))).collect();
+        let mut found: BTreeSet<usize> = (0..graph.files.len())
+            .filter(|at| homes(*at).is_some_and(|home| guessed.contains(home)))
+            .collect();
         loop {
             let known = found.len();
             found.extend(self.needed(|needs| {
@@ -179,9 +201,13 @@ impl Narrowing<'_> {
             if !chosen.iter().all(|at| Path::new(&graph.files[*at]).is_file()) {
                 return Ok(None);
             }
-            let Some(opened) = self.open(server, &chosen)? else { return Ok(None) };
+            let Some(opened) = self.open(server, &chosen)? else {
+                return Ok(None);
+            };
             let loaded = Loaded::of(&opened.files, &mut homes);
-            let Some(lacking) = self.lacking(&opened, &loaded, &chosen) else { return Ok(None) };
+            let Some(lacking) = self.lacking(&opened, &loaded, &chosen) else {
+                return Ok(None);
+            };
             if lacking.is_empty() {
                 return Ok((!loses_own_sources(graph, &loaded, &opened.project, self.folder)).then_some(opened));
             }
@@ -196,25 +222,48 @@ impl Narrowing<'_> {
 fn names_only(config: &Map<String, Value>, folder: &Path, ambient: &Ambient) -> bool {
     let known: Vec<PathBuf> = ambient.files.iter().map(PathBuf::from).collect();
     let listed = config.get("files").and_then(Value::as_array).into_iter().flatten();
-    let named: Vec<PathBuf> = listed.filter_map(Value::as_str).map(|file| graph::normalized(&folder.join(file)).into()).collect();
+    let named: Vec<PathBuf> = listed
+        .filter_map(Value::as_str)
+        .map(|file| graph::normalized(&folder.join(file)).into())
+        .collect();
     !known.is_empty() && named == known && !known.iter().any(|file| file.starts_with(folder))
 }
 
 /// The package's program without the ambient files that change nothing in it, or none when the config has to be opened
 /// as it is. An error means the compiler no longer answers.
-pub(super) fn narrowed(server: &mut Server, compiler: &Path, project: &str, ambient: &Ambient) -> Result<Option<Opened>, String> {
-    let read = crate::engine::encoding::read_typescript(project).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
-    let (Some(Value::Object(config)), Some(folder)) = (read, Path::new(project).parent()) else { return Ok(None) };
-    let Some(written) = graph_config(&config, folder, ambient) else { return Ok(None) };
+pub(super) fn narrowed(
+    server: &mut Server,
+    compiler: &Path,
+    project: &str,
+    ambient: &Ambient,
+) -> Result<Option<Opened>, String> {
+    let read = crate::engine::encoding::read_typescript(project)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    let (Some(Value::Object(config)), Some(folder)) = (read, Path::new(project).parent()) else {
+        return Ok(None);
+    };
+    let Some(written) = graph_config(&config, folder, ambient) else {
+        return Ok(None);
+    };
     if !names_only(&config, folder, ambient) {
         return Ok(None);
     }
     let compiler = compiler.canonicalize().unwrap_or_else(|_| compiler.to_path_buf());
-    let Some(listed) = graph_for(server, &compiler, &written, ambient)? else { return Ok(None) };
+    let Some(listed) = graph_for(server, &compiler, &written, ambient)? else {
+        return Ok(None);
+    };
     if listed.graph.needs.len() == listed.graph.files.len() || has_own_types(&listed.graph, folder, &ambient.folder) {
         return Ok(None);
     }
-    Narrowing { config, folder, compiler: &compiler, ambient, listed }.opened(server)
+    Narrowing {
+        config,
+        folder,
+        compiler: &compiler,
+        ambient,
+        listed,
+    }
+    .opened(server)
 }
 
 #[cfg(test)]

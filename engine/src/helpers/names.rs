@@ -149,11 +149,16 @@ pub fn origin(source: &Source, scope: Option<&str>, name: &str) -> Option<String
 }
 
 pub fn path(source: &Source, scope: Option<&str>, written: &str) -> Option<String> {
-    let Some((first, rest)) = written.split_once("::") else { return origin(source, scope, written) };
+    let Some((first, rest)) = written.split_once("::") else {
+        return origin(source, scope, written);
+    };
     let module = source.space.as_str();
     match first {
         "self" => Some(format!("{module}::{rest}")),
-        "super" => Some(format!("{}::{rest}", module.rsplit_once("::").map_or(module, |(parent, _)| parent))),
+        "super" => Some(format!(
+            "{}::{rest}",
+            module.rsplit_once("::").map_or(module, |(parent, _)| parent)
+        )),
         "crate" => Some(format!("{}::{rest}", module.split("::").next().unwrap_or_default())),
         _ => origin(source, scope, first).map(|found| format!("{found}::{rest}")),
     }
@@ -175,7 +180,10 @@ pub fn qualified(source: &Source, scope: Option<&str>, written: &str) -> String 
                 let module = scope.unwrap_or_default();
                 found.push_str(&match *name {
                     "crate" => module.split("::").next().unwrap_or_default().to_string(),
-                    "super" => module.rsplit_once("::").map_or(module, |(parent, _)| parent).to_string(),
+                    "super" => module
+                        .rsplit_once("::")
+                        .map_or(module, |(parent, _)| parent)
+                        .to_string(),
                     _ => module.to_string(),
                 });
             }

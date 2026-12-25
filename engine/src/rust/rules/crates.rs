@@ -27,11 +27,18 @@ fn cache(file: &SourceFile) -> Rc<Cache> {
     let tree = RustTree::shared(file);
     LAST.with(|last| {
         let mut last = last.borrow_mut();
-        if let Some(kept) = last.as_ref().filter(|kept| Rc::ptr_eq(&kept.tree, &tree) && kept.path == file.path) {
+        if let Some(kept) = last
+            .as_ref()
+            .filter(|kept| Rc::ptr_eq(&kept.tree, &tree) && kept.path == file.path)
+        {
             return kept.cache.clone();
         }
         let cache = Rc::new(Cache::default());
-        *last = Some(Kept { tree, path: file.path.clone(), cache: cache.clone() });
+        *last = Some(Kept {
+            tree,
+            path: file.path.clone(),
+            cache: cache.clone(),
+        });
         cache
     })
 }
@@ -66,10 +73,21 @@ pub fn resolved(view: &View, id: u32) -> Option<String> {
 /// arguments as tokens, so it does not see the items and imports of such a block.
 fn macro_blocks(view: &View, id: u32, written: &str) -> Vec<Scope> {
     let outer: Vec<u32> = std::iter::successors(view.parent(id), |inner| view.parent(*inner)).collect();
-    let arguments = outer.iter().rposition(|node| view.kind(*node) == "macro_invocation").unwrap_or_default();
+    let arguments = outer
+        .iter()
+        .rposition(|node| view.kind(*node) == "macro_invocation")
+        .unwrap_or_default();
     let blocks = outer[..arguments].iter().filter(|node| view.kind(**node) == "block");
-    let item = |id: &u32| (view.kind(*id), view.text(*id), view.field(*id, "name").map(|name| view.text(name)));
-    blocks.map(|block| of_items(view.children(*block).iter().map(item), written.contains("::"))).collect()
+    let item = |id: &u32| {
+        (
+            view.kind(*id),
+            view.text(*id),
+            view.field(*id, "name").map(|name| view.text(name)),
+        )
+    };
+    blocks
+        .map(|block| of_items(view.children(*block).iter().map(item), written.contains("::")))
+        .collect()
 }
 
 /// `resolved` for a node of a type path, which no local variable can name.
@@ -79,7 +97,11 @@ pub(in crate::rust) fn resolved_type<'f>(view: &View<'f>, model: &Model<'f>, id:
 }
 
 pub(in crate::rust) fn definition<'f>(view: &View<'f>, model: &Model<'f>, id: u32) -> Option<(PathBuf, String)> {
-    let path = if view.kind(id) == "generic_type" { view.field(id, "type")? } else { id };
+    let path = if view.kind(id) == "generic_type" {
+        view.field(id, "type")?
+    } else {
+        id
+    };
     let (node, written) = type_path(view, path)?;
     model.definition(node, written, &macro_blocks(view, path, written))
 }
@@ -91,7 +113,10 @@ fn type_path<'f>(view: &View<'f>, id: u32) -> Option<(tree_sitter::Node<'f>, &'f
         return None;
     }
     let (start, end) = (view.nodes[id as usize].start, view.nodes[id as usize].end);
-    Some((view.file.tree.root_node().named_descendant_for_byte_range(start, end)?, written))
+    Some((
+        view.file.tree.root_node().named_descendant_for_byte_range(start, end)?,
+        written,
+    ))
 }
 
 /// The canonical path of the item whose name is the node `id`.
@@ -141,8 +166,9 @@ fn in_pattern(view: &View, id: u32) -> bool {
 fn branch_binds(view: &View, id: u32, name: &str) -> bool {
     let mut at = view.parent(id);
     while let Some(outer) = at {
-        let binds =
-            view.field(outer, "pattern").is_some_and(|pattern| bound(view, pattern).iter().any(|found| found == name));
+        let binds = view
+            .field(outer, "pattern")
+            .is_some_and(|pattern| bound(view, pattern).iter().any(|found| found == name));
         if view.kind(outer) == "select_branch" && binds && within(view, view.field(outer, "value"), id) {
             return true;
         }
@@ -165,7 +191,10 @@ fn generic(view: &View, id: u32, name: &str) -> bool {
     while let Some(item) = at {
         let named = view.field(item, "type_parameters").is_some_and(|params| {
             view.children(params).iter().any(|param| {
-                let name_of = view.field(*param, "left").or_else(|| view.field(*param, "name")).unwrap_or(*param);
+                let name_of = view
+                    .field(*param, "left")
+                    .or_else(|| view.field(*param, "name"))
+                    .unwrap_or(*param);
                 view.text(name_of) == name
             })
         });

@@ -56,17 +56,26 @@ impl<'u> Project<'u> {
                 if owner.kind == TypeKind::Interface {
                     declared.push((package, owner));
                 } else {
-                    implemented.entry(package).or_default().extend(owner.supertypes.iter().map(String::as_str));
+                    implemented
+                        .entry(package)
+                        .or_default()
+                        .extend(owner.supertypes.iter().map(String::as_str));
                 }
             }
         }
         let mut remote: HashMap<&str, HashSet<&str>> = HashMap::new();
         for (package, owner) in declared {
-            if implemented.get(package).is_some_and(|names| names.contains(owner.name.as_str())) {
+            if implemented
+                .get(package)
+                .is_some_and(|names| names.contains(owner.name.as_str()))
+            {
                 continue;
             }
             let abstract_members = owner.members.iter().filter(|member| member.is_abstract);
-            remote.entry(owner.name.as_str()).or_default().extend(abstract_members.map(|member| member.name.as_str()));
+            remote
+                .entry(owner.name.as_str())
+                .or_default()
+                .extend(abstract_members.map(|member| member.name.as_str()));
         }
         Project { implemented, remote }
     }
@@ -74,7 +83,9 @@ impl<'u> Project<'u> {
     fn implements_remote(&self, owner: &Type, member: &Member) -> bool {
         owner.kind != TypeKind::Interface
             && owner.supertypes.iter().any(|name| {
-                self.remote.get(name.as_str()).is_some_and(|names| names.contains(member.name.as_str()))
+                self.remote
+                    .get(name.as_str())
+                    .is_some_and(|names| names.contains(member.name.as_str()))
             })
     }
 
@@ -83,7 +94,10 @@ impl<'u> Project<'u> {
             self.implements_remote(owner, member)
         } else {
             !member.is_abstract
-                || self.implemented.get(package).is_some_and(|names| names.contains(owner.name.as_str()))
+                || self
+                    .implemented
+                    .get(package)
+                    .is_some_and(|names| names.contains(owner.name.as_str()))
         };
         owner.visibility == Visibility::Exported
             && !owner.data
@@ -127,16 +141,21 @@ fn add(tally: &mut Tally, project: &Project, package: &str, units: &FileUnits) {
     let cost = |((_, _, field), parameters): (&(usize, &str, bool), &u32)| if *field { 1 } else { 1 + parameters };
     tally.interface += families.iter().map(cost).sum::<u32>();
     let line = first_line.unwrap_or(1);
-    let wider = tally.widest.as_ref().is_none_or(|(count, file, _)| {
-        exported_here > *count || (exported_here == *count && units.file < *file)
-    });
+    let wider = tally
+        .widest
+        .as_ref()
+        .is_none_or(|(count, file, _)| exported_here > *count || (exported_here == *count && units.file < *file));
     if wider {
         tally.widest = Some((exported_here, units.file.clone(), line));
     }
 }
 
 fn ratio(tally: &Tally) -> f64 {
-    if tally.interface == 0 { 0.0 } else { f64::from(tally.implementation) / f64::from(tally.interface) }
+    if tally.interface == 0 {
+        0.0
+    } else {
+        f64::from(tally.implementation) / f64::from(tally.interface)
+    }
 }
 
 fn shallow(tally: &Tally) -> bool {

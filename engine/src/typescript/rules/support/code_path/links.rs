@@ -11,13 +11,20 @@ pub struct Link {
 
 impl Link {
     pub fn at(segment: SegmentId, added: u32) -> Link {
-        Link { segment, added, removed: u32::MAX }
+        Link {
+            segment,
+            added,
+            removed: u32::MAX,
+        }
     }
 }
 
 /// The links of a log that stood at `at`.
 pub fn standing(log: &[Link], at: u32) -> Vec<SegmentId> {
-    log.iter().filter(|link| link.added <= at && at < link.removed).map(|link| link.segment).collect()
+    log.iter()
+        .filter(|link| link.added <= at && at < link.removed)
+        .map(|link| link.segment)
+        .collect()
 }
 
 /// `remove` on a list whose links are logged: the link removed is marked removed at `clock`.

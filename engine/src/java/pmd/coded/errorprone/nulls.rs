@@ -4,7 +4,13 @@ use crate::java::pmd::coded::design::paths::{StablePath, other_operand};
 use crate::java::pmd::coded::hit_saying;
 use crate::java::types::model::Type;
 
-const QUALIFIABLE: &[&str] = &["MethodCall", "FieldAccess", "ConstructorCall", "ArrayAccess", "MethodReference"];
+const QUALIFIABLE: &[&str] = &[
+    "MethodCall",
+    "FieldAccess",
+    "ConstructorCall",
+    "ArrayAccess",
+    "MethodReference",
+];
 const DEREFERENCE: &str = "Dereferencing the qualifier of this expression will throw a NullPointerException";
 const UNBOXING: &str = "Unboxing this operand will throw a NullPointerException";
 
@@ -25,7 +31,9 @@ fn npe_reason(ctx: &Ctx, expression: u32, path: &StablePath) -> Option<&'static 
     if QUALIFIABLE.contains(&ctx.name(expression)) && path.matches(ctx, ctx.qualifier(expression)) {
         return Some(DEREFERENCE);
     }
-    let infix = ctx.parent(expression).filter(|parent| ctx.is(*parent, "InfixExpression"))?;
+    let infix = ctx
+        .parent(expression)
+        .filter(|parent| ctx.is(*parent, "InfixExpression"))?;
     (path.matches(ctx, Some(expression)) && unboxes(ctx, infix)).then_some(UNBOXING)
 }
 
@@ -39,7 +47,9 @@ pub fn broken_null_check(ctx: &Ctx, out: &mut Vec<Hit>) {
         if !matches!(inner.as_str(), "==" | "!=") || harmless {
             continue;
         }
-        let Some(null) = ctx.kid(left, "NullLiteral") else { continue };
+        let Some(null) = ctx.kid(left, "NullLiteral") else {
+            continue;
+        };
         let Some(path) = other_operand(ctx, null).and_then(|other| StablePath::of(ctx, other)) else {
             continue;
         };

@@ -1,8 +1,8 @@
 //! AlreadyChecked: a condition repeats what an enclosing `if` or conditional expression, or an earlier early exit, settled.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::already_pure::{Ce, Constants};
 use super::shape::preferred;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent};
 use crate::java::types::model::Type;
 use std::collections::HashMap;
@@ -10,10 +10,21 @@ use tree_sitter::Node;
 
 const NAME: &str = "AlreadyChecked";
 const BLOCKS: [&str; 2] = ["block", "constructor_body"];
-const METHODS: [&str; 4] = ["method_declaration", "constructor_declaration", "compact_constructor_declaration", "lambda_expression"];
+const METHODS: [&str; 4] = [
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+    "lambda_expression",
+];
 const SUPPRESSIBLE: [&str; 8] = [
-    "class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration", "method_declaration",
-    "constructor_declaration", "field_declaration",
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+    "method_declaration",
+    "constructor_declaration",
+    "field_declaration",
 ];
 
 /// What a condition settles: the expressions that must hold, and those that must not.
@@ -50,7 +61,12 @@ impl Counts {
     }
 }
 
-pub(super) fn truthiness<'c, 'a>(context: &'c Context<'a>, constants: &Constants<'c, 'a, 'c>, condition: Node<'c>, not: bool) -> Truthiness {
+pub(super) fn truthiness<'c, 'a>(
+    context: &'c Context<'a>,
+    constants: &Constants<'c, 'a, 'c>,
+    condition: Node<'c>,
+    not: bool,
+) -> Truthiness {
     let mut found = Truthiness::default();
     let mut failed = false;
     collect(context, constants, condition, not, &mut found, &mut failed);
@@ -62,16 +78,34 @@ pub(super) fn truthiness<'c, 'a>(context: &'c Context<'a>, constants: &Constants
     found
 }
 
-fn collect<'c, 'a>(context: &'c Context<'a>, constants: &Constants<'c, 'a, 'c>, node: Node<'c>, negated: bool, found: &mut Truthiness, failed: &mut bool) {
-    let mut add = |ce: Ce, negated: bool| if negated { found.required_false.push(ce) } else { found.required_true.push(ce) };
+fn collect<'c, 'a>(
+    context: &'c Context<'a>,
+    constants: &Constants<'c, 'a, 'c>,
+    node: Node<'c>,
+    negated: bool,
+    found: &mut Truthiness,
+    failed: &mut bool,
+) {
+    let mut add = |ce: Ce, negated: bool| {
+        if negated {
+            found.required_false.push(ce)
+        } else {
+            found.required_true.push(ce)
+        }
+    };
     match node.kind() {
         "parenthesized_expression" => {
-            if let Some(inner) = children(node).into_iter().find(|part| part.is_named() && !part.kind().ends_with("comment")) {
+            if let Some(inner) = children(node)
+                .into_iter()
+                .find(|part| part.is_named() && !part.kind().ends_with("comment"))
+            {
                 collect(context, constants, inner, negated, found, failed);
             }
         }
         "unary_expression" => {
-            let bang = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "!");
+            let bang = node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "!");
             if bang {
                 if let Some(operand) = node.child_by_field_name("operand") {
                     collect(context, constants, operand, !negated, found, failed);
@@ -79,7 +113,10 @@ fn collect<'c, 'a>(context: &'c Context<'a>, constants: &Constants<'c, 'a, 'c>, 
             }
         }
         "binary_expression" => {
-            let operator = node.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default();
+            let operator = node
+                .child_by_field_name("operator")
+                .map(|operator| context.text(operator))
+                .unwrap_or_default();
             match operator {
                 "==" | "!=" => {
                     if let Some(ce) = constants.expression(node) {
@@ -100,14 +137,20 @@ fn collect<'c, 'a>(context: &'c Context<'a>, constants: &Constants<'c, 'a, 'c>, 
     }
 }
 
-fn both<'c, 'a>(context: &'c Context<'a>, constants: &Constants<'c, 'a, 'c>, node: Node<'c>, negated: bool, found: &mut Truthiness, failed: &mut bool) {
+fn both<'c, 'a>(
+    context: &'c Context<'a>,
+    constants: &Constants<'c, 'a, 'c>,
+    node: Node<'c>,
+    negated: bool,
+    found: &mut Truthiness,
+    failed: &mut bool,
+) {
     for side in ["left", "right"] {
         if let Some(part) = node.child_by_field_name(side) {
             collect(context, constants, part, negated, found, failed);
         }
     }
 }
-
 
 struct Scanner<'c, 'a> {
     context: &'c Context<'a>,
@@ -145,7 +188,9 @@ impl<'c, 'a> Scanner<'c, 'a> {
     }
 
     fn branches(&mut self, node: Node<'c>, then: &str, otherwise: &str) {
-        let Some(condition) = node.child_by_field_name("condition") else { return };
+        let Some(condition) = node.child_by_field_name("condition") else {
+            return;
+        };
         self.visit(condition);
         let when_true = self.truthiness(condition, false);
         self.within_scope(when_true, node.child_by_field_name(then));
@@ -176,12 +221,25 @@ impl<'c, 'a> Scanner<'c, 'a> {
             return Vec::new();
         }
         let parameters = super::lombok_nonnull::checked_parameters(self.context, node).unwrap_or_default();
-        let null = Ce { key: "null".to_string(), shown: "null".to_string(), ..Default::default() };
+        let null = Ce {
+            key: "null".to_string(),
+            shown: "null".to_string(),
+            ..Default::default()
+        };
         let equals = |ce: Ce| {
             let (first, second) = if ce.key <= null.key { (&ce, &null) } else { (&null, &ce) };
-            Ce { key: format!("E({},{})", first.key, second.key), shown: format!("{} equals null", ce.shown), ident: true, ..Default::default() }
+            Ce {
+                key: format!("E({},{})", first.key, second.key),
+                shown: format!("{} equals null", ce.shown),
+                ident: true,
+                ..Default::default()
+            }
         };
-        parameters.into_iter().filter_map(|parameter| self.constants.parameter(parameter)).map(equals).collect()
+        parameters
+            .into_iter()
+            .filter_map(|parameter| self.constants.parameter(parameter))
+            .map(equals)
+            .collect()
     }
 
     /// The method with Lombok's null checks in place: they follow a `this(...)` or `super(...)` call and end the
@@ -197,7 +255,10 @@ impl<'c, 'a> Scanner<'c, 'a> {
                 continue;
             }
             let mut pending = Some(checked.clone());
-            for statement in children(child).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")) {
+            for statement in children(child)
+                .into_iter()
+                .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
+            {
                 if statement.kind() != "explicit_constructor_invocation" {
                     if let Some(facts) = pending.take() {
                         self.falsehoods.add(&facts);
@@ -219,7 +280,9 @@ impl<'c, 'a> Scanner<'c, 'a> {
             previous = block;
             at = parent(block);
         }
-        let Some(if_node) = at.filter(|at| at.kind() == "if_statement") else { return };
+        let Some(if_node) = at.filter(|at| at.kind() == "if_statement") else {
+            return;
+        };
         let mut method = parent(if_node);
         while let Some(block) = method.filter(|at| BLOCKS.contains(&at.kind())) {
             method = parent(block);
@@ -228,8 +291,12 @@ impl<'c, 'a> Scanner<'c, 'a> {
         if self.enclosing.last() != Some(&method.id()) {
             return;
         }
-        let Some(condition) = if_node.child_by_field_name("condition") else { return };
-        let then = if_node.child_by_field_name("consequence").is_some_and(|branch| branch.id() == previous.id());
+        let Some(condition) = if_node.child_by_field_name("condition") else {
+            return;
+        };
+        let then = if_node
+            .child_by_field_name("consequence")
+            .is_some_and(|branch| branch.id() == previous.id());
         let truthiness = self.truthiness(condition, then);
         self.truths.add(&truthiness.required_true);
         self.falsehoods.add(&truthiness.required_false);
@@ -249,27 +316,42 @@ impl<'c, 'a> Scanner<'c, 'a> {
         let candidate = match node.kind() {
             "identifier" => super::values::value_name(node),
             "field_access" | "method_invocation" => true,
-            "binary_expression" => node.child_by_field_name("operator").is_some_and(|operator| matches!(context.text(operator), "==" | "!=")),
+            "binary_expression" => node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| matches!(context.text(operator), "==" | "!=")),
             _ => false,
         };
         let Some(holder) = parent(node) else { return };
         if !candidate || holder.kind() == "argument_list" {
             return;
         }
-        if node.kind() == "identifier" && holder.kind() == "assignment_expression" && holder.child_by_field_name("left").is_some_and(|left| left.id() == node.id()) {
+        if node.kind() == "identifier"
+            && holder.kind() == "assignment_expression"
+            && holder
+                .child_by_field_name("left")
+                .is_some_and(|left| left.id() == node.id())
+        {
             return;
         }
         if node.kind() != "binary_expression" && context.resolver.type_of(node) != Some(Type::Primitive("boolean")) {
             return;
         }
-        let Some(ce) = self.constants.expression(node) else { return };
+        let Some(ce) = self.constants.expression(node) else {
+            return;
+        };
         let at = preferred(node);
         if self.truths.has(&ce) {
-            let message = format!("This condition (on {}) is already known to be true; it (or its complement) has already been checked.", ce.shown);
+            let message = format!(
+                "This condition (on {}) is already known to be true; it (or its complement) has already been checked.",
+                ce.shown
+            );
             context.report_fixed(NAME, node, at, &message, &[]);
         }
         if self.falsehoods.has(&ce) {
-            let message = format!("This condition (on {}) is known to be false here. It (or its complement) has already been checked.", ce.shown);
+            let message = format!(
+                "This condition (on {}) is known to be false here. It (or its complement) has already been checked.",
+                ce.shown
+            );
             context.report_fixed(NAME, node, at, &message, &[]);
         }
     }

@@ -45,14 +45,23 @@ fn element(value: &Element) -> String {
 }
 
 fn annotation(found: &Annotation) -> String {
-    let values = found.values.iter().map(|(name, value)| format!("{}={}", escaped(name), element(value)));
+    let values = found
+        .values
+        .iter()
+        .map(|(name, value)| format!("{}={}", escaped(name), element(value)));
     format!("{}({})", escaped(&found.desc), values.collect::<Vec<_>>().join(","))
 }
 
 fn handle(handle: &Handle) -> String {
     let member = &handle.member;
     let interface = u8::from(member.interface);
-    format!("h{}:{}.{}{}:{interface}", handle.tag, escaped(&member.owner), escaped(&member.name), escaped(&member.desc))
+    format!(
+        "h{}:{}.{}{}:{interface}",
+        handle.tag,
+        escaped(&member.owner),
+        escaped(&member.name),
+        escaped(&member.desc)
+    )
 }
 
 fn constant(value: &Const) -> String {
@@ -67,7 +76,12 @@ fn constant(value: &Const) -> String {
         Const::Handle(found) => handle(found),
         Const::Dynamic(dynamic) => {
             let arguments = list(&dynamic.arguments, constant);
-            format!("d{}:{}:{}:{arguments}", escaped(&dynamic.name), escaped(&dynamic.desc), handle(&dynamic.bootstrap))
+            format!(
+                "d{}:{}:{}:{arguments}",
+                escaped(&dynamic.name),
+                escaped(&dynamic.desc),
+                handle(&dynamic.bootstrap)
+            )
         }
     }
 }
@@ -86,23 +100,49 @@ fn operand(insn: &Insn) -> String {
         Operand::Int(value) => format!(" {value}"),
         Operand::Var(index) => format!(" {index}"),
         Operand::Type(name) => format!(" {}", escaped(name)),
-        Operand::Field(member) => format!(" {} {} {}", escaped(&member.owner), escaped(&member.name), escaped(&member.desc)),
+        Operand::Field(member) => format!(
+            " {} {} {}",
+            escaped(&member.owner),
+            escaped(&member.name),
+            escaped(&member.desc)
+        ),
         Operand::Method(member) => {
             let interface = u8::from(member.interface);
-            format!(" {} {} {} {interface}", escaped(&member.owner), escaped(&member.name), escaped(&member.desc))
+            format!(
+                " {} {} {} {interface}",
+                escaped(&member.owner),
+                escaped(&member.name),
+                escaped(&member.desc)
+            )
         }
         Operand::Dynamic(call) => {
             let arguments = list(&call.arguments, constant);
-            format!(" {} {} {} {arguments}", escaped(&call.name), escaped(&call.desc), handle(&call.bootstrap))
+            format!(
+                " {} {} {} {arguments}",
+                escaped(&call.name),
+                escaped(&call.desc),
+                handle(&call.bootstrap)
+            )
         }
         Operand::Jump(target) => format!(" {target}"),
         Operand::Ldc(value) => format!(" {}", constant(value)),
         Operand::Iinc { var, by } => format!(" {var} {by}"),
         Operand::Switch(switch) if insn.opcode == crate::java::bytecode::code::opcodes::TABLESWITCH => {
-            format!(" {} {} {} {}", switch.min, switch.max, switch.default, list(&switch.targets, u32::to_string))
+            format!(
+                " {} {} {} {}",
+                switch.min,
+                switch.max,
+                switch.default,
+                list(&switch.targets, u32::to_string)
+            )
         }
         Operand::Switch(switch) => {
-            let cases: Vec<String> = switch.keys.iter().zip(&switch.targets).map(|(key, target)| format!("{key}:{target}")).collect();
+            let cases: Vec<String> = switch
+                .keys
+                .iter()
+                .zip(&switch.targets)
+                .map(|(key, target)| format!("{key}:{target}"))
+                .collect();
             format!(" {} [{}]", switch.default, cases.join(","))
         }
         Operand::MultiNewArray { desc, dimensions } => format!(" {} {dimensions}", escaped(desc)),
@@ -112,10 +152,22 @@ fn operand(insn: &Insn) -> String {
 fn code(out: &mut String, code: &Code) {
     writeln!(out, " code {} {}", code.max_stack, code.max_locals).unwrap();
     for block in &code.try_catch {
-        writeln!(out, " try {} {} {} {}", block.start, block.end, block.handler, optional(block.kind.as_deref())).unwrap();
+        writeln!(
+            out,
+            " try {} {} {} {}",
+            block.start,
+            block.end,
+            block.handler,
+            optional(block.kind.as_deref())
+        )
+        .unwrap();
     }
     for local in &code.locals {
-        let (name, desc, signature) = (escaped(&local.name), escaped(&local.desc), optional(local.signature.as_deref()));
+        let (name, desc, signature) = (
+            escaped(&local.name),
+            escaped(&local.desc),
+            optional(local.signature.as_deref()),
+        );
         let (start, end) = (local.start as i32, local.end as i32);
         writeln!(out, " local {name} {desc} {signature} {start} {end} {}", local.index).unwrap();
     }
@@ -131,7 +183,11 @@ fn code(out: &mut String, code: &Code) {
 }
 
 fn field(out: &mut String, field: &Field) {
-    let (name, desc, signature) = (escaped(&field.name), escaped(&field.desc), optional(field.signature.as_deref()));
+    let (name, desc, signature) = (
+        escaped(&field.name),
+        escaped(&field.desc),
+        optional(field.signature.as_deref()),
+    );
     let value = field.value.as_ref().map_or("-".to_string(), constant);
     writeln!(out, "field {} {name} {desc} {signature} {value}", field.access).unwrap();
     annotations(out, " ", &field.visible_annotations, &field.invisible_annotations);
@@ -139,7 +195,11 @@ fn field(out: &mut String, field: &Field) {
 
 /// The method's header, annotations and code; the caller adds the frames.
 pub(super) fn method(out: &mut String, method: &Method) {
-    let (name, desc, signature) = (escaped(&method.name), escaped(&method.desc), optional(method.signature.as_deref()));
+    let (name, desc, signature) = (
+        escaped(&method.name),
+        escaped(&method.desc),
+        optional(method.signature.as_deref()),
+    );
     let exceptions = list(&method.exceptions, |name| escaped(name));
     writeln!(out, "method {} {name} {desc} {signature} {exceptions}", method.access).unwrap();
     for (name, access) in &method.parameters {
@@ -149,7 +209,10 @@ pub(super) fn method(out: &mut String, method: &Method) {
         writeln!(out, " default {}", element(value)).unwrap();
     }
     annotations(out, " ", &method.visible_annotations, &method.invisible_annotations);
-    let by_parameter = [("visible", &method.visible_parameter_annotations), ("invisible", &method.invisible_parameter_annotations)];
+    let by_parameter = [
+        ("visible", &method.visible_parameter_annotations),
+        ("invisible", &method.invisible_parameter_annotations),
+    ];
     for (kind, lists) in by_parameter {
         for (parameter, found) in lists.iter().enumerate() {
             for found in found {
@@ -164,14 +227,34 @@ pub(super) fn method(out: &mut String, method: &Method) {
 
 /// The class header, its attributes and its fields; the caller adds the methods.
 pub(super) fn header(out: &mut String, class: &ClassFile) {
-    let (signature, parent) = (optional(class.signature.as_deref()), optional(class.super_name.as_deref()));
+    let (signature, parent) = (
+        optional(class.signature.as_deref()),
+        optional(class.super_name.as_deref()),
+    );
     let interfaces = list(&class.interfaces, |name| escaped(name));
-    writeln!(out, "class {} {} {} {signature} {parent} {interfaces}", escaped(&class.name), class.version(), class.access).unwrap();
-    writeln!(out, "source {} {}", optional(class.source_file.as_deref()), optional(class.source_debug.as_deref())).unwrap();
-    let outer = [&class.outer_class, &class.outer_method, &class.outer_method_desc].map(|part| optional(part.as_deref()));
+    writeln!(
+        out,
+        "class {} {} {} {signature} {parent} {interfaces}",
+        escaped(&class.name),
+        class.version(),
+        class.access
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "source {} {}",
+        optional(class.source_file.as_deref()),
+        optional(class.source_debug.as_deref())
+    )
+    .unwrap();
+    let outer =
+        [&class.outer_class, &class.outer_method, &class.outer_method_desc].map(|part| optional(part.as_deref()));
     writeln!(out, "outer {}", outer.join(" ")).unwrap();
     for inner in &class.inner_classes {
-        let (outer, simple) = (optional(inner.outer_name.as_deref()), optional(inner.inner_name.as_deref()));
+        let (outer, simple) = (
+            optional(inner.outer_name.as_deref()),
+            optional(inner.inner_name.as_deref()),
+        );
         writeln!(out, "inner {} {outer} {simple} {}", escaped(&inner.name), inner.access).unwrap();
     }
     annotations(out, "", &class.visible_annotations, &class.invisible_annotations);

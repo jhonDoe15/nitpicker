@@ -3,9 +3,19 @@ use crate::rust::rules::support::{callee, declaration};
 use crate::wording::words;
 
 const MAKERS: &[&str] = &[
-    "new_v4", "now_v7", "new_v7", "nanoid", "thread_rng", "random", "ulid", "cuid", "try_fill_bytes",
+    "new_v4",
+    "now_v7",
+    "new_v7",
+    "nanoid",
+    "thread_rng",
+    "random",
+    "ulid",
+    "cuid",
+    "try_fill_bytes",
 ];
-const MADE: &[&str] = &["secret", "key", "keys", "token", "salt", "password", "uuid", "code", "keypair", "seed"];
+const MADE: &[&str] = &[
+    "secret", "key", "keys", "token", "salt", "password", "uuid", "code", "keypair", "seed",
+];
 
 fn is_maker(name: &str, on: &str) -> bool {
     let words = words(name);
@@ -29,10 +39,13 @@ impl Judge<'_, '_> {
     pub fn gives_random(&self, call: u32) -> bool {
         let view = self.view;
         self.has_random(call)
-            || view.below(call).filter(|node| view.kind(*node) == "identifier").any(|name| {
-                let holder = declaration(view, name, view.text(name));
-                let value = holder.and_then(|holder| view.field(holder, "value"));
-                value.is_some_and(|value| self.has_random(value))
-            })
+            || view
+                .below(call)
+                .filter(|node| view.kind(*node) == "identifier")
+                .any(|name| {
+                    let holder = declaration(view, name, view.text(name));
+                    let value = holder.and_then(|holder| view.field(holder, "value"));
+                    value.is_some_and(|value| self.has_random(value))
+                })
     }
 }

@@ -55,10 +55,16 @@ fn key(context: &Context, term: Node, allow_prefix: bool) -> Option<String> {
     while let Some(node) = pending.pop() {
         let node = unwrap(node);
         match node.kind() {
-            "update_expression" if allow_prefix && node.start_byte() == term.start_byte()
-                && matches!(node.child(0)?.kind(), "++" | "--") => {
+            "update_expression"
+                if allow_prefix
+                    && node.start_byte() == term.start_byte()
+                    && matches!(node.child(0)?.kind(), "++" | "--") =>
+            {
                 let target = node.named_child(0)?;
-                if !matches!(context.resolver.binding(target, context.text(target)), Some(Binding::Local(_))) {
+                if !matches!(
+                    context.resolver.binding(target, context.text(target)),
+                    Some(Binding::Local(_))
+                ) {
                     return None;
                 }
                 pending.push(target);
@@ -67,7 +73,10 @@ fn key(context: &Context, term: Node, allow_prefix: bool) -> Option<String> {
             "line_comment" | "block_comment" => continue,
             "field_access" if node.child_by_field_name("object")?.kind() == "this" => {
                 let field = node.child_by_field_name("field")?;
-                if matches!(context.resolver.binding(node, context.text(field)), Some(Binding::Local(_))) {
+                if matches!(
+                    context.resolver.binding(node, context.text(field)),
+                    Some(Binding::Local(_))
+                ) {
                     text.push_str("this.");
                 }
                 pending.push(field);
@@ -89,10 +98,12 @@ fn key(context: &Context, term: Node, allow_prefix: bool) -> Option<String> {
 fn stable(context: &Context, term: Node) -> bool {
     let mut pending = vec![term];
     while let Some(node) = pending.pop() {
-        if node.kind() == "method_invocation" && changes(context, node)
-            && !context.resolver.resolve_call(node).is_some_and(|call| {
-                call.declaring == "java.util.Iterator" && call.method.name == "hasNext"
-            })
+        if node.kind() == "method_invocation"
+            && changes(context, node)
+            && !context
+                .resolver
+                .resolve_call(node)
+                .is_some_and(|call| call.declaring == "java.util.Iterator" && call.method.name == "hasNext")
         {
             return false;
         }
@@ -102,8 +113,11 @@ fn stable(context: &Context, term: Node) -> bool {
 }
 
 fn repeated<'a>(context: &Context, terms: &[Node<'a>]) -> Option<(Node<'a>, u8)> {
-    let keys: Vec<_> = terms.iter().enumerate()
-        .map(|(index, &term)| key(context, term, index == 0)).collect();
+    let keys: Vec<_> = terms
+        .iter()
+        .enumerate()
+        .map(|(index, &term)| key(context, term, index == 0))
+        .collect();
     let mut positions: HashMap<&str, Vec<usize>> = HashMap::new();
     for (second, key) in keys.iter().enumerate() {
         let Some(key) = key else { continue };
@@ -139,13 +153,16 @@ fn repeated<'a>(context: &Context, terms: &[Node<'a>]) -> Option<(Node<'a>, u8)>
 fn nested<'a>(context: &Context, node: Node<'a>) -> Option<(Node<'a>, u8)> {
     let mut inner = node.child_by_field_name("consequence")?;
     if inner.kind() == "block" {
-        let mut statements = named_children(inner).into_iter().filter(|part| !part.kind().ends_with("comment"));
+        let mut statements = named_children(inner)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"));
         inner = statements.next()?;
         if statements.next().is_some() {
             return None;
         }
     }
-    if inner.kind() != "if_statement" || inner.child_by_field_name("alternative").is_some()
+    if inner.kind() != "if_statement"
+        || inner.child_by_field_name("alternative").is_some()
         || node.child_by_field_name("alternative").is_some()
     {
         return None;
@@ -158,7 +175,14 @@ fn nested<'a>(context: &Context, node: Node<'a>) -> Option<(Node<'a>, u8)> {
     if key(context, first, true)? != key(context, next, false)? || folds::fixed(context, Some(first)).is_some() {
         return None;
     }
-    stable(context, first).then_some((first, if context.line(node) == context.line(inner) { 1 } else { 2 }))
+    stable(context, first).then_some((
+        first,
+        if context.line(node) == context.line(inner) {
+            1
+        } else {
+            2
+        },
+    ))
 }
 
 fn candidate<'a>(context: &Context, node: Node<'a>) -> Option<(Node<'a>, u8)> {
@@ -172,7 +196,11 @@ fn candidate<'a>(context: &Context, node: Node<'a>) -> Option<(Node<'a>, u8)> {
             let chain = terms(context, node, op);
             let guard = stack::guard(node);
             let kind = guard.map(|up| up.kind());
-            let open = if kind == Some("do_statement") { &chain[..chain.len().saturating_sub(1)] } else { &chain[..] };
+            let open = if kind == Some("do_statement") {
+                &chain[..chain.len().saturating_sub(1)]
+            } else {
+                &chain[..]
+            };
             let found = repeated(context, open)?;
             let tested = matches!(kind, Some("if_statement" | "while_statement" | "for_statement"));
             if tested && guard.is_some_and(|up| skipped_body(context, up)) {
@@ -191,14 +219,24 @@ pub fn check(context: &Context, methods: &[Compiled]) {
     for method in methods {
         let mut seen = HashSet::new();
         for &node in &method.nodes {
-            let Some((start, priority)) = candidate(context, node) else { continue };
+            let Some((start, priority)) = candidate(context, node) else {
+                continue;
+            };
             let line = lines::after(context, start);
             if reach::dead(context, start) || !seen.insert((line, priority)) {
                 continue;
             }
             let label = &method.label;
             let message = format!("Repeated conditional test in {label}");
-            context.report_listed(PATTERN, start, line, message, place::function(label), priority, vec![label.clone()]);
+            context.report_listed(
+                PATTERN,
+                start,
+                line,
+                message,
+                place::function(label),
+                priority,
+                vec![label.clone()],
+            );
         }
     }
 }

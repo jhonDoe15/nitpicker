@@ -39,7 +39,10 @@ impl Walk<'_, '_, '_, '_> {
         for name in BODIES {
             for &body in ctx.all(name) {
                 let Some(owner) = ctx.parent(body) else { continue };
-                for key in [ctx.class_name(owner).unwrap_or_default(), ctx.text(owner, "CanonicalName")] {
+                for key in [
+                    ctx.class_name(owner).unwrap_or_default(),
+                    ctx.text(owner, "CanonicalName"),
+                ] {
                     if !key.is_empty() {
                         types.entry(key).or_insert_with(|| self.type_fields(body));
                     }
@@ -50,8 +53,14 @@ impl Walk<'_, '_, '_, '_> {
     }
 
     fn in_file(&self, info: &ClassInfo, name: &str) -> Option<u32> {
-        let fields = self.types.get(&info.name).or_else(|| self.types.get(&info.name.replace('$', ".")))?;
-        fields.iter().find(|(known, _)| known == name).map(|(_, variable)| *variable)
+        let fields = self
+            .types
+            .get(&info.name)
+            .or_else(|| self.types.get(&info.name.replace('$', ".")))?;
+        fields
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, variable)| *variable)
     }
 
     pub fn qualified(&mut self) {
@@ -64,11 +73,24 @@ impl Walk<'_, '_, '_, '_> {
                 self.found.lost.insert(access);
                 continue;
             }
-            let classes = ctx.nth(access, 0).map(|qualifier| self.qualifier_classes(qualifier)).unwrap_or_default();
+            let classes = ctx
+                .nth(access, 0)
+                .map(|qualifier| self.qualifier_classes(qualifier))
+                .unwrap_or_default();
             let name = ctx.text(access, "Name");
             let found = classes.iter().find_map(|class| {
-                let own = self.types.get(class).and_then(|fields| fields.iter().find(|(known, _)| *known == name)).map(|(_, at)| *at);
-                own.or_else(|| ctx.machine.resolver.index.field(class, &name).and_then(|(info, _)| self.in_file(info, &name)))
+                let own = self
+                    .types
+                    .get(class)
+                    .and_then(|fields| fields.iter().find(|(known, _)| *known == name))
+                    .map(|(_, at)| *at);
+                own.or_else(|| {
+                    ctx.machine
+                        .resolver
+                        .index
+                        .field(class, &name)
+                        .and_then(|(info, _)| self.in_file(info, &name))
+                })
             });
             if let Some(variable) = found {
                 self.bind(access, variable);
@@ -83,9 +105,18 @@ impl Walk<'_, '_, '_, '_> {
         if let Some(kind) = ctx.type_of(qualifier) {
             return vec![kind.erased().name()];
         }
-        let Some(named) = ctx.nth(qualifier, 0).filter(|_| ctx.is(qualifier, "SuperExpression")) else { return Vec::new() };
-        let Some(class) = ctx.type_of(named).map(|kind| kind.erased().name()) else { return Vec::new() };
-        let parent = ctx.machine.resolver.index.get(&class).and_then(|info| info.superclass.clone());
+        let Some(named) = ctx.nth(qualifier, 0).filter(|_| ctx.is(qualifier, "SuperExpression")) else {
+            return Vec::new();
+        };
+        let Some(class) = ctx.type_of(named).map(|kind| kind.erased().name()) else {
+            return Vec::new();
+        };
+        let parent = ctx
+            .machine
+            .resolver
+            .index
+            .get(&class)
+            .and_then(|info| info.superclass.clone());
         std::iter::once(class).chain(parent).collect()
     }
 
@@ -106,11 +137,22 @@ impl Walk<'_, '_, '_, '_> {
         let name = ctx.text(base, "Name");
         let resolver = ctx.machine.resolver;
         let source = ctx.tree.nodes[base as usize].source;
-        if source.and_then(|source| resolver.binding(source, &name)).is_some_and(|found| matches!(found, Binding::Field(..))) {
+        if source
+            .and_then(|source| resolver.binding(source, &name))
+            .is_some_and(|found| matches!(found, Binding::Field(..)))
+        {
             return false;
         }
-        let bodies = ["MethodDeclaration", "ConstructorDeclaration", "ClassBody", "EnumBody", "RecordBody"];
-        let Some(body) = ctx.ancestors(base).find(|at| bodies.contains(&ctx.name(*at))) else { return false };
+        let bodies = [
+            "MethodDeclaration",
+            "ConstructorDeclaration",
+            "ClassBody",
+            "EnumBody",
+            "RecordBody",
+        ];
+        let Some(body) = ctx.ancestors(base).find(|at| bodies.contains(&ctx.name(*at))) else {
+            return false;
+        };
         ctx.all("VariableId").iter().any(|variable| {
             *variable > body
                 && *variable < base
@@ -124,9 +166,13 @@ impl Walk<'_, '_, '_, '_> {
     /// `Some` of the field when the file declares it.
     pub fn inherited(&self, access: u32, variable: Option<u32>, name: &str) -> Option<Option<u32>> {
         let ctx = self.ctx;
-        let holders: Vec<u32> = variable.map(|variable| ctx.ancestors(variable).collect()).unwrap_or_default();
+        let holders: Vec<u32> = variable
+            .map(|variable| ctx.ancestors(variable).collect())
+            .unwrap_or_default();
         for body in ctx.ancestors(access).take_while(|at| !holders.contains(at)) {
-            let Some(owner) = ctx.parent(body).filter(|_| BODIES[..3].contains(&ctx.name(body))) else { continue };
+            let Some(owner) = ctx.parent(body).filter(|_| BODIES[..3].contains(&ctx.name(body))) else {
+                continue;
+            };
             let supertypes: Vec<u32> = match ctx.name(owner) {
                 "AnonymousClassDeclaration" => ctx.parent(owner).into_iter().collect(),
                 "ClassDeclaration" | "EnumDeclaration" | "RecordDeclaration" => ["ExtendsList", "ImplementsList"]
@@ -163,7 +209,11 @@ impl Walk<'_, '_, '_, '_> {
             });
         let open = info.is_interface || field.flags & (flag::PUBLIC | flag::PROTECTED) != 0;
         let within = top.as_ref().is_some_and(|top| {
-            info.name == *top || info.name.strip_prefix(top.as_str()).is_some_and(|rest| rest.starts_with('.'))
+            info.name == *top
+                || info
+                    .name
+                    .strip_prefix(top.as_str())
+                    .is_some_and(|rest| rest.starts_with('.'))
         });
         within || (!field.is_private && (open || info.package == resolver.scope.package))
     }
@@ -172,18 +222,35 @@ impl Walk<'_, '_, '_, '_> {
     pub fn imported(&self, name: &str) -> Option<u32> {
         let ctx = self.ctx;
         let index = &ctx.machine.resolver.index;
-        let imports: Vec<u32> = ctx.all("ImportDeclaration").iter().copied().filter(|at| ctx.flag(*at, "Static")).collect();
-        let single = imports.iter().filter(|at| !ctx.flag(**at, "ImportOnDemand")).find_map(|at| {
-            let imported = ctx.text(*at, "ImportedName");
-            imported.rsplit_once('.').filter(|(_, simple)| *simple == name).map(|(class, _)| class.to_string())
-        });
+        let imports: Vec<u32> = ctx
+            .all("ImportDeclaration")
+            .iter()
+            .copied()
+            .filter(|at| ctx.flag(*at, "Static"))
+            .collect();
+        let single = imports
+            .iter()
+            .filter(|at| !ctx.flag(**at, "ImportOnDemand"))
+            .find_map(|at| {
+                let imported = ctx.text(*at, "ImportedName");
+                imported
+                    .rsplit_once('.')
+                    .filter(|(_, simple)| *simple == name)
+                    .map(|(class, _)| class.to_string())
+            });
         let classes: Vec<String> = match single {
             Some(class) => vec![class],
-            None => imports.iter().filter(|at| ctx.flag(**at, "ImportOnDemand")).map(|at| ctx.text(*at, "ImportedName")).collect(),
+            None => imports
+                .iter()
+                .filter(|at| ctx.flag(**at, "ImportOnDemand"))
+                .map(|at| ctx.text(*at, "ImportedName"))
+                .collect(),
         };
         classes.iter().find_map(|class| {
             let (info, field) = index.field(class, name)?;
-            (field.flags & flag::STATIC != 0 && !field.is_private).then(|| self.in_file(info, name)).flatten()
+            (field.flags & flag::STATIC != 0 && !field.is_private)
+                .then(|| self.in_file(info, name))
+                .flatten()
         })
     }
 }

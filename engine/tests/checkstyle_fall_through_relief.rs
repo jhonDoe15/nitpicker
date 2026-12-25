@@ -66,10 +66,19 @@ fn relief_comment_matches_in_any_case() {
 
 /// The comments of `comments` that do not excuse the fall-through in front of them.
 fn reported<'c>(name: &str, comments: &[&'c str]) -> Vec<&'c str> {
-    let cases: String = comments.iter().enumerate().map(|(index, comment)| format!("            case {index}: size += 1; {comment}\n")).collect();
-    let source = format!("package e;\n\nclass T {{\n    int f(int key, int size) {{\n        switch (key) {{\n{cases}            default: size = 0;\n        }}\n        return size;\n    }}\n}}\n");
+    let cases: String = comments
+        .iter()
+        .enumerate()
+        .map(|(index, comment)| format!("            case {index}: size += 1; {comment}\n"))
+        .collect();
+    let source = format!(
+        "package e;\n\nclass T {{\n    int f(int key, int size) {{\n        switch (key) {{\n{cases}            default: size = 0;\n        }}\n        return size;\n    }}\n}}\n"
+    );
     let first_next_case = 7;
-    fall_through_lines(name, &source).into_iter().map(|line| comments[usize::try_from(line).expect("line") - first_next_case]).collect()
+    fall_through_lines(name, &source)
+        .into_iter()
+        .map(|line| comments[usize::try_from(line).expect("line") - first_next_case])
+        .collect()
 }
 
 #[test]

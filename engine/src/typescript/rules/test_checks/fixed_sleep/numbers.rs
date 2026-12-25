@@ -30,7 +30,11 @@ fn operand_nodes(node: Option<Node>) -> Vec<Option<Node>> {
 }
 
 fn entry<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>, depth: usize, parent: Option<usize>) -> Entry<'s> {
-    let node = if depth > MAX_RESOLVE_DEPTH { None } else { resolve_constant(scopes, node) };
+    let node = if depth > MAX_RESOLVE_DEPTH {
+        None
+    } else {
+        resolve_constant(scopes, node)
+    };
     Entry { node, depth, parent }
 }
 
@@ -48,7 +52,11 @@ fn numeric_value(node: Option<Node>, operands: &[Option<f64>]) -> Option<f64> {
     }
     let node = node?;
     if node.is("UnaryExpression") {
-        return Some(if operator(node).as_deref() == Some("-") { -left } else { left });
+        return Some(if operator(node).as_deref() == Some("-") {
+            -left
+        } else {
+            left
+        });
     }
     let right = *numbers.get(1)?;
     if !node.is("BinaryExpression") {
@@ -78,7 +86,10 @@ pub fn constant_number<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> O
     }
     let mut values: Vec<Option<f64>> = vec![None; entries.len()];
     for at in (0..entries.len()).rev() {
-        let operands: Vec<Option<f64>> = (0..entries.len()).filter(|other| entries[*other].parent == Some(at)).map(|other| values[other]).collect();
+        let operands: Vec<Option<f64>> = (0..entries.len())
+            .filter(|other| entries[*other].parent == Some(at))
+            .map(|other| values[other])
+            .collect();
         values[at] = numeric_value(entries[at].node, &operands);
     }
     values[0]

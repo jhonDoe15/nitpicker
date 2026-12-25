@@ -10,7 +10,11 @@ fn files(folder: &Path, under: &str, extension: &str, found: &mut Vec<String>) {
     for entry in std::fs::read_dir(folder.join(under)).expect("fixture folder") {
         let entry = entry.expect("entry");
         let name = entry.file_name().to_string_lossy().into_owned();
-        let path = if under.is_empty() { name } else { format!("{under}/{name}") };
+        let path = if under.is_empty() {
+            name
+        } else {
+            format!("{under}/{name}")
+        };
         if entry.path().is_dir() {
             files(folder, &path, extension, found);
         } else if path.ends_with(extension) {
@@ -30,9 +34,16 @@ fn scratch() -> PathBuf {
 
 fn run(project: &Path, language: &str, listed: &[String], ask: &[(&str, &str)]) -> Value {
     let temporary = scratch();
-    let (list, asked, out) = (temporary.join("files"), temporary.join("ask"), temporary.join("out.json"));
+    let (list, asked, out) = (
+        temporary.join("files"),
+        temporary.join("ask"),
+        temporary.join("out.json"),
+    );
     std::fs::write(&list, listed.join("\n")).expect("file list");
-    let questions: Vec<Value> = ask.iter().map(|(from, helper)| json!({ "from": from, "helper": helper })).collect();
+    let questions: Vec<Value> = ask
+        .iter()
+        .map(|(from, helper)| json!({ "from": from, "helper": helper }))
+        .collect();
     std::fs::write(&asked, Value::Array(questions).to_string()).expect("questions");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["helpers", "--language", language, "--project"])
@@ -52,7 +63,9 @@ fn run(project: &Path, language: &str, listed: &[String], ask: &[(&str, &str)]) 
 }
 
 fn index(language: &str, extension: &str) -> Value {
-    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/helper-index").join(language);
+    let project = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/helper-index")
+        .join(language);
     let mut listed = Vec::new();
     files(&project, "", extension, &mut listed);
     listed.sort();
@@ -84,8 +97,13 @@ fn answer(report: &Value, from: &str, helper: &str) -> String {
         .flat_map(|group| group["calls"].as_array().expect("calls"))
         .find(|call| name(&call["from"]) == from && name(&call["helper"]) == helper)
         .unwrap_or_else(|| panic!("no call {from} -> {helper}"));
-    let detail = call["import"].as_str().or_else(|| call["reason"].as_str()).unwrap_or_default();
-    format!("{} {detail}", call["may"].as_str().unwrap_or_default()).trim_end().to_string()
+    let detail = call["import"]
+        .as_str()
+        .or_else(|| call["reason"].as_str())
+        .unwrap_or_default();
+    format!("{} {detail}", call["may"].as_str().unwrap_or_default())
+        .trim_end()
+        .to_string()
 }
 
 #[test]
@@ -94,7 +112,12 @@ fn typescript_groups_copies_and_says_who_may_call_them() {
     assert_eq!(report["handBacks"], serde_json::json!([]));
     assert_eq!(
         grouped(&report),
-        vec![vec!["half", "halve"], vec!["hidden", "later"], vec!["lowered", "trimmed"], vec!["posix", "slashed"]]
+        vec![
+            vec!["half", "halve"],
+            vec!["hidden", "later"],
+            vec!["lowered", "trimmed"],
+            vec!["posix", "slashed"]
+        ]
     );
     assert_eq!(answer(&report, "half", "halve"), "no cycle");
     assert_eq!(answer(&report, "halve", "half"), "yes half from './back'");
@@ -116,7 +139,10 @@ fn java_names_the_import_and_refuses_a_private_helper() {
 #[test]
 fn rust_follows_the_module_chain() {
     let report = index("rust", ".rs");
-    assert_eq!(grouped(&report), vec![vec!["double_up", "twice"], vec!["square_up", "squared"]]);
+    assert_eq!(
+        grouped(&report),
+        vec![vec!["double_up", "twice"], vec!["square_up", "squared"]]
+    );
     assert_eq!(answer(&report, "twice", "double_up"), "yes demo::text::double_up");
     assert_eq!(answer(&report, "squared", "square_up"), "yes demo::hidden::square_up");
     assert_eq!(answer(&report, "double_up", "twice"), "no not-visible");
@@ -127,7 +153,12 @@ fn spelled(report: &Value) -> Vec<String> {
     matches
         .iter()
         .map(|found| {
-            let file = found["file"].as_str().unwrap_or_default().rsplit('/').next().unwrap_or_default();
+            let file = found["file"]
+                .as_str()
+                .unwrap_or_default()
+                .rsplit('/')
+                .next()
+                .unwrap_or_default();
             let (line, helper) = (&found["line"], name(&found["helper"]));
             let may = found["may"].as_str().unwrap_or_default();
             format!("{file}:{line} {helper} {may}")
@@ -166,7 +197,11 @@ fn written(language: &str, case: &Case, ask: &[(&str, &str)]) -> Value {
 }
 
 fn shared(report: &Value) -> bool {
-    report["groups"].as_array().expect("groups").iter().any(|group| !group["shared"].is_null())
+    report["groups"]
+        .as_array()
+        .expect("groups")
+        .iter()
+        .any(|group| !group["shared"].is_null())
 }
 
 fn replaceable(report: &Value) -> usize {
@@ -174,7 +209,12 @@ fn replaceable(report: &Value) -> usize {
         let arguments = found["arguments"].as_array().expect("arguments");
         found["may"] == "yes" && arguments.iter().all(|one| one["pure"] == true && one["fits"] != false)
     };
-    report["matches"].as_array().expect("matches").iter().filter(safe).count()
+    report["matches"]
+        .as_array()
+        .expect("matches")
+        .iter()
+        .filter(safe)
+        .count()
 }
 
 fn languages() -> [(&'static str, helper_index_cases::Cases); 3] {
@@ -196,11 +236,23 @@ fn expressions_a_call_would_change_are_not_offered() {
     for (language, cases) in languages() {
         for case in cases.expressions {
             let report = written(language, &case, &[]);
-            assert_eq!(replaceable(&report), 0, "{language} {}: {}", case.name, report["matches"]);
+            assert_eq!(
+                replaceable(&report),
+                0,
+                "{language} {}: {}",
+                case.name,
+                report["matches"]
+            );
         }
         for case in cases.spelled {
             let report = written(language, &case, &[]);
-            assert_eq!(replaceable(&report), 1, "{language} {}: {}", case.name, report["matches"]);
+            assert_eq!(
+                replaceable(&report),
+                1,
+                "{language} {}: {}",
+                case.name,
+                report["matches"]
+            );
         }
     }
 }
@@ -211,7 +263,10 @@ fn calls_that_would_not_build_or_would_loop_are_not_allowed() {
         for (case, from, helper, expected) in cases.calls {
             let report = written(language, &case, &[(from, helper)]);
             let answer = &report["answers"][0]["answer"];
-            let detail = answer["import"].as_str().or_else(|| answer["reason"].as_str()).unwrap_or_default();
+            let detail = answer["import"]
+                .as_str()
+                .or_else(|| answer["reason"].as_str())
+                .unwrap_or_default();
             let got = format!("{} {detail}", answer["may"].as_str().unwrap_or_default());
             assert_eq!(got.trim_end(), expected, "{language} {}", case.name);
         }

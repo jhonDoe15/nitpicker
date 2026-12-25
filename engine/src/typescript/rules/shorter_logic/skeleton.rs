@@ -1,5 +1,5 @@
 //! `shared/logic/shorter/skeleton.mts`: a condition read as `&&`, `||` and `!` over leaves.
-use crate::typescript::rules::logic_terms::{key, logical, not, Term};
+use crate::typescript::rules::logic_terms::{Term, key, logical, not};
 use std::rc::Rc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -76,7 +76,11 @@ fn connective(term: &Term) -> Option<Option<Op>> {
 
 fn build(term: &Term, text: &dyn Fn(&Term) -> String, next: &mut usize) -> Skeleton {
     let Some(op) = connective(term) else {
-        let leaf = Leaf { id: *next, term: term.clone(), text: text(term) };
+        let leaf = Leaf {
+            id: *next,
+            term: term.clone(),
+            text: text(term),
+        };
         *next += 1;
         return Skeleton::Leaf(Rc::new(leaf));
     };

@@ -91,8 +91,12 @@ pub(super) fn short_circuit(operator: Option<&str>) -> bool {
 
 impl Lower<'_> {
     pub(super) fn call(&mut self, node: Node, out: &mut Vec<Step>) {
-        let Some(function) = node.child_by_field_name("function") else { return };
-        let object = function.child_by_field_name("value").filter(|_| function.kind() == "field_expression");
+        let Some(function) = node.child_by_field_name("function") else {
+            return;
+        };
+        let object = function
+            .child_by_field_name("value")
+            .filter(|_| function.kind() == "field_expression");
         let name = function.child_by_field_name("field").map(|it| self.text(it));
         match object {
             Some(object) => self.expression(object, out),
@@ -110,7 +114,10 @@ impl Lower<'_> {
             }
         };
         out.push(Step::Call { own, may_throw: false });
-        if ["swap", "replace", "take"].iter().any(|moving| self.text(function).ends_with(&format!("mem::{moving}"))) {
+        if ["swap", "replace", "take"]
+            .iter()
+            .any(|moving| self.text(function).ends_with(&format!("mem::{moving}")))
+        {
             self.moved(arguments);
         }
         let Some(target) = object else { return };
@@ -124,7 +131,11 @@ impl Lower<'_> {
         if MUTATING.contains(&name) {
             self.accounted.insert(target.id());
             if let Some(other) = self.receiver(&field, holder) {
-                let value = if name == "take" { Value::Null } else { Value::Changed { by: name.to_string() } };
+                let value = if name == "take" {
+                    Value::Null
+                } else {
+                    Value::Changed { by: name.to_string() }
+                };
                 self.write(node, field, value, other, out);
             }
         } else if !READING.contains(&name) {

@@ -4,8 +4,8 @@ use super::consts::{Const, constant};
 use super::contextual_misc::generated_by_enclosing;
 use super::fixes::Fix;
 use super::identifier_data::{IDENTIFIER_PART, IDENTIFIER_START};
-use super::parameter_name::in_table;
 use super::method_call_checks::{erased_subtype, variable_in_scope};
+use super::parameter_name::in_table;
 use super::shape::qualify_type;
 use crate::engine::source::parent;
 use crate::java::types::model::Type;
@@ -31,23 +31,36 @@ const PRIMITIVES: [(&str, &str); 9] = [
 /// The `equals` call whose method select is the parent of `matched`: `STRING_EQUALS` on that select.
 fn equals_call<'a>(context: &Context, matched: Node<'a>) -> Option<Node<'a>> {
     let call = parent(matched).filter(|call| call.kind() == "method_invocation")?;
-    let selects = call.child_by_field_name("object").is_some_and(|object| object.id() == matched.id());
-    let named = call.child_by_field_name("name").is_some_and(|name| context.text(name) == "equals");
+    let selects = call
+        .child_by_field_name("object")
+        .is_some_and(|object| object.id() == matched.id());
+    let named = call
+        .child_by_field_name("name")
+        .is_some_and(|name| context.text(name) == "equals");
     let string = context.resolver.type_of(matched) == Some(Type::class("java.lang.String"));
     (selects && named && string).then_some(call)
 }
 
 fn declared_as_bug_checker(context: &Context, ancestor: Node) -> bool {
     let index = context.resolver.index;
-    let subtype = |kind: Option<Type>| matches!(kind, Some(Type::Class(name, _)) if index.is_subtype(&name, BUG_CHECKER));
+    let subtype =
+        |kind: Option<Type>| matches!(kind, Some(Type::Class(name, _)) if index.is_subtype(&name, BUG_CHECKER));
     match ancestor.kind() {
-        "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" => {
-            context.resolver.scope.names.get(&ancestor.id()).is_some_and(|name| index.is_subtype(name, BUG_CHECKER))
+        "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" => context
+            .resolver
+            .scope
+            .names
+            .get(&ancestor.id())
+            .is_some_and(|name| index.is_subtype(name, BUG_CHECKER)),
+        "local_variable_declaration"
+        | "field_declaration"
+        | "formal_parameter"
+        | "spread_parameter"
+        | "catch_formal_parameter"
+        | "resource" => subtype(context.resolver.declared_type(ancestor, None)),
+        "variable_declarator" => {
+            parent(ancestor).is_some_and(|holder| subtype(context.resolver.declared_type(holder, Some(ancestor))))
         }
-        "local_variable_declaration" | "field_declaration" | "formal_parameter" | "spread_parameter" | "catch_formal_parameter" | "resource" => {
-            subtype(context.resolver.declared_type(ancestor, None))
-        }
-        "variable_declarator" => parent(ancestor).is_some_and(|holder| subtype(context.resolver.declared_type(holder, Some(ancestor)))),
         kind if kind.ends_with("_expression") => subtype(context.resolver.type_of(ancestor)),
         _ => false,
     }
@@ -81,7 +94,9 @@ pub(super) fn matches_mirror(context: &Context, matched: Node, kind: &Type, symb
     if equals_call(context, matched).is_none() || !erased_subtype(context, matched, kind, TYPE_MIRROR, 0) {
         return false;
     }
-    !generated_by_enclosing(context, matched).iter().any(|name| name.starts_with("com.google.auto.value.processor."))
+    !generated_by_enclosing(context, matched)
+        .iter()
+        .any(|name| name.starts_with("com.google.auto.value.processor."))
 }
 
 fn class_name_shape(text: &str) -> bool {
@@ -93,12 +108,15 @@ fn class_name_shape(text: &str) -> bool {
 
 fn processing_expression(context: &Context, at: Node, direct: &str, getter: &str) -> Option<String> {
     variable_in_scope(context, at, direct).or_else(|| {
-        variable_in_scope(context, at, "javax.annotation.processing.ProcessingEnvironment").map(|environment| format!("{environment}.{getter}()"))
+        variable_in_scope(context, at, "javax.annotation.processing.ProcessingEnvironment")
+            .map(|environment| format!("{environment}.{getter}()"))
     })
 }
 
 fn constant_name_fix(context: &Context, matched: Node, lhs: &str, rhs: Node) -> Option<Fix> {
-    let Some(Const::Str(value)) = constant(context, rhs) else { return None };
+    let Some(Const::Str(value)) = constant(context, rhs) else {
+        return None;
+    };
     if !class_name_shape(&value) {
         return None;
     }
@@ -111,11 +129,18 @@ fn constant_name_fix(context: &Context, matched: Node, lhs: &str, rhs: Node) -> 
     let types = processing_expression(context, matched, "javax.lang.model.util.Types", "getTypeUtils")?;
     let elements = processing_expression(context, matched, "javax.lang.model.util.Elements", "getElementUtils")?;
     let objects = qualify_type(context, matched, "java.util.Objects");
-    Some(replace(format!("{objects}.equals({types}.asElement({lhs}), {elements}.getTypeElement({}))", context.text(rhs))))
+    Some(replace(format!(
+        "{objects}.equals({types}.asElement({lhs}), {elements}.getTypeElement({}))",
+        context.text(rhs)
+    )))
 }
 
 fn same_type_fix(context: &Context, matched: Node, lhs: &str, argument: Node) -> Option<Fix> {
-    if argument.kind() != "method_invocation" || argument.child_by_field_name("name").is_none_or(|name| context.text(name) != "toString") {
+    if argument.kind() != "method_invocation"
+        || argument
+            .child_by_field_name("name")
+            .is_none_or(|name| context.text(name) != "toString")
+    {
         return None;
     }
     let receiver = argument.child_by_field_name("object")?;
@@ -125,7 +150,11 @@ fn same_type_fix(context: &Context, matched: Node, lhs: &str, argument: Node) ->
         return None;
     }
     let call = equals_call(context, matched)?;
-    Some(Fix::replace(call.start_byte(), call.end_byte(), format!("{types}.isSameType({lhs}, {})", context.text(receiver))))
+    Some(Fix::replace(
+        call.start_byte(),
+        call.end_byte(),
+        format!("{types}.isSameType({lhs}, {})", context.text(receiver)),
+    ))
 }
 
 /// `TypeToString.toStringFix` for `type.toString().equals(...)`.
@@ -135,4 +164,3 @@ pub(super) fn type_fix(context: &Context, matched: Node, stringified: Node) -> O
     let lhs = context.text(stringified);
     constant_name_fix(context, matched, lhs, argument).or_else(|| same_type_fix(context, matched, lhs, argument))
 }
-

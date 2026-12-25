@@ -15,7 +15,10 @@ pub struct Polynomial {
 
 impl Polynomial {
     fn of(product: Product, weight: Rational) -> Polynomial {
-        Polynomial { terms: BTreeMap::from([(product, weight)]) }.cleaned()
+        Polynomial {
+            terms: BTreeMap::from([(product, weight)]),
+        }
+        .cleaned()
     }
 
     fn cleaned(mut self) -> Polynomial {
@@ -26,14 +29,22 @@ impl Polynomial {
     pub fn plus(&self, other: &Polynomial) -> Polynomial {
         let mut terms = self.terms.clone();
         for (product, weight) in &other.terms {
-            let sum = terms.get(product).map_or_else(|| weight.clone(), |known| known.add(weight));
+            let sum = terms
+                .get(product)
+                .map_or_else(|| weight.clone(), |known| known.add(weight));
             terms.insert(product.clone(), sum);
         }
         Polynomial { terms }.cleaned()
     }
 
     pub fn negated(&self) -> Polynomial {
-        Polynomial { terms: self.terms.iter().map(|(product, weight)| (product.clone(), weight.neg())).collect() }
+        Polynomial {
+            terms: self
+                .terms
+                .iter()
+                .map(|(product, weight)| (product.clone(), weight.neg()))
+                .collect(),
+        }
     }
 
     pub fn minus(&self, other: &Polynomial) -> Polynomial {
@@ -61,10 +72,17 @@ pub struct Case {
 }
 
 fn guarded(guard: Guard, cases: Vec<Case>) -> impl Iterator<Item = Case> {
-    cases.into_iter().map(move |case| Case { guards: std::iter::once(guard.clone()).chain(case.guards).collect(), value: case.value })
+    cases.into_iter().map(move |case| Case {
+        guards: std::iter::once(guard.clone()).chain(case.guards).collect(),
+        value: case.value,
+    })
 }
 
-fn paired(left: &Rc<Arith>, right: &Rc<Arith>, join: fn(&Polynomial, &Polynomial) -> Polynomial) -> Result<Vec<Case>, Refusal> {
+fn paired(
+    left: &Rc<Arith>,
+    right: &Rc<Arith>,
+    join: fn(&Polynomial, &Polynomial) -> Polynomial,
+) -> Result<Vec<Case>, Refusal> {
     let firsts = cases(left)?;
     let seconds = cases(right)?;
     if firsts.len() * seconds.len() > MAX_CASES {
@@ -73,7 +91,10 @@ fn paired(left: &Rc<Arith>, right: &Rc<Arith>, join: fn(&Polynomial, &Polynomial
     let mut joined = Vec::new();
     for first in &firsts {
         for second in &seconds {
-            joined.push(Case { guards: first.guards.iter().chain(&second.guards).cloned().collect(), value: join(&first.value, &second.value) });
+            joined.push(Case {
+                guards: first.guards.iter().chain(&second.guards).cloned().collect(),
+                value: join(&first.value, &second.value),
+            });
         }
     }
     Ok(joined)
@@ -81,17 +102,34 @@ fn paired(left: &Rc<Arith>, right: &Rc<Arith>, join: fn(&Polynomial, &Polynomial
 
 /// Every way the choices inside the expression can fall, each with the conditions that pick it.
 pub fn cases(arith: &Rc<Arith>) -> Result<Vec<Case>, Refusal> {
-    let single = |value: Polynomial| Ok(vec![Case { guards: Vec::new(), value }]);
+    let single = |value: Polynomial| {
+        Ok(vec![Case {
+            guards: Vec::new(),
+            value,
+        }])
+    };
     match arith.as_ref() {
         Arith::Constant(value) => single(Polynomial::of(Vec::new(), value.clone())),
         Arith::Unknown(unknown) => single(Polynomial::of(vec![*unknown], Rational::one())),
-        Arith::Negated(operand) => Ok(cases(operand)?.into_iter().map(|case| Case { guards: case.guards, value: case.value.negated() }).collect()),
+        Arith::Negated(operand) => Ok(cases(operand)?
+            .into_iter()
+            .map(|case| Case {
+                guards: case.guards,
+                value: case.value.negated(),
+            })
+            .collect()),
         Arith::Sum(left, right) => paired(left, right, Polynomial::plus),
         Arith::Difference(left, right) => paired(left, right, Polynomial::minus),
         Arith::Product(left, right) => paired(left, right, Polynomial::times),
         Arith::Choice(test, when_true, when_false) => {
-            let chosen: Vec<Case> = guarded((test.clone(), true), cases(when_true)?).chain(guarded((test.clone(), false), cases(when_false)?)).collect();
-            if chosen.len() > MAX_CASES { Err(Refusal::TooManyCases) } else { Ok(chosen) }
+            let chosen: Vec<Case> = guarded((test.clone(), true), cases(when_true)?)
+                .chain(guarded((test.clone(), false), cases(when_false)?))
+                .collect();
+            if chosen.len() > MAX_CASES {
+                Err(Refusal::TooManyCases)
+            } else {
+                Ok(chosen)
+            }
         }
     }
 }

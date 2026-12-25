@@ -19,7 +19,10 @@ pub fn value<'b>(sources: &Sources<'b>, bound: &'b Expression<'b>, depth: usize)
     match bound.get_inner_expression() {
         Expression::NumericLiteral(literal) => Some(literal.value),
         Expression::BinaryExpression(sum) if depth < MAX_DEPTH => {
-            let (left, right) = (value(sources, &sum.left, depth + 1)?, value(sources, &sum.right, depth + 1)?);
+            let (left, right) = (
+                value(sources, &sum.left, depth + 1)?,
+                value(sources, &sum.right, depth + 1)?,
+            );
             match sum.operator {
                 BinaryOperator::Addition => Some(left + right),
                 BinaryOperator::Subtraction => Some(left - right),
@@ -59,7 +62,10 @@ impl<'b> Limits<'_, 'b> {
     }
 
     fn compares(&self, compare: &'b BinaryExpression<'b>, says: Says) -> bool {
-        let greater = matches!(compare.operator, BinaryOperator::GreaterThan | BinaryOperator::GreaterEqualThan);
+        let greater = matches!(
+            compare.operator,
+            BinaryOperator::GreaterThan | BinaryOperator::GreaterEqualThan
+        );
         let (measured, bound) = if greater == (says == Says::Larger) {
             (&compare.left, &compare.right)
         } else {
@@ -84,7 +90,11 @@ impl<'b> Limits<'_, 'b> {
                 self.says_within(&both.left, says, calls) || self.says_within(&both.right, says, calls)
             }
             Expression::UnaryExpression(not) if not.operator == UnaryOperator::LogicalNot => {
-                let other = if says == Says::Larger { Says::Within } else { Says::Larger };
+                let other = if says == Says::Larger {
+                    Says::Within
+                } else {
+                    Says::Larger
+                };
                 self.says_within(&not.argument, other, calls)
             }
             Expression::BinaryExpression(compare) if is_relational(compare) => self.compares(compare, says),
@@ -129,7 +139,9 @@ impl<'b> Limits<'_, 'b> {
     /// `kept = kept.length > 65536 ? '' : kept`.
     fn has_choice(&self) -> bool {
         self.sources.index.assignments.iter().any(|set| {
-            let Expression::ConditionalExpression(either) = set.right.get_inner_expression() else { return false };
+            let Expression::ConditionalExpression(either) = set.right.get_inner_expression() else {
+                return false;
+            };
             self.sources.nodes.text(set.left.span()) == self.add.name
                 && (self.says(&either.test, Says::Larger) || self.says(&either.test, Says::Within))
         })
@@ -145,9 +157,13 @@ impl<'b> Limits<'_, 'b> {
             }
             let left = self.sources.target(&set.left);
             self.sources.index.branches.iter().any(|branch| {
-                let Expression::BinaryExpression(compare) = branch.test.get_inner_expression() else { return false };
-                matches!(compare.operator, BinaryOperator::LessThan | BinaryOperator::LessEqualThan)
-                    && self.sources.place(&compare.left) == left
+                let Expression::BinaryExpression(compare) = branch.test.get_inner_expression() else {
+                    return false;
+                };
+                matches!(
+                    compare.operator,
+                    BinaryOperator::LessThan | BinaryOperator::LessEqualThan
+                ) && self.sources.place(&compare.left) == left
                     && self.stops(&branch.consequent)
                     && self
                         .sources
@@ -181,8 +197,12 @@ impl<'b> Limits<'_, 'b> {
     /// `kept = kept.slice(-4096)` keeps the last part only.
     fn keeps_last(&self, set: Span) -> bool {
         self.sources.nodes.within(set).any(|(_, kind)| {
-            let AstKind::CallExpression(call) = kind else { return false };
-            let Some(("slice" | "subarray" | "substring", object)) = method(call) else { return false };
+            let AstKind::CallExpression(call) = kind else {
+                return false;
+            };
+            let Some(("slice" | "subarray" | "substring", object)) = method(call) else {
+                return false;
+            };
             call.arguments.len() == 1
                 && self.sources.is_whole(object, &self.add.place)
                 && argument(call, 0).is_some_and(|start| self.is_near_end(start))
@@ -221,6 +241,11 @@ pub fn is_bounded<'b>(sources: &Sources<'b>, lengths: &Lengths, add: &Add) -> bo
         .filter_map(|set| (sources.nodes.text(set.left.span()) == add.name).then(|| sources.place(&set.right))?);
     let mut places: Vec<Place> = [add.place.clone()].into_iter().chain(rests).collect();
     places.extend(handed(sources, &places));
-    let limits = Limits { sources, lengths, add, places };
+    let limits = Limits {
+        sources,
+        lengths,
+        add,
+        places,
+    };
     limits.has_branch() || limits.has_assert() || limits.has_choice() || limits.has_budget() || limits.has_cut()
 }

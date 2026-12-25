@@ -28,11 +28,21 @@ pub struct CalleeOrigin {
 }
 
 fn effects(view: CallView<At>, effects: Effects, guessed: bool) -> Resolved {
-    Resolved { view, effects: Some(effects), guessed, targets: None }
+    Resolved {
+        view,
+        effects: Some(effects),
+        guessed,
+        targets: None,
+    }
 }
 
 fn targets(view: CallView<At>, targets: Vec<At>) -> Resolved {
-    Resolved { view, effects: None, guessed: false, targets: Some(targets.iter().map(At::handle).collect()) }
+    Resolved {
+        view,
+        effects: None,
+        guessed: false,
+        targets: Some(targets.iter().map(At::handle).collect()),
+    }
 }
 
 /// `calleeParts`: the callee through parentheses and `!`, the node naming it, and the receiver of a member.
@@ -42,8 +52,15 @@ fn callee_parts(call: &At) -> Option<(At, At, Option<At>)> {
         let Some(inner) = callee.child("expression") else { break };
         callee = inner;
     }
-    let member = matches!(callee.kind(), k::PROPERTY_ACCESS_EXPRESSION | k::ELEMENT_ACCESS_EXPRESSION);
-    let name = if callee.is(k::PROPERTY_ACCESS_EXPRESSION) { callee.child("name")? } else { callee.clone() };
+    let member = matches!(
+        callee.kind(),
+        k::PROPERTY_ACCESS_EXPRESSION | k::ELEMENT_ACCESS_EXPRESSION
+    );
+    let name = if callee.is(k::PROPERTY_ACCESS_EXPRESSION) {
+        callee.child("name")?
+    } else {
+        callee.clone()
+    };
     let receiver = if member { callee.child("expression") } else { None };
     Some((callee, name, receiver))
 }
@@ -70,7 +87,9 @@ fn kind_of(types: &mut Types, call: &At, view: &CallView<At>, package: &str) -> 
 /// `libraryEffects`: the first declaration that belongs to a package whose API does input or output.
 fn library_effects(types: &mut Types, call: &At, view: &CallView<At>, declarations: &[Option<At>]) -> Option<Effects> {
     for declaration in declarations.iter().flatten() {
-        let Some(package) = declaration_package(types, declaration) else { continue };
+        let Some(package) = declaration_package(types, declaration) else {
+            continue;
+        };
         if let Some(kind) = kind_of(types, call, view, &package) {
             return Some(direct_effects(Some(kind), Some(&package), view));
         }
@@ -81,7 +100,9 @@ fn library_effects(types: &mut Types, call: &At, view: &CallView<At>, declaratio
 /// `namedEffects`: by the package the chain's root is imported from, or else by the names alone (a guess).
 fn named_effects(types: &mut Types, call: &At, view: CallView<At>) -> Resolved {
     let package = imported_package(types, view.root.as_ref());
-    let kind = package.as_deref().and_then(|package| kind_of(types, call, &view, package));
+    let kind = package
+        .as_deref()
+        .and_then(|package| kind_of(types, call, &view, package));
     match kind {
         None => {
             let found = direct_effects(named_kind(&view), package.as_deref(), &view);
@@ -101,7 +122,13 @@ fn library_call_effects(types: &mut Types, call: &At, view: &CallView<At>, decla
     library_effects(types, call, view, declarations).unwrap_or_default()
 }
 
-fn project_call(types: &mut Types, index: &mut dyn FnMut(&mut Types) -> Rc<Index>, call: &At, view: CallView<At>, declaration: &At) -> Resolved {
+fn project_call(
+    types: &mut Types,
+    index: &mut dyn FnMut(&mut Types) -> Rc<Index>,
+    call: &At,
+    view: CallView<At>,
+    declaration: &At,
+) -> Resolved {
     let found = match function_like(declaration) {
         Some(function) => vec![function],
         None => {
@@ -109,7 +136,11 @@ fn project_call(types: &mut Types, index: &mut dyn FnMut(&mut Types) -> Rc<Index
             implementations_of(types, &index, declaration)
         }
     };
-    if found.is_empty() { named_effects(types, call, view) } else { targets(view, found) }
+    if found.is_empty() {
+        named_effects(types, call, view)
+    } else {
+        targets(view, found)
+    }
 }
 
 fn type_declaration(types: &mut Types, node: Option<&At>) -> Option<At> {
@@ -120,13 +151,19 @@ fn type_declaration(types: &mut Types, node: Option<&At>) -> Option<At> {
 /// `resolveCall`. `index` gives the run's implementation index, built on first use.
 pub fn resolve_call(types: &mut Types, index: &mut dyn FnMut(&mut Types) -> Rc<Index>, call: &At) -> Option<Resolved> {
     let view = call_view(types, call)?;
-    let Some((callee, name, receiver)) = callee_parts(call) else { return Some(named_effects(types, call, view)) };
-    let Some(declaration) = callee_declaration(types, &name) else { return Some(named_effects(types, call, view)) };
+    let Some((callee, name, receiver)) = callee_parts(call) else {
+        return Some(named_effects(types, call, view));
+    };
+    let Some(declaration) = callee_declaration(types, &name) else {
+        return Some(named_effects(types, call, view));
+    };
     let package = declaration_package(types, &declaration);
     if let Some(function) = function_like(&declaration).filter(|_| package.is_none()) {
         return Some(targets(view, vec![function]));
     }
-    if package.as_deref() == Some("lib") && container_name(&declaration).is_some_and(|owner| PLAIN_VALUES.contains(&owner.as_str())) {
+    if package.as_deref() == Some("lib")
+        && container_name(&declaration).is_some_and(|owner| PLAIN_VALUES.contains(&owner.as_str()))
+    {
         return Some(effects(view, Effects::new(), false));
     }
     let receiver_type = type_declaration(types, receiver.as_ref());
@@ -145,5 +182,8 @@ pub fn resolve_call(types: &mut Types, index: &mut dyn FnMut(&mut Types) -> Rc<I
 pub fn callee_origin(types: &mut Types, call: &At) -> Option<CalleeOrigin> {
     let (_, name, _) = callee_parts(call)?;
     let declaration = callee_declaration(types, &name)?;
-    Some(CalleeOrigin { package: declaration_package(types, &declaration), owner: container_name(&declaration) })
+    Some(CalleeOrigin {
+        package: declaration_package(types, &declaration),
+        owner: container_name(&declaration),
+    })
 }

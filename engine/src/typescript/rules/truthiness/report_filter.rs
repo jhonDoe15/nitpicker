@@ -11,7 +11,11 @@ fn operator(node: Node) -> Option<String> {
 }
 
 fn unwrapped(node: Node) -> Node {
-    if node.is("ChainExpression") { node.node("expression").unwrap_or(node) } else { node }
+    if node.is("ChainExpression") {
+        node.node("expression").unwrap_or(node)
+    } else {
+        node
+    }
 }
 
 fn returned_value(node: Node) -> Node {
@@ -45,7 +49,10 @@ fn is_comparison(node: Node) -> bool {
     if value.is("BinaryExpression") {
         return operator(value).is_some_and(|operator| ARITHMETIC_OPERATORS.contains(&operator.as_str()));
     }
-    value.is("CallExpression") && value.node("callee").is_some_and(|callee| COMPARATOR.is_match(&callee_name(callee)))
+    value.is("CallExpression")
+        && value
+            .node("callee")
+            .is_some_and(|callee| COMPARATOR.is_match(&callee_name(callee)))
 }
 
 fn is_logical(node: Node, operators: &[&str]) -> bool {
@@ -65,7 +72,11 @@ fn or_chain_top(node: Node) -> Option<Node> {
 
 fn is_comparator_chain_link(node: Node) -> bool {
     let top = or_chain_top(node);
-    top.is_some() && is_comparison(node) && top.and_then(|top| top.node("right")).is_some_and(|right| !unwrapped(right).is("Literal"))
+    top.is_some()
+        && is_comparison(node)
+        && top
+            .and_then(|top| top.node("right"))
+            .is_some_and(|right| !unwrapped(right).is("Literal"))
 }
 
 fn is_zero(node: Node) -> bool {

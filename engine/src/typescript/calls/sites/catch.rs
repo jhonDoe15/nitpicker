@@ -6,14 +6,17 @@ use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 
 fn leaves(statements: &[Statement]) -> bool {
-    statements.iter().any(|statement| {
-        matches!(statement, Statement::ReturnStatement(_) | Statement::ThrowStatement(_))
-    })
+    statements
+        .iter()
+        .any(|statement| matches!(statement, Statement::ReturnStatement(_) | Statement::ThrowStatement(_)))
 }
 
 impl<'a> Site<'_, 'a> {
     pub fn handler(&self, statements: &[Statement<'a>], only: bool) -> Catch {
-        let mut caught = Catch { only, ..Catch::default() };
+        let mut caught = Catch {
+            only,
+            ..Catch::default()
+        };
         for statement in statements {
             match statement {
                 Statement::ReturnStatement(it) if caught.substitute.is_none() => {
@@ -37,7 +40,11 @@ impl<'a> Site<'_, 'a> {
         );
         let only = body.len() == 1 && simple && body[0].span().contains_inclusive(call);
         let mut caught = self.handler(&handler.body.body, only);
-        if statement.finalizer.as_ref().is_some_and(|finalizer| leaves(&finalizer.body)) {
+        if statement
+            .finalizer
+            .as_ref()
+            .is_some_and(|finalizer| leaves(&finalizer.body))
+        {
             (caught.substitute, caught.other) = (None, true);
         }
         Some(caught)

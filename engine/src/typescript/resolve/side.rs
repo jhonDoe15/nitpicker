@@ -15,7 +15,9 @@ thread_local! {
 
 fn is_typescript(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
-    [".ts", ".tsx", ".mts", ".cts"].iter().any(|ending| lower.ends_with(ending))
+    [".ts", ".tsx", ".mts", ".cts"]
+        .iter()
+        .any(|ending| lower.ends_with(ending))
 }
 
 /// The file parses with no error but those the compiler leaves to its checker, and as the compiler reads it.
@@ -26,7 +28,9 @@ fn clean(parsed: &ParsedFile) -> bool {
 /// `with_parsed` for a file a rule reads on the side, or `None` when the file does not parse cleanly. A file that is
 /// not a script, such as JSON, declares nothing.
 pub fn with_side_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> Option<R> {
-    let extension = std::path::Path::new(path).extension().and_then(|extension| extension.to_str());
+    let extension = std::path::Path::new(path)
+        .extension()
+        .and_then(|extension| extension.to_str());
     if !extension.is_some_and(|extension| crate::typescript::EXTENSIONS.contains(&extension)) {
         return Some(with_parsed_as(path, "", source_type_of(path), run));
     }
@@ -41,13 +45,21 @@ pub fn with_side_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile)
 /// `with_side_parsed` for a file whose tree is kept in `allocator`.
 pub fn side_parsed_in<'a>(allocator: &'a Allocator, path: &'a str, text: &'a str) -> Option<ParsedFile<'a>> {
     let read = |source_type| Some(parsed_in(allocator, (path, text), false, source_type)).filter(clean);
-    read(source_type_of(path)).or_else(|| if is_typescript(path) { None } else { read(SourceType::tsx()) })
+    read(source_type_of(path)).or_else(|| {
+        if is_typescript(path) {
+            None
+        } else {
+            read(SourceType::tsx())
+        }
+    })
 }
 
 /// `with_side_parsed` for a file that is only read as oxc takes its extension: JSX or types in a `.js` file do not
 /// parse.
 pub fn with_named_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> Option<R> {
-    let has_jsx = [".jsx", ".tsx"].iter().any(|ending| path.to_ascii_lowercase().ends_with(ending));
+    let has_jsx = [".jsx", ".tsx"]
+        .iter()
+        .any(|ending| path.to_ascii_lowercase().ends_with(ending));
     read_as(path, text, source_type_of(path).with_standard(!has_jsx), &mut Some(run))
 }
 
@@ -57,13 +69,17 @@ fn read_as<R>(
     source_type: SourceType,
     run: &mut Option<impl FnOnce(&ParsedFile) -> R>,
 ) -> Option<R> {
-    with_parsed_as(path, text, source_type, |parsed| clean(parsed).then(|| run.take().map(|run| run(parsed))).flatten())
+    with_parsed_as(path, text, source_type, |parsed| {
+        clean(parsed).then(|| run.take().map(|run| run(parsed))).flatten()
+    })
 }
 
 /// Notes that a rule needed a side file it could not read, so the file being linted goes back to the JavaScript rules.
 pub fn note_unread(file: &std::path::Path) {
     UNREAD.with(|unread| {
-        unread.borrow_mut().get_or_insert_with(|| file.to_string_lossy().into_owned());
+        unread
+            .borrow_mut()
+            .get_or_insert_with(|| file.to_string_lossy().into_owned());
     });
 }
 

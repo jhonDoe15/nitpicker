@@ -30,9 +30,7 @@ pub fn javadoc_comments(text: &str) -> Vec<Comment> {
                 let start_line = line;
                 let col = text[line_start..start].encode_utf16().count();
                 index += 2;
-                while index < bytes.len()
-                    && !(bytes[index] == b'*' && bytes.get(index + 1) == Some(&b'/'))
-                {
+                while index < bytes.len() && !(bytes[index] == b'*' && bytes.get(index + 1) == Some(&b'/')) {
                     if bytes[index] == b'\n' {
                         line += 1;
                         line_start = index + 1;
@@ -42,11 +40,7 @@ pub fn javadoc_comments(text: &str) -> Vec<Comment> {
                 let end = (index + 2).min(bytes.len());
                 index = end;
                 let whole = &text[start..end];
-                if whole.len() >= 5
-                    && whole.starts_with("/**")
-                    && whole != "/**/"
-                    && whole.ends_with("*/")
-                {
+                if whole.len() >= 5 && whole.starts_with("/**") && whole != "/**/" && whole.ends_with("*/") {
                     comments.push(Comment {
                         line: start_line,
                         col,

@@ -112,9 +112,11 @@ fn held_names<const N: usize>(entry: &Path, wanted: [&str; N]) -> Option<[bool; 
     if entry.is_dir() {
         return Some(wanted.map(|name| entry.join(name).is_file()));
     }
-    let archive = ["jar", "zip"]
-        .iter()
-        .any(|known| entry.extension().is_some_and(|written| written.eq_ignore_ascii_case(known)));
+    let archive = ["jar", "zip"].iter().any(|known| {
+        entry
+            .extension()
+            .is_some_and(|written| written.eq_ignore_ascii_case(known))
+    });
     if !archive {
         return Some([false; N]);
     }

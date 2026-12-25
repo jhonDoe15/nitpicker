@@ -61,11 +61,7 @@ impl Parser<'_> {
         if !inner.is_empty() {
             nodes.push(JNode::branch("HTML_COMMENT_CONTENT", inner));
         }
-        nodes.push(JNode::leaf(
-            "HTML_COMMENT_END",
-            &self.toks[index],
-            "-->".into(),
-        ));
+        nodes.push(JNode::leaf("HTML_COMMENT_END", &self.toks[index], "-->".into()));
         Ok((JNode::branch("HTML_COMMENT", nodes), index + 3))
     }
 }

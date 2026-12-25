@@ -27,8 +27,16 @@ impl Glob {
         let regex = Regex::new(&format!("^(?:{body})$")).ok()?;
         let base = literal_base(pattern);
         let rest = &pattern[base.len()..];
-        let depth = if rest.contains("**") { None } else { Some(rest.matches('/').count() + 1) };
-        Some(Glob { regex, base: base.trim_end_matches('/').to_string(), depth })
+        let depth = if rest.contains("**") {
+            None
+        } else {
+            Some(rest.matches('/').count() + 1)
+        };
+        Some(Glob {
+            regex,
+            base: base.trim_end_matches('/').to_string(),
+            depth,
+        })
     }
 
     pub fn matches(&self, path: &str) -> bool {
@@ -55,21 +63,39 @@ fn refused(pattern: &str) -> bool {
 /// reads them. Folders named `node_modules` and the `.git` folder of `dir` (but for its `hooks`) are not entered, and
 /// symbolic links are not files, like tinyglobby with knip's options. `None` when a pattern cannot be read.
 pub fn find_files(dir: &Path, patterns: &[String]) -> Option<Vec<String>> {
-    let patterns: Vec<&str> = patterns.iter().map(|pattern| pattern.strip_suffix('!').unwrap_or(pattern)).collect();
-    let (negated, positive): (Vec<&str>, Vec<&str>) =
-        patterns.iter().partition(|pattern| pattern.starts_with('!') && !pattern.starts_with("!("));
-    let globs: Vec<Glob> = positive.iter().map(|pattern| Glob::new(pattern)).collect::<Option<_>>()?;
-    let ignores: Vec<Glob> = negated.iter().map(|pattern| Glob::new(&pattern[1..])).collect::<Option<_>>()?;
+    let patterns: Vec<&str> = patterns
+        .iter()
+        .map(|pattern| pattern.strip_suffix('!').unwrap_or(pattern))
+        .collect();
+    let (negated, positive): (Vec<&str>, Vec<&str>) = patterns
+        .iter()
+        .partition(|pattern| pattern.starts_with('!') && !pattern.starts_with("!("));
+    let globs: Vec<Glob> = positive
+        .iter()
+        .map(|pattern| Glob::new(pattern))
+        .collect::<Option<_>>()?;
+    let ignores: Vec<Glob> = negated
+        .iter()
+        .map(|pattern| Glob::new(&pattern[1..]))
+        .collect::<Option<_>>()?;
     let mut found = std::collections::BTreeSet::new();
     for glob in &globs {
-        let start = if glob.base.is_empty() { dir.to_path_buf() } else { dir.join(&glob.base) };
+        let start = if glob.base.is_empty() {
+            dir.to_path_buf()
+        } else {
+            dir.join(&glob.base)
+        };
         let mut walk = WalkDir::new(&start).min_depth(1);
         if let Some(depth) = glob.depth {
             walk = walk.max_depth(depth);
         }
-        let entries = walk.into_iter().filter_entry(|entry| !skipped(dir, entry.path(), entry.file_type().is_dir()));
+        let entries = walk
+            .into_iter()
+            .filter_entry(|entry| !skipped(dir, entry.path(), entry.file_type().is_dir()));
         for entry in entries.flatten() {
-            let Ok(relative) = entry.path().strip_prefix(dir) else { continue };
+            let Ok(relative) = entry.path().strip_prefix(dir) else {
+                continue;
+            };
             let relative = relative.to_string_lossy().replace('\\', "/");
             let ignored = ignores.iter().any(|glob| glob.matches(&relative));
             if entry.file_type().is_file() && !ignored && globs.iter().any(|glob| glob.matches(&relative)) {
@@ -87,7 +113,9 @@ fn skipped(dir: &Path, path: &Path, is_dir: bool) -> bool {
 }
 
 fn literal_base(pattern: &str) -> &str {
-    let special = pattern.find(['*', '?', '[', '{', '(', '!', '\\', '+', '@']).unwrap_or(pattern.len());
+    let special = pattern
+        .find(['*', '?', '[', '{', '(', '!', '\\', '+', '@'])
+        .unwrap_or(pattern.len());
     match pattern[..special].rfind('/') {
         Some(slash) => &pattern[..=slash],
         None => "",

@@ -17,7 +17,8 @@ impl Access<'_> {
     /// through calls on what came out.
     pub(super) fn from_static(&self, flow: &Rc<MethodFlow>, value: Option<Sources<'_>>) -> Option<Arc<str>> {
         let mut holder = None;
-        self.all_static(flow, value, &mut HashSet::new(), &mut holder).then_some(holder)?
+        self.all_static(flow, value, &mut HashSet::new(), &mut holder)
+            .then_some(holder)?
     }
 
     fn all_static(
@@ -33,11 +34,15 @@ impl Access<'_> {
                 return true;
             }
             if flow.is(at, GETSTATIC) {
-                let Some(field) = flow.field(at).filter(|field| self.fixed_field(field)) else { return false };
+                let Some(field) = flow.field(at).filter(|field| self.fixed_field(field)) else {
+                    return false;
+                };
                 holder.get_or_insert_with(|| field.owner.clone());
                 return true;
             }
-            let Some(call) = flow.call(at).filter(|_| !self.handed(flow, at)) else { return false };
+            let Some(call) = flow.call(at).filter(|_| !self.handed(flow, at)) else {
+                return false;
+            };
             if !flow.is(at, INVOKESTATIC) {
                 let per_thread = self.program.index.is_subtype(&call.owner, "java/lang/ThreadLocal");
                 return !per_thread && self.all_static(flow, flow.receiver(at), seen, holder);
@@ -69,14 +74,17 @@ impl Access<'_> {
     /// Whether the call is given a collaborator that its caller was given or holds.
     pub(super) fn handed(&self, flow: &MethodFlow, at: usize) -> bool {
         let Some(call) = flow.call(at) else { return false };
-        descriptor::arguments(&call.desc).iter().enumerate().any(|(position, kind)| {
-            let client = kind.strip_prefix('L').and_then(|kind| kind.strip_suffix(';'));
-            client.is_some_and(|client| self.collaborator(client))
-                && Origins::new(flow).depends_on(flow.argument(at, position), |from| {
-                    let parameter = is_load(flow, from) && flow.local(from).is_some_and(|stores| stores.is_empty());
-                    parameter || self.is_own_read(flow, from)
-                })
-        })
+        descriptor::arguments(&call.desc)
+            .iter()
+            .enumerate()
+            .any(|(position, kind)| {
+                let client = kind.strip_prefix('L').and_then(|kind| kind.strip_suffix(';'));
+                client.is_some_and(|client| self.collaborator(client))
+                    && Origins::new(flow).depends_on(flow.argument(at, position), |from| {
+                        let parameter = is_load(flow, from) && flow.local(from).is_some_and(|stores| stores.is_empty());
+                        parameter || self.is_own_read(flow, from)
+                    })
+            })
     }
 
     /// A client, or a class of the build that stands for one: an interface, a component or a class holding a client.
@@ -84,7 +92,9 @@ impl Access<'_> {
         if self.program.kinds.is_client(kind) {
             return true;
         }
-        let Some(node) = self.program.index.node(kind) else { return false };
+        let Some(node) = self.program.index.node(kind) else {
+            return false;
+        };
         let holds = |field: &Field| {
             let held = field.desc.strip_prefix('L').and_then(|held| held.strip_suffix(';'));
             field.access & ACC_STATIC == 0 && held.is_some_and(|held| self.program.kinds.is_client(held))
@@ -95,7 +105,11 @@ impl Access<'_> {
     }
 
     fn is_own_read(&self, flow: &MethodFlow, at: usize) -> bool {
-        flow.is(at, GETFIELD) && flow.operands(at).first().is_some_and(|object| self.is_this(flow, Some(object)))
+        flow.is(at, GETFIELD)
+            && flow
+                .operands(at)
+                .first()
+                .is_some_and(|object| self.is_this(flow, Some(object)))
     }
 
     pub(super) fn is_this(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {

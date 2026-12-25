@@ -11,7 +11,9 @@ pub fn is_function_expression(node: Option<Node>) -> bool {
 /// `isPromiseConstruction`: `new Promise(<function>)`.
 pub fn is_promise_construction(node: Node) -> bool {
     node.is("NewExpression")
-        && node.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Promise"))
+        && node
+            .node("callee")
+            .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Promise"))
         && is_function_expression(node.list("arguments").first().copied().flatten())
 }
 

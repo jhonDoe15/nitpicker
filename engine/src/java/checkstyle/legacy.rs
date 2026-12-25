@@ -7,9 +7,7 @@ const CHECKS: &str = "com.puppycrawl.tools.checkstyle.checks.";
 
 fn package(id: &str) -> &'static str {
     match id {
-        "MagicNumber" | "MissingSwitchDefault" | "MultipleVariableDeclarations" | "NoFinalizer" => {
-            "coding."
-        }
+        "MagicNumber" | "MissingSwitchDefault" | "MultipleVariableDeclarations" | "NoFinalizer" => "coding.",
         "NeedBraces" => "blocks.",
         "VisibilityModifier" | "OneTopLevelClass" => "design.",
         "AvoidStarImport" => "imports.",
@@ -34,9 +32,7 @@ pub fn check(file: &SourceFile, report: &mut Report) {
         let source = format!("{CHECKS}{}{}Check", package(&finding.rule), finding.rule);
         let text = report.line_text(finding.line);
         let byte = (finding.column - 1).min(text.len());
-        let units = text
-            .get(..byte)
-            .map_or(byte, |prefix| prefix.encode_utf16().count());
+        let units = text.get(..byte).map_or(byte, |prefix| prefix.encode_utf16().count());
         let message = match (finding.message.strip_prefix("Name "), named(&finding.rule)) {
             (Some(rest), Some(kind)) => format!("{kind} name {rest}"),
             _ => finding.message,

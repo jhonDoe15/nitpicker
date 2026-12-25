@@ -16,7 +16,9 @@ use std::sync::Arc;
 /// `moduleValueOf`: the value of an identifier that is a module-level or global name.
 pub fn module_value_of(scopes: &Scopes, facts: &Arc<Facts>, identifier: Node) -> Option<Resolved> {
     let variable = variable_of(scopes, identifier)?;
-    let top_level = scopes.scope_of(variable).is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global));
+    let top_level = scopes
+        .scope_of(variable)
+        .is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global));
     if !top_level {
         return None;
     }

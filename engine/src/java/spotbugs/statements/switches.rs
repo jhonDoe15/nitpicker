@@ -12,34 +12,71 @@ use tree_sitter::Node;
 
 /// A switch over an enum that names every constant: SpotBugs does not ask for a default.
 fn covers_enum(context: &Context, node: Node, groups: &[Node]) -> bool {
-    let Some(Type::Class(name, _)) = node.child_by_field_name("condition").and_then(|condition| context.resolver.type_of(condition)) else { return false };
-    let Some(count) = context.resolver.index.get(&name).and_then(|info| info.enum_constants) else { return false };
+    let Some(Type::Class(name, _)) = node
+        .child_by_field_name("condition")
+        .and_then(|condition| context.resolver.type_of(condition))
+    else {
+        return false;
+    };
+    let Some(count) = context.resolver.index.get(&name).and_then(|info| info.enum_constants) else {
+        return false;
+    };
     let mut named = std::collections::HashSet::new();
-    for label in groups.iter().flat_map(|group| children(*group)).filter(|part| part.kind() == "switch_label") {
-        named.extend(named_children(label).into_iter().map(|constant| context.text(constant).to_string()));
+    for label in groups
+        .iter()
+        .flat_map(|group| children(*group))
+        .filter(|part| part.kind() == "switch_label")
+    {
+        named.extend(
+            named_children(label)
+                .into_iter()
+                .map(|constant| context.text(constant).to_string()),
+        );
     }
     named.len() as u32 >= count
 }
 
 /// A switch over a type other than a number, a string or an enum: it matches patterns, and javac adds a default.
 fn selects_objects(context: &Context, node: Node) -> bool {
-    let Some(Type::Class(name, _)) = node.child_by_field_name("condition").and_then(|condition| context.resolver.type_of(condition)) else { return false };
-    let plain = matches!(name.as_str(), "java.lang.String" | "java.lang.Integer" | "java.lang.Character" | "java.lang.Short" | "java.lang.Byte");
-    !plain && context.resolver.index.get(&name).is_some_and(|info| info.enum_constants.is_none())
+    let Some(Type::Class(name, _)) = node
+        .child_by_field_name("condition")
+        .and_then(|condition| context.resolver.type_of(condition))
+    else {
+        return false;
+    };
+    let plain = matches!(
+        name.as_str(),
+        "java.lang.String" | "java.lang.Integer" | "java.lang.Character" | "java.lang.Short" | "java.lang.Byte"
+    );
+    !plain
+        && context
+            .resolver
+            .index
+            .get(&name)
+            .is_some_and(|info| info.enum_constants.is_none())
 }
 
 /// Whether javac lays the switch out as a table with holes: the holes jump to the default, so SpotBugs counts it as a case.
 fn table_gaps(context: &Context, node: Node, groups: &[Node]) -> bool {
-    let numeric = match node.child_by_field_name("condition").and_then(|condition| context.resolver.type_of(condition)) {
+    let numeric = match node
+        .child_by_field_name("condition")
+        .and_then(|condition| context.resolver.type_of(condition))
+    {
         Some(Type::Primitive(name)) => matches!(name, "int" | "char" | "short" | "byte"),
-        Some(Type::Class(name, _)) => matches!(name.as_str(), "java.lang.Integer" | "java.lang.Character" | "java.lang.Short" | "java.lang.Byte"),
+        Some(Type::Class(name, _)) => matches!(
+            name.as_str(),
+            "java.lang.Integer" | "java.lang.Character" | "java.lang.Short" | "java.lang.Byte"
+        ),
         _ => false,
     };
     if !numeric {
         return false;
     }
     let mut values = Vec::new();
-    let labels = groups.iter().flat_map(|group| children(*group)).filter(|part| part.kind() == "switch_label");
+    let labels = groups
+        .iter()
+        .flat_map(|group| children(*group))
+        .filter(|part| part.kind() == "switch_label");
     for value in labels.flat_map(named_children) {
         let known = crate::java::types::project::integer_value(context.file, value).or_else(|| {
             let name = match value.kind() {
@@ -54,7 +91,9 @@ fn table_gaps(context: &Context, node: Node, groups: &[Node]) -> bool {
             None => return false,
         }
     }
-    let (Some(low), Some(high)) = (values.iter().min(), values.iter().max()) else { return false };
+    let (Some(low), Some(high)) = (values.iter().min(), values.iter().max()) else {
+        return false;
+    };
     let count = values.len() as i64;
     let table = 4 + (high - low + 1) + 3 * 3;
     let lookup = 3 + 2 * count + 3 * count;
@@ -64,8 +103,14 @@ fn table_gaps(context: &Context, node: Node, groups: &[Node]) -> bool {
 /// A last `case null -> {}`: javac lays out no code for it, so its case lands right after the goto that ends the case
 /// before it, which SpotBugs takes for a fall through.
 fn empty_null_rule(context: &Context, group: Node) -> bool {
-    let labels: Vec<Node> = children(group).into_iter().filter(|part| part.kind() == "switch_label").flat_map(named_children).collect();
-    let body = named_children(group).into_iter().find(|part| part.kind() != "switch_label");
+    let labels: Vec<Node> = children(group)
+        .into_iter()
+        .filter(|part| part.kind() == "switch_label")
+        .flat_map(named_children)
+        .collect();
+    let body = named_children(group)
+        .into_iter()
+        .find(|part| part.kind() != "switch_label");
     group.kind() == "switch_rule"
         && labels.len() == 1
         && context.text(labels[0]) == "null"
@@ -76,8 +121,15 @@ fn statement_switch(node: Node) -> bool {
     parent(node).is_some_and(|holder| {
         matches!(
             holder.kind(),
-            "block" | "constructor_body" | "switch_block_statement_group" | "labeled_statement" | "if_statement" | "while_statement" | "for_statement"
-                | "enhanced_for_statement" | "do_statement"
+            "block"
+                | "constructor_body"
+                | "switch_block_statement_group"
+                | "labeled_statement"
+                | "if_statement"
+                | "while_statement"
+                | "for_statement"
+                | "enhanced_for_statement"
+                | "do_statement"
         )
     })
 }
@@ -85,11 +137,25 @@ fn statement_switch(node: Node) -> bool {
 /// One switch statement's falls (each falling case's last line), the stores a fall makes useless,
 /// and the line a missing default would be reported at.
 fn judge<'t>(context: &Context, node: Node<'t>) -> (Vec<usize>, Vec<Lost<'t>>, Option<usize>) {
-    let Some(body) = node.child_by_field_name("body") else { return (Vec::new(), Vec::new(), None) };
-    let groups: Vec<Node> = children(body).into_iter().filter(|part| matches!(part.kind(), "switch_block_statement_group" | "switch_rule")).collect();
-    let patterns = groups.iter().flat_map(|group| children(*group)).filter(|part| part.kind() == "switch_label").any(|label| {
-        named_children(label).iter().any(|part| matches!(part.kind(), "pattern" | "type_pattern" | "record_pattern" | "guard" | "null_literal"))
-    });
+    let Some(body) = node.child_by_field_name("body") else {
+        return (Vec::new(), Vec::new(), None);
+    };
+    let groups: Vec<Node> = children(body)
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "switch_block_statement_group" | "switch_rule"))
+        .collect();
+    let patterns = groups
+        .iter()
+        .flat_map(|group| children(*group))
+        .filter(|part| part.kind() == "switch_label")
+        .any(|label| {
+            named_children(label).iter().any(|part| {
+                matches!(
+                    part.kind(),
+                    "pattern" | "type_pattern" | "record_pattern" | "guard" | "null_literal"
+                )
+            })
+        });
     let patterns = patterns || selects_objects(context, node);
     let default = groups.iter().position(|group| is_default(*group));
     let empty = |at: usize| groups[at].kind() == "switch_block_statement_group" && statements(groups[at]).is_empty();
@@ -101,8 +167,17 @@ fn judge<'t>(context: &Context, node: Node<'t>) -> (Vec<usize>, Vec<Lost<'t>>, O
     });
     let targets = RefCell::new(Vec::new());
     let end = body.end_byte();
-    let layout = Layout { context, final_break: final_break(body), end, targets: &targets };
-    let mut state = State { last: Last::Start, alive: true, pending: false };
+    let layout = Layout {
+        context,
+        final_break: final_break(body),
+        end,
+        targets: &targets,
+    };
+    let mut state = State {
+        last: Last::Start,
+        alive: true,
+        pending: false,
+    };
     let mut falls = Vec::new();
     // Whether the case before each case can run on into it, the jump to a default included.
     let mut falls_into = vec![false; groups.len() + 1];
@@ -119,9 +194,15 @@ fn judge<'t>(context: &Context, node: Node<'t>) -> (Vec<usize>, Vec<Lost<'t>>, O
         if at > 0 && !empty(at - 1) && matches!(state.last, Last::Runs(_) | Last::Back(_)) {
             falls_into[at] = true;
         }
-        state = State { alive: true, pending: false, ..state };
+        state = State {
+            alive: true,
+            pending: false,
+            ..state
+        };
         if default.is_none() && at + 2 == groups.len() && empty_null_rule(context, groups[at + 1]) {
-            let body = named_children(*group).into_iter().find(|part| part.kind() != "switch_label");
+            let body = named_children(*group)
+                .into_iter()
+                .find(|part| part.kind() != "switch_label");
             let after = body.map_or(state, |body| layout.statement(body, state));
             if let (true, Last::Runs(line) | Last::Back(line)) = (after.alive, after.last) {
                 falls.push((line, at + 1));
@@ -132,7 +213,10 @@ fn judge<'t>(context: &Context, node: Node<'t>) -> (Vec<usize>, Vec<Lost<'t>>, O
         state = layout.group(*group, state, at + 1 == groups.len());
     }
     let silent = default.is_some_and(|at| {
-        at + 1 == groups.len() && statements(groups[at]).iter().all(|part| part.kind() == ";" || layout.final_break.contains(&part.id()))
+        at + 1 == groups.len()
+            && statements(groups[at])
+                .iter()
+                .all(|part| part.kind() == ";" || layout.final_break.contains(&part.id()))
     });
     let (before_default, target) = match default {
         Some(_) if silent => (before_default.unwrap_or(Last::Start), end),
@@ -156,7 +240,11 @@ fn judge<'t>(context: &Context, node: Node<'t>) -> (Vec<usize>, Vec<Lost<'t>>, O
         falls_into[*at] = true;
     }
     let lost = lost_stores(context, &groups, &falls_into);
-    (falls.iter().map(|(line, _)| *line).collect(), lost, missing.then(|| context.line(node)))
+    (
+        falls.iter().map(|(line, _)| *line).collect(),
+        lost,
+        missing.then(|| context.line(node)),
+    )
 }
 
 /// A field or a local variable a case stores to.
@@ -187,7 +275,11 @@ fn variable(context: &Context, node: Node) -> Option<Var> {
 
 fn plain_store<'t>(context: &Context, part: Node<'t>) -> Option<Node<'t>> {
     part.named_child(0).filter(|inner| {
-        part.kind() == "expression_statement" && inner.kind() == "assignment_expression" && inner.child_by_field_name("operator").is_some_and(|op| context.text(op) == "=")
+        part.kind() == "expression_statement"
+            && inner.kind() == "assignment_expression"
+            && inner
+                .child_by_field_name("operator")
+                .is_some_and(|op| context.text(op) == "=")
     })
 }
 
@@ -231,8 +323,18 @@ fn reaching_stores(context: &Context, node: Node, in_loop: bool, out: &mut Vec<V
                 reaching_stores(context, body, true, out);
             }
         }
-        "labeled_statement" | "synchronized_statement" | "try_statement" | "try_with_resources_statement" | "catch_clause" | "finally_clause" => {
-            for part in named_children(node).into_iter().filter(|part| matches!(part.kind(), "block" | "catch_clause" | "finally_clause" | "expression_statement" | "if_statement")) {
+        "labeled_statement"
+        | "synchronized_statement"
+        | "try_statement"
+        | "try_with_resources_statement"
+        | "catch_clause"
+        | "finally_clause" => {
+            for part in named_children(node).into_iter().filter(|part| {
+                matches!(
+                    part.kind(),
+                    "block" | "catch_clause" | "finally_clause" | "expression_statement" | "if_statement"
+                )
+            }) {
                 reaching_stores(context, part, in_loop, out);
             }
         }
@@ -281,14 +383,27 @@ fn lost_stores<'t>(context: &Context, groups: &[Node<'t>], falls_into: &[bool]) 
                 if let Some(var) = left.and_then(|left| variable(context, left)) {
                     if pending.contains(&var) {
                         pending.retain(|stored| *stored != var);
-                        lost.push(Lost { at: assignment, var, to_throw: false });
+                        lost.push(Lost {
+                            at: assignment,
+                            var,
+                            to_throw: false,
+                        });
                     }
                 }
                 continue;
             }
             read_by(context, *part, &mut pending);
             if part.kind() == "throw_statement" {
-                lost.extend(pending.drain(..).filter(|var| matches!(var, Var::Local(_))).map(|var| Lost { at: *part, var, to_throw: true }));
+                lost.extend(
+                    pending
+                        .drain(..)
+                        .filter(|var| matches!(var, Var::Local(_)))
+                        .map(|var| Lost {
+                            at: *part,
+                            var,
+                            to_throw: true,
+                        }),
+                );
             }
         }
         if falls_into.get(at + 1).copied().unwrap_or(false) {
@@ -314,12 +429,16 @@ fn preceding_line_gap(context: &Context, member: Node, switch: Node, start_line:
             prev = Some(line);
         }
     };
-    let body = member
-        .child_by_field_name("body")
-        .or_else(|| children(member).into_iter().find(|part| matches!(part.kind(), "block" | "constructor_body")));
+    let body = member.child_by_field_name("body").or_else(|| {
+        children(member)
+            .into_iter()
+            .find(|part| matches!(part.kind(), "block" | "constructor_body"))
+    });
     if let Some(body) = body {
-        if matches!(member.kind(), "constructor_declaration" | "compact_constructor_declaration")
-            && !delegates_to_this(context, body)
+        if matches!(
+            member.kind(),
+            "constructor_declaration" | "compact_constructor_declaration"
+        ) && !delegates_to_this(context, body)
         {
             if !has_explicit_ctor_invocation(body) {
                 let header = member.child_by_field_name("name").unwrap_or(member);
@@ -339,13 +458,17 @@ fn preceding_line_gap(context: &Context, member: Node, switch: Node, start_line:
 }
 
 fn has_explicit_ctor_invocation(body: Node) -> bool {
-    statements(body).first().is_some_and(|first| first.kind() == "explicit_constructor_invocation")
+    statements(body)
+        .first()
+        .is_some_and(|first| first.kind() == "explicit_constructor_invocation")
 }
 
 fn delegates_to_this(context: &Context, body: Node) -> bool {
     statements(body).first().is_some_and(|first| {
         first.kind() == "explicit_constructor_invocation"
-            && first.child_by_field_name("constructor").is_some_and(|ctor| context.text(ctor) == "this")
+            && first
+                .child_by_field_name("constructor")
+                .is_some_and(|ctor| context.text(ctor) == "this")
     })
 }
 
@@ -361,7 +484,10 @@ fn collect_instance_initializers(context: &Context, class_body: Node, record: &m
     for member in named_children(class_body) {
         match member.kind() {
             "field_declaration" if !has_modifier(context, member, "static") => {
-                for decl in children(member).into_iter().filter(|part| part.kind() == "variable_declarator") {
+                for decl in children(member)
+                    .into_iter()
+                    .filter(|part| part.kind() == "variable_declarator")
+                {
                     if let Some(value) = decl.child_by_field_name("value") {
                         record(context.line(decl));
                         collect_expr_lines(context, value, usize::MAX, record);
@@ -374,7 +500,12 @@ fn collect_instance_initializers(context: &Context, class_body: Node, record: &m
     }
 }
 
-fn collect_static_initializers(context: &Context, class_body: Node, before_byte: usize, record: &mut impl FnMut(usize)) {
+fn collect_static_initializers(
+    context: &Context,
+    class_body: Node,
+    before_byte: usize,
+    record: &mut impl FnMut(usize),
+) {
     for member in named_children(class_body) {
         if member.start_byte() >= before_byte {
             break;
@@ -382,7 +513,10 @@ fn collect_static_initializers(context: &Context, class_body: Node, before_byte:
         match member.kind() {
             "field_declaration" if has_modifier(context, member, "static") => {
                 let is_final = has_modifier(context, member, "final");
-                for decl in children(member).into_iter().filter(|part| part.kind() == "variable_declarator") {
+                for decl in children(member)
+                    .into_iter()
+                    .filter(|part| part.kind() == "variable_declarator")
+                {
                     if let Some(value) = decl.child_by_field_name("value") {
                         let constant = is_final
                             && matches!(
@@ -433,7 +567,10 @@ fn collect_code_lines(context: &Context, node: Node, before_byte: usize, record:
         | "class_body"
         | "lambda_expression" => {}
         "local_variable_declaration" => {
-            for decl in children(node).into_iter().filter(|part| part.kind() == "variable_declarator") {
+            for decl in children(node)
+                .into_iter()
+                .filter(|part| part.kind() == "variable_declarator")
+            {
                 if decl.start_byte() >= before_byte {
                     break;
                 }
@@ -444,7 +581,10 @@ fn collect_code_lines(context: &Context, node: Node, before_byte: usize, record:
             }
         }
         "labeled_statement" => {
-            for child in named_children(node).into_iter().filter(|part| part.kind() != "identifier") {
+            for child in named_children(node)
+                .into_iter()
+                .filter(|part| part.kind() != "identifier")
+            {
                 collect_code_lines(context, child, before_byte, record);
             }
         }
@@ -533,7 +673,10 @@ pub fn check(context: &Context, member: Node, nodes: &[Node], label: &str) {
     let mut falls: Vec<usize> = Vec::new();
     let mut lost: Vec<Lost> = Vec::new();
     let mut missing: Option<usize> = None;
-    for node in nodes.iter().filter(|node| node.kind() == "switch_expression" && statement_switch(**node)) {
+    for node in nodes
+        .iter()
+        .filter(|node| node.kind() == "switch_expression" && statement_switch(**node))
+    {
         let (fall, stores, absent) = judge(context, *node);
         falls.extend(fall);
         lost.extend(stores);
@@ -542,7 +685,14 @@ pub fn check(context: &Context, member: Node, nodes: &[Node], label: &str) {
     }
     if let Some(line) = falls.first().copied().filter(|_| falls.len() < 4 || !lost.is_empty()) {
         let message = format!("Switch statement found in {label} where one case falls through to the next case");
-        context.report_placed("SF_SWITCH_FALLTHROUGH", member, line, message, super::super::place::function(label), 2);
+        context.report_placed(
+            "SF_SWITCH_FALLTHROUGH",
+            member,
+            line,
+            message,
+            super::super::place::function(label),
+            2,
+        );
     }
     // SpotBugs keeps one finding for a variable in a method, and the first one found.
     let mut seen: Vec<(bool, &Var)> = Vec::new();
@@ -554,20 +704,36 @@ pub fn check(context: &Context, member: Node, nodes: &[Node], label: &str) {
         let (name, place) = match &store.var {
             Var::Field(class, field) => {
                 let binary = names::binary(context, class);
-                (format!("{}.{field}", binary.rsplit('.').next().unwrap_or(&binary)), place::member(context, class, field))
+                (
+                    format!("{}.{field}", binary.rsplit('.').next().unwrap_or(&binary)),
+                    place::member(context, class, field),
+                )
             }
             Var::Local(name) => (name.clone(), place::variable(label, name)),
         };
         let (pattern, how) = if store.to_throw {
-            ("SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW", "lost here due to switch statement fall through to throw")
+            (
+                "SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW",
+                "lost here due to switch statement fall through to throw",
+            )
         } else {
-            ("SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH", "overwritten here due to switch statement fall through")
+            (
+                "SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH",
+                "overwritten here due to switch statement fall through",
+            )
         };
         let message = format!("Value of {name} from previous case is {how}");
         context.report_placed(pattern, store.at, context.line(store.at), message, place, 1);
     }
     if let Some(line) = missing {
         let message = format!("Switch statement found in {label} where default case is missing");
-        context.report_placed("SF_SWITCH_NO_DEFAULT", member, line, message, super::super::place::function(label), 2);
+        context.report_placed(
+            "SF_SWITCH_NO_DEFAULT",
+            member,
+            line,
+            message,
+            super::super::place::function(label),
+            2,
+        );
     }
 }

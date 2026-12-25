@@ -23,7 +23,10 @@ fn names(list: &[&str]) -> Vec<String> {
 fn binaries_map_to_packages_and_back() {
     let files = [
         ("node_modules/tool/package.json", r#"{"bin":"cli.js"}"#),
-        ("node_modules/@s/multi/package.json", r#"{"bin":{"one":"a.js","two":"b.js"}}"#),
+        (
+            "node_modules/@s/multi/package.json",
+            r#"{"bin":{"one":"a.js","two":"b.js"}}"#,
+        ),
         ("node_modules/@s/single/package.json", r#"{"bin":"x.js"}"#),
     ];
     let dir = workspace("bin", &files);
@@ -45,8 +48,20 @@ fn peers_become_host_dependencies() {
     let dir = workspace("host", &[("node_modules/ui/package.json", manifest)]);
     let found = read(&dir, &names(&["ui"])).expect("read");
     std::fs::remove_dir_all(&dir).expect("clean");
-    assert_eq!(found.hosts["react"], [Host { name: "ui".into(), peer_optional: false }]);
-    assert_eq!(found.hosts["react-dom"], [Host { name: "ui".into(), peer_optional: true }]);
+    assert_eq!(
+        found.hosts["react"],
+        [Host {
+            name: "ui".into(),
+            peer_optional: false
+        }]
+    );
+    assert_eq!(
+        found.hosts["react-dom"],
+        [Host {
+            name: "ui".into(),
+            peer_optional: true
+        }]
+    );
 }
 
 // Only a package other than `@types/*` with `types` or `typings` set bundles its types.

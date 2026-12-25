@@ -4,12 +4,31 @@ use crate::typescript::failures::calls::view::{View, view};
 use crate::typescript::support::words::words;
 use oxc_ast::ast::{Argument, ArrowFunctionBody, CallExpression, Expression, Statement};
 
-const LOGGERS: &[&str] = &["console", "logger", "log", "sentry", "debug", "winston", "pino", "bugsnag", "rollbar"];
+const LOGGERS: &[&str] = &[
+    "console", "logger", "log", "sentry", "debug", "winston", "pino", "bugsnag", "rollbar",
+];
 const SERVICES: &[&str] = &["sentry", "bugsnag", "rollbar"];
-const REPORTS: &[&str] = &["captureException", "captureError", "captureMessage", "reportError", "recordException"];
+const REPORTS: &[&str] = &[
+    "captureException",
+    "captureError",
+    "captureMessage",
+    "reportError",
+    "recordException",
+];
 /// How the names start of what an error service offers to send something.
 const SENDING: &[&str] = &[
-    "capture", "critical", "debug", "error", "exception", "fatal", "info", "log", "notify", "report", "send", "warn",
+    "capture",
+    "critical",
+    "debug",
+    "error",
+    "exception",
+    "fatal",
+    "info",
+    "log",
+    "notify",
+    "report",
+    "send",
+    "warn",
     "warning",
 ];
 
@@ -83,9 +102,10 @@ fn is_plain(value: &Expression) -> bool {
 pub fn only_logs(statement: &Statement) -> bool {
     match statement {
         Statement::ExpressionStatement(line) => told(&line.expression).is_some(),
-        Statement::VariableDeclaration(variables) => {
-            variables.declarations.iter().all(|each| each.init.as_ref().is_none_or(is_plain))
-        }
+        Statement::VariableDeclaration(variables) => variables
+            .declarations
+            .iter()
+            .all(|each| each.init.as_ref().is_none_or(is_plain)),
         Statement::IfStatement(branch) => {
             only_logs(&branch.consequent) && branch.alternate.as_ref().is_none_or(only_logs)
         }

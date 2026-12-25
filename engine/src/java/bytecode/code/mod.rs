@@ -79,9 +79,14 @@ pub enum Node {
     /// `LabelNode`.
     Label,
     /// `LineNumberNode`: the line and the node index of its label.
-    Line { line: u16, start: u32 },
+    Line {
+        line: u16,
+        start: u32,
+    },
     /// `FrameNode`: its type, one of `F_NEW` to `F_SAME1`.
-    Frame { kind: i8 },
+    Frame {
+        kind: i8,
+    },
     Insn(Insn),
 }
 

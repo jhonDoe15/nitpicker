@@ -73,7 +73,9 @@ fn stem(name: &str) -> String {
         rest = &name[1..];
     }
     let lower = rest.to_lowercase();
-    let cut = ["zodschema", "schema", "validator", "type"].iter().find_map(|suffix| lower.strip_suffix(suffix));
+    let cut = ["zodschema", "schema", "validator", "type"]
+        .iter()
+        .find_map(|suffix| lower.strip_suffix(suffix));
     cut.unwrap_or(&lower).to_string()
 }
 
@@ -89,7 +91,11 @@ fn packages(files: &[Stated]) -> BTreeMap<&str, Package<'_>> {
         let package = packages.entry(stated.package.as_str()).or_default();
         package.checked.extend(stated.shapes.checked.iter().map(String::as_str));
         for schema in &stated.shapes.schemas {
-            package.schemas.entry(stem(&schema.name)).or_default().push((stated, schema));
+            package
+                .schemas
+                .entry(stem(&schema.name))
+                .or_default()
+                .push((stated, schema));
         }
     }
     packages
@@ -101,7 +107,10 @@ fn replaceable(stated: &Stated, written: &Declared) -> bool {
         && !stated.file.ends_with(".d.ts")
         && written.fields.len() >= 2
         && shapes.locals.iter().filter(|name| **name == written.name).count() == 1
-        && !shapes.imports.iter().any(|import| matches!(import.local.as_str(), "Array" | "Record"))
+        && !shapes
+            .imports
+            .iter()
+            .any(|import| matches!(import.local.as_str(), "Array" | "Record"))
 }
 
 pub fn findings(files: &[Stated]) -> Vec<Finding> {
@@ -109,7 +118,12 @@ pub fn findings(files: &[Stated]) -> Vec<Finding> {
     let mut found = Vec::new();
     for stated in files {
         let package = &packages[stated.package.as_str()];
-        for written in stated.shapes.types.iter().filter(|written| replaceable(stated, written)) {
+        for written in stated
+            .shapes
+            .types
+            .iter()
+            .filter(|written| replaceable(stated, written))
+        {
             let stem = stem(&written.name);
             if stem.is_empty() || package.checked.contains(written.name.as_str()) {
                 continue;
@@ -117,8 +131,14 @@ pub fn findings(files: &[Stated]) -> Vec<Finding> {
             let held = package.schemas.get(&stem).map_or(&[][..], Vec::as_slice);
             let matching = held.iter().find(|(owner, schema)| {
                 (schema.exported || owner.file == stated.file)
-                    && compare::Sides { index: &index, exact: stated.shapes.exact }
-                        .fields(&index.fields(&schema.fields, owner), &index.fields(&written.fields, stated))
+                    && compare::Sides {
+                        index: &index,
+                        exact: stated.shapes.exact,
+                    }
+                    .fields(
+                        &index.fields(&schema.fields, owner),
+                        &index.fields(&written.fields, stated),
+                    )
             });
             let Some((owner, schema)) = matching else { continue };
             let message = format!(

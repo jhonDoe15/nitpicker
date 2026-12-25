@@ -13,16 +13,25 @@ pub struct Nodes<'b> {
 impl<'b> Nodes<'b> {
     pub fn of(program: &'b Program<'b>) -> Nodes<'b> {
         let built = SemanticBuilder::new().with_build_nodes(true).build(program);
-        let mut ordered: Vec<(u32, NodeId)> =
-            built.semantic.nodes().iter().map(|node| (node.kind().span().start, node.id())).collect();
+        let mut ordered: Vec<(u32, NodeId)> = built
+            .semantic
+            .nodes()
+            .iter()
+            .map(|node| (node.kind().span().start, node.id()))
+            .collect();
         ordered.sort_by_key(|(start, _)| *start);
-        Nodes { semantic: built.semantic, ordered }
+        Nodes {
+            semantic: built.semantic,
+            ordered,
+        }
     }
 
     /// The nodes of a piece of code.
     pub fn within(&self, region: Span) -> impl Iterator<Item = (NodeId, AstKind<'b>)> + '_ {
         let from = self.ordered.partition_point(|(start, _)| *start < region.start);
-        let inside = self.ordered[from..].iter().take_while(move |(start, _)| *start <= region.end);
+        let inside = self.ordered[from..]
+            .iter()
+            .take_while(move |(start, _)| *start <= region.end);
         inside
             .map(|(_, id)| (*id, self.semantic.nodes().kind(*id)))
             .filter(move |(_, kind)| kind.span().end <= region.end)
@@ -34,7 +43,9 @@ impl<'b> Nodes<'b> {
     }
 
     pub fn declaration(&self, symbol: SymbolId) -> AstKind<'b> {
-        self.semantic.nodes().kind(self.semantic.scoping().symbol_declaration(symbol))
+        self.semantic
+            .nodes()
+            .kind(self.semantic.scoping().symbol_declaration(symbol))
     }
 
     pub fn declarator(&self, symbol: SymbolId) -> Option<&'b VariableDeclarator<'b>> {
@@ -46,7 +57,9 @@ impl<'b> Nodes<'b> {
 
     /// What a plain variable is set to where it is declared.
     pub fn initializer(&self, identifier: &IdentifierReference) -> Option<&'b Expression<'b>> {
-        let symbol = self.symbol(identifier).filter(|symbol| !self.semantic.scoping().symbol_is_mutated(*symbol))?;
+        let symbol = self
+            .symbol(identifier)
+            .filter(|symbol| !self.semantic.scoping().symbol_is_mutated(*symbol))?;
         let declarator = self.declarator(symbol)?;
         let plain = matches!(declarator.id, BindingPattern::BindingIdentifier(_));
         declarator.init.as_ref().filter(|_| plain)
@@ -73,7 +86,10 @@ impl<'b> Nodes<'b> {
     /// The function around a node.
     pub fn function(&self, id: NodeId) -> Option<NodeId> {
         self.semantic.nodes().ancestor_ids(id).find(|above| {
-            matches!(self.semantic.nodes().kind(*above), AstKind::Function(_) | AstKind::ArrowFunctionExpression(_))
+            matches!(
+                self.semantic.nodes().kind(*above),
+                AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)
+            )
         })
     }
 
@@ -88,7 +104,10 @@ impl<'b> Nodes<'b> {
 
     /// The nodes that use a name, other than where it is declared.
     pub fn uses(&self, symbol: SymbolId) -> impl Iterator<Item = NodeId> + '_ {
-        self.semantic.scoping().get_resolved_references(symbol).map(|reference| reference.node_id())
+        self.semantic
+            .scoping()
+            .get_resolved_references(symbol)
+            .map(|reference| reference.node_id())
     }
 
     /// The names a piece of code reads.

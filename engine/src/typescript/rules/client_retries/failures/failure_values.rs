@@ -10,15 +10,26 @@ use std::sync::LazyLock;
 pub static STATUS_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)status|code").expect("pattern"));
 static DESCRIBING: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("(?i)^(?:.*mess(?:age)?|.*msg|.*text|name|.*code|str|string)$").expect("pattern"));
-const READING_CALLS: [&str; 8] =
-    ["Number", "String", "parseInt", "stringify", "toLowerCase", "toString", "toUpperCase", "trim"];
+const READING_CALLS: [&str; 8] = [
+    "Number",
+    "String",
+    "parseInt",
+    "stringify",
+    "toLowerCase",
+    "toString",
+    "toUpperCase",
+    "trim",
+];
 
 pub fn last_name(node: Node) -> Option<String> {
     let named = unwrapped(node);
     if named.is("MemberExpression") {
         return member_name(named);
     }
-    named.name().filter(|_| named.is("Identifier")).map(|name| name.into_owned())
+    named
+        .name()
+        .filter(|_| named.is("Identifier"))
+        .map(|name| name.into_owned())
 }
 
 fn read_nodes<'v>(file: &File<'_, '_, 'v>, node: Node<'v>) -> Vec<Node<'v>> {
@@ -46,7 +57,10 @@ pub fn is_status<'v>(file: &File<'_, '_, 'v>, node: Node<'v>) -> bool {
 
 pub fn describes_failure<'v>(file: &File<'_, '_, 'v>, node: Node<'v>) -> bool {
     let nodes = read_nodes(file, node);
-    is_read_as_is(&nodes) && nodes.iter().any(|each| is_named(*each, &DESCRIBING) || each.is("TemplateLiteral"))
+    is_read_as_is(&nodes)
+        && nodes
+            .iter()
+            .any(|each| is_named(*each, &DESCRIBING) || each.is("TemplateLiteral"))
 }
 
 /// Whether a class comes from the package of a client, directly or as a member of what it exports.
@@ -55,5 +69,6 @@ pub fn is_client_error(file: &File, node: Node) -> bool {
     while let Some(object) = root.node("object").filter(|_| root.is("MemberExpression")) {
         root = unwrapped(object);
     }
-    file.binding(root).is_some_and(|binding| is_client_module(&binding.module))
+    file.binding(root)
+        .is_some_and(|binding| is_client_module(&binding.module))
 }

@@ -13,15 +13,28 @@ const MANAGERS: &[&str] = &[
     "org/hibernate/Session",
     "org/hibernate/SharedSessionContract",
 ];
-const JDBC: &[&str] = &["org/springframework/jdbc/core/JdbcOperations", "org/springframework/jdbc/core/JdbcTemplate"];
-const UNSEEN_JDBC: &[&str] = &["org/springframework/jdbc/core/namedparam/", "org/springframework/jdbc/core/simple/"];
+const JDBC: &[&str] = &[
+    "org/springframework/jdbc/core/JdbcOperations",
+    "org/springframework/jdbc/core/JdbcTemplate",
+];
+const UNSEEN_JDBC: &[&str] = &[
+    "org/springframework/jdbc/core/namedparam/",
+    "org/springframework/jdbc/core/simple/",
+];
 const CONNECTION: &str = "java/sql/Connection";
-const DOCUMENTS: &[&str] =
-    &["org/springframework/data/mongodb/core/MongoOperations", "org/springframework/data/mongodb/core/MongoTemplate"];
-const MAPPERS: &[&str] =
-    &["com/baomidou/mybatisplus/core/mapper/BaseMapper", "com/baomidou/mybatisplus/extension/service/IService"];
+const DOCUMENTS: &[&str] = &[
+    "org/springframework/data/mongodb/core/MongoOperations",
+    "org/springframework/data/mongodb/core/MongoTemplate",
+];
+const MAPPERS: &[&str] = &[
+    "com/baomidou/mybatisplus/core/mapper/BaseMapper",
+    "com/baomidou/mybatisplus/extension/service/IService",
+];
 const MAPPER: &str = "Lorg/apache/ibatis/annotations/Mapper;";
-const STATEMENTS: &[&str] = &["Lorg/apache/ibatis/annotations/Select;", "Lorg/apache/ibatis/annotations/Update;"];
+const STATEMENTS: &[&str] = &[
+    "Lorg/apache/ibatis/annotations/Select;",
+    "Lorg/apache/ibatis/annotations/Update;",
+];
 const OPERATIONS: &str = "org/springframework/transaction/support/TransactionOperations";
 const TEMPLATE: &str = "org/springframework/transaction/support/TransactionTemplate";
 const DEFINITION: &str = "org/springframework/transaction/support/DefaultTransactionDefinition";
@@ -64,7 +77,10 @@ pub struct Owners {
 fn has_statements(index: &ClassIndex, class: &str) -> bool {
     let header = index.header(class);
     let of_a_method = |class: &crate::java::bytecode::class::ClassFile| {
-        class.methods.iter().any(|method| method.any_annotation(STATEMENTS).is_some())
+        class
+            .methods
+            .iter()
+            .any(|method| method.any_annotation(STATEMENTS).is_some())
     };
     header.is_interface() && header.class().is_some_and(of_a_method)
 }

@@ -33,7 +33,10 @@ pub(super) fn group_end(chars: &[char], start: usize, comments: bool) -> Option<
             }
             '\'' => {
                 let close = chars[at + 1..].iter().position(|&c| c == '\'')? + at + 1;
-                chars[at + 1..close].iter().all(|&c| quoted_plain(c) && c != '\\').then_some(())?;
+                chars[at + 1..close]
+                    .iter()
+                    .all(|&c| quoted_plain(c) && c != '\\')
+                    .then_some(())?;
                 at = close + 1;
                 word_start = false;
                 continue;
@@ -193,7 +196,11 @@ pub(crate) fn for_header_end(chars: &[char], start: usize) -> Option<usize> {
                 depth -= 1;
                 if depth == 0 {
                     let after = blanks(at + 1);
-                    return Some(if chars.get(after) == Some(&')') { after + 1 } else { after });
+                    return Some(if chars.get(after) == Some(&')') {
+                        after + 1
+                    } else {
+                        after
+                    });
                 }
             }
             '\'' | '"' | '\n' => return None,
@@ -211,7 +218,12 @@ pub(crate) fn for_header_end(chars: &[char], start: usize) -> Option<usize> {
 pub(crate) fn regex_end(chars: &[char], start: usize) -> Option<usize> {
     let mut depth = 0;
     let mut at = start;
-    let mut ignored = Word { text: String::new(), value: String::new(), scripts: Vec::new(), assign: None };
+    let mut ignored = Word {
+        text: String::new(),
+        value: String::new(),
+        scripts: Vec::new(),
+        assign: None,
+    };
     while let Some(&c) = chars.get(at) {
         match c {
             '(' => depth += 1,

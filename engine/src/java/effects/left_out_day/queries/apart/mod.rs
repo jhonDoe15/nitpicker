@@ -76,8 +76,10 @@ impl Queries<'_> {
         }
         found.retain(|one| !self.is_turned_round(flow, one.limit.index));
         let held = Held::new(flow);
-        let splits: Vec<Split> =
-            (0..flow.len()).filter_map(|by| split(flow, &held, by)).take(MOST_SPLITS + 1).collect();
+        let splits: Vec<Split> = (0..flow.len())
+            .filter_map(|by| split(flow, &held, by))
+            .take(MOST_SPLITS + 1)
+            .collect();
         if splits.len() > MOST_SPLITS {
             return Vec::new();
         }

@@ -1,9 +1,9 @@
 //! Which imported names of a file stand for a target. Many files import the same name from the same module, and all
 //! of those imports stand for the same thing, so the compiler is asked once for each module and name.
+use super::Analysis;
 use super::paths;
 use super::resolve::target_of;
 use super::syntax::text;
-use super::Analysis;
 use crate::typescript::types::nodes::{NodeTable, ROOT};
 use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as K;
@@ -80,7 +80,11 @@ impl Imports {
             return known.clone();
         }
         let parent = paths::dirname(folder);
-        let scope = if parent == folder || starts_scope(folder) { folder.to_string() } else { self.scope_of(parent) };
+        let scope = if parent == folder || starts_scope(folder) {
+            folder.to_string()
+        } else {
+            self.scope_of(parent)
+        };
         self.scopes.insert(folder.to_string(), scope.clone());
         scope
     }
@@ -90,34 +94,72 @@ impl Imports {
         if table.child(statement, "attributes").is_some() {
             return None;
         }
-        let node = table.child(statement, "moduleSpecifier").filter(|specifier| table.kind(*specifier) == K::STRING_LITERAL)?;
+        let node = table
+            .child(statement, "moduleSpecifier")
+            .filter(|specifier| table.kind(*specifier) == K::STRING_LITERAL)?;
         let folder = paths::dirname(path);
-        let extension = path.rsplit('/').next().and_then(|name| name.rsplit_once('.')).map_or("", |(_, extension)| extension);
+        let extension = path
+            .rsplit('/')
+            .next()
+            .and_then(|name| name.rsplit_once('.'))
+            .map_or("", |(_, extension)| extension);
         let written = text(table, node);
         let specifier = joined(folder, written);
-        Some((Place { scope: self.scope_of(folder), extension: extension.to_string(), specifier }, node))
+        Some((
+            Place {
+                scope: self.scope_of(folder),
+                extension: extension.to_string(),
+                specifier,
+            },
+            node,
+        ))
     }
 }
 
 fn statements_of(imports: &mut Imports, path: &str, table: &NodeTable) -> Statements {
-    let mut found = Statements { bindings: Vec::new(), specifiers: Vec::new(), namespaces: HashSet::new() };
-    for statement in table.listed(ROOT, "statements").into_iter().filter(|statement| table.kind(*statement) == K::IMPORT_DECLARATION) {
-        let Some(clause) = table.child(statement, "importClause") else { continue };
+    let mut found = Statements {
+        bindings: Vec::new(),
+        specifiers: Vec::new(),
+        namespaces: HashSet::new(),
+    };
+    for statement in table
+        .listed(ROOT, "statements")
+        .into_iter()
+        .filter(|statement| table.kind(*statement) == K::IMPORT_DECLARATION)
+    {
+        let Some(clause) = table.child(statement, "importClause") else {
+            continue;
+        };
         let bindings = table.child(clause, "namedBindings");
         if let Some(namespace) = bindings.filter(|bindings| table.kind(*bindings) == K::NAMESPACE_IMPORT) {
-            found.namespaces.extend(table.child(namespace, "name").map(|name| text(table, name)));
+            found
+                .namespaces
+                .extend(table.child(namespace, "name").map(|name| text(table, name)));
         }
         let placed = imports.place_of(path, table, statement);
         let place = placed.as_ref().map(|(place, _)| place.clone());
         let known = found.bindings.len();
         if let Some(local) = table.child(clause, "name") {
-            found.bindings.push(Binding { local, name: DEFAULT.to_string(), place: place.clone() });
+            found.bindings.push(Binding {
+                local,
+                name: DEFAULT.to_string(),
+                place: place.clone(),
+            });
         }
-        let named = bindings.filter(|bindings| table.kind(*bindings) == K::NAMED_IMPORTS).map(|bindings| table.listed(bindings, "elements")).unwrap_or_default();
+        let named = bindings
+            .filter(|bindings| table.kind(*bindings) == K::NAMED_IMPORTS)
+            .map(|bindings| table.listed(bindings, "elements"))
+            .unwrap_or_default();
         for element in named {
-            let Some(local) = table.child(element, "name") else { continue };
+            let Some(local) = table.child(element, "name") else {
+                continue;
+            };
             let imported = table.child(element, "propertyName").unwrap_or(local);
-            found.bindings.push(Binding { local, name: text(table, imported), place: place.clone() });
+            found.bindings.push(Binding {
+                local,
+                name: text(table, imported),
+                place: place.clone(),
+            });
         }
         if found.bindings[known..].iter().any(|binding| binding.name != DEFAULT) {
             found.specifiers.extend(placed);
@@ -127,7 +169,12 @@ fn statements_of(imports: &mut Imports, path: &str, table: &NodeTable) -> Statem
 }
 
 /// Asks in one go for the modules of the specifiers no earlier file had.
-fn learn_modules(analysis: &mut Analysis, path: &str, table: &NodeTable, specifiers: Vec<(Place, u32)>) -> Result<(), String> {
+fn learn_modules(
+    analysis: &mut Analysis,
+    path: &str,
+    table: &NodeTable,
+    specifiers: Vec<(Place, u32)>,
+) -> Result<(), String> {
     let mut missing: Vec<(Place, String)> = Vec::new();
     for (place, node) in specifiers {
         if !analysis.imports.modules.contains_key(&place) && !missing.iter().any(|(known, _)| *known == place) {
@@ -147,7 +194,12 @@ fn learn_modules(analysis: &mut Analysis, path: &str, table: &NodeTable, specifi
 
 fn source_of(imports: &Imports, binding: &Binding) -> Option<Source> {
     let place = binding.place.as_ref()?;
-    let module = imports.modules.get(place).copied().flatten().filter(|_| binding.name != DEFAULT);
+    let module = imports
+        .modules
+        .get(place)
+        .copied()
+        .flatten()
+        .filter(|_| binding.name != DEFAULT);
     Some(match module {
         Some(module) => Source::Module(module, binding.name.clone()),
         None => Source::Place(place.clone(), binding.name.clone()),
@@ -160,7 +212,10 @@ pub fn symbols_ahead(analysis: &mut Analysis, path: &str, table: &NodeTable, ide
     if analysis.session.symbols_ahead(&handles).is_err() {
         return;
     }
-    let found: Vec<Rc<Symbol>> = handles.iter().filter_map(|handle| analysis.session.known_symbol_at(handle).flatten()).collect();
+    let found: Vec<Rc<Symbol>> = handles
+        .iter()
+        .filter_map(|handle| analysis.session.known_symbol_at(handle).flatten())
+        .collect();
     let _ = analysis.session.aliased_ahead(found.iter().map(|symbol| &**symbol));
 }
 
@@ -170,15 +225,36 @@ pub fn imported_names(analysis: &mut Analysis, path: &str, table: &NodeTable) ->
     if analysis.registry.targets.is_empty() {
         return Ok(ImportedNames::default());
     }
-    let Statements { bindings, specifiers, namespaces } = statements_of(&mut analysis.imports, path, table);
-    let mut names = ImportedNames { targets: HashSet::new(), namespaces };
+    let Statements {
+        bindings,
+        specifiers,
+        namespaces,
+    } = statements_of(&mut analysis.imports, path, table);
+    let mut names = ImportedNames {
+        targets: HashSet::new(),
+        namespaces,
+    };
     learn_modules(analysis, path, table, specifiers)?;
-    let sources: Vec<Option<Source>> = bindings.iter().map(|binding| source_of(&analysis.imports, binding)).collect();
-    let is_known = |analysis: &Analysis, source: &Option<Source>| source.as_ref().is_some_and(|source| analysis.imports.targets.contains_key(source));
-    let unknown: Vec<u32> = bindings.iter().zip(&sources).filter(|(_, source)| !is_known(analysis, source)).map(|(binding, _)| binding.local).collect();
+    let sources: Vec<Option<Source>> = bindings
+        .iter()
+        .map(|binding| source_of(&analysis.imports, binding))
+        .collect();
+    let is_known = |analysis: &Analysis, source: &Option<Source>| {
+        source
+            .as_ref()
+            .is_some_and(|source| analysis.imports.targets.contains_key(source))
+    };
+    let unknown: Vec<u32> = bindings
+        .iter()
+        .zip(&sources)
+        .filter(|(_, source)| !is_known(analysis, source))
+        .map(|(binding, _)| binding.local)
+        .collect();
     symbols_ahead(analysis, path, table, &unknown);
     for (binding, source) in bindings.iter().zip(sources) {
-        let known = source.as_ref().and_then(|source| analysis.imports.targets.get(source).copied());
+        let known = source
+            .as_ref()
+            .and_then(|source| analysis.imports.targets.get(source).copied());
         let target = match known {
             Some(target) => target,
             None => target_of(analysis, path, table, binding.local)?,

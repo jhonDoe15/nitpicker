@@ -29,7 +29,12 @@ struct Walk<'s, 'a, 'v> {
 
 /// `extractExpressionReferences`.
 pub fn references<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Vec<Ref<'v>> {
-    let mut walk = Walk { scopes, variables: Vec::new(), functions: Vec::new(), found: Vec::new() };
+    let mut walk = Walk {
+        scopes,
+        variables: Vec::new(),
+        functions: Vec::new(),
+        found: Vec::new(),
+    };
     walk.expression(node);
     walk.found
 }
@@ -52,8 +57,16 @@ fn find_function<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Option<No
         if definition.node.is("FunctionDeclaration") {
             return Some(definition.node);
         }
-        let constant = definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
-        let init = definition.node.node("init").filter(|_| definition.kind == DefKind::Variable && constant)?;
+        let constant = definition
+            .node
+            .parent()
+            .and_then(|declaration| declaration.text("kind"))
+            .as_deref()
+            == Some("const");
+        let init = definition
+            .node
+            .node("init")
+            .filter(|_| definition.kind == DefKind::Variable && constant)?;
         match init.kind() {
             "FunctionExpression" | "ArrowFunctionExpression" => return Some(init),
             "Identifier" => target = init,
@@ -75,7 +88,12 @@ impl<'v> Walk<'_, '_, 'v> {
     fn expression(&mut self, expression: Node<'v>) {
         let mut node = expression;
         let mut parent = node.parent();
-        while let Some(wrapper) = parent.filter(|wrapper| matches!(wrapper.kind(), "ChainExpression" | "TSNonNullExpression" | "TSAsExpression")) {
+        while let Some(wrapper) = parent.filter(|wrapper| {
+            matches!(
+                wrapper.kind(),
+                "ChainExpression" | "TSNonNullExpression" | "TSAsExpression"
+            )
+        }) {
             node = wrapper;
             parent = node.parent();
         }
@@ -91,7 +109,11 @@ impl<'v> Walk<'_, '_, 'v> {
                 }
             }
             "VariableDeclarator" if is("init") => {
-                if parent.parent().and_then(|declaration| declaration.parent()).is_some_and(|holder| holder.is("ExportNamedDeclaration")) {
+                if parent
+                    .parent()
+                    .and_then(|declaration| declaration.parent())
+                    .is_some_and(|holder| holder.is("ExportNamedDeclaration"))
+                {
                     self.found.push(Ref::Exported);
                 }
                 if let Some(id) = parent.node("id") {
@@ -110,7 +132,8 @@ impl<'v> Walk<'_, '_, 'v> {
             },
             "ExportSpecifier" | "ExportDefaultDeclaration" => self.found.push(Ref::Exported),
             "ForOfStatement" if is("right") => self.found.push(Ref::Iteration),
-            "IfStatement" | "ConditionalExpression" | "LogicalExpression" | "UnaryExpression" if used_in_test(parent, node) => {}
+            "IfStatement" | "ConditionalExpression" | "LogicalExpression" | "UnaryExpression"
+                if used_in_test(parent, node) => {}
             _ => self.found.push(Ref::Unknown),
         }
     }
@@ -136,7 +159,13 @@ impl<'v> Walk<'_, '_, 'v> {
             return;
         }
         self.variables.push(symbol);
-        let reads: Vec<Node> = self.scopes.references_with_types(symbol).into_iter().filter(|reference| reference.read || reference.as_type).map(|reference| reference.identifier).collect();
+        let reads: Vec<Node> = self
+            .scopes
+            .references_with_types(symbol)
+            .into_iter()
+            .filter(|reference| reference.read || reference.as_type)
+            .map(|reference| reference.identifier)
+            .collect();
         if reads.is_empty() {
             return self.found.push(Ref::Unused);
         }
@@ -190,7 +219,14 @@ pub fn usage_of_pattern<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Usage {
                 let first = call.nodes("arguments").first() == Some(&node);
                 let name = callee.filter(|_| first).map(|callee| member_name(scopes, callee));
                 match name {
-                    Some(Some(name)) if matches!(name.as_str(), "match" | "matchAll" | "split" | "replace" | "replaceAll" | "search") => vec![Some(Usage::Whole)],
+                    Some(Some(name))
+                        if matches!(
+                            name.as_str(),
+                            "match" | "matchAll" | "split" | "replace" | "replaceAll" | "search"
+                        ) =>
+                    {
+                        vec![Some(Usage::Whole)]
+                    }
                     _ => vec![Some(Usage::Unknown)],
                 }
             }
@@ -214,7 +250,11 @@ pub fn usage_of_pattern<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Usage {
 
 fn member_name(scopes: &Scopes, member: Node) -> Option<String> {
     let property = member.node("property")?;
-    if member.flag("computed") { string_if_constant(scopes, property) } else { property.name().map(|name| name.into_owned()) }
+    if member.flag("computed") {
+        string_if_constant(scopes, property)
+    } else {
+        property.name().map(|name| name.into_owned())
+    }
 }
 
 /// `iterateUsageOfPatternForPropName`: `source` reads the pattern in part, the flag getters not at all.
@@ -228,14 +268,19 @@ fn of_name(name: Option<String>) -> Option<Usage> {
 
 fn destructured(scopes: &Scopes, pattern: Node) -> Vec<Option<Usage>> {
     let mut found = Vec::new();
-    for property in pattern.nodes("properties").into_iter().filter(|property| !property.is("RestElement")) {
+    for property in pattern
+        .nodes("properties")
+        .into_iter()
+        .filter(|property| !property.is("RestElement"))
+    {
         let Some(key) = property.node("key") else { continue };
         let name = if property.flag("computed") {
             string_if_constant(scopes, key)
         } else if key.is("Identifier") {
             key.name().map(|name| name.into_owned())
         } else {
-            super::source::values::string_literal(key).or_else(|| crate::typescript::rules::support::static_value::static_string(scopes, key))
+            super::source::values::string_literal(key)
+                .or_else(|| crate::typescript::rules::support::static_value::static_string(scopes, key))
         };
         found.push(of_name(name));
     }

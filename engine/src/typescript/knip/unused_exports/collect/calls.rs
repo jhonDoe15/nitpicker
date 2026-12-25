@@ -69,7 +69,9 @@ impl Callers {
 
     /// `extractInlineDirnamePath`: the file `path.join(__dirname, 'a', 'b.js')` names.
     fn inline_path(&self, argument: &Argument) -> Option<String> {
-        let Argument::CallExpression(call) = argument else { return None };
+        let Argument::CallExpression(call) = argument else {
+            return None;
+        };
         let is_helper = match &call.callee {
             Expression::StaticMemberExpression(member) => {
                 let is_path = matches!(&member.object, Expression::Identifier(object) if object.name == "path");
@@ -80,7 +82,10 @@ impl Callers {
             }
             _ => false,
         };
-        let (first, rest) = call.arguments.split_first().filter(|(_, rest)| is_helper && !rest.is_empty())?;
+        let (first, rest) = call
+            .arguments
+            .split_first()
+            .filter(|(_, rest)| is_helper && !rest.is_empty())?;
         if !matches!(first, Argument::Identifier(name) if name.name == "__dirname") {
             return None;
         }
@@ -89,7 +94,11 @@ impl Callers {
         while joined.contains("//") {
             joined = joined.replace("//", "/");
         }
-        Some(if joined.starts_with(['.', '/']) { joined } else { format!("./{joined}") })
+        Some(if joined.starts_with(['.', '/']) {
+            joined
+        } else {
+            format!("./{joined}")
+        })
     }
 }
 
@@ -104,7 +113,10 @@ impl Collector<'_> {
         }
         if let Expression::StaticMemberExpression(member) = &call.callee
             && matches!(&member.object, Expression::Identifier(object) if object.name == "Object")
-            && matches!(member.property.name.as_str(), "keys" | "values" | "entries" | "getOwnPropertyNames")
+            && matches!(
+                member.property.name.as_str(),
+                "keys" | "values" | "entries" | "getOwnPropertyNames"
+            )
         {
             for argument in &call.arguments {
                 let Argument::Identifier(name) = argument else { continue };
@@ -168,8 +180,12 @@ impl Collector<'_> {
 
     /// The `child_process` part; `true` when knip reads nothing more from the call.
     fn process_call(&mut self, call: &CallExpression) -> bool {
-        let Some(first) = call.arguments.first() else { return false };
-        let Some(method) = self.callers.process_method(&call.callee) else { return false };
+        let Some(first) = call.arguments.first() else {
+            return false;
+        };
+        let Some(method) = self.callers.process_method(&call.callee) else {
+            return false;
+        };
         if matches!(method.as_str(), "exec" | "execSync") {
             let command = match first {
                 Argument::TemplateLiteral(template) if !template.expressions.is_empty() => Some(script_of(template)),
@@ -178,14 +194,21 @@ impl Collector<'_> {
             self.facts.scripts.extend(command.filter(|command| !command.is_empty()));
             return true;
         }
-        if !matches!(method.as_str(), "fork" | "spawn" | "spawnSync" | "execFile" | "execFileSync") {
+        if !matches!(
+            method.as_str(),
+            "fork" | "spawn" | "spawnSync" | "execFile" | "execFileSync"
+        ) {
             return false;
         }
         if let Some(specifier) = self.callers.inline_path(first) {
             self.add_entry(&specifier, first.span().start);
             return true;
         }
-        let script = if method == "fork" { None } else { safe_script(first, call.arguments.get(1)) };
+        let script = if method == "fork" {
+            None
+        } else {
+            safe_script(first, call.arguments.get(1))
+        };
         let is_script = script.is_some();
         self.facts.scripts.extend(script);
         is_script
@@ -194,14 +217,23 @@ impl Collector<'_> {
     /// An import with `IMPORT_FLAGS.ENTRY`.
     fn add_entry(&mut self, specifier: &str, at: u32) {
         self.facts.entries.extend(self.target(specifier));
-        self.add_import(specifier, None, None, None, How::Plain, Site::new(at, false, Phase::Walk));
+        self.add_import(
+            specifier,
+            None,
+            None,
+            None,
+            How::Plain,
+            Site::new(at, false, Phase::Walk),
+        );
     }
 
     /// `createBunShellVisitor`.
     pub(super) fn shell(&mut self, tagged: &TaggedTemplateExpression) {
         if matches!(&tagged.tag, Expression::Identifier(tag) if tag.name == "$") {
             let script = script_of(&tagged.quasi);
-            self.facts.scripts.extend(Some(script).filter(|script| !script.is_empty()));
+            self.facts
+                .scripts
+                .extend(Some(script).filter(|script| !script.is_empty()));
         }
     }
 
@@ -225,9 +257,15 @@ impl Collector<'_> {
     }
 
     pub(super) fn knex_declarator(&mut self, declarator: &VariableDeclarator) {
-        let Some(Expression::CallExpression(call)) = &declarator.init else { return };
+        let Some(Expression::CallExpression(call)) = &declarator.init else {
+            return;
+        };
         let is_require = matches!(&call.callee, Expression::Identifier(callee) if callee.name == "require");
-        let named = call.arguments.first().and_then(Argument::as_expression).and_then(string_value);
+        let named = call
+            .arguments
+            .first()
+            .and_then(Argument::as_expression)
+            .and_then(string_value);
         if !is_require || named.as_deref() != Some(KNEX) {
             return;
         }
@@ -249,7 +287,9 @@ impl Collector<'_> {
 
     /// `knex({ client: 'pg' })` imports the packages of the client.
     pub(super) fn knex_call(&mut self, call: &CallExpression) {
-        let Some(Argument::ObjectExpression(options)) = call.arguments.first() else { return };
+        let Some(Argument::ObjectExpression(options)) = call.arguments.first() else {
+            return;
+        };
         let callers = &self.callers;
         let is_default = |name: &str| callers.knex.contains(name);
         let is_knex = match &call.callee {
@@ -269,7 +309,9 @@ impl Collector<'_> {
             },
             ObjectPropertyKind::SpreadProperty(_) => None,
         });
-        let Some(client) = client.filter(|_| is_knex).and_then(string_value) else { return };
+        let Some(client) = client.filter(|_| is_knex).and_then(string_value) else {
+            return;
+        };
         for package in client_packages(&client.to_lowercase()) {
             let site = Site::new(options.span.start, false, Phase::Walk);
             self.add_import(package, None, None, None, How::Plain, site);
@@ -299,9 +341,18 @@ fn script_of(template: &TemplateLiteral) -> String {
 
 /// `getSafeScriptFromArgs`: the program and its literal arguments as one command.
 fn safe_script(program: &Argument, arguments: Option<&Argument>) -> Option<String> {
-    let mut parts = vec![program.as_expression().and_then(string_value).filter(|text| is_safe(text))?];
+    let mut parts = vec![
+        program
+            .as_expression()
+            .and_then(string_value)
+            .filter(|text| is_safe(text))?,
+    ];
     if let Some(Argument::ArrayExpression(list)) = arguments {
-        let literals = list.elements.iter().filter_map(element_expression).filter_map(string_value);
+        let literals = list
+            .elements
+            .iter()
+            .filter_map(element_expression)
+            .filter_map(string_value);
         parts.extend(literals.filter(|text| is_safe(text)));
     }
     Some(parts.join(" "))
@@ -309,5 +360,8 @@ fn safe_script(program: &Argument, arguments: Option<&Argument>) -> Option<Strin
 
 /// `SAFE_SCRIPT_ARG`.
 fn is_safe(text: &str) -> bool {
-    !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || "_@.,:/=+~-".contains(c))
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_@.,:/=+~-".contains(c))
 }

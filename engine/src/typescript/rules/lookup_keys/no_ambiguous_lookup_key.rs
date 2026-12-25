@@ -25,7 +25,8 @@ const MESSAGE: &str = "This key joins runtime values with a delimiter, so `\"a-b
                        appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are \
                        fine.";
 
-static GENERATED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)Date\.now|Math\.random|randomUUID|randomBytes|nanoid|uuid").expect("pattern"));
+static GENERATED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)Date\.now|Math\.random|randomUUID|randomBytes|nanoid|uuid").expect("pattern"));
 
 struct Keys<'c, 'a, 's> {
     scopes: &'c Scopes<'a, 's>,
@@ -35,47 +36,86 @@ struct Keys<'c, 'a, 's> {
 
 impl<'s> Keys<'_, '_, 's> {
     fn is_keyed_call(&self, call: Node<'s>) -> bool {
-        let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
-        let Some(method) = callee.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name()) else { return false };
-        let Some(object) = callee.node("object") else { return false };
+        let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+            return false;
+        };
+        let Some(method) = callee
+            .node("property")
+            .filter(|property| property.is("Identifier"))
+            .and_then(|property| property.name())
+        else {
+            return false;
+        };
+        let Some(object) = callee.node("object") else {
+            return false;
+        };
         let name = receiver_type_name(&mut self.types.borrow_mut(), object);
         let method = method.as_ref();
-        (name.as_deref().is_some_and(|name| MAP_TYPES.contains(&name)) && MAP_METHODS.contains(&method)) || (name.as_deref() == Some("Set") && SET_METHODS.contains(&method))
+        (name.as_deref().is_some_and(|name| MAP_TYPES.contains(&name)) && MAP_METHODS.contains(&method))
+            || (name.as_deref() == Some("Set") && SET_METHODS.contains(&method))
     }
 
     fn is_foreign_lookup(&self, call: Node<'s>) -> bool {
-        let Some(callee) = call.node("callee") else { return false };
+        let Some(callee) = call.node("callee") else {
+            return false;
+        };
         let method = callee.node("property").and_then(|property| property.name());
         method.is_some_and(|method| LOOKUP_METHODS.contains(&method.as_ref()))
-            && callee.node("object").is_some_and(|object| filled_without_joined_keys(self.scopes, object))
+            && callee
+                .node("object")
+                .is_some_and(|object| filled_without_joined_keys(self.scopes, object))
     }
 
     fn is_ambiguous(&self, key: Node<'s>) -> bool {
-        let Some(source) = resolve_constant(self.scopes, Some(key)) else { return false };
+        let Some(source) = resolve_constant(self.scopes, Some(key)) else {
+            return false;
+        };
         if GENERATED.is_match(&self.text[source.start() as usize..source.end() as usize]) {
             return false;
         }
         let parts = composite_parts(self.scopes, key).unwrap_or_default();
-        let kinds: Vec<Option<PartKind>> = parts.into_iter().map(|part| part_kind(&mut self.types.borrow_mut(), part)).collect();
+        let kinds: Vec<Option<PartKind>> = parts
+            .into_iter()
+            .map(|part| part_kind(&mut self.types.borrow_mut(), part))
+            .collect();
         let strings = kinds.iter().filter(|kind| **kind == Some(PartKind::Text)).count();
         kinds.contains(&Some(PartKind::Object)) || strings >= MIN_STRING_PARTS
     }
 
     fn key_of(&self, node: Node<'s>) -> Option<Node<'s>> {
         if node.is("CallExpression") {
-            let key = node.list("arguments").first().copied().flatten().filter(|key| !key.is("SpreadElement"))?;
-            let stored_path = || node.node("callee").and_then(|callee| callee.node("object")).is_some_and(|object| is_path_key(self.scopes, object, key));
+            let key = node
+                .list("arguments")
+                .first()
+                .copied()
+                .flatten()
+                .filter(|key| !key.is("SpreadElement"))?;
+            let stored_path = || {
+                node.node("callee")
+                    .and_then(|callee| callee.node("object"))
+                    .is_some_and(|object| is_path_key(self.scopes, object, key))
+            };
             return (self.is_keyed_call(node) && !self.is_foreign_lookup(node) && !stored_path()).then_some(key);
         }
-        let left = node.node("left").filter(|left| node.is("AssignmentExpression") && left.is("MemberExpression") && left.flag("computed"))?;
-        let indexed = left.node("object").is_some_and(|object| has_string_index(&mut self.types.borrow_mut(), object));
+        let left = node
+            .node("left")
+            .filter(|left| node.is("AssignmentExpression") && left.is("MemberExpression") && left.flag("computed"))?;
+        let indexed = left
+            .node("object")
+            .is_some_and(|object| has_string_index(&mut self.types.borrow_mut(), object));
         if indexed { left.node("property") } else { None }
     }
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let keys = Keys { scopes, types, text: context.file.text };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let keys = Keys {
+        scopes,
+        types,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
     for node in view.nodes() {
         if let Some(key) = keys.key_of(node).filter(|key| keys.is_ambiguous(*key)) {

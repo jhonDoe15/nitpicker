@@ -30,7 +30,10 @@ const CONTEXT_ANNOTATIONS: [&str; 4] = [
     "org.springframework.test.context.junit.jupiter.SpringJUnitConfig",
     "org.testcontainers.junit.jupiter.Testcontainers",
 ];
-const OWN_CONFIGURATIONS: [&str; 2] = ["org.springframework.context.annotation.Configuration", "org.springframework.boot.test.context.TestConfiguration"];
+const OWN_CONFIGURATIONS: [&str; 2] = [
+    "org.springframework.context.annotation.Configuration",
+    "org.springframework.boot.test.context.TestConfiguration",
+];
 const REPLACED_BEANS: [&str; 4] = [
     "org.springframework.test.context.bean.override.mockito.MockitoBean",
     "org.springframework.test.context.bean.override.mockito.MockitoSpyBean",
@@ -70,7 +73,11 @@ fn has_tests(classes: &Classes, tests: &TestClasses, class: &CompiledClass) -> b
             return true;
         }
         let parents = class.superclass.iter().chain(&class.interfaces);
-        pending.extend(parents.filter(|next| seen.insert(next.to_string())).filter_map(|next| lookup(classes, tests, next)));
+        pending.extend(
+            parents
+                .filter(|next| seen.insert(next.to_string()))
+                .filter_map(|next| lookup(classes, tests, next)),
+        );
     }
     false
 }
@@ -84,12 +91,17 @@ fn declares_tests(classes: &Classes, class: &CompiledClass) -> bool {
 
 fn nests_tests(classes: &Classes, tests: &TestClasses, class: &CompiledClass) -> bool {
     tests.values().any(|nested| {
-        nested.outer.is_some() && nested.outer == class_name(tests, class) && classes.meta_in(&nested.annotations, NESTED)
+        nested.outer.is_some()
+            && nested.outer == class_name(tests, class)
+            && classes.meta_in(&nested.annotations, NESTED)
     })
 }
 
 fn class_name(tests: &TestClasses, class: &CompiledClass) -> Option<String> {
-    tests.iter().find(|(_, candidate)| std::ptr::eq(*candidate, class)).map(|(name, _)| name.clone())
+    tests
+        .iter()
+        .find(|(_, candidate)| std::ptr::eq(*candidate, class))
+        .map(|(name, _)| name.clone())
 }
 
 /// `Found.add` for a test class: the outermost class around it, looked up in its group first, with that class's
@@ -97,11 +109,21 @@ fn class_name(tests: &TestClasses, class: &CompiledClass) -> Option<String> {
 fn add(sink: &mut Vec<Found>, classes: &Classes, tests: &TestClasses, rule: &'static str, origin: &str) {
     let mut owner = origin.to_string();
     let mut seen = HashSet::new();
-    while let Some(outer) = lookup(classes, tests, &owner).and_then(|class| class.outer.clone()).filter(|_| seen.insert(owner.clone())) {
+    while let Some(outer) = lookup(classes, tests, &owner)
+        .and_then(|class| class.outer.clone())
+        .filter(|_| seen.insert(owner.clone()))
+    {
         owner = outer;
     }
-    let file_name = lookup(classes, tests, &owner).and_then(|class| class.source_file.clone()).unwrap_or_default();
-    sink.push(Found { rule, class_name: owner, file_name, detail: String::new() });
+    let file_name = lookup(classes, tests, &owner)
+        .and_then(|class| class.source_file.clone())
+        .unwrap_or_default();
+    sink.push(Found {
+        rule,
+        class_name: owner,
+        file_name,
+        detail: String::new(),
+    });
 }
 
 fn lookup<'a>(classes: &'a Classes, tests: &'a TestClasses, name: &str) -> Option<&'a CompiledClass> {
@@ -121,21 +143,35 @@ fn starts_context(classes: &Classes, tests: &TestClasses, name: &str) -> bool {
         if declares_context(classes, class) {
             return true;
         }
-        current = class.superclass.as_deref().filter(|next| seen.insert(next.to_string())).and_then(|next| lookup(classes, tests, next));
+        current = class
+            .superclass
+            .as_deref()
+            .filter(|next| seen.insert(next.to_string()))
+            .and_then(|next| lookup(classes, tests, next));
     }
     false
 }
 
 fn declares_context(classes: &Classes, class: &CompiledClass) -> bool {
-    CONTEXT_ANNOTATIONS.iter().any(|annotation| classes.meta_in(&class.annotations, annotation)) || extends_with_spring(class)
+    CONTEXT_ANNOTATIONS
+        .iter()
+        .any(|annotation| classes.meta_in(&class.annotations, annotation))
+        || extends_with_spring(class)
 }
 
 /// A direct `@ExtendWith` whose `value` names a class with `SpringExtension` in its name, as ArchRules matches the
 /// printed value (a repeated `@ExtendWith` sits in its container and does not count).
 fn extends_with_spring(class: &CompiledClass) -> bool {
-    class.annotation_values.iter().filter(|annotation| annotation.name == EXTEND_WITH).any(|annotation| {
-        annotation.elements.iter().any(|(element, value)| element == "value" && mentions(value, "SpringExtension"))
-    })
+    class
+        .annotation_values
+        .iter()
+        .filter(|annotation| annotation.name == EXTEND_WITH)
+        .any(|annotation| {
+            annotation
+                .elements
+                .iter()
+                .any(|(element, value)| element == "value" && mentions(value, "SpringExtension"))
+        })
 }
 
 fn mentions(value: &Value, text: &str) -> bool {
@@ -148,23 +184,38 @@ fn mentions(value: &Value, text: &str) -> bool {
 
 fn dirties_context(classes: &Classes, tests: &TestClasses, name: &str, class: &CompiledClass) -> bool {
     let on_method = world::methods(class).any(|method| classes.meta_in(&method.annotations, DIRTIES));
-    on_method || (classes.meta_in(&class.annotations, DIRTIES) && !(closes_once(class) && owns_context(classes, tests, name, class)))
+    on_method
+        || (classes.meta_in(&class.annotations, DIRTIES)
+            && !(closes_once(class) && owns_context(classes, tests, name, class)))
 }
 
 /// A direct `@DirtiesContext` whose class mode is not one of the per-method modes.
 fn closes_once(class: &CompiledClass) -> bool {
-    class.annotation_values.iter().find(|annotation| annotation.name == DIRTIES).is_some_and(|annotation| {
-        !annotation.elements.iter().any(|(element, value)| element == "classMode" && matches!(value, Value::Enum(_, mode) if mode.contains("EACH_TEST_METHOD")))
-    })
+    class
+        .annotation_values
+        .iter()
+        .find(|annotation| annotation.name == DIRTIES)
+        .is_some_and(|annotation| {
+            !annotation.elements.iter().any(|(element, value)| {
+                element == "classMode" && matches!(value, Value::Enum(_, mode) if mode.contains("EACH_TEST_METHOD"))
+            })
+        })
 }
 
 /// The test brings its own context: a configuration class inside it, a replaced bean field or a dynamic property
 /// method.
 fn owns_context(classes: &Classes, tests: &TestClasses, name: &str, class: &CompiledClass) -> bool {
     let nested_configuration = tests.values().any(|nested| {
-        nested.outer.as_deref() == Some(name) && OWN_CONFIGURATIONS.iter().any(|annotation| classes.meta_in(&nested.annotations, annotation))
+        nested.outer.as_deref() == Some(name)
+            && OWN_CONFIGURATIONS
+                .iter()
+                .any(|annotation| classes.meta_in(&nested.annotations, annotation))
     });
     nested_configuration
-        || class.fields.iter().any(|field| REPLACED_BEANS.iter().any(|annotation| classes.meta_in(&field.annotations, annotation)))
+        || class.fields.iter().any(|field| {
+            REPLACED_BEANS
+                .iter()
+                .any(|annotation| classes.meta_in(&field.annotations, annotation))
+        })
         || world::methods(class).any(|method| classes.meta_in(&method.annotations, DYNAMIC_PROPERTIES))
 }

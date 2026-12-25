@@ -43,7 +43,9 @@ fn within_reach(file: &str, user: &Stated) -> bool {
 
 fn lowest(alternative: &str) -> Option<[u32; 3]> {
     let written = alternative.trim();
-    let written = written.strip_prefix(">=").unwrap_or(written.trim_start_matches(['^', '~', '=', 'v']));
+    let written = written
+        .strip_prefix(">=")
+        .unwrap_or(written.trim_start_matches(['^', '~', '=', 'v']));
     let first = written.split_whitespace().next()?;
     let mut parts = first.split('.');
     let mut numbers = [parts.next()?.parse().ok()?, 0, 0];
@@ -64,7 +66,9 @@ fn version(written: &str) -> Option<[u32; 3]> {
 fn declares(manifest: &Value, library: &Library) -> bool {
     let module = library.module.as_str();
     let optional = manifest["peerDependenciesMeta"][module]["optional"] == true;
-    let fields = DECLARED.iter().filter(|field| !(optional && **field == "peerDependencies"));
+    let fields = DECLARED
+        .iter()
+        .filter(|field| !(optional && **field == "peerDependencies"));
     let written = fields.filter_map(|field| manifest[*field][module].as_str()).next();
     let since = library.since.as_deref().and_then(version);
     let recent = |written: &str| written.starts_with("catalog:") || version(written) >= since;
@@ -79,14 +83,20 @@ fn entry(family: Family, copy: &Copy) -> &'static Entry {
 }
 
 fn told(copy: &Copy, entry: &Entry, library: &Library, users: usize) -> String {
-    let files =
-        if users == 1 { "1 file of this package imports" } else { &format!("{users} files of this package import") };
+    let files = if users == 1 {
+        "1 file of this package imports"
+    } else {
+        &format!("{users} files of this package import")
+    };
     let call = match (library.function.as_str(), library.module.rsplit_once('.')) {
         ("default", _) => format!("the function of `{}`", library.module),
         (function, Some((_, class))) => format!("`{class}.{function}` of `{}`", library.module),
         (function, None) => format!("`{function}` of `{}`", library.module),
     };
-    format!("`{}` {}, as {call} does, and {files} that library. Call it instead.", copy.name, entry.does)
+    format!(
+        "`{}` {}, as {call} does, and {files} that library. Call it instead.",
+        copy.name, entry.does
+    )
 }
 
 pub fn findings(project: &Path, files: &[Stated]) -> Vec<Finding> {
@@ -108,17 +118,30 @@ pub fn findings(project: &Path, files: &[Stated]) -> Vec<Finding> {
                     let imported = |other: &&&Stated| {
                         other.family == stated.family
                             && within_reach(&stated.file, other)
-                            && other.libraries.iter().any(|one| imports(&one.module, stated.family, library))
+                            && other
+                                .libraries
+                                .iter()
+                                .any(|one| imports(&one.module, stated.family, library))
                     };
                     let here = imported(&stated);
                     (here, members.iter().filter(imported).count())
                 };
-                let offered =
-                    entry.libraries.iter().filter(|it| stated.family == Family::Java || declares(&manifest, it));
+                let offered = entry
+                    .libraries
+                    .iter()
+                    .filter(|it| stated.family == Family::Java || declares(&manifest, it));
                 let best = offered.map(|it| (used(it), it)).rev().max_by_key(|(used, _)| *used);
-                let Some(((_, users), library)) = best.filter(|((_, users), _)| *users > 0) else { continue };
+                let Some(((_, users), library)) = best.filter(|((_, users), _)| *users > 0) else {
+                    continue;
+                };
                 let message = told(copy, entry, library, users);
-                found.push(super::finding(&stated.file, (copy.line, copy.column), RULE, copy.name.clone(), message));
+                found.push(super::finding(
+                    &stated.file,
+                    (copy.line, copy.column),
+                    RULE,
+                    copy.name.clone(),
+                    message,
+                ));
             }
         }
     }

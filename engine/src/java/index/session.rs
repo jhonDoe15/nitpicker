@@ -62,7 +62,12 @@ fn read(request: &Path) -> Result<(Request, Vec<SourceSet>), String> {
             "test" => Role::Test,
             other => return Err(format!("unknown role {other}")),
         };
-        Ok(SourceSet { role, classes: set.classes, sources: set.sources, generated: set.generated })
+        Ok(SourceSet {
+            role,
+            classes: set.classes,
+            sources: set.sources,
+            generated: set.generated,
+        })
     });
     let sets = sets.collect::<Result<_, _>>()?;
     Ok((request, sets))
@@ -84,7 +89,9 @@ impl Units for IndexModules {
     }
 
     fn estimate(&self, request: &Path) -> Estimate {
-        let Ok((request, sets)) = read(request) else { return Estimate::default() };
+        let Ok((request, sets)) = read(request) else {
+            return Estimate::default();
+        };
         let mut state = self.state();
         if !state.seen.insert(request.id.clone()) {
             state.repeated.insert(request.id.clone());
@@ -92,29 +99,44 @@ impl Units for IndexModules {
         state.index.forget(&request.id);
         drop(state);
         let folders = sets.iter().flat_map(|set| &set.classes);
-        let classpath_bytes = folders.map(|folder| crate::java::types::index::entries::folder_stamp(folder).0).sum();
-        Estimate { classpath_bytes, ..Estimate::default() }
+        let classpath_bytes = folders
+            .map(|folder| crate::java::types::index::entries::folder_stamp(folder).0)
+            .sum();
+        Estimate {
+            classpath_bytes,
+            ..Estimate::default()
+        }
     }
 
     fn serve(&self, path: &Path) -> Served {
         let started = Instant::now();
-        let (request, sets) = read(path).unwrap_or_else(|problem| args::fail(&format!("index-module: {}: {problem}", path.display())));
+        let (request, sets) =
+            read(path).unwrap_or_else(|problem| args::fail(&format!("index-module: {}: {problem}", path.display())));
         let mut summary = summary::read(&sets, &request.resources);
         let files = summary.types.len();
-        let line = format!("index-module: {}; {files} types; {:.0} ms", request.id, started.elapsed().as_secs_f64() * 1e3);
+        let line = format!(
+            "index-module: {}; {files} types; {:.0} ms",
+            request.id,
+            started.elapsed().as_secs_f64() * 1e3
+        );
         let mut state = self.state();
         if state.repeated.contains(&request.id) {
             summary.problems.push("the module was sent more than once".into());
         }
         state.index.add(request.id, request.needs, request.published, summary);
-        Served { line, files, ..Served::default() }
+        Served {
+            line,
+            files,
+            ..Served::default()
+        }
     }
 
     fn finish(&self, plan: &str) -> Result<(), String> {
         if plan.trim().is_empty() {
             return Ok(());
         }
-        let finish: Finish = serde_json::from_str(plan).map_err(|problem| format!("the finish file is no plan: {problem}"))?;
+        let finish: Finish =
+            serde_json::from_str(plan).map_err(|problem| format!("the finish file is no plan: {problem}"))?;
         if let Some(path) = &finish.report {
             let _ = std::fs::remove_file(path);
         }
@@ -137,7 +159,12 @@ impl Units for IndexModules {
 
     fn store(&self) -> serde_json::Value {
         let state = self.state();
-        let bytes: usize = state.index.modules.values().map(|module| module.bytes().iter().sum::<usize>()).sum();
+        let bytes: usize = state
+            .index
+            .modules
+            .values()
+            .map(|module| module.bytes().iter().sum::<usize>())
+            .sum();
         serde_json::json!({ "index": { "modules": state.index.modules.len(), "bytes": bytes + state.index.names.bytes() } })
     }
 

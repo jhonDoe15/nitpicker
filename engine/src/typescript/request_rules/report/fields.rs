@@ -43,7 +43,11 @@ fn is_reference(shape: &Shape) -> bool {
 fn nested_message(whole: &Whole, nested: &Found, is_list: bool, miss: &Miss, signs: &Signs) -> String {
     let (field, class) = (&whole.field.name, &nested.class().name);
     let is_type_import = whole.file.links.imports.get(class).is_some_and(|import| import.is_type);
-    let import = if is_type_import { format!(", and import `{class}` without `type`") } else { String::new() };
+    let import = if is_type_import {
+        format!(", and import `{class}` without `type`")
+    } else {
+        String::new()
+    };
     match miss {
         Miss::Nested { is_typed } => messages::unnested(field, class, is_list, *is_typed, &import),
         Miss::Typed => messages::untyped(field, class, signs.strips_unruled, signs.refuses_unruled, &import),
@@ -59,7 +63,9 @@ fn fate(whole: &Whole, is_list: bool, signs: &Signs) -> Fate {
     if has(Role::Other) || is_dropped {
         Fate::Unsure
     } else if !has(Role::Nested) {
-        Fate::Skipped(Miss::Nested { is_typed: has(Role::Typed) })
+        Fate::Skipped(Miss::Nested {
+            is_typed: has(Role::Typed),
+        })
     } else if has(Role::Typed) || (signs.implicit_conversion && !is_list) {
         Fate::Checked
     } else if signs.is_strict || signs.has_unknown_options {
@@ -73,7 +79,10 @@ impl Fields<'_> {
     /// A class with rules of its own that nothing else in the application checks.
     pub fn is_ruled(&self, found: &Found, shape: &Shape) -> bool {
         let has_rules = shape.fields().iter().any(|whole| {
-            whole.decorators.iter().any(|mark| is_rule(mark) && !(whole.is_schema && repeats_schema(mark)))
+            whole
+                .decorators
+                .iter()
+                .any(|mark| is_rule(mark) && !(whole.is_schema && repeats_schema(mark)))
         });
         has_rules && !self.is_apart(shape, found)
     }
@@ -98,7 +107,9 @@ impl Fields<'_> {
             }
             for whole in shape.fields() {
                 let Some(held) = &whole.field.held else { continue };
-                let Some(nested) = self.lookup.class(whole.file, &held.name) else { continue };
+                let Some(nested) = self.lookup.class(whole.file, &held.name) else {
+                    continue;
+                };
                 match fate(&whole, held.is_list, signs) {
                     Fate::Checked => open.push(nested),
                     Fate::Skipped(miss) if !shape.is_open && self.is_reported(&nested) => {

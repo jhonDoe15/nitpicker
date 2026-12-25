@@ -101,8 +101,12 @@ pub struct TypeIndex {
 
 /// The class names of an archive, with where each one is.
 fn archive_classes(path: &Path) -> Archived {
-    let Ok(file) = std::fs::File::open(path) else { return Archived::default() };
-    let Ok(mut archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else { return Archived::default() };
+    let Ok(file) = std::fs::File::open(path) else {
+        return Archived::default();
+    };
+    let Ok(mut archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else {
+        return Archived::default();
+    };
     let mut versioned = Vec::new();
     let mut manifests = Vec::new();
     let named: Vec<(String, usize)> = (0..archive.len())
@@ -119,18 +123,29 @@ fn archive_classes(path: &Path) -> Archived {
                 versioned.push(position);
                 return None;
             }
-            Some((classfile::dotted(inner.strip_prefix("classes/").unwrap_or(inner)), position))
+            Some((
+                classfile::dotted(inner.strip_prefix("classes/").unwrap_or(inner)),
+                position,
+            ))
         })
         .collect();
     let manifest_path = manifests.into_iter().any(|position| {
         let mut text = Vec::new();
-        archive.by_index(position).is_ok_and(|mut entry| entry.read_to_end(&mut text).is_ok())
+        archive
+            .by_index(position)
+            .is_ok_and(|mut entry| entry.read_to_end(&mut text).is_ok())
             && super::manifest::names_more_entries(path, &text)
     });
     let shared = Arc::new(Mutex::new(archive));
     Archived {
-        versioned: versioned.into_iter().map(|position| Stored::new(Origin::Archive(shared.clone(), position))).collect(),
-        classes: named.into_iter().map(|(name, position)| (name.into(), Stored::new(Origin::Archive(shared.clone(), position)))).collect(),
+        versioned: versioned
+            .into_iter()
+            .map(|position| Stored::new(Origin::Archive(shared.clone(), position)))
+            .collect(),
+        classes: named
+            .into_iter()
+            .map(|(name, position)| (name.into(), Stored::new(Origin::Archive(shared.clone(), position))))
+            .collect(),
         manifest_path,
         by_name: OnceLock::new(),
     }
@@ -138,9 +153,23 @@ fn archive_classes(path: &Path) -> Archived {
 
 /// The class files of a JDK's `lib/modules`; none when it cannot be read.
 fn image_classes(path: &Path) -> Archived {
-    let Some(opened) = super::jimage::classes(path) else { return Archived::default() };
-    let classes = opened.entries.iter().map(|entry| (classfile::dotted(&entry.name).into(), Stored::new(Origin::Image(opened.image.clone(), entry.offset, entry.size)))).collect();
-    Archived { classes, ..Archived::default() }
+    let Some(opened) = super::jimage::classes(path) else {
+        return Archived::default();
+    };
+    let classes = opened
+        .entries
+        .iter()
+        .map(|entry| {
+            (
+                classfile::dotted(&entry.name).into(),
+                Stored::new(Origin::Image(opened.image.clone(), entry.offset, entry.size)),
+            )
+        })
+        .collect();
+    Archived {
+        classes,
+        ..Archived::default()
+    }
 }
 
 /// What a class path entry holds: its classes, the class files under `META-INF/versions` of a multi-release jar,
@@ -156,9 +185,15 @@ struct Archived {
 /// The classes `ct.sym` keeps for one release: `<releases>/<module>/<package path>/<Class>.sig`, where the
 /// first folder is named by one character per release it holds for (`8`, `9`, `A` for 10, `B` for 11 and on).
 fn release_classes(path: &Path, release: u32) -> Vec<(Arc<str>, Arc<Stored>)> {
-    let Some(letter) = char::from_digit(release, 36).map(|letter| letter.to_ascii_uppercase()) else { return Vec::new() };
-    let Ok(file) = std::fs::File::open(path) else { return Vec::new() };
-    let Ok(archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else { return Vec::new() };
+    let Some(letter) = char::from_digit(release, 36).map(|letter| letter.to_ascii_uppercase()) else {
+        return Vec::new();
+    };
+    let Ok(file) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let Ok(archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else {
+        return Vec::new();
+    };
     let named: Vec<(String, usize)> = (0..archive.len())
         .filter_map(|position| {
             let name = archive.name_for_index(position)?.ok()?;
@@ -169,22 +204,45 @@ fn release_classes(path: &Path, release: u32) -> Vec<(Arc<str>, Arc<Stored>)> {
         })
         .collect();
     let shared = Arc::new(Mutex::new(archive));
-    named.into_iter().map(|(name, position)| (name.into(), Stored::new(Origin::Archive(shared.clone(), position)))).collect()
+    named
+        .into_iter()
+        .map(|(name, position)| (name.into(), Stored::new(Origin::Archive(shared.clone(), position))))
+        .collect()
 }
 
 /// The packages that hold the class files of a folder or an archive, versioned entries left out.
 fn entry_packages(path: &Path) -> HashSet<String> {
     let names: Vec<String> = if path.is_dir() {
-        walkdir::WalkDir::new(path).into_iter().filter_map(Result::ok).filter_map(|entry| entry.path().strip_prefix(path).ok().map(|inner| inner.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"))).collect()
+        walkdir::WalkDir::new(path)
+            .into_iter()
+            .filter_map(Result::ok)
+            .filter_map(|entry| {
+                entry
+                    .path()
+                    .strip_prefix(path)
+                    .ok()
+                    .map(|inner| inner.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"))
+            })
+            .collect()
     } else {
-        let Some(archive) = std::fs::File::open(path).ok().and_then(|file| zip::ZipArchive::new(std::io::BufReader::new(file)).ok()) else { return HashSet::new() };
-        (0..archive.len()).filter_map(|position| archive.name_for_index(position)?.ok().map(|name| name.to_string())).collect()
+        let Some(archive) = std::fs::File::open(path)
+            .ok()
+            .and_then(|file| zip::ZipArchive::new(std::io::BufReader::new(file)).ok())
+        else {
+            return HashSet::new();
+        };
+        (0..archive.len())
+            .filter_map(|position| archive.name_for_index(position)?.ok().map(|name| name.to_string()))
+            .collect()
     };
     names
         .iter()
         .filter_map(|name| {
             let inner = name.strip_prefix("classes/").unwrap_or(name);
-            let inner = inner.strip_prefix("META-INF/versions/").and_then(|rest| rest.split_once('/')).map_or(inner, |(_, rest)| rest);
+            let inner = inner
+                .strip_prefix("META-INF/versions/")
+                .and_then(|rest| rest.split_once('/'))
+                .map_or(inner, |(_, rest)| rest);
             (inner.ends_with(".class") && !inner.starts_with("META-INF/")).then_some(inner)
         })
         .filter_map(|name| name.rsplit_once('/').map(|(package, _)| package.replace('/', ".")))
@@ -197,11 +255,22 @@ fn module_declaration(path: &Path, release: u32) -> Option<Vec<u8>> {
     let file = std::fs::File::open(path).ok()?;
     let mut archive = zip::ZipArchive::new(std::io::BufReader::new(file)).ok()?;
     let versioned = (0..archive.len())
-        .filter_map(|position| archive.name_for_index(position)?.ok()?.strip_prefix("META-INF/versions/")?.strip_suffix("/module-info.class")?.parse::<u32>().ok())
+        .filter_map(|position| {
+            archive
+                .name_for_index(position)?
+                .ok()?
+                .strip_prefix("META-INF/versions/")?
+                .strip_suffix("/module-info.class")?
+                .parse::<u32>()
+                .ok()
+        })
         .filter(|version| *version <= release)
         .max()
         .map(|version| format!("META-INF/versions/{version}/module-info.class"));
-    let name = versioned.into_iter().chain(["module-info.class".to_string(), "classes/module-info.class".to_string()]).find(|name| archive.index_for_name(name).is_some())?;
+    let name = versioned
+        .into_iter()
+        .chain(["module-info.class".to_string(), "classes/module-info.class".to_string()])
+        .find(|name| archive.index_for_name(name).is_some())?;
     let mut entry = archive.by_name(&name).ok()?;
     let mut bytes = Vec::new();
     entry.read_to_end(&mut bytes).ok()?;
@@ -251,7 +320,10 @@ fn archive_key(origin: &Origin) -> Option<usize> {
 /// descriptor of such an annotation.
 fn mentions_marks(bytes: &[u8]) -> bool {
     const MARKS: [&[u8]; 4] = [b"InlineMe", b"RestrictedApi", b"/Immutable", b"/ImmutableTypeParameter"];
-    bytes.iter().enumerate().any(|(at, byte)| *byte == b';' && MARKS.iter().any(|mark| bytes[..at].ends_with(mark)))
+    bytes
+        .iter()
+        .enumerate()
+        .any(|(at, byte)| *byte == b';' && MARKS.iter().any(|mark| bytes[..at].ends_with(mark)))
 }
 
 const RESTRICTED_API: &str = "com.google.errorprone.annotations.RestrictedApi";
@@ -285,15 +357,29 @@ impl Marked {
         if !class.immutable_parameters.is_empty() {
             self.immutable_uses.insert(simple_name(&class.name).to_string());
         }
-        self.immutable_interface |= class.is_interface && (class.flags & super::model::flag::IMMUTABLE != 0 || !class.immutable_parameters.is_empty());
+        self.immutable_interface |= class.is_interface
+            && (class.flags & super::model::flag::IMMUTABLE != 0 || !class.immutable_parameters.is_empty());
         for method in &class.methods {
             if !method.detail.immutable_type_parameters.is_empty() {
-                self.immutable_uses.insert(if method.name == "<init>" { simple_name(&class.name).to_string() } else { method.name.clone() });
+                self.immutable_uses.insert(if method.name == "<init>" {
+                    simple_name(&class.name).to_string()
+                } else {
+                    method.name.clone()
+                });
             }
             if method.detail.kept.iter().any(|kept| kept.name == RESTRICTED_API) {
-                self.restricted.insert(if method.name == "<init>" { format!("new {}", simple_name(&class.name)) } else { method.name.clone() });
+                self.restricted.insert(if method.name == "<init>" {
+                    format!("new {}", simple_name(&class.name))
+                } else {
+                    method.name.clone()
+                });
             }
-            if !method.detail.annotations.iter().any(|name| name.rsplit(['.', '$']).next() == Some("InlineMe")) {
+            if !method
+                .detail
+                .annotations
+                .iter()
+                .any(|name| name.rsplit(['.', '$']).next() == Some("InlineMe"))
+            {
                 continue;
             }
             if method.name != "<init>" {
@@ -301,7 +387,10 @@ impl Marked {
                 continue;
             }
             self.inline_me.insert(last.to_string());
-            self.inline_me.extend(last.split('$').map(|part| part.trim_start_matches(|c: char| c.is_ascii_digit()).to_string()));
+            self.inline_me.extend(
+                last.split('$')
+                    .map(|part| part.trim_start_matches(|c: char| c.is_ascii_digit()).to_string()),
+            );
         }
     }
 }
@@ -312,17 +401,35 @@ fn mentions_guard(bytes: &[u8]) -> bool {
 
 /// Packages of the JDK itself, which holds no such annotation: not worth reading.
 fn jdk_class(name: &str) -> bool {
-    ["java.", "jdk.", "sun.", "com.sun.", "javax.swing.", "javax.xml.", "org.w3c.", "org.xml."].iter().any(|prefix| name.starts_with(prefix))
+    [
+        "java.",
+        "jdk.",
+        "sun.",
+        "com.sun.",
+        "javax.swing.",
+        "javax.xml.",
+        "org.w3c.",
+        "org.xml.",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(prefix))
 }
 
 fn anonymous(name: &str) -> bool {
-    name.rsplit('.').next().is_some_and(|last| last.chars().next().is_some_and(|c| c.is_ascii_digit()))
+    name.rsplit('.')
+        .next()
+        .is_some_and(|last| last.chars().next().is_some_and(|c| c.is_ascii_digit()))
 }
 
 fn listings(entries: &[PathBuf], jdk: bool) -> Vec<Arc<Archived>> {
     let listed = |entry: &PathBuf| match () {
-        _ if entry.is_dir() => entries::listed(entry, Kind::Folder, jdk, || Archived { classes: folder_classes(entry), ..Archived::default() }),
-        _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => entries::listed(entry, Kind::Image, jdk, || image_classes(entry)),
+        _ if entry.is_dir() => entries::listed(entry, Kind::Folder, jdk, || Archived {
+            classes: folder_classes(entry),
+            ..Archived::default()
+        }),
+        _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => {
+            entries::listed(entry, Kind::Image, jdk, || image_classes(entry))
+        }
         _ => entries::listed(entry, Kind::Archive, jdk, || archive_classes(entry)),
     };
     entries.par_iter().map(listed).collect()
@@ -332,7 +439,9 @@ impl TypeIndex {
     /// Entries are jars, jmods or class folders. Earlier entries win, like a class path.
     pub fn load_binaries(&mut self, entries: &[PathBuf]) {
         let loaded = listings(entries, false);
-        self.classes.own.reserve(loaded.iter().map(|archived| archived.classes.len()).sum());
+        self.classes
+            .own
+            .reserve(loaded.iter().map(|archived| archived.classes.len()).sum());
         for (archived, entry) in loaded.iter().zip(entries) {
             let visible = self.in_view(entry);
             self.versioned.extend(archived.versioned.iter().cloned());
@@ -358,7 +467,11 @@ impl TypeIndex {
     /// The JDK's own modules, loaded after the class path: a name of the class path wins, unless it is hidden.
     pub fn load_jdk(&mut self, entries: &[PathBuf]) {
         let loaded = listings(entries, true);
-        self.jdk_archives.extend(loaded.iter().filter_map(|archived| archive_key(&archived.classes.first()?.1.origin)));
+        self.jdk_archives.extend(
+            loaded
+                .iter()
+                .filter_map(|archived| archive_key(&archived.classes.first()?.1.origin)),
+        );
         self.under(class_names::merged(loaded));
     }
 
@@ -369,7 +482,9 @@ impl TypeIndex {
     }
 
     fn in_view(&self, entry: &Path) -> bool {
-        self.view.as_ref().is_none_or(|view| view.contains(&canonical_or_literal(entry)) || view.contains(entry))
+        self.view
+            .as_ref()
+            .is_none_or(|view| view.contains(&canonical_or_literal(entry)) || view.contains(entry))
     }
 
     /// Puts the JDK's classes, whose names every request shares, under the ones loaded so far. A hidden entry's
@@ -378,7 +493,9 @@ impl TypeIndex {
         let shared = &archived.classes;
         self.hidden.retain(|name| match archived.position(name) {
             Some(at) => {
-                self.classes.own.insert(shared[at].0.clone(), Slot::Later(shared[at].1.clone()));
+                self.classes
+                    .own
+                    .insert(shared[at].0.clone(), Slot::Later(shared[at].1.clone()));
                 false
             }
             None => true,
@@ -392,8 +509,15 @@ impl TypeIndex {
     pub fn load_modules(&mut self, entries: &[PathBuf]) {
         use super::model::flag;
         for entry in entries {
-            let declaration = if entry.is_dir() { std::fs::read(entry.join("module-info.class")).ok() } else { module_declaration(entry, self.source_level) };
-            if declaration.and_then(|bytes| classfile::parse(&bytes)).is_some_and(|module| module.flags & flag::NULL_MARKED != 0) {
+            let declaration = if entry.is_dir() {
+                std::fs::read(entry.join("module-info.class")).ok()
+            } else {
+                module_declaration(entry, self.source_level)
+            };
+            if declaration
+                .and_then(|bytes| classfile::parse(&bytes))
+                .is_some_and(|module| module.flags & flag::NULL_MARKED != 0)
+            {
                 self.null_marked_packages.extend(entry_packages(entry));
             }
         }
@@ -401,7 +525,10 @@ impl TypeIndex {
 
     /// Loads the JDK library as one older release had it. False when the file does not hold that release.
     pub fn load_release(&mut self, signatures: &Path, release: u32) -> bool {
-        let listed = entries::listed(signatures, Kind::Release(release), true, || Archived { classes: release_classes(signatures, release), ..Archived::default() });
+        let listed = entries::listed(signatures, Kind::Release(release), true, || Archived {
+            classes: release_classes(signatures, release),
+            ..Archived::default()
+        });
         if listed.classes.is_empty() {
             return false;
         }
@@ -428,12 +555,20 @@ impl TypeIndex {
     /// Whether SpotBugs cannot see some ancestor of the class, or the class itself: it then skips checks that need
     /// the whole hierarchy. Always false without a view.
     pub fn touches_hidden(&self, name: &str) -> bool {
-        !self.hidden.is_empty() && self.lineage_seen(name).iter().any(|ancestor| self.hidden.contains(ancestor))
+        !self.hidden.is_empty()
+            && self
+                .lineage_seen(name)
+                .iter()
+                .any(|ancestor| self.hidden.contains(ancestor))
     }
 
     /// `get` for the SpotBugs view: `None` for a hidden class.
     pub fn get_seen(&self, name: &str) -> Option<&ClassInfo> {
-        if self.hidden.contains(name) { None } else { self.get(name) }
+        if self.hidden.contains(name) {
+            None
+        } else {
+            self.get(name)
+        }
     }
 
     /// Whether a module on the module path marks the package `@NullMarked`.
@@ -448,13 +583,23 @@ impl TypeIndex {
 
     /// Whether a class from the run's sources names `class` as its superclass.
     pub fn extended_in_sources(&self, class: &str) -> bool {
-        self.classes.own.values().any(|slot| matches!(slot, Slot::Ready(info) if info.superclass.as_deref() == Some(class)))
+        self.classes
+            .own
+            .values()
+            .any(|slot| matches!(slot, Slot::Ready(info) if info.superclass.as_deref() == Some(class)))
     }
 
     /// The names of the member classes declared directly in a class, in no particular order.
     pub fn nested(&self, outer: &str) -> Vec<String> {
         let prefix = format!("{outer}.");
-        self.classes.keys().filter(|name| name.strip_prefix(prefix.as_str()).is_some_and(|rest| !rest.contains('.'))).map(ToString::to_string).collect()
+        self.classes
+            .keys()
+            .filter(|name| {
+                name.strip_prefix(prefix.as_str())
+                    .is_some_and(|rest| !rest.contains('.'))
+            })
+            .map(ToString::to_string)
+            .collect()
     }
 
     /// The class file the index would read for a binary name with dots, from its jar or folder.
@@ -481,7 +626,9 @@ impl TypeIndex {
             return known;
         }
         let found = self.read_null_checked(name, listed);
-        if self.settled && let Ok(mut known) = self.checked.write() {
+        if self.settled
+            && let Ok(mut known) = self.checked.write()
+        {
             known.insert(name.to_string(), found);
         }
         found
@@ -489,7 +636,9 @@ impl TypeIndex {
 
     fn read_null_checked(&self, name: &str, listed: bool) -> bool {
         use super::model::flag;
-        let Some(package) = self.get(name).map(|class| class.package.as_str()) else { return listed };
+        let Some(package) = self.get(name).map(|class| class.package.as_str()) else {
+            return listed;
+        };
         let flags_of = |class: &str| self.get(class).map_or(0, |info| info.flags);
         let start = if package.is_empty() { 0 } else { package.len() + 1 };
         let mut end = name[start..].find('.').map_or(name.len(), |dot| start + dot);
@@ -512,11 +661,20 @@ impl TypeIndex {
 
     /// The member classes, at any depth, of the listed classes.
     pub fn nested_in(&self, outers: &HashSet<String>) -> Vec<String> {
-        self.classes.keys().filter(|name| name.rsplit_once('.').is_some_and(|(outer, _)| outers.contains(outer) || self.nested_of(outer, outers))).map(ToString::to_string).collect()
+        self.classes
+            .keys()
+            .filter(|name| {
+                name.rsplit_once('.')
+                    .is_some_and(|(outer, _)| outers.contains(outer) || self.nested_of(outer, outers))
+            })
+            .map(ToString::to_string)
+            .collect()
     }
 
     fn nested_of(&self, name: &str, outers: &HashSet<String>) -> bool {
-        name.rsplit_once('.').is_some_and(|(outer, _)| outers.contains(outer) || (self.classes.contains_key(outer) && self.nested_of(outer, outers)))
+        name.rsplit_once('.').is_some_and(|(outer, _)| {
+            outers.contains(outer) || (self.classes.contains_key(outer) && self.nested_of(outer, outers))
+        })
     }
 
     pub fn has(&self, name: &str) -> bool {
@@ -571,7 +729,11 @@ impl TypeIndex {
             if !seen.insert(current.clone()) {
                 continue;
             }
-            if let Some(class) = if view { self.get_seen(&current) } else { self.get(&current) } {
+            if let Some(class) = if view {
+                self.get_seen(&current)
+            } else {
+                self.get(&current)
+            } {
                 queue.extend(class.superclass.iter().cloned());
                 queue.extend(class.interfaces.iter().cloned());
                 if class.superclass.is_none() && current != OBJECT {
@@ -600,14 +762,19 @@ impl TypeIndex {
 
     /// The type a declaration stands for: a generic class with a wildcard for each parameter, so it does not read as raw.
     pub fn declared(&self, name: &str) -> Type {
-        Type::Class(name.to_string(), vec![Type::Wildcard; self.get(name).map_or(0, |info| info.type_parameters.len())])
+        Type::Class(
+            name.to_string(),
+            vec![Type::Wildcard; self.get(name).map_or(0, |info| info.type_parameters.len())],
+        )
     }
 
     /// Whether a member of the declaring class is reached through a raw type from the owner: the owner is raw, or a
     /// class on the way up names its parent without type arguments. PMD erases the types of such members.
     pub fn seen_raw(&self, owner: &Type, declaring: &str) -> bool {
         let Type::Class(name, given) = owner else { return false };
-        let Some(target) = self.get(declaring).filter(|target| !target.type_parameters.is_empty()) else { return false };
+        let Some(target) = self.get(declaring).filter(|target| !target.type_parameters.is_empty()) else {
+            return false;
+        };
         let raw = given.is_empty() && self.generic(name);
         self.plain_path(name, raw, (declaring, target.is_interface), &mut HashSet::new()) == Some(false)
     }
@@ -618,9 +785,16 @@ impl TypeIndex {
             return Some(!erased);
         }
         let info = self.get(name).filter(|_| dead.insert(name.to_string()))?;
-        let parents = info.superclass.iter().chain(info.interfaces.iter().filter(|_| target.1));
+        let parents = info
+            .superclass
+            .iter()
+            .chain(info.interfaces.iter().filter(|_| target.1));
         for parent in parents {
-            let bare = info.generic_supers.iter().find(|above| above.name() == *parent).is_none_or(|above| matches!(above, Type::Class(_, given) if given.is_empty()));
+            let bare = info
+                .generic_supers
+                .iter()
+                .find(|above| above.name() == *parent)
+                .is_none_or(|above| matches!(above, Type::Class(_, given) if given.is_empty()));
             let found = self.plain_path(parent, erased || (bare && self.generic(parent)), target, dead);
             if found.is_some() {
                 return found;
@@ -638,28 +812,49 @@ impl TypeIndex {
     pub fn field(&self, class: &str, name: &str) -> Option<(&ClassInfo, &Field)> {
         let package = self.get(class).map(|own| own.package.as_str());
         let inherited = |info: &ClassInfo, field: &Field| {
-            let open = info.is_interface || field.flags & (super::model::flag::PUBLIC | super::model::flag::PROTECTED) != 0;
+            let open =
+                info.is_interface || field.flags & (super::model::flag::PUBLIC | super::model::flag::PROTECTED) != 0;
             !field.is_private && (open || package.is_none_or(|package| package == info.package))
         };
         self.lineage(class)
             .iter()
             .filter_map(|ancestor| self.get(ancestor))
-            .find_map(|info| info.fields.iter().find(|field| field.name == name && (info.name == class || inherited(info, field))).map(|field| (info, field)))
+            .find_map(|info| {
+                info.fields
+                    .iter()
+                    .find(|field| field.name == name && (info.name == class || inherited(info, field)))
+                    .map(|field| (info, field))
+            })
     }
 
     /// Whether a field read through that class is a compile-time constant. PMD takes more for a constant when the
     /// field is declared in the file that reads it (`near` tells): any type, and arrays written in braces.
-    pub fn constant_field(&self, class: &str, name: &str, near: &dyn Fn(&str) -> bool, strict: bool, depth: usize) -> bool {
+    pub fn constant_field(
+        &self,
+        class: &str,
+        name: &str,
+        near: &dyn Fn(&str) -> bool,
+        strict: bool,
+        depth: usize,
+    ) -> bool {
         let Some((info, field)) = self.field(class, name) else {
             // A constant of a class around this one.
-            return class.rsplit_once('.').is_some_and(|(outer, _)| self.has(outer) && self.constant_field(outer, name, near, strict, depth));
+            return class
+                .rsplit_once('.')
+                .is_some_and(|(outer, _)| self.has(outer) && self.constant_field(outer, name, near, strict, depth));
         };
         let Some(uses) = &field.fixed else { return false };
         let strict = strict || !near(&info.name);
         depth < 12
             && (field.strict || !strict)
             && uses.iter().all(|(owner, used)| {
-                self.constant_field(if owner.is_empty() { &info.name } else { owner }, used, near, strict, depth + 1)
+                self.constant_field(
+                    if owner.is_empty() { &info.name } else { owner },
+                    used,
+                    near,
+                    strict,
+                    depth + 1,
+                )
             })
     }
 
@@ -668,15 +863,23 @@ impl TypeIndex {
             return HashMap::new();
         }
         let raw = arguments.len() != info.type_parameters.len();
-        let given = |position: usize| arguments.get(position).filter(|given| !raw && **given != Type::Wildcard);
+        let given = |position: usize| {
+            arguments
+                .get(position)
+                .filter(|given| !raw && **given != Type::Wildcard)
+        };
         let written: HashMap<String, Type> = info
             .type_parameters
             .iter()
             .enumerate()
             .filter_map(|(position, (name, _))| given(position).map(|given| (name.clone(), given.clone())))
             .collect();
-        let unwritten: HashMap<String, Type> =
-            info.type_parameters.iter().filter(|(name, _)| !written.contains_key(name)).map(|(name, _)| (name.clone(), Type::Wildcard)).collect();
+        let unwritten: HashMap<String, Type> = info
+            .type_parameters
+            .iter()
+            .filter(|(name, _)| !written.contains_key(name))
+            .map(|(name, _)| (name.clone(), Type::Wildcard))
+            .collect();
         info.type_parameters
             .iter()
             .enumerate()
@@ -686,10 +889,14 @@ impl TypeIndex {
                 let filled = match (given(position), info.written_bounds.get(position)) {
                     (Some(given), _) => given.clone(),
                     (None, Some(Type::Class(owner, bounds))) if !written.is_empty() && !bounds.is_empty() => {
-                        Type::Class(owner.clone(), bounds.clone()).substitute(&written).substitute(&unwritten)
+                        Type::Class(owner.clone(), bounds.clone())
+                            .substitute(&written)
+                            .substitute(&unwritten)
                     }
                     // A bound written with type arguments is not a raw type, whatever the arguments are.
-                    (None, Some(Type::Class(owner, bounds))) if !bounds.is_empty() => Type::Class(owner.clone(), vec![Type::Wildcard; bounds.len()]),
+                    (None, Some(Type::Class(owner, bounds))) if !bounds.is_empty() => {
+                        Type::Class(owner.clone(), vec![Type::Wildcard; bounds.len()])
+                    }
                     _ => bound.clone(),
                 };
                 (name.clone(), filled)
@@ -699,25 +906,41 @@ impl TypeIndex {
 
     /// `seen` holds the classes already walked through: supertypes that go round would otherwise be walked once per
     /// path, which doubles with every step.
-    fn arguments_at(&self, name: &str, arguments: &[Type], target: &str, bounded: bool, depth: u8, seen: &mut HashSet<String>) -> Option<Vec<Type>> {
+    fn arguments_at(
+        &self,
+        name: &str,
+        arguments: &[Type],
+        target: &str,
+        bounded: bool,
+        depth: u8,
+        seen: &mut HashSet<String>,
+    ) -> Option<Vec<Type>> {
         if name.contains('&') && name != target {
-            return name.split('&').find_map(|part| self.arguments_at(part, &[], target, bounded, depth + 1, seen));
+            return name
+                .split('&')
+                .find_map(|part| self.arguments_at(part, &[], target, bounded, depth + 1, seen));
         }
         let info = self.get(name);
         let map = info.map(|info| self.bindings(info, arguments)).unwrap_or_default();
         if name == target {
             return Some(match info {
-                Some(info) => info.type_parameters.iter().map(|(parameter, _)| map[parameter].clone()).collect(),
+                Some(info) => info
+                    .type_parameters
+                    .iter()
+                    .map(|(parameter, _)| map[parameter].clone())
+                    .collect(),
                 None => arguments.to_vec(),
             });
         }
         if depth > 24 || !seen.insert(name.to_string()) {
             return None;
         }
-        info.map(|info| info.supers(bounded))?.iter().find_map(|ancestor| match ancestor.substitute(&map) {
-            Type::Class(next, given) => self.arguments_at(&next, &given, target, bounded, depth + 1, seen),
-            _ => None,
-        })
+        info.map(|info| info.supers(bounded))?
+            .iter()
+            .find_map(|ancestor| match ancestor.substitute(&map) {
+                Type::Class(next, given) => self.arguments_at(&next, &given, target, bounded, depth + 1, seen),
+                _ => None,
+            })
     }
 
     /// The type arguments a type has when seen as one of its supertypes: ArrayList<String> as Iterable gives [String].
@@ -738,20 +961,29 @@ impl TypeIndex {
 
     /// `interface_map` with the bounded wildcards the supertypes on the way are written with.
     pub fn declared_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
-        let Some(info) = self.get(declaring) else { return HashMap::new() };
-        self.bindings(info, &self.declared_arguments_as(receiver, declaring).unwrap_or_default())
+        let Some(info) = self.get(declaring) else {
+            return HashMap::new();
+        };
+        self.bindings(
+            info,
+            &self.declared_arguments_as(receiver, declaring).unwrap_or_default(),
+        )
     }
 
     /// What the type parameters of `declaring` stand for when a member is used through `receiver`.
     /// `member_map` without the type parameters of the classes around `declaring`: for an interface, which never sees
     /// them, so a variable in the receiver's arguments stays the caller's own.
     pub fn interface_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
-        let Some(info) = self.get(declaring) else { return HashMap::new() };
+        let Some(info) = self.get(declaring) else {
+            return HashMap::new();
+        };
         self.bindings(info, &self.arguments_as(receiver, declaring).unwrap_or_default())
     }
 
     pub fn member_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
-        let Some(info) = self.get(declaring) else { return HashMap::new() };
+        let Some(info) = self.get(declaring) else {
+            return HashMap::new();
+        };
         let arguments = self.arguments_as(receiver, declaring).unwrap_or_default();
         let mut map = self.bindings(info, &arguments);
         // An inner class also sees the type parameters of the classes around it; those stand for their bounds here.
@@ -759,7 +991,11 @@ impl TypeIndex {
         for start in [receiver.name(), declaring.to_string()] {
             let mut outer = start.as_str();
             while let Some((parent, _)) = outer.rsplit_once('.') {
-                for (name, bound) in self.get(parent).map(|info| info.type_parameters.as_slice()).unwrap_or_default() {
+                for (name, bound) in self
+                    .get(parent)
+                    .map(|info| info.type_parameters.as_slice())
+                    .unwrap_or_default()
+                {
                     around.entry(name.clone()).or_insert_with(|| bound.clone());
                 }
                 outer = parent;
@@ -787,17 +1023,23 @@ impl TypeIndex {
         let mut seen: Vec<(&ClassInfo, &Method)> = Vec::new();
         self.get(interface).filter(|info| info.is_interface)?;
         for ancestor in self.lineage(interface).iter() {
-            let Some(info) = self.get(ancestor).filter(|info| info.is_interface) else { continue };
+            let Some(info) = self.get(ancestor).filter(|info| info.is_interface) else {
+                continue;
+            };
             for method in &info.methods {
                 let inherited = matches!(method.name.as_str(), "equals" | "hashCode" | "toString");
                 let same = |other: &Method| {
                     other.parameters.len() == method.parameters.len()
                         && (0..method.parameters.len()).all(|at| {
                             other.parameters[at] == method.parameters[at]
-                                || [other, method].iter().any(|one| one.generic_parameters.get(at).is_some_and(Type::mentions_variable))
+                                || [other, method]
+                                    .iter()
+                                    .any(|one| one.generic_parameters.get(at).is_some_and(Type::mentions_variable))
                         })
                 };
-                let known = seen.iter().any(|(from, other)| !std::ptr::eq(*from, info) && other.name == method.name && same(other));
+                let known = seen
+                    .iter()
+                    .any(|(from, other)| !std::ptr::eq(*from, info) && other.name == method.name && same(other));
                 if !inherited && !known {
                     seen.push((info, method));
                 }
@@ -840,7 +1082,12 @@ impl TypeIndex {
         if !chain.iter().any(|name| name == OBJECT) {
             chain.push(OBJECT.to_string());
         }
-        let rest: Vec<String> = self.lineage(class).iter().filter(|name| !chain.contains(name)).cloned().collect();
+        let rest: Vec<String> = self
+            .lineage(class)
+            .iter()
+            .filter(|name| !chain.contains(name))
+            .cloned()
+            .collect();
         chain.extend(rest);
         chain
     }
@@ -850,8 +1097,13 @@ impl TypeIndex {
         let mut found: Vec<(&ClassInfo, &Method)> = Vec::new();
         for ancestor in self.member_order(class) {
             let Some(info) = self.get(&ancestor) else { continue };
-            let hidden = |method: &Method| info.name != class && (method.is_private || (info.is_interface && method.is_static));
-            for method in info.methods.iter().filter(|method| method.name == name && !hidden(method)) {
+            let hidden =
+                |method: &Method| info.name != class && (method.is_private || (info.is_interface && method.is_static));
+            for method in info
+                .methods
+                .iter()
+                .filter(|method| method.name == name && !hidden(method))
+            {
                 if !found.iter().any(|(_, other)| other.parameters == method.parameters) {
                     found.push((info, method));
                 }
@@ -865,10 +1117,14 @@ impl TypeIndex {
     pub fn overridden_in_sources(&self, class: &str, name: &str, parameters: usize) -> bool {
         if !self.settled {
             let found = self.declaring_in_sources();
-            return found.get(&(name.to_string(), parameters)).is_some_and(|found| self.overrides(found, class));
+            return found
+                .get(&(name.to_string(), parameters))
+                .is_some_and(|found| self.overrides(found, class));
         }
         let declaring = self.declaring.get_or_init(|| self.declaring_in_sources());
-        declaring.get(&(name.to_string(), parameters)).is_some_and(|found| self.overrides(found, class))
+        declaring
+            .get(&(name.to_string(), parameters))
+            .is_some_and(|found| self.overrides(found, class))
     }
 
     /// Whether a class of the run's sources below `class` compares by value: it declares `equals` or inherits it from
@@ -877,16 +1133,30 @@ impl TypeIndex {
         if !self.settled {
             return self.overrides(&self.value_classes_in_sources(), class);
         }
-        self.overrides(self.value_classes.get_or_init(|| self.value_classes_in_sources()), class)
+        self.overrides(
+            self.value_classes.get_or_init(|| self.value_classes_in_sources()),
+            class,
+        )
     }
 
     fn value_classes_in_sources(&self) -> Vec<String> {
-        let ready = self.classes.own.values().filter_map(|slot| if let Slot::Ready(class) = slot { Some(class) } else { None });
-        ready.filter(|class| super::identity::inherits_equals(self, &class.name)).map(|class| class.name.clone()).collect()
+        let ready = self.classes.own.values().filter_map(|slot| {
+            if let Slot::Ready(class) = slot {
+                Some(class)
+            } else {
+                None
+            }
+        });
+        ready
+            .filter(|class| super::identity::inherits_equals(self, &class.name))
+            .map(|class| class.name.clone())
+            .collect()
     }
 
     fn overrides(&self, declaring: &[String], class: &str) -> bool {
-        declaring.iter().any(|other| other != class && self.is_subtype(other, class))
+        declaring
+            .iter()
+            .any(|other| other != class && self.is_subtype(other, class))
     }
 
     fn declaring_in_sources(&self) -> HashMap<(String, usize), Vec<String>> {
@@ -897,12 +1167,18 @@ impl TypeIndex {
             if class.flags & flag::RECORD != 0 {
                 for implicit in [("equals", 1), ("hashCode", 0), ("toString", 0)] {
                     seen.insert(implicit);
-                    found.entry((implicit.0.to_string(), implicit.1)).or_default().push(class.name.clone());
+                    found
+                        .entry((implicit.0.to_string(), implicit.1))
+                        .or_default()
+                        .push(class.name.clone());
                 }
             }
             for method in class.methods.iter().filter(|method| !method.is_static) {
                 if seen.insert((method.name.as_str(), method.parameters.len())) {
-                    found.entry((method.name.clone(), method.parameters.len())).or_default().push(class.name.clone());
+                    found
+                        .entry((method.name.clone(), method.parameters.len()))
+                        .or_default()
+                        .push(class.name.clone());
                 }
             }
         }
@@ -925,7 +1201,9 @@ impl TypeIndex {
     /// break a bound, or the class path names more entries the index does not read. The class files' part comes from the
     /// class scan, which reads it only when the sources, the manifests and the selected checks leave it open.
     pub fn super_wildcards_may_report(&self) -> bool {
-        self.manifest_paths || self.source_super_wildcards || self.class_wildcard_names().is_none_or(|names| !names.is_empty())
+        self.manifest_paths
+            || self.source_super_wildcards
+            || self.class_wildcard_names().is_none_or(|names| !names.is_empty())
     }
 
     /// The names through which the `? super` arguments of the class files of the run, the JDK's included, that can
@@ -953,8 +1231,20 @@ impl TypeIndex {
             Known::Later(stored) => Some(&stored.origin),
             Known::Ready(_) => None,
         });
-        let groups = class_scan::grouped(later.chain(self.versioned.iter().map(|stored| &stored.origin)), |origin| origin);
-        groups.par_iter().flat_map_iter(|group| group.iter().filter_map(|origin| read_bytes(origin)).flat_map(|bytes| scan(&bytes)).collect::<Vec<_>>()).collect()
+        let groups = class_scan::grouped(
+            later.chain(self.versioned.iter().map(|stored| &stored.origin)),
+            |origin| origin,
+        );
+        groups
+            .par_iter()
+            .flat_map_iter(|group| {
+                group
+                    .iter()
+                    .filter_map(|origin| read_bytes(origin))
+                    .flat_map(|bytes| scan(&bytes))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
     }
 
     /// The names of the methods carrying `@RestrictedApi`; see `Marked`.
@@ -979,12 +1269,16 @@ impl TypeIndex {
 
     /// Whether every supertype up to the roots is known, so a negative subtype answer can be trusted.
     pub fn complete(&self, name: &str) -> bool {
-        self.lineage(name).iter().all(|ancestor| ancestor.contains('&') || self.classes.contains_key(ancestor))
+        self.lineage(name)
+            .iter()
+            .all(|ancestor| ancestor.contains('&') || self.classes.contains_key(ancestor))
     }
 
     /// `complete` for the SpotBugs view: every supertype up to the roots is known and not hidden.
     pub fn complete_seen(&self, name: &str) -> bool {
-        self.lineage_seen(name).iter().all(|ancestor| ancestor.contains('&') || self.seen(ancestor))
+        self.lineage_seen(name)
+            .iter()
+            .all(|ancestor| ancestor.contains('&') || self.seen(ancestor))
     }
 }
 

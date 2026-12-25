@@ -22,21 +22,50 @@ const LOCAL_DATE: &[El] = &[
 ];
 const FRACTION: &[El] = &[El::Fraction];
 const SECONDS: &[El] = &[El::Lit(b':'), El::Value(Field::Second, 2, 2, TWO), El::Opt(FRACTION)];
-const LOCAL_TIME: &[El] = &[El::Value(Field::Hour, 2, 2, TWO), El::Lit(b':'), El::Value(Field::Minute, 2, 2, TWO), El::Opt(SECONDS)];
+const LOCAL_TIME: &[El] = &[
+    El::Value(Field::Hour, 2, 2, TWO),
+    El::Lit(b':'),
+    El::Value(Field::Minute, 2, 2, TWO),
+    El::Opt(SECONDS),
+];
 const LOCAL_DATE_TIME: &[El] = &[El::Insensitive, El::Seq(LOCAL_DATE), El::Lit(b'T'), El::Seq(LOCAL_TIME)];
-const OFFSET_DATE_TIME: &[El] = &[El::Insensitive, El::Seq(LOCAL_DATE_TIME), El::Lenient, El::Offset, El::Strict];
+const OFFSET_DATE_TIME: &[El] = &[
+    El::Insensitive,
+    El::Seq(LOCAL_DATE_TIME),
+    El::Lenient,
+    El::Offset,
+    El::Strict,
+];
 const REGION: &[El] = &[El::Lit(b'['), El::Sensitive, El::Region, El::Lit(b']')];
 const ZONED_DATE_TIME: &[El] = &[El::Seq(OFFSET_DATE_TIME), El::Opt(REGION)];
 const OFFSET_TIME: &[El] = &[El::Insensitive, El::Seq(LOCAL_TIME), El::Offset];
-const OFFSET_TIME_27: &[El] = &[El::Insensitive, El::Seq(LOCAL_TIME), El::Lenient, El::Offset, El::Strict];
+const OFFSET_TIME_27: &[El] = &[
+    El::Insensitive,
+    El::Seq(LOCAL_TIME),
+    El::Lenient,
+    El::Offset,
+    El::Strict,
+];
 const INSTANT: &[El] = &[El::Insensitive, El::Instant];
 const YEAR: &[El] = &[El::Lenient, El::Value(Field::Year, 1, 10, Sign::ExceedsPad)];
-const YEAR_MONTH: &[El] = &[El::Value(Field::Year, 4, 10, Sign::ExceedsPad), El::Lit(b'-'), El::Value(Field::Month, 2, 2, TWO)];
-const MONTH_DAY: &[El] =
-    &[El::Text(b"--"), El::Value(Field::Month, 2, 2, TWO), El::Lit(b'-'), El::Value(Field::Day, 2, 2, TWO)];
+const YEAR_MONTH: &[El] = &[
+    El::Value(Field::Year, 4, 10, Sign::ExceedsPad),
+    El::Lit(b'-'),
+    El::Value(Field::Month, 2, 2, TWO),
+];
+const MONTH_DAY: &[El] = &[
+    El::Text(b"--"),
+    El::Value(Field::Month, 2, 2, TWO),
+    El::Lit(b'-'),
+    El::Value(Field::Day, 2, 2, TWO),
+];
 
 fn quoted(text: &[u16]) -> String {
-    if text.len() > 64 { format!("{}...", String::from_utf16_lossy(&text[..64])) } else { String::from_utf16_lossy(text) }
+    if text.len() > 64 {
+        format!("{}...", String::from_utf16_lossy(&text[..64]))
+    } else {
+        String::from_utf16_lossy(text)
+    }
 }
 
 /// `DateTimeFormatter.parseResolved0` up to the resolving: the parsed fields, or the exception's message.
@@ -54,7 +83,10 @@ fn unresolved(elements: &[El], text: &[u16], jdk: u32) -> Result<Parsed, String>
 }
 
 fn unable(kind: &str, parsed: &Parsed, order: &[Field], resolved: Option<String>) -> String {
-    format!("Unable to obtain {kind} from TemporalAccessor: {} of type java.time.format.Parsed", shown(parsed, order, resolved))
+    format!(
+        "Unable to obtain {kind} from TemporalAccessor: {} of type java.time.format.Parsed",
+        shown(parsed, order, resolved)
+    )
 }
 
 fn formatted(kind: &str, text: &[u16], jdk: u32) -> Result<(), String> {
@@ -76,15 +108,26 @@ fn formatted(kind: &str, text: &[u16], jdk: u32) -> Result<(), String> {
     match kind {
         "Year" => Ok(()),
         "MonthDay" => {
-            let (month, day) = (parsed.get(Field::Month).unwrap_or(0), parsed.get(Field::Day).unwrap_or(0));
+            let (month, day) = (
+                parsed.get(Field::Month).unwrap_or(0),
+                parsed.get(Field::Day).unwrap_or(0),
+            );
             let valid = (1..=12).contains(&month) && day >= 1 && day <= instant::month_length(2000, month);
-            if valid { Ok(()) } else { Err(fail(unable("MonthDay", &parsed, &[Field::Month, Field::Day], None))) }
+            if valid {
+                Ok(())
+            } else {
+                Err(fail(unable("MonthDay", &parsed, &[Field::Month, Field::Day], None)))
+            }
         }
         "YearMonth" => {
             let valid = check(Field::Year, parsed.get(Field::Year).unwrap_or(0)).is_ok()
                 && check(Field::Month, parsed.get(Field::Month).unwrap_or(0)).is_ok();
             let order = [Field::Year, Field::Month];
-            if valid { Ok(()) } else { Err(fail(unable("YearMonth", &parsed, &order, None))) }
+            if valid {
+                Ok(())
+            } else {
+                Err(fail(unable("YearMonth", &parsed, &order, None)))
+            }
         }
         "Instant" => {
             let seconds = parsed.get(Field::InstantSeconds).unwrap_or(0);
@@ -119,6 +162,8 @@ pub fn failure(kind: &str, text: &str, jdk: u32) -> Option<String> {
         "Period" => jdk_values::period(&units),
         "UUID" => jdk_values::uuid(&units, jdk),
         "ByteString" => jdk_values::hex(&units),
-        _ => formatted(kind, &units, jdk).err().map(|message| format!("DateTimeParseException: {message}")),
+        _ => formatted(kind, &units, jdk)
+            .err()
+            .map(|message| format!("DateTimeParseException: {message}")),
     }
 }

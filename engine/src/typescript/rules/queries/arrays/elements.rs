@@ -15,7 +15,11 @@ pub fn is_list_of_choices<'s>(module: Module<'_, '_, 's>, list: Node<'s>) -> boo
         if has_choice_items(module, node) {
             return true;
         }
-        let next = if node.is("Identifier") { const_init(module.scopes, node) } else { same_values_source(node) };
+        let next = if node.is("Identifier") {
+            const_init(module.scopes, node)
+        } else {
+            same_values_source(node)
+        };
         let Some(next) = next else { return false };
         node = next;
     }

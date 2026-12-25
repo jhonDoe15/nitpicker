@@ -54,13 +54,17 @@ pub fn returned(module: Module, function: returns::Callable, want: &Want, depth:
 
 fn property(scope: &Scope, object: &ObjectExpression, key: &str, depth: usize) -> Option<Kind> {
     for each in object.properties.iter().rev() {
-        let ObjectPropertyKind::ObjectProperty(found) = each else { return None };
+        let ObjectPropertyKind::ObjectProperty(found) = each else {
+            return None;
+        };
         if found.computed {
             return None;
         }
         if found.key.static_name().is_some_and(|name| name == key) {
             let kept = found.kind == PropertyKind::Init;
-            return kept.then(|| value(scope, &found.value, &Want::Whole, depth + 1)).flatten();
+            return kept
+                .then(|| value(scope, &found.value, &Want::Whole, depth + 1))
+                .flatten();
         }
     }
     None
@@ -69,7 +73,13 @@ fn property(scope: &Scope, object: &ObjectExpression, key: &str, depth: usize) -
 /// The initial value of the body's own `const` of this name, when nothing else in the function has the name.
 fn constant<'b, 'a>(scope: &Scope<'_, 'b, 'a>, name: &str) -> Option<&'b Expression<'a>> {
     let only = scope.found.bindings(name) == 1;
-    scope.found.constants.iter().find(|each| only && each.id.get_binding_identifier().is_some_and(|id| id.name == name))?.init.as_ref()
+    scope
+        .found
+        .constants
+        .iter()
+        .find(|each| only && each.id.get_binding_identifier().is_some_and(|id| id.name == name))?
+        .init
+        .as_ref()
 }
 
 fn value(scope: &Scope, expression: &Expression, want: &Want, depth: usize) -> Option<Kind> {
@@ -105,9 +115,13 @@ fn value(scope: &Scope, expression: &Expression, want: &Want, depth: usize) -> O
             value(scope, &either.alternate, want, depth + 1).map(|_| first)
         }
         Expression::CallExpression(call) => {
-            let Expression::Identifier(callee) = call.callee.get_inner_expression() else { return None };
+            let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
+                return None;
+            };
             let name = callee.name.as_str();
-            (scope.found.bindings(name) == 0).then(|| named(scope.module, name, want, depth + 1)).flatten()
+            (scope.found.bindings(name) == 0)
+                .then(|| named(scope.module, name, want, depth + 1))
+                .flatten()
         }
         _ => None,
     }

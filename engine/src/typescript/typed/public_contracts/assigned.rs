@@ -24,7 +24,9 @@ pub fn written_name(key: &PropertyKey) -> Option<String> {
 }
 
 fn index_in(targets: &[Option<impl GetSpan>], at: Span) -> Option<usize> {
-    targets.iter().position(|target| target.as_ref().is_some_and(|target| target.span() == at))
+    targets
+        .iter()
+        .position(|target| target.as_ref().is_some_and(|target| target.span() == at))
 }
 
 /// The expression a pattern's value comes from and the steps from that expression to the pattern.
@@ -77,7 +79,9 @@ struct IndexInfo {
 }
 
 fn property(session: &mut Session, holder: &Type, name: &str, location: &str) -> Result<Option<Type>, String> {
-    let Some(symbol) = session.property_of(holder.id, name)? else { return Ok(None) };
+    let Some(symbol) = session.property_of(holder.id, name)? else {
+        return Ok(None);
+    };
     session.server.type_of_symbol_at(&session.project, symbol.id, location)
 }
 
@@ -99,7 +103,11 @@ const MAPS: [&str; 2] = ["Map", "ReadonlyMap"];
 fn iterated(session: &mut Session, holder: &Type, index: Option<usize>) -> Result<Option<Type>, String> {
     let symbol = session.symbol_of_type(holder)?;
     let name = symbol.map(|symbol| symbol.name.clone()).unwrap_or_default();
-    let taken = if MAPS.contains(&name.as_str()) { index } else { LISTS.contains(&name.as_str()).then_some(0) };
+    let taken = if MAPS.contains(&name.as_str()) {
+        index
+    } else {
+        LISTS.contains(&name.as_str()).then_some(0)
+    };
     let Some(taken) = taken else { return Ok(None) };
     let arguments: Option<Vec<Type>> = session.ask("getTypeArguments", json!({ "type": holder.id }))?;
     Ok(arguments.unwrap_or_default().into_iter().nth(taken))
@@ -108,7 +116,11 @@ fn iterated(session: &mut Session, holder: &Type, index: Option<usize>) -> Resul
 fn element(session: &mut Session, holder: &Type) -> Result<Option<Type>, String> {
     let infos: Option<Vec<IndexInfo>> = session.ask("getIndexInfosOfType", json!({ "type": holder.id }))?;
     let by_number = |info: &IndexInfo| info.key.flags & type_flags::NUMBER != 0;
-    Ok(infos.unwrap_or_default().into_iter().find(by_number).map(|info| info.value))
+    Ok(infos
+        .unwrap_or_default()
+        .into_iter()
+        .find(by_number)
+        .map(|info| info.value))
 }
 
 fn stepped(session: &mut Session, holder: &Type, step: &Step, location: &str) -> Result<Option<Type>, String> {

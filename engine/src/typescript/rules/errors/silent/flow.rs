@@ -20,8 +20,20 @@ const CARRIERS: [&str; 8] = [
     "ConditionalExpression",
 ];
 const TEXT_METHODS: [&str; 14] = [
-    "toString", "toJSON", "trim", "slice", "substring", "split", "join", "replace", "replaceAll", "concat",
-    "toUpperCase", "toLowerCase", "padEnd", "at",
+    "toString",
+    "toJSON",
+    "trim",
+    "slice",
+    "substring",
+    "split",
+    "join",
+    "replace",
+    "replaceAll",
+    "concat",
+    "toUpperCase",
+    "toLowerCase",
+    "padEnd",
+    "at",
 ];
 static MONITORING: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
@@ -39,17 +51,22 @@ pub struct Flow<'a, 'b, 'l, 's> {
 
 impl<'s> Flow<'_, '_, '_, 's> {
     pub fn is_used(&mut self, value: Node<'s>) -> bool {
-        let Some(parent) = value.parent().filter(|_| value != self.handler) else { return true };
+        let Some(parent) = value.parent().filter(|_| value != self.handler) else {
+            return true;
+        };
         match parent.kind() {
             "MemberExpression" | "LogicalExpression" => self.is_used(parent),
             kind if TYPE_WRAPPERS.contains(&kind) || CARRIERS.contains(&kind) => self.is_used(parent),
             "UnaryExpression" => {
                 let dropped = parent.text("operator").as_deref() == Some("void");
-                !dropped && (parent.parent().is_some_and(|outer| outer.is("ExpressionStatement")) || self.is_used(parent))
+                !dropped
+                    && (parent.parent().is_some_and(|outer| outer.is("ExpressionStatement")) || self.is_used(parent))
             }
             "BinaryExpression" => !self.is_shape_or_text(parent) || self.is_used(parent),
             "CallExpression" => self.call_uses(parent, value),
-            "NewExpression" => parent.parent().is_some_and(|outer| outer.is("ExpressionStatement")) || self.is_used(parent),
+            "NewExpression" => {
+                parent.parent().is_some_and(|outer| outer.is("ExpressionStatement")) || self.is_used(parent)
+            }
             "IfStatement" => self.branching_uses(parent, value),
             "VariableDeclarator" => {
                 let pattern = parent.node("id").filter(|_| parent.node("init") == Some(value));
@@ -110,7 +127,13 @@ impl<'s> Flow<'_, '_, '_, 's> {
                     return true;
                 }
             } else if !(CARRIERS.contains(&kind) || TYPE_WRAPPERS.contains(&kind))
-                && !["MemberExpression", "LogicalExpression", "BinaryExpression", "UnaryExpression"].contains(&kind)
+                && ![
+                    "MemberExpression",
+                    "LogicalExpression",
+                    "BinaryExpression",
+                    "UnaryExpression",
+                ]
+                .contains(&kind)
             {
                 return false;
             }
@@ -123,10 +146,15 @@ impl<'s> Flow<'_, '_, '_, 's> {
         if statement.node("test") != Some(test) {
             return true;
         }
-        let flag = |node: Node| node.is("MemberExpression") && member_name(node).is_some_and(|name| !SHAPE_MEMBERS.contains(&name.as_str()));
+        let flag = |node: Node| {
+            node.is("MemberExpression") && member_name(node).is_some_and(|name| !SHAPE_MEMBERS.contains(&name.as_str()))
+        };
         let caught = pattern_names(self.handler.node("param"));
         let on_caught = |node: Node| {
-            let object = node.node("object").map(unwrap).and_then(|object| object.name().map(|name| name.to_string()));
+            let object = node
+                .node("object")
+                .map(unwrap)
+                .and_then(|object| object.name().map(|name| name.to_string()));
             flag(node) && object.is_some_and(|name| caught.contains(&name))
         };
         let mut tested = unwrap(test);
@@ -134,35 +162,56 @@ impl<'s> Flow<'_, '_, '_, 's> {
             let Some(inner) = tested.node("argument") else { break };
             tested = unwrap(inner);
         }
-        let branches = ["consequent", "alternate"].into_iter().filter_map(|key| statement.node(key));
-        flag(tested) || test.descendants().into_iter().any(on_caught) || !branches.into_iter().all(|branch| self.logs.branches_log(branch, self.handler))
+        let branches = ["consequent", "alternate"]
+            .into_iter()
+            .filter_map(|key| statement.node(key));
+        flag(tested)
+            || test.descendants().into_iter().any(on_caught)
+            || !branches
+                .into_iter()
+                .all(|branch| self.logs.branches_log(branch, self.handler))
     }
 
     fn assignment_uses(&mut self, assignment: Node<'s>, value: Node<'s>) -> bool {
         if assignment.node("right") != Some(value) {
             return false;
         }
-        let Some(target) = assignment.node("left").map(unwrap) else { return true };
+        let Some(target) = assignment.node("left").map(unwrap) else {
+            return true;
+        };
         !self.logs.declared_within(target, self.handler) || self.symbol_used(target)
     }
 
     fn pattern_used(&mut self, pattern: Node<'s>) -> bool {
-        let identifiers = std::iter::once(pattern).chain(pattern.descendants()).filter(|node| node.is("Identifier"));
-        identifiers.collect::<Vec<_>>().into_iter().any(|identifier| {
-            self.logs.declared_within(identifier, self.handler) && self.symbol_used(identifier)
-        })
+        let identifiers = std::iter::once(pattern)
+            .chain(pattern.descendants())
+            .filter(|node| node.is("Identifier"));
+        identifiers
+            .collect::<Vec<_>>()
+            .into_iter()
+            .any(|identifier| self.logs.declared_within(identifier, self.handler) && self.symbol_used(identifier))
     }
 
     fn symbol_used(&mut self, identifier: Node<'s>) -> bool {
-        let Some(symbol) = self.logs.scopes.variable_named(identifier) else { return true };
+        let Some(symbol) = self.logs.scopes.variable_named(identifier) else {
+            return true;
+        };
         if self.seen.contains(&symbol) {
             return false;
         }
         self.seen.push(symbol);
-        let reads = self.logs.scopes.references(symbol).into_iter().filter(|reference| reference.read);
+        let reads = self
+            .logs
+            .scopes
+            .references(symbol)
+            .into_iter()
+            .filter(|reference| reference.read);
         reads.collect::<Vec<_>>().into_iter().any(|reference| {
             let read = reference.identifier;
-            let collecting = read.parent().filter(|member| member.is("MemberExpression")).and_then(|member| member.parent());
+            let collecting = read
+                .parent()
+                .filter(|member| member.is("MemberExpression"))
+                .and_then(|member| member.parent());
             !collecting.is_some_and(|call| self.logs.collects_locally(call, self.handler)) && self.is_used(read)
         })
     }

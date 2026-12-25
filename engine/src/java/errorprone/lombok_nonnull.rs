@@ -29,14 +29,29 @@ fn method_of(parameter: Node) -> Option<Node> {
 }
 
 pub fn placement<'t>(annotation: Node<'t>) -> Placement<'t> {
-    let Some(holder) = parent(annotation) else { return Placement::Nothing };
-    let parameter = parent(holder).filter(|parameter| holder.kind() == "modifiers" && matches!(parameter.kind(), "formal_parameter" | "spread_parameter"));
+    let Some(holder) = parent(annotation) else {
+        return Placement::Nothing;
+    };
+    let parameter = parent(holder).filter(|parameter| {
+        holder.kind() == "modifiers" && matches!(parameter.kind(), "formal_parameter" | "spread_parameter")
+    });
     let Some(parameter) = parameter else {
         let in_parameter = crate::engine::source::ancestor(annotation, &["formal_parameter", "spread_parameter"]);
-        return if in_parameter.is_some() { Placement::Unmodelled } else { Placement::Nothing };
+        return if in_parameter.is_some() {
+            Placement::Unmodelled
+        } else {
+            Placement::Nothing
+        };
     };
-    if let Some(record) = parent(parameter).and_then(parent).filter(|owner| owner.kind() == "record_declaration") {
-        return if writes_canonical(record) { Placement::Unmodelled } else { Placement::Nothing };
+    if let Some(record) = parent(parameter)
+        .and_then(parent)
+        .filter(|owner| owner.kind() == "record_declaration")
+    {
+        return if writes_canonical(record) {
+            Placement::Unmodelled
+        } else {
+            Placement::Nothing
+        };
     }
     match method_of(parameter) {
         Some(method) if method.child_by_field_name("body").is_some() => Placement::Parameter(parameter),
@@ -46,14 +61,29 @@ pub fn placement<'t>(annotation: Node<'t>) -> Placement<'t> {
 
 /// Whether a record writes its canonical constructor: a compact one, or one with a parameter per component.
 pub(super) fn writes_canonical(record: Node) -> bool {
-    let components = record.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-    let components = components.iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).count();
-    let body = record.child_by_field_name("body").map(named_children).unwrap_or_default();
+    let components = record
+        .child_by_field_name("parameters")
+        .map(named_children)
+        .unwrap_or_default();
+    let components = components
+        .iter()
+        .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+        .count();
+    let body = record
+        .child_by_field_name("body")
+        .map(named_children)
+        .unwrap_or_default();
     body.iter().any(|member| match member.kind() {
         "compact_constructor_declaration" => true,
         "constructor_declaration" => {
-            let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-            list.iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).count() == components
+            let list = member
+                .child_by_field_name("parameters")
+                .map(named_children)
+                .unwrap_or_default();
+            list.iter()
+                .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+                .count()
+                == components
         }
         _ => false,
     })
@@ -61,7 +91,9 @@ pub(super) fn writes_canonical(record: Node) -> bool {
 
 fn name_of<'a>(context: &'a Context, parameter: Node) -> Option<&'a str> {
     let name = parameter.child_by_field_name("name").or_else(|| {
-        let declarator = named_children(parameter).into_iter().find(|part| part.kind() == "variable_declarator")?;
+        let declarator = named_children(parameter)
+            .into_iter()
+            .find(|part| part.kind() == "variable_declarator")?;
         declarator.child_by_field_name("name")
     })?;
     Some(context.text(name))
@@ -71,8 +103,14 @@ fn name_of<'a>(context: &'a Context, parameter: Node) -> Option<&'a str> {
 fn checked_name<'a>(context: &'a Context, statement: Node) -> Option<&'a str> {
     match statement.kind() {
         "expression_statement" => {
-            let mut expression = named_children(statement).into_iter().find(|part| !part.kind().ends_with("comment"))?;
-            if expression.kind() == "assignment_expression" && expression.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=") {
+            let mut expression = named_children(statement)
+                .into_iter()
+                .find(|part| !part.kind().ends_with("comment"))?;
+            if expression.kind() == "assignment_expression"
+                && expression
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| context.text(operator) == "=")
+            {
                 expression = expression.child_by_field_name("right")?;
             }
             if expression.kind() != "method_invocation" {
@@ -89,14 +127,22 @@ fn checked_name<'a>(context: &'a Context, statement: Node) -> Option<&'a str> {
         "if_statement" => {
             let mut then = statement.child_by_field_name("consequence")?;
             if then.kind() == "block" {
-                then = named_children(then).into_iter().find(|part| !part.kind().ends_with("comment"))?;
+                then = named_children(then)
+                    .into_iter()
+                    .find(|part| !part.kind().ends_with("comment"))?;
             }
             if then.kind() != "throw_statement" {
                 return None;
             }
             compared(context, statement.child_by_field_name("condition")?, "==")
         }
-        "assert_statement" => compared(context, named_children(statement).into_iter().find(|part| !part.kind().ends_with("comment"))?, "!="),
+        "assert_statement" => compared(
+            context,
+            named_children(statement)
+                .into_iter()
+                .find(|part| !part.kind().ends_with("comment"))?,
+            "!=",
+        ),
         _ => None,
     }
 }
@@ -104,7 +150,10 @@ fn checked_name<'a>(context: &'a Context, statement: Node) -> Option<&'a str> {
 /// `x == null` (or `!=`): the name `x`.
 fn compared<'a>(context: &'a Context, condition: Node, operator: &str) -> Option<&'a str> {
     let condition = unparenthesized(condition);
-    let same = condition.kind() == "binary_expression" && condition.child_by_field_name("operator").is_some_and(|op| context.text(op) == operator);
+    let same = condition.kind() == "binary_expression"
+        && condition
+            .child_by_field_name("operator")
+            .is_some_and(|op| context.text(op) == operator);
     let left = condition.child_by_field_name("left").filter(|_| same)?;
     let right = condition.child_by_field_name("right")?;
     (left.kind() == "identifier" && right.kind() == "null_literal").then(|| context.text(left))
@@ -125,7 +174,12 @@ fn already_checked(context: &Context, body: Node, name: &str) -> bool {
         match statement.kind() {
             "explicit_constructor_invocation" => continue,
             "try_statement" | "try_with_resources_statement" | "synchronized_statement" => {
-                let Some(inner) = statement.child_by_field_name("body").or_else(|| children(statement).into_iter().find(|part| part.kind() == "block")) else { return false };
+                let Some(inner) = statement
+                    .child_by_field_name("body")
+                    .or_else(|| children(statement).into_iter().find(|part| part.kind() == "block"))
+                else {
+                    return false;
+                };
                 list = statements(inner);
                 at = 0;
                 continue;
@@ -154,11 +208,24 @@ pub fn checked_parameters<'t>(context: &Context, method: Node<'t>) -> Option<Vec
 
 /// The parameters of a method Lombok writes a null check of any kind for, whatever the configuration says.
 pub fn guarded_parameters<'t>(context: &Context, method: Node<'t>) -> Vec<Node<'t>> {
-    let Some(body) = method.child_by_field_name("body") else { return Vec::new() };
-    let list = method.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-    let annotated = list.into_iter().filter(|parameter| super::lombok_rewrites::non_null(context, *parameter));
-    let reference = |parameter: &Node| parameter.kind() == "spread_parameter" || parameter.child_by_field_name("type").is_some_and(|kind| !PRIMITIVES.contains(&kind.kind()));
-    let unchecked = |parameter: &Node| name_of(context, *parameter).is_some_and(|name| !already_checked(context, body, name));
+    let Some(body) = method.child_by_field_name("body") else {
+        return Vec::new();
+    };
+    let list = method
+        .child_by_field_name("parameters")
+        .map(named_children)
+        .unwrap_or_default();
+    let annotated = list
+        .into_iter()
+        .filter(|parameter| super::lombok_rewrites::non_null(context, *parameter));
+    let reference = |parameter: &Node| {
+        parameter.kind() == "spread_parameter"
+            || parameter
+                .child_by_field_name("type")
+                .is_some_and(|kind| !PRIMITIVES.contains(&kind.kind()))
+    };
+    let unchecked =
+        |parameter: &Node| name_of(context, *parameter).is_some_and(|name| !already_checked(context, body, name));
     annotated.filter(reference).filter(unchecked).collect()
 }
 

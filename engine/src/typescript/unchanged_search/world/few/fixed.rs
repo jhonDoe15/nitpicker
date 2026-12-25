@@ -35,7 +35,9 @@ impl World {
                     self.fixed(module, object, seen) && given.iter().all(|item| self.fixed(module, item.value, seen))
                 }
                 Called::Global { .. } => given.iter().all(|item| self.fixed(module, item.value, seen)),
-                Called::Project { module: home, function, .. } => {
+                Called::Project {
+                    module: home, function, ..
+                } => {
                     let answers = self.module(home).answers(function);
                     !answers.is_empty() && answers.into_iter().all(|answer| self.fixed(home, answer, seen))
                 }

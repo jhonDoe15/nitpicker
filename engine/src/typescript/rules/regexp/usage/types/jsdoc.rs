@@ -1,8 +1,8 @@
 //! `getJSDoc` of the plugin's type tracker: the `/** ... */` block written right before a node, its tags read the
 //! way comment-parser reads them. Only a type that is one name is read; any other type the tracker would parse
 //! with jsdoc-type-pratt-parser leaves the file to ESLint.
-use super::data::{Return, Ty, array, function};
 use super::calls::unknown_array;
+use super::data::{Return, Ty, array, function};
 use super::tables::Builtin;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
@@ -100,7 +100,9 @@ impl Comments<'_> {
 }
 
 fn at_end(text: &str, start: u32) -> usize {
-    text[start as usize..].find("*/").map_or(text.len(), |found| start as usize + found)
+    text[start as usize..]
+        .find("*/")
+        .map_or(text.len(), |found| start as usize + found)
 }
 
 /// The tags of a block's value, a tag being a line that starts with `@` once its `*` is taken off.
@@ -115,9 +117,17 @@ pub fn parse(value: &str) -> Doc {
         let line = line.strip_prefix('*').unwrap_or(line).trim_start_matches(is_space);
         let was_fenced = fenced;
         fenced ^= line.matches("```").count() % 2 == 1;
-        let Some(rest) = line.strip_prefix('@').filter(|rest| !was_fenced && !rest.starts_with(is_space) && !rest.is_empty()) else { continue };
+        let Some(rest) = line
+            .strip_prefix('@')
+            .filter(|rest| !was_fenced && !rest.starts_with(is_space) && !rest.is_empty())
+        else {
+            continue;
+        };
         let tag_end = rest.find(is_space).unwrap_or(rest.len());
-        let (tag, mut rest) = (rest[..tag_end].to_string(), rest[tag_end..].trim_start_matches(is_space));
+        let (tag, mut rest) = (
+            rest[..tag_end].to_string(),
+            rest[tag_end..].trim_start_matches(is_space),
+        );
         let mut kind = None;
         if rest.starts_with('{') {
             match braced(rest) {
@@ -131,7 +141,11 @@ pub fn parse(value: &str) -> Doc {
         let named = TAGS[0].1.contains(&tag.as_str());
         let typed = named || TAGS.iter().any(|(_, names)| names.contains(&tag.as_str()));
         unsure |= typed && rest.is_empty() && (kind.is_none() || named);
-        tags.push(Tag { tag, kind, name: name(rest) });
+        tags.push(Tag {
+            tag,
+            kind,
+            name: name(rest),
+        });
     }
     if unsure {
         for tag in &mut tags {
@@ -162,33 +176,50 @@ fn braced(text: &str) -> Option<&str> {
 /// The name of a tag; a bracketed optional name without its default, or an empty one where the engine is unsure.
 fn name(rest: &str) -> String {
     if let Some(inner) = rest.strip_prefix('[') {
-        let Some(close) = inner.find(']') else { return String::new() };
+        let Some(close) = inner.find(']') else {
+            return String::new();
+        };
         let inner = &inner[..close];
         return inner.split('=').next().unwrap_or("").trim().to_string();
     }
     rest.split(is_space).next().unwrap_or("").to_string()
 }
 
-const TAGS: [(&str, &[&str]); 3] = [("param", &["param", "arg", "argument"]), ("returns", &["returns", "return"]), ("type", &["type"])];
+const TAGS: [(&str, &[&str]); 3] = [
+    ("param", &["param", "arg", "argument"]),
+    ("returns", &["returns", "return"]),
+    ("type", &["type"]),
+];
 
 impl Doc {
     fn names(kind: &str) -> &'static [&'static str] {
-        TAGS.iter().find(|(name, _)| *name == kind).map_or(&[], |(_, names)| names)
+        TAGS.iter()
+            .find(|(name, _)| *name == kind)
+            .map_or(&[], |(_, names)| names)
     }
 
     /// `getTag(name)`: the first tag of the kind.
     pub fn tag(&self, kind: &str) -> Option<&Tag> {
-        self.tags.iter().find(|tag| Self::names(kind).contains(&tag.tag.as_str()))
+        self.tags
+            .iter()
+            .find(|tag| Self::names(kind).contains(&tag.tag.as_str()))
     }
 
     /// `parseParams().get(path)`: the tag a parameter path names, through dotted names and positions.
     pub fn param(&self, path: &[(Option<String>, Option<usize>)]) -> Option<&Tag> {
         let mut roots: Vec<Param> = Vec::new();
-        for tag in self.tags.iter().filter(|tag| Self::names("param").contains(&tag.tag.as_str())) {
+        for tag in self
+            .tags
+            .iter()
+            .filter(|tag| Self::names("param").contains(&tag.tag.as_str()))
+        {
             let parts: Vec<String> = tag.name.split('.').map(String::from).collect();
             add(&mut roots, &parts, tag);
         }
-        let unsure = self.tags.iter().find(|tag| self.unsure && Self::names("param").contains(&tag.tag.as_str()));
+        let unsure = self
+            .tags
+            .iter()
+            .find(|tag| self.unsure && Self::names("param").contains(&tag.tag.as_str()));
         get(&roots, path).or(unsure)
     }
 }
@@ -202,16 +233,28 @@ struct Param<'d> {
 fn add<'d>(params: &mut Vec<Param<'d>>, parts: &[String], tag: &'d Tag) {
     let name = parts.first().cloned().unwrap_or_default();
     if parts.len() > 1
-        && let Some(root) = params.iter_mut().find(|param| param.name.as_deref() == Some(name.as_str()))
+        && let Some(root) = params
+            .iter_mut()
+            .find(|param| param.name.as_deref() == Some(name.as_str()))
     {
         return add(&mut root.children, &parts[1..], tag);
     }
-    params.push(Param { name: (!name.is_empty()).then_some(name), tag, children: Vec::new() });
+    params.push(Param {
+        name: (!name.is_empty()).then_some(name),
+        tag,
+        children: Vec::new(),
+    });
 }
 
 fn get<'d>(params: &[Param<'d>], path: &[(Option<String>, Option<usize>)]) -> Option<&'d Tag> {
     let ((name, index), rest) = path.split_first()?;
-    let pick = |param: &Param<'d>| if rest.is_empty() { Some(param.tag) } else { get(&param.children, rest) };
+    let pick = |param: &Param<'d>| {
+        if rest.is_empty() {
+            Some(param.tag)
+        } else {
+            get(&param.children, rest)
+        }
+    };
     if let Some(name) = name.as_deref().filter(|name| !name.is_empty())
         && let Some(param) = params.iter().find(|param| param.name.as_deref() == Some(name))
     {
@@ -222,7 +265,9 @@ fn get<'d>(params: &[Param<'d>], path: &[(Option<String>, Option<usize>)]) -> Op
 
 /// `typeTextToTypeInfo` of a tag's type.
 pub fn read<'v>(tag: Option<&Tag>) -> Read<'v> {
-    let Some(text) = tag.and_then(|tag| tag.kind.as_deref()) else { return Ok(None) };
+    let Some(text) = tag.and_then(|tag| tag.kind.as_deref()) else {
+        return Ok(None);
+    };
     if text.is_empty() {
         return Ok(None);
     }
@@ -235,7 +280,10 @@ pub fn read<'v>(tag: Option<&Tag>) -> Read<'v> {
 
 /// `typeNameToTypeInfo` of a type that is one name.
 fn named<'v>(text: &str) -> Read<'v> {
-    if text.is_empty() || !text.chars().all(is_identifier) || text.starts_with(|character: char| character.is_ascii_digit()) {
+    if text.is_empty()
+        || !text.chars().all(is_identifier)
+        || text.starts_with(|character: char| character.is_ascii_digit())
+    {
         return Err(());
     }
     Ok(match text {

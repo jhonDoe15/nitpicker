@@ -24,7 +24,11 @@ impl Options<'_> {
         Owned {
             string: texts(self.string),
             boolean: texts(self.boolean),
-            alias: self.alias.iter().map(|(key, names)| ((*key).to_string(), texts(names))).collect(),
+            alias: self
+                .alias
+                .iter()
+                .map(|(key, names)| ((*key).to_string(), texts(names)))
+                .collect(),
             double_dash: self.double_dash,
         }
     }
@@ -32,7 +36,11 @@ impl Options<'_> {
 
 enum Token {
     Positional(String),
-    Option { name: String, raw_name: String, value: Option<String> },
+    Option {
+        name: String,
+        raw_name: String,
+        value: Option<String>,
+    },
     Terminator,
 }
 
@@ -68,10 +76,21 @@ pub fn parse_owned(argv: &[String], options: &Owned) -> Option<Js> {
         }
     }
     let canonical = |name: &str| {
-        canonical_of.iter().find(|(alias, _)| alias == name).map_or(name.to_string(), |(_, key)| key.clone())
+        canonical_of
+            .iter()
+            .find(|(alias, _)| alias == name)
+            .map_or(name.to_string(), |(_, key)| key.clone())
     };
-    let args: Vec<String> =
-        argv.iter().map(|arg| if short_with_value(arg) { format!("-{arg}") } else { arg.clone() }).collect();
+    let args: Vec<String> = argv
+        .iter()
+        .map(|arg| {
+            if short_with_value(arg) {
+                format!("-{arg}")
+            } else {
+                arg.clone()
+            }
+        })
+        .collect();
     let tokens = tokens(args);
     let mut positionals = Vec::new();
     let mut dd = Vec::new();
@@ -93,12 +112,22 @@ pub fn parse_owned(argv: &[String], options: &Owned) -> Option<Js> {
             Token::Positional(value) if terminated && options.double_dash => dd.push(Js::Text(value.clone())),
             Token::Positional(value) if !consumed[index] => positionals.push(coerce(value)?),
             Token::Positional(_) => {}
-            Token::Option { name, raw_name, value: None } if raw_name.starts_with("--no-") => {
+            Token::Option {
+                name,
+                raw_name,
+                value: None,
+            } if raw_name.starts_with("--no-") => {
                 set(&name.chars().skip(3).collect::<String>(), Js::Bool(false));
             }
             Token::Option { name, value, .. } => {
                 let is_string = strings.contains(name);
-                let read = |text: &str| if is_string { Some(Js::Text(text.to_string())) } else { coerce(text) };
+                let read = |text: &str| {
+                    if is_string {
+                        Some(Js::Text(text.to_string()))
+                    } else {
+                        coerce(text)
+                    }
+                };
                 if booleans.contains(name) {
                     set(name, Js::Bool(value.as_deref() != Some("false")));
                 } else if let Some(value) = value {
@@ -107,7 +136,14 @@ pub fn parse_owned(argv: &[String], options: &Owned) -> Option<Js> {
                     consumed[index + 1] = true;
                     set(name, read(next)?);
                 } else {
-                    set(name, if is_string { Js::Text(String::new()) } else { Js::Bool(true) });
+                    set(
+                        name,
+                        if is_string {
+                            Js::Text(String::new())
+                        } else {
+                            Js::Bool(true)
+                        },
+                    );
                 }
             }
         }
@@ -120,8 +156,10 @@ pub fn parse_owned(argv: &[String], options: &Owned) -> Option<Js> {
     }
     let mut result = vec![("_".to_string(), Js::List(positionals))];
     for (key, value) in store {
-        let names =
-            groups.iter().find(|(group, _)| *group == key).map_or_else(|| vec![key.clone()], |(_, n)| n.clone());
+        let names = groups
+            .iter()
+            .find(|(group, _)| *group == key)
+            .map_or_else(|| vec![key.clone()], |(_, n)| n.clone());
         for name in names {
             let root = name.split('.').next().unwrap_or_default();
             if name.split('.').any(is_prototype_key) || root == "_" || root == "--" {
@@ -181,21 +219,36 @@ fn tokens(args: Vec<String>) -> Vec<Token> {
         }
         let short = chars.len() >= 2 && chars[0] == '-' && chars[1] != '-';
         if short && chars.len() == 2 {
-            tokens.push(Token::Option { name: chars[1].to_string(), raw_name: arg.clone(), value: None });
+            tokens.push(Token::Option {
+                name: chars[1].to_string(),
+                raw_name: arg.clone(),
+                value: None,
+            });
         } else if short {
             for (offset, c) in chars[1..].iter().enumerate() {
                 remaining.insert(offset, format!("-{c}"));
             }
         } else if chars.len() > 2 && arg.starts_with("--") {
             let has_value = chars[3..].contains(&'=');
-            match chars[2..].iter().position(|&c| c == '=').map(|at| at + 2).filter(|_| has_value) {
-                None => {
-                    tokens.push(Token::Option { name: chars[2..].iter().collect(), raw_name: arg.clone(), value: None })
-                }
+            match chars[2..]
+                .iter()
+                .position(|&c| c == '=')
+                .map(|at| at + 2)
+                .filter(|_| has_value)
+            {
+                None => tokens.push(Token::Option {
+                    name: chars[2..].iter().collect(),
+                    raw_name: arg.clone(),
+                    value: None,
+                }),
                 Some(at) => {
                     let name: String = chars[2..at].iter().collect();
                     let value = Some(chars[at + 1..].iter().collect());
-                    tokens.push(Token::Option { raw_name: format!("--{name}"), name, value });
+                    tokens.push(Token::Option {
+                        raw_name: format!("--{name}"),
+                        name,
+                        value,
+                    });
                 }
             }
         } else {

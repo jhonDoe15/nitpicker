@@ -1,15 +1,22 @@
 //! `reach/browser-hooks.mts` `returnsTypeofTest`: whether every value a hook returns is a combination of `typeof`
 //! checks on browser globals.
 use oxc_ast::ast::{
-    ArrowFunctionBody, ArrowFunctionExpression, Class, Declaration, ExportDefaultDeclarationKind, Expression, Function, FunctionBody,
-    Program, ReturnStatement, Statement, VariableDeclaration,
+    ArrowFunctionBody, ArrowFunctionExpression, Class, Declaration, ExportDefaultDeclarationKind, Expression, Function,
+    FunctionBody, Program, ReturnStatement, Statement, VariableDeclaration,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_semantic::ScopeFlags;
 use oxc_syntax::operator::{BinaryOperator, LogicalOperator, UnaryOperator};
 use std::collections::HashMap;
 
-pub const BROWSER_GLOBALS: [&str; 6] = ["window", "document", "navigator", "localStorage", "sessionStorage", "matchMedia"];
+pub const BROWSER_GLOBALS: [&str; 6] = [
+    "window",
+    "document",
+    "navigator",
+    "localStorage",
+    "sessionStorage",
+    "matchMedia",
+];
 
 fn without_parentheses<'b, 'a>(mut expression: &'b Expression<'a>) -> &'b Expression<'a> {
     while let Expression::ParenthesizedExpression(inner) = expression {
@@ -19,15 +26,22 @@ fn without_parentheses<'b, 'a>(mut expression: &'b Expression<'a>) -> &'b Expres
 }
 
 fn typeof_global(expression: &Expression) -> bool {
-    let Expression::UnaryExpression(unary) = without_parentheses(expression) else { return false };
+    let Expression::UnaryExpression(unary) = without_parentheses(expression) else {
+        return false;
+    };
     matches!(&unary.argument, Expression::Identifier(name) if unary.operator == UnaryOperator::Typeof && BROWSER_GLOBALS.contains(&name.name.as_str()))
 }
 
 fn is_typeof_comparison(expression: &Expression) -> bool {
-    let Expression::BinaryExpression(binary) = expression else { return false };
+    let Expression::BinaryExpression(binary) = expression else {
+        return false;
+    };
     let equality = matches!(
         binary.operator,
-        BinaryOperator::Equality | BinaryOperator::StrictEquality | BinaryOperator::Inequality | BinaryOperator::StrictInequality
+        BinaryOperator::Equality
+            | BinaryOperator::StrictEquality
+            | BinaryOperator::Inequality
+            | BinaryOperator::StrictInequality
     );
     equality && (typeof_global(&binary.left) || typeof_global(&binary.right))
 }
@@ -73,7 +87,10 @@ impl<'a> Visit<'a> for Returns {
 }
 
 fn block_returns_typeof(body: &FunctionBody) -> bool {
-    let mut returns = Returns { count: 0, typeof_only: true };
+    let mut returns = Returns {
+        count: 0,
+        typeof_only: true,
+    };
     walk::walk_function_body(&mut returns, body);
     returns.count > 0 && returns.typeof_only
 }
@@ -92,7 +109,9 @@ fn arrow_returns_typeof(arrow: &ArrowFunctionExpression) -> bool {
 fn declared_value(variables: &VariableDeclaration, found: &mut HashMap<String, bool>) {
     let mut seen: Vec<&str> = Vec::new();
     for declarator in &variables.declarations {
-        let Some(id) = declarator.id.get_binding_identifier() else { continue };
+        let Some(id) = declarator.id.get_binding_identifier() else {
+            continue;
+        };
         if seen.contains(&id.name.as_str()) {
             continue;
         }
@@ -108,7 +127,9 @@ fn declared_value(variables: &VariableDeclaration, found: &mut HashMap<String, b
 
 fn declared_function(function: &Function, found: &mut HashMap<String, bool>) {
     if let Some(id) = &function.id {
-        found.entry(id.name.to_string()).or_insert_with(|| function_returns_typeof(function));
+        found
+            .entry(id.name.to_string())
+            .or_insert_with(|| function_returns_typeof(function));
     }
 }
 

@@ -19,7 +19,11 @@ fn binding_identifiers<'v>(pattern: Node<'v>, found: &mut Vec<Node<'v>>) {
         "Identifier" => found.push(pattern),
         "ObjectPattern" => {
             for property in pattern.nodes("properties") {
-                let inner = if property.is("Property") { property.node("value") } else { Some(property) };
+                let inner = if property.is("Property") {
+                    property.node("value")
+                } else {
+                    Some(property)
+                };
                 if let Some(inner) = inner {
                     binding_identifiers(inner, found);
                 }
@@ -52,11 +56,16 @@ fn binding_identifiers<'v>(pattern: Node<'v>, found: &mut Vec<Node<'v>>) {
 fn is_signal_variable(scopes: &Scopes, symbol: SymbolId) -> bool {
     let mut definitions = scopes.defs(symbol);
     definitions.sort_by_key(|definition| (definition.kind != DefKind::Parameter, definition.name.start()));
-    let Some(definition) = definitions.first() else { return false };
+    let Some(definition) = definitions.first() else {
+        return false;
+    };
     definition.kind == DefKind::Parameter
         && definition.name.is("Identifier")
         && definition.name.node("typeAnnotation").is_none()
-        && definition.name.name().is_some_and(|name| UNTYPED_NAMES.contains(&name.as_ref()))
+        && definition
+            .name
+            .name()
+            .is_some_and(|name| UNTYPED_NAMES.contains(&name.as_ref()))
 }
 
 /// `signalsInScope`: the signal variables of the functions around a node, the nearest function first.
@@ -68,9 +77,14 @@ pub fn signals_in_scope(scopes: &Scopes, node: Node) -> Vec<Signal> {
             binding_identifiers(parameter, &mut names);
         }
         for identifier in names {
-            let Some(symbol) = scopes.variable_named(identifier) else { continue };
+            let Some(symbol) = scopes.variable_named(identifier) else {
+                continue;
+            };
             if found.iter().all(|signal| signal.symbol != symbol) && is_signal_variable(scopes, symbol) {
-                found.push(Signal { symbol, name: scopes.name(symbol).to_string() });
+                found.push(Signal {
+                    symbol,
+                    name: scopes.name(symbol).to_string(),
+                });
             }
         }
     }

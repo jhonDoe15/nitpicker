@@ -20,17 +20,43 @@ const SYNCHRONOUS: &str = "org/springframework/core/task/SyncTaskExecutor";
 const THREAD: &str = "java/lang/Thread";
 /// Calls that take a function object and run it, besides the stream steps and the ones that start work.
 const RUNNERS: Calls = &[
-    ("java/util/Optional", &["map", "flatMap", "ifPresent", "ifPresentOrElse", "filter", "orElseGet", "or"]),
-    ("java/util/Map", &["computeIfAbsent", "computeIfPresent", "compute", "merge", "forEach"]),
-    ("java/util/concurrent/CompletionStage", &["thenApply", "thenAccept", "thenRun", "thenCompose", "whenComplete"]),
-    ("org/springframework/transaction/support/TransactionOperations", &["execute", "executeWithoutResult"]),
+    (
+        "java/util/Optional",
+        &[
+            "map",
+            "flatMap",
+            "ifPresent",
+            "ifPresentOrElse",
+            "filter",
+            "orElseGet",
+            "or",
+        ],
+    ),
+    (
+        "java/util/Map",
+        &["computeIfAbsent", "computeIfPresent", "compute", "merge", "forEach"],
+    ),
+    (
+        "java/util/concurrent/CompletionStage",
+        &["thenApply", "thenAccept", "thenRun", "thenCompose", "whenComplete"],
+    ),
+    (
+        "org/springframework/transaction/support/TransactionOperations",
+        &["execute", "executeWithoutResult"],
+    ),
 ];
 /// Calls that wait for work without holding its future.
 const HOLDS: Calls = &[
     ("java/util/concurrent/CountDownLatch", &["await"]),
     ("java/util/concurrent/CyclicBarrier", &["await"]),
-    ("java/util/concurrent/Phaser", &["arriveAndAwaitAdvance", "awaitAdvance"]),
-    ("java/util/concurrent/ExecutorService", &["awaitTermination", "close", "invokeAll"]),
+    (
+        "java/util/concurrent/Phaser",
+        &["arriveAndAwaitAdvance", "awaitAdvance"],
+    ),
+    (
+        "java/util/concurrent/ExecutorService",
+        &["awaitTermination", "close", "invokeAll"],
+    ),
     ("java/util/concurrent/CompletionService", &["take"]),
     ("java/util/concurrent/ForkJoinTask", &["join", "invoke"]),
     (THREAD, &["join"]),
@@ -39,9 +65,8 @@ const HOLDS: Calls = &[
 const JOINS: Calls = &[(FUTURES[0], &["get", "resultNow"]), (FUTURES[1], &["join", "get"])];
 
 pub(super) fn listed(program: &Program, table: Calls, call: &Member) -> bool {
-    let matches = |(kind, names): &(&str, &[&str])| {
-        names.contains(&&*call.name) && program.index.is_subtype(&call.owner, kind)
-    };
+    let matches =
+        |(kind, names): &(&str, &[&str])| names.contains(&&*call.name) && program.index.is_subtype(&call.owner, kind);
     table.iter().any(matches)
 }
 
@@ -53,13 +78,17 @@ fn maker(program: &Program, flow: &MethodFlow) -> Option<(Rc<MethodFlow>, Option
     }
     let outer = flow.owner.class.outer_class.as_deref().unwrap_or(flow.owner_name());
     let node = program.index.node(outer)?;
-    (0..node.class.methods.len()).map(|at| program.flow(node, at)).filter(|method| method.id != flow.id).find_map(
-        |method| {
+    (0..node.class.methods.len())
+        .map(|at| program.flow(node, at))
+        .filter(|method| method.id != flow.id)
+        .find_map(|method| {
             let made = program.lambdas(&method);
-            let consumer = made.iter().find(|made| made.bodies.iter().any(|body| body.id == flow.id))?.consumer;
+            let consumer = made
+                .iter()
+                .find(|made| made.bodies.iter().any(|body| body.id == flow.id))?
+                .consumer;
             Some((method, consumer))
-        },
-    )
+        })
 }
 
 /// The method the code is written in and, for a function object's body, those around it.
@@ -88,7 +117,10 @@ pub(super) fn holds(program: &Program, flow: &Rc<MethodFlow>) -> bool {
 fn runner(program: &Program, call: &Member) -> bool {
     let walker = Walker::new(program, false);
     let thread = &*call.name == "<init>" && program.index.is_subtype(&call.owner, THREAD);
-    thread || walker.iterating(call) || walker.is_async(call) || listed(program, RUNNERS, call)
+    thread
+        || walker.iterating(call)
+        || walker.is_async(call)
+        || listed(program, RUNNERS, call)
         || super::tasks::via(program, call).is_some()
 }
 
@@ -96,17 +128,26 @@ fn runner(program: &Program, call: &Member) -> bool {
 /// the call that takes it is one known to run it. One that is only kept, returned or handed elsewhere may never run.
 pub(super) fn runs(program: &Program, flow: &Rc<MethodFlow>, index: usize) -> bool {
     let taken = |method: &MethodFlow, consumer: Option<usize>| {
-        consumer.and_then(|at| method.call(at)).is_some_and(|call| runner(program, call))
+        consumer
+            .and_then(|at| method.call(at))
+            .is_some_and(|call| runner(program, call))
     };
     if flow.call(index).is_none() {
         let made = program.lambdas(flow);
-        if !taken(flow, made.iter().find(|made| made.index == index).and_then(|made| made.consumer)) {
+        if !taken(
+            flow,
+            made.iter()
+                .find(|made| made.index == index)
+                .and_then(|made| made.consumer),
+        ) {
             return false;
         }
     }
     let mut body = flow.clone();
     for _ in 0..8 {
-        let Some((method, consumer)) = maker(program, &body) else { return true };
+        let Some((method, consumer)) = maker(program, &body) else {
+            return true;
+        };
         if !taken(&method, consumer) {
             return false;
         }
@@ -136,7 +177,9 @@ fn passed_on(program: &Program, flow: &MethodFlow, at: usize) -> bool {
         }
         if flow.is(index, AASTORE) {
             let operands = flow.operands(index);
-            let [array, _, value] = operands.as_slice() else { return false };
+            let [array, _, value] = operands.as_slice() else {
+                return false;
+            };
             let leaves = |made: &u32| {
                 let made = *made as usize;
                 returns_result(flow, made) || passed_on(program, flow, made)
@@ -173,7 +216,11 @@ pub(super) fn carrier(program: &Program, flow: &MethodFlow, index: usize) -> Opt
     if flow.call(index).is_some() {
         return Some(index);
     }
-    program.lambdas(flow).iter().find(|made| made.index == index).and_then(|made| made.consumer)
+    program
+        .lambdas(flow)
+        .iter()
+        .find(|made| made.index == index)
+        .and_then(|made| made.consumer)
 }
 
 /// What becomes of the handle a start at `index` gives (`handle` when it gives one): whether the method returns it,
@@ -215,21 +262,36 @@ pub(super) fn holds_made(program: &Program, flow: &MethodFlow, value: Option<Sou
             return true;
         }
         let read = flow.is(at, GETFIELD) || flow.is(at, GETSTATIC);
-        let Some(field) = flow.field(at).filter(|_| read) else { return false };
-        program.index.node(&field.owner).is_some_and(|node| sets(program, node, field, kind))
+        let Some(field) = flow.field(at).filter(|_| read) else {
+            return false;
+        };
+        program
+            .index
+            .node(&field.owner)
+            .is_some_and(|node| sets(program, node, field, kind))
     })
 }
 
 fn sets(program: &Program, node: &Arc<Loaded>, field: &Member, kind: Made) -> bool {
-    (0..node.class.methods.len()).map(|at| program.flow(node, at)).filter(|method| method.analyzed()).any(|method| {
-        let origins = Origins::new(&method);
-        (0..method.len()).any(|at| {
-            let store = method.is(at, PUTFIELD) || method.is(at, PUTSTATIC);
-            let same = method.field(at).is_some_and(|put| put.owner == field.owner && put.name == field.name);
-            let value = method.operands(at).last().copied();
-            store && same && origins.identity(value).terminals.items().iter().any(|source| {
-                made(program, &method, *source as usize, kind)
+    (0..node.class.methods.len())
+        .map(|at| program.flow(node, at))
+        .filter(|method| method.analyzed())
+        .any(|method| {
+            let origins = Origins::new(&method);
+            (0..method.len()).any(|at| {
+                let store = method.is(at, PUTFIELD) || method.is(at, PUTSTATIC);
+                let same = method
+                    .field(at)
+                    .is_some_and(|put| put.owner == field.owner && put.name == field.name);
+                let value = method.operands(at).last().copied();
+                store
+                    && same
+                    && origins
+                        .identity(value)
+                        .terminals
+                        .items()
+                        .iter()
+                        .any(|source| made(program, &method, *source as usize, kind))
             })
         })
-    })
 }

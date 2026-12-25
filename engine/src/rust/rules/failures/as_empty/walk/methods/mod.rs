@@ -8,26 +8,69 @@ use crate::rust::rules::support::{View, arguments, callee, receiver};
 use crate::wording::words;
 
 pub const GROWS: &[&str] = &[
-    "push", "insert", "extend", "append", "push_back", "push_front", "push_str", "remove", "retain", "entry",
-    "insert_str", "extend_from_slice", "get_or_insert_with", "swap_remove",
+    "push",
+    "insert",
+    "extend",
+    "append",
+    "push_back",
+    "push_front",
+    "push_str",
+    "remove",
+    "retain",
+    "entry",
+    "insert_str",
+    "extend_from_slice",
+    "get_or_insert_with",
+    "swap_remove",
 ];
 pub const ENDS: &[&str] = &["bail", "panic", "unreachable", "todo", "unimplemented"];
 pub const LOGS: &[&str] = &[
-    "trace", "debug", "info", "warn", "error", "log", "event", "println", "eprintln", "print", "eprint", "dbg", "span",
-    "debug_span", "info_span", "warn_span", "error_span", "crit", "notice",
+    "trace",
+    "debug",
+    "info",
+    "warn",
+    "error",
+    "log",
+    "event",
+    "println",
+    "eprintln",
+    "print",
+    "eprint",
+    "dbg",
+    "span",
+    "debug_span",
+    "info_span",
+    "warn_span",
+    "error_span",
+    "crit",
+    "notice",
 ];
 const LOG_WORDS: &[&str] = &[
     "log", "warn", "warning", "error", "debug", "info", "trace", "capture", "report", "eprintln",
 ];
 const CHECKS: &[&str] = &["ensure", "assert", "debug_assert"];
 const WRAPS: &[&str] = &["Json", "Box", "Arc", "Rc", "Some", "Ok", "Cow"];
-const TOGETHER: &[&str] = &["try_join_all", "join_all", "iter", "from_iter", "from", "into", "take", "replace", "swap"];
+const TOGETHER: &[&str] = &[
+    "try_join_all",
+    "join_all",
+    "iter",
+    "from_iter",
+    "from",
+    "into",
+    "take",
+    "replace",
+    "swap",
+];
 const LEAVES: &[&str] = &["exit", "abort", "resume_unwind", "panic_any"];
 
 fn is_silent_log(view: &View, call: u32, name: &str) -> bool {
     let first = words(name).into_iter().next().unwrap_or_default();
     let on = receiver(view, call).map_or("", |on| view.text(on));
-    let last = on.rsplit(|letter: char| !letter.is_ascii_alphabetic()).next().unwrap_or_default().to_ascii_lowercase();
+    let last = on
+        .rsplit(|letter: char| !letter.is_ascii_alphabetic())
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     let is_logger = ["log", "logger", "sentry", "tracing"].iter().any(|name| last == *name);
     LOG_WORDS.contains(&first.as_str()) || is_logger
 }
@@ -79,7 +122,11 @@ impl Walk<'_, '_> {
         let wraps = WRAPS.contains(&name) || WRAPS.contains(&head) && name == "new";
         let is_wrapper = name == "Ok" || name != "Some" && wraps;
         let is_together = TOGETHER.contains(&name) && value.is(What::Empty);
-        if is_wrapper || is_together || value.is(What::Built) { *value } else { OTHER }
+        if is_wrapper || is_together || value.is(What::Built) {
+            *value
+        } else {
+            OTHER
+        }
     }
 
     pub fn macro_call(&mut self, node: u32) -> Value {
@@ -89,7 +136,10 @@ impl Walk<'_, '_> {
             return known;
         }
         let name = macro_name(view, node);
-        let parts = view.children(node).iter().filter(|child| view.kind(**child) == "token_tree");
+        let parts = view
+            .children(node)
+            .iter()
+            .filter(|child| view.kind(**child) == "token_tree");
         let parts: Vec<u32> = parts.flat_map(|tree| view.children(*tree).to_vec()).collect();
         match name {
             _ if LOGS.contains(&name) => {
@@ -133,14 +183,25 @@ impl Walk<'_, '_> {
     }
 
     fn mentioned(&self, region: u32) -> Value {
-        let names = self.view.below(region).filter(|node| self.view.kind(*node) == "identifier");
-        names.map(|node| self.state.get(self.view.text(node))).find(is_heavy).unwrap_or(OTHER)
+        let names = self
+            .view
+            .below(region)
+            .filter(|node| self.view.kind(*node) == "identifier");
+        names
+            .map(|node| self.state.get(self.view.text(node)))
+            .find(is_heavy)
+            .unwrap_or(OTHER)
     }
 
     fn matches(&mut self, node: u32, first: Option<u32>) -> Value {
         let name = self.view.text(node);
         let asked = name.split_once('(').map_or("", |(_, rest)| rest);
-        let head = asked.split(',').next().unwrap_or_default().trim().trim_start_matches('&');
+        let head = asked
+            .split(',')
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .trim_start_matches('&');
         let value = match first {
             Some(first) if self.view.kind(first) != "token_tree" && self.view.children(node).len() > 1 => {
                 self.eval(first)
@@ -164,7 +225,9 @@ impl Walk<'_, '_> {
 
     pub fn binary(&mut self, node: u32) -> Value {
         let view = self.view;
-        let Some((left, right)) = view.field(node, "left").zip(view.field(node, "right")) else { return OTHER };
+        let Some((left, right)) = view.field(node, "left").zip(view.field(node, "right")) else {
+            return OTHER;
+        };
         let sign = view.marks(node);
         if ["&&", "||"].contains(&sign) {
             let one = self.decide(left);

@@ -8,7 +8,14 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 const ADDING: [&str; 7] = ["increment", "decrement", "multiply", "divide", "push", "$inc", "$push"];
-const LOADS: [&str; 6] = ["findOne", "findOneBy", "findOneOrFail", "findOneByOrFail", "find", "preload"];
+const LOADS: [&str; 6] = [
+    "findOne",
+    "findOneBy",
+    "findOneOrFail",
+    "findOneByOrFail",
+    "find",
+    "preload",
+];
 
 fn row(power: Power) -> Option<Act> {
     Act::of(power, Kind::Row)
@@ -17,19 +24,30 @@ fn row(power: Power) -> Option<Act> {
 /// The SQL that a call sends, with the values it is filled with left out.
 pub fn sql<'w>(world: &World<'w>, call: At<'w>) -> Option<String> {
     let written = |at: At<'w>| match at.kind() {
-        AstKind::TemplateLiteral(it) => {
-            Some(it.quasis.iter().map(|part| part.value.raw.as_str()).collect::<Vec<_>>().join(" ? "))
-        }
-        AstKind::TaggedTemplateExpression(it) => {
-            Some(it.quasi.quasis.iter().map(|part| part.value.raw.as_str()).collect::<Vec<_>>().join(" ? "))
-        }
+        AstKind::TemplateLiteral(it) => Some(
+            it.quasis
+                .iter()
+                .map(|part| part.value.raw.as_str())
+                .collect::<Vec<_>>()
+                .join(" ? "),
+        ),
+        AstKind::TaggedTemplateExpression(it) => Some(
+            it.quasi
+                .quasis
+                .iter()
+                .map(|part| part.value.raw.as_str())
+                .collect::<Vec<_>>()
+                .join(" ? "),
+        ),
         _ => world.string(at),
     };
     if let Some(text) = written(call) {
         return Some(text);
     }
     let first = call.argument(0)?;
-    let held = world.object(first).and_then(|object| world.property(object, "text").or(world.property(object, "sql")));
+    let held = world
+        .object(first)
+        .and_then(|object| world.property(object, "text").or(world.property(object, "sql")));
     let code = match world.value(held.unwrap_or(first)) {
         crate::typescript::outlived_timeout::world::names::Value::Code(code) => code,
         _ => return None,
@@ -61,7 +79,13 @@ fn changed(text: &str, brings_fresh: bool) -> Option<Act> {
     });
     let text = COMMENT.replace_all(text, " ").to_ascii_lowercase().replace('\n', " ");
     let verb = WRITES.captures(&text)?;
-    let harmless = ["on conflict", "on duplicate key", "insert ignore", "insert or ", "where not exists"];
+    let harmless = [
+        "on conflict",
+        "on duplicate key",
+        "insert ignore",
+        "insert or ",
+        "where not exists",
+    ];
     match &verb[1] {
         "insert" if harmless.iter().any(|sign| text.contains(sign)) => row(Power::Same),
         "insert" if names_id(&text) && !brings_fresh => row(Power::Same),
@@ -82,11 +106,17 @@ fn chain<'w>(call: At<'w>) -> &'w str {
 
 fn prisma<'w>(world: &World<'w>, names: &[&str], call: At<'w>) -> Option<Act> {
     if let [raw] = names {
-        return raw.starts_with("$executeRaw").then(|| changed(&sql(world, call)?, world.brings_fresh(call))).flatten();
+        return raw
+            .starts_with("$executeRaw")
+            .then(|| changed(&sql(world, call)?, world.brings_fresh(call)))
+            .flatten();
     }
     let [model, method] = names else { return None };
     let data = call.argument(0);
-    let shown = |name: &str| data.and_then(|data| world.object(data)).and_then(|object| world.property(object, name));
+    let shown = |name: &str| {
+        data.and_then(|data| world.object(data))
+            .and_then(|object| world.property(object, name))
+    };
     match *method {
         "create"
             if shown("data").and_then(|data| world.object(data)).is_some_and(|data| {
@@ -107,13 +137,19 @@ fn prisma<'w>(world: &World<'w>, names: &[&str], call: At<'w>) -> Option<Act> {
 
 /// Tables where an address belongs to one row only.
 fn is_account(model: &str) -> bool {
-    matches!(model, "user" | "users" | "account" | "customer" | "member" | "subscriber" | "newsletterSubscriber")
+    matches!(
+        model,
+        "user" | "users" | "account" | "customer" | "member" | "subscriber" | "newsletterSubscriber"
+    )
 }
 
 fn typeorm<'w>(world: &World<'w>, lib: Lib, names: &[&str], call: At<'w>) -> Option<Act> {
     let [method] = names else { return None };
-    let subject =
-        if lib == Lib::TypeormRepository { call.argument(0) } else { call.arguments().into_iter().next_back() };
+    let subject = if lib == Lib::TypeormRepository {
+        call.argument(0)
+    } else {
+        call.arguments().into_iter().next_back()
+    };
     let is_loaded = |at: At<'w>| match world.value(at) {
         crate::typescript::outlived_timeout::world::names::Value::Code(code) => LOADS.contains(&code.called()),
         _ => false,
@@ -143,16 +179,21 @@ fn mongo<'w>(world: &World<'w>, method: &str, call: At<'w>) -> Option<Act> {
 fn builder<'w>(world: &World<'w>, names: &[&str], call: At<'w>) -> Option<Act> {
     let whole = chain(call);
     match names.last().copied()? {
-        "insert" if ["onConflict", "onDuplicate", ".ignore("].iter().any(|sign| whole.contains(sign)) => {
+        "insert"
+            if ["onConflict", "onDuplicate", ".ignore("]
+                .iter()
+                .any(|sign| whole.contains(sign)) =>
+        {
             row(Power::Same)
         }
         "insert" if world.is_refused_twice(call) => row(Power::Same),
         "insert" | "batchInsert" | "increment" | "decrement" => row(Power::Once),
         "update" if whole.contains("sql`") || whole.contains(".raw(") => row(Power::Once),
         "update" | "upsert" | "del" | "delete" | "truncate" => row(Power::Same),
-        "execute" | "raw" | "run" => {
-            changed(&sql(world, call).or_else(|| sql(world, call.argument(0)?))?, world.brings_fresh(call))
-        }
+        "execute" | "raw" | "run" => changed(
+            &sql(world, call).or_else(|| sql(world, call.argument(0)?))?,
+            world.brings_fresh(call),
+        ),
         _ => None,
     }
 }

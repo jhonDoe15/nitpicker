@@ -45,9 +45,7 @@ impl<'a> Source<'a> {
     }
 
     fn annotations(&self, declaration: Node) -> Annotations<'a> {
-        let parts = child(declaration, "modifiers")
-            .map(children)
-            .unwrap_or_default();
+        let parts = child(declaration, "modifiers").map(children).unwrap_or_default();
         Annotations(
             parts
                 .into_iter()
@@ -65,9 +63,7 @@ impl<'a> Source<'a> {
     fn modifier(&self, declaration: Node, keyword: &str) -> bool {
         child(declaration, "modifiers").is_some_and(|modifiers| {
             let mut cursor = modifiers.walk();
-            modifiers
-                .children(&mut cursor)
-                .any(|part| part.kind() == keyword)
+            modifiers.children(&mut cursor).any(|part| part.kind() == keyword)
         })
     }
 
@@ -98,19 +94,14 @@ impl<'a> Source<'a> {
             .unwrap_or_default();
         components
             .into_iter()
-            .chain(
-                body.into_iter()
-                    .filter(|one| one.kind() == "field_declaration"),
-            )
+            .chain(body.into_iter().filter(|one| one.kind() == "field_declaration"))
             .collect()
     }
 
     fn properties(&self, declaration: Node<'a>) -> (Vec<Property>, bool) {
         let marks = self.annotations(declaration);
         let all_read = declaration.kind() == "record_declaration"
-            || ["Data", "Getter", "Value"]
-                .iter()
-                .any(|mark| marks.get(mark).is_some());
+            || ["Data", "Getter", "Value"].iter().any(|mark| marks.get(mark).is_some());
         let body = self.of(declaration);
         let record = declaration.kind() == "record_declaration";
         let mut unread = false;
@@ -167,9 +158,7 @@ impl<'a> Source<'a> {
             let native = marks
                 .get("JdbcTypeCode")
                 .is_some_and(|text| text.contains("SqlTypes.JSON"));
-            if self.modifier(member, "static")
-                || marks.get("Transient").is_some()
-                || self.modifier(member, "transient")
+            if self.modifier(member, "static") || marks.get("Transient").is_some() || self.modifier(member, "transient")
             {
                 continue;
             }
@@ -189,16 +178,8 @@ impl<'a> Source<'a> {
     fn converter(&self, declaration: Node, name: &str) -> Option<Converter> {
         let text = self.of(declaration);
         let packed: String = text.split_whitespace().collect();
-        let value = packed
-            .split_once("AttributeConverter<")?
-            .1
-            .split_once(",String>")?
-            .0;
-        let written = packed
-            .split_once("writeValueAsString(")?
-            .1
-            .split_once(')')?
-            .0;
+        let value = packed.split_once("AttributeConverter<")?.1.split_once(",String>")?.0;
+        let written = packed.split_once("writeValueAsString(")?.1.split_once(')')?.0;
         let whole = text.contains(&format!("{value} {written}"));
         let read = packed.contains("readValue(")
             && (packed.contains(&format!("{value}.class")) || packed.contains("TypeReference"));
@@ -226,14 +207,12 @@ impl<'a> Source<'a> {
             let name = format!("{outer}{}", self.of(name));
             let text = self.of(declaration);
             let marks = self.annotations(declaration);
-            let implements = declaration
-                .child_by_field_name("interfaces")
-                .is_some_and(|list| {
-                    !matches!(
-                        self.of(list).trim_start_matches("implements").trim(),
-                        "Serializable" | "java.io.Serializable"
-                    )
-                });
+            let implements = declaration.child_by_field_name("interfaces").is_some_and(|list| {
+                !matches!(
+                    self.of(list).trim_start_matches("implements").trim(),
+                    "Serializable" | "java.io.Serializable"
+                )
+            });
             let inherits = implements
                 || declaration.child_by_field_name("superclass").is_some()
                 || declaration.kind() == "interface_declaration";
@@ -243,9 +222,9 @@ impl<'a> Source<'a> {
                 properties,
                 enumeration: declaration.kind() == "enum_declaration",
                 custom: inherits || unread || CUSTOM.iter().any(|mark| text.contains(mark)),
-                ignores_unknown: marks.get("JsonIgnoreProperties").is_some_and(|arguments| {
-                    arguments.contains("ignoreUnknown") && arguments.contains("true")
-                }),
+                ignores_unknown: marks
+                    .get("JsonIgnoreProperties")
+                    .is_some_and(|arguments| arguments.contains("ignoreUnknown") && arguments.contains("true")),
                 text: text.to_string(),
                 name: name.clone(),
             });
@@ -265,9 +244,7 @@ impl<'a> Source<'a> {
 
 pub fn read(path: &str, text: &str) -> Option<File> {
     let mut parser = Parser::new();
-    parser
-        .set_language(&tree_sitter_java::LANGUAGE.into())
-        .ok()?;
+    parser.set_language(&tree_sitter_java::LANGUAGE.into()).ok()?;
     let tree = parser.parse(text, None)?;
     let source = Source { text };
     let mut file = File {

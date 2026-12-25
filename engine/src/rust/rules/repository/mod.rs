@@ -38,15 +38,18 @@ impl crate::engine::FileRule for InheritedGitEnvironment {
         }
         let view = View::of(file);
         let test_file = in_test_folder(&file.path);
-        let creations = view.all().filter(|node| view.kind(*node) == "call_expression" && creates(&view, *node));
+        let creations = view
+            .all()
+            .filter(|node| view.kind(*node) == "call_expression" && creates(&view, *node));
         let tested: Vec<u32> = creations.filter(|node| test_file || in_test(&view, *node)).collect();
         if tested.is_empty() {
             return;
         }
         let commands = Commands::of(&view);
         for creation in tested {
-            let around =
-                test_item(&view, creation).filter(|_| !test_file).map_or(&file.text[..], |item| view.text(item));
+            let around = test_item(&view, creation)
+                .filter(|_| !test_file)
+                .map_or(&file.text[..], |item| view.text(item));
             if handles_git_variables(around) {
                 continue;
             }

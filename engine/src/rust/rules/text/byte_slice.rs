@@ -13,8 +13,13 @@ pub struct UncheckedByteSlice;
 
 /// Whether the binding a name reads holds something else than text, whatever other bindings of that name hold.
 fn holds_other(view: &View, base: u32) -> bool {
-    let Some(holder) = declaration(view, base, view.text(base)) else { return false };
-    if let Some(kind) = view.field(holder, "type").filter(|_| matches!(view.kind(holder), "let_declaration" | "parameter")) {
+    let Some(holder) = declaration(view, base, view.text(base)) else {
+        return false;
+    };
+    if let Some(kind) = view
+        .field(holder, "type")
+        .filter(|_| matches!(view.kind(holder), "let_declaration" | "parameter"))
+    {
         return view.text(kind) != "_" && !text_type(view, kind);
     }
     let value = boundary::bound_value(view, base, view.text(base)).filter(|_| view.kind(holder) == "let_declaration");
@@ -22,7 +27,10 @@ fn holds_other(view: &View, base: u32) -> bool {
         "array_expression" => true,
         "macro_invocation" => view.field(value, "macro").is_some_and(|name| view.text(name) == "vec"),
         "call_expression" => {
-            let function = view.field(value, "function").map(|function| view.text(function)).unwrap_or_default();
+            let function = view
+                .field(value, "function")
+                .map(|function| view.text(function))
+                .unwrap_or_default();
             callee(view, value) == Some("as_bytes") || function.contains("collect::<Vec<")
         }
         _ => false,
@@ -32,11 +40,13 @@ fn holds_other(view: &View, base: u32) -> bool {
 fn is_text(view: &View, base: u32, fields: &HashSet<String>) -> bool {
     match view.kind(base) {
         "identifier" => {
-            let named = outer_function(view, base)
-                .is_some_and(|function| text_names(view, function).contains(view.text(base)));
+            let named =
+                outer_function(view, base).is_some_and(|function| text_names(view, function).contains(view.text(base)));
             named && !holds_other(view, base)
         }
-        "field_expression" => view.field(base, "field").is_some_and(|field| fields.contains(view.text(field))),
+        "field_expression" => view
+            .field(base, "field")
+            .is_some_and(|field| fields.contains(view.text(field))),
         _ => false,
     }
 }
@@ -61,15 +71,24 @@ fn check_slice<'f>(
     judged: &mut Judged<'_, 'f>,
 ) -> Vec<(u32, String)> {
     let parts = view.children(index);
-    let (Some(base), Some(range)) = (parts.first().copied(), parts.get(1).copied()) else { return Vec::new() };
+    let (Some(base), Some(range)) = (parts.first().copied(), parts.get(1).copied()) else {
+        return Vec::new();
+    };
     if view.kind(range) != "range_expression" || !is_text(view, base, fields) || in_test(view, index) {
         return Vec::new();
     }
     let base = view.text(base);
-    let found: Vec<Doubt> = view.children(range).iter().flat_map(|end| judged.doubts(index, *end, base)).collect();
+    let found: Vec<Doubt> = view
+        .children(range)
+        .iter()
+        .flat_map(|end| judged.doubts(index, *end, base))
+        .collect();
     let own = found.iter().find(|doubt| doubt.at == index);
     let calls = found.iter().filter(|doubt| doubt.at != index);
-    own.into_iter().chain(calls).map(|doubt| (doubt.at, message(view, index, base, *doubt))).collect()
+    own.into_iter()
+        .chain(calls)
+        .map(|doubt| (doubt.at, message(view, index, base, *doubt)))
+        .collect()
 }
 
 impl crate::engine::FileRule for UncheckedByteSlice {

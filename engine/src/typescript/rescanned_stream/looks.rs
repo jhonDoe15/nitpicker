@@ -9,8 +9,17 @@ use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 use std::collections::HashSet;
 
-const SEARCHES: [&str; 9] =
-    ["indexOf", "lastIndexOf", "includes", "split", "match", "search", "replace", "startsWith", "endsWith"];
+const SEARCHES: [&str; 9] = [
+    "indexOf",
+    "lastIndexOf",
+    "includes",
+    "split",
+    "match",
+    "search",
+    "replace",
+    "startsWith",
+    "endsWith",
+];
 
 /// How many calls away from the handler the kept text is still looked for.
 const MAX_CALLS: usize = 2;
@@ -41,15 +50,21 @@ fn whole_call<'b>(
     call: &'b CallExpression<'b>,
 ) -> Option<(&'static str, Option<String>)> {
     if sources.is_json_parse(call) {
-        return sources.is_whole(argument(call, 0)?, &add.place).then_some(("JSON.parse", None));
+        return sources
+            .is_whole(argument(call, 0)?, &add.place)
+            .then_some(("JSON.parse", None));
     }
     let (name, object) = method(call)?;
     if matches!(name, "exec" | "test") {
         let called = if name == "exec" { "exec" } else { "test" };
-        return sources.is_whole(argument(call, 0)?, &add.place).then(|| (called, separator(object)));
+        return sources
+            .is_whole(argument(call, 0)?, &add.place)
+            .then(|| (called, separator(object)));
     }
     let search = SEARCHES.into_iter().find(|each| *each == name)?;
-    sources.is_whole(object, &add.place).then(|| (search, argument(call, 0).and_then(separator)))
+    sources
+        .is_whole(object, &add.place)
+        .then(|| (search, argument(call, 0).and_then(separator)))
 }
 
 /// `''`, `[]`, `Buffer.alloc(0)` or `new Uint8Array(0)`.
@@ -79,7 +94,13 @@ impl<'b> Reading<'_, 'b> {
                 AstKind::CallExpression(call) => {
                     if let Some((name, separator)) = whole_call(sources, self.add, call) {
                         self.separators.extend(separator);
-                        self.found.push(Found { start: call.span.start, id, region, call: name, through: None });
+                        self.found.push(Found {
+                            start: call.span.start,
+                            id,
+                            region,
+                            call: name,
+                            through: None,
+                        });
                     } else if let Some(function) = sources.function_of(&call.callee) {
                         self.follow(id, region, function, depth);
                     }
@@ -121,15 +142,34 @@ impl Looks {
             seen: HashSet::new(),
         };
         reading.read(add.region, 0);
-        let Reading { mut found, separators, cut, emptied, .. } = reading;
+        let Reading {
+            mut found,
+            separators,
+            cut,
+            emptied,
+            ..
+        } = reading;
         found.sort_by_key(|each| each.start);
-        let waits = Waits { sources, lengths, add, separators: &separators };
+        let waits = Waits {
+            sources,
+            lengths,
+            add,
+            separators: &separators,
+        };
         let calls = found.iter().filter(|each| {
             !waits.is_waiting(each.id, each.region, true)
-                && !each.through.is_some_and(|(call, region)| waits.is_waiting(call, region, true))
+                && !each
+                    .through
+                    .is_some_and(|(call, region)| waits.is_waiting(call, region, true))
         });
         let calls = calls.map(|each| each.call).collect();
         let join_waits = waits.is_waiting(add.id, add.region, false);
-        Looks { calls, separators, join_waits, cut, emptied }
+        Looks {
+            calls,
+            separators,
+            join_waits,
+            cut,
+            emptied,
+        }
     }
 }

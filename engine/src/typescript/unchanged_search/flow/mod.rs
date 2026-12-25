@@ -37,7 +37,11 @@ pub struct Table<K, V> {
 
 impl<K, V> Default for Table<K, V> {
     fn default() -> Self {
-        Table { known: RefCell::default(), asked: RefCell::default(), done: RefCell::default() }
+        Table {
+            known: RefCell::default(),
+            asked: RefCell::default(),
+            done: RefCell::default(),
+        }
     }
 }
 

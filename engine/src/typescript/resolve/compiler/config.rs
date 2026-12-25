@@ -82,7 +82,9 @@ fn converted(name: &str, value: &Json, base: &str) -> Option<Json> {
 
 fn own_options(config: &Json, base: &str) -> Bag {
     let mut bag = Bag::new();
-    let Some(compiler) = config.get("compilerOptions").filter(|options| options.is_object_like()) else { return bag };
+    let Some(compiler) = config.get("compilerOptions").filter(|options| options.is_object_like()) else {
+        return bag;
+    };
     for key in compiler.keys() {
         if let Some(value) = compiler.get(key).and_then(|value| converted(key, value, base)) {
             insert(&mut bag, key.to_string(), value);
@@ -108,7 +110,9 @@ fn parsed(config: &Json, file: &str, stack: &[String]) -> Bag {
         if stack.contains(&parent) {
             continue;
         }
-        let Some(text) = paths::read_text(&parent) else { continue };
+        let Some(text) = paths::read_text(&parent) else {
+            continue;
+        };
         let read = json::read(&text);
         if read.broken {
             continue;
@@ -134,9 +138,12 @@ fn substitute(value: &Json, base: &str) -> Json {
     match value {
         Json::Text(text) => Json::Text(substituted(text, base)),
         Json::List(items) => Json::List(items.iter().map(|item| substitute(item, base)).collect()),
-        Json::Object(entries) => {
-            Json::Object(entries.iter().map(|(key, item)| (key.clone(), substitute(item, base))).collect())
-        }
+        Json::Object(entries) => Json::Object(
+            entries
+                .iter()
+                .map(|(key, item)| (key.clone(), substitute(item, base)))
+                .collect(),
+        ),
         other => other.clone(),
     }
 }
@@ -151,7 +158,10 @@ pub fn options_bag(file: &str) -> Bag {
     let base = paths::directory(file);
     let mut bag = parsed(&raw(file), file, &[]);
     for (key, value) in bag.iter_mut() {
-        if matches!(key.as_str(), "baseUrl" | "outDir" | "declarationDir" | "rootDir" | "rootDirs" | "paths") {
+        if matches!(
+            key.as_str(),
+            "baseUrl" | "outDir" | "declarationDir" | "rootDir" | "rootDirs" | "paths"
+        ) {
             *value = substitute(value, &base);
         }
     }
@@ -160,7 +170,10 @@ pub fn options_bag(file: &str) -> Bag {
 }
 
 fn get<'b>(bag: &'b Bag, key: &str) -> Option<&'b Json> {
-    bag.iter().find(|(name, _)| name == key).map(|(_, value)| value).filter(|value| **value != Json::Undefined)
+    bag.iter()
+        .find(|(name, _)| name == key)
+        .map(|(_, value)| value)
+        .filter(|value| **value != Json::Undefined)
 }
 
 fn texts(value: Option<&Json>) -> Option<Vec<String>> {
@@ -190,7 +203,9 @@ pub fn options_of(bag: &Bag) -> Options {
         package_exports: flag("resolvePackageJsonExports"),
         package_imports: flag("resolvePackageJsonImports"),
         preserve_symlinks: flag("preserveSymlinks").unwrap_or(false),
-        keeps_unused_imports: flag("verbatimModuleSyntax").or(flag("preserveValueImports")).unwrap_or(false),
+        keeps_unused_imports: flag("verbatimModuleSyntax")
+            .or(flag("preserveValueImports"))
+            .unwrap_or(false),
         unsure: None,
     }
 }
@@ -209,7 +224,11 @@ fn referenced(directory: &str, reference: &Json) -> Option<String> {
     let target = paths::absolute(&paths::slashes(&written), directory);
     let name = paths::base_name(&target);
     let json = name.rfind('.').is_some_and(|dot| dot > 0 && &name[dot..] == ".json");
-    let file = if json { target } else { paths::combine(&target, "tsconfig.json") };
+    let file = if json {
+        target
+    } else {
+        paths::combine(&target, "tsconfig.json")
+    };
     Path::new(&file).exists().then_some(file)
 }
 
@@ -228,7 +247,10 @@ pub fn configured(file: &str) -> Options {
             _ => Vec::new(),
         };
         let directory = paths::directory(file);
-        let others: Vec<String> = references.iter().filter_map(|reference| referenced(&directory, reference)).collect();
+        let others: Vec<String> = references
+            .iter()
+            .filter_map(|reference| referenced(&directory, reference))
+            .collect();
         unsure = unsure.or_else(|| others.iter().find_map(|other| unsure_in(other, &mut Vec::new())));
         let mapping = others.iter().map(|other| options_bag(other)).find(has_mapping);
         for key in ["paths", "pathsBasePath", "baseUrl"] {
@@ -242,7 +264,10 @@ pub fn configured(file: &str) -> Options {
         other => *other == Json::Null,
     };
     let throws = matches!(get(&bag, "paths"), Some(Json::Object(entries)) if entries.iter().any(|(_, targets)| unusable(targets)));
-    Options { unsure: unsure.or_else(|| throws.then(|| file.to_string())), ..options_of(&bag) }
+    Options {
+        unsure: unsure.or_else(|| throws.then(|| file.to_string())),
+        ..options_of(&bag)
+    }
 }
 
 /// The first config of an `extends` chain that this reader may read otherwise than the compiler does.
@@ -256,7 +281,9 @@ fn unsure_in(file: &str, seen: &mut Vec<String>) -> Option<String> {
         return Some(file.to_string());
     }
     let base = paths::directory(file);
-    let parents: Vec<String> =
-        extended_list(&read.value).iter().filter_map(|parent| extended_file(parent, &base)).collect();
+    let parents: Vec<String> = extended_list(&read.value)
+        .iter()
+        .filter_map(|parent| extended_file(parent, &base))
+        .collect();
     parents.iter().find_map(|parent| unsure_in(parent, seen))
 }

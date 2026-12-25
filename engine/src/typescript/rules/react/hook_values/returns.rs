@@ -21,7 +21,10 @@ pub struct Callable<'b, 'a> {
 pub fn function<'b, 'a>(function: &'b Function<'a>) -> Option<Callable<'b, 'a>> {
     let plain = !function.r#async && !function.generator;
     let body = function.body.as_deref().filter(|_| plain)?;
-    Some(Callable { params: &function.params, code: Code::Block(body) })
+    Some(Callable {
+        params: &function.params,
+        code: Code::Block(body),
+    })
 }
 
 pub fn arrow<'b, 'a>(arrow: &'b ArrowFunctionExpression<'a>) -> Option<Callable<'b, 'a>> {
@@ -32,7 +35,10 @@ pub fn arrow<'b, 'a>(arrow: &'b ArrowFunctionExpression<'a>) -> Option<Callable<
         Some(expression) => Code::Expression(expression),
         None => Code::Block(arrow.get_function_body()?),
     };
-    Some(Callable { params: &arrow.params, code })
+    Some(Callable {
+        params: &arrow.params,
+        code,
+    })
 }
 
 pub struct Collected<'b, 'a> {
@@ -112,5 +118,9 @@ pub fn of<'b, 'a>(callable: Callable<'b, 'a>) -> Option<Collected<'b, 'a>> {
             }
         }
     }
-    Some(Collected { returns, constants, names })
+    Some(Collected {
+        returns,
+        constants,
+        names,
+    })
 }

@@ -61,7 +61,10 @@ pub struct Code<'b> {
 
 impl<'b> Code<'b> {
     pub fn symbol(&self, identifier: &IdentifierReference) -> Option<SymbolId> {
-        self.semantic.scoping().get_reference(identifier.reference_id.get()?).symbol_id()
+        self.semantic
+            .scoping()
+            .get_reference(identifier.reference_id.get()?)
+            .symbol_id()
     }
 
     pub fn is_top_level(&self, symbol: SymbolId) -> bool {
@@ -126,23 +129,39 @@ fn declared(statement: &Statement) -> Vec<Declared> {
                 ExportDefaultDeclarationKind::ClassDeclaration(class) => (class.id.as_ref(), false),
                 other => (None, is_function(other.as_expression())),
             };
-            let names = std::iter::once("default".to_string()).chain(id.map(|id| id.name.to_string())).collect();
-            return vec![(names, export.span, id.map_or(export.span.start, |id| id.span.start), function)];
+            let names = std::iter::once("default".to_string())
+                .chain(id.map(|id| id.name.to_string()))
+                .collect();
+            return vec![(
+                names,
+                export.span,
+                id.map_or(export.span.start, |id| id.span.start),
+                function,
+            )];
         }
         other => other.as_declaration(),
     };
     match declaration {
         Some(Declaration::FunctionDeclaration(function)) => {
             let id = function.id.as_ref().map(|id| (id.name.to_string(), id.span.start));
-            id.map(|(name, start)| (vec![name], function.span, start, true)).into_iter().collect()
+            id.map(|(name, start)| (vec![name], function.span, start, true))
+                .into_iter()
+                .collect()
         }
         Some(Declaration::ClassDeclaration(class)) => {
             let id = class.id.as_ref().map(|id| (id.name.to_string(), id.span.start));
-            id.map(|(name, start)| (vec![name], class.span, start, false)).into_iter().collect()
+            id.map(|(name, start)| (vec![name], class.span, start, false))
+                .into_iter()
+                .collect()
         }
         Some(Declaration::VariableDeclaration(variables)) => {
             let each = variables.declarations.iter().map(|each| {
-                let names = each.id.get_binding_identifiers().iter().map(|id| id.name.to_string()).collect();
+                let names = each
+                    .id
+                    .get_binding_identifiers()
+                    .iter()
+                    .map(|id| id.name.to_string())
+                    .collect();
                 (names, each.span, each.span.start, is_function(each.init.as_ref()))
             });
             each.collect()
@@ -155,8 +174,12 @@ fn imports(parsed: &ParsedFile) -> HashMap<String, Imported> {
     use oxc_ast::ast::ImportDeclarationSpecifier as Specifier;
     let mut found = HashMap::new();
     for statement in &parsed.program.body {
-        let Statement::ImportDeclaration(import) = statement else { continue };
-        let Some(source) = import.source.value.as_str().filter(|_| !import.import_kind.is_type()) else { continue };
+        let Statement::ImportDeclaration(import) = statement else {
+            continue;
+        };
+        let Some(source) = import.source.value.as_str().filter(|_| !import.import_kind.is_type()) else {
+            continue;
+        };
         for specifier in import.specifiers.iter().flatten() {
             let name = match specifier {
                 Specifier::ImportSpecifier(named) if named.import_kind.is_type() => continue,
@@ -164,7 +187,10 @@ fn imports(parsed: &ParsedFile) -> HashMap<String, Imported> {
                 Specifier::ImportDefaultSpecifier(_) => Some("default".to_string()),
                 Specifier::ImportNamespaceSpecifier(_) => None,
             };
-            let imported = Imported { source: source.to_string(), name };
+            let imported = Imported {
+                source: source.to_string(),
+                name,
+            };
             found.insert(specifier.local().name.to_string(), imported);
         }
     }
@@ -175,7 +201,10 @@ fn mention(code: &Code, id: NodeId, identifier: &IdentifierReference) -> Option<
     let symbol = code.symbol(identifier).filter(|symbol| code.is_top_level(*symbol))?;
     let nodes = code.semantic.nodes();
     let parent = nodes.parent_kind(id);
-    if matches!(parent, AstKind::TSTypeReference(_) | AstKind::TSTypeQuery(_) | AstKind::TSQualifiedName(_)) {
+    if matches!(
+        parent,
+        AstKind::TSTypeReference(_) | AstKind::TSTypeQuery(_) | AstKind::TSQualifiedName(_)
+    ) {
         return None;
     }
     let (mut member, mut outer) = (None, identifier.span);
@@ -187,13 +216,24 @@ fn mention(code: &Code, id: NodeId, identifier: &IdentifierReference) -> Option<
     let above = around.find(|above| above.span() != outer && above.span().contains_inclusive(outer));
     let is_called =
         matches!(above, Some(AstKind::CallExpression(call)) if call.callee.span().contains_inclusive(outer));
-    Some(Mention { name: code.semantic.scoping().symbol_name(symbol).to_string(), member, is_called })
+    Some(Mention {
+        name: code.semantic.scoping().symbol_name(symbol).to_string(),
+        member,
+        is_called,
+    })
 }
 
 fn piece(code: &Code, nodes: &[(NodeId, AstKind)], start: u32, is_function: bool) -> Piece {
     let lines = &code.parsed.lines;
-    let place = (lines.line(start) as usize, lines.column_utf16(code.parsed.text, start) as usize + 1);
-    let mut piece = Piece { place, is_function, ..Piece::default() };
+    let place = (
+        lines.line(start) as usize,
+        lines.column_utf16(code.parsed.text, start) as usize + 1,
+    );
+    let mut piece = Piece {
+        place,
+        is_function,
+        ..Piece::default()
+    };
     let given = Given::of(code, nodes);
     for (id, kind) in nodes {
         match kind {
@@ -237,10 +277,17 @@ fn is_service_key(name: &str) -> bool {
 }
 
 pub fn module(parsed: &ParsedFile, relative: &str) -> Scanned {
-    let semantic = SemanticBuilder::new().with_build_nodes(true).build(parsed.program).semantic;
+    let semantic = SemanticBuilder::new()
+        .with_build_nodes(true)
+        .build(parsed.program)
+        .semantic;
     let code = Code { parsed, semantic };
-    let mut ordered: Vec<(NodeId, AstKind)> =
-        code.semantic.nodes().iter().map(|node| (node.id(), node.kind())).collect();
+    let mut ordered: Vec<(NodeId, AstKind)> = code
+        .semantic
+        .nodes()
+        .iter()
+        .map(|node| (node.id(), node.kind()))
+        .collect();
     ordered.sort_by_key(|(_, kind)| kind.span().start);
     let mut pieces = HashMap::new();
     for (names, span, start, is_function) in parsed.program.body.iter().flat_map(declared) {
@@ -249,6 +296,15 @@ pub fn module(parsed: &ParsedFile, relative: &str) -> Scanned {
         let piece = Arc::new(piece(&code, &ordered[from..to], start, is_function));
         pieces.extend(names.into_iter().map(|name| (name, piece.clone())));
     }
-    let has_actions = parsed.program.directives.iter().any(|directive| directive.directive == "use server");
-    Scanned { has_actions, exports: module::of(parsed, relative).exports, imports: imports(parsed), pieces }
+    let has_actions = parsed
+        .program
+        .directives
+        .iter()
+        .any(|directive| directive.directive == "use server");
+    Scanned {
+        has_actions,
+        exports: module::of(parsed, relative).exports,
+        imports: imports(parsed),
+        pieces,
+    }
 }

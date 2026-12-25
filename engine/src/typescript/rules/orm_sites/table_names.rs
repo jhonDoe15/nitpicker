@@ -18,8 +18,19 @@ pub fn table_key(name: Option<&str>) -> Option<String> {
         Some(found) => folded.slice(0, found.start()),
         None => last,
     };
-    let lowered: String = js_trim(before).chars().filter(char::is_ascii_alphanumeric).map(|character| character.to_ascii_lowercase()).collect();
-    let stripped = SUFFIXES.iter().find_map(|suffix| lowered.strip_suffix(suffix)).unwrap_or(&lowered);
-    let singular = if stripped.ends_with('s') && stripped.len() > MIN_PLURAL_LENGTH { &stripped[..stripped.len() - 1] } else { stripped };
+    let lowered: String = js_trim(before)
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|character| character.to_ascii_lowercase())
+        .collect();
+    let stripped = SUFFIXES
+        .iter()
+        .find_map(|suffix| lowered.strip_suffix(suffix))
+        .unwrap_or(&lowered);
+    let singular = if stripped.ends_with('s') && stripped.len() > MIN_PLURAL_LENGTH {
+        &stripped[..stripped.len() - 1]
+    } else {
+        stripped
+    };
     (!singular.is_empty()).then(|| singular.to_string())
 }

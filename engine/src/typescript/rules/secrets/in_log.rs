@@ -7,8 +7,10 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-secret-in-log";
-const LOG_METHODS: [&str; 13] =
-    ["trace", "debug", "info", "warn", "warning", "error", "fatal", "log", "verbose", "silly", "notice", "critical", "child"];
+const LOG_METHODS: [&str; 13] = [
+    "trace", "debug", "info", "warn", "warning", "error", "fatal", "log", "verbose", "silly", "notice", "critical",
+    "child",
+];
 const STREAMS: [&str; 2] = ["process.stdout", "process.stderr"];
 static LOGGER_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("(?i-u:^(?:console|logger|log|logging|winston|pino|bunyan|consola|signale)$|logger$)").expect("pattern")
@@ -24,9 +26,17 @@ fn logger_owner(owner: Node) -> bool {
 }
 
 fn is_log_call(call: Node) -> bool {
-    let Some(callee) = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(callee) = call
+        .node("callee")
+        .map(unwrapped)
+        .filter(|callee| callee.is("MemberExpression"))
+    else {
+        return false;
+    };
     let method = member_name(callee);
-    let Some(object) = callee.node("object") else { return false };
+    let Some(object) = callee.node("object") else {
+        return false;
+    };
     if dotted_name(object).is_some_and(|object| STREAMS.contains(&object.as_str())) {
         return method.as_deref() == Some("write");
     }
@@ -43,14 +53,23 @@ pub fn check(context: &mut Context) {
     let text = context.file.text;
     let mut found = Vec::new();
     for node in view.nodes() {
-        let checked = (node.is("CallExpression") && is_log_call(node)) || (node.is("NewExpression") && is_error_construction(node));
+        let checked = (node.is("CallExpression") && is_log_call(node))
+            || (node.is("NewExpression") && is_error_construction(node));
         if !checked {
             continue;
         }
         for operand in node.nodes("arguments").into_iter().flat_map(secret_operands) {
-            let named = if operand.is("Property") { operand.node("key").unwrap_or(operand) } else { operand };
+            let named = if operand.is("Property") {
+                operand.node("key").unwrap_or(operand)
+            } else {
+                operand
+            };
             let name = &text[named.start() as usize..named.end() as usize];
-            found.push((operand.start(), operand.end(), format!("Log that `{name}` is set, or a masked tail, instead of the secret itself.")));
+            found.push((
+                operand.start(),
+                operand.end(),
+                format!("Log that `{name}` is set, or a masked tail, instead of the secret itself."),
+            ));
         }
     }
     for (start, end, message) in found {

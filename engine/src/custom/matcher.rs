@@ -18,10 +18,16 @@ pub enum Matcher {
     Ref(String),
     /// The node is a name, a member or a call of one that resolves to an import of `module`; `name` is the
     /// exported name, `default`, or `*` for the module namespace, and any name when left out.
-    Imports { module: String, name: Option<String> },
+    Imports {
+        module: String,
+        name: Option<String>,
+    },
     /// The node's static type: that class exactly, or that class or one that extends or implements it. Java names
     /// are fully qualified; TypeScript names are the type's own name, through the compiler in the typed pass.
-    Type { name: String, exact: bool },
+    Type {
+        name: String,
+        exact: bool,
+    },
     /// A declaration annotated with that annotation type, by its resolved name.
     Annotated(String),
 }
@@ -71,7 +77,10 @@ fn relation(key: &str) -> Option<Relation> {
 }
 
 fn kind_of(entries: &[(String, At, Item)]) -> Option<&str> {
-    entries.iter().find(|(key, _, _)| key == "kind").and_then(|(_, _, item)| item.text())
+    entries
+        .iter()
+        .find(|(key, _, _)| key == "kind")
+        .and_then(|(_, _, item)| item.text())
 }
 
 impl Reader<'_> {
@@ -89,7 +98,10 @@ impl Reader<'_> {
 
     pub fn matcher(&mut self, item: &Item) -> Option<Matcher> {
         let Value::Map(entries) = &item.value else {
-            return self.problem(item.at, format!("a matcher is a map with {KEYS}; this is {}", item.describe()));
+            return self.problem(
+                item.at,
+                format!("a matcher is a map with {KEYS}; this is {}", item.describe()),
+            );
         };
         self.entries(item.at, entries, &[])
     }
@@ -109,7 +121,11 @@ impl Reader<'_> {
         if broken {
             return None;
         }
-        Some(if parts.len() == 1 { parts.remove(0) } else { Matcher::All(parts) })
+        Some(if parts.len() == 1 {
+            parts.remove(0)
+        } else {
+            Matcher::All(parts)
+        })
     }
 
     fn one(&mut self, key: &str, at: At, item: &Item, siblings: &[(String, At, Item)]) -> Option<Matcher> {
@@ -204,17 +220,31 @@ impl Reader<'_> {
 
     fn imports(&mut self, item: &Item) -> Option<Matcher> {
         let Value::Map(entries) = &item.value else {
-            return self.problem(item.at, format!("`imports` is a map with `module` and an optional `name`, not {}", item.describe()));
+            return self.problem(
+                item.at,
+                format!(
+                    "`imports` is a map with `module` and an optional `name`, not {}",
+                    item.describe()
+                ),
+            );
         };
         let mut broken = false;
         for (key, at, _) in entries.iter().filter(|(key, _, _)| key != "module" && key != "name") {
             broken = true;
             self.problem::<()>(*at, format!("unknown key `{key}` in `imports`; use module, name"));
         }
-        let value = |key: &str| entries.iter().find(|(name, _, _)| name == key).map(|(_, _, value)| value);
+        let value = |key: &str| {
+            entries
+                .iter()
+                .find(|(name, _, _)| name == key)
+                .map(|(_, _, value)| value)
+        };
         let module = match value("module") {
             Some(item) => self.filled("module", item),
-            None => self.problem(item.at, "`imports` needs `module`, the module specifier as the import writes it".into()),
+            None => self.problem(
+                item.at,
+                "`imports` needs `module`, the module specifier as the import writes it".into(),
+            ),
         };
         let name = match value("name") {
             Some(item) => self.filled("name", item).map(Some),
@@ -228,43 +258,82 @@ impl Reader<'_> {
 
     /// The kind a matcher map names, by `kind` or by the root of its `pattern`.
     fn owner(&self, entries: &[(String, At, Item)]) -> Option<String> {
-        let pattern = entries.iter().find(|(key, _, _)| key == "pattern").and_then(|(_, _, item)| item.text());
-        kind_of(entries).map(str::to_string).or_else(|| pattern.and_then(|source| self.language.pattern(source).ok().flatten()))
+        let pattern = entries
+            .iter()
+            .find(|(key, _, _)| key == "pattern")
+            .and_then(|(_, _, item)| item.text());
+        kind_of(entries)
+            .map(str::to_string)
+            .or_else(|| pattern.and_then(|source| self.language.pattern(source).ok().flatten()))
     }
 
     fn related(&mut self, relation: Relation, item: &Item, outer: Option<&str>) -> Option<Related> {
         let Value::Map(entries) = &item.value else {
-            return self.problem(item.at, format!("a matcher is a map with {KEYS}; this is {}", item.describe()));
+            return self.problem(
+                item.at,
+                format!("a matcher is a map with {KEYS}; this is {}", item.describe()),
+            );
         };
         let stop = match entries.iter().find(|(key, _, _)| key == "stopBy") {
             None => Some(Stop::End),
             Some((_, _, value)) => match value.text() {
                 Some("neighbor") => Some(Stop::Neighbor),
                 Some("end") => Some(Stop::End),
-                Some(other) => self.problem(value.at, format!("`stopBy` is neighbor, end or a matcher, not `{other}`")),
+                Some(other) => self.problem(
+                    value.at,
+                    format!("`stopBy` is neighbor, end or a matcher, not `{other}`"),
+                ),
                 None => self.matcher(value).map(|matcher| Stop::At(Box::new(matcher))),
             },
         };
-        let field = entries.iter().find(|(key, _, _)| key == "field").and_then(|(_, place, value)| self.field(relation, *place, value, entries, outer));
+        let field = entries
+            .iter()
+            .find(|(key, _, _)| key == "field")
+            .and_then(|(_, place, value)| self.field(relation, *place, value, entries, outer));
         let fielded = entries.iter().any(|(key, _, _)| key == "field");
         let alone = fielded && entries.iter().all(|(key, _, _)| key == "field" || key == "stopBy");
-        let matcher = if alone { None } else { Some(self.entries(item.at, entries, &["stopBy", "field"])) };
+        let matcher = if alone {
+            None
+        } else {
+            Some(self.entries(item.at, entries, &["stopBy", "field"]))
+        };
         match (matcher, stop) {
             (Some(None), _) | (_, None) => None,
             _ if fielded && field.is_none() => None,
-            (matcher, Some(stop)) => Some(Related { matcher: matcher.flatten(), stop, field }),
+            (matcher, Some(stop)) => Some(Related {
+                matcher: matcher.flatten(),
+                stop,
+                field,
+            }),
         }
     }
 
-    fn field(&mut self, relation: Relation, at: At, item: &Item, entries: &[(String, At, Item)], outer: Option<&str>) -> Option<String> {
+    fn field(
+        &mut self,
+        relation: Relation,
+        at: At,
+        item: &Item,
+        entries: &[(String, At, Item)],
+        outer: Option<&str>,
+    ) -> Option<String> {
         let name = self.text("field", item)?;
         if !self.language.has_fields() {
-            return self.problem(at, format!("{} trees have no named fields; match the child with `has` and `kind`", self.language.tree()));
+            return self.problem(
+                at,
+                format!(
+                    "{} trees have no named fields; match the child with `has` and `kind`",
+                    self.language.tree()
+                ),
+            );
         }
         if !matches!(relation, Relation::Has | Relation::Inside) {
             return self.problem(at, "`field` belongs inside `has` or `inside`".into());
         }
-        let owner = if relation == Relation::Has { outer.map(str::to_string) } else { self.owner(entries) };
+        let owner = if relation == Relation::Has {
+            outer.map(str::to_string)
+        } else {
+            self.owner(entries)
+        };
         let owner = owner.as_deref();
         if self.language.knows_field(owner, name) {
             return Some(name.to_string());
@@ -279,13 +348,23 @@ impl Reader<'_> {
 
 /// A TypeScript type's own name: one identifier, like `Promise` or `string`.
 fn plain(name: &str) -> bool {
-    name.starts_with(|first: char| first.is_alphabetic() || first == '_' || first == '$') && name.chars().all(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$')
+    name.starts_with(|first: char| first.is_alphabetic() || first == '_' || first == '$')
+        && name
+            .chars()
+            .all(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$')
 }
 
 /// A dotted Java name: `java.util.Date`, `java.util.Map$Entry`, or a primitive like `int`.
 fn qualified(name: &str) -> bool {
-    let part = |part: &str| part.starts_with(|first: char| first.is_alphabetic() || first == '_') && part.chars().all(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$');
-    const PRIMITIVES: &[&str] = &["boolean", "byte", "char", "short", "int", "long", "float", "double", "void"];
+    let part = |part: &str| {
+        part.starts_with(|first: char| first.is_alphabetic() || first == '_')
+            && part
+                .chars()
+                .all(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$')
+    };
+    const PRIMITIVES: &[&str] = &[
+        "boolean", "byte", "char", "short", "int", "long", "float", "double", "void",
+    ];
     (name.contains('.') || PRIMITIVES.contains(&name)) && name.split('.').all(part)
 }
 

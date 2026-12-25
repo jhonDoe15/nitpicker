@@ -37,7 +37,13 @@ impl<'a> Source<'_, 'a> {
         }
         let mut add = |name: &str, members: Vec<String>, qualified| {
             let (name, file) = (name.to_string(), self.file.to_string());
-            found.push(ClosedSet { name, members, file, qualified, tag: None });
+            found.push(ClosedSet {
+                name,
+                members,
+                file,
+                qualified,
+                tag: None,
+            });
         };
         // A union may name one that is declared below it.
         for _ in 0..3 {
@@ -54,7 +60,9 @@ impl<'a> Source<'_, 'a> {
             add(&name, members, false);
         }
         for node in self.semantic.nodes().iter() {
-            let AstKind::TSEnumDeclaration(listed) = node.kind() else { continue };
+            let AstKind::TSEnumDeclaration(listed) = node.kind() else {
+                continue;
+            };
             let members = listed.body.members.iter().map(|member| match &member.id {
                 TSEnumMemberName::Identifier(name) => name.name.to_string(),
                 TSEnumMemberName::String(name) => name.value.as_str().unwrap_or_default().to_string(),
@@ -66,7 +74,10 @@ impl<'a> Source<'_, 'a> {
     }
 
     fn switch(&self, id: NodeId, switch: &SwitchStatement<'a>) -> Option<Switch> {
-        let mut found = Switch { file: self.file.to_string(), ..Switch::default() };
+        let mut found = Switch {
+            file: self.file.to_string(),
+            ..Switch::default()
+        };
         found.value = self.text(switch.discriminant.span());
         found.over = declared::over(self.semantic, &switch.discriminant, 0);
         let mut owners = Vec::new();
@@ -78,7 +89,9 @@ impl<'a> Source<'_, 'a> {
                     owners.push(None);
                 }
                 Some(Expression::StaticMemberExpression(member)) => {
-                    let Expression::Identifier(owner) = member.object.get_inner_expression() else { return None };
+                    let Expression::Identifier(owner) = member.object.get_inner_expression() else {
+                        return None;
+                    };
                     found.named.push(member.property.name.to_string());
                     owners.push(Some(owner.name.to_string()));
                 }
@@ -95,11 +108,18 @@ impl<'a> Source<'_, 'a> {
             || case.consequent.is_empty() && at + 1 < switch.cases.len();
         found.line = self.parsed.lines.line(case.span.start) as usize;
         found.column = self.parsed.lines.column_utf16(self.parsed.text, case.span.start) as usize + 1;
-        found.fallback =
-            case.consequent.iter().map(|statement| self.text(statement.span())).collect::<Vec<_>>().join(" ");
+        found.fallback = case
+            .consequent
+            .iter()
+            .map(|statement| self.text(statement.span()))
+            .collect::<Vec<_>>()
+            .join(" ");
         let nodes = self.semantic.nodes();
         let around = nodes.ancestors(id).map(|above| above.kind()).find(|above| {
-            matches!(above, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) | AstKind::Program(_))
+            matches!(
+                above,
+                AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) | AstKind::Program(_)
+            )
         });
         found.around = around.map(|above| self.text(above.span())).unwrap_or_default();
         let siblings: &[Statement] = match nodes.parent_kind(id) {
@@ -118,8 +138,15 @@ pub fn read(path: &str, file: &str, text: &str) -> Option<Read> {
         if parsed.panicked || !parsed.errors.is_empty() {
             return None;
         }
-        let semantic = SemanticBuilder::new().with_build_nodes(true).build(parsed.program).semantic;
-        let source = Source { parsed, semantic: &semantic, file };
+        let semantic = SemanticBuilder::new()
+            .with_build_nodes(true)
+            .build(parsed.program)
+            .semantic;
+        let source = Source {
+            parsed,
+            semantic: &semantic,
+            file,
+        };
         let switches = semantic.nodes().iter().filter_map(|node| match node.kind() {
             AstKind::SwitchStatement(switch) => source.switch(node.id(), switch),
             _ => None,
@@ -130,6 +157,11 @@ pub fn read(path: &str, file: &str, text: &str) -> Option<Read> {
         switches.extend(chains::of(&source));
         let mut sets = source.sets();
         sets.extend(tagged::sets(&semantic, file));
-        Some(Read { switches, sets, fields, names })
+        Some(Read {
+            switches,
+            sets,
+            fields,
+            names,
+        })
     })
 }

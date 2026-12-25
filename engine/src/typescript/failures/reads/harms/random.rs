@@ -6,8 +6,18 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::CallExpression;
 use oxc_span::Span;
 
-const MAKERS: &[&str] =
-    &["randomUUID", "nanoid", "randomBytes", "uuid", "uuidv4", "uuidv7", "v4", "createId", "cuid", "ulid"];
+const MAKERS: &[&str] = &[
+    "randomUUID",
+    "nanoid",
+    "randomBytes",
+    "uuid",
+    "uuidv4",
+    "uuidv7",
+    "v4",
+    "createId",
+    "cuid",
+    "ulid",
+];
 const MADE: &[&str] = &["secret", "key", "token", "id", "salt", "password", "uuid", "code"];
 /// Makes a function that makes random texts.
 const FACTORY: &str = "= customAlphabet(";
@@ -20,7 +30,8 @@ fn is_maker(name: &str) -> bool {
 
 /// The names in a file that stand for a function of the factory.
 fn made_by_factory(file: &str) -> impl Iterator<Item = &str> {
-    file.match_indices(FACTORY).filter_map(|(at, _)| file[..at].split_whitespace().next_back())
+    file.match_indices(FACTORY)
+        .filter_map(|(at, _)| file[..at].split_whitespace().next_back())
 }
 
 /// The text calls a function that makes something random.
@@ -41,7 +52,10 @@ impl<'b> Judge<'_, 'b> {
         if is_maker(&name) || made_by_factory(file).any(|made| made == name) {
             return true;
         }
-        let target = self.scope.target(&call.callee).and_then(|key| self.scope.files.text(&key));
+        let target = self
+            .scope
+            .target(&call.callee)
+            .and_then(|key| self.scope.files.text(&key));
         target.is_some_and(|(text, file)| makes_random(&text, &file.text))
     }
 

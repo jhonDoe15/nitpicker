@@ -23,16 +23,41 @@ public class A {
 "#;
 
 fn reported(level: &[&str]) -> Vec<(u64, String)> {
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-sbsc-{}-{}", std::process::id(), level.join("")));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-spotbugs-sbsc-{}-{}",
+        std::process::id(),
+        level.join("")
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp dir");
     std::fs::write(dir.join("A.java"), JAVA).expect("write java");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg("--spotbugs-only").arg("SBSC_USE_STRINGBUFFER_CONCATENATION").arg(&dir).args(["--rules", "_SpotBugs", "--spotbugs-exact"]).args(level).arg("--out").arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg("--spotbugs-only")
+        .arg("SBSC_USE_STRINGBUFFER_CONCATENATION")
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact"])
+        .args(level)
+        .arg("--out")
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
-    let mut found: Vec<(u64, String)> = report["findings"].as_array().expect("findings").iter().filter(|finding| finding["rule"].as_str() == Some("SBSC_USE_STRINGBUFFER_CONCATENATION")).map(|finding| (finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string())).collect();
+    let mut found: Vec<(u64, String)> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"].as_str() == Some("SBSC_USE_STRINGBUFFER_CONCATENATION"))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["message"].as_str().expect("message").to_string(),
+            )
+        })
+        .collect();
     found.sort();
     found
 }

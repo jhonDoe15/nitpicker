@@ -83,14 +83,18 @@ impl<'b> Sought<'_, 'b> {
         if cut >= depth {
             followed.known.borrow_mut().insert(symbol, (made, from));
         }
-        followed.cut.set(before.0.min(if cut < depth { cut } else { usize::MAX }));
+        followed
+            .cut
+            .set(before.0.min(if cut < depth { cut } else { usize::MAX }));
         self.from.set(before.1.min(from));
         made
     }
 
     /// From where it is declared and from what is done with it later.
     fn declared(&self, symbol: SymbolId) -> Made {
-        let Some(declarator) = self.inputs.nodes.declarator(symbol) else { return Made::No };
+        let Some(declarator) = self.inputs.nodes.declarator(symbol) else {
+            return Made::No;
+        };
         if declarator.id.get_binding_identifier().is_none() {
             return Made::No;
         }

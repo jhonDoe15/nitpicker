@@ -29,7 +29,10 @@ impl Resolver<'_> {
     /// The type of the pattern variable whose pattern starts at `pattern`, in the method around a node.
     fn pattern_type(&self, node: Node, pattern: usize, name: &str) -> Option<Type> {
         let (_, listed) = self.patterns_around(node)?;
-        listed.iter().find(|(start, known, _)| *start == pattern && known == name).and_then(|(_, _, kind)| kind.clone())
+        listed
+            .iter()
+            .find(|(start, known, _)| *start == pattern && known == name)
+            .and_then(|(_, _, kind)| kind.clone())
     }
 
     /// Where the pattern starts that binds `name` for the part `inner` of `holder`.
@@ -39,25 +42,43 @@ impl Resolver<'_> {
         match holder.kind() {
             "binary_expression" if at("right") => {
                 let operator = self.file.text_of(holder.field("operator")?);
-                matches!(operator, "&&" | "||").then(|| self.bound_when(holder.field("left")?, operator == "&&", name)).flatten()
+                matches!(operator, "&&" | "||")
+                    .then(|| self.bound_when(holder.field("left")?, operator == "&&", name))
+                    .flatten()
             }
             "ternary_expression" | "if_statement" if at("consequence") => tested(true),
             "ternary_expression" | "if_statement" if at("alternative") => tested(false),
             "while_statement" if at("body") => tested(true),
-            "for_statement" if at("body") || holder.children_by_field_name("update", &mut holder.walk()).any(|update| update == inner) => tested(true),
+            "for_statement"
+                if at("body")
+                    || holder
+                        .children_by_field_name("update", &mut holder.walk())
+                        .any(|update| update == inner) =>
+            {
+                tested(true)
+            }
             "switch_label" if inner.kind() == "guard" => self.bound_by(holder, inner.start_byte(), name),
             "switch_rule" if inner.kind() != "switch_label" => self.labelled(holder, name),
-            "switch_block_statement_group" if inner.kind() != "switch_label" => self.bound_before(holder, inner, name).or_else(|| self.labelled(holder, name)),
+            "switch_block_statement_group" if inner.kind() != "switch_label" => self
+                .bound_before(holder, inner, name)
+                .or_else(|| self.labelled(holder, name)),
             "block" | "constructor_body" => self.bound_before(holder, inner, name),
             _ => None,
         }
     }
 
     fn labelled(&self, holder: Node, name: &str) -> Option<usize> {
-        children(holder).into_iter().filter(|part| part.kind() == "switch_label").find_map(|label| {
-            let guard = children(label).into_iter().find(|part| part.kind() == "guard").and_then(|guard| named_children(guard).last().copied());
-            self.bound_by(label, label.end_byte(), name).or_else(|| self.bound_when(guard?, true, name))
-        })
+        children(holder)
+            .into_iter()
+            .filter(|part| part.kind() == "switch_label")
+            .find_map(|label| {
+                let guard = children(label)
+                    .into_iter()
+                    .find(|part| part.kind() == "guard")
+                    .and_then(|guard| named_children(guard).last().copied());
+                self.bound_by(label, label.end_byte(), name)
+                    .or_else(|| self.bound_when(guard?, true, name))
+            })
     }
 
     /// The pattern a statement before `inner` in the same block binds for the statements after it.
@@ -66,7 +87,8 @@ impl Resolver<'_> {
         let known = self.bound.borrow().get(&key).cloned();
         let bound = known.unwrap_or_else(|| {
             let statements = children(block).into_iter();
-            let found = statements.filter_map(|statement| Some((statement.start_byte(), self.bound_after(statement, name)?)));
+            let found =
+                statements.filter_map(|statement| Some((statement.start_byte(), self.bound_after(statement, name)?)));
             let found = Rc::new(found.collect::<Vec<_>>());
             self.bound.borrow_mut().insert(key, found.clone());
             found
@@ -87,10 +109,12 @@ impl Resolver<'_> {
                     _ => None,
                 }
             }
-            "while_statement" | "for_statement" | "do_statement" => {
-                (!leaves(statement, false, false)).then(|| self.bound_when(condition()?, false, name)).flatten()
-            }
-            "labeled_statement" => named_children(statement).last().and_then(|body| self.bound_after(*body, name)),
+            "while_statement" | "for_statement" | "do_statement" => (!leaves(statement, false, false))
+                .then(|| self.bound_when(condition()?, false, name))
+                .flatten(),
+            "labeled_statement" => named_children(statement)
+                .last()
+                .and_then(|body| self.bound_after(*body, name)),
             _ => None,
         }
     }
@@ -100,12 +124,16 @@ impl Resolver<'_> {
         let condition = unwrap(condition);
         match condition.kind() {
             "instanceof_expression" if truth => self.bound_by(condition, condition.end_byte(), name),
-            "unary_expression" if self.file.text_of(condition.field("operator")?) == "!" => self.bound_when(condition.field("operand")?, !truth, name),
+            "unary_expression" if self.file.text_of(condition.field("operator")?) == "!" => {
+                self.bound_when(condition.field("operand")?, !truth, name)
+            }
             "binary_expression" => {
                 let joined = if truth { "&&" } else { "||" };
                 let sides = [condition.field("left")?, condition.field("right")?];
                 let holds = self.file.text_of(condition.field("operator")?) == joined;
-                holds.then(|| sides.into_iter().find_map(|side| self.bound_when(side, truth, name))).flatten()
+                holds
+                    .then(|| sides.into_iter().find_map(|side| self.bound_when(side, truth, name)))
+                    .flatten()
             }
             _ => None,
         }
@@ -116,10 +144,15 @@ impl Resolver<'_> {
         let tested = holder.field("left").map(|left| left.id());
         let mut pending = vec![holder];
         while let Some(node) = pending.pop() {
-            if bound_name(node).is_some_and(|written| written.start_byte() < end && self.file.text_of(written) == name) {
+            if bound_name(node).is_some_and(|written| written.start_byte() < end && self.file.text_of(written) == name)
+            {
                 return Some(node.start_byte());
             }
-            pending.extend(children(node).into_iter().filter(|part| Some(part.id()) != tested && part.kind() != "guard"));
+            pending.extend(
+                children(node)
+                    .into_iter()
+                    .filter(|part| Some(part.id()) != tested && part.kind() != "guard"),
+            );
         }
         None
     }
@@ -147,7 +180,13 @@ impl Facts for Resolver<'_> {
     }
 }
 
-const SCOPES: [&str; 5] = ["method_declaration", "constructor_declaration", "class_body", "enum_body", "program"];
+const SCOPES: [&str; 5] = [
+    "method_declaration",
+    "constructor_declaration",
+    "class_body",
+    "enum_body",
+    "program",
+];
 const PATTERNS: [&str; 3] = ["instanceof_expression", "type_pattern", "record_pattern_component"];
 
 #[cfg(test)]
@@ -170,9 +209,13 @@ pub(super) fn sites<'t>(file: &SourceFile, scope: Node<'t>) -> Vec<Node<'t>> {
             if !PATTERNS.contains(&node.kind()) {
                 return;
             }
-            let holder = std::iter::successors(parent(node), |above| parent(*above)).find(|above| SCOPES.contains(&above.kind()));
+            let holder = std::iter::successors(parent(node), |above| parent(*above))
+                .find(|above| SCOPES.contains(&above.kind()));
             if let Some(holder) = holder {
-                found.entry(holder.id()).or_default().push((node.start_byte(), node.end_byte()));
+                found
+                    .entry(holder.id())
+                    .or_default()
+                    .push((node.start_byte(), node.end_byte()));
             }
         });
         found
@@ -191,9 +234,10 @@ pub(super) fn sites<'t>(file: &SourceFile, scope: Node<'t>) -> Vec<Node<'t>> {
 fn bound_name(node: Node) -> Option<Node> {
     match node.kind() {
         "instanceof_expression" => node.field("name"),
-        "type_pattern" | "record_pattern_component" => {
-            named_children(node).into_iter().rfind(|part| !part.kind().ends_with("comment")).filter(|part| part.kind() == "identifier")
-        }
+        "type_pattern" | "record_pattern_component" => named_children(node)
+            .into_iter()
+            .rfind(|part| !part.kind().ends_with("comment"))
+            .filter(|part| part.kind() == "identifier"),
         _ => None,
     }
 }
@@ -210,7 +254,14 @@ mod tests {
             .map(|at| format!("  String m{at}(Object o) {{\n    if (o instanceof String name) {{\n      return name.trim();\n    }}\n    return name.trim();\n  }}\n"))
             .collect();
         SEARCHED.with(|searched| searched.set(0));
-        run("patterns", &[("A.java", format!("package p;\n\nclass A {{\n  String name;\n{methods}}}\n"))], &ErrorProne);
+        run(
+            "patterns",
+            &[(
+                "A.java",
+                format!("package p;\n\nclass A {{\n  String name;\n{methods}}}\n"),
+            )],
+            &ErrorProne,
+        );
         assert_eq!(SEARCHED.with(|searched| searched.get()), 1);
     }
 }

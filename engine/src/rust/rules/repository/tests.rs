@@ -60,8 +60,16 @@ fn a_command_given_to_a_function_that_cleans_it_is_quiet() {
         let clean = format!("fn clean(c: &mut Command) {{ {handled} }}\n");
         let made = "fn t(d: &Path) { let mut c = Command::new(\"git\"); c.arg(\"init\").current_dir(d); clean(&mut \
             c); c.output(); }\n";
-        assert_eq!(found("tests/repo.rs", &format!("{clean}{made}")), Vec::<usize>::new(), "{handled}");
-        assert_eq!(found("tests/repo.rs", &format!("{clean}{HELPERS}")).len(), 4, "{handled}");
+        assert_eq!(
+            found("tests/repo.rs", &format!("{clean}{made}")),
+            Vec::<usize>::new(),
+            "{handled}"
+        );
+        assert_eq!(
+            found("tests/repo.rs", &format!("{clean}{HELPERS}")).len(),
+            4,
+            "{handled}"
+        );
     }
 }
 

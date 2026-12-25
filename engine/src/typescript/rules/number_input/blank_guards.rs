@@ -34,7 +34,9 @@ pub fn has_input_shape(text: &str) -> bool {
 }
 
 fn enclosing<'v>(node: Node<'v>) -> Node<'v> {
-    node.ancestors().find(|ancestor| is_function(*ancestor)).unwrap_or_else(|| node.view.program())
+    node.ancestors()
+        .find(|ancestor| is_function(*ancestor))
+        .unwrap_or_else(|| node.view.program())
 }
 
 fn is_empty_text(node: Node) -> bool {
@@ -50,28 +52,41 @@ fn is_blank_test(scope: &Scope, node: Node, target: &str) -> bool {
         "UnaryExpression" => parent.text("operator").as_deref() == Some("!"),
         "LogicalExpression" => true,
         "IfStatement" | "ConditionalExpression" => parent.node("test") == Some(node),
-        "MemberExpression" => parent.node("object") == Some(node) && BLANK_MEMBERS.contains(&name_of(parent.node("property")).unwrap_or_default().as_str()),
-        "BinaryExpression" => [parent.node("left"), parent.node("right")].into_iter().flatten().any(is_empty_text),
+        "MemberExpression" => {
+            parent.node("object") == Some(node)
+                && BLANK_MEMBERS.contains(&name_of(parent.node("property")).unwrap_or_default().as_str())
+        }
+        "BinaryExpression" => [parent.node("left"), parent.node("right")]
+            .into_iter()
+            .flatten()
+            .any(is_empty_text),
         _ => false,
     }
 }
 
 pub fn is_blank_checked(scope: &Scope, coercion: Node, value: Node) -> bool {
     let target = scope.source(value).replace("?.", ".");
-    enclosing(coercion).descendants().into_iter().any(|node| node != value && node.end() - node.start() >= target.len() as u32 && is_blank_test(scope, node, &target))
+    enclosing(coercion).descendants().into_iter().any(|node| {
+        node != value && node.end() - node.start() >= target.len() as u32 && is_blank_test(scope, node, &target)
+    })
 }
 
 fn is_self_comparison(node: Node) -> bool {
     let operator = node.text("operator");
-    matches!(operator.as_deref(), Some("!==" | "===")) && match (node.node("left"), node.node("right")) {
-        (Some(left), Some(right)) => left.is("Identifier") && right.is("Identifier") && left.name() == right.name(),
-        _ => false,
-    }
+    matches!(operator.as_deref(), Some("!==" | "==="))
+        && match (node.node("left"), node.node("right")) {
+            (Some(left), Some(right)) => left.is("Identifier") && right.is("Identifier") && left.name() == right.name(),
+            _ => false,
+        }
 }
 
 fn callee_name(call: Node) -> Option<String> {
     let callee = call.node("callee")?;
-    name_of(if callee.is("MemberExpression") { callee.node("property") } else { Some(callee) })
+    name_of(if callee.is("MemberExpression") {
+        callee.node("property")
+    } else {
+        Some(callee)
+    })
 }
 
 fn is_check_call(call: Node, argument: Node) -> bool {
@@ -81,7 +96,9 @@ fn is_check_call(call: Node, argument: Node) -> bool {
 }
 
 fn checked_by(identifier: Node) -> bool {
-    let Some(parent) = identifier.parent() else { return false };
+    let Some(parent) = identifier.parent() else {
+        return false;
+    };
     if parent.is("BinaryExpression") {
         return is_self_comparison(parent);
     }
@@ -97,9 +114,13 @@ fn literal_number(node: Option<Node>) -> Option<f64> {
 }
 
 fn excludes_zero(identifier: Node) -> bool {
-    let Some(parent) = identifier.parent().filter(|parent| parent.is("BinaryExpression")) else { return false };
+    let Some(parent) = identifier.parent().filter(|parent| parent.is("BinaryExpression")) else {
+        return false;
+    };
     let on_left = parent.node("left") == Some(identifier);
-    let Some(bound) = literal_number(parent.node(if on_left { "right" } else { "left" })) else { return false };
+    let Some(bound) = literal_number(parent.node(if on_left { "right" } else { "left" })) else {
+        return false;
+    };
     let operator = parent.text("operator").unwrap_or_default();
     let operator = match (on_left, operator.as_ref()) {
         (true, found) => found,
@@ -115,19 +136,39 @@ fn excludes_zero(identifier: Node) -> bool {
 fn bindings<'v>(pattern: Node<'v>, found: &mut Vec<Node<'v>>) {
     match pattern.kind() {
         "Identifier" => found.push(pattern),
-        "ArrayPattern" => pattern.nodes("elements").into_iter().for_each(|element| bindings(element, found)),
-        "ObjectPattern" => pattern.nodes("properties").into_iter().for_each(|property| bindings(if property.is("Property") { property.node("value").unwrap_or(property) } else { property }, found)),
+        "ArrayPattern" => pattern
+            .nodes("elements")
+            .into_iter()
+            .for_each(|element| bindings(element, found)),
+        "ObjectPattern" => pattern.nodes("properties").into_iter().for_each(|property| {
+            bindings(
+                if property.is("Property") {
+                    property.node("value").unwrap_or(property)
+                } else {
+                    property
+                },
+                found,
+            )
+        }),
         "AssignmentPattern" => pattern.node("left").into_iter().for_each(|left| bindings(left, found)),
-        "RestElement" => pattern.node("argument").into_iter().for_each(|argument| bindings(argument, found)),
+        "RestElement" => pattern
+            .node("argument")
+            .into_iter()
+            .for_each(|argument| bindings(argument, found)),
         _ => {}
     }
 }
 
 /// `numberChecks`: whether the number is checked for NaN, and whether a comparison keeps it away from zero.
 pub fn number_checks(scopes: &Scopes, coercion: Node) -> (bool, bool) {
-    let Some(parent) = coercion.parent() else { return (false, false) };
+    let Some(parent) = coercion.parent() else {
+        return (false, false);
+    };
     if parent.is("CallExpression") && parent.list("arguments").first().copied().flatten() == Some(coercion) {
-        return (callee_name(parent).is_some_and(|name| CHECKS.contains(&name.as_str())), false);
+        return (
+            callee_name(parent).is_some_and(|name| CHECKS.contains(&name.as_str())),
+            false,
+        );
     }
     if !parent.is("VariableDeclarator") || parent.node("init") != Some(coercion) {
         return (false, false);
@@ -144,18 +185,36 @@ pub fn number_checks(scopes: &Scopes, coercion: Node) -> (bool, bool) {
         .map(|reference| reference.identifier)
         .filter(|identifier| Some(*identifier) != declared)
         .collect();
-    (references.iter().any(|reference| checked_by(*reference)), references.iter().any(|reference| excludes_zero(*reference)))
+    (
+        references.iter().any(|reference| checked_by(*reference)),
+        references.iter().any(|reference| excludes_zero(*reference)),
+    )
 }
 
 fn is_split_element(scope: &Scope, identifier: Node) -> bool {
-    let Some(symbol) = scope.scopes.variable_named(identifier) else { return false };
-    let Some(definition) = scope.scopes.defs(symbol).into_iter().next().filter(|definition| definition.kind == DefKind::Variable) else { return false };
+    let Some(symbol) = scope.scopes.variable_named(identifier) else {
+        return false;
+    };
+    let Some(definition) = scope
+        .scopes
+        .defs(symbol)
+        .into_iter()
+        .next()
+        .filter(|definition| definition.kind == DefKind::Variable)
+    else {
+        return false;
+    };
     let declarator = definition.node;
     let init = declarator.node("init").filter(|init| init.is("CallExpression"));
     declarator.node("id").is_some_and(|id| id.is("ArrayPattern"))
-        && init.and_then(|init| init.node("callee")).is_some_and(|callee| callee.is("MemberExpression") && name_of(callee.node("property")).as_deref() == Some("split"))
+        && init.and_then(|init| init.node("callee")).is_some_and(|callee| {
+            callee.is("MemberExpression") && name_of(callee.node("property")).as_deref() == Some("split")
+        })
 }
 
 pub fn is_split_part(scope: &Scope, value: Node) -> bool {
-    value.descendants().into_iter().any(|node| node.is("Identifier") && is_split_element(scope, node))
+    value
+        .descendants()
+        .into_iter()
+        .any(|node| node.is("Identifier") && is_split_element(scope, node))
 }

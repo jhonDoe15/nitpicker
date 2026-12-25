@@ -15,16 +15,30 @@ pub struct Escapes {
 
 impl Escapes {
     pub fn read(view: &View, shapes: &Shapes) -> Escapes {
-        let Exposed { tracked, holders, mut escaped } = Exposed::read(view, shapes);
-        let flow = Flow { view, tracked: &tracked, shapes };
+        let Exposed {
+            tracked,
+            holders,
+            mut escaped,
+        } = Exposed::read(view, shapes);
+        let flow = Flow {
+            view,
+            tracked: &tracked,
+            shapes,
+        };
         for name in handling(view, &tracked, shapes) {
-            let Some(found) = view.type_of(name).filter(|found| found.role != Role::Test) else { continue };
+            let Some(found) = view.type_of(name).filter(|found| found.role != Role::Test) else {
+                continue;
+            };
             let Some(class) = load(found, view.index.names.text(name)) else {
                 escaped.extend(&tracked);
                 break;
             };
             let own = shapes.types.contains_key(&name);
-            for method in class.methods.iter().filter(|method| !own || !describes(&class, &method.name)) {
+            for method in class
+                .methods
+                .iter()
+                .filter(|method| !own || !describes(&class, &method.name))
+            {
                 flow.method(&class, method, &mut escaped);
             }
         }

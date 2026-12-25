@@ -26,7 +26,10 @@ const EXPECTED: &[(&str, &str, u64, u64)] = &[
 const EXPECTED_17: (&str, &str, u64, u64) = ("demo/run/Texts.java", "StringConcatToTextBlock", 4, 17);
 
 fn rows(level: &[&str]) -> Vec<(String, String, u64, u64)> {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-engine-run");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("errorprone-engine-run");
     let name = level.join("").replace(['/', '\\', ':'], "_");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-run-{name}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
@@ -38,7 +41,8 @@ fn rows(level: &[&str]) -> Vec<(String, String, u64, u64)> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", source.display());
     let mut found: Vec<(String, String, u64, u64)> = report["findings"]
@@ -61,7 +65,10 @@ fn rows(level: &[&str]) -> Vec<(String, String, u64, u64)> {
 }
 
 fn owned(rows: &[(&str, &str, u64, u64)]) -> Vec<(String, String, u64, u64)> {
-    let mut owned: Vec<_> = rows.iter().map(|(file, rule, line, column)| (file.to_string(), rule.to_string(), *line, *column)).collect();
+    let mut owned: Vec<_> = rows
+        .iter()
+        .map(|(file, rule, line, column)| (file.to_string(), rule.to_string(), *line, *column))
+        .collect();
     owned.sort();
     owned
 }

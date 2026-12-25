@@ -9,7 +9,10 @@ fn units<'p>(pattern: &'p Pattern, id: Id) -> &'p [u16] {
 }
 
 fn is_char(kind: Kind) -> bool {
-    matches!(kind, Kind::Character | Kind::CharacterClass | Kind::CharacterClassRange | Kind::CharacterSet(_))
+    matches!(
+        kind,
+        Kind::Character | Kind::CharacterClass | Kind::CharacterClassRange | Kind::CharacterSet(_)
+    )
 }
 
 /// `isEqualChar`.
@@ -35,8 +38,12 @@ fn reference(pattern: &Pattern, id: Id) -> (Option<String>, Vec<u16>) {
     match &node.name {
         Some(name) => (Some(name.clone()), Vec::new()),
         None => {
-            let digits: Vec<u16> =
-                units(pattern, id).iter().copied().skip(1).skip_while(|unit| *unit == u16::from(b'0')).collect();
+            let digits: Vec<u16> = units(pattern, id)
+                .iter()
+                .copied()
+                .skip(1)
+                .skip_while(|unit| *unit == u16::from(b'0'))
+                .collect();
             (None, digits)
         }
     }
@@ -52,8 +59,11 @@ pub fn equal_nodes(analysis: &Analysis, a: Id, b: Id) -> bool {
     if std::mem::discriminant(&one.kind) != std::mem::discriminant(&other.kind) {
         return false;
     }
-    let special =
-        |id: Id| units(pattern, id).iter().any(|unit| b"(*+?[\\{|".iter().any(|byte| u16::from(*byte) == *unit));
+    let special = |id: Id| {
+        units(pattern, id)
+            .iter()
+            .any(|unit| b"(*+?[\\{|".iter().any(|byte| u16::from(*byte) == *unit))
+    };
     if !special(a) && !special(b) {
         return units(pattern, a) == units(pattern, b);
     }

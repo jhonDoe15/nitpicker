@@ -20,7 +20,10 @@ pub fn project_sources(types: &Types, tests: &Regex) -> Vec<String> {
         .into_iter()
         .filter(|file| {
             let name = file.replace('\\', "/");
-            !is_declaration_file(&name) && !name.contains("/node_modules/") && !tests.is_match(&name) && CODE.iter().any(|extension| name.ends_with(extension))
+            !is_declaration_file(&name)
+                && !name.contains("/node_modules/")
+                && !tests.is_match(&name)
+                && CODE.iter().any(|extension| name.ends_with(extension))
         })
         .collect()
 }
@@ -28,7 +31,11 @@ pub fn project_sources(types: &Types, tests: &Regex) -> Vec<String> {
 /// The root of the compiler's tree of a file.
 pub fn root_of(types: &mut Types, path: &str) -> Option<At> {
     let table = types.table_of(path)?;
-    Some(At { table, path: Rc::from(path), index: ROOT })
+    Some(At {
+        table,
+        path: Rc::from(path),
+        index: ROOT,
+    })
 }
 
 /// Walks the tree of each file, then forgets the tables the session did not hold before.
@@ -48,7 +55,11 @@ pub fn each_file(types: &mut Types, files: &[String], mut visit: impl FnMut(&mut
 
 /// The byte offset in the engine's text of a place the compiler counts in UTF-16 units after the byte order mark.
 fn byte_offset(text: &str, unit: u32) -> u32 {
-    let mark = if text.starts_with('\u{feff}') { '\u{feff}'.len_utf8() } else { 0 };
+    let mark = if text.starts_with('\u{feff}') {
+        '\u{feff}'.len_utf8()
+    } else {
+        0
+    };
     let mut counted = 0;
     for (at, character) in text[mark..].char_indices() {
         if counted >= unit {

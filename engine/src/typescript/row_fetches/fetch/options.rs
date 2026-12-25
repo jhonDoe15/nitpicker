@@ -53,7 +53,9 @@ fn record_holds(record: &Bound, path: &str) -> bool {
 }
 
 fn built_holds(module: Module, env: &Env, call: &CallExpression, path: &str, depth: usize) -> bool {
-    let Expression::Identifier(callee) = call.callee.get_inner_expression() else { return false };
+    let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
+        return false;
+    };
     if matches!(callee.name.as_str(), "queryOptions" | "infiniteQueryOptions") {
         let first = call.arguments.first().and_then(Argument::as_expression);
         return first.is_some_and(|first| holds(module, env, first, path, depth));
@@ -61,7 +63,10 @@ fn built_holds(module: Module, env: &Env, call: &CallExpression, path: &str, dep
     let given: Vec<Bound> = call
         .arguments
         .iter()
-        .map(|each| each.as_expression().map_or_else(|| Bound::One(Value::other()), |each| bound(env, each)))
+        .map(|each| {
+            each.as_expression()
+                .map_or_else(|| Bound::One(Value::other()), |each| bound(env, each))
+        })
         .collect();
     let mut held = false;
     resolve(module, &callee.name, &mut |found, callable| {
@@ -76,9 +81,10 @@ fn returned_holds(module: Module, callable: Callable, given: &[Bound], path: &st
     match callable.body {
         Body::Expression(expression) => holds(module, &env, expression, path, depth),
         Body::Block(block) => block.statements.iter().any(|statement| match statement {
-            Statement::ReturnStatement(found) => {
-                found.argument.as_ref().is_some_and(|found| holds(module, &env, found, path, depth))
-            }
+            Statement::ReturnStatement(found) => found
+                .argument
+                .as_ref()
+                .is_some_and(|found| holds(module, &env, found, path, depth)),
             _ => false,
         }),
     }
@@ -92,7 +98,9 @@ pub fn holds(module: Module, env: &Env, options: &Expression, path: &str, depth:
     match options.get_inner_expression() {
         Expression::ObjectExpression(object) => object_holds(module, env, object, path, depth),
         Expression::CallExpression(call) => built_holds(module, env, call, path, depth),
-        Expression::Identifier(name) => env.get(name.name.as_str()).is_some_and(|known| record_holds(known, path)),
+        Expression::Identifier(name) => env
+            .get(name.name.as_str())
+            .is_some_and(|known| record_holds(known, path)),
         _ => false,
     }
 }

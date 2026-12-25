@@ -30,13 +30,19 @@ fn without_index(members: &[Node]) -> bool {
 }
 
 fn named(module: Module, name: Option<Node>, (wanted, left): Goal) -> bool {
-    let Some(name) = name.filter(|name| name.is("Identifier")) else { return false };
+    let Some(name) = name.filter(|name| name.is("Identifier")) else {
+        return false;
+    };
     let mut closed = false;
     declaration_of(module, name, &mut |declared| {
-        let Declared::Here(module, definition) = declared else { return };
+        let Declared::Here(module, definition) = declared else {
+            return;
+        };
         let node = definition.node;
         closed = match (node.kind(), wanted) {
-            ("TSTypeAliasDeclaration", _) => node.node("typeAnnotation").is_some_and(|stated| closed_type(module, stated, (wanted, left))),
+            ("TSTypeAliasDeclaration", _) => node
+                .node("typeAnnotation")
+                .is_some_and(|stated| closed_type(module, stated, (wanted, left))),
             ("TSEnumDeclaration", Wanted::Values) => true,
             ("TSInterfaceDeclaration", Wanted::Fields | Wanted::Field(_)) => closed_type(module, node, (wanted, left)),
             _ => false,
@@ -48,21 +54,40 @@ fn named(module: Module, name: Option<Node>, (wanted, left): Goal) -> bool {
 fn interface(module: Module, node: Node, goal: Goal) -> bool {
     let members = node.node("body").map(|body| body.nodes("body")).unwrap_or_default();
     let bases = node.nodes("extends");
-    let base_closed = |base: &Node| goal.1 > 0 && base.node("typeArguments").is_none() && named(module, base.node("expression"), (goal.0, goal.1 - 1));
+    let base_closed = |base: &Node| {
+        goal.1 > 0
+            && base.node("typeArguments").is_none()
+            && named(module, base.node("expression"), (goal.0, goal.1 - 1))
+    };
     without_index(&members) && members.len() + bases.len() > 0 && bases.iter().all(base_closed)
 }
 
 fn is_enum_member(module: Module, name: Node) -> bool {
-    let Some(left) = name.node("left").filter(|left| left.is("Identifier")) else { return false };
+    let Some(left) = name.node("left").filter(|left| left.is("Identifier")) else {
+        return false;
+    };
     let mut found = false;
-    declaration_of(module, left, &mut |declared| found = matches!(declared, Declared::Here(_, definition) if definition.node.is("TSEnumDeclaration")));
+    declaration_of(
+        module,
+        left,
+        &mut |declared| {
+            found = matches!(declared, Declared::Here(_, definition) if definition.node.is("TSEnumDeclaration"))
+        },
+    );
     found
 }
 
 fn reference(module: Module, node: Node, (wanted, left): Goal) -> bool {
     let name = node.node("typeName");
-    if let Some(argument) = node.node("typeArguments").and_then(|arguments| arguments.nodes("params").first().copied()) {
-        let kept: &[&str] = if wanted == Wanted::Values { &SAME_VALUES } else { &SAME_FIELDS };
+    if let Some(argument) = node
+        .node("typeArguments")
+        .and_then(|arguments| arguments.nodes("params").first().copied())
+    {
+        let kept: &[&str] = if wanted == Wanted::Values {
+            &SAME_VALUES
+        } else {
+            &SAME_FIELDS
+        };
         let name = name_of(name).unwrap_or_default();
         if name == "Record" && wanted == Wanted::Fields {
             return closed_type(module, argument, (Wanted::Values, left));
@@ -76,12 +101,21 @@ fn reference(module: Module, node: Node, (wanted, left): Goal) -> bool {
 }
 
 fn keys(module: Module, node: Node, left: usize) -> bool {
-    let Some(of) = node.node("typeAnnotation").filter(|_| node.text("operator").as_deref() == Some("keyof")) else { return false };
+    let Some(of) = node
+        .node("typeAnnotation")
+        .filter(|_| node.text("operator").as_deref() == Some("keyof"))
+    else {
+        return false;
+    };
     let mut closed = None;
     written_constant(module, of, &mut |module, written| {
         let listed = written.value.filter(|value| value.is("ObjectExpression"));
         let by_value = listed.map(|value| value.nodes("properties").iter().all(|property| property.is("Property")));
-        closed = by_value.or_else(|| written.stated.map(|stated| closed_type(module, stated, (Wanted::Fields, left))));
+        closed = by_value.or_else(|| {
+            written
+                .stated
+                .map(|stated| closed_type(module, stated, (Wanted::Fields, left)))
+        });
     });
     closed.unwrap_or_else(|| closed_type(module, of, (Wanted::Fields, left)))
 }
@@ -97,7 +131,12 @@ fn element(module: Module, owner: Node, left: usize) -> bool {
 
 /// `accessStep`: `(typeof LIST)[number]`, `(typeof PLAN)[keyof typeof PLAN]` or `Event['kind']`.
 fn accessed(module: Module, node: Node, left: usize) -> bool {
-    let (Some(owner), Some(index)) = (node.node("objectType"), node.node("indexType").map(unparenthesized_type)) else { return false };
+    let (Some(owner), Some(index)) = (
+        node.node("objectType"),
+        node.node("indexType").map(unparenthesized_type),
+    ) else {
+        return false;
+    };
     let mut literals = false;
     written_constant(module, owner, &mut |_, written| literals = lists_literals(written));
     if literals {
@@ -113,10 +152,17 @@ fn accessed(module: Module, node: Node, left: usize) -> bool {
 fn closed_field(module: Module, members: &[Node], (field, left): (&str, usize)) -> bool {
     let is_field = |member: &&Node| {
         let key = member.node("key").filter(|_| member.is("TSPropertySignature"));
-        key.and_then(|key| name_of(Some(key)).or_else(|| string_value(Some(key)))).as_deref() == Some(field)
+        key.and_then(|key| name_of(Some(key)).or_else(|| string_value(Some(key))))
+            .as_deref()
+            == Some(field)
     };
-    let mut stated = members.iter().filter(is_field).filter_map(|member| annotation_of(*member));
-    stated.next().is_some_and(|stated| closed_type(module, stated, (Wanted::Values, left)))
+    let mut stated = members
+        .iter()
+        .filter(is_field)
+        .filter_map(|member| annotation_of(*member));
+    stated
+        .next()
+        .is_some_and(|stated| closed_type(module, stated, (Wanted::Values, left)))
 }
 
 fn closed_type(module: Module, node: Node, (wanted, left): Goal) -> bool {
@@ -124,11 +170,21 @@ fn closed_type(module: Module, node: Node, (wanted, left): Goal) -> bool {
     let Some(left) = left.checked_sub(1) else { return false };
     let all = |parts: Vec<Node>| parts.into_iter().all(|part| closed_type(module, part, (wanted, left)));
     match (node.kind(), wanted) {
-        ("TSUnionType", _) => all(node.nodes("types").into_iter().filter(|part| !EMPTY_TYPES.contains(&part.kind())).collect()),
+        ("TSUnionType", _) => all(node
+            .nodes("types")
+            .into_iter()
+            .filter(|part| !EMPTY_TYPES.contains(&part.kind()))
+            .collect()),
         ("TSTypeReference", _) => reference(module, node, (wanted, left)),
         ("TSInterfaceDeclaration", Wanted::Fields) => interface(module, node, (wanted, left)),
-        ("TSInterfaceDeclaration", Wanted::Field(field)) => closed_field(module, &node.node("body").map(|body| body.nodes("body")).unwrap_or_default(), (field, left)),
-        ("TSIntersectionType", Wanted::Fields | Wanted::Field(_)) | ("TSTemplateLiteralType", Wanted::Values) => all(node.nodes("types")),
+        ("TSInterfaceDeclaration", Wanted::Field(field)) => closed_field(
+            module,
+            &node.node("body").map(|body| body.nodes("body")).unwrap_or_default(),
+            (field, left),
+        ),
+        ("TSIntersectionType", Wanted::Fields | Wanted::Field(_)) | ("TSTemplateLiteralType", Wanted::Values) => {
+            all(node.nodes("types"))
+        }
         ("TSTypeLiteral", Wanted::Field(field)) => closed_field(module, &node.nodes("members"), (field, left)),
         ("TSTypeLiteral", Wanted::Fields) => {
             let members = node.nodes("members");

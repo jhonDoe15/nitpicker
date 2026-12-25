@@ -9,11 +9,20 @@ const RULE: &str = "no-local-time-zone";
 
 type Check = fn(&Env, Node) -> Option<Problem>;
 
-const CALL_CHECKS: [Check; 6] = [date_method_problem, intl_problem, parse_problem, luxon_problem, date_fns_problem, dayjs_problem];
+const CALL_CHECKS: [Check; 6] = [
+    date_method_problem,
+    intl_problem,
+    parse_problem,
+    luxon_problem,
+    date_fns_problem,
+    dayjs_problem,
+];
 const NEW_CHECKS: [Check; 2] = [constructor_problem, intl_problem];
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let env = Env { scopes, types };
     let mut found = Vec::new();
     for node in view.nodes() {

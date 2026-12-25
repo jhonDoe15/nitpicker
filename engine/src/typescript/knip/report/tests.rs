@@ -2,7 +2,10 @@ use super::reports;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
-const MANIFEST: (&str, &str) = ("package.json", r#"{"name":"fixture","private":true,"main":"src/index.ts"}"#);
+const MANIFEST: (&str, &str) = (
+    "package.json",
+    r#"{"name":"fixture","private":true,"main":"src/index.ts"}"#,
+);
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("knip-report-{name}-{}", std::process::id()));
@@ -29,7 +32,11 @@ fn lines(report: &Value) -> Vec<String> {
     for row in report["issues"].as_array().expect("issues") {
         let file = row["file"].as_str().expect("file");
         for (kind, items) in row.as_object().expect("row").iter().filter(|(kind, _)| *kind != "file") {
-            let names = items.as_array().expect("items").iter().map(|item| item["name"].as_str().expect("name"));
+            let names = items
+                .as_array()
+                .expect("items")
+                .iter()
+                .map(|item| item["name"].as_str().expect("name"));
             found.extend(names.map(|name| format!("{file} {kind} {name}")));
         }
     }
@@ -45,7 +52,10 @@ fn issues(name: &str, files: &[(&str, &str)]) -> Vec<String> {
 
 fn reason(name: &str, config: Value, files: &[(&str, &str)]) -> String {
     let found = answer(name, &[config], files);
-    found["handBack"][0].as_str().unwrap_or_else(|| panic!("{name}: {found}")).to_string()
+    found["handBack"][0]
+        .as_str()
+        .unwrap_or_else(|| panic!("{name}: {found}"))
+        .to_string()
 }
 
 const B: &str = "export const b = 1;\n";
@@ -60,16 +70,28 @@ fn a_name_stands_for_the_file_knip_reads() {
         (
             "a query, a fragment and a loader are cut",
             &[
-                ("src/index.ts", "import './b?raw';\nimport './c#y';\nimport '!!raw!./b';\nimport '-./d';\n"),
+                (
+                    "src/index.ts",
+                    "import './b?raw';\nimport './c#y';\nimport '!!raw!./b';\nimport '-./d';\n",
+                ),
                 ("src/b.ts", B),
                 ("src/c.ts", B),
                 ("src/d.ts", B),
             ],
-            &["src/b.ts exports b", "src/c.ts exports b", "src/d.ts exports b", "src/index.ts unlisted raw"],
+            &[
+                "src/b.ts exports b",
+                "src/c.ts exports b",
+                "src/d.ts exports b",
+                "src/index.ts unlisted raw",
+            ],
         ),
         (
             "a jsconfig maps nothing",
-            &[("jsconfig.json", mapped), ("src/index.ts", "import '@/b';\n"), ("src/b.ts", B)],
+            &[
+                ("jsconfig.json", mapped),
+                ("src/index.ts", "import '@/b';\n"),
+                ("src/b.ts", B),
+            ],
             &["src/b.ts files src/b.ts", "src/index.ts unresolved @/b"],
         ),
         (
@@ -91,7 +113,12 @@ fn a_name_stands_for_the_file_knip_reads() {
                 ("src/q.jsx", B),
                 ("src/q.tsx", B),
             ],
-            &["src/p.js exports b", "src/p.ts files src/p.ts", "src/q.jsx exports b", "src/q.tsx files src/q.tsx"],
+            &[
+                "src/p.js exports b",
+                "src/p.ts files src/p.ts",
+                "src/q.jsx exports b",
+                "src/q.tsx files src/q.tsx",
+            ],
         ),
         (
             "a .js name stands for no .jsx file",
@@ -150,7 +177,10 @@ fn a_name_stands_for_the_file_knip_reads() {
         ),
         (
             "an empty name is no import",
-            &[("src/index.ts", "import '?x';\nimport '#';\nimport './b.ts?';\n"), ("src/b.ts", B)],
+            &[
+                ("src/index.ts", "import '?x';\nimport '#';\nimport './b.ts?';\n"),
+                ("src/b.ts", B),
+            ],
             &["src/b.ts exports b", "src/index.ts unresolved #"],
         ),
         (
@@ -179,7 +209,10 @@ fn a_name_stands_for_the_file_knip_reads() {
 #[test]
 fn every_config_gets_its_own_report() {
     let files = [("src/index.ts", "export const a = 1;\n"), ("src/c.ts", B)];
-    let configs = [json!({}), json!({ "includeEntryExports": true, "rules": { "files": "off" } })];
+    let configs = [
+        json!({}),
+        json!({ "includeEntryExports": true, "rules": { "files": "off" } }),
+    ];
     let found = answer("configs", &configs, &files);
     assert_eq!(lines(&found["reports"][0]), ["src/c.ts files src/c.ts"]);
     assert_eq!(lines(&found["reports"][1]), ["src/index.ts exports a"]);
@@ -225,17 +258,35 @@ fn settings_this_port_does_not_read_go_back() {
 #[test]
 fn reports_this_port_does_not_write_go_back() {
     let cases = [
-        (("package.json", r#"{"name":"fixture","knip":{}}"#), "knip in the manifest"),
-        (("package.json", r#"{"name":"fixture","dependencies":{"a":"catalog:"}}"#), "catalogs"),
-        (("package.json", r#"{"name":"fixture","bin":{"a":1}}"#), "bin of the manifest names no file"),
-        (("package.json", r#"{"name":"fixture","workspaces":["a"]}"#), "a workspace with workspaces"),
+        (
+            ("package.json", r#"{"name":"fixture","knip":{}}"#),
+            "knip in the manifest",
+        ),
+        (
+            ("package.json", r#"{"name":"fixture","dependencies":{"a":"catalog:"}}"#),
+            "catalogs",
+        ),
+        (
+            ("package.json", r#"{"name":"fixture","bin":{"a":1}}"#),
+            "bin of the manifest names no file",
+        ),
+        (
+            ("package.json", r#"{"name":"fixture","workspaces":["a"]}"#),
+            "a workspace with workspaces",
+        ),
         (("pnpm-workspace.yaml", "packages: []\n"), "a workspace with workspaces"),
-        (("tsconfig.json", "{'compilerOptions':{}}"), "tsconfig that is not JSON with comments"),
+        (
+            ("tsconfig.json", "{'compilerOptions':{}}"),
+            "tsconfig that is not JSON with comments",
+        ),
         ((".yarnrc.yml", "catalog:\n  a: 1\n"), "catalogs"),
         ((".github/CODEOWNERS", "* @owner\n"), "code owners"),
     ];
     for (index, (file, wanted)) in cases.into_iter().enumerate() {
-        assert_eq!(reason(&format!("other-{index}"), json!({}), &[("src/index.ts", ""), file]), wanted);
+        assert_eq!(
+            reason(&format!("other-{index}"), json!({}), &[("src/index.ts", ""), file]),
+            wanted
+        );
     }
 }
 
@@ -253,16 +304,28 @@ new Worker<any>(path.join(__dirname, './b.ts'));\n";
         worker,
     ];
     for (index, source) in sources.into_iter().enumerate() {
-        let found = reason(&format!("call-{index}"), json!({}), &[("src/index.ts", source), ("src/b.ts", B)]);
+        let found = reason(
+            &format!("call-{index}"),
+            json!({}),
+            &[("src/index.ts", source), ("src/b.ts", B)],
+        );
         assert!(found.contains("that names a file in"), "{source}: {found}");
     }
-    let outside = [("src/index.ts", "import '../lib/a';\n"), ("lib/a.ts", sources[0]), ("src/b.ts", B)];
+    let outside = [
+        ("src/index.ts", "import '../lib/a';\n"),
+        ("lib/a.ts", sources[0]),
+        ("src/b.ts", B),
+    ];
     let project = json!({ "project": ["src/**/*.ts"] });
     assert!(reason("call-outside", project, &outside).starts_with("modules named by"));
 }
 
 #[test]
 fn an_import_of_a_file_without_a_name_goes_back() {
-    let files = [("src/index.ts", "import './x/.js';\n"), ("src/x/.js", "import '../b';\n"), ("src/b.ts", B)];
+    let files = [
+        ("src/index.ts", "import './x/.js';\n"),
+        ("src/x/.js", "import '../b';\n"),
+        ("src/b.ts", B),
+    ];
     assert!(reason("nameless", json!({}), &files).starts_with("a file without a name"));
 }

@@ -1,12 +1,19 @@
 //! Which ways out of a worker's loop are its stop check, and whether the loop itself can set the flag it tests.
 use super::{BRANCHES, LOOPS, UNITS};
-use crate::java::pmd::tree::{Value, ROOT};
+use crate::java::pmd::tree::{ROOT, Value};
 use crate::java::pmd::xpath::eval::Machine;
 use std::collections::HashSet;
 use std::sync::Arc;
 
 const SETTERS: &[&str] = &[
-    "set", "compareAndSet", "weakCompareAndSet", "getAndSet", "lazySet", "setPlain", "setOpaque", "setRelease",
+    "set",
+    "compareAndSet",
+    "weakCompareAndSet",
+    "getAndSet",
+    "lazySet",
+    "setPlain",
+    "setOpaque",
+    "setRelease",
 ];
 
 impl<'a, 't> Machine<'a, 't> {
@@ -15,7 +22,10 @@ impl<'a, 't> Machine<'a, 't> {
     /// under a branch is then another way out.
     pub(super) fn only_stops(&self, body: u32) -> bool {
         let leaving = |name: &str| matches!(name, "BreakStatement" | "ReturnStatement");
-        let exits: Vec<u32> = self.below(body).filter(|node| self.exit_of(*node, body, &leaving)).collect();
+        let exits: Vec<u32> = self
+            .below(body)
+            .filter(|node| self.exit_of(*node, body, &leaving))
+            .collect();
         if exits.is_empty() {
             return true;
         }
@@ -66,7 +76,9 @@ impl<'a, 't> Machine<'a, 't> {
         let called = self.called_from(body, &classes);
         flags.filter_map(|flag| self.text_of(flag, "Name")).all(|flag| {
             !called.iter().any(|method| self.writes(*method, &flag))
-                && classes.iter().all(|class| !self.private_field(*class, &flag) || self.writes(*class, &flag))
+                && classes
+                    .iter()
+                    .all(|class| !self.private_field(*class, &flag) || self.writes(*class, &flag))
         })
     }
 
@@ -78,8 +90,10 @@ impl<'a, 't> Machine<'a, 't> {
 
     /// The methods of those classes the node calls on itself or on an enclosing instance, and those they call.
     fn called_from(&self, node: u32, classes: &[u32]) -> Vec<u32> {
-        let methods: Vec<u32> =
-            classes.iter().flat_map(|class| self.kids_named(*class, "MethodDeclaration")).collect();
+        let methods: Vec<u32> = classes
+            .iter()
+            .flat_map(|class| self.kids_named(*class, "MethodDeclaration"))
+            .collect();
         let mut seen: HashSet<u32> = HashSet::new();
         let mut pending = vec![node];
         while let Some(scope) = pending.pop() {
@@ -89,7 +103,10 @@ impl<'a, 't> Machine<'a, 't> {
                     matches!(self.name(first), "ArgumentList" | "TypeArguments" | "ThisExpression")
                 });
                 let name = self.text_of(call, "MethodName").filter(|_| own);
-                for method in methods.iter().filter(|method| name.is_some() && self.text_of(**method, "Name") == name) {
+                for method in methods
+                    .iter()
+                    .filter(|method| name.is_some() && self.text_of(**method, "Name") == name)
+                {
                     if seen.insert(*method) {
                         pending.push(*method);
                     }
@@ -111,7 +128,9 @@ impl<'a, 't> Machine<'a, 't> {
             let writes = match self.name(node) {
                 "AssignmentExpression" => true,
                 "UnaryExpression" => matches!(self.text_of(node, "Operator").as_deref(), Some("++" | "--")),
-                "MethodCall" => self.text_of(node, "MethodName").is_some_and(|called| SETTERS.contains(&&*called)),
+                "MethodCall" => self
+                    .text_of(node, "MethodName")
+                    .is_some_and(|called| SETTERS.contains(&&*called)),
                 _ => false,
             };
             writes && named(self.tree.nodes[node as usize].children.first())
@@ -119,13 +138,18 @@ impl<'a, 't> Machine<'a, 't> {
     }
 
     fn private_field(&self, class: u32, name: &Arc<str>) -> bool {
-        self.kids_named(class, "FieldDeclaration").into_iter().any(|declaration| {
-            let declared = self.kids_named(declaration, "VariableDeclarator").iter().any(|declarator| {
-                let ids = self.kids_named(*declarator, "VariableId");
-                ids.iter().any(|id| self.text_of(*id, "Name").as_ref() == Some(name))
-            });
-            let visibility = self.tree.attribute(self.file, declaration, "Visibility");
-            declared && matches!(visibility, Some(Value::Text(seen)) if seen.as_ref() == "private")
-        })
+        self.kids_named(class, "FieldDeclaration")
+            .into_iter()
+            .any(|declaration| {
+                let declared = self
+                    .kids_named(declaration, "VariableDeclarator")
+                    .iter()
+                    .any(|declarator| {
+                        let ids = self.kids_named(*declarator, "VariableId");
+                        ids.iter().any(|id| self.text_of(*id, "Name").as_ref() == Some(name))
+                    });
+                let visibility = self.tree.attribute(self.file, declaration, "Visibility");
+                declared && matches!(visibility, Some(Value::Text(seen)) if seen.as_ref() == "private")
+            })
     }
 }

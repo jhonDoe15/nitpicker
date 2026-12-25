@@ -45,7 +45,9 @@ const SUPPORT: &[&str] = &[
 ];
 
 fn considered(name: &str) -> bool {
-    let is_support = [".d.ts", ".e2e-", ".e2e.", ".stories.", ".mock.", ".min."].iter().any(|sign| name.contains(sign))
+    let is_support = [".d.ts", ".e2e-", ".e2e.", ".stories.", ".mock.", ".min."]
+        .iter()
+        .any(|sign| name.contains(sign))
         || name.split('/').any(|folder| SUPPORT.contains(&folder));
     has_extension(name, EXTENSIONS) && !is_test(name) && !is_support
 }
@@ -68,10 +70,17 @@ fn message(harm: &Harm, drop: &Drop, file: &str, line: impl Fn(u32) -> usize) ->
     let start = format!("When `{read}` fails, this default reads as \"nothing found\"");
     let rest = match harm {
         Harm::Skipped { shown, start, relied } => {
-            format!(": `{shown}` on {} is skipped, and line {} goes on as if it had run", place(*start), line(*relied))
+            format!(
+                ": `{shown}` on {} is skipped, and line {} goes on as if it had run",
+                place(*start),
+                line(*relied)
+            )
         }
         Harm::Again { shown, start } => {
-            format!(", and `{shown}` on {} runs although there may be one already", place(*start))
+            format!(
+                ", and `{shown}` on {} runs although there may be one already",
+                place(*start)
+            )
         }
         Harm::Replaced { shown, start } => {
             format!(", and `{shown}` on {} replaces what is stored with it", place(*start))
@@ -89,12 +98,19 @@ fn judged(reader: &Reader, entries: Vec<Entry>) -> Seen {
         if known.contains(&at) && entry.drop.helper.is_none() {
             continue;
         }
-        let (harm, events) = Judge { scope: &reader.scope, entry: &entry }.harm();
+        let (harm, events) = Judge {
+            scope: &reader.scope,
+            entry: &entry,
+        }
+        .harm();
         let drop = &entry.drop;
         if let Some(harm) = harm {
             let line = |start: u32| reader.parsed.lines.line(start) as usize;
             known.insert(at);
-            seen.found.push(((drop.file.clone(), drop.place), message(&harm, drop, reader.relative, line)));
+            seen.found.push((
+                (drop.file.clone(), drop.place),
+                message(&harm, drop, reader.relative, line),
+            ));
         }
         let handed = events.iter().find_map(|event| match &event.what {
             What::Returned(empty) => Some(empty.clone()),
@@ -102,7 +118,8 @@ fn judged(reader: &Reader, entries: Vec<Entry>) -> Seen {
         });
         if let Some(empty) = handed {
             known.insert(at);
-            seen.handed.push((reader.scope.key_of(entry.function), Drop { empty, ..drop.clone() }));
+            seen.handed
+                .push((reader.scope.key_of(entry.function), Drop { empty, ..drop.clone() }));
         }
     }
     seen
@@ -122,15 +139,25 @@ impl Project<'_> {
             return Err(lost("outside the project"));
         }
         let path = self.root.join(relative);
-        let Some(text) = read_text(&path) else { return Err(lost("cannot read")) };
+        let Some(text) = read_text(&path) else {
+            return Err(lost("cannot read"));
+        };
         if is_generated(&text) || !wanted(&text) {
             return Ok(Seen::default());
         }
         let seen = crate::engine::guard::file(COMMAND, relative, || {
             with_side_parsed(&path.to_string_lossy(), &text, |parsed| {
                 let nodes = Nodes::of(parsed.program);
-                let scope = Scope { files: &self.files, nodes: &nodes, file: &path };
-                let reader = Reader { scope, parsed, relative };
+                let scope = Scope {
+                    files: &self.files,
+                    nodes: &nodes,
+                    file: &path,
+                };
+                let reader = Reader {
+                    scope,
+                    parsed,
+                    relative,
+                };
                 let entries = handed.map_or_else(|| reader.own(), |handed| reader.handed(handed));
                 let is_accepted = |entry: &Entry| self.accepted.is_some_and(|least| entry.drop.told >= Some(least));
                 let entries = entries.into_iter().filter(|entry| !is_accepted(entry)).collect();
@@ -161,9 +188,15 @@ impl Asked {
             files.insert(key.file.clone());
             // A default export goes by any name, but its file is always named.
             let whole = key.file.with_extension("");
-            let stem = whole.file_name().filter(|name| *name != "index").or(whole.parent().and_then(Path::file_name));
+            let stem = whole
+                .file_name()
+                .filter(|name| *name != "index")
+                .or(whole.parent().and_then(Path::file_name));
             if !key.name.contains('.') {
-                names.extend(stem.and_then(|stem| names_in(stem.to_str()?).last()).map(str::to_string));
+                names.extend(
+                    stem.and_then(|stem| names_in(stem.to_str()?).last())
+                        .map(str::to_string),
+                );
             }
         }
         Asked { names, files }
@@ -195,7 +228,11 @@ pub fn run(args: &[String]) {
         is_own
     };
     let ListedProject { out, project, names } = ListedProject::read_with(COMMAND, args, considered, own);
-    let checked = Project { root: &project, accepted: least, files: Files::default() };
+    let checked = Project {
+        root: &project,
+        accepted: least,
+        files: Files::default(),
+    };
     let mut findings: BTreeMap<At, String> = BTreeMap::new();
     let mut hand_backs = Vec::new();
     let mut known: HashSet<Key> = HashSet::new();
@@ -225,10 +262,14 @@ pub fn run(args: &[String]) {
         known.extend(handed.keys().cloned());
         let asked = Asked::of(&handed);
         let is_asked = |name: &str, text: &str| asked.is_in(&project.join(name), text);
-        read = names.par_iter().map(|name| checked.read(name, |text| is_asked(name, text), Some(&handed))).collect();
+        read = names
+            .par_iter()
+            .map(|name| checked.read(name, |text| is_asked(name, text), Some(&handed)))
+            .collect();
     }
-    let rows =
-        findings.iter().map(|((file, at), message)| report::finding(file, COMMAND, *at, None, message, Map::new()));
+    let rows = findings
+        .iter()
+        .map(|((file, at), message)| report::finding(file, COMMAND, *at, None, message, Map::new()));
     let output = report::facts(COMMAND, hand_backs, json!({ "findings": rows.collect::<Vec<_>>() }));
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
 }

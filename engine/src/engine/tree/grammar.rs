@@ -23,7 +23,10 @@ impl Grammar {
         }
         let kinds = 0..language.node_kind_count() as u16;
         let fields = 0..=language.field_count() as u16;
-        assert!(language.field_count() <= usize::from(u8::MAX), "an entry keeps its field in one byte");
+        assert!(
+            language.field_count() <= usize::from(u8::MAX),
+            "an entry keeps its field in one byte"
+        );
         let made: &'static Grammar = Box::leak(Box::new(Grammar {
             language: language.clone(),
             kinds: kinds.clone().map(|id| kept(language.node_kind_for_id(id))).collect(),

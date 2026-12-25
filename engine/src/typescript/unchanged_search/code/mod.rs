@@ -75,9 +75,18 @@ pub enum Key {
 
 #[derive(Debug, Clone, Copy)]
 pub enum Turns {
-    Of { list: Id, waits: bool },
-    In { object: Id },
-    Test { start: Option<Id>, test: Option<Id>, step: Option<Id> },
+    Of {
+        list: Id,
+        waits: bool,
+    },
+    In {
+        object: Id,
+    },
+    Test {
+        start: Option<Id>,
+        test: Option<Id>,
+        step: Option<Id>,
+    },
 }
 
 #[derive(Debug)]

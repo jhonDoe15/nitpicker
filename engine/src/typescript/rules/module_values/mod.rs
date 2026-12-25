@@ -27,7 +27,9 @@ struct Loaded(HashSet<String>);
 
 fn loads_anywhere(program: Node, modules: &[&str]) -> bool {
     let loaded = program.view.memo(|view| {
-        let calls = view.nodes().filter(|node| node.is("ImportExpression") || node.is("CallExpression"));
+        let calls = view
+            .nodes()
+            .filter(|node| node.is("ImportExpression") || node.is("CallExpression"));
         Loaded(calls.filter_map(|node| loaded_module_call(Some(node))).collect())
     });
     modules.iter().any(|module| loaded.0.contains(*module))
@@ -42,8 +44,12 @@ fn loaded_module_call(node: Option<Node>) -> Option<String> {
     if target.is("ImportExpression") {
         return string_value(target.node("source"));
     }
-    let callee = target.node("callee").filter(|callee| target.is("CallExpression") && callee.is("Identifier"))?;
-    (callee.name().as_deref() == Some("require")).then(|| string_value(target.list("arguments").first().copied().flatten())).flatten()
+    let callee = target
+        .node("callee")
+        .filter(|callee| target.is("CallExpression") && callee.is("Identifier"))?;
+    (callee.name().as_deref() == Some("require"))
+        .then(|| string_value(target.list("arguments").first().copied().flatten()))
+        .flatten()
 }
 
 fn module_step(node: Node) -> Option<Node> {
@@ -51,7 +57,9 @@ fn module_step(node: Node) -> Option<Node> {
     if target.is("AwaitExpression") {
         return target.node("argument");
     }
-    (target.is("MemberExpression") && member_name(target).as_deref() == Some(DEFAULT)).then(|| target.node("object")).flatten()
+    (target.is("MemberExpression") && member_name(target).as_deref() == Some(DEFAULT))
+        .then(|| target.node("object"))
+        .flatten()
 }
 
 /// `loadedModule`: the module a `require`, `import()` or `await import()` expression loads, `.default` read or not.
@@ -64,8 +72,13 @@ pub fn loaded_module(node: Option<Node>) -> Option<String> {
 }
 
 fn import_equals_module(statement: Node) -> Option<String> {
-    let reference = statement.node("moduleReference").filter(|reference| reference.is("TSExternalModuleReference"))?;
-    statement.is("TSImportEqualsDeclaration").then(|| string_value(reference.node("expression"))).flatten()
+    let reference = statement
+        .node("moduleReference")
+        .filter(|reference| reference.is("TSExternalModuleReference"))?;
+    statement
+        .is("TSImportEqualsDeclaration")
+        .then(|| string_value(reference.node("expression")))
+        .flatten()
 }
 
 fn add_declarator(declarator: Node, bindings: &mut Bindings) {
@@ -80,7 +93,9 @@ fn add_declarator(declarator: Node, bindings: &mut Bindings) {
         return;
     }
     for property in id.nodes("properties") {
-        let value = property.node("value").filter(|value| property.is("Property") && value.is("Identifier"));
+        let value = property
+            .node("value")
+            .filter(|value| property.is("Property") && value.is("Identifier"));
         if let (Some(key), Some(local)) = (static_key(property), value.and_then(|value| value.name())) {
             bindings.named.insert(local.into_owned(), key);
         }
@@ -90,7 +105,12 @@ fn add_declarator(declarator: Node, bindings: &mut Bindings) {
 /// `bindingsOf`.
 pub fn bindings_of(program: Node, modules: &'static [&'static str]) -> Bindings {
     let base = module_bindings(program, modules);
-    let mut bindings = Bindings { named: HashMap::new(), namespaces: base.namespaces, modules, reachable: true };
+    let mut bindings = Bindings {
+        named: HashMap::new(),
+        namespaces: base.namespaces,
+        modules,
+        reachable: true,
+    };
     for (local, imported) in base.named {
         if imported == DEFAULT {
             bindings.namespaces.insert(local);
@@ -100,7 +120,12 @@ pub fn bindings_of(program: Node, modules: &'static [&'static str]) -> Bindings 
     }
     for statement in program.nodes("body") {
         if includes(modules, import_equals_module(statement)) {
-            bindings.namespaces.extend(statement.node("id").and_then(|id| id.name()).map(|name| name.into_owned()));
+            bindings.namespaces.extend(
+                statement
+                    .node("id")
+                    .and_then(|id| id.name())
+                    .map(|name| name.into_owned()),
+            );
         }
         if statement.is("VariableDeclaration") {
             for declarator in statement.nodes("declarations") {
@@ -114,32 +139,51 @@ pub fn bindings_of(program: Node, modules: &'static [&'static str]) -> Bindings 
 }
 
 fn is_type_only<'s>(scopes: &Scopes<'_, 's>, statement: Node<'s>) -> bool {
-    let specifiers = if statement.is("ImportDeclaration") { statement.nodes("specifiers") } else { Vec::new() };
+    let specifiers = if statement.is("ImportDeclaration") {
+        statement.nodes("specifiers")
+    } else {
+        Vec::new()
+    };
     let only_types = |specifier: &Node<'s>| {
         let local = specifier.node("local").and_then(|local| scopes.declared_named(local));
-        let references = local.map(|local| scopes.references_with_types(local)).unwrap_or_default();
-        specifier.text("importKind").as_deref() == Some("type") || (!references.is_empty() && references.iter().all(|reference| reference.as_type))
+        let references = local
+            .map(|local| scopes.references_with_types(local))
+            .unwrap_or_default();
+        specifier.text("importKind").as_deref() == Some("type")
+            || (!references.is_empty() && references.iter().all(|reference| reference.as_type))
     };
-    statement.text("importKind").as_deref() == Some("type") || (!specifiers.is_empty() && specifiers.iter().all(only_types))
+    statement.text("importKind").as_deref() == Some("type")
+        || (!specifiers.is_empty() && specifiers.iter().all(only_types))
 }
 
 /// `loadedModules`: the modules the top of a file loads, imports of only types left out.
 pub fn loaded_modules<'s>(scopes: &Scopes<'_, 's>, program: Node<'s>) -> Vec<String> {
     let mut found = Vec::new();
-    for statement in program.nodes("body").into_iter().filter(|statement| !is_type_only(scopes, *statement)) {
+    for statement in program
+        .nodes("body")
+        .into_iter()
+        .filter(|statement| !is_type_only(scopes, *statement))
+    {
         if statement.is("ImportDeclaration") {
             found.extend(string_value(statement.node("source")));
         }
         found.extend(import_equals_module(statement));
         if statement.is("VariableDeclaration") {
-            found.extend(statement.nodes("declarations").into_iter().filter_map(|declarator| loaded_module(declarator.node("init"))));
+            found.extend(
+                statement
+                    .nodes("declarations")
+                    .into_iter()
+                    .filter_map(|declarator| loaded_module(declarator.node("init"))),
+            );
         }
     }
     found
 }
 
 fn is_bind_call(node: Node) -> Option<Node> {
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
     (member_name(callee).as_deref() == Some("bind")).then_some(callee)
 }
 
@@ -164,7 +208,9 @@ pub fn is_module_value<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>, bind
     }
     let target = node.map(|node| unaliased(scopes, node));
     if let Some(target) = target.filter(|target| target.is("Identifier")) {
-        return target.name().is_some_and(|name| bindings.namespaces.contains(name.as_ref()));
+        return target
+            .name()
+            .is_some_and(|name| bindings.namespaces.contains(name.as_ref()));
     }
     includes(bindings.modules, loaded_module(target))
 }
@@ -175,14 +221,23 @@ fn imported_callee_name(callee: Node, bindings: &Bindings) -> Option<String> {
     }
     let object = callee.node("object").filter(|object| object.is("Identifier"))?;
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;
-    let namespaced = callee.is("MemberExpression") && !callee.flag("computed") && bindings.namespaces.contains(object.name()?.as_ref());
-    if namespaced { property.name().map(|name| name.into_owned()) } else { None }
+    let namespaced = callee.is("MemberExpression")
+        && !callee.flag("computed")
+        && bindings.namespaces.contains(object.name()?.as_ref());
+    if namespaced {
+        property.name().map(|name| name.into_owned())
+    } else {
+        None
+    }
 }
 
 fn destructured_name<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, bindings: &Bindings) -> Option<String> {
     let name = node.name().filter(|_| node.is("Identifier"))?;
     let definition = first_def(scopes, node).filter(|definition| definition.kind == DefKind::Variable)?;
-    let pattern = definition.node.node("id").filter(|pattern| pattern.is("ObjectPattern"))?;
+    let pattern = definition
+        .node
+        .node("id")
+        .filter(|pattern| pattern.is("ObjectPattern"))?;
     if !is_module_value(scopes, definition.node.node("init"), bindings) {
         return None;
     }
@@ -197,7 +252,9 @@ fn destructured_name<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, bindings: &Bin
 
 fn module_member_name<'s>(scopes: &Scopes<'_, 's>, target: Node<'s>, bindings: &Bindings) -> Option<String> {
     let member = target.is("MemberExpression") && !target.flag("computed");
-    (member && is_module_value(scopes, target.node("object"), bindings)).then(|| member_name(target)).flatten()
+    (member && is_module_value(scopes, target.node("object"), bindings))
+        .then(|| member_name(target))
+        .flatten()
 }
 
 /// `importedFunction`: the function of the modules a callee calls.

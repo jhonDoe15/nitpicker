@@ -74,7 +74,10 @@ pub struct Parser {
 
 impl Parser {
     pub fn new() -> Parser {
-        Parser { inner: tree_sitter_library::Parser::new(), grammar: None }
+        Parser {
+            inner: tree_sitter_library::Parser::new(),
+            grammar: None,
+        }
     }
 
     pub fn set_language(&mut self, language: &Language) -> Result<(), tree_sitter_library::LanguageError> {

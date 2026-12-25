@@ -18,11 +18,23 @@ pub struct KeyMode<'a> {
     pub parameters: Option<&'a HashMap<Text, usize>>,
 }
 
-pub const ABSTRACT: KeyMode<'static> = KeyMode { bound: Bound::Number, values: false, parameters: None };
-pub const OWN: KeyMode<'static> = KeyMode { bound: Bound::Id, values: true, parameters: None };
+pub const ABSTRACT: KeyMode<'static> = KeyMode {
+    bound: Bound::Number,
+    values: false,
+    parameters: None,
+};
+pub const OWN: KeyMode<'static> = KeyMode {
+    bound: Bound::Id,
+    values: true,
+    parameters: None,
+};
 
 pub fn shape_mode(parameters: &HashMap<Text, usize>) -> KeyMode<'_> {
-    KeyMode { bound: Bound::Erase, values: true, parameters: Some(parameters) }
+    KeyMode {
+        bound: Bound::Erase,
+        values: true,
+        parameters: Some(parameters),
+    }
 }
 
 struct Keyer<'a> {
@@ -95,7 +107,11 @@ impl Keyer<'_> {
 }
 
 pub fn key_of(root: &Node, mode: &KeyMode) -> String {
-    let mut keyer = Keyer { mode, numbers: HashMap::new(), out: String::new() };
+    let mut keyer = Keyer {
+        mode,
+        numbers: HashMap::new(),
+        out: String::new(),
+    };
     keyer.walk(root);
     keyer.out
 }

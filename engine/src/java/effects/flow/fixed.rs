@@ -32,15 +32,29 @@ const LITERALS: &[(&str, &str)] = &[
 const LONGEST_ARRAY: i32 = 16;
 /// The calls that give the elements of the collection they are called on.
 const VIEWS: &[&str] = &[
-    "iterator", "listIterator", "spliterator", "stream", "keySet", "values", "entrySet", "map", "filter", "sorted",
-    "distinct", "peek",
+    "iterator",
+    "listIterator",
+    "spliterator",
+    "stream",
+    "keySet",
+    "values",
+    "entrySet",
+    "map",
+    "filter",
+    "sorted",
+    "distinct",
+    "peek",
 ];
 
 impl Program {
     /// Whether an element node (`Program::element`) takes its element from a fixed collection.
     pub fn from_fixed(&self, flow: &MethodFlow, at: usize) -> bool {
         let array = (i32::from(IALOAD)..=i32::from(SALOAD)).contains(&flow.opcode(at));
-        let source = if array { flow.operands(at).first().copied() } else { flow.receiver(at) };
+        let source = if array {
+            flow.operands(at).first().copied()
+        } else {
+            flow.receiver(at)
+        };
         self.fixed_source(flow, source, 0)
     }
 
@@ -52,7 +66,9 @@ impl Program {
             if flow.is(at, ARRAYLENGTH) {
                 return self.fixed_source(flow, flow.operands(at).first().copied(), 0);
             }
-            let named = flow.call(at).is_some_and(|call| matches!(&*call.name, "hasNext" | "size"));
+            let named = flow
+                .call(at)
+                .is_some_and(|call| matches!(&*call.name, "hasNext" | "size"));
             named && self.fixed_source(flow, flow.receiver(at), 0)
         };
         flow.operands(at).iter().any(|operand| {
@@ -75,32 +91,59 @@ impl Program {
     /// Whether the node is `next()` on an iterator over the `entrySet()` of a map: the entry of a fixed map is fixed
     /// too, while the element of a fixed list (a list of lists) is not.
     fn entry_taken(&self, flow: &MethodFlow, at: usize) -> bool {
-        let Some(call) = flow.call(at).filter(|call| &*call.name == "next") else { return false };
+        let Some(call) = flow.call(at).filter(|call| &*call.name == "next") else {
+            return false;
+        };
         let origins = Origins::new(flow);
         let over_entries = |made: &u32| {
             let made = *made as usize;
             let iterator = flow.call(made).is_some_and(|call| &*call.name == "iterator");
-            let entries = |source: &u32| flow.call(*source as usize).is_some_and(|call| &*call.name == "entrySet");
-            iterator && origins.identity(flow.receiver(made)).terminals.items().iter().any(entries)
+            let entries = |source: &u32| {
+                flow.call(*source as usize)
+                    .is_some_and(|call| &*call.name == "entrySet")
+            };
+            iterator
+                && origins
+                    .identity(flow.receiver(made))
+                    .terminals
+                    .items()
+                    .iter()
+                    .any(entries)
         };
         self.index.is_subtype(&call.owner, "java/util/Iterator")
-            && origins.identity(flow.receiver(at)).terminals.items().iter().any(over_entries)
+            && origins
+                .identity(flow.receiver(at))
+                .terminals
+                .items()
+                .iter()
+                .any(over_entries)
     }
 
     /// Whether the node reads a `static final` field of a project class that its initializer sets to a literal list.
     fn fixed_field(&self, flow: &MethodFlow, at: usize) -> bool {
-        let Some(field) = flow.field(at).filter(|_| flow.is(at, GETSTATIC)) else { return false };
-        let Some(owner) = self.index.node(&field.owner) else { return false };
+        let Some(field) = flow.field(at).filter(|_| flow.is(at, GETSTATIC)) else {
+            return false;
+        };
+        let Some(owner) = self.index.node(&field.owner) else {
+            return false;
+        };
         let declared = owner.class.fields.iter().find(|declared| declared.name == field.name);
         let constant = ACC_STATIC | ACC_FINAL;
         if declared.is_none_or(|declared| declared.access & constant != constant) {
             return false;
         }
-        let Some(init) = owner.class.methods.iter().position(|method| &*method.name == "<clinit>") else {
+        let Some(init) = owner
+            .class
+            .methods
+            .iter()
+            .position(|method| &*method.name == "<clinit>")
+        else {
             return false;
         };
         let init = self.flow(owner, init);
-        let stores: Vec<usize> = (0..init.len()).filter(|index| stores_into(&init, *index, field)).collect();
+        let stores: Vec<usize> = (0..init.len())
+            .filter(|index| stores_into(&init, *index, field))
+            .collect();
         init.analyzed() && !stores.is_empty() && stores.iter().all(|index| literal_store(&init, *index))
     }
 }
@@ -131,7 +174,10 @@ fn array_initializer(init: &MethodFlow, origins: &Origins<'_>, at: usize) -> boo
         Some(*single as usize)
     };
     let made = init.is(at, ANEWARRAY) || init.is(at, NEWARRAY);
-    let Some(length) = only(init.top(at)).and_then(|length| int_constant(init, length)).filter(|_| made) else {
+    let Some(length) = only(init.top(at))
+        .and_then(|length| int_constant(init, length))
+        .filter(|_| made)
+    else {
         return false;
     };
     let element = |store: usize| {
@@ -146,7 +192,9 @@ fn array_initializer(init: &MethodFlow, origins: &Origins<'_>, at: usize) -> boo
     for store in (0..init.len()).filter(|store| element(*store)) {
         let operands = init.operands(store);
         let index = only(operands.get(1).copied()).and_then(|index| int_constant(init, index));
-        let Some(index) = index.filter(|_| literal(operands.get(2).copied())) else { return false };
+        let Some(index) = index.filter(|_| literal(operands.get(2).copied())) else {
+            return false;
+        };
         set.push(index);
     }
     set.sort_unstable();
@@ -163,7 +211,10 @@ fn literal_store(init: &MethodFlow, index: usize) -> bool {
     };
     let array = |at: usize| array_initializer(init, &origins, at);
     let factory = |at: usize| {
-        let Some(call) = init.call(at).filter(|call| LITERALS.contains(&(&*call.owner, &*call.name))) else {
+        let Some(call) = init
+            .call(at)
+            .filter(|call| LITERALS.contains(&(&*call.owner, &*call.name)))
+        else {
             return false;
         };
         let kinds = descriptor::arguments(&call.desc);

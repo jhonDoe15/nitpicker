@@ -20,14 +20,25 @@ const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
 /// The proxy of such a class translates the exceptions of JPA.
 pub const REPOSITORY: &str = "Lorg/springframework/stereotype/Repository;";
 /// Libraries that run a function object before they return.
-const RUNS: &[&str] = &["java/util/", "java/lang/Iterable", "kotlin/collections/", "kotlin/sequences/"];
+const RUNS: &[&str] = &[
+    "java/util/",
+    "java/lang/Iterable",
+    "kotlin/collections/",
+    "kotlin/sequences/",
+];
 
 /// The function interfaces of libraries that code calls itself.
-const FUNCTIONS: &[&str] =
-    &["java/util/function/", "java/lang/Runnable", "java/util/concurrent/Callable", "kotlin/jvm/functions/"];
+const FUNCTIONS: &[&str] = &[
+    "java/util/function/",
+    "java/lang/Runnable",
+    "java/util/concurrent/Callable",
+    "kotlin/jvm/functions/",
+];
 
 /// Methods of them that make another function and run none.
-const JOINS: &[&str] = &["andThen", "compose", "identity", "negate", "and", "or", "not", "isEqual", "<init>"];
+const JOINS: &[&str] = &[
+    "andThen", "compose", "identity", "negate", "and", "or", "not", "isEqual", "<init>",
+];
 /// Through how many callers a function object that is handed on is followed.
 const HANDED: usize = 3;
 
@@ -44,10 +55,21 @@ pub struct Work {
 pub fn handed_over(program: &Program, flow: &Rc<MethodFlow>, at: usize) -> Vec<(usize, Work)> {
     let mut found = Vec::new();
     for made in program.lambdas(flow).iter().filter(|made| made.consumer == Some(at)) {
-        let work = |body: Rc<MethodFlow>, proxied| (made.argument, Work { body, proxied, made: made.index });
+        let work = |body: Rc<MethodFlow>, proxied| {
+            (
+                made.argument,
+                Work {
+                    body,
+                    proxied,
+                    made: made.index,
+                },
+            )
+        };
         found.extend(made.bodies.iter().map(|body| work(body.clone(), None)));
         let Some(target) = &made.reference else { continue };
-        let Some((owner, method)) = program.declaration(&target.owner, &target.name, &target.desc) else { continue };
+        let Some((owner, method)) = program.declaration(&target.owner, &target.name, &target.desc) else {
+            continue;
+        };
         if is_abstract(owner.method(method)) {
             continue;
         }
@@ -68,7 +90,11 @@ pub fn runs_works(call: &Member) -> bool {
 
 /// The function objects a library runs before the call returns.
 pub fn run_here(program: &Program, flow: &Rc<MethodFlow>, at: usize) -> Vec<(usize, Work)> {
-    if flow.call(at).is_some_and(|call| runs_works(call)) { handed_over(program, flow, at) } else { Vec::new() }
+    if flow.call(at).is_some_and(|call| runs_works(call)) {
+        handed_over(program, flow, at)
+    } else {
+        Vec::new()
+    }
 }
 
 pub fn is_template(program: &Program, call: &Member) -> bool {
@@ -78,11 +104,23 @@ pub fn is_template(program: &Program, call: &Member) -> bool {
 
 /// The checked exceptions a library method declares.
 pub fn declared(program: &Program, call: &Member) -> Vec<Arc<str>> {
-    let Some(header) = program.index.library(&call.owner) else { return Vec::new() };
+    let Some(header) = program.index.library(&call.owner) else {
+        return Vec::new();
+    };
     let Some(class) = header.class() else { return Vec::new() };
-    let method = class.methods.iter().find(|method| method.name == call.name && method.desc == call.desc);
+    let method = class
+        .methods
+        .iter()
+        .find(|method| method.name == call.name && method.desc == call.desc);
     let unchecked = |kind: &str| super::attributes::unchecked(&program.index, kind);
-    method.map_or(Vec::new(), |method| method.exceptions.iter().filter(|kind| !unchecked(kind)).cloned().collect())
+    method.map_or(Vec::new(), |method| {
+        method
+            .exceptions
+            .iter()
+            .filter(|kind| !unchecked(kind))
+            .cloned()
+            .collect()
+    })
 }
 
 /// What the call at the node runs in the project.
@@ -121,11 +159,18 @@ pub struct Bodies<'a> {
 
 impl<'a> Bodies<'a> {
     pub fn new(program: &'a Program, callers: Rc<Callers<'a>>) -> Bodies<'a> {
-        Bodies { program, callers, known: RefCell::default(), run: RefCell::default() }
+        Bodies {
+            program,
+            callers,
+            known: RefCell::default(),
+            run: RefCell::default(),
+        }
     }
 
     pub fn of(&self, flow: &MethodFlow, at: usize) -> Rc<Found> {
-        let Some(call) = flow.call(at) else { return Rc::default() };
+        let Some(call) = flow.call(at) else {
+            return Rc::default();
+        };
         self.named(direct(flow, at), call)
     }
 
@@ -163,7 +208,10 @@ impl<'a> Bodies<'a> {
         };
         let own = body(&call.owner);
         if direct {
-            return Found { bodies: own.into_iter().collect(), ..Found::default() };
+            return Found {
+                bodies: own.into_iter().collect(),
+                ..Found::default()
+            };
         }
         let mut bodies: Vec<Rc<MethodFlow>> = Vec::new();
         bodies.extend(own.filter(|_| declaring.class.access & (ACC_ABSTRACT | ACC_INTERFACE) == 0));
@@ -179,7 +227,11 @@ impl<'a> Bodies<'a> {
         }
         let functions = is_abstract(declaring.method(method)) && self.functions(call).next().is_some();
         let missing = bodies.is_empty() && !functions;
-        Found { bodies, functions, missing }
+        Found {
+            bodies,
+            functions,
+            missing,
+        }
     }
 
     /// The function objects of the project that can stand for the method of the call.
@@ -214,11 +266,18 @@ impl<'a> Bodies<'a> {
         let identity = Origins::new(flow).identity(value);
         let uses = self.program.lambdas(flow);
         for node in identity.terminals.items() {
-            let Some(made) = uses.iter().find(|made| made.index as u32 == *node) else { return false };
+            let Some(made) = uses.iter().find(|made| made.index as u32 == *node) else {
+                return false;
+            };
             let bodies: Vec<Rc<MethodFlow>> = match &made.reference {
                 Some(target) => self.named(false, target).bodies.clone(),
                 None if flow.dynamic(made.index).is_some() => made.bodies.clone(),
-                None => made.bodies.iter().filter(|body| *body.def().name == *name).cloned().collect(),
+                None => made
+                    .bodies
+                    .iter()
+                    .filter(|body| *body.def().name == *name)
+                    .cloned()
+                    .collect(),
             };
             if bodies.is_empty() {
                 return false;
@@ -232,7 +291,9 @@ impl<'a> Bodies<'a> {
         identity.parameters.items().iter().all(|slot| {
             let count = descriptor::argument_count(&flow.def().desc);
             let position = (0..count).find(|position| flow.parameter_slot(*position) == *slot);
-            let Some(position) = position.filter(|_| depth > 0) else { return false };
+            let Some(position) = position.filter(|_| depth > 0) else {
+                return false;
+            };
             let mut callers = self.callers.of(flow).peekable();
             callers.peek().is_some()
                 && callers.all(|(caller, at)| {
@@ -258,9 +319,17 @@ pub fn elsewhere(program: &Program, flow: &MethodFlow, at: usize) -> bool {
             .call(made)
             .is_some_and(|call| &*call.name == "getBean" && program.index.is_subtype(&call.owner, BEANS));
         let context = || origins.identity(flow.receiver(made)).terminals;
-        asks && context().items().iter().any(|source| flow.call(*source as usize).is_some())
+        asks && context()
+            .items()
+            .iter()
+            .any(|source| flow.call(*source as usize).is_some())
     };
-    origins.identity(flow.receiver(at)).terminals.items().iter().any(foreign)
+    origins
+        .identity(flow.receiver(at))
+        .terminals
+        .items()
+        .iter()
+        .any(foreign)
 }
 
 /// Whether the call goes straight to one method, which its class cannot replace.
@@ -287,5 +356,8 @@ pub fn by_hand(program: &Program, body: &MethodFlow) -> bool {
 
 /// The function objects by the slot of the parameter of the body that receives them.
 pub fn bind(body: &MethodFlow, handed: &[(usize, Work)]) -> Vec<(u32, Work)> {
-    handed.iter().map(|(position, work)| (body.parameter_slot(*position), work.clone())).collect()
+    handed
+        .iter()
+        .map(|(position, work)| (body.parameter_slot(*position), work.clone()))
+        .collect()
 }

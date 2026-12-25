@@ -3,8 +3,8 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::{has_comment_in, text_of};
-use crate::typescript::rules::value_collections::fixes::token_after;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::value_collections::fixes::token_after;
 
 const SIMPLE_FALLBACKS: &[&str] = &[
     "Literal",
@@ -32,7 +32,9 @@ fn or_operator(context: &Context, left: Node) -> Option<u32> {
 
 /// `orDefault`.
 fn or_default(context: &Context, expression: Node) -> Option<Edit> {
-    let mixes = expression.node("right").is_some_and(|right| right.is("LogicalExpression"))
+    let mixes = expression
+        .node("right")
+        .is_some_and(|right| right.is("LogicalExpression"))
         || expression.parent().is_some_and(|parent| parent.is("LogicalExpression"));
     if mixes {
         return None;
@@ -56,8 +58,12 @@ fn ternary_default(context: &Context, identifier: Node, expression: Node) -> Opt
 pub fn nullish_default(context: &Context, identifier: Node) -> Option<Edit> {
     let expression = identifier.parent()?;
     if expression.is("LogicalExpression") {
-        return (expression.node("left") == Some(identifier)).then(|| or_default(context, expression)).flatten();
+        return (expression.node("left") == Some(identifier))
+            .then(|| or_default(context, expression))
+            .flatten();
     }
     let ternary = expression.is("ConditionalExpression") && expression.node("test") == Some(identifier);
-    ternary.then(|| ternary_default(context, identifier, expression)).flatten()
+    ternary
+        .then(|| ternary_default(context, identifier, expression))
+        .flatten()
 }

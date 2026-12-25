@@ -23,8 +23,16 @@ impl Settings {
     pub fn moved(self, own: &Names, names: &mut Names) -> Settings {
         let mut moved = |symbol: Symbol| names.intern(own.text(symbol));
         Settings {
-            bound: self.bound.into_iter().map(|(name, prefix)| (moved(name), moved(prefix))).collect(),
-            keys: self.keys.into_iter().map(|(class, key)| (moved(class), moved(key))).collect(),
+            bound: self
+                .bound
+                .into_iter()
+                .map(|(name, prefix)| (moved(name), moved(prefix)))
+                .collect(),
+            keys: self
+                .keys
+                .into_iter()
+                .map(|(class, key)| (moved(class), moved(key)))
+                .collect(),
             expressions: self.expressions.into_iter().map(&mut moved).collect(),
             starts: self.starts.into_iter().map(&mut moved).collect(),
             reading: None,
@@ -39,11 +47,16 @@ impl Settings {
 }
 
 pub fn squashed(key: &str) -> String {
-    key.chars().filter(|letter| letter.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    key.chars()
+        .filter(|letter| letter.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 fn prefix(annotations: &[Annotation]) -> Option<&str> {
-    let found = annotations.iter().find(|annotation| *annotation.desc == *CONFIGURATION_PROPERTIES)?;
+    let found = annotations
+        .iter()
+        .find(|annotation| *annotation.desc == *CONFIGURATION_PROPERTIES)?;
     let written = found.values.iter().find_map(|(_, value)| match value {
         Element::Text(text) if !text.is_empty() => Some(&**text),
         _ => None,
@@ -53,19 +66,32 @@ fn prefix(annotations: &[Annotation]) -> Option<&str> {
 
 fn words(text: &str) -> impl Iterator<Item = &str> {
     let part = |letter: char| letter.is_alphanumeric() || "_-.".contains(letter);
-    text.split(move |letter| !part(letter)).map(|word| word.trim_matches('.')).filter(|word| !word.is_empty())
+    text.split(move |letter| !part(letter))
+        .map(|word| word.trim_matches('.'))
+        .filter(|word| !word.is_empty())
 }
 
 fn placeholders(text: &str) -> impl Iterator<Item = &str> {
-    text.split("${").skip(1).map(|rest| rest.split('}').next().unwrap_or(rest))
+    text.split("${")
+        .skip(1)
+        .map(|rest| rest.split('}').next().unwrap_or(rest))
 }
 
 fn expressions(text: &str) -> impl Iterator<Item = &str> {
-    let inside = text.split("#{").skip(1).map(|rest| rest.split('}').next().unwrap_or(rest));
+    let inside = text
+        .split("#{")
+        .skip(1)
+        .map(|rest| rest.split('}').next().unwrap_or(rest));
     let part = |letter: char| letter.is_alphanumeric() || "_.?()".contains(letter);
-    let beans = text.split('@').skip(1).map(move |rest| rest.split(move |letter| !part(letter)).next().unwrap_or(rest));
+    let beans = text
+        .split('@')
+        .skip(1)
+        .map(move |rest| rest.split(move |letter| !part(letter)).next().unwrap_or(rest));
     let names = |letter: char| !(letter.is_alphanumeric() || letter == '_');
-    inside.chain(beans).flat_map(move |found| found.split(names)).filter(|name| !name.is_empty())
+    inside
+        .chain(beans)
+        .flat_map(move |found| found.split(names))
+        .filter(|name| !name.is_empty())
 }
 
 impl Summary {
@@ -78,7 +104,10 @@ impl Summary {
     }
 
     pub(super) fn bound_bean(&mut self, method: &Method) {
-        let returned = method.desc.rsplit_once(")L").and_then(|(_, name)| name.strip_suffix(';'));
+        let returned = method
+            .desc
+            .rsplit_once(")L")
+            .and_then(|(_, name)| name.strip_suffix(';'));
         if let (Some(prefix), Some(returned)) = (prefix(&method.visible_annotations), returned) {
             let bound = (self.names.intern(returned), self.names.intern(prefix));
             self.settings.bound.push(bound);
@@ -90,7 +119,9 @@ impl Summary {
     }
 
     pub(super) fn setting_names(&mut self, text: &str) {
-        let Some(class) = self.settings.reading.filter(|_| !self.settings.describing) else { return };
+        let Some(class) = self.settings.reading.filter(|_| !self.settings.describing) else {
+            return;
+        };
         let spaced = text.contains(char::is_whitespace);
         self.keys(class, words(text).filter(|word| !spaced || word.contains('.')));
         self.expressions(text);
@@ -140,14 +171,19 @@ mod tests {
     #[test]
     fn reads_the_names_an_expression_reads() {
         let found = |text| expressions(text).collect::<Vec<_>>();
-        assert_eq!(found("#{@shop.retry?.limit} and more.words"), ["shop", "retry", "limit", "shop", "retry", "limit"]);
+        assert_eq!(
+            found("#{@shop.retry?.limit} and more.words"),
+            ["shop", "retry", "limit", "shop", "retry", "limit"]
+        );
         assert_eq!(found("hasRole('A') and @shop.isOpen()"), ["shop", "isOpen"]);
         assert_eq!(found("plain shop.limit"), Vec::<&str>::new());
     }
 
     #[test]
     fn reads_the_placeholders_of_a_settings_file() {
-        let found: Vec<&str> = placeholders("a: ${shop.retry-limit:${LIMIT}}\nshop.other: 3").flat_map(words).collect();
+        let found: Vec<&str> = placeholders("a: ${shop.retry-limit:${LIMIT}}\nshop.other: 3")
+            .flat_map(words)
+            .collect();
         assert_eq!(found, ["shop.retry-limit", "LIMIT"]);
         assert_eq!(squashed("SHOP_RETRY-limit.Max"), "shopretrylimitmax");
     }

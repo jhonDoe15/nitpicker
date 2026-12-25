@@ -5,12 +5,30 @@ use crate::rust::bindings::base;
 use crate::rust::rules::support::{View, arguments, callee, declaration, outer_function, receiver};
 
 /// Adapters that keep the items in the order they arrive.
-const KEEPS_ORDER: &[&str] = &["map", "filter", "filter_map", "flat_map", "cloned", "copied", "inspect", "map_while"];
+const KEEPS_ORDER: &[&str] = &[
+    "map",
+    "filter",
+    "filter_map",
+    "flat_map",
+    "cloned",
+    "copied",
+    "inspect",
+    "map_while",
+];
 /// Types that hold items in the order they were put in.
 const ORDERED: &[&str] = &["Vec", "VecDeque", "String"];
 /// Macros whose text shows the order of their arguments.
-const SHOWS: &[&str] =
-    &["format", "print", "println", "eprint", "eprintln", "write", "writeln", "assert_eq", "assert_ne"];
+const SHOWS: &[&str] = &[
+    "format",
+    "print",
+    "println",
+    "eprint",
+    "eprintln",
+    "write",
+    "writeln",
+    "assert_eq",
+    "assert_ne",
+];
 /// Reads of a collection that do not see its order.
 const BLIND: &[&str] = &["len", "is_empty", "contains", "capacity"];
 
@@ -20,9 +38,16 @@ const JOINED: &str = "are joined into one string in that order";
 
 /// The method call whose receiver is `node`, with its name.
 fn next_call<'f>(view: &View<'f>, node: u32) -> Option<(u32, &'f str)> {
-    let field = view.parent(node).filter(|parent| view.kind(*parent) == "field_expression")?;
-    let function = view.parent(field).filter(|parent| view.kind(*parent) == "generic_function").unwrap_or(field);
-    let call = view.parent(function).filter(|call| view.kind(*call) == "call_expression")?;
+    let field = view
+        .parent(node)
+        .filter(|parent| view.kind(*parent) == "field_expression")?;
+    let function = view
+        .parent(field)
+        .filter(|parent| view.kind(*parent) == "generic_function")
+        .unwrap_or(field);
+    let call = view
+        .parent(function)
+        .filter(|call| view.kind(*call) == "call_expression")?;
     Some((call, callee(view, call)?))
 }
 
@@ -43,7 +68,9 @@ pub fn of_chain(view: &View, walk: u32) -> Option<&'static str> {
 
 /// Whether the closure given to `map` never reads the item, so every order gives the same output.
 fn ignores_item(view: &View, call: u32) -> bool {
-    let Some(closure) = arguments(view, call).into_iter().find(|given| view.kind(*given) == "closure_expression")
+    let Some(closure) = arguments(view, call)
+        .into_iter()
+        .find(|given| view.kind(*given) == "closure_expression")
     else {
         return false;
     };
@@ -51,7 +78,11 @@ fn ignores_item(view: &View, call: u32) -> bool {
         return false;
     };
     let named = |node: u32| view.kind(node) == "identifier";
-    let names: Vec<&str> = view.below(parameters).filter(|node| named(*node)).map(|node| view.text(node)).collect();
+    let names: Vec<&str> = view
+        .below(parameters)
+        .filter(|node| named(*node))
+        .map(|node| view.text(node))
+        .collect();
     let inline = |name: &str| view.text(body).contains(&format!("{{{name}"));
     !names.iter().any(|name| {
         inline(name)
@@ -62,7 +93,9 @@ fn ignores_item(view: &View, call: u32) -> bool {
 
 /// The type `collect` builds, from its turbofish, the `let` that takes it or the function it ends.
 fn collects<'f>(view: &View<'f>, call: u32) -> Option<&'f str> {
-    let written = view.field(call, "function").filter(|function| view.kind(*function) == "generic_function");
+    let written = view
+        .field(call, "function")
+        .filter(|function| view.kind(*function) == "generic_function");
     let turbofish = written
         .and_then(|function| view.field(function, "type_arguments"))
         .and_then(|list| view.children(list).first().copied());
@@ -76,7 +109,9 @@ fn collects<'f>(view: &View<'f>, call: u32) -> Option<&'f str> {
             _ => None,
         }
     });
-    declared.map(|ty| base(view.text(ty))).filter(|built| ORDERED.contains(built))
+    declared
+        .map(|ty| base(view.text(ty)))
+        .filter(|built| ORDERED.contains(built))
 }
 
 fn collected(view: &View, call: u32) -> Option<&'static str> {
@@ -104,7 +139,9 @@ fn leaves(view: &View, node: u32) -> bool {
         "return_expression" => true,
         "block" => {
             view.children(parent).last() == Some(&node)
-                && view.parent(parent).is_some_and(|owner| view.kind(owner) == "function_item")
+                && view
+                    .parent(parent)
+                    .is_some_and(|owner| view.kind(owner) == "function_item")
         }
         "arguments" => view
             .parent(parent)
@@ -119,7 +156,9 @@ fn shown(view: &View, node: u32) -> bool {
     while let Some(outer) = at {
         match view.kind(outer) {
             "macro_invocation" => {
-                return view.field(outer, "macro").is_some_and(|name| SHOWS.contains(&base(view.text(name))));
+                return view
+                    .field(outer, "macro")
+                    .is_some_and(|name| SHOWS.contains(&base(view.text(name))));
             }
             "block" | "function_item" | "closure_expression" | "call_expression" => return false,
             _ => at = view.parent(outer),
@@ -142,7 +181,11 @@ fn of_name(view: &View, holder: u32, name: &str, text: bool) -> Option<&'static 
             continue;
         }
         let parent = view.parent(read)?;
-        let borrowed = if view.kind(parent) == "reference_expression" { parent } else { read };
+        let borrowed = if view.kind(parent) == "reference_expression" {
+            parent
+        } else {
+            read
+        };
         if leaves(view, borrowed) {
             if text {
                 sink = Some(RETURNED);
@@ -174,9 +217,15 @@ fn writes_once(view: &View, loop_node: u32, invocation: u32) -> bool {
         return false;
     }
     let text = view.text(invocation);
-    let target =
-        text.split_once(['(', '[', '{']).and_then(|(_, rest)| rest.split([',', ')']).next()).unwrap_or_default();
-    let target = target.trim().trim_start_matches('&').trim_start_matches("mut ").trim_start_matches('*');
+    let target = text
+        .split_once(['(', '[', '{'])
+        .and_then(|(_, rest)| rest.split([',', ')']).next())
+        .unwrap_or_default();
+    let target = target
+        .trim()
+        .trim_start_matches('&')
+        .trim_start_matches("mut ")
+        .trim_start_matches('*');
     if target.contains("stdout") || target.contains("stderr") {
         return true;
     }
@@ -203,7 +252,9 @@ pub fn of_loop(view: &View, loop_node: u32) -> Option<&'static str> {
         let name = view.text(target);
         let holder = declaration(view, loop_node, name).filter(|holder| view.kind(*holder) == "let_declaration");
         if let Some(holder) = holder {
-            let string = view.field(holder, "value").is_some_and(|value| view.text(value).starts_with("String::"));
+            let string = view
+                .field(holder, "value")
+                .is_some_and(|value| view.text(value).starts_with("String::"));
             if let Some(sink) = of_name(view, holder, name, string || callee(view, node) == Some("push_str")) {
                 return Some(sink);
             }

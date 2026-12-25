@@ -11,7 +11,10 @@ struct Span {
 pub struct Spans(Vec<Span>);
 
 const START: Release = (0, 0, 0);
-const ALL: Span = Span { from: START, before: None };
+const ALL: Span = Span {
+    from: START,
+    before: None,
+};
 const OPERATORS: [&str; 8] = [">=", "<=", ">", "<", "=", "^", "~>", "~"];
 
 fn floor(parts: &[u64]) -> Release {
@@ -28,27 +31,66 @@ fn after(parts: &[u64], index: usize) -> Release {
 
 /// The numbers a version gives, up to the first `x` or `*`: `5.x` gives one, `*` none.
 fn parts_of(version: &str) -> Option<Vec<u64>> {
-    let core = version.trim_start_matches('v').split(['-', '+']).next().unwrap_or_default();
-    let pieces: Vec<&str> = core.split('.').take_while(|piece| !matches!(*piece, "x" | "X" | "*" | "")).collect();
-    let parts: Option<Vec<u64>> = pieces.iter().map(|piece| if piece.bytes().all(|byte| byte.is_ascii_digit()) { piece.parse().ok() } else { None }).collect();
+    let core = version
+        .trim_start_matches('v')
+        .split(['-', '+'])
+        .next()
+        .unwrap_or_default();
+    let pieces: Vec<&str> = core
+        .split('.')
+        .take_while(|piece| !matches!(*piece, "x" | "X" | "*" | ""))
+        .collect();
+    let parts: Option<Vec<u64>> = pieces
+        .iter()
+        .map(|piece| {
+            if piece.bytes().all(|byte| byte.is_ascii_digit()) {
+                piece.parse().ok()
+            } else {
+                None
+            }
+        })
+        .collect();
     parts.filter(|parts| parts.len() <= 3)
 }
 
 fn comparator(text: &str) -> Option<Span> {
-    let operator = OPERATORS.into_iter().find(|operator| text.starts_with(operator)).unwrap_or_default();
+    let operator = OPERATORS
+        .into_iter()
+        .find(|operator| text.starts_with(operator))
+        .unwrap_or_default();
     let version = &text[operator.len()..];
     let parts = parts_of(version).filter(|_| !version.is_empty())?;
     let from = floor(&parts);
-    let Some(last) = parts.len().checked_sub(1) else { return (!matches!(operator, "<" | ">")).then_some(ALL) };
+    let Some(last) = parts.len().checked_sub(1) else {
+        return (!matches!(operator, "<" | ">")).then_some(ALL);
+    };
     let caret = parts.iter().position(|part| *part > 0).unwrap_or(last);
     Some(match operator {
         ">=" => Span { from, before: None },
-        ">" => Span { from: after(&parts, last), before: None },
-        "<" => Span { from: START, before: Some(from) },
-        "<=" => Span { from: START, before: Some(after(&parts, last)) },
-        "^" => Span { from, before: Some(after(&parts, caret)) },
-        "~" | "~>" => Span { from, before: Some(after(&parts, last.min(1))) },
-        _ => Span { from, before: Some(after(&parts, last)) },
+        ">" => Span {
+            from: after(&parts, last),
+            before: None,
+        },
+        "<" => Span {
+            from: START,
+            before: Some(from),
+        },
+        "<=" => Span {
+            from: START,
+            before: Some(after(&parts, last)),
+        },
+        "^" => Span {
+            from,
+            before: Some(after(&parts, caret)),
+        },
+        "~" | "~>" => Span {
+            from,
+            before: Some(after(&parts, last.min(1))),
+        },
+        _ => Span {
+            from,
+            before: Some(after(&parts, last)),
+        },
     })
 }
 
@@ -57,7 +99,10 @@ fn overlap(left: Span, right: Span) -> Span {
         (Some(left), Some(right)) => Some(left.min(right)),
         (left, right) => left.or(right),
     };
-    Span { from: left.from.max(right.from), before }
+    Span {
+        from: left.from.max(right.from),
+        before,
+    }
 }
 
 fn is_empty(span: Span) -> bool {
@@ -67,7 +112,10 @@ fn is_empty(span: Span) -> bool {
 /// One alternative of a range: comparators that all hold, or `1.2.3 - 2.3`.
 fn alternative(text: &str) -> Option<Span> {
     if let Some((lowest, highest)) = text.split_once(" - ") {
-        let span = overlap(comparator(&format!(">={}", lowest.trim()))?, comparator(&format!("<={}", highest.trim()))?);
+        let span = overlap(
+            comparator(&format!(">={}", lowest.trim()))?,
+            comparator(&format!("<={}", highest.trim()))?,
+        );
         return Some(span).filter(|span| !is_empty(*span));
     }
     let mut span = ALL;
@@ -85,11 +133,17 @@ fn alternative(text: &str) -> Option<Span> {
 
 impl Spans {
     pub fn read(range: &str) -> Option<Self> {
-        range.split("||").map(alternative).collect::<Option<Vec<Span>>>().map(Self)
+        range
+            .split("||")
+            .map(alternative)
+            .collect::<Option<Vec<Span>>>()
+            .map(Self)
     }
 
     pub fn contains(&self, version: Release) -> bool {
-        self.0.iter().any(|span| version >= span.from && span.before.is_none_or(|before| version < before))
+        self.0
+            .iter()
+            .any(|span| version >= span.from && span.before.is_none_or(|before| version < before))
     }
 
     /// Whether these declared versions lie inside `behaviour`.

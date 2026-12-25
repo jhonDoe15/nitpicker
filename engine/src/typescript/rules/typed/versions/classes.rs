@@ -26,12 +26,20 @@ impl Types {
     /// `getIndexTypeOfType(type, IndexKind.Number)`: the key type must be `number` itself.
     pub(crate) fn entity_number_index(&mut self, kind: &Type) -> Option<Type> {
         let found: Option<Vec<IndexEntry>> = self.about("getIndexInfosOfType", kind.id, json!({ "type": kind.id }));
-        found.unwrap_or_default().into_iter().find(|entry| entry.key_type.flags == type_flags::NUMBER).map(|entry| entry.value_type)
+        found
+            .unwrap_or_default()
+            .into_iter()
+            .find(|entry| entry.key_type.flags == type_flags::NUMBER)
+            .map(|entry| entry.value_type)
     }
 
     pub(crate) fn entity_class_of(&mut self, kind: &Type) -> Option<String> {
         let symbol = self.symbol(kind)?;
-        symbol.declarations.iter().find(|declaration| parse_handle(declaration).is_some_and(|(_, found, _)| found == kind::CLASS_DECLARATION)).cloned()
+        symbol
+            .declarations
+            .iter()
+            .find(|declaration| parse_handle(declaration).is_some_and(|(_, found, _)| found == kind::CLASS_DECLARATION))
+            .cloned()
     }
 
     /// The class declaration of the type at an extent, looking through `null`, `undefined` and an array's items.
@@ -48,7 +56,10 @@ impl Types {
     /// The class the first `extends` clause names, by the type the compiler gives that clause.
     pub(crate) fn entity_base(&mut self, class: &str) -> Option<String> {
         let (table, index, path) = self.entity_tree(class)?;
-        let clause = table.listed(index, "heritageClauses").into_iter().find(|clause| !table.node_text(*clause).starts_with("implements"))?;
+        let clause = table
+            .listed(index, "heritageClauses")
+            .into_iter()
+            .find(|clause| !table.node_text(*clause).starts_with("implements"))?;
         let base = *table.listed(clause, "types").first()?;
         let found = self.session.type_at(&table.handle(base, &path));
         let found = self.answered(found)?;

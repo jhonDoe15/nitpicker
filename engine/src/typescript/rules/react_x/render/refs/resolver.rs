@@ -47,29 +47,56 @@ fn is_function_expression(node: Node) -> bool {
 
 impl<'a, 's> Resolver<'a, 's> {
     pub fn of(context: &Context, scopes: &'s Scopes<'a, 's>, facts: &Facts<'s>) -> Resolver<'a, 's> {
-        let mut resolver = Resolver { scopes, bindings: HashMap::new(), members: HashMap::new(), jsx_refs: Vec::new() };
+        let mut resolver = Resolver {
+            scopes,
+            bindings: HashMap::new(),
+            members: HashMap::new(),
+            jsx_refs: Vec::new(),
+        };
         for binding in &facts.bindings {
             match binding {
                 Binding::Function { id, node } => {
                     if let Some(symbol) = variable(scopes, *id) {
-                        resolver.bindings.entry(symbol).or_default().push(Event { position: -1, value: Bound::Function(*node) });
+                        resolver.bindings.entry(symbol).or_default().push(Event {
+                            position: -1,
+                            value: Bound::Function(*node),
+                        });
                     }
                 }
                 Binding::Identifier { id, position, value } => {
                     if let Some(symbol) = variable(scopes, *id) {
                         let value = resolver.value(context, *value);
-                        resolver.bindings.entry(symbol).or_default().push(Event { position: *position, value });
+                        resolver.bindings.entry(symbol).or_default().push(Event {
+                            position: *position,
+                            value,
+                        });
                     }
                 }
-                Binding::Member { object, property, position, value } => {
+                Binding::Member {
+                    object,
+                    property,
+                    position,
+                    value,
+                } => {
                     if let Some(symbol) = variable(scopes, *object) {
                         let value = resolver.value(context, *value);
-                        resolver.members.entry((symbol, property.clone())).or_default().push(Event { position: *position, value });
+                        resolver
+                            .members
+                            .entry((symbol, property.clone()))
+                            .or_default()
+                            .push(Event {
+                                position: *position,
+                                value,
+                            });
                     }
                 }
             }
         }
-        resolver.jsx_refs = facts.jsx_refs.iter().filter_map(|node| variable(scopes, *node)).collect();
+        resolver.jsx_refs = facts
+            .jsx_refs
+            .iter()
+            .filter_map(|node| variable(scopes, *node))
+            .collect();
         resolver
     }
 
@@ -83,11 +110,18 @@ impl<'a, 's> Resolver<'a, 's> {
             return Bound::Function(value);
         }
         let callee = value.node("callee").filter(|_| value.is("CallExpression"));
-        if callee.is_some_and(|callee| callee_name(value).as_deref() == Some("useRef") || is_api(context, unwrap(callee), "createRef")) {
+        if callee.is_some_and(|callee| {
+            callee_name(value).as_deref() == Some("useRef") || is_api(context, unwrap(callee), "createRef")
+        }) {
             return Bound::Ref;
         }
-        let property = value.node("property").filter(|property| value.is("MemberExpression") && is_identifier(*property, None));
-        if property.and_then(|property| property.name()).is_some_and(|name| is_ref_name(&name)) {
+        let property = value
+            .node("property")
+            .filter(|property| value.is("MemberExpression") && is_identifier(*property, None));
+        if property
+            .and_then(|property| property.name())
+            .is_some_and(|name| is_ref_name(&name))
+        {
             return Bound::Ref;
         }
         Bound::Unknown
@@ -121,9 +155,20 @@ impl<'a, 's> Resolver<'a, 's> {
             if definition.kind == DefKind::ImportBinding {
                 return true;
             }
-            let Some(init) = definition.node.node("init").filter(|_| definition.kind == DefKind::Variable).map(unwrap) else { return false };
-            let name = callee_name(init).filter(|_| init.is("CallExpression") || init.is("NewExpression")).unwrap_or_default();
-            let hook = name.strip_prefix("use").is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()));
+            let Some(init) = definition
+                .node
+                .node("init")
+                .filter(|_| definition.kind == DefKind::Variable)
+                .map(unwrap)
+            else {
+                return false;
+            };
+            let name = callee_name(init)
+                .filter(|_| init.is("CallExpression") || init.is("NewExpression"))
+                .unwrap_or_default();
+            let hook = name
+                .strip_prefix("use")
+                .is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()));
             (init.is("CallExpression") || init.is("NewExpression")) && !hook && name != "createRef"
         })
     }
@@ -149,7 +194,10 @@ impl<'a, 's> Resolver<'a, 's> {
         }
         seen.push(symbol);
         match latest(self.bindings.get(&symbol), position) {
-            Some(Event { position, value: Bound::Variable(source) }) => self.alias_target(source, position, seen),
+            Some(Event {
+                position,
+                value: Bound::Variable(source),
+            }) => self.alias_target(source, position, seen),
             _ => symbol,
         }
     }
@@ -163,8 +211,14 @@ impl<'a, 's> Resolver<'a, 's> {
         if is_identifier(callee, None) {
             return self.resolve_function(self.variable(callee)?, position, &mut Vec::new());
         }
-        let property = callee.node("property").filter(|property| callee.is("MemberExpression") && is_identifier(*property, None))?.name()?;
-        let object = callee.node("object").map(unwrap).filter(|object| is_identifier(*object, None))?;
+        let property = callee
+            .node("property")
+            .filter(|property| callee.is("MemberExpression") && is_identifier(*property, None))?
+            .name()?;
+        let object = callee
+            .node("object")
+            .map(unwrap)
+            .filter(|object| is_identifier(*object, None))?;
         let symbol = self.variable(object)?;
         let event = latest(self.members.get(&(symbol, property.into_owned())), position)?;
         match event.value {
@@ -179,9 +233,13 @@ impl<'a, 's> Resolver<'a, 's> {
         let object = unwrap(member.node("object")?);
         if is_identifier(object, None) {
             let symbol = self.variable(object)?;
-            return self.resolve_ref(symbol, i64::from(member.start()), &mut Vec::new()).map(Some);
+            return self
+                .resolve_ref(symbol, i64::from(member.start()), &mut Vec::new())
+                .map(Some);
         }
-        let property = object.node("property").filter(|property| object.is("MemberExpression") && is_identifier(*property, None))?;
+        let property = object
+            .node("property")
+            .filter(|property| object.is("MemberExpression") && is_identifier(*property, None))?;
         property.name().is_some_and(|name| is_ref_name(&name)).then_some(None)
     }
 
@@ -196,14 +254,16 @@ impl<'a, 's> Resolver<'a, 's> {
         if !is_identifier(candidate, Some("undefined")) {
             return false;
         }
-        self.variable(candidate).is_none_or(|symbol| defs_of(self.scopes, symbol).is_empty())
+        self.variable(candidate)
+            .is_none_or(|symbol| defs_of(self.scopes, symbol).is_empty())
     }
 
     /// The checked side of `getNullBranch`: `ref.current` of this very ref.
     pub fn is_checked(&self, candidate: Node, identity: SymbolId) -> bool {
         candidate.is("MemberExpression")
-            && candidate.node("property").is_some_and(|property| is_identifier(property, Some("current")))
+            && candidate
+                .node("property")
+                .is_some_and(|property| is_identifier(property, Some("current")))
             && self.ref_target(candidate) == Some(Some(identity))
     }
 }
-

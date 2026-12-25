@@ -29,30 +29,43 @@ pub struct Builder {
 
 fn getter(name: &str) -> String {
     let bare = ["get", "is"].iter().find_map(|start| {
-        name.strip_prefix(start).filter(|rest| rest.starts_with(|letter: char| letter.is_uppercase()))
+        name.strip_prefix(start)
+            .filter(|rest| rest.starts_with(|letter: char| letter.is_uppercase()))
     });
     let Some(bare) = bare else { return name.to_string() };
     let mut letters = bare.chars();
-    letters.next().map(|first| first.to_lowercase().chain(letters).collect()).unwrap_or_default()
+    letters
+        .next()
+        .map(|first| first.to_lowercase().chain(letters).collect())
+        .unwrap_or_default()
 }
 
 impl Walk<'_> {
     fn mapped_entity(&self, class: &str) -> Option<String> {
         let index = &self.program().index;
         let ancestors = index.ancestors(class);
-        std::iter::once(class).chain(ancestors.order.iter().map(|name| &**name)).find_map(|name| {
-            let header = index.header(name);
-            let signature = header.class()?.signature.clone()?;
-            ENTITY.captures(&signature).map(|found| found[1].to_string())
-        })
+        std::iter::once(class)
+            .chain(ancestors.order.iter().map(|name| &**name))
+            .find_map(|name| {
+                let header = index.header(name);
+                let signature = header.class()?.signature.clone()?;
+                ENTITY.captures(&signature).map(|found| found[1].to_string())
+            })
     }
 
     pub fn mapper_call(&mut self, at: Site, member: &Member, arguments: &[Value], fixed: bool) -> Option<Value> {
-        let class = if fixed { None } else { arguments.first().and_then(|this| self.class_made(this)) };
+        let class = if fixed {
+            None
+        } else {
+            arguments.first().and_then(|this| self.class_made(this))
+        };
         if member.owner.starts_with(WRAPPERS) || class.is_some_and(|class| class.starts_with(WRAPPERS)) {
             return self.wrapper_call(at, member, arguments);
         }
-        if member.owner.starts_with("com/baomidou/mybatisplus/core/toolkit/Wrappers") {
+        if member
+            .owner
+            .starts_with("com/baomidou/mybatisplus/core/toolkit/Wrappers")
+        {
             let made = self.make(None);
             self.builders.insert(made.clone(), Builder::default());
             return Some(made);
@@ -86,28 +99,63 @@ impl Walk<'_> {
             bindings.push((name, value));
         }
         let bind = |name: &str| {
-            bindings.iter().find(|(known, _)| known == name).map_or(Value::Unknown, |(_, value)| value.clone())
+            bindings
+                .iter()
+                .find(|(known, _)| known == name)
+                .map_or(Value::Unknown, |(_, value)| value.clone())
         };
         let returned = returns(&member.desc);
         let number = entities::number(returned);
         let entity = object_name(returned).filter(|name| !number && self.program().index.is_project(name));
         let (library, lock) = (Library::MyBatis, Lock::None);
-        let source = Source { library, entity, table: "", parts: entity.is_some(), lock, native: true };
+        let source = Source {
+            library,
+            entity,
+            table: "",
+            parts: entity.is_some(),
+            lock,
+            native: true,
+        };
         if select.is_some() {
             let value = self.select(statement, &source, &bind);
-            return if number || entity.is_some() { value } else { self.make(None) };
+            return if number || entity.is_some() {
+                value
+            } else {
+                self.make(None)
+            };
         }
-        self.update(statement, &Source { entity: None, parts: false, ..source }, &bind, at);
+        self.update(
+            statement,
+            &Source {
+                entity: None,
+                parts: false,
+                ..source
+            },
+            &bind,
+            at,
+        );
         self.make(None)
     }
 
     fn mapped_value(&self, at: Site, method: &Method, arguments: &[Value], name: &str) -> Value {
         let path = name.trim_start_matches(':');
-        let (first, rest) = path.split_once('.').map_or((path, None), |(first, rest)| (first, Some(rest)));
-        let lists = [&method.visible_parameter_annotations, &method.invisible_parameter_annotations];
+        let (first, rest) = path
+            .split_once('.')
+            .map_or((path, None), |(first, rest)| (first, Some(rest)));
+        let lists = [
+            &method.visible_parameter_annotations,
+            &method.invisible_parameter_annotations,
+        ];
         let named = |place: usize| {
-            let own = lists.iter().find_map(|list| list.get(place).and_then(|own| find(PARAM, own, &[])));
-            let declared = || method.parameters.get(place).and_then(|(name, _)| name.as_ref().map(ToString::to_string));
+            let own = lists
+                .iter()
+                .find_map(|list| list.get(place).and_then(|own| find(PARAM, own, &[])));
+            let declared = || {
+                method
+                    .parameters
+                    .get(place)
+                    .and_then(|(name, _)| name.as_ref().map(ToString::to_string))
+            };
             annotations::strings(own, "value").first().cloned().or_else(declared)
         };
         let of = |value: &Value, field: &str| self.read_field(value, field, at);
@@ -117,9 +165,15 @@ impl Walk<'_> {
         }
         let [only] = arguments else { return Value::Unknown };
         let kinds = descriptor::arguments(&method.desc);
-        let object =
-            kinds.first().and_then(|kind| object_name(kind)).filter(|kind| self.program().index.is_project(kind));
-        if object.is_some() { of(only, first) } else { only.clone() }
+        let object = kinds
+            .first()
+            .and_then(|kind| object_name(kind))
+            .filter(|kind| self.program().index.is_project(kind));
+        if object.is_some() {
+            of(only, first)
+        } else {
+            only.clone()
+        }
     }
 
     fn base_call(&mut self, at: Site, member: &Member, arguments: &[Value], entity: &str) -> Option<Value> {
@@ -165,8 +219,12 @@ impl Walk<'_> {
     fn wrapped_update(&mut self, builder: &Builder, entity: &str) {
         let sets = |column: &String| builder.sets.iter().any(|(set, _, _)| names::plain(set) == *column);
         let versioned = |column: &String| names::versions_a_row(column);
-        let conditions: Vec<String> =
-            builder.equal.iter().map(|(column, _)| column.clone()).chain(builder.limits.iter().cloned()).collect();
+        let conditions: Vec<String> = builder
+            .equal
+            .iter()
+            .map(|(column, _)| column.clone())
+            .chain(builder.limits.iter().cloned())
+            .collect();
         let claims = builder.equal.iter().any(|(column, _)| sets(column));
         let protected = builder.unclear || claims || conditions.iter().any(versioned);
         for (name, value, at) in builder.sets.iter().filter(|_| !protected) {
@@ -174,7 +232,17 @@ impl Walk<'_> {
             let limited = builder.limits.contains(&column);
             let (entity, table) = (Some(entity.to_string()), entity.to_string());
             let (keys, value, library) = (builder.equal.clone(), value.clone(), Library::MyBatis);
-            self.judge_query(Query { library, entity, table, column, shown, value, keys, limited, at: *at });
+            self.judge_query(Query {
+                library,
+                entity,
+                table,
+                column,
+                shown,
+                value,
+                keys,
+                limited,
+                at: *at,
+            });
         }
         let transaction = self.context.transaction.filter(|_| !claims);
         if claims || transaction.is_some() {

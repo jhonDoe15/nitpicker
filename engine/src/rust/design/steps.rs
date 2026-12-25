@@ -7,12 +7,36 @@ use tree_sitter::Node;
 
 const FEWEST: usize = 3;
 const OPENS: &[&str] = &["unwrap", "expect"];
-const LEAVES: &[&str] = &["return_expression", "break_expression", "continue_expression", "try_expression"];
+const LEAVES: &[&str] = &[
+    "return_expression",
+    "break_expression",
+    "continue_expression",
+    "try_expression",
+];
 const LEAVES_IN_MACROS: &[&str] = &["return", "break", "continue", "?"];
 const MACROS_THAT_STAY: &[&str] = &[
-    "print", "println", "eprint", "eprintln", "write", "writeln", "format", "dbg", "vec", "matches", "assert",
-    "assert_eq", "assert_ne", "debug_assert", "debug_assert_eq", "debug_assert_ne", "trace", "debug", "info", "warn",
-    "error", "log",
+    "print",
+    "println",
+    "eprint",
+    "eprintln",
+    "write",
+    "writeln",
+    "format",
+    "dbg",
+    "vec",
+    "matches",
+    "assert",
+    "assert_eq",
+    "assert_ne",
+    "debug_assert",
+    "debug_assert_eq",
+    "debug_assert_ne",
+    "trace",
+    "debug",
+    "info",
+    "warn",
+    "error",
+    "log",
 ];
 const QUOTED: &[&str] = &["string_literal", "raw_string_literal"];
 
@@ -60,9 +84,15 @@ fn opened<'f>(file: &SourceFile, node: Node<'f>) -> Option<Node<'f>> {
     if matches!(node.kind(), "try_expression" | "await_expression") {
         return opened(file, first(node)?);
     }
-    let function = node.child_by_field_name("function").filter(|_| node.kind() == "call_expression")?;
-    let name = function.child_by_field_name("field").filter(|_| function.kind() == "field_expression")?;
-    let inner = function.child_by_field_name("value").filter(|_| OPENS.contains(&file.text_of(name)));
+    let function = node
+        .child_by_field_name("function")
+        .filter(|_| node.kind() == "call_expression")?;
+    let name = function
+        .child_by_field_name("field")
+        .filter(|_| function.kind() == "field_expression")?;
+    let inner = function
+        .child_by_field_name("value")
+        .filter(|_| OPENS.contains(&file.text_of(name)));
     inner.and_then(|inner| opened(file, inner)).or(Some(node))
 }
 
@@ -105,8 +135,17 @@ impl<'r, 'f> Reader<'r, 'f> {
         if method.returns.as_ref().is_some_and(|returned| returned.id == held.id) {
             return None;
         }
-        let step = Step { owner: project.shapes.get(&held.id)?, method, line: self.file.line(call) };
-        Some(Taken { receiver: self.file.text_of(on).split_whitespace().collect(), root, last, step })
+        let step = Step {
+            owner: project.shapes.get(&held.id)?,
+            method,
+            line: self.file.line(call),
+        };
+        Some(Taken {
+            receiver: self.file.text_of(on).split_whitespace().collect(),
+            root,
+            last,
+            step,
+        })
     }
 
     fn uses(&self, root: Node<'f>, run: &Run) -> bool {
@@ -114,7 +153,9 @@ impl<'r, 'f> Reader<'r, 'f> {
         let mut at = root;
         while let Some(outer) = parent(at).filter(|outer| outer.child_by_field_name("value") == Some(at)) {
             let called = parent(outer).is_some_and(|call| call.child_by_field_name("function") == Some(outer));
-            let Some(field) = outer.child_by_field_name("field").filter(|_| !called) else { return true };
+            let Some(field) = outer.child_by_field_name("field").filter(|_| !called) else {
+                return true;
+            };
             match left.next() {
                 Some(name) if name != self.file.text_of(field) => return false,
                 Some(_) => at = outer,
@@ -128,12 +169,15 @@ impl<'r, 'f> Reader<'r, 'f> {
         match node.kind() {
             "attribute_item" => true,
             "macro_invocation" => {
-                let name = node.child_by_field_name("macro").map_or("", |name| self.file.text_of(name));
+                let name = node
+                    .child_by_field_name("macro")
+                    .map_or("", |name| self.file.text_of(name));
                 !MACROS_THAT_STAY.contains(&name.rsplit("::").next().unwrap_or(name))
             }
             "token_tree" => {
                 let mut cursor = node.walk();
-                node.children(&mut cursor).any(|token| LEAVES_IN_MACROS.contains(&self.file.text_of(token)))
+                node.children(&mut cursor)
+                    .any(|token| LEAVES_IN_MACROS.contains(&self.file.text_of(token)))
             }
             kind => LEAVES.contains(&kind),
         }
@@ -163,17 +207,28 @@ impl<'r, 'f> Reader<'r, 'f> {
     }
 
     fn optional(&self, statement: Node<'f>, run: &Run) -> bool {
-        let inside = if statement.kind() == "expression_statement" { first(statement) } else { Some(statement) };
+        let inside = if statement.kind() == "expression_statement" {
+            first(statement)
+        } else {
+            Some(statement)
+        };
         let inside = inside.filter(|inside| inside.kind() == "if_expression");
         let Some(inside) = inside.filter(|inside| inside.child_by_field_name("alternative").is_none()) else {
             return false;
         };
         let condition = inside.child_by_field_name("condition");
-        let held = inside.child_by_field_name("consequence").map(named_children).unwrap_or_default();
-        let steps: Vec<Node> = held.into_iter().filter(|child| !child.kind().ends_with("comment")).collect();
+        let held = inside
+            .child_by_field_name("consequence")
+            .map(named_children)
+            .unwrap_or_default();
+        let steps: Vec<Node> = held
+            .into_iter()
+            .filter(|child| !child.kind().ends_with("comment"))
+            .collect();
         let taken = |step: &Node<'f>| {
             let stays = matches!(step.kind(), "expression_statement" | "call_expression");
-            self.taken(*step).is_some_and(|taken| stays && taken.receiver == run.receiver)
+            self.taken(*step)
+                .is_some_and(|taken| stays && taken.receiver == run.receiver)
         };
         condition.is_some_and(|condition| !self.breaks(&self.reading(condition), run))
             && !steps.is_empty()
@@ -186,15 +241,26 @@ impl<'r, 'f> Reader<'r, 'f> {
             let taken = self.taken(statement);
             let reading = self.reading(statement);
             let same = |run: &Run| taken.as_ref().is_some_and(|taken| taken.receiver == run.receiver);
-            let (kept, ended): (Vec<Run>, Vec<Run>) =
-                open.into_iter().partition(|run| {
-                    same(run) || !self.breaks(&reading, run) || self.optional(statement, run)
-                });
+            let (kept, ended): (Vec<Run>, Vec<Run>) = open
+                .into_iter()
+                .partition(|run| same(run) || !self.breaks(&reading, run) || self.optional(statement, run));
             open = kept;
             done.extend(ended);
-            let Some(Taken { receiver, root, last, step }) = taken else { continue };
+            let Some(Taken {
+                receiver,
+                root,
+                last,
+                step,
+            }) = taken
+            else {
+                continue;
+            };
             let at = open.iter().position(|run| run.receiver == receiver).unwrap_or_else(|| {
-                open.push(Run { receiver, root, steps: Vec::new() });
+                open.push(Run {
+                    receiver,
+                    root,
+                    steps: Vec::new(),
+                });
                 open.len() - 1
             });
             open[at].steps.push(step);
@@ -240,7 +306,10 @@ fn stepped(step: &Step) -> Callable {
 
 pub fn read(opened: &Opened, project: &Project) -> Design {
     let Opened { file, shown, model, .. } = opened;
-    let reader = Reader { file, values: Values::new(file, model, project) };
+    let reader = Reader {
+        file,
+        values: Values::new(file, model, project),
+    };
     let mut callers: BTreeMap<usize, Callable> = BTreeMap::new();
     let mut found = Design::default();
     walk(file.tree.root_node(), |block| {
@@ -248,17 +317,26 @@ pub fn read(opened: &Opened, project: &Project) -> Design {
             return;
         }
         let runs = reader.runs(block);
-        let Some(function) = ancestor(block, &["function_item"]).filter(|_| !runs.is_empty()) else { return };
+        let Some(function) = ancestor(block, &["function_item"]).filter(|_| !runs.is_empty()) else {
+            return;
+        };
         if in_test(file, block) {
             return;
         }
-        let Some(caller) = super::callable(file, shown, function) else { return };
+        let Some(caller) = super::callable(file, shown, function) else {
+            return;
+        };
         let caller = callers.entry(function.start_byte()).or_insert(caller);
         for (at, run) in runs.iter().enumerate() {
             let name = format!("{}:{at}", block.start_byte());
             for step in &run.steps {
                 let (receiver, run) = (run.receiver.clone(), name.clone());
-                caller.calls.push(Call { target: target(step), line: step.line, receiver, run });
+                caller.calls.push(Call {
+                    target: target(step),
+                    line: step.line,
+                    receiver,
+                    run,
+                });
                 found.types.push(owned(step.owner));
                 found.callables.push(stepped(step));
             }

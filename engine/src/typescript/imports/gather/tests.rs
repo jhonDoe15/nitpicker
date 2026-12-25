@@ -5,7 +5,10 @@ use std::path::Path;
 
 fn filters(skip: &[&str], include_only: Option<&str>) -> Filters<'static> {
     Filters {
-        skip: skip.iter().map(|pattern| JsRegex::new(pattern, "").expect("pattern")).collect(),
+        skip: skip
+            .iter()
+            .map(|pattern| JsRegex::new(pattern, "").expect("pattern"))
+            .collect(),
         include_only: include_only.map(|pattern| JsRegex::new(pattern, "").expect("pattern")),
         extensions: [".ts", ".js", ".d.ts"].into_iter().collect(),
     }
@@ -52,7 +55,14 @@ fn extensions_follow_node() {
 
 #[test]
 fn skips_excluded_entries_and_keeps_scannable_included_files() {
-    let root = tree(&["src/a.ts", "src/b.md", "src/node_modules/x/i.js", "src/c.d.ts", "src/deep/d.js", "lib/e.ts"]);
+    let root = tree(&[
+        "src/a.ts",
+        "src/b.md",
+        "src/node_modules/x/i.js",
+        "src/c.d.ts",
+        "src/deep/d.js",
+        "lib/e.ts",
+    ]);
     let all = walked(&root, "", &filters(&["(?:^|/)node_modules(?:/|$)"], None));
     assert_eq!(all, ["lib/e.ts", "src/a.ts", "src/c.d.ts", "src/deep/d.js"]);
     let only = walked(&root, "./", &filters(&["^\\./lib"], Some("deep|a\\.ts$")));
@@ -66,7 +76,10 @@ fn follows_directory_links_and_passes_over_broken_ones() {
     let root = tree(&["real/a.ts", "src/b.ts"]);
     std::os::unix::fs::symlink(root.join("real"), root.join("src/linked")).expect("link");
     std::os::unix::fs::symlink(root.join("gone"), root.join("src/broken.ts")).expect("link");
-    assert_eq!(walked(&root.join("src"), "src/", &filters(&[], None)), ["src/b.ts", "src/linked/a.ts"]);
+    assert_eq!(
+        walked(&root.join("src"), "src/", &filters(&[], None)),
+        ["src/b.ts", "src/linked/a.ts"]
+    );
     std::fs::remove_dir_all(root).expect("clean");
 }
 

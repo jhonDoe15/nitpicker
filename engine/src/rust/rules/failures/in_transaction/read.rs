@@ -25,7 +25,11 @@ struct Followings {
 
 pub fn place(view: &View, node: u32) -> Place {
     let (line, column) = view.place(&view.file.text, view.nodes[node as usize].start);
-    Place { file: view.file.path.clone(), line, column }
+    Place {
+        file: view.file.path.clone(),
+        line,
+        column,
+    }
 }
 
 impl Reading<'_, '_> {
@@ -35,7 +39,12 @@ impl Reading<'_, '_> {
         let undone = found.controls.iter().filter(|(_, control)| *control == Control::Undo);
         effects.extend(undone.map(|(call, _)| (*call, Effect::Stops)));
         let mut read = Vec::new();
-        let mut kept: Vec<u32> = found.controls.iter().filter(|one| one.1 != Control::Undo).map(|one| one.0).collect();
+        let mut kept: Vec<u32> = found
+            .controls
+            .iter()
+            .filter(|one| one.1 != Control::Undo)
+            .map(|one| one.0)
+            .collect();
         for (at, (call, act)) in found.statements.into_iter().enumerate().rev() {
             while let Some(control) = kept.pop_if(|control| self.file.start(*control) > self.file.start(call)) {
                 if self.is_at_home(control) && self.one(control, Act::Opaque, false, &effects).fate == Fate::Passed {
@@ -55,12 +64,19 @@ impl Reading<'_, '_> {
         }
         read.reverse();
         let commits: Vec<u32> = found.commits;
-        let onward = Onward { file: self.file, scope: self.scope, commits: &commits };
+        let onward = Onward {
+            file: self.file,
+            scope: self.scope,
+            commits: &commits,
+        };
         (0..read.len()).map(|at| self.finished(&read, at, &onward)).collect()
     }
 
     fn is_at_home(&self, call: u32) -> bool {
-        self.file.bindings.body(call).is_some_and(|body| body.node == self.scope.home)
+        self.file
+            .bindings
+            .body(call)
+            .is_some_and(|body| body.node == self.scope.home)
     }
 
     fn one(&self, call: u32, act: Act, is_saved: bool, effects: &HashMap<u32, Effect>) -> Followings {
@@ -81,7 +97,9 @@ impl Reading<'_, '_> {
         let goes_on = failures.into_iter().all(|branch| !first.run(*branch, true).stops);
         let walker = |has_failed: bool| walker(has_failed, goes_on);
         let mut failed = walker(true).from(call);
-        failed.unless.extend(found.handlers.iter().map(|handler| Doubt::Call(*handler)));
+        failed
+            .unless
+            .extend(found.handlers.iter().map(|handler| Doubt::Call(*handler)));
         let worked = walker(false).from(call);
         let is_known = self.is_at_home(call) && !is_saved && (found.is_awaited || !self.is_async);
         let fate = if !is_known {
@@ -95,13 +113,25 @@ impl Reading<'_, '_> {
         } else if found.is_told || failed.tells {
             Fate::Told
         } else if failed.commit.is_none() && !failed.returns {
-            if failed.gives_error { Fate::Passed } else { Fate::Stopped }
+            if failed.gives_error {
+                Fate::Passed
+            } else {
+                Fate::Stopped
+            }
         } else if self.is_asked(call, &found, &walker(true)) || self.is_answered(&found, failed.commit) {
             Fate::Told
         } else {
             Fate::Dropped
         };
-        Followings { call, act, found, fate, failed, worked, is_saved }
+        Followings {
+            call,
+            act,
+            found,
+            fate,
+            failed,
+            worked,
+            is_saved,
+        }
     }
 
     fn is_answered(&self, found: &Followed, commit: Option<u32>) -> bool {
@@ -125,8 +155,13 @@ impl Reading<'_, '_> {
         if view.kind(node) != "let_declaration" && view.below(node).any(commits) {
             return true;
         }
-        let arms = view.field(node, "body").map(|body| view.children(body)).unwrap_or_default();
-        let sides = ["consequence", "alternative"].into_iter().filter_map(|side| view.field(node, side));
+        let arms = view
+            .field(node, "body")
+            .map(|body| view.children(body))
+            .unwrap_or_default();
+        let sides = ["consequence", "alternative"]
+            .into_iter()
+            .filter_map(|side| view.field(node, side));
         let values = arms.iter().filter_map(|arm| view.field(*arm, "value"));
         sides.chain(values).any(|branch| walker.run(branch, false).leaves())
     }
@@ -141,7 +176,11 @@ impl Reading<'_, '_> {
             place(view, method.unwrap_or(node))
         });
         let name = |call: &u32| callee(view, *call).unwrap_or_default().to_string();
-        Reach { commit, returns: flow.returns, unless: flow.unless.iter().map(|one| one.named(&name)).collect() }
+        Reach {
+            commit,
+            returns: flow.returns,
+            unless: flow.unless.iter().map(|one| one.named(&name)).collect(),
+        }
     }
 
     fn loops_around(&self, call: u32) -> Vec<u32> {
@@ -165,14 +204,25 @@ impl Reading<'_, '_> {
         };
         let worked_first = |other: &Followings| {
             let choices = &other.found.choices;
-            let taken = |node: u32| choices.get(&node).map(|choice| choice.worked.clone()).unwrap_or_default();
+            let taken = |node: u32| {
+                choices
+                    .get(&node)
+                    .map(|choice| choice.worked.clone())
+                    .unwrap_or_default()
+            };
             !is_after_failure_of(other) && onward.comes_to(other.call, one.call, taken)
         };
         let failed_first = |other: &Followings| {
             let choices = &one.found.choices;
-            let is_after_success =
-                choices.values().any(|choice| is_ruled_out(choice.worked.clone(), choice.failed.clone(), other.call));
-            let taken = |node: u32| choices.get(&node).map(|choice| choice.failed.clone()).unwrap_or_default();
+            let is_after_success = choices
+                .values()
+                .any(|choice| is_ruled_out(choice.worked.clone(), choice.failed.clone(), other.call));
+            let taken = |node: u32| {
+                choices
+                    .get(&node)
+                    .map(|choice| choice.failed.clone())
+                    .unwrap_or_default()
+            };
             other.fate == Fate::Dropped && !is_after_success && onward.comes_to(one.call, other.call, taken)
         };
         let is_lost = |other: &Followings| {

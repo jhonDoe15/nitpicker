@@ -9,16 +9,10 @@ const REQUIRED: (&str, &str) = (
 
 #[test]
 fn each_module_has_its_own_dialect_and_settings() {
-    let mysql = (
-        "legacy/pom.xml",
-        "<artifactId>mysql-connector-j</artifactId>",
-    );
+    let mysql = ("legacy/pom.xml", "<artifactId>mysql-connector-j</artifactId>");
     let service = [
         ("service/pom.xml", POM.1),
-        (
-            "service/db/migration/V1__orders.sql",
-            "CREATE TABLE orders (id int);\n",
-        ),
+        ("service/db/migration/V1__orders.sql", "CREATE TABLE orders (id int);\n"),
         ("service/db/migration/V2__next.sql", REQUIRED.1),
         mysql,
     ];
@@ -58,10 +52,7 @@ fn a_runner_that_records_no_name_allows_a_rename_or_delete() {
     let first = ("migrations/000001_user.up.sql", "SELECT 1;\n");
     let second = ("migrations/000002_more.up.sql", "SELECT 2;\n");
     let renamed = ("migrations/000001_users.up.sql", "SELECT 1;\n");
-    assert_eq!(
-        found("renamed", &[first, second], &[renamed, second]),
-        Vec::new()
-    );
+    assert_eq!(found("renamed", &[first, second], &[renamed, second]), Vec::new());
     assert_eq!(found("dropped", &[first, second], &[second]), Vec::new());
 }
 
@@ -81,21 +72,11 @@ fn a_column_that_may_already_exist_or_be_filled_elsewhere_is_silent() {
     ] {
         assert_eq!(added(case, sql), Vec::new(), "{case}");
     }
-    let empty = (
-        "db/migration/V2__a.sql",
-        "ALTER TABLE orders ADD COLUMN r text;\n",
-    );
+    let empty = ("db/migration/V2__a.sql", "ALTER TABLE orders ADD COLUMN r text;\n");
     let code = ("db/migration/V3__Fill.java", "class V3__Fill {}");
-    let required = (
-        "db/migration/V4__c.sql",
-        "ALTER TABLE orders ALTER r SET NOT NULL;\n",
-    );
+    let required = ("db/migration/V4__c.sql", "ALTER TABLE orders ALTER r SET NOT NULL;\n");
     assert_eq!(
-        found(
-            "code",
-            &[POM, ORDERS],
-            &[POM, ORDERS, empty, code, required]
-        ),
+        found("code", &[POM, ORDERS], &[POM, ORDERS, empty, code, required]),
         Vec::new()
     );
 }

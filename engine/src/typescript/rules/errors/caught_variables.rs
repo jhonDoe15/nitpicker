@@ -5,7 +5,12 @@ use oxc_semantic::SymbolId;
 /// `sourceCode.getDeclaredVariables(owner)` for the bindings of one pattern.
 pub fn declared<'s>(scopes: &Scopes<'_, 's>, pattern: Node<'s>, owner: Node<'s>) -> Vec<SymbolId> {
     let mut found: Vec<SymbolId> = Vec::new();
-    for symbol in pattern.descendants().into_iter().filter(|node| node.is("Identifier")).filter_map(|node| scopes.variable_named(node)) {
+    for symbol in pattern
+        .descendants()
+        .into_iter()
+        .filter(|node| node.is("Identifier"))
+        .filter_map(|node| scopes.variable_named(node))
+    {
         if !found.contains(&symbol) && scopes.defs(symbol).iter().any(|definition| definition.node == owner) {
             found.push(symbol);
         }
@@ -15,18 +20,27 @@ pub fn declared<'s>(scopes: &Scopes<'_, 's>, pattern: Node<'s>, owner: Node<'s>)
 
 /// `constAlias`: the variable declared by `const alias = <reference>`.
 fn const_alias<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Vec<SymbolId> {
-    let Some(declarator) = identifier.parent().filter(|parent| parent.is("VariableDeclarator")) else { return Vec::new() };
-    let is_const = declarator.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
+    let Some(declarator) = identifier.parent().filter(|parent| parent.is("VariableDeclarator")) else {
+        return Vec::new();
+    };
+    let is_const = declarator
+        .parent()
+        .is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
     match declarator.node("id") {
-        Some(id) if declarator.node("init") == Some(identifier) && is_const && id.is("Identifier") => declared(scopes, id, declarator),
+        Some(id) if declarator.node("init") == Some(identifier) && is_const && id.is("Identifier") => {
+            declared(scopes, id, declarator)
+        }
         _ => Vec::new(),
     }
 }
 
 /// The identifier ranges of the given variables' references, sorted by position so `references_catch` can bisect.
 pub fn variable_ranges(scopes: &Scopes<'_, '_>, variables: &[SymbolId]) -> Vec<(u32, u32)> {
-    let mut ranges: Vec<(u32, u32)> =
-        variables.iter().flat_map(|symbol| scopes.references(*symbol)).map(|reference| (reference.identifier.start(), reference.identifier.end())).collect();
+    let mut ranges: Vec<(u32, u32)> = variables
+        .iter()
+        .flat_map(|symbol| scopes.references(*symbol))
+        .map(|reference| (reference.identifier.start(), reference.identifier.end()))
+        .collect();
     ranges.sort_unstable();
     ranges.dedup();
     ranges

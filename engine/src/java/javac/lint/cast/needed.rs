@@ -26,7 +26,12 @@ pub fn needed(resolver: &Resolver, cast: Node, value: Node, target: &Type) -> bo
             branches(value, &mut values);
             joined(resolver, value, target) == Joined::Raw && {
                 let place = place(resolver, cast);
-                values.iter().any(|branch| standalone(resolver, *branch) && resolver.type_of(*branch).is_some_and(|kind| place.refuses(resolver, &kind)))
+                values.iter().any(|branch| {
+                    standalone(resolver, *branch)
+                        && resolver
+                            .type_of(*branch)
+                            .is_some_and(|kind| place.refuses(resolver, &kind))
+                })
             }
         }
         "method_invocation" => inferred_bound(resolver, value).is_some_and(|bound| {
@@ -54,12 +59,20 @@ fn joined(resolver: &Resolver, value: Node, target: &Type) -> Joined {
         return match resolver.type_of(value) {
             Some(kind) if kind == *target => Joined::Raw,
             Some(Type::Null) => Joined::Below,
-            Some(kind @ Type::Class(..)) if kind.name() != target.name() && resolver.index.is_subtype(&kind.name(), &target.name()) => Joined::Below,
+            Some(kind @ Type::Class(..))
+                if kind.name() != target.name() && resolver.index.is_subtype(&kind.name(), &target.name()) =>
+            {
+                Joined::Below
+            }
             _ => Joined::Other,
         };
     }
-    let mut all = parts.into_iter().map(|part| (joined(resolver, unwrap(part), target), resolver.type_of(part)));
-    let Some((first, _)) = all.next() else { return Joined::Other };
+    let mut all = parts
+        .into_iter()
+        .map(|part| (joined(resolver, unwrap(part), target), resolver.type_of(part)));
+    let Some((first, _)) = all.next() else {
+        return Joined::Other;
+    };
     all.fold(first, |before, (next, kind)| match (before, next) {
         (Joined::Raw, Joined::Other) if kind.is_none_or(|kind| kind.name() != target.name()) => Joined::Other,
         (Joined::Raw, _) | (Joined::Below, Joined::Raw) => Joined::Raw,
@@ -71,7 +84,10 @@ fn joined(resolver: &Resolver, value: Node, target: &Type) -> Joined {
 /// The values a `?:` or `switch` chooses from; none for another expression.
 fn inner<'t>(value: Node<'t>) -> Vec<Node<'t>> {
     match value.kind() {
-        "ternary_expression" => ["consequence", "alternative"].iter().filter_map(|field| value.child_by_field_name(field)).collect(),
+        "ternary_expression" => ["consequence", "alternative"]
+            .iter()
+            .filter_map(|field| value.child_by_field_name(field))
+            .collect(),
         "switch_expression" => switch_values(value),
         _ => Vec::new(),
     }
@@ -89,7 +105,9 @@ fn branches<'t>(value: Node<'t>, into: &mut Vec<Node<'t>>) {
 fn standalone(resolver: &Resolver, value: Node) -> bool {
     match value.kind() {
         "object_creation_expression" => !diamond(resolver.file, value),
-        "method_invocation" => resolver.resolve_call(value).is_some_and(|call| call.method.type_parameters.is_empty()),
+        "method_invocation" => resolver
+            .resolve_call(value)
+            .is_some_and(|call| call.method.type_parameters.is_empty()),
         "lambda_expression" | "method_reference" => false,
         _ => true,
     }
@@ -101,22 +119,40 @@ fn inferred_bound(resolver: &Resolver, value: Node) -> Option<Type> {
         return None;
     }
     let call = resolver.resolve_call(value)?;
-    let Type::Variable(name) = &call.method.generic_returns else { return None };
+    let Type::Variable(name) = &call.method.generic_returns else {
+        return None;
+    };
     let at = call.method.type_parameters.iter().position(|own| own == name)?;
-    let decided = call.method.generic_parameters.iter().any(|formal| mentions(formal, name));
-    if decided { None } else { call.method.type_bounds.get(at).cloned() }
+    let decided = call
+        .method
+        .generic_parameters
+        .iter()
+        .any(|formal| mentions(formal, name));
+    if decided {
+        None
+    } else {
+        call.method.type_bounds.get(at).cloned()
+    }
 }
 
 /// Whether a value is a generic call that takes a call whose result only its place decides: javac infers both together,
 /// `requireNonNull(load())`.
 pub fn around_inferred(resolver: &Resolver, value: Node) -> bool {
-    infers(resolver, value) && call_arguments(value).into_iter().map(unwrap).any(|given| (infers(resolver, given) && inferred_bound(resolver, given).is_some()) || around_inferred(resolver, given))
+    infers(resolver, value)
+        && call_arguments(value).into_iter().map(unwrap).any(|given| {
+            (infers(resolver, given) && inferred_bound(resolver, given).is_some()) || around_inferred(resolver, given)
+        })
 }
 
 /// Whether javac infers type arguments for a value: a generic call without written ones, or a `new` with a diamond.
 fn infers(resolver: &Resolver, value: Node) -> bool {
     match value.kind() {
-        "method_invocation" => value.child_by_field_name("type_arguments").is_none() && resolver.resolve_call(value).is_some_and(|call| !call.method.type_parameters.is_empty()),
+        "method_invocation" => {
+            value.child_by_field_name("type_arguments").is_none()
+                && resolver
+                    .resolve_call(value)
+                    .is_some_and(|call| !call.method.type_parameters.is_empty())
+        }
         "object_creation_expression" => diamond(resolver.file, value),
         _ => false,
     }
@@ -129,12 +165,18 @@ fn mentions(kind: &Type, variable: &str) -> bool {
 impl Place<'_> {
     /// Whether the place does not take a type, by the type arguments it has as the class the place wants.
     fn refuses(&self, resolver: &Resolver, kind: &Type) -> bool {
-        let Some(Type::Class(name, wanted)) = &self.wanted else { return false };
+        let Some(Type::Class(name, wanted)) = &self.wanted else {
+            return false;
+        };
         if matches!(kind, Type::Class(own, given) if given.is_empty() && resolver.index.generic(own)) {
             return false;
         }
         let given = resolver.index.declared_arguments_as(kind, name).unwrap_or_default();
-        given.len() == wanted.len() && given.iter().zip(wanted).any(|(given, wanted)| self.outside(resolver, given, wanted))
+        given.len() == wanted.len()
+            && given
+                .iter()
+                .zip(wanted)
+                .any(|(given, wanted)| self.outside(resolver, given, wanted))
     }
 
     /// Whether a type argument is not one the wanted argument allows.
@@ -152,7 +194,12 @@ impl Place<'_> {
                 if outer.kind() == "object_creation_expression" && !diamond(resolver.file, *outer) {
                     return false;
                 }
-                let bound = call.method.type_parameters.iter().position(|own| own == name).and_then(|at| call.method.type_bounds.get(at));
+                let bound = call
+                    .method
+                    .type_parameters
+                    .iter()
+                    .position(|own| own == name)
+                    .and_then(|at| call.method.type_bounds.get(at));
                 bound.is_some_and(|bound| known(bound) && !below(given, bound))
             }),
             _ => false,
@@ -162,26 +209,47 @@ impl Place<'_> {
     /// Whether the call takes one argument and has two overloads for a value of any type below the bound, neither of
     /// which is the narrower one.
     fn ambiguous(&self, resolver: &Resolver, bound: &Type) -> bool {
-        let Some((_, call, _)) = self.call.as_ref().filter(|(_, call, _)| call.method.parameters.len() == 1) else { return false };
-        let Some(class) = resolver.index.get(&call.declaring) else { return false };
-        let related = |one: &Type, other: &Type| resolver.index.is_subtype(&one.name(), &other.name()) || resolver.index.is_subtype(&other.name(), &one.name());
+        let Some((_, call, _)) = self
+            .call
+            .as_ref()
+            .filter(|(_, call, _)| call.method.parameters.len() == 1)
+        else {
+            return false;
+        };
+        let Some(class) = resolver.index.get(&call.declaring) else {
+            return false;
+        };
+        let related = |one: &Type, other: &Type| {
+            resolver.index.is_subtype(&one.name(), &other.name())
+                || resolver.index.is_subtype(&other.name(), &one.name())
+        };
         let interface = |kind: &Type| resolver.index.get(&kind.name()).is_some_and(|info| info.is_interface);
         let formals: Vec<&Type> = class
             .methods
             .iter()
-            .filter(|method| method.name == call.method.name && !method.is_private && !method.varargs && method.parameters.len() == 1)
+            .filter(|method| {
+                method.name == call.method.name && !method.is_private && !method.varargs && method.parameters.len() == 1
+            })
             .filter(|method| matches!(method.generic_parameters.first(), Some(Type::Class(..))))
             .map(|method| &method.parameters[0])
             .filter(|formal| related(formal, bound) || interface(formal) || interface(bound))
             .collect();
-        formals.iter().any(|one| formals.iter().all(|other| one == other || !resolver.index.is_subtype(&one.name(), &other.name())) && formals.iter().any(|other| !related(one, other)))
+        formals.iter().any(|one| {
+            formals
+                .iter()
+                .all(|other| one == other || !resolver.index.is_subtype(&one.name(), &other.name()))
+                && formals.iter().any(|other| !related(one, other))
+        })
     }
 
     /// Whether the cast is the one argument of a call that returns the type of that argument to a place that wants type
     /// arguments: javac then infers both calls together, and the bound of the inner one has none.
     fn passes_on(&self, resolver: &Resolver) -> bool {
-        let Some((outer, call, 0)) = &self.call else { return false };
-        let returned = matches!(&call.method.generic_returns, Type::Variable(name) if call.method.type_parameters.contains(name));
+        let Some((outer, call, 0)) = &self.call else {
+            return false;
+        };
+        let returned =
+            matches!(&call.method.generic_returns, Type::Variable(name) if call.method.type_parameters.contains(name));
         returned
             && call.method.generic_parameters.as_slice() == [call.method.generic_returns.clone()]
             && matches!(place(resolver, *outer).wanted, Some(Type::Class(_, given)) if !given.is_empty())
@@ -189,17 +257,24 @@ impl Place<'_> {
 }
 
 fn place<'t>(resolver: &Resolver, cast: Node<'t>) -> Place<'t> {
-    let nowhere = Place { wanted: None, call: None };
+    let nowhere = Place {
+        wanted: None,
+        call: None,
+    };
     let mut inner = cast;
     let Some(mut holder) = parent(cast) else { return nowhere };
-    while holder.kind() == "parenthesized_expression" || (holder.kind() == "ternary_expression" && holder.child_by_field_name("condition") != Some(inner)) {
+    while holder.kind() == "parenthesized_expression"
+        || (holder.kind() == "ternary_expression" && holder.child_by_field_name("condition") != Some(inner))
+    {
         inner = holder;
         let Some(around) = parent(holder) else { return nowhere };
         holder = around;
     }
     let wanted = match holder.kind() {
         "variable_declarator" if inferred(resolver, holder) => None,
-        "variable_declarator" => parent(holder).and_then(|declaration| resolver.generic_declared_type(declaration, Some(holder))),
+        "variable_declarator" => {
+            parent(holder).and_then(|declaration| resolver.generic_declared_type(declaration, Some(holder)))
+        }
         "assignment_expression" | "return_statement" => resolver.target(inner, true),
         "argument_list" => return argument(resolver, holder, inner).unwrap_or(nowhere),
         _ => None,
@@ -218,9 +293,14 @@ fn argument<'t>(resolver: &Resolver, list: Node<'t>, argument: Node) -> Option<P
     let position = call_arguments(outer).iter().position(|given| *given == argument)?;
     let call = match outer.kind() {
         "method_invocation" => resolver.resolve_call(outer)?,
-        "object_creation_expression" if !children(outer).iter().any(|part| part.kind() == "class_body") => resolver.resolve_constructor(outer)?,
+        "object_creation_expression" if !children(outer).iter().any(|part| part.kind() == "class_body") => {
+            resolver.resolve_constructor(outer)?
+        }
         _ => return None,
     };
     let wanted = call.method.generic_parameters.get(position).cloned();
-    Some(Place { wanted, call: Some((outer, call, position)) })
+    Some(Place {
+        wanted,
+        call: Some((outer, call, position)),
+    })
 }

@@ -31,7 +31,9 @@ pub fn modules_in_use<'a>(view: &View<'a>) -> HashSet<&'a str> {
     for (id, module) in &view.index.modules {
         let is_main = |from: Symbol| view.type_around(from).is_some_and(|user| user.role != Role::Test);
         for reference in &module.references {
-            let used = view.module_of(reference.target).filter(|used| used != id && !found.contains(used));
+            let used = view
+                .module_of(reference.target)
+                .filter(|used| used != id && !found.contains(used));
             if let Some(used) = used.filter(|_| is_main(reference.from)) {
                 found.insert(used);
             }

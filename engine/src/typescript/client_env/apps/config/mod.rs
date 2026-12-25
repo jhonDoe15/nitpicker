@@ -103,9 +103,11 @@ impl<'b> Reader<'b> {
     fn prefixes(&mut self, expression: &'b Expression<'b>) {
         let value = self.resolved(expression);
         let listed = match value.get_inner_expression() {
-            Expression::ArrayExpression(list) => {
-                list.elements.iter().map(|each| each.as_expression().and_then(text_of)).collect()
-            }
+            Expression::ArrayExpression(list) => list
+                .elements
+                .iter()
+                .map(|each| each.as_expression().and_then(text_of))
+                .collect(),
             other => text_of(other).map(|one| vec![one]),
         };
         match listed {
@@ -137,7 +139,10 @@ impl<'b> Reader<'b> {
         let Expression::Identifier(identifier) = expression.get_inner_expression() else {
             return false;
         };
-        self.nodes.symbol(identifier).and_then(|symbol| self.source(symbol)).is_some_and(is_local)
+        self.nodes
+            .symbol(identifier)
+            .and_then(|symbol| self.source(symbol))
+            .is_some_and(is_local)
     }
 
     fn is_required_local(&self, expression: &Expression) -> bool {
@@ -214,7 +219,11 @@ impl<'b> Reader<'b> {
                     }
                 }
                 AstKind::ImportDeclaration(import)
-                    if import.source.value.as_str().is_some_and(|source| INJECTING.contains(&source)) =>
+                    if import
+                        .source
+                        .value
+                        .as_str()
+                        .is_some_and(|source| INJECTING.contains(&source)) =>
                 {
                     self.settings.is_unreadable = true;
                 }
@@ -230,9 +239,9 @@ impl<'b> Reader<'b> {
         }
         if self.bundler == Bundler::ReactScripts {
             let local = self.nodes.semantic.nodes().iter().any(|node| match node.kind() {
-                AstKind::CallExpression(call) => {
-                    call.common_js_require().is_some_and(|source| is_local(source.value.as_str().unwrap_or_default()))
-                }
+                AstKind::CallExpression(call) => call
+                    .common_js_require()
+                    .is_some_and(|source| is_local(source.value.as_str().unwrap_or_default())),
                 AstKind::ImportDeclaration(import) => import.source.value.as_str().is_some_and(is_local),
                 _ => false,
             });
@@ -245,18 +254,36 @@ impl<'b> Reader<'b> {
 /// A plugin of the project's own, in a file that the config imports, sets the prefix or puts variables in.
 fn is_set_by_own_plugin(file: &Path) -> bool {
     let sources = Modules::shared().sources(file);
-    let files =
-        sources.iter().filter(|source| is_local(source)).filter_map(|source| Modules::shared().followed(source, file));
-    let signs = ["envPrefix", "import.meta.env", "define:", "'process.env", "\"process.env"];
-    files.filter_map(|file| crate::engine::encoding::read_typescript(file).ok()).any(|text| signs.iter().any(|sign| text.contains(sign)))
+    let files = sources
+        .iter()
+        .filter(|source| is_local(source))
+        .filter_map(|source| Modules::shared().followed(source, file));
+    let signs = [
+        "envPrefix",
+        "import.meta.env",
+        "define:",
+        "'process.env",
+        "\"process.env",
+    ];
+    files
+        .filter_map(|file| crate::engine::encoding::read_typescript(file).ok())
+        .any(|text| signs.iter().any(|sign| text.contains(sign)))
 }
 
 /// A config that does not parse says nothing about what it puts into the browser.
 pub fn read(file: &Path, text: &str, bundler: Bundler) -> Settings {
     let settings = with_side_parsed(&file.to_string_lossy(), text, |parsed| {
-        Reader { nodes: Nodes::of(parsed.program), bundler, settings: Settings::default() }.read()
+        Reader {
+            nodes: Nodes::of(parsed.program),
+            bundler,
+            settings: Settings::default(),
+        }
+        .read()
     });
-    let mut settings = settings.unwrap_or_else(|| Settings { is_unreadable: true, ..Settings::default() });
+    let mut settings = settings.unwrap_or_else(|| Settings {
+        is_unreadable: true,
+        ..Settings::default()
+    });
     settings.is_unreadable |= bundler == Bundler::Vite && is_set_by_own_plugin(file);
     settings
 }

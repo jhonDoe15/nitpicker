@@ -20,7 +20,8 @@ const EXECA_SHELL_FORMS: [&str; 2] = ["execaCommand", "execaCommandSync"];
 const MESSAGE: &str = "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed.";
 
 static TEST_CODE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(^|/)(__tests__|test|test-support|tests|e2e|testing)/|\.(test|spec|e2e)\.[cm]?[jt]sx?$").expect("regex")
+    Regex::new(r"(^|/)(__tests__|test|test-support|tests|e2e|testing)/|\.(test|spec|e2e)\.[cm]?[jt]sx?$")
+        .expect("regex")
 });
 static TEMPORARY_FOLDER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b(mkdtemp(Sync)?|tmpdir|temporaryDirectory|tempy|getTempDir|tmp-promise)\b").expect("regex")
@@ -37,7 +38,11 @@ fn run<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str) -> Option<Run<'v>
     let execa = EXECA_FILE_FORMS.contains(&method) || EXECA_SHELL_FORMS.contains(&method);
     if NODE_SHELL_FORMS.contains(&method) || EXECA_SHELL_FORMS.contains(&method) {
         let command = of_line(&line_of(env, argument(0))?)?;
-        return Some(Run { command, options: argument(1), execa });
+        return Some(Run {
+            command,
+            options: argument(1),
+            execa,
+        });
     }
     let file_form = NODE_FILE_FORMS.contains(&method) || EXECA_FILE_FORMS.contains(&method);
     if !file_form || !static_text(env, argument(0)).is_some_and(|program| is_git(&program)) {
@@ -46,7 +51,11 @@ fn run<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str) -> Option<Run<'v>
     let second = env.resolve_constant(argument(1));
     let listless = second.is_some_and(|second| second.is("ObjectExpression"));
     let command = of_list(env, argument(1).filter(|_| !listless));
-    Some(Run { command, options: argument(if listless { 1 } else { 2 }), execa })
+    Some(Run {
+        command,
+        options: argument(if listless { 1 } else { 2 }),
+        execa,
+    })
 }
 
 /// The command line a shell form runs, with an unknown word for each value a template places in it.
@@ -57,9 +66,12 @@ fn line_of<'v>(env: Env<'_, '_, 'v>, command: Option<Node<'v>>) -> Option<String
     }
     let quasis = value.nodes("quasis");
     let cooked = quasis.into_iter().map(|quasi| match quasi.get("value") {
-        crate::typescript::rules::support::view::Value::Node(index) => {
-            value.view.at(index).text("cooked").map(|text| text.into_owned()).unwrap_or_default()
-        }
+        crate::typescript::rules::support::view::Value::Node(index) => value
+            .view
+            .at(index)
+            .text("cooked")
+            .map(|text| text.into_owned())
+            .unwrap_or_default(),
         _ => String::new(),
     });
     Some(cooked.collect::<Vec<_>>().join(" ? "))
@@ -68,7 +80,11 @@ fn line_of<'v>(env: Env<'_, '_, 'v>, command: Option<Node<'v>>) -> Option<String
 fn property<'v>(object: Node<'v>, name: &str) -> Option<Node<'v>> {
     object.nodes("properties").into_iter().find(|property| {
         property.is("Property")
-            && property.node("key").and_then(|key| key.name().or_else(|| key.text("value"))).as_deref() == Some(name)
+            && property
+                .node("key")
+                .and_then(|key| key.name().or_else(|| key.text("value")))
+                .as_deref()
+                == Some(name)
     })
 }
 
@@ -79,7 +95,10 @@ pub fn is_process_member(node: Node, member: &str) -> bool {
 }
 
 fn is_current_folder(node: Node) -> bool {
-    let call = node.is("CallExpression") && node.node("callee").is_some_and(|callee| is_process_member(callee, "cwd"));
+    let call = node.is("CallExpression")
+        && node
+            .node("callee")
+            .is_some_and(|callee| is_process_member(callee, "cwd"));
     let here = node.is("Literal") && node.text("value").as_deref() == Some(".");
     call || here || is_undefined(node)
 }
@@ -104,17 +123,26 @@ fn inherits<'v>(env: Env<'_, '_, 'v>, options: Node<'v>, execa: bool) -> bool {
         && (extends
             || environment.nodes("properties").into_iter().any(|entry| {
                 entry.is("SpreadElement")
-                    && entry.node("argument").is_some_and(|spread| is_process_member(spread, "env"))
+                    && entry
+                        .node("argument")
+                        .is_some_and(|spread| is_process_member(spread, "env"))
             }))
 }
 
 /// Whether the call moves git to another folder and leaves it the caller's environment.
 fn moves_with_inherited_environment<'v>(env: Env<'_, '_, 'v>, run: &Run<'v>) -> bool {
-    let Some(options) = env.resolve_constant(run.options) else { return run.command.moved && run.options.is_none() };
+    let Some(options) = env.resolve_constant(run.options) else {
+        return run.command.moved && run.options.is_none();
+    };
     if options.is("ArrowFunctionExpression") || options.is("FunctionExpression") {
         return run.command.moved;
     }
-    if !options.is("ObjectExpression") || options.nodes("properties").iter().any(|entry| entry.is("SpreadElement")) {
+    if !options.is("ObjectExpression")
+        || options
+            .nodes("properties")
+            .iter()
+            .any(|entry| entry.is("SpreadElement"))
+    {
         return false;
     }
     let folder = property(options, "cwd").and_then(|cwd| env.resolve_constant(cwd.node("value")));
@@ -137,15 +165,21 @@ pub fn check(context: &mut Context) {
     let bindings = with_promisified(view.program(), &bindings);
     let mut found = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some(method) = call.node("callee").and_then(|callee| callee_method(callee, &bindings)) else { continue };
+        let Some(method) = call.node("callee").and_then(|callee| callee_method(callee, &bindings)) else {
+            continue;
+        };
         let Some(run) = run(env, call, &method) else { continue };
         let changes = match run.command.verdict {
             Verdict::Writes => true,
             Verdict::Unknown => temporary,
             Verdict::Reads => false,
         };
-        let given = env.resolve_constant(run.options).filter(|options| options.is("ObjectExpression"));
-        let given = given.and_then(|options| property(options, "env")).and_then(|entry| entry.node("value"));
+        let given = env
+            .resolve_constant(run.options)
+            .filter(|options| options.is("ObjectExpression"));
+        let given = given
+            .and_then(|options| property(options, "env"))
+            .and_then(|entry| entry.node("value"));
         if changes && moves_with_inherited_environment(env, &run) && !cleans_environment(env, call, given) {
             found.push((call.start(), call.end()));
         }

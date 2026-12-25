@@ -19,7 +19,11 @@ fn message(value: &str) -> String {
 
 fn can_be_blank(part: &Type) -> bool {
     if part.flags & type_flags::STRING_LITERAL != 0 {
-        return part.value.as_ref().and_then(|value| value.as_str()).is_none_or(is_blank_text);
+        return part
+            .value
+            .as_ref()
+            .and_then(|value| value.as_str())
+            .is_none_or(is_blank_text);
     }
     part.flags & TEXT != 0
 }
@@ -44,25 +48,46 @@ fn coerced_value(node: Node) -> Option<Node> {
         let named = callee.is("Identifier") && callee.name().as_deref() == Some("Number");
         return (named && arguments.len() == 1).then(|| arguments[0]);
     }
-    (node.is("UnaryExpression") && node.text("operator").as_deref() == Some("+")).then(|| node.node("argument")).flatten()
+    (node.is("UnaryExpression") && node.text("operator").as_deref() == Some("+"))
+        .then(|| node.node("argument"))
+        .flatten()
 }
 
 fn has_text_default(node: Node) -> bool {
     if !node.is("LogicalExpression") || node.text("operator").as_deref() != Some("||") {
         return false;
     }
-    let Some(right) = node.node("right").filter(|right| right.is("Literal")) else { return false };
+    let Some(right) = node.node("right").filter(|right| right.is("Literal")) else {
+        return false;
+    };
     right.text("value").is_some_and(|text| !is_blank_text(&text))
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let scope = Scope { scopes, types, text: context.file.text };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let scope = Scope {
+        scopes,
+        types,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression") || node.is("UnaryExpression")) {
-        let Some(value) = coerced_value(node).filter(|value| !value.is("SpreadElement") && !has_text_default(*value)) else { continue };
+    for node in view
+        .nodes()
+        .filter(|node| node.is("CallExpression") || node.is("UnaryExpression"))
+    {
+        let Some(value) = coerced_value(node).filter(|value| !value.is("SpreadElement") && !has_text_default(*value))
+        else {
+            continue;
+        };
         let (checked, bounded) = number_checks(scopes, node);
-        if checked && !bounded && is_blankable_text(&scope, value) && !is_blank_checked(&scope, node, value) && !is_split_part(&scope, value) {
+        if checked
+            && !bounded
+            && is_blankable_text(&scope, value)
+            && !is_blank_checked(&scope, node, value)
+            && !is_split_part(&scope, value)
+        {
             found.push((node.start(), node.end(), message(scope.source(value))));
         }
         if types.borrow().refused.is_some() {

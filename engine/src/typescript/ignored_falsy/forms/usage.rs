@@ -1,11 +1,19 @@
 use super::{Context, Value};
+use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, Statement};
-use crate::typescript::support::nodes::Nodes;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::BinaryOperator;
 
-const ROLES: [&str; 7] = ["company", "salary", "department", "employee", "jobtitle", "team", "player"];
+const ROLES: [&str; 7] = [
+    "company",
+    "salary",
+    "department",
+    "employee",
+    "jobtitle",
+    "team",
+    "player",
+];
 
 fn number(expression: &Expression) -> Option<f64> {
     match expression.without_parentheses() {
@@ -51,7 +59,9 @@ impl Context<'_, '_> {
     pub fn is_refused_before(&self, value: &Value) -> bool {
         let written = self.text(value.expression);
         let at = value.expression.span().start;
-        self.zero_refused.iter().any(|(after, text)| after.start <= at && at < after.end && *text == written)
+        self.zero_refused
+            .iter()
+            .any(|(after, text)| after.start <= at && at < after.end && *text == written)
     }
 }
 
@@ -76,15 +86,23 @@ fn leaves_out_zero<'b>(nodes: &Nodes<'b>, test: &Expression, into: &mut Vec<&'b 
 pub fn zero_refused<'b>(nodes: &Nodes<'b>) -> Vec<(Span, &'b str)> {
     let mut found = Vec::new();
     for node in nodes.semantic.nodes().iter() {
-        let AstKind::IfStatement(check) = node.kind() else { continue };
+        let AstKind::IfStatement(check) = node.kind() else {
+            continue;
+        };
         if !leaves(&check.consequent) {
             continue;
         }
-        let Some(function) = nodes.function(node.id()) else { continue };
+        let Some(function) = nodes.function(node.id()) else {
+            continue;
+        };
         let region = nodes.semantic.nodes().kind(function).span();
         let mut texts = Vec::new();
         leaves_out_zero(nodes, &check.test, &mut texts);
-        found.extend(texts.into_iter().map(|text| (Span::new(check.span.end, region.end), text)));
+        found.extend(
+            texts
+                .into_iter()
+                .map(|text| (Span::new(check.span.end, region.end), text)),
+        );
     }
     found
 }

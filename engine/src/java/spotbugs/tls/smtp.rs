@@ -11,23 +11,41 @@ use super::super::{Context, place};
 use tree_sitter::Node;
 
 pub const SMTP: &str = "INSECURE_SMTP_SSL";
-const EMAILS: &[&str] = &["org.apache.commons.mail.Email", "org.apache.commons.mail.MultiPartEmail", "org.apache.commons.mail.HtmlEmail", "org.apache.commons.mail.ImageHtmlEmail"];
+const EMAILS: &[&str] = &[
+    "org.apache.commons.mail.Email",
+    "org.apache.commons.mail.MultiPartEmail",
+    "org.apache.commons.mail.HtmlEmail",
+    "org.apache.commons.mail.ImageHtmlEmail",
+];
 
 /// The class a call with the constant `true` of this name is written against, when it is one of `EMAILS`.
 fn called(context: &Context, own: &str, node: Node, name: &str) -> Option<String> {
     let arguments = node.child_by_field_name("arguments")?;
     let wanted = node.kind() == "method_invocation"
-        && node.child_by_field_name("name").is_some_and(|written| context.text(written) == name)
+        && node
+            .child_by_field_name("name")
+            .is_some_and(|written| context.text(written) == name)
         && arguments.named_child_count() == 1
-        && arguments.named_child(0).is_some_and(|value| super::values::constant_true(context, value));
-    wanted.then(|| written_owner(context, own, node)).flatten().filter(|owner| EMAILS.contains(&owner.as_str()))
+        && arguments
+            .named_child(0)
+            .is_some_and(|value| super::values::constant_true(context, value));
+    wanted
+        .then(|| written_owner(context, own, node))
+        .flatten()
+        .filter(|owner| EMAILS.contains(&owner.as_str()))
 }
 
 pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
     for method in methods {
-        let checked: Vec<String> = method.nodes.iter().filter_map(|node| called(context, own, *node, "setSSLCheckServerIdentity")).collect();
+        let checked: Vec<String> = method
+            .nodes
+            .iter()
+            .filter_map(|node| called(context, own, *node, "setSSLCheckServerIdentity"))
+            .collect();
         let mut lines = Vec::new();
-        for node in method.nodes.iter().copied().filter(|node| called(context, own, *node, "setSSLOnConnect").is_some_and(|owner| !checked.contains(&owner))) {
+        for node in method.nodes.iter().copied().filter(|node| {
+            called(context, own, *node, "setSSLOnConnect").is_some_and(|owner| !checked.contains(&owner))
+        }) {
             let line = invoke_line(context, node);
             if lines.contains(&line) {
                 continue;

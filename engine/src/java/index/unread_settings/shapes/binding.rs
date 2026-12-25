@@ -31,7 +31,9 @@ pub fn understood_name(desc: &str) -> bool {
 
 fn capitalized(field: &str) -> String {
     let mut letters = field.chars();
-    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+    letters
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 pub fn setter(field: &str) -> String {
@@ -68,15 +70,19 @@ fn constructor(class: &ClassFile) -> Option<&Method> {
 
 fn through_setter(class: &ClassFile, field: &str, desc: &str) -> bool {
     let (name, parameters) = (setter(field), format!("({desc})"));
-    let mut setters = class.methods.iter().filter(|method| *method.name == *name && method.access & ACC_SYNTHETIC == 0);
+    let mut setters = class
+        .methods
+        .iter()
+        .filter(|method| *method.name == *name && method.access & ACC_SYNTHETIC == 0);
     let Some(found) = setters.next() else { return false };
     setters.next().is_none()
         && found.access & (PRIVATE | ACC_STATIC) == 0
         && descriptor::parameters(&found.desc) == parameters
-        && found
-            .code
-            .as_ref()
-            .is_some_and(|code| instructions(code).iter().all(|insn| only_stores(insn, &class.name, field)))
+        && found.code.as_ref().is_some_and(|code| {
+            instructions(code)
+                .iter()
+                .all(|insn| only_stores(insn, &class.name, field))
+        })
 }
 
 fn instructions(code: &Code) -> Vec<&Insn> {
@@ -95,15 +101,20 @@ fn only_stores(insn: &Insn, owner: &str, field: &str) -> bool {
 pub fn checks_null(owner: &str, name: &str) -> bool {
     matches!(
         (owner, name),
-        ("java/util/Objects", "requireNonNull" | "nonNull" | "isNull" | "equals" | "requireNonNullElse")
-            | ("org/springframework/util/Assert", "notNull")
+        (
+            "java/util/Objects",
+            "requireNonNull" | "nonNull" | "isNull" | "equals" | "requireNonNullElse"
+        ) | ("org/springframework/util/Assert", "notNull")
             | ("com/google/common/base/Preconditions", "checkNotNull")
             | ("lombok/NonNull", _)
     )
 }
 
 fn components(class: &ClassFile) -> Vec<&str> {
-    let fields = class.fields.iter().filter(|field| class.access & ACC_RECORD != 0 && field.access & ACC_STATIC == 0);
+    let fields = class
+        .fields
+        .iter()
+        .filter(|field| class.access & ACC_RECORD != 0 && field.access & ACC_STATIC == 0);
     fields.map(|field| &*field.name).collect()
 }
 
@@ -113,9 +124,16 @@ fn through_constructor(class: &ClassFile, method: &Method, field: &str, desc: &s
     let mut slot = 1;
     for (at, argument) in descriptor::arguments(&method.desc).into_iter().enumerate() {
         let written = method.parameters.get(at).and_then(|(name, _)| name.as_deref());
-        let local = code.locals.iter().find(|local| usize::from(local.index) == slot).map(|local| &*local.name);
+        let local = code
+            .locals
+            .iter()
+            .find(|local| usize::from(local.index) == slot)
+            .map(|local| &*local.name);
         if components.get(at).copied().or(written).or(local) == Some(field) {
-            let lists = [&method.visible_parameter_annotations, &method.invisible_parameter_annotations];
+            let lists = [
+                &method.visible_parameter_annotations,
+                &method.invisible_parameter_annotations,
+            ];
             let annotations = lists.into_iter().filter_map(|list| list.get(at)).flatten();
             return argument == desc && annotations.into_iter().all(understood) && only_kept(code, slot, field);
         }

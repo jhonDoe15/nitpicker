@@ -1,20 +1,26 @@
 //! ComparisonOutOfRange, ConstantOverflow and XorPower: checks on the constant values of operands.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::consts::{Const, constant};
 use super::fixes::Fix;
 use super::positions::preferred;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::parent;
 use crate::java::types::model::Type;
 use std::cmp::Ordering;
 use tree_sitter::Node;
 
 fn operator<'f>(context: &'f Context, binary: Node) -> &'f str {
-    binary.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default()
+    binary
+        .child_by_field_name("operator")
+        .map(|operator| context.text(operator))
+        .unwrap_or_default()
 }
 
 fn is_int_literal(node: Node, context: &Context) -> bool {
-    matches!(node.kind(), "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal") && !context.text(node).ends_with(['l', 'L'])
+    matches!(
+        node.kind(),
+        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal"
+    ) && !context.text(node).ends_with(['l', 'L'])
 }
 
 #[derive(Clone, Copy)]
@@ -31,7 +37,13 @@ fn java_double_order(a: f64, b: f64) -> Ordering {
     if a > b {
         return Ordering::Greater;
     }
-    let bits = |value: f64| if value.is_nan() { 0x7ff8_0000_0000_0000_i64 } else { value.to_bits() as i64 };
+    let bits = |value: f64| {
+        if value.is_nan() {
+            0x7ff8_0000_0000_0000_i64
+        } else {
+            value.to_bits() as i64
+        }
+    };
     bits(a).cmp(&bits(b))
 }
 
@@ -42,7 +54,13 @@ fn java_float_order(a: f32, b: f32) -> Ordering {
     if a > b {
         return Ordering::Greater;
     }
-    let bits = |value: f32| if value.is_nan() { 0x7fc0_0000_i32 } else { value.to_bits() as i32 };
+    let bits = |value: f32| {
+        if value.is_nan() {
+            0x7fc0_0000_i32
+        } else {
+            value.to_bits() as i32
+        }
+    };
     bits(a).cmp(&bits(b))
 }
 
@@ -82,7 +100,12 @@ const BOUNDS: [(&str, &str, i64, i64); 5] = [
 ];
 
 fn numeric_constant(context: &Context, node: Node) -> Option<Const> {
-    constant(context, node).filter(|value| matches!(value, Const::Int(_) | Const::Long(_) | Const::Float(_) | Const::Double(_) | Const::Char(_)))
+    constant(context, node).filter(|value| {
+        matches!(
+            value,
+            Const::Int(_) | Const::Long(_) | Const::Float(_) | Const::Double(_) | Const::Char(_)
+        )
+    })
 }
 
 fn has_type(context: &Context, node: Node, primitive: &str, boxed: &str) -> bool {
@@ -93,11 +116,23 @@ fn has_type(context: &Context, node: Node, primitive: &str, boxed: &str) -> bool
     }
 }
 
-fn describe(context: &Context, tree: Node, constant_node: Node, primitive: &str, bounds: (i64, i64), constant_number: &Number, will: bool) {
+fn describe(
+    context: &Context,
+    tree: Node,
+    constant_node: Node,
+    primitive: &str,
+    bounds: (i64, i64),
+    constant_number: &Number,
+    will: bool,
+) {
     let kind = operator(context, tree);
     let byte_equality = primitive == "byte" && matches!(kind, "==" | "!=");
     let fix = if byte_equality {
-        Fix::replace(constant_node.start_byte(), constant_node.end_byte(), constant_number.byte_value().to_string())
+        Fix::replace(
+            constant_node.start_byte(),
+            constant_node.end_byte(),
+            constant_number.byte_value().to_string(),
+        )
     } else {
         Fix::replace(tree.start_byte(), tree.end_byte(), will.to_string())
     };
@@ -118,7 +153,9 @@ pub fn comparison_out_of_range(context: &Context, tree: Node) {
     if !matches!(kind, "==" | "!=" | "<" | "<=" | ">" | ">=") {
         return;
     }
-    let (Some(left), Some(right)) = (tree.child_by_field_name("left"), tree.child_by_field_name("right")) else { return };
+    let (Some(left), Some(right)) = (tree.child_by_field_name("left"), tree.child_by_field_name("right")) else {
+        return;
+    };
     let (left_value, right_value) = (numeric_constant(context, left), numeric_constant(context, right));
     if left_value.is_none() && right_value.is_none() {
         return;
@@ -282,27 +319,52 @@ fn visit(context: &Context, node: Node) -> Outcome {
             None => Ok(None),
         },
         "ternary_expression" => {
-            let (Some(test), Some(yes), Some(no)) = (node.child_by_field_name("condition"), node.child_by_field_name("consequence"), node.child_by_field_name("alternative")) else { return Ok(None) };
+            let (Some(test), Some(yes), Some(no)) = (
+                node.child_by_field_name("condition"),
+                node.child_by_field_name("consequence"),
+                node.child_by_field_name("alternative"),
+            ) else {
+                return Ok(None);
+            };
             let (if_true, if_false) = (visit(context, yes)?, visit(context, no)?);
             Ok(match constant(context, test) {
-                Some(Const::Bool(flag)) => if flag { if_true } else { if_false },
+                Some(Const::Bool(flag)) => {
+                    if flag {
+                        if_true
+                    } else {
+                        if_false
+                    }
+                }
                 _ => None,
             })
         }
         "unary_expression" => {
-            let (Some(operator), Some(operand)) = (node.child_by_field_name("operator"), node.child_by_field_name("operand")) else { return Ok(None) };
+            let (Some(operator), Some(operand)) = (
+                node.child_by_field_name("operator"),
+                node.child_by_field_name("operand"),
+            ) else {
+                return Ok(None);
+            };
             if context.text(operator) == "-" && operand.kind() == "decimal_integer_literal" {
                 return integral_constant(context, node);
             }
             Ok(visit(context, operand)?.and_then(|value| unary(context.text(operator), value)))
         }
         "binary_expression" => {
-            let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return Ok(None) };
+            let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
+            else {
+                return Ok(None);
+            };
             let (lhs, rhs) = (visit(context, left)?, visit(context, right)?);
-            let (Some(lhs), Some(rhs)) = (lhs, rhs) else { return Ok(None) };
+            let (Some(lhs), Some(rhs)) = (lhs, rhs) else {
+                return Ok(None);
+            };
             let kind = operator(context, node);
             match (kind, lhs) {
-                ("-", Boxed::Long(i64::MIN)) | ("-", Boxed::Int(i32::MIN)) | ("+", Boxed::Long(i64::MAX)) | ("+", Boxed::Int(i32::MAX)) => return Ok(None),
+                ("-", Boxed::Long(i64::MIN))
+                | ("-", Boxed::Int(i32::MIN))
+                | ("+", Boxed::Long(i64::MAX))
+                | ("+", Boxed::Int(i32::MAX)) => return Ok(None),
                 _ => {}
             }
             if lhs.is_long() || rhs.is_long() {
@@ -312,19 +374,47 @@ fn visit(context: &Context, node: Node) -> Outcome {
             }
         }
         "cast_expression" => {
-            let (Some(kind), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value")) else { return Ok(None) };
-            let Some(inner) = visit(context, value)? else { return Ok(None) };
+            let (Some(kind), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value"))
+            else {
+                return Ok(None);
+            };
+            let Some(inner) = visit(context, value)? else {
+                return Ok(None);
+            };
             Ok(cast(context.text(kind), inner))
         }
-        "field_access" | "identifier" | "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => integral_constant(context, node),
+        "field_access"
+        | "identifier"
+        | "decimal_integer_literal"
+        | "hex_integer_literal"
+        | "octal_integer_literal"
+        | "binary_integer_literal" => integral_constant(context, node),
         _ => Ok(None),
     }
 }
 
 const EXPRESSIONS: [&str; 22] = [
-    "parenthesized_expression", "method_invocation", "object_creation_expression", "array_creation_expression", "array_initializer", "cast_expression",
-    "ternary_expression", "unary_expression", "update_expression", "assignment_expression", "lambda_expression", "method_reference", "instanceof_expression",
-    "field_access", "array_access", "switch_expression", "argument_list", "dimensions_expr", "annotation", "annotation_argument_list", "element_value_pair",
+    "parenthesized_expression",
+    "method_invocation",
+    "object_creation_expression",
+    "array_creation_expression",
+    "array_initializer",
+    "cast_expression",
+    "ternary_expression",
+    "unary_expression",
+    "update_expression",
+    "assignment_expression",
+    "lambda_expression",
+    "method_reference",
+    "instanceof_expression",
+    "field_access",
+    "array_access",
+    "switch_expression",
+    "argument_list",
+    "dimensions_expr",
+    "annotation",
+    "annotation_argument_list",
+    "element_value_pair",
     "element_value_array_initializer",
 ];
 
@@ -354,9 +444,16 @@ fn long_fix(context: &Context, tree: Node) -> Option<Fix> {
         return None;
     }
     let mut fix = Fix::new().insert(expression.end_byte(), "L");
-    let declarator = parent(tree).filter(|up| up.kind() == "variable_declarator" && up.child_by_field_name("value").is_some_and(|value| value.id() == tree.id()));
+    let declarator = parent(tree).filter(|up| {
+        up.kind() == "variable_declarator"
+            && up
+                .child_by_field_name("value")
+                .is_some_and(|value| value.id() == tree.id())
+    });
     if let Some(declaration) = declarator.and_then(parent) {
-        let kind = declaration.child_by_field_name("type").filter(|written| context.text(*written) == "int");
+        let kind = declaration
+            .child_by_field_name("type")
+            .filter(|written| context.text(*written) == "int");
         if let Some(written) = kind {
             fix = fix.and(written.start_byte(), written.end_byte(), "long");
         }
@@ -369,7 +466,13 @@ pub fn constant_overflow(context: &Context, tree: Node) {
         return;
     }
     let fixes: Vec<Fix> = long_fix(context, tree).into_iter().collect();
-    context.report_fixed("ConstantOverflow", tree, preferred(context, tree), "Compile-time constant expression overflows", &fixes);
+    context.report_fixed(
+        "ConstantOverflow",
+        tree,
+        preferred(context, tree),
+        "Compile-time constant expression overflows",
+        &fixes,
+    );
 }
 
 fn whole_value(value: Option<Const>) -> Option<(i64, bool)> {
@@ -384,17 +487,27 @@ pub fn xor_power(context: &Context, tree: Node) {
     if tree.tag() != "binary_expression" || operator(context, tree) != "^" {
         return;
     }
-    let Some(mut base) = tree.child_by_field_name("left") else { return };
+    let Some(mut base) = tree.child_by_field_name("left") else {
+        return;
+    };
     while base.kind() == "binary_expression" {
-        let Some(next) = base.child_by_field_name("right") else { return };
+        let Some(next) = base.child_by_field_name("right") else {
+            return;
+        };
         base = next;
     }
-    let Some((lhs, is_long)) = whole_value(constant(context, base)) else { return };
+    let Some((lhs, is_long)) = whole_value(constant(context, base)) else {
+        return;
+    };
     if lhs != i64::from(lhs as i32) || !matches!(lhs, 2 | 10) {
         return;
     }
-    let Some(right) = tree.child_by_field_name("right") else { return };
-    let Some((rhs, _)) = whole_value(constant(context, right)) else { return };
+    let Some(right) = tree.child_by_field_name("right") else {
+        return;
+    };
+    let Some((rhs, _)) = whole_value(constant(context, right)) else {
+        return;
+    };
     if rhs != i64::from(rhs as i32) || context.text(right).starts_with('0') {
         return;
     }
@@ -415,7 +528,11 @@ pub fn xor_power(context: &Context, tree: Node) {
             fixes.push(Fix::replace(start, end, replacement));
         }
     } else if (rhs as i32) <= if is_long { 18 } else { 9 } && rhs >= 0 {
-        fixes.push(Fix::replace(start, end, format!("1{}{suffix}", "0".repeat(rhs as usize))));
+        fixes.push(Fix::replace(
+            start,
+            end,
+            format!("1{}{suffix}", "0".repeat(rhs as usize)),
+        ));
     }
     context.report_fixed("XorPower", tree, preferred(context, tree), &message, &fixes);
 }

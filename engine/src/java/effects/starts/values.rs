@@ -15,7 +15,9 @@ pub(super) fn may_be_given(flow: &MethodFlow, identity: &Identity) -> bool {
 /// The position of the one parameter the value is and nothing else.
 pub(super) fn parameter(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<usize> {
     let identity = Origins::new(flow).identity(value);
-    let [slot] = identity.parameters.items() else { return None };
+    let [slot] = identity.parameters.items() else {
+        return None;
+    };
     let count = descriptor::argument_count(&flow.def().desc);
     let position = (0..count).find(|position| flow.parameter_slot(*position) == *slot);
     position.filter(|_| identity.terminals.is_empty())

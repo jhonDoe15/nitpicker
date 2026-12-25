@@ -13,25 +13,57 @@ const MONEY: [&str; 38] = [
     "usd", "eur", "gbp", "inr", "cad", "aud", "chf", "cny", "jpy", "ngn", "ghs", "kes", "zar", "brl", "mxn", "sgd",
     "hkd", "nzd", "sek", "nok", "dkk", "pln", "aed", "sar", "egp", "idr",
 ];
-const GENERAL: [&str; 12] =
-    ["amount", "amounts", "total", "totals", "cost", "costs", "fee", "fees", "value", "balance", "sum", "due"];
+const GENERAL: [&str; 12] = [
+    "amount", "amounts", "total", "totals", "cost", "costs", "fee", "fees", "value", "balance", "sum", "due",
+];
 const SOFT: [&str; 4] = ["pounds", "rand", "won", "real"];
 const PERCENT: [&str; 13] = [
-    "rate", "percent", "percentage", "pct", "share", "progress", "change", "impact", "ratio", "margin", "yield",
-    "slippage", "percentile",
+    "rate",
+    "percent",
+    "percentage",
+    "pct",
+    "share",
+    "progress",
+    "change",
+    "impact",
+    "ratio",
+    "margin",
+    "yield",
+    "slippage",
+    "percentile",
 ];
-const PERIODS: [&str; 9] = ["hourly", "daily", "nightly", "weekly", "monthly", "flat", "shipping", "day", "hour"];
-const SMALL: [&str; 12] =
-    ["kwh", "kilowatt", "token", "tokens", "call", "avg", "average", "coin", "eth", "btc", "crypto", "stock"];
-const ELSE: [&str; 7] = ["semitone", "semitones", "interval", "detune", "limit", "ceiling", "threshold"];
-const CENTS: [&str; 9] = ["cents", "cent", "paise", "paisa", "kobo", "pence", "centavos", "centimes", "pesewas"];
-const COUNTS: [&str; 10] =
-    ["credits", "quantity", "qty", "count", "seats", "tickets", "units", "nights", "items", "people"];
-const OWNERS: [&str; 10] =
-    ["order", "cart", "invoice", "payment", "checkout", "booking", "product", "plan", "purchase", "basket"];
+const PERIODS: [&str; 9] = [
+    "hourly", "daily", "nightly", "weekly", "monthly", "flat", "shipping", "day", "hour",
+];
+const SMALL: [&str; 12] = [
+    "kwh", "kilowatt", "token", "tokens", "call", "avg", "average", "coin", "eth", "btc", "crypto", "stock",
+];
+const ELSE: [&str; 7] = [
+    "semitone",
+    "semitones",
+    "interval",
+    "detune",
+    "limit",
+    "ceiling",
+    "threshold",
+];
+const CENTS: [&str; 9] = [
+    "cents", "cent", "paise", "paisa", "kobo", "pence", "centavos", "centimes", "pesewas",
+];
+const COUNTS: [&str; 10] = [
+    "credits", "quantity", "qty", "count", "seats", "tickets", "units", "nights", "items", "people",
+];
+const OWNERS: [&str; 10] = [
+    "order", "cart", "invoice", "payment", "checkout", "booking", "product", "plan", "purchase", "basket",
+];
 const SERVICES: [&str; 5] = ["stripe", "razorpay", "paystack", "adyen", "klarna"];
 const PAID: [&str; 7] = [
-    "amount_total", "amount_received", "amount_paid", "amount_due", "amount_subtotal", "amount_captured",
+    "amount_total",
+    "amount_received",
+    "amount_paid",
+    "amount_due",
+    "amount_subtotal",
+    "amount_captured",
     "amount_refunded",
 ];
 
@@ -55,12 +87,17 @@ fn any(words: &[String], known: &[&str]) -> bool {
 fn cents_at(words: &[String]) -> Option<usize> {
     let unit = |word: &str| matches!(word, "unit" | "units");
     let minor_units = words.windows(2).position(|pair| pair[0] == "minor" && unit(&pair[1]));
-    words.iter().position(|word| CENTS.contains(&word.as_str())).or(minor_units)
+    words
+        .iter()
+        .position(|word| CENTS.contains(&word.as_str()))
+        .or(minor_units)
 }
 
 pub fn kind(name: &str) -> Kind {
     let words = words(name);
-    let priced_rate = words.windows(2).any(|pair| PERIODS.contains(&pair[0].as_str()) && pair[1] == "rate");
+    let priced_rate = words
+        .windows(2)
+        .any(|pair| PERIODS.contains(&pair[0].as_str()) && pair[1] == "rate");
     if priced_rate {
         Kind::Money
     } else if any(&words, &SMALL) {

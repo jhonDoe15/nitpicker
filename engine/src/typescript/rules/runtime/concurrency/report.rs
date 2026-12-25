@@ -2,13 +2,13 @@
 //! start, unless the collection has a fixed size.
 use super::limited::Limited;
 use super::sites::Site;
+use crate::typescript::rules::Context;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::fan_out::bounds::Bounds;
 use crate::typescript::rules::fan_out::io::{Elsewhere, Invocation, Io};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::fan_out::specs::Kind;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::Context;
 use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::path::Path;
@@ -25,7 +25,12 @@ pub struct Scope<'s, 'a, 'v> {
 
 impl<'s, 'a, 'v> Scope<'s, 'a, 'v> {
     pub fn new(env: Env<'s, 'a, 'v>, program: Node<'v>) -> Self {
-        Scope { env, program, io: OnceCell::new(), bounds: OnceCell::new() }
+        Scope {
+            env,
+            program,
+            io: OnceCell::new(),
+            bounds: OnceCell::new(),
+        }
     }
 
     pub fn bounds(&self) -> &Bounds<'s, 'a, 'v> {
@@ -46,7 +51,11 @@ pub struct Group<'v> {
 }
 
 fn shown(text: &str) -> &str {
-    if text.encode_utf16().count() <= MAX_TEXT { text } else { "the collection" }
+    if text.encode_utf16().count() <= MAX_TEXT {
+        text
+    } else {
+        "the collection"
+    }
 }
 
 /// `projectCall`: what a call that the file does not explain does in another file.
@@ -62,22 +71,40 @@ pub fn report_sites<'v>(
     mut calls: Option<ProjectCalls<'_, 'v>>,
 ) {
     let mut reported: HashSet<(String, String)> = HashSet::new();
-    let limited = Limited { env: &scope.env, path: Path::new(context.file.path) };
+    let limited = Limited {
+        env: &scope.env,
+        path: Path::new(context.file.path),
+    };
     for site in &group.sites {
         let in_file = scope.io().remote_in(site.worker);
         if (in_file.is_none() && calls.is_none()) || limited.is_limited(site.collection, group.node) {
             continue;
         }
         let known = in_file.is_some() && calls.is_some();
-        let found = in_file.or_else(|| calls.as_mut().and_then(|calls| scope.io().remote_through(site.worker, *calls)));
+        let found = in_file.or_else(|| {
+            calls
+                .as_mut()
+                .and_then(|calls| scope.io().remote_through(site.worker, *calls))
+        });
         let Some(found) = found else { continue };
         let text = text_of(site.collection);
         if !reported.insert((found.operation.clone(), text.clone())) || known {
             continue;
         }
-        let verb = if found.kind == Kind::Message { "publishes through" } else { "calls" };
-        let via = found.via.map(|via| format!(" (which {verb} `{via}`)")).unwrap_or_default();
-        let target = if found.kind == Kind::Message { "broker" } else { "remote service" };
+        let verb = if found.kind == Kind::Message {
+            "publishes through"
+        } else {
+            "calls"
+        };
+        let via = found
+            .via
+            .map(|via| format!(" (which {verb} `{via}`)"))
+            .unwrap_or_default();
+        let target = if found.kind == Kind::Message {
+            "broker"
+        } else {
+            "remote service"
+        };
         let data = [
             (group.data.0, group.data.1.as_str()),
             ("operation", found.operation.as_str()),
@@ -85,6 +112,11 @@ pub fn report_sites<'v>(
             ("collection", shown(&text)),
             ("target", target),
         ];
-        context.report_range(rule, group.node.start(), Some(group.node.end()), interpolate(group.message, &data));
+        context.report_range(
+            rule,
+            group.node.start(),
+            Some(group.node.end()),
+            interpolate(group.message, &data),
+        );
     }
 }

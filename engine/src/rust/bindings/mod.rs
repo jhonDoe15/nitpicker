@@ -74,7 +74,9 @@ impl Bindings {
     pub fn shared(view: &View, tree: &Rc<RustTree>) -> Rc<Bindings> {
         LAST.with(|last| {
             let mut last = last.borrow_mut();
-            let kept = last.as_ref().filter(|(built, path, _)| Rc::ptr_eq(built, tree) && *path == view.file.path);
+            let kept = last
+                .as_ref()
+                .filter(|(built, path, _)| Rc::ptr_eq(built, tree) && *path == view.file.path);
             if let Some((_, _, facts)) = kept {
                 return facts.clone();
             }
@@ -88,7 +90,11 @@ impl Bindings {
         let scopes = scopes::collect(view, &hints::Typer::new(view));
         let nodes = scopes.list.iter().enumerate();
         let by_node = nodes.map(|(at, binding)| (binding.node, at)).collect();
-        Bindings { scopes, by_node, context: context::Context::of(view) }
+        Bindings {
+            scopes,
+            by_node,
+            context: context::Context::of(view),
+        }
     }
 
     /// Every binding of the file, in document order.

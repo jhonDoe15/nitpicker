@@ -52,13 +52,19 @@ pub fn shape(signatures: &[TSSignature]) -> Type {
     for signature in signatures {
         match signature {
             TSSignature::TSPropertySignature(property) => {
-                let written = property.type_annotation.as_ref().map(|written| read(&written.type_annotation));
+                let written = property
+                    .type_annotation
+                    .as_ref()
+                    .map(|written| read(&written.type_annotation));
                 if let Some(name) = key_name(&property.key) {
                     members.push((name, written.unwrap_or(Type::Unknown)));
                 }
             }
             TSSignature::TSMethodSignature(method) => {
-                let back = method.return_type.as_ref().map(|written| read(&written.type_annotation));
+                let back = method
+                    .return_type
+                    .as_ref()
+                    .map(|written| read(&written.type_annotation));
                 if let Some(name) = key_name(&method.key) {
                     members.push((name, Type::Function(Box::new(back.unwrap_or(Type::Unknown)))));
                 }
@@ -126,11 +132,16 @@ pub fn read(written: &TSType) -> Type {
             Type::Record(Box::new(read(&mapped.constraint)), Box::new(value))
         }
         TSType::TSFunctionType(function) => Type::Function(Box::new(read(&function.return_type.type_annotation))),
-        TSType::TSTypeQuery(query) => {
-            query.expr_name.as_ts_type_name().map_or(Type::Unknown, |name| Type::Of(name_of(name)))
-        }
+        TSType::TSTypeQuery(query) => query
+            .expr_name
+            .as_ts_type_name()
+            .map_or(Type::Unknown, |name| Type::Of(name_of(name))),
         TSType::TSTypeReference(reference) => {
-            let given = reference.type_arguments.iter().flat_map(|given| given.params.iter().map(read)).collect();
+            let given = reference
+                .type_arguments
+                .iter()
+                .flat_map(|given| given.params.iter().map(read))
+                .collect();
             Type::Named(name_of(&reference.type_name), given)
         }
         _ => Type::Unknown,

@@ -6,10 +6,7 @@ static PROJECTS: AtomicUsize = AtomicUsize::new(0);
 
 fn reported(case: &str, body: &str) -> usize {
     let project = PROJECTS.fetch_add(1, Ordering::Relaxed);
-    let root = std::env::temp_dir().join(format!(
-        "nitpicker-mocked-{}-{project}-{case}",
-        std::process::id()
-    ));
+    let root = std::env::temp_dir().join(format!("nitpicker-mocked-{}-{project}-{case}", std::process::id()));
     let folder = root.join("src/test/java");
     std::fs::create_dir_all(&folder).expect("folder");
     let text = format!(
@@ -34,10 +31,7 @@ fn reported(case: &str, body: &str) -> usize {
 #[test]
 fn an_assertion_on_a_mock_is_reported() {
     for (case, body) in [
-        (
-            "default",
-            "service.refresh(7);\nassertFalse(repository.exists(7));",
-        ),
+        ("default", "service.refresh(7);\nassertFalse(repository.exists(7));"),
         (
             "local",
             "boolean found = repository.exists(7);\nassertFalse(found, \"gone\");",
@@ -59,10 +53,7 @@ fn an_assertion_on_a_mock_is_reported() {
 #[test]
 fn an_assertion_production_code_can_change_is_silent() {
     for (case, body) in [
-        (
-            "produced",
-            "assertEquals(service.load(7), repository.find(7));",
-        ),
+        ("produced", "assertEquals(service.load(7), repository.find(7));"),
         ("real", "assertFalse(service.exists(7));"),
         (
             "mutable-result",
@@ -98,40 +89,27 @@ fn a_name_that_is_real_in_one_nested_class_is_silent() {
 fn anything_the_rule_does_not_understand_silences_the_test() {
     for (case, last) in [
         ("helper", "checkTotal(service);"),
-        (
-            "condition",
-            "if (service.n() != 3) throw new AssertionError();",
-        ),
+        ("condition", "if (service.n() != 3) throw new AssertionError();"),
         ("bdd", "then(service.n()).isEqualTo(3);"),
-        (
-            "argument",
-            "assertEquals(\"v\", repository.get(service.key()));",
-        ),
+        ("argument", "assertEquals(\"v\", repository.get(service.key()));"),
         (
             "produced-stub",
             "when(this.repository.exists(7)).thenReturn(service.n());",
         ),
-        (
-            "message",
-            "assertEquals(MESSAGE, repository.name(), service.name());",
-        ),
+        ("message", "assertEquals(MESSAGE, repository.name(), service.name());"),
         ("handed", "stub(repository, 3);"),
     ] {
         let body = format!("assertFalse(repository.exists(7));\n{last}");
         assert_eq!(reported(case, &body), 0, "{case}");
     }
-    let resource =
-        "try (Repository repository = service.open()) {\n  assertNull(repository.name());\n}";
+    let resource = "try (Repository repository = service.open()) {\n  assertNull(repository.name());\n}";
     assert_eq!(reported("resource", resource), 0);
 }
 
 #[test]
 fn production_values_reaching_a_mock_silence_the_test() {
     for (case, last) in [
-        (
-            "checker",
-            "Checker checker = new Checker();\nchecker.check(service);",
-        ),
+        ("checker", "Checker checker = new Checker();\nchecker.check(service);"),
         (
             "chain",
             "when(repository.count()).thenReturn(0).thenReturn(service.total());",

@@ -13,7 +13,11 @@ pub fn in_range(len: usize, index: isize) -> bool {
 
 /// The position a signed index names: from the end when negative.
 pub fn position(len: usize, index: isize) -> usize {
-    if index < 0 { (len as isize + index) as usize } else { index as usize }
+    if index < 0 {
+        (len as isize + index) as usize
+    } else {
+        index as usize
+    }
 }
 
 /// `firstIndexFor(direction)`.
@@ -70,7 +74,11 @@ fn try_inline_concat(elements: &mut Vec<Element>, behind: bool) -> bool {
     while in_range(elements.len(), index) {
         let at = position(elements.len(), index);
         match &elements[at] {
-            Element::Assertion { negate: false, behind: kind, .. } if *kind == behind => {
+            Element::Assertion {
+                negate: false,
+                behind: kind,
+                ..
+            } if *kind == behind => {
                 found = Some(at);
                 break;
             }
@@ -87,7 +95,14 @@ fn try_inline_concat(elements: &mut Vec<Element>, behind: bool) -> bool {
             _ => false,
         };
     };
-    let Element::Assertion { mut alternatives, source, .. } = elements.remove(at) else { return false };
+    let Element::Assertion {
+        mut alternatives,
+        source,
+        ..
+    } = elements.remove(at)
+    else {
+        return false;
+    };
     try_inline_assertions(&mut alternatives, behind);
     let inlined = if alternatives.len() == 1 {
         alternatives.pop().map(|concat| concat.elements).unwrap_or_default()
@@ -125,7 +140,13 @@ pub fn try_remove_rejecting(
     backward: bool,
     max: u32,
 ) -> bool {
-    let mut rejecting = Rejecting { char, edge, backward, max, changed: false };
+    let mut rejecting = Rejecting {
+        char,
+        edge,
+        backward,
+        max,
+        changed: false,
+    };
     rejecting.parent(alternatives);
     rejecting.changed
 }
@@ -156,9 +177,9 @@ impl Rejecting<'_> {
                         self.inline(elements, at);
                         index -= step;
                     }
-                    Element::Quantifier { alternatives, min, max, .. }
-                        if *min == 1.0 && *max == 1.0 && alternatives.len() == 1 =>
-                    {
+                    Element::Quantifier {
+                        alternatives, min, max, ..
+                    } if *min == 1.0 && *max == 1.0 && alternatives.len() == 1 => {
                         self.inline(elements, at);
                         index -= step;
                     }
@@ -183,7 +204,12 @@ impl Rejecting<'_> {
 
     fn eliminate(&mut self, element: &mut Element) -> Elimination {
         match element {
-            Element::Assertion { alternatives, behind, negate, .. } => {
+            Element::Assertion {
+                alternatives,
+                behind,
+                negate,
+                ..
+            } => {
                 if self.edge && *negate {
                     return Elimination::Keep;
                 }
@@ -223,7 +249,11 @@ impl Rejecting<'_> {
             }
             Element::Alternation { alternatives, .. } => {
                 self.parent(alternatives);
-                if alternatives.is_empty() { Elimination::RemoveBranch } else { Elimination::Keep }
+                if alternatives.is_empty() {
+                    Elimination::RemoveBranch
+                } else {
+                    Elimination::Keep
+                }
             }
             Element::Class { chars, .. } => {
                 if chars.is_disjoint_with(self.char) {
@@ -232,17 +262,31 @@ impl Rejecting<'_> {
                     Elimination::Keep
                 }
             }
-            Element::Quantifier { alternatives, min, max, .. } => {
+            Element::Quantifier {
+                alternatives, min, max, ..
+            } => {
                 if *max == 0.0 {
                     return Elimination::RemoveElement;
                 }
-                let optional = if *min == 0.0 { Elimination::RemoveElement } else { Elimination::RemoveBranch };
+                let optional = if *min == 0.0 {
+                    Elimination::RemoveElement
+                } else {
+                    Elimination::RemoveBranch
+                };
                 if *max == 1.0 {
                     self.parent(alternatives);
-                    return if alternatives.is_empty() { optional } else { Elimination::Keep };
+                    return if alternatives.is_empty() {
+                        optional
+                    } else {
+                        Elimination::Keep
+                    };
                 }
                 let first = of_alternatives(alternatives, self.backward, self.max);
-                if !first.empty && first.char.is_disjoint_with(self.char) { optional } else { Elimination::Keep }
+                if !first.empty && first.char.is_disjoint_with(self.char) {
+                    optional
+                } else {
+                    Elimination::Keep
+                }
             }
             Element::Unknown { .. } => Elimination::Keep,
         }

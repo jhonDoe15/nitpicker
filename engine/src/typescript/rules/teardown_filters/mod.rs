@@ -41,7 +41,9 @@ fn called_name(call: Node) -> Option<String> {
 
 fn passed_to(function: Node, names: &[&str]) -> bool {
     FUNCTIONS.contains(&function.kind())
-        && function.parent().is_some_and(|parent| parent.is("CallExpression") && called_name(parent).is_some_and(|name| names.contains(&name.as_str())))
+        && function.parent().is_some_and(|parent| {
+            parent.is("CallExpression") && called_name(parent).is_some_and(|name| names.contains(&name.as_str()))
+        })
 }
 
 pub(super) fn in_setup(node: Node) -> bool {
@@ -55,15 +57,25 @@ fn suite_of(node: Node<'_>) -> Option<Node<'_>> {
 /// Whether `node:test` is imported: it still runs nested teardowns after a file-level `before` failed.
 fn uses_node_test(node: Node) -> bool {
     node.ancestors().last().is_some_and(|program| {
-        program.nodes("body").into_iter().any(|statement| statement.node("source").is_some_and(|source| source.text("value").is_some_and(|value| value == "node:test")))
+        program.nodes("body").into_iter().any(|statement| {
+            statement
+                .node("source")
+                .is_some_and(|source| source.text("value").is_some_and(|value| value == "node:test"))
+        })
     })
 }
 
 /// Whether the file, or a suite around the teardown's own, assigns it in its one-time setup: when that setup fails,
 /// the runner skips the nested suite with its hooks, so the teardown only runs once the value is there.
 pub(super) fn set_by_outer_setup(write: Node, teardown: Node) -> bool {
-    let Some(setup) = write.ancestors().find(|ancestor| passed_to(*ancestor, &ONCE_SETUPS)) else { return false };
-    if write.ancestors().take_while(|ancestor| *ancestor != setup).any(|ancestor| ancestor.is("TryStatement")) {
+    let Some(setup) = write.ancestors().find(|ancestor| passed_to(*ancestor, &ONCE_SETUPS)) else {
+        return false;
+    };
+    if write
+        .ancestors()
+        .take_while(|ancestor| *ancestor != setup)
+        .any(|ancestor| ancestor.is("TryStatement"))
+    {
         return false;
     }
     let Some(own) = suite_of(teardown) else { return false };
@@ -78,22 +90,30 @@ fn teardown_of(call: Node<'_>) -> Option<Node<'_>> {
 }
 
 pub(super) fn bulk_write(node: Node<'_>) -> Option<(String, Node<'_>)> {
-    let callee = node.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let callee = node
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     let method = callee.node("property")?.name()?.into_owned();
     let delegate = callee.node("object")?;
     let argument = node.list("arguments").first().copied().flatten()?;
-    (BULK_WRITES.contains(&method.as_str()) && delegate.is("MemberExpression") && argument.is("ObjectExpression")).then_some((method, argument))
+    (BULK_WRITES.contains(&method.as_str()) && delegate.is("MemberExpression") && argument.is("ObjectExpression"))
+        .then_some((method, argument))
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some((method, argument)) = bulk_write(node) else { continue };
+        let Some((method, argument)) = bulk_write(node) else {
+            continue;
+        };
         let Some(teardown) = teardown_of(node) else { continue };
         for (name, value) in filtered_names(scopes, argument) {
-            let Some(symbol) = scopes.referenced(value) else { continue };
-            if filters::unset_until_later(scopes, symbol, teardown) && !guards::guarded(scopes, symbol, node, teardown) {
+            let Some(symbol) = scopes.referenced(value) else {
+                continue;
+            };
+            if filters::unset_until_later(scopes, symbol, teardown) && !guards::guarded(scopes, symbol, node, teardown)
+            {
                 found.push((value, message(&name, &method)));
             }
         }

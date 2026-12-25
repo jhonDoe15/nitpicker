@@ -17,5 +17,6 @@ const TYPES: &[&str] = &[
 
 pub fn coordination(index: &TypeIndex, kind: &Type) -> bool {
     let Type::Class(name, _) = kind else { return false };
-    PACKAGES.iter().any(|package| name.starts_with(package)) || TYPES.iter().any(|shared| index.is_subtype(name, shared))
+    PACKAGES.iter().any(|package| name.starts_with(package))
+        || TYPES.iter().any(|shared| index.is_subtype(name, shared))
 }

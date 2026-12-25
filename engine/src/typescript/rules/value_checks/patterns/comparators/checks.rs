@@ -1,8 +1,8 @@
 //! `missing-checks.mts`: tests that treat a missing left side and a missing right side alike.
 use super::outcomes::{Comparator, is_non_zero_number, leaves};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashSet;
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 fn names_in(node: Node) -> HashSet<String> {
     let mut names = HashSet::new();
@@ -42,7 +42,11 @@ pub fn missing_operand(node: Node) -> Option<Node> {
     if node.is("UnaryExpression") && node.text("operator").as_deref() == Some("!") {
         return node.node("argument");
     }
-    if node.is("BinaryExpression") { comparison_operand(node, &["==", "==="]) } else { None }
+    if node.is("BinaryExpression") {
+        comparison_operand(node, &["==", "==="])
+    } else {
+        None
+    }
 }
 
 pub fn present_operand(node: Node) -> Option<Node> {
@@ -92,7 +96,13 @@ pub fn tests_present_both_sides(test: Node, comparator: &Comparator) -> bool {
 pub fn is_side_independent(node: Option<Node>, comparator: &Comparator) -> bool {
     let Some(node) = node else { return false };
     let value = unwrap(node, ASSERTION_FORMS);
-    let inner = if value.is("UnaryExpression") && value.text("operator").as_deref() == Some("-") { value.node("argument").unwrap_or(value) } else { value };
+    let inner = if value.is("UnaryExpression") && value.text("operator").as_deref() == Some("-") {
+        value.node("argument").unwrap_or(value)
+    } else {
+        value
+    };
     let names = names_in(inner);
-    !names.contains(&comparator.left) && !names.contains(&comparator.right) && (is_non_zero_number(value) || inner.is("Identifier"))
+    !names.contains(&comparator.left)
+        && !names.contains(&comparator.right)
+        && (is_non_zero_number(value) || inner.is("Identifier"))
 }
