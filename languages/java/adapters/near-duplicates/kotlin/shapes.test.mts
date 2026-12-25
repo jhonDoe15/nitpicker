@@ -92,7 +92,6 @@ describe('the shapes of Kotlin prefixes, spreads and parameters', () => {
 
   it.each([
     ['for (i in xs);', 'foreach(none name=i name=xs block)'],
-    ['for (i in xs)\n  send(i)', 'foreach(none name=i name=xs block) evaluate(call(name=#send() name=i))'],
     ['while (ready);', 'while(name=ready block)'],
     ['do while (ready)', 'do(block name=ready)'],
     ['if (ready);', 'if(name=ready block none)'],

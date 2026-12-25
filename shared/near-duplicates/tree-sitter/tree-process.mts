@@ -9,6 +9,12 @@ type TreeProcess = {
 
 const TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_OUTPUT_BYTES = 2 ** 30;
+const ERROR_LINE = /^\w*Error\b/u;
+
+function reasonIn(stderr: string): string {
+  const lines = stderr.trim().split('\n');
+  return lines.findLast((line) => ERROR_LINE.test(line)) ?? lines.at(-1) ?? '';
+}
 
 export function runTreeProcess({
   script,
@@ -23,7 +29,7 @@ export function runTreeProcess({
     timeout: TIMEOUT_MS,
   });
   if (result.status !== 0) {
-    const reason = result.error?.message ?? result.stderr.trim().split('\n').slice(-1).join('');
+    const reason = result.error?.message ?? reasonIn(result.stderr);
     throw new Error(
       `Reading ${subject} syntax trees for near-duplicate detection failed: ${reason}`,
     );

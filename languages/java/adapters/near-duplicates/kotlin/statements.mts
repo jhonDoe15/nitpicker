@@ -137,7 +137,12 @@ function loopParts(source: Node): Node[] {
 function forOf(source: Node, context: KotlinContext): PlacedNode {
   const [declaration, iterable, body] = loopParts(source);
   const { type, name } = declaredOf(present(declaration), context);
-  return at('foreach', source, [type, name, context.get(iterable), requiredBodyOf(source, body, context)]);
+  return at('foreach', source, [
+    type,
+    name,
+    context.get(iterable),
+    requiredBodyOf(source, body, context),
+  ]);
 }
 
 function conditionAndBody(source: Node, context: KotlinContext): ShapeNode[] {
