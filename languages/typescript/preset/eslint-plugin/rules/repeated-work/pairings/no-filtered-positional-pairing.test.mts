@@ -108,6 +108,16 @@ declare function read(input: string[]): Promise<string[]>;
 export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0);
   return kept.length === atoms.length && kept.every((node, i) => node === atoms[i]); }
 
+export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0);
+  return kept.length === atoms.length && kept.every((node, i) => same(node, atoms[i])); }
+declare function same(a: number, b?: number): boolean;
+
+export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0);
+  return kept.length === atoms.length && kept.every(function (node, i) { return node === atoms[i]; }); }
+
+export function f(nodes: number[], atoms: number[]) { const kept = nodes.filter((x) => x > 0);
+  if (kept.length === atoms.length) { return kept.map((node, i) => node + atoms[i]!); } return []; }
+
 export function f(args: number[], wanted: number[], mode: number) { const kept = args.filter((x) => x > 0);
   switch (mode) { case 1: if (kept.length !== wanted.length) return; return kept.map((x, i) => x + wanted[i]!);
   default: return []; } }
@@ -183,8 +193,6 @@ declare function use(...xs: unknown[]): void;
       errors: [PAIRED('blobs')],
     },
     ...[
-      'kept.length === atoms.length && kept.every((node, i) => same(node, atoms[i]))',
-      'kept.length === atoms.length && kept.every(function (node, i) { return node === atoms[i]; })',
       'kept.every((node, i) => { return node === atoms[i]; })',
       'kept.every((node, i) => same(node, atoms[i]))',
       'Boolean(atoms) && kept.every((node, i) => node === atoms[i])',

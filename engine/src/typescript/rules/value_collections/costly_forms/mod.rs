@@ -4,13 +4,15 @@
 mod array_membership;
 pub(crate) mod lookup;
 mod matches;
-pub(super) mod runs;
+pub(crate) mod runs;
 pub(crate) mod scans;
 mod sorted_extreme;
 
 use super::fixes::{sets::set_fix, suggesting};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::fixes::Fixes;
+use std::path::Path;
 
 const RULE: &str = "no-costly-collection-form";
 const EXCEPTION: &str = "An exception fits only for a list that always stays a handful of items.";
@@ -60,9 +62,10 @@ fn sort_for_extreme(method: &str) -> String {
 pub fn no_costly_collection_form(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let text = context.file.text;
+    let module = Module { scopes, path: Path::new(context.file.path), imported: false };
     let mut found = Vec::new();
     for node in view.nodes() {
-        if let Some((name, key)) = matches::nested_lookup::nested_lookup(scopes, text, node) {
+        if let Some((name, key)) = matches::nested_lookup::nested_lookup(&module, text, node) {
             found.push((node, nested_lookup(&name, &key), Fixes::default()));
         }
         if node.is("VariableDeclarator") {
@@ -70,14 +73,14 @@ pub fn no_costly_collection_form(context: &mut Context) {
                 found.push((identifier, array_as_set(&name, &method), suggesting("useSet", set_fix(context, node))));
             }
         } else if node.is("CallExpression") {
-            if let Some((name, key)) = matches::list_as_map::list_as_map(scopes, text, node) {
+            if let Some((name, key)) = matches::list_as_map::list_as_map(&module, text, node) {
                 found.push((node, list_as_map(&name, &key), Fixes::default()));
                 continue;
             }
-            let lookup = lookup::keyed_lookup(scopes, text, node);
+            let lookup = lookup::keyed_lookup(&module, text, node);
             if let Some(lookup) = lookup.as_ref().filter(|lookup| lookup.group) {
                 found.push((node, group_in_loop(&lookup.name, &lookup.key), Fixes::default()));
-            } else if let Some(message) = lookup.is_none().then(|| scans::membership_scan(scopes, text, node)).flatten() {
+            } else if let Some(message) = lookup.is_none().then(|| scans::membership_scan(&module, text, node)).flatten() {
                 found.push((node, message, Fixes::default()));
             } else if let Some(lookup) = lookup {
                 found.push((node, lookup_in_loop(&lookup.name, &lookup.method, &lookup.key), Fixes::default()));

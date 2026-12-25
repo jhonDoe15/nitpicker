@@ -4,6 +4,7 @@ use super::super::runs::eslint_references;
 use crate::typescript::rules::repeated_runs::{callback_role, is_function, outer_of, some_node, unwrapped, Role};
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::repeated_work::first_def;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -16,9 +17,9 @@ fn has_literal_bound(node: Node) -> bool {
         && test.node("right").is_some_and(|right| right.is("Literal") && matches!(right.get("value"), Value::Number(number) if number <= FEW_TURNS))
 }
 
-pub fn iterates_fixed_list<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
+pub fn iterates_fixed_list<'v>(module: &Module<'_, '_, 'v>, node: Node<'v>) -> bool {
     if node.is("ForOfStatement") {
-        return node.node("right").is_some_and(|list| is_short_list(scopes, list));
+        return node.node("right").is_some_and(|list| is_short_list(module, list));
     }
     if node.is("ForStatement") {
         return has_literal_bound(node);
@@ -28,7 +29,7 @@ pub fn iterates_fixed_list<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool 
     }
     let call = outer_of(node).parent().filter(|call| call.is("CallExpression"));
     let callee = call.and_then(|call| call.node("callee")).map(unwrapped).filter(|callee| callee.is("MemberExpression"));
-    callee.and_then(|callee| callee.node("object")).is_some_and(|list| is_short_list(scopes, list))
+    callee.and_then(|callee| callee.node("object")).is_some_and(|list| is_short_list(module, list))
 }
 
 pub fn repeats(node: Node) -> bool {
@@ -36,9 +37,9 @@ pub fn repeats(node: Node) -> bool {
 }
 
 /// `onlyFixedRepeats`.
-pub fn only_fixed_repeats<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, boundary: Node<'v>) -> bool {
+pub fn only_fixed_repeats<'v>(module: &Module<'_, '_, 'v>, node: Node<'v>, boundary: Node<'v>) -> bool {
     let repeating: Vec<Node> = node.ancestors().filter(|ancestor| !ancestor.contains(boundary) && repeats(*ancestor)).collect();
-    !repeating.is_empty() && repeating.into_iter().all(|ancestor| iterates_fixed_list(scopes, ancestor))
+    !repeating.is_empty() && repeating.into_iter().all(|ancestor| iterates_fixed_list(module, ancestor))
 }
 
 fn counts_up_in<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>, owner: Node<'v>) -> bool {

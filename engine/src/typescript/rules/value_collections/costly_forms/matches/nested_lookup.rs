@@ -6,6 +6,7 @@ use super::super::scans::repetition::is_repeated;
 use super::comparison::{comparison_in, is_constant_value, item_of, sides_comparison, Comparison, Item};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, unwrapped};
 use crate::typescript::rules::repeated_work::{first_def, text_of};
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -104,7 +105,7 @@ fn is_file_constant<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
 }
 
 /// The inner list's name and the key, when an inner loop only looks for matching items.
-pub fn nested_lookup<'v>(scopes: &Scopes<'_, 'v>, text: &str, node: Node<'v>) -> Option<(String, String)> {
+pub fn nested_lookup<'v>(module: &Module<'_, '_, 'v>, text: &str, node: Node<'v>) -> Option<(String, String)> {
     let inner = match node.kind() {
         "ForOfStatement" => for_of_inner(node),
         "ForStatement" => counted_inner(text, node),
@@ -113,9 +114,9 @@ pub fn nested_lookup<'v>(scopes: &Scopes<'_, 'v>, text: &str, node: Node<'v>) ->
     }?;
     let comparison = matched(&inner)?;
     let list = unwrapped(inner.list);
-    let source = source_of(scopes, text, list)?;
-    let found = is_repeated(scopes, node, source.boundary)
-        && !comparison.compared.iter().all(|value| is_file_constant(scopes, *value))
-        && !moves_meanwhile(scopes, text, &Search { node, boundary: source.boundary, list, method: "for" }, &comparison);
+    let source = source_of(module, text, list)?;
+    let found = is_repeated(module, node, source.boundary)
+        && !comparison.compared.iter().all(|value| is_file_constant(module, *value))
+        && !moves_meanwhile(module, text, &Search { node, boundary: source.boundary, list, method: "for" }, &comparison);
     found.then(|| (source.name, comparison.keys.join(" and ")))
 }
