@@ -6,7 +6,7 @@ fn engine(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(args).current_dir(env!("CARGO_MANIFEST_DIR")).output().expect("engine")
 }
 
-fn answers_to(name: &str, lines: &[String]) -> Vec<String> {
+fn raw_answers_to(name: &str, lines: &[String]) -> String {
     let stem = std::env::temp_dir().join(format!("nitpicker-logic-decide-{name}-{}", std::process::id()));
     let (input, output) = (stem.with_extension("in"), stem.with_extension("out"));
     std::fs::write(&input, lines.join("\n") + "\n").expect("write");
@@ -14,8 +14,12 @@ fn answers_to(name: &str, lines: &[String]) -> Vec<String> {
     assert_eq!(run.status.code(), Some(0), "{}", String::from_utf8_lossy(&run.stderr));
     let text = std::fs::read_to_string(&output).expect("output");
     let _ = (std::fs::remove_file(&input), std::fs::remove_file(&output));
+    text
+}
+
+fn answers_to(name: &str, lines: &[String]) -> Vec<String> {
     let result = |line: &str| serde_json::from_str::<Value>(line).expect("line")["result"].as_str().map(str::to_string);
-    text.lines().map(|line| result(line).expect("a text result")).collect()
+    raw_answers_to(name, lines).lines().map(|line| result(line).expect("a text result")).collect()
 }
 
 #[test]
@@ -44,4 +48,33 @@ fn an_example_question_gets_values_a_proof_of_none_or_open() {
     };
     let answers = answers_to("examples", &[explained(above(11)), explained(above(5)), explained(unreadable)]);
     assert_eq!(answers, ["name:\"count\" = 11", "none", "open"]);
+}
+
+#[test]
+fn a_question_nested_far_deeper_than_others_leaves_every_answer_in_place() {
+    let count = r#"{"kind":"name","value":"count","children":[]}"#;
+    let compared = |operator: &str, limit: usize| {
+        format!(r#"{{"kind":"binary","value":"{operator}","children":[{count},{{"kind":"literal","value":"{limit}","children":[]}}]}}"#)
+    };
+    let decided = |query: &str| format!(r#"{{"conditions":[{}],"query":{query},"options":{{}}}}"#, compared(">", 2000));
+    let chain = (1..=90).fold(compared("===", 1000), |left, step| {
+        format!(r#"{{"kind":"logical","value":"||","children":[{left},{}]}}"#, compared("===", 1000 + step))
+    });
+    let answers = answers_to("deep", &[decided(&compared(">", 1000)), decided(&chain), decided(&compared(">", 3000))]);
+    assert_eq!(answers, ["true", "false", "open"]);
+}
+
+#[test]
+fn half_a_surrogate_pair_in_a_text_is_read_and_shown_as_written() {
+    let same = |escape: &str| {
+        let literal = format!(r#"{{"kind":"literal","value":"\"{escape}\"","children":[]}}"#);
+        let name = r#"{"kind":"name","value":"mark","children":[]}"#;
+        format!(r#"{{"kind":"binary","value":"===","children":[{name},{literal}]}}"#)
+    };
+    let asked = |query: &str| format!(r#"{{"conditions":[{}],"query":{query},"options":{{}}}}"#, same(r"\ud83d"));
+    assert_eq!(answers_to("surrogates", &[asked(&same(r"\ud83d")), asked(&same(r"\ud83e"))]), ["true", "false"]);
+
+    let shown = r#"{"explain":true,"conditions":[],"query":{"kind":"name","value":"\ud83d","children":[]},"options":{}}"#;
+    let raw = raw_answers_to("shown-surrogates", &[shown.to_string()]);
+    assert_eq!(raw.trim_end(), r#"{"result":"name:\"\ud83d\" = false"}"#);
 }

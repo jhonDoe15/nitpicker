@@ -1347,6 +1347,7 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
   settle it; `shared/logic` then asks Z3. With `"explain": true` the result is a counterexample in the text
   `counterexample` of `shared/logic/decide.mts` gives, or `none` when the engine proves there is none.
+  Terms may nest as deeply as the caller writes them, and a text may hold half a surrogate pair.
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).
