@@ -1,4 +1,4 @@
-//! Further places where `overwritten-optional-spread` has to stay silent.
+//! Further places where `overwritten-optional-spread` has to stay silent, or has to report.
 mod overwritten;
 
 const COMMAND: &str = "overwritten-optional-spread";
@@ -12,4 +12,9 @@ overwritten_cases! {
     one_is_set_when_the_other_is_missing
     the_other_input_is_read_by_a_second_condition
     one_input_given_by_two_names
+}
+
+overwritten_cases! {
+    crate::COMMAND, reported, "halves/defaults.txt",
+    both_are_given_a_default_when_neither_is_given
 }

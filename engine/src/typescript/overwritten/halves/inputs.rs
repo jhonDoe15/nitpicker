@@ -118,12 +118,19 @@ impl<'b> Inputs<'_, 'b> {
             for above in nodes.ancestor_ids(reference.node_id()) {
                 match nodes.kind(above) {
                     AstKind::AssignmentExpression(assignment) => self.reads(assignment.right.span(), seen, found),
-                    AstKind::IfStatement(branch) => self.reads(branch.test.span(), seen, found),
-                    AstKind::ConditionalExpression(choice) => self.reads(choice.test.span(), seen, found),
+                    AstKind::IfStatement(branch) => self.decides(symbol, branch.test.span(), seen, found),
+                    AstKind::ConditionalExpression(choice) => self.decides(symbol, choice.test.span(), seen, found),
                     AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) => break,
                     _ => {}
                 }
             }
+        }
+    }
+
+    /// A condition that reads the variable itself only gives it a default, which makes it from nothing.
+    fn decides(&self, symbol: SymbolId, test: Span, seen: &mut HashSet<SymbolId>, found: &mut Vec<Path>) {
+        if !self.nodes.names(test).any(|named| named == symbol) {
+            self.reads(test, seen, found);
         }
     }
 

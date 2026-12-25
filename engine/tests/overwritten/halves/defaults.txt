@@ -1,0 +1,12 @@
+=== both_are_given_a_default_when_neither_is_given
+--- src/dashboard.ts
+export function overview(from?: Date, to?: Date) {
+  if (!from && !to) {
+    from = new Date(2024, 0, 1);
+    to = new Date(2024, 1, 1);
+  }
+  return {
+    ...(from && { at: { gte: from } }), //~ at
+    ...(to && { at: { lte: to } }),
+  };
+}
