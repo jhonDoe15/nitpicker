@@ -1,13 +1,9 @@
-import {
-  DUPLICATE_CLASS_RULE,
-  TEST_ONLY_TOOL as COUPLING,
-} from '../../../catalog/rules/review-rule-names.mts';
-import { EXCEPTION_HINT, allowedForm, messageFields } from '../../../../../shared/policy.mts';
-import { exceptionText } from '../../../../../shared/rules/exceptions.mts';
+import { DUPLICATE_CLASS_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { EXCEPTION_HINT, allowedForm } from '../../../../../shared/policy.mts';
 import { outerClass } from '../../../ingest/class-names.mts';
-import type { JavaFinding } from '../../typed/java-values.mts';
 import { readDeclarations } from '../source-declarations.mts';
 import type { ReadProject } from '../test-only/test-only-classes.mts';
+import { classFinding, type ClassFinding } from '../whole-build/class-finding.mts';
 
 type Module = Omit<ReadProject, 'classes'> & { readonly classes: ReadonlySet<string> };
 type Pair = {
@@ -17,9 +13,7 @@ type Pair = {
 };
 type Declared = { readonly file: string; readonly line: number } | undefined;
 type Placed = Pair & { readonly at: NonNullable<Declared>; readonly other: Module };
-type Finding = JavaFinding & { readonly location: { readonly line: number } };
 
-const RULE = `${COUPLING}/${DUPLICATE_CLASS_RULE}`;
 const MESSAGE = `Class {name} is also declared in {other}, and the runtime class path of {runner} holds both modules. Only one copy is loaded. ${allowedForm('Keep one copy and let the other module depend on it.')} ${EXCEPTION_HINT}`;
 
 function pairOn(runner: Module, modules: ReadonlyMap<string, Module>, className: string): Pair[] {
@@ -64,28 +58,21 @@ function placed(pair: Pair, sourceIn: (module: Module, name: string) => Declared
     .slice(0, 1);
 }
 
-function finding({ className, runner, at: { file, line }, other }: Placed): Finding {
-  return {
-    tool: COUPLING,
-    rule: DUPLICATE_CLASS_RULE,
-    path: file,
-    identity: `class:${className}`,
-    symbol: className,
-    location: { line },
-    ...messageFields(MESSAGE, {
-      name: className,
-      other: nameOf(other),
-      runner: nameOf(runner),
-      exception: exceptionText(RULE, file),
-    }),
-    classification: 'enforceable',
-  };
+function finding({ className, runner, at, other }: Placed): ClassFinding {
+  return classFinding(
+    { className, ...at },
+    {
+      rule: DUPLICATE_CLASS_RULE,
+      message: MESSAGE,
+      values: { other: nameOf(other), runner: nameOf(runner) },
+    },
+  );
 }
 
 export function readDuplicateClassFindings(
   projectRoot: string,
   projects: readonly ReadProject[],
-): Finding[] {
+): ClassFinding[] {
   const pairs = pairsIn(
     projects.map((project) => ({ ...project, classes: new Set(project.classes.map(outerClass)) })),
   );

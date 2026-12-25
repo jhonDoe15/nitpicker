@@ -648,7 +648,8 @@ allowed form loads the member's package.
 Unbounded waits: `pmd/UnboundedWait` (Java, main sources) reports `get()` or `join()` without a timeout on a
 `Future` or `CompletableFuture`, `Thread.join()` and `CountDownLatch.await()`, and
 `pmd/ReactorBlockWithoutTimeout` (with `reactor-core` on the compile classpath) reports `block()`,
-`blockOptional()`, `blockFirst()` and `blockLast()` without a `Duration`, on Gradle and Maven alike.
+`blockOptional()`, `blockFirst()` and `blockLast()` without a `Duration` and without a `timeout` in the
+chain, on Gradle and Maven alike.
 `kotlin-source/UnboundedWait` and `kotlin-source/ReactorBlockWithoutTimeout` run the same checks in the
 Kotlin preset, and `unbounded-wait` runs them in the Python preset for `concurrent.futures` futures,
 `concurrent.futures.wait` and `as_completed`, and `threading.Thread.join()`. The TypeScript and
@@ -1634,7 +1635,7 @@ constructor, `init*`, `register*`, literal keys) and `WeakMap` are skipped, and 
 `nitpicker/no-module-level-mutable-state` (module bindings are never checked, because a module has no close function; collections that `settle-pending-on-close` owns are skipped). The same form runs as `unbounded-collection` in the Python preset (an
 attribute `dict`, `set` or `list` of a class with a close method), `pmd/UnboundedCollectionField` in the Java preset and
 `kotlin-source/UnboundedCollectionProperty` in the Kotlin preset (both limited to a singleton bean: a Spring
-stereotype or `@Singleton`) and `go-rules/map-only-grows` in the Go preset (a map field of a struct that holds a
+stereotype or `@Singleton`; the Java rule only reports keys and elements that the code shows to keep changing, and also covers static Caffeine and Guava caches) and `go-rules/map-only-grows` in the Go preset (a map field of a struct that holds a
 mutex).
 
 HTTP deadlines: `nitpicker/require-http-timeout` (strict preset, production source) reports an outbound
@@ -1643,7 +1644,8 @@ rule runs as `http-without-timeout` in the Python preset, `pmd/HttpWithoutTimeou
 sources, with or without Spring; the clients Spring builds stay with `pmd/SpringHttpClientTimeouts` and
 `pmd/SpringHttpClientPerCall`), `kotlin-source/HttpWithoutTimeout` in the Kotlin preset and
 `go-rules/http-without-timeout` in the Go preset; each preset's
-document lists the clients it knows.
+document lists the clients it knows. In the Java and Kotlin presets a limit on the answer of an
+asynchronous request counts too.
 
 Configuration reads: the process environment and system properties are read once, in the composition root,
 and passed in. The TypeScript presets report `process.env` outside it

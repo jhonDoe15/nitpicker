@@ -11,7 +11,7 @@ use super::report::Report;
 use judge::Finding;
 use roots::{Kind, Root};
 use std::collections::{HashMap, HashSet};
-use walk::Walk;
+use walk::{Until, Walk};
 
 pub const RULE: &str = "LostUpdate";
 const LIBRARIES: &[&str] = &[
@@ -24,38 +24,55 @@ const LIBRARIES: &[&str] = &[
     "org/springframework/data/mongodb/core/MongoOperations",
 ];
 
+#[derive(Default)]
+struct Writers(HashMap<String, HashSet<usize>>);
+
+impl Writers {
+    fn add(&mut self, root: usize, columns: impl IntoIterator<Item = String>) {
+        for column in columns {
+            self.0.entry(column).or_default().insert(root);
+        }
+    }
+
+    fn share(&self, finding: &Finding, alone: usize) -> bool {
+        let others = |column: &String| self.0.get(column).is_some_and(|roots| roots.iter().any(|root| *root != alone));
+        finding.columns.iter().any(others)
+    }
+}
+
 pub fn run(program: &Program, report: &mut Report, settings: &[String]) {
     if !LIBRARIES.iter().any(|class| program.index.library(class).is_some()) {
         return;
     }
     let world = roots::world(program, settings);
-    let mut writers: HashMap<String, HashSet<usize>> = HashMap::new();
+    let mut writers = Writers::default();
     let mut found: Vec<(Finding, Option<usize>)> = Vec::new();
+    let mut unread: Vec<(usize, &Root)> = Vec::new();
     let roots = roots::find(&world);
-    let (judged, others): (Vec<_>, Vec<_>) =
-        roots.iter().enumerate().filter(|(_, root)| root.reached.data).partition(|(_, root)| root.reached.sum);
-    let mut walked = |number: usize, root: &Root| {
-        let walk = Walk::of(&world, &root.flow);
-        for column in walk.written {
-            writers.entry(column).or_default().insert(number);
+    for (number, root) in roots.iter().enumerate().filter(|(_, root)| root.reached.data) {
+        if !root.reached.sum {
+            unread.push((number, root));
+            continue;
         }
-        walk.found
-    };
-    for (number, root) in judged {
+        let walk = Walk::of(&world, &root.flow, Until::NothingToFind);
+        if walk.has_nothing_to_find() {
+            unread.push((number, root));
+        }
+        writers.add(number, walk.written);
         let alone = (root.kind == Kind::Alone).then_some(number);
-        let findings = walked(number, root).into_iter().filter(|_| root.kind != Kind::InsideThePublisher);
+        let findings = walk.found.into_iter().filter(|_| root.kind != Kind::InsideThePublisher);
         found.extend(findings.map(|finding| (finding, alone)));
     }
-    if found.iter().any(|(_, alone)| alone.is_some()) {
-        others.into_iter().for_each(|(number, root)| drop(walked(number, root)));
+    for (number, root) in unread {
+        if found.iter().all(|(finding, alone)| alone.is_none_or(|alone| writers.share(finding, alone))) {
+            break;
+        }
+        writers.add(number, Walk::of(&world, &root.flow, Until::TheEnd).written);
     }
-    let shared = |finding: &Finding, alone: usize| {
-        let others = |column: &String| writers.get(column).is_some_and(|roots| roots.iter().any(|root| *root != alone));
-        finding.columns.iter().any(others)
-    };
     let mut places = HashSet::new();
     for (finding, alone) in &found {
-        if alone.is_some_and(|alone| !shared(finding, alone)) || !places.insert((finding.flow.id, finding.index)) {
+        if alone.is_some_and(|alone| !writers.share(finding, alone)) || !places.insert((finding.flow.id, finding.index))
+        {
             continue;
         }
         let value = finding.values.join(", ");
