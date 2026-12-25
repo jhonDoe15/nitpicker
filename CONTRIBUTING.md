@@ -341,7 +341,8 @@ workflow builds it once per run in its `engine` job. Every workflow that needs t
 builds and stores it. Its key hashes those files, so a file that the engine embeds from another folder must be in that
 list; `scripts/ci/engine-key/engine-key.test.mts` fails when one is missing. The `engine` workflow always compiles. The
 shipped binaries are built with the `dist` profile of `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses
-because fat LTO takes about three times as long.
+because fat LTO takes about three times as long. That workflow compiles each binary twice, the second time with a
+recording of the busy code (see [the engine's speed rules](engine/README.md#speed-rules-for-engine-code)).
 
 `npm run check` first checks the engine for compiler warnings (`cargo check` with the workflow's `-D warnings`),
 then runs the full test suite with coverage, recording its results in
