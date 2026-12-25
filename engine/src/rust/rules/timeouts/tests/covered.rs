@@ -78,6 +78,21 @@ async fn f(us: Vec<String>) {
     expect("set-free", &spawned.replace("timeout(LIMIT, set.join_next())", "set.join_next()"), &[4]);
 }
 
+#[test]
+fn a_limit_on_a_value_that_holds_a_client() {
+    let source = "
+struct Api { client: reqwest::Client }
+impl Api { fn new() -> Api { let client = reqwest::Client::new(); client.get(U).send(); Api { client } } }
+fn market() { let mut market = Market::of(Api::new()); market = market.with_timeout(LIMIT); market.start(); }
+";
+    expect("held", source, &[3]);
+    let request = "
+fn request(u: &str) -> Request { let r = ureq::get(u); r.clone().call(); r }
+fn f() { let r = if A { request(U) } else { request(V) }; Ok(r).map(|r| r.timeout(LIMIT)); }
+";
+    quiet("returned", request);
+}
+
 fn quickly(name: &str, source: &str) {
     let started = std::time::Instant::now();
     quiet(name, source);
@@ -89,6 +104,13 @@ fn many_limits_are_read_quickly() {
     let nested = (0..120).fold("wait()".to_string(), |inner, at| {
         format!("async {{ q.push(timeout(LIMIT, async {{ {inner}; step{at}().await }})); }}")
     });
+    let one = |at: usize| {
+        let made = format!("fn new(a: u8) -> S{at} {{ S{at} }}");
+        let with = format!("fn with(self, a: u8) -> S{at} {{ S{at}::new(a).with(a) }}");
+        format!("struct S{at};\nimpl S{at} {{ {made}\n{with} }}\n")
+    };
+    let builders: String = (0..2_000).map(one).collect();
+    quickly("fast-builders", &format!("{builders}async fn f() {{ timeout(LIMIT, reqwest::get(U)).await }}\n"));
     quickly("fast-nested", &format!("async fn f() {{ let mut q = Vec::new(); {nested}.await }}\n"));
     let pushes = "q.push(step()); ".repeat(2000);
     let reads = "q.len(); ".repeat(2000);

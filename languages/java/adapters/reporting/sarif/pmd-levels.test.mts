@@ -36,8 +36,8 @@ function report(level: string): object {
 }
 
 function kinds(log: unknown): unknown[] {
-  return listOf(fieldOf(callUntyped(ingestSarif, log, { tool: 'pmd' }), 'findings')).map(
-    (finding) => fieldOf(finding, 'classification'),
+  return ingestSarif(log, { tool: 'pmd' }).findings.map((finding) =>
+    fieldOf(finding, 'classification'),
   );
 }
 

@@ -153,7 +153,7 @@ function countCategories(
   );
 }
 
-type TestRuntimeReportShape<Result> = {
+export type TestRuntimeReportShape<Result> = {
   readonly summary: {
     readonly discoveredTests: number;
     readonly analyzedTests: number;

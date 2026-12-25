@@ -36,7 +36,7 @@ pub fn explained(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, mode
     if !refutes(model, facts, asked) {
         return None;
     }
-    let read = used::read_by(encoding, facts, asked);
+    let read = used::read_by(encoding, facts, asked)?;
     Some(shown::text(encoding, &read, model))
 }
 

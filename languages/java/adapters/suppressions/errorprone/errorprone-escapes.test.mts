@@ -1,19 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { INLINE_SUPPRESSION_RULE, fileFindings } from '../java-suppressions.mts';
-import { callUntyped, findingsOf } from '../../typed/java-values.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { exceptionRoute } from '../../../../../shared/exceptions/rule-names.mts';
 import { ERROR_PRONE_MESSAGE } from './errorprone-escapes.mts';
 
-const ROUTE = textOf(
-  callUntyped(exceptionRoute, { rule: 'errorprone/InlineSuppression', path: 'A.java' }),
-);
+const ROUTE = textOf(exceptionRoute({ rule: 'errorprone/InlineSuppression', path: 'A.java' }));
 
 function found(source: string): unknown[][] {
-  return findingsOf(callUntyped(fileFindings, source, 'A.java')).map((finding) => [
+  return fileFindings(source, 'A.java').map((finding) => [
     finding.tool,
     finding.rule,
-    finding.location?.line,
+    finding.location.line,
     finding.message,
   ]);
 }

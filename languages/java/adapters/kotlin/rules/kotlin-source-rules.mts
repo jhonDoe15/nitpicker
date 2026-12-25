@@ -3,8 +3,6 @@ import { CATCH_LOG_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { readInside as untypedReadInside } from '../../../../../shared/conventions/read-inside.mts';
 import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { createIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
-import { callUntyped } from '../../../../../shared/values/boundaries/untyped-call.mts';
-import { optionalText } from '../../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { CATCH_LOG_MESSAGE, catchLogViolations } from '../../../source/catch-logging.mts';
 import { hasAssertion } from '../../../source/assertions.mts';
@@ -20,7 +18,7 @@ type Definition = { rule: string; message: string };
 type Roots = { sourceRoots: readonly string[]; testRoots?: readonly string[] };
 
 function readInside(root: string, relative: string): string {
-  return optionalText(callUntyped(untypedReadInside, root, relative, 'utf8')) ?? '';
+  return untypedReadInside(root, relative, 'utf8') ?? '';
 }
 
 const LANGUAGE = 'kotlin';

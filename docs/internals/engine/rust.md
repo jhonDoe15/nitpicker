@@ -70,10 +70,14 @@ asks whether something limits the wait.
 - **What limits it** (`limits.rs`): a `timeout` method on the client, its builder, its request or its endpoint; a
   function such as `tokio::time::timeout` or `with_deadline` around the future; a `select!` or `race` with a sleep, also
   a pinned one made before it; a `Timeout` layer around a channel. Not a pool, lock, channel, socket or idle limit, nor `None`.
-- **Which value it is on** (`flow.rs`): the value is followed through `let` and assignments in its function. A limit
-  around an awaited value covers what comes after it, so it does not count for the request before. Backwards, what a
-  limit covers is collected once for the file (`Covered`), through variables and through the `spawn`, `push` and `extend`
-  calls that fill a collection. Of a `select!` only the futures of the branches are covered, not the code they run after.
+- **Which value it is on** (`flow.rs`): the value is followed through `let` and assignments in its function, until it
+  is awaited, a `ureq` request is sent or `connect_lazy` is called: what comes after is the answer or the channel. A
+  limit around an awaited value covers what comes after it, so it does not count for the request before. Backwards,
+  what a limit covers is collected once for the file (`Covered`), through variables and through the `spawn`, `push`
+  and `extend` calls that fill a collection. A limit that is a method, as in `request.timeout(L)`, covers the value it
+  is called on and what that is made from, not what is given to it: a client inside
+  `Market::of(client).with_timeout(L)` has no limit. Of a `select!` only the futures of the branches are covered, not
+  the code they run after.
 - **A client that is sent from in its function** needs its limit there. One that leaves the function, or an endpoint
   that connects, is accepted when the file limits any request, unless that limit is on another client built in the
   file, or in test code.
@@ -81,9 +85,12 @@ asks whether something limits the wait.
   every call of its function outside tests is under a time limit, or in a function for which that holds. A function given
   by name (`urls.iter().map(load)`) counts as called there. A call goes to every function it may run: a method call to
   methods, `Type::name(..)` to that type, and with the same number of arguments; the same file or the named module first.
+  Calls are only read in packages that use one of the libraries or depend on another package by its path.
+- **A value given to a function** may get its limit there, so the request, builder or endpoint is accepted, unless that
+  function is in the same file, names no limit and does not hand the value on.
 - A file with no time limit at all reports each client where it is built, without these questions.
 - `Endpoint::connect_with_connector` and HTTP/2 keep-alive pings are accepted, as is code for a browser
-  (`cfg(target_arch = "wasm32")`).
+  (`cfg(target_arch = "wasm32")`, or a module named `wasm`).
 
 Known limits:
 

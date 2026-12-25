@@ -140,10 +140,18 @@ export type ModuleFact = {
   readonly compositionRoot?: true;
 };
 
+export type DefinitionFact = Omit<Definition, 'tag' | 'free'> & {
+  readonly file: string;
+  readonly text: string;
+  readonly key: string;
+  readonly entry: boolean;
+  readonly package?: string;
+};
+
 export type FactsBundle = {
   readonly modules: ModuleFact[];
   readonly packages: { readonly root: string; readonly published: boolean }[];
-  readonly definitions: Readonly<Record<string, unknown>>[];
+  readonly definitions: DefinitionFact[];
   readonly imports: ImportRecord[];
   readonly docComments: Readonly<Record<string, unknown>>[];
   readonly nearDuplicateUnits: Readonly<Record<string, unknown>>[];

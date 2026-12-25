@@ -52,7 +52,7 @@ function patchAttempt(
     return { toolErrors: [], notes: [], entries: errorPronePatch(settings, files, mergeBaseSha) };
   } catch (error) {
     return {
-      toolErrors: [callUntyped(fixerError, 'error-prone-fix', error)],
+      toolErrors: [fixerError('error-prone-fix', error)],
       notes: [],
       entries: new Map(),
     };
@@ -68,11 +68,7 @@ function recipeRun({ settings, files, accepts, patchEntries }: RecipeRequest) {
   });
   const recipes =
     settings.recipes ??
-    callUntyped(defineRecipes, [
-      ...JVM_RECIPES,
-      ...SHARED_RECIPES,
-      ...errorProneRecipes(patchEntries),
-    ]);
+    defineRecipes([...JVM_RECIPES, ...SHARED_RECIPES, ...errorProneRecipes(patchEntries)]);
   const run = runRecipes({
     projectRoot: settings.projectRoot,
     files,
@@ -105,8 +101,8 @@ function acceptsOf({
       (withBuildFiles && GRADLE_BUILD_FILE.test(name) && !isExcluded(name)) ||
       ((JAVA_FILE.test(name) || (withKotlin && KOTLIN_FILE.test(name))) &&
         !isExcluded(name) &&
-        callUntyped(inJvmSourceSets, name, roots) === true &&
-        callUntyped(isGeneratedJvm, projectRoot, name) !== true)
+        inJvmSourceSets(name, roots) &&
+        !isGeneratedJvm(projectRoot, name))
     );
   };
 }

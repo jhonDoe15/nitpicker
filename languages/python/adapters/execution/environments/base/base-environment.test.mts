@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Launcher } from '../../../typed/environment/launcher-types.mts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
-import {
-  baseEnvironment,
-  openSnapshotEnvironment,
-} from '../../../typed/environment/environment-views.mts';
+import { baseEnvironment } from './base-environment.mts';
+import { openSnapshotEnvironment } from '../../python-environment.mts';
 import {
   installRecordingManager,
   installRecordingPython,
@@ -26,9 +25,13 @@ function temporaryRoot(): string {
 
 let savedPath: string | undefined;
 
-function virtualenv(directory: string, description: string) {
-  return { directory, description };
+const launch: Launcher['launch'] = (command, args) => ({ command, args, env: {} });
+
+function virtualenv(directory: string, description: string): VirtualLauncher {
+  return { directory, description, launch };
 }
+
+type VirtualLauncher = Launcher & { readonly directory: string };
 
 function withTools(install: (tools: string, log: string) => void): string {
   const tools = temporaryRoot();
@@ -95,7 +98,7 @@ describe('building the base its own environment with the project tool', () => {
       expect(calls(log)).toBe(
         `${kind} ${command.slice(kind.length + 1)}\ncwd=${base}\n${variables.replace('%V', path.join(base, '.venv'))}\n`,
       );
-      expect(launcher).toEqual({ directory: path.join(base, '.venv'), description: kind });
+      expect(launcher).toEqual({ directory: path.join(base, '.venv'), description: kind, launch });
     },
   );
 
@@ -278,7 +281,7 @@ describe('building the base environment from requirements files', () => {
     expect(installCall?.replace(/ -r \S+requirements\.txt /, ' -r <requirements> ')).toBe(
       `venv-python -m pip install --disable-pip-version-check --no-input --prefer-binary -r <requirements> -c ${path.join(base, 'constraints.txt')}`,
     );
-    expect(launcher).toEqual({ directory, description: 'pip' });
+    expect(launcher).toEqual({ directory, description: 'pip', launch });
   });
 
   it('leaves the head environment for a project that declares its own manager', () => {

@@ -1,4 +1,5 @@
 use super::{ALL, expect, found, quiet};
+use crate::rust::rules::timeouts::site::may_run_a_request;
 
 #[test]
 fn a_function_given_by_name() {
@@ -76,4 +77,20 @@ async fn b() { a().await }
 ";
     expect("ring", ring, &[2]);
     quiet("ring-limited", &format!("{ring}async fn all() {{ timeout(LIMIT, a()).await }}\n"));
+}
+
+#[test]
+fn calls_are_read_where_a_request_can_run() {
+    let near = |name: &str, dependencies: &str| {
+        let folder = std::env::temp_dir().join(format!("nitpicker-near-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("src")).expect("folder");
+        let manifest = format!("[package]\nname = \"{name}\"\n[dependencies]\n{dependencies}");
+        std::fs::write(folder.join("Cargo.toml"), manifest).expect("manifest");
+        let answer = may_run_a_request(&folder.join("src/lib.rs").to_string_lossy());
+        std::fs::remove_dir_all(&folder).expect("removed");
+        answer
+    };
+    assert!(near("own", "http = { package = \"reqwest\", version = \"0.12\" }\n"));
+    assert!(near("path", "client = { path = \"../client\" }\n"));
+    assert!(!near("none", "serde = \"1\"\n"));
 }

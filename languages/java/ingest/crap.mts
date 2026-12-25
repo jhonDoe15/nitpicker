@@ -178,11 +178,9 @@ function javaKeys(
   const known = new Map<string, readonly string[]>();
   function reportKeys(filePath: string): readonly string[] {
     const keys = underRoots(filePath);
-    if (keys.some((key) => methods.has(key) || lines.has(key))) {
-      return keys;
-    }
     const declared = packageOf?.(filePath);
-    return declared === undefined
+    const isUnnamed = declared === '' && keys.some((key) => methods.has(key) || lines.has(key));
+    return declared === undefined || isUnnamed
       ? keys
       : [joinedPath(declared.replaceAll('.', '/'), path.posix.basename(filePath))];
   }

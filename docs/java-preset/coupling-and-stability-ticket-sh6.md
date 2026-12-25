@@ -31,6 +31,9 @@ Part of the [Java preset guide](../java-preset.md).
   `src/<source set>/groovy` and `src/<source set>/scala` folders and in its Java source roots, by package
   folder; a Scala file may leave out the leading packages. A class whose file is not found gets no
   finding of its own, but still counts in the metrics of the others.
+- **Java classes in other folders.** A `.java` class is looked for by its package folder in the Java source
+  roots and in the `groovy` and `scala` folders beside them (joint compilation), then by the package a file
+  of that name declares. When nothing is found, a finding names the path it would have in the first root.
 - **Same semantics as TypeScript, at Java granularity.** The TypeScript preset's module is a source
   file and its package the top-level directory under the source root; here a module is a source
   file (a top-level class with its nested classes) and a package a Java package. Fan-in and fan-out

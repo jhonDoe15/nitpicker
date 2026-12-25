@@ -78,7 +78,7 @@ function headFactProperties(projectRoot: string, policy: JavaPolicy, directory: 
   const springRules = writeSpringRuleset(projectRoot, directory);
   return [
     ...styleProperties(policy),
-    ...textsOf(callUntyped(effectsProperties, projectRoot)),
+    ...effectsProperties(projectRoot),
     ...(policy['spring'] === true ? ['-Pnitpicker.spring=true'] : []),
     ...(policy['featureFolders'] === true ? ['-Pnitpicker.featureFolders=true'] : []),
     ...(roles === undefined ? [] : [`-Pnitpicker.spring.roles=${textOf(roles)}`]),

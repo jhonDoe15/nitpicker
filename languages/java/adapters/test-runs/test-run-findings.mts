@@ -19,14 +19,12 @@ export function testRunFindings(
   }
   const testTimes = context['testTimes'];
   return [
-    ...listOf(
-      callUntyped(readSlowTestFindings, {
-        reportRoot,
-        projectRoot,
-        testRoots,
-        ...fieldsOf(testTimes),
-      }),
-    ),
+    ...readSlowTestFindings({
+      reportRoot,
+      projectRoot,
+      testRoots,
+      ...fieldsOf(testTimes),
+    }),
     ...listOf(
       callUntyped(
         readTestConsoleFindings,

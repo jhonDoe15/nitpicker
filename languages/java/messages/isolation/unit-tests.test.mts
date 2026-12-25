@@ -94,4 +94,15 @@ describe('dropNetworkInIntegrationTests', () => {
       'src/test/java/shop/CartIT.java RealClockInTest',
     ]);
   });
+
+  it('reads a base class that lies outside its package folder', () => {
+    const files = {
+      'src/test/java/shop/CheckoutTest.java':
+        'package shop;\n\nclass CheckoutTest extends ApplicationTestBase {}\n',
+      'src/test/java/support/ApplicationTestBase.java':
+        'package shop;\n\n@SpringBootTest\nabstract class ApplicationTestBase {}\n',
+    };
+
+    expect(kept(files, [finding('src/test/java/shop/CheckoutTest.java')])).toEqual([]);
+  });
 });

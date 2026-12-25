@@ -1,4 +1,5 @@
 use crate::behaviours::{Answer, for_crate_of};
+use crate::rust::crates::manifest::{self, Dependency};
 use crate::rust::is_test;
 use crate::rust::rules::crates::{model_of, resolved};
 use crate::rust::rules::support::{View, attributes, callee, in_test};
@@ -74,8 +75,16 @@ const NAMES: &[&str] = &[
     "trace",
 ];
 
+const LIBRARIES: &[&str] = &["reqwest", "ureq", "tonic"];
+
 pub fn mentions(text: &str) -> bool {
-    ["reqwest", "ureq", "tonic"].iter().any(|name| text.contains(name))
+    LIBRARIES.iter().any(|name| text.contains(name))
+}
+
+pub fn may_run_a_request(path: &str) -> bool {
+    let package = manifest::of(Path::new(path));
+    let near = |one: &Dependency| one.path.is_some() || LIBRARIES.contains(&one.package.as_str());
+    package.is_none_or(|package| package.dependencies.values().any(near))
 }
 
 pub struct Sites<'v, 'f> {
@@ -142,6 +151,9 @@ pub fn built(view: &View, call: u32) -> bool {
 }
 
 pub fn in_a_browser(view: &View, node: u32) -> bool {
+    if Path::new(&view.file.path).iter().rev().take(2).any(|part| matches!(part.to_str(), Some("wasm" | "wasm.rs"))) {
+        return true;
+    }
     std::iter::successors(Some(node), |at| view.parent(*at)).any(|item| {
         attributes(view, item).iter().any(|one| one.contains("cfg(") && one.contains("wasm") && !one.contains("not("))
     })

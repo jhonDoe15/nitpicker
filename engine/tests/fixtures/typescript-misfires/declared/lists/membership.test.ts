@@ -38,6 +38,11 @@ export async function results(ready: boolean) {
   expect(idsOf([])!).toContain('a');
 }
 
+export function held(listed: Listed) {
+  expect(listed.ids).toContain('a');
+  expect(changing).toContain('a');
+}
+
 export function spelled(rows: Rows) {
   expect(rows).toContain('a');
   expect(QUOTED).toContain('a');
@@ -50,9 +55,7 @@ export function reported(listed: Listed, ready: boolean, keys: Keys) {
   expect(AMBIENT).toContain('a');
   expect(LOOPED).toContain('a');
   expect(listed).toContain('a');
-  expect(listed.ids).toContain('a');
   expect(TEXT).toContain('a');
-  expect(changing).toContain('a');
   expect(text()).toContain('a');
   expect(either(ready)).toContain('a');
   expect(sometimes(ready)).toContain('a');

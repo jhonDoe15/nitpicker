@@ -7,12 +7,11 @@ import {
 } from '../../../core/tooling/runner-language/runner/runner-parts.mts';
 import { GO_ANALYZER_NAME, GO_MUTATION_ANALYZER_NAME } from './go-analyzer.mts';
 import { goRouteRule, readGoFindings } from './go-findings.mts';
-import {
-  applyFindingPolicy,
-  describeError,
-  parseSharedArguments,
-  readHeadPolicyFile,
-} from './typed/runner-readers.mts';
+import { parseRunnerArguments } from '../../../core/tooling/runner-arguments.mts';
+import { precedenceToolNames } from '../../../core/tooling/runner-language/precedence-tools.mts';
+import { applyFindingPolicy } from '../../../shared/findings/finding-policy.mts';
+import { readHeadPolicyFile } from '../../../shared/head-policy.mts';
+import { describeError } from '../../../shared/messages/error-chain.mts';
 import { createGoContext, runGoSteps } from './go-steps.mts';
 import { readMutationFindings } from './mutation/go-mutation.mts';
 import { fieldOf, fieldsOf, parseJson, textOf } from '../../../shared/values/readers.mts';
@@ -74,7 +73,7 @@ export function analyzeGoSnapshot({
   environment,
   spawn,
   part = GO_ANALYZER_NAME,
-}: GoOptions): { findings: FindingRow[] } {
+}: GoOptions): { findings: readonly FindingRow[] } {
   try {
     return {
       findings: withReportRoot(GO_ANALYZER_NAME, (reportRoot: string) => {
@@ -125,7 +124,10 @@ function parseGoArguments(runnerArguments: readonly string[]): {
   part: string;
 } {
   const { own, shared } = splitRunnerOptions(runnerArguments, GO_OPTIONS);
-  const { projectRoot, policy } = parseSharedArguments(shared, `nitpicker ${GO_ANALYZER_COMMAND}`);
+  const { projectRoot = '', policy } = parseRunnerArguments(shared, {
+    runner: `nitpicker ${GO_ANALYZER_COMMAND}`,
+    precedenceTools: precedenceToolNames(),
+  });
   const part = own.get('--part') ?? GO_ANALYZER_NAME;
   if (!PARTS.includes(part)) {
     throw new Error(`--part must be one of: ${PARTS.join(', ')}`);
@@ -140,8 +142,8 @@ function parseGoArguments(runnerArguments: readonly string[]): {
 
 function runGo(
   runnerArguments: readonly string[],
-  { environment }: { environment?: Environment | undefined } = {},
-): { findings: FindingRow[] } {
+  environment: Environment,
+): { findings: readonly FindingRow[] } {
   const { projectRoot, settings, policy, part } = parseGoArguments(runnerArguments);
   const { conventions, layout, testConsole, protocols } = readHeadPolicyFile(environment);
   return analyzeGoSnapshot({
@@ -162,10 +164,10 @@ export function runGoCli({
   commandArguments: readonly string[];
   stdout: { write(text: string): unknown };
   stderr: { write(text: string): unknown };
-  environment: Environment | undefined;
+  environment: Environment;
 }): number {
   try {
-    stdout.write(`${JSON.stringify(runGo(commandArguments, { environment }))}\n`);
+    stdout.write(`${JSON.stringify(runGo(commandArguments, environment))}\n`);
     return 0;
   } catch (error) {
     stderr.write(`Go analyzer failed: ${withInternalFrames(describeError(error), error)}\n`);

@@ -1,7 +1,7 @@
 use super::callers::{Calls, always_limited};
 use super::flow::Flow;
-use super::limits::{Limits, Under, named};
-use super::site::{Kind, Sites, built, in_a_browser, in_test_code, mentions, message};
+use super::limits::{Limits, Under, may_limit, named};
+use super::site::{Kind, Sites, built, in_a_browser, in_test_code, may_run_a_request, mentions, message};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::support::{View, callee, outer_function, report};
@@ -57,18 +57,23 @@ fn unlimited(view: &View, limits: &Limits, kind: Kind, call: u32) -> bool {
     if limits.covered.contains(&call) {
         return false;
     }
-    let flow = Flow::of(view, limits.values, scope, call);
+    let ends = match kind {
+        Kind::Request => SENDS,
+        Kind::Endpoint => &["connect_lazy"],
+        _ => &[],
+    };
+    let flow = Flow::of(view, limits.values, (scope, call), ends);
     match kind {
         Kind::Get => true,
-        Kind::Request => flow.called_on(SENDS).is_some() && !flow.passed_on(),
+        Kind::Request => flow.called_on(SENDS).is_some() && !limits.passed_on(&flow),
         Kind::Endpoint => {
-            let connects = flow.called_on(CONNECTS).is_some() && !flow.passed_on();
+            let connects = flow.called_on(CONNECTS).is_some() && !limits.passed_on(&flow);
             connects && !limits.kept_alive(&flow) && !limits.somewhere(call)
         }
         Kind::Client | Kind::Builder => {
             let made = match kind {
                 Kind::Builder if built(view, call) => Some(call),
-                Kind::Builder => flow.called_on(&["build"]).filter(|_| !flow.passed_on()),
+                Kind::Builder => flow.called_on(&["build"]).filter(|_| !limits.passed_on(&flow)),
                 _ => Some(call),
             };
             let sent = flow.called_on(SENDS).is_some();
@@ -141,9 +146,11 @@ impl crate::engine::FileRule for ClientWithoutTimeout {
         let view = View::of(file);
         let under = LazyCell::new(|| Under::of(&view));
         let waiting = if mentions(&file.text) { check(&view, &under, out) } else { Vec::new() };
-        let limits = ["timeout", "deadline", "select"].iter().any(|word| file.text.contains(word));
+        if waiting.is_empty() && !may_run_a_request(&file.path) {
+            return;
+        }
         let none = HashSet::new();
-        let calls = Calls::of(&view, if limits { &under.covered } else { &none });
+        let calls = Calls::of(&view, if may_limit(&view) { &under.covered } else { &none });
         if let Ok(mut found) = self.0.lock() {
             found.waiting.insert(file.path.clone(), waiting);
             found.calls.insert(file.path.clone(), calls);

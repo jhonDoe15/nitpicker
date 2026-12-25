@@ -1,12 +1,13 @@
-import { withHint } from '../../../typed/rule-hint-views.mts';
-import type { LibrariesInput } from '../../../typed/rule-hint-views.mts';
+import { withHint } from '../../../rule-hints.mts';
+import type { Libraries } from '../../../libraries/typed/library-types.mts';
 
-export function allowedForm(rule: string, subject: string, libraries?: LibrariesInput): unknown {
+export function allowedForm(rule: string, subject: string, libraries?: Libraries): unknown {
   const finding = {
     tool: 'python-rules',
     rule,
     subject,
     path: 'src/a.py',
+    identity: 'x',
     message: 'Found.',
     classification: 'enforceable',
   };

@@ -189,3 +189,10 @@ async fn some(us: &[String]) {
 fn a_statement_that_only_tests_run() {
     quiet("statement", "fn f() {\n    #[cfg(test)]\n    let a = ureq::get(U).call();\n}\n");
 }
+
+#[test]
+fn a_file_for_the_browser() {
+    let sent = "pub async fn read() { reqwest::get(U).await; }\n";
+    assert!(found("browser", ALL, &[("src/lib.rs", "mod wasm;\n"), ("src/wasm.rs", sent)]).is_empty());
+    assert!(found("browser-folder", ALL, &[("src/lib.rs", "mod wasm;\n"), ("src/wasm/mod.rs", sent)]).is_empty());
+}

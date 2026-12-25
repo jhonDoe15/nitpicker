@@ -1,4 +1,4 @@
-use super::flow::{BODIES, Covered, Flow, Values};
+use super::flow::{BODIES, Covered, Flow, Reach, Values, holds};
 use super::site::Sites;
 use crate::rust::bindings::Bindings;
 use crate::rust::rules::per_item::batch::within;
@@ -202,6 +202,28 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
         })
     }
 
+    pub fn passed_on(&self, flow: &Flow) -> bool {
+        flow.given_to().into_iter().any(|(call, at)| !self.stays_unlimited_in(call, at))
+    }
+
+    fn stays_unlimited_in(&self, call: u32, at: usize) -> bool {
+        let view = self.view;
+        let Some(name) = callee(view, call) else { return false };
+        let functions = view.all().filter(|item| view.kind(*item) == "function_item");
+        let mut same = functions.filter(|item| view.field(*item, "name").is_some_and(|own| view.text(own) == name));
+        let (Some(item), None) = (same.next(), same.next()) else { return false };
+        let taken = view.field(item, "parameters").map(|list| view.children(list)).unwrap_or_default();
+        let taken = taken.iter().filter(|one| view.kind(**one) == "parameter").nth(at);
+        let Some(taken) = taken.and_then(|one| view.field(*one, "pattern")).map(|one| view.text(one)) else {
+            return false;
+        };
+        let given = |call: u32| {
+            let named = arguments(view, call).into_iter().map(|given| view.text(given).trim_start_matches("&mut "));
+            !holds(view, call) && named.into_iter().any(|name| name == taken)
+        };
+        !waits_with_a_limit(view.text(item)) && !calls(view, item).into_iter().any(given)
+    }
+
     pub fn kept_alive(&self, flow: &Flow) -> bool {
         flow.called_on(ALIVE).is_some()
     }
@@ -232,13 +254,29 @@ fn timer(view: &View, bindings: &Bindings, values: &Values, node: u32) -> bool {
         })
 }
 
-fn limited(view: &View, bindings: &Bindings, values: &Values, node: u32) -> Vec<u32> {
+pub fn may_limit(view: &View) -> bool {
+    let timers = names_a_timer(&view.file.text);
+    view.all().any(|node| match view.kind(node) {
+        "call_expression" => {
+            callee(view, node).is_some_and(|name| waits_with_a_limit(name) || timers && RACES.contains(&name))
+        }
+        _ => timers && select(view, node),
+    })
+}
+
+fn limited(view: &View, bindings: &Bindings, values: &Values, node: u32) -> Vec<(u32, Reach)> {
     let timed = |future: &u32| timer(view, bindings, values, *future);
     if select(view, node) {
         let futures = futures(view, node);
-        return if futures.iter().any(timed) { futures } else { Vec::new() };
+        let raced = futures.iter().any(timed);
+        return futures.into_iter().filter(|_| raced).map(|future| (future, Reach::Under)).collect();
     }
     let Some(name) = callee(view, node).filter(|_| view.kind(node) == "call_expression") else { return Vec::new() };
-    let limit = waits_with_a_limit(name) && !off(view, node) || RACES.contains(&name) && timed(&node);
-    if limit { vec![node] } else { Vec::new() }
+    let limit = waits_with_a_limit(name) && !off(view, node);
+    let awaited = view.parent(node).is_some_and(|outer| view.kind(outer) == "await_expression");
+    match receiver(view, node) {
+        Some(on) if limit && !awaited => vec![(on, Reach::Chain)],
+        _ if limit || RACES.contains(&name) && timed(&node) => vec![(node, Reach::Under)],
+        _ => Vec::new(),
+    }
 }

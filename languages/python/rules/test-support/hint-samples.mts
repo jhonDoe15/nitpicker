@@ -1,9 +1,11 @@
-import { describeRuleFinding, exceptionRoute } from '../typed/rule-hint-views.mts';
+import { describeRuleFinding } from '../rule-hints.mts';
+import type { HintData } from '../hints/hint-types.mts';
+import { exceptionRoute } from '../../../../shared/exceptions/rule-names.mts';
 
 export type SampleSpec = {
   readonly tool: string;
   readonly rule: string;
-  readonly data?: object | undefined;
+  readonly data?: HintData | undefined;
   readonly subject?: string | undefined;
 };
 export type Sample = {
@@ -16,14 +18,8 @@ export type Sample = {
   classification: string;
 };
 
-export function route(rule: string): string {
-  return exceptionRoute({
-    rule,
-    path: 'src/a.py',
-    key: 'python.exceptions',
-    function: undefined,
-    name: undefined,
-  });
+export function route(rule: string, path = 'src/a.py'): string {
+  return String(exceptionRoute({ rule, path, key: 'python.exceptions' }));
 }
 
 export function sample({ tool, rule, data, subject }: SampleSpec): Sample {

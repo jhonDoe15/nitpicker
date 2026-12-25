@@ -1,5 +1,5 @@
 //! `short-lists.mts`: a list written out in the file, or a few items cut from one.
-mod growth;
+pub mod growth;
 mod passed;
 mod stated;
 mod ways;

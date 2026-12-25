@@ -21,11 +21,8 @@ function staysCyclic(
   packaged: readonly PackagedEdge[],
   cycleEdges: ExplainedCycle['edges'],
 ): boolean {
-  const inside = new Set(members);
   const removed = new Set(cycleEdges.map(({ from, to }) => `${from}\0${to}`));
-  const rest = packaged.filter(
-    ({ source, target, files }) => inside.has(source) && inside.has(target) && !removed.has(files),
-  );
+  const rest = packaged.filter(({ files }) => !removed.has(files));
   return stronglyConnected(members, rest).length > 0;
 }
 
@@ -37,10 +34,12 @@ export function isExplainedCycle(
   if (directories.includes(undefined) || new Set(directories).size < 2) {
     return false;
   }
+  const inside = new Set(members);
+  const within = packaged.filter(({ source, target }) => inside.has(source) && inside.has(target));
   return features.explainedCycles.some(
     (cycle) =>
       directories.every(
         (directory) => directory !== undefined && cycle.features.includes(directory),
-      ) && !staysCyclic(members, packaged, cycle.edges),
+      ) && !staysCyclic(members, within, cycle.edges),
   );
 }

@@ -1,7 +1,8 @@
 //! The numbers the TypeScript compiler's API server uses for syntax kinds and flags differ from the JavaScript
 //! API's and may change between compiler versions. `src/typescript/types/tables.rs` is generated from the
 //! enum files of the compiler package; this test fails when the installed package no longer matches it.
-//! `NITPICKER_ENGINE_WRITE_TABLES=1 cargo test --test typescript_compiler_tables` writes the file again.
+//! `NITPICKER_ENGINE_WRITE_TABLES=1 cargo test --test typescript_compiler_tables` writes the file again;
+//! run `cargo fmt` after it. The comparison leaves out what `cargo fmt` changes: spaces, line breaks and commas.
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
@@ -116,6 +117,10 @@ fn shapes(package: &Path) -> String {
     out
 }
 
+fn without_layout(text: &str) -> String {
+    text.chars().filter(|letter| !letter.is_whitespace() && *letter != ',').collect()
+}
+
 #[test]
 fn tables_match_the_installed_compiler_package() {
     let Some(package) = package() else {
@@ -128,7 +133,7 @@ fn tables_match_the_installed_compiler_package() {
         std::fs::write(&path, &generated).expect("write");
     }
     let stored = std::fs::read_to_string(&path).unwrap_or_default();
-    assert!(stored == generated, "{} is out of date for this compiler package; see the top of this test", path.display());
+    assert!(without_layout(&stored) == without_layout(&generated), "{} is out of date for this compiler package; see the top of this test", path.display());
 }
 
 #[test]

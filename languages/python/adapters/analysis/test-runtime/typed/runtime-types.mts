@@ -1,3 +1,4 @@
+import type { TestRuntimeResult } from '../../../../../../shared/rules/test-runtime/classify.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -45,16 +46,11 @@ export type RuntimeGraph = {
   readonly edges: Map<string, GraphEdge[]>;
 };
 
-type RuntimeClassification = Readonly<Record<string, unknown>> & {
-  readonly test: string;
-  readonly category: string;
-};
-
 export type TestRuntimeReport = {
   readonly summary: Readonly<Record<string, unknown>> & { readonly discoveredTests: number };
   readonly exclusions: unknown;
-  readonly tests: readonly RuntimeClassification[];
-  readonly findings: readonly (RuntimeClassification & { readonly test: string })[];
+  readonly tests: readonly TestRuntimeResult[];
+  readonly findings: readonly TestRuntimeResult[];
 };
 
 function fixtureOf(entry: unknown): FixtureEntry {
