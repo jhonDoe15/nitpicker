@@ -13,7 +13,7 @@ use super::super::super::observed::BODIES;
 pub use super::stores::{held, local, reaching, reaching_from, stores, writes};
 use crate::engine::source::{ancestor, walk};
 use crate::java::types::constant::Constant;
-use crate::java::types::expr::{Binding, unwrap};
+use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 

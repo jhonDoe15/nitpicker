@@ -3,8 +3,8 @@ use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::locale_fix;
-use crate::engine::source::{children, named_children, parent};
-use crate::java::helpers::{declarators, has_modifier};
+use crate::engine::source::{children, parent};
+use crate::java::helpers::{arguments, declarators, has_modifier};
 use crate::java::types::model::Type;
 use std::sync::LazyLock;
 use tree_sitter::Node;
@@ -67,11 +67,6 @@ fn constant(context: &Context, expression: Node) -> Option<String> {
         }
         _ => None,
     }
-}
-
-fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    let list = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    list.into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 fn literal(node: Node) -> bool {
