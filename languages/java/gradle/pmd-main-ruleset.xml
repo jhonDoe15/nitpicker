@@ -5365,7 +5365,7 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
     $leaving := function($node, $loop) {
       exists($node/self::ReturnStatement) or exists($node/self::ThrowStatement)
       or exists($node/self::BreakStatement[
-           if (@Label) then exists($loop/ancestor::LabeledStatement[@Label = $node/@Label])
+           if (@Label != '') then exists($loop/ancestor::LabeledStatement[@Label = $node/@Label])
            else ($node/ancestor::*[local-name() = $loops or self::SwitchStatement])[last()] is $loop])
     },
     $leaves := function($call, $loop) {
