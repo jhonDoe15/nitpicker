@@ -5,7 +5,7 @@ use super::locale_fix::qualify_static_import;
 use super::fix_helpers::qualify_type;
 use super::unused::dropped;
 use super::vars::{Named, named};
-use crate::engine::source::{children, named_children, parent, walk};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::{Type, flag};
@@ -339,20 +339,14 @@ pub fn report_dropped(context: &Context, check: &'static str, node: Node, at: us
 
 /// `@CanIgnoreReturnValue` on the method that is called, when it is declared in this file.
 pub fn declaration_fix(context: &Context, class: &str, method: &crate::java::types::model::Method) -> Fix {
-    let mut found = None;
-    walk(context.file.tree.root_node(), |part| {
-        if found.is_some() || !matches!(part.kind(), "method_declaration" | "constructor_declaration") {
-            return;
-        }
-        let named = part.kind() == "constructor_declaration" || part.child_by_field_name("name").is_some_and(|name| context.text(name) == method.name);
-        if !named {
-            return;
-        }
-        let same = super::hierarchy::declared_method(context, part).is_some_and(|(origin, own)| origin.name == class && own.name == method.name && own.parameters == method.parameters);
-        if same {
-            found = Some(part);
-        }
-    });
+    let scopes = &context.scopes;
+    let mut candidates: Vec<_> = scopes.methods(&method.name).iter().chain(scopes.constructors()).copied().collect();
+    candidates.sort_by_key(|part| part.start_byte());
+    let same = |part: &tree_sitter::Node| {
+        let declared = super::hierarchy::declared_method(context, *part);
+        declared.is_some_and(|(origin, own)| origin.name == class && own.name == method.name && own.parameters == method.parameters)
+    };
+    let found = candidates.into_iter().find(same);
     let Some(declaration) = found else { return Fix::new() };
     let mut fix = Fix::new();
     let name = qualify_type(context, declaration, "com.google.errorprone.annotations.CanIgnoreReturnValue", &mut fix);

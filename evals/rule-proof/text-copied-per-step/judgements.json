@@ -1,0 +1,26 @@
+{
+  "782c9d36f222": {
+    "verdict": "true",
+    "reason": "Each line of the file makes the array entry longer by copying all of it, so a large file takes quadratic time."
+  },
+  "4c516c7ed114": {
+    "verdict": "true",
+    "reason": "Each line of the file makes the array entry longer by copying all of it, so a large file takes quadratic time."
+  },
+  "248919799ca3": {
+    "verdict": "true",
+    "reason": "Each line of the file makes the array entry longer by copying all of it, so a large file takes quadratic time."
+  },
+  "76e1c1d77425": {
+    "verdict": "true",
+    "reason": "reduce copies the joined text for every value of the collection or map."
+  },
+  "c1e5485b2048": {
+    "verdict": "true",
+    "reason": "reduce copies the joined text for every value of the collection or map."
+  },
+  "1bf20424853a": {
+    "verdict": "true",
+    "reason": "The added loop copies the whole text for every name."
+  }
+}

@@ -200,11 +200,7 @@ function pushCall(identifier: TSESTree.Node): TSESTree.CallExpression | undefine
   return call.type === AST_NODE_TYPES.CallExpression ? call : undefined;
 }
 
-function pushSite(context: Context, identifier: TSESTree.Node): Site | undefined {
-  const call = pushCall(identifier);
-  if (call === undefined) {
-    return undefined;
-  }
+function pushSite(context: Context, call: TSESTree.CallExpression): Site | undefined {
   const loop = enclosingLoop(context, call);
   const [first] = call.arguments;
   const awaited = first?.type === AST_NODE_TYPES.AwaitExpression;
@@ -218,8 +214,10 @@ function pushed(context: Context, identifier: TSESTree.Identifier): Site[] {
   const variable = findVariable(context, identifier, identifier.name);
   const isFlushed = flushCheck(context);
   return (variable?.references ?? [])
-    .filter(({ identifier: name }) => pushCall(name) !== undefined && !isFlushed(name))
-    .map(({ identifier: name }) => pushSite(context, name))
+    .flatMap(({ identifier: name }) => {
+      const call = pushCall(name);
+      return call === undefined || isFlushed(name) ? [] : [pushSite(context, call)];
+    })
     .filter((site) => site !== undefined);
 }
 

@@ -60,7 +60,12 @@ describe('the reuse process computing a request', () => {
 
   it('computes the request of the plan when its folder holds none, and keeps it', async () => {
     const { root, folder } = setup(50);
-    const planned = { projectRoot: root, reportBase: path.join(root, 'report'), policy: {} };
+    const planned = {
+      projectRoot: root,
+      reportBase: path.join(root, 'report'),
+      planFile: path.join(folder, GRADLE_PLAN_FILE),
+      policy: {},
+    };
     writeFileSync(path.join(folder, PLANNED_FILE), JSON.stringify(planned));
     writeFileSync(
       path.join(folder, GRADLE_PLAN_FILE),

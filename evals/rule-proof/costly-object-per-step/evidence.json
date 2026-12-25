@@ -1,0 +1,106 @@
+{
+  "id": "costly-object-per-step",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "jfreechart-percent-labels",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "4aa443ade8ff",
+          "rule": "CostlyObjectPerStep",
+          "file": "src/main/java/org/jfree/chart/ChartFactory.java",
+          "line": 351,
+          "message": "Build this once before the loop: building it costs several times more than using it. Do not keep it in a static field, because it is not safe to share between threads.",
+          "verdict": "true"
+        },
+        {
+          "key": "e79355a96c40",
+          "rule": "CostlyObjectPerStep",
+          "file": "src/main/java/org/jfree/chart/ChartFactory.java",
+          "line": 472,
+          "message": "Build this once before the loop: building it costs several times more than using it. Do not keep it in a static field, because it is not safe to share between threads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "logback-rolling-calendar",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "f2c4fae699f8",
+          "rule": "CostlyObjectPerStep",
+          "file": "logback-core/src/main/java/ch/qos/logback/core/rolling/helper/RollingCalendar.java",
+          "line": 84,
+          "message": "Build this once before the loop: building it costs several times more than using it. Do not keep it in a static field, because it is not safe to share between threads.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "xchart-share-labels",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "451cebc024ef",
+          "rule": "CostlyObjectPerStep",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 281,
+          "message": "Build this once before the loop: building it costs several times more than using it. Do not keep it in a static field, because it is not safe to share between threads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "105a97c044ad",
+          "rule": "UnnecessarilyFullyQualified",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 281,
+          "message": "[UnnecessarilyFullyQualified] The fully qualified name 'java.text.NumberFormat' is unambiguous to the compiler if imported, prefer using the name 'NumberFormat'.\n  Did you mean 'labels.add(NumberFormat.getPercentInstance(java.util.Locale.US).format(share));'?",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "2356bffa8ea5",
+          "rule": "UnnecessarilyFullyQualified",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 281,
+          "message": "[UnnecessarilyFullyQualified] The fully qualified name 'java.util.Locale' is unambiguous to the compiler if imported, prefer using the name 'Locale'.\n  Did you mean 'labels.add(java.text.NumberFormat.getPercentInstance(Locale.US).format(share));'?",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}
