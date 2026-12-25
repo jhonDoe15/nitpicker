@@ -351,30 +351,73 @@ fn the_module_tree_is_read_from_the_files_the_run_holds() {
     assert_eq!(module, ["a", "b"]);
 }
 
-#[test]
-fn files_outside_a_tree_that_loops_or_behind_a_path_are_placed_in_time() {
-    let project = Project(std::env::temp_dir().join(format!("nitpicker-loop-{}", std::process::id())));
-    std::fs::create_dir_all(project.0.join("src")).expect("folder");
-    std::fs::write(project.0.join("Cargo.toml"), MANIFEST).expect("manifest");
-    let again = "#[path = \"again.rs\"]\nmod x;\n#[path = \"again.rs\"]\nmod y;\n";
-    let files = [
-        (
-            "src/lib.rs",
-            "#[path = \"again.rs\"]\nmod again;\n#[path = \"far.rs\"]\nmod near;\n",
-        ),
-        ("src/again.rs", again),
-        ("src/far.rs", ""),
-        ("src/outside.rs", ""),
-    ];
-    let place = |name: &str| {
+/// The module path of each asked file of a package with these files; `-` for a file outside its tree.
+fn places(folder: &str, files: &[(String, String)], asked: &[&str]) -> Vec<String> {
+    let project = Project(std::env::temp_dir().join(format!("nitpicker-{folder}-{}", std::process::id())));
+    let written = files.iter().map(|(name, text)| (name.as_str(), text.as_str()));
+    for (name, text) in written.chain([("Cargo.toml", MANIFEST)]) {
+        let path = project.0.join(name);
+        std::fs::create_dir_all(path.parent().expect("a folder")).expect("folder");
+        std::fs::write(path, text).expect("source");
+    }
+    let place = |name: &&str| {
         let file = crate::engine::runner::parse(&project.0.join(name), &crate::rust::Rust).expect("a file");
         let place = crate::rust::crates::Model::of(&file).place();
-        place.map(|(_, module)| module.join("::"))
+        place.map_or_else(|| "-".to_string(), |(_, module)| module.join("::"))
     };
-    for (name, text) in files {
-        std::fs::write(project.0.join(name), text).expect("source");
-    }
-    assert_eq!(place("src/outside.rs"), None);
-    assert_eq!(place("src/far.rs").as_deref(), Some("near"));
-    assert_eq!(place("src/again.rs").as_deref(), Some("again"));
+    asked.iter().map(place).collect()
+}
+
+/// A file with a module declaration for each (name, file).
+fn declaring(name: &str, modules: &[(&str, &str)]) -> (String, String) {
+    let declared = |(module, file): &(&str, &str)| format!("#[path = \"{file}\"]\nmod {module};\n");
+    (name.to_string(), modules.iter().map(declared).collect())
+}
+
+#[test]
+fn files_outside_a_tree_that_loops_or_behind_a_path_are_placed_in_time() {
+    let files = [
+        declaring(
+            "src/lib.rs",
+            &[("again", "again.rs"), ("near", "far.rs"), ("later", "far.rs")],
+        ),
+        declaring("src/again.rs", &[("x", "again.rs"), ("y", "again.rs")]),
+        declaring("src/far.rs", &[]),
+        declaring("src/outside.rs", &[]),
+    ];
+    let asked = ["src/outside.rs", "src/far.rs", "src/again.rs"];
+    assert_eq!(places("loop", &files, &asked), ["-", "later", "again"]);
+}
+
+#[test]
+fn a_file_declared_from_two_folders_leads_to_the_modules_of_both() {
+    let files = [
+        (
+            "src/lib.rs".to_string(),
+            "#[path = \"foo.rs\"]\nmod also;\nmod foo;\n".to_string(),
+        ),
+        ("src/foo.rs".to_string(), "mod k;\n".to_string()),
+        declaring("src/k.rs", &[("q", "first.rs")]),
+        declaring("src/foo/k.rs", &[("q", "second.rs")]),
+        declaring("src/first.rs", &[]),
+        declaring("src/foo/second.rs", &[]),
+    ];
+    let asked = ["src/first.rs", "src/foo/second.rs"];
+    assert_eq!(places("two-folders", &files, &asked), ["also::k::q", "foo::k::q"]);
+}
+
+#[test]
+fn a_file_first_met_at_the_depth_limit_is_followed_again_from_nearer_to_the_root() {
+    let link = |at: usize| {
+        if at < 29 {
+            format!("a{at}.rs")
+        } else {
+            "t0.rs".to_string()
+        }
+    };
+    let mut files = vec![declaring("src/lib.rs", &[("a", "a0.rs"), ("z", "t0.rs")])];
+    files.extend((0..29).map(|at| declaring(&format!("src/a{at}.rs"), &[("a", &link(at + 1))])));
+    files.extend((0..3).map(|at| declaring(&format!("src/t{at}.rs"), &[("t", &format!("t{}.rs", at + 1))])));
+    files.push(declaring("src/t3.rs", &[]));
+    assert_eq!(places("depth", &files, &["src/t3.rs"]), ["z::t::t::t"]);
 }

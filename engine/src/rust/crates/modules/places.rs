@@ -20,7 +20,8 @@ struct Walk<'c> {
 }
 
 impl Crate {
-    /// The module path of a file, wherever in the tree it is declared; the first by name when it is declared twice.
+    /// The module path of a file, wherever in the tree it is declared; when it is declared more than once, the first one
+    /// that the walk meets, which takes the modules by name.
     pub(super) fn searched(&self, file: &Path) -> Option<Vec<String>> {
         let walked = || {
             let (places, walked) = (Places::new(), HashMap::new());
