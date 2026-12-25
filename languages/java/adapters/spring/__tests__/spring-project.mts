@@ -173,6 +173,7 @@ const REVIEW_RULES = new Set([
   'ShrinkingWorklistJoin',
   'CacheAfterGuardFallback',
   'DepthOnlyWorklist',
+  'QueueSearchedInLoop',
   'DestroyLeavesDescendants',
   'HeadCutErrorOutput',
   'KeywordRegexOverSource',
