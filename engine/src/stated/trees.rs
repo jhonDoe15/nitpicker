@@ -58,18 +58,44 @@ fn java_values(file: &SourceFile, node: Node) -> Option<Vec<String>> {
     elements.into_iter().map(|element| literal(file, element)).collect()
 }
 
+fn java_annotation(file: &SourceFile, node: Node, stated: &mut Stated) {
+    let name = node.child_by_field_name("name").map(|name| file.text_of(name));
+    if name.and_then(|name| name.rsplit('.').next()) != Some("Pattern") {
+        return;
+    }
+    let value_of = |key| {
+        arguments(node).into_iter().find_map(|pair| {
+            let written = pair.child_by_field_name("key").map(|written| file.text_of(written));
+            pair.child_by_field_name("value").filter(|_| written == Some(key))
+        })
+    };
+    if let Some(pattern) = value_of("regexp").and_then(|value| literal(file, value)) {
+        let flags = value_of("flags").map(|flags| file.text_of(flags).to_string()).unwrap_or_default();
+        format(stated, node, pattern, flags);
+    }
+}
+
 fn java_node(file: &SourceFile, node: Node, stated: &mut Stated) {
     match node.kind() {
         "method_invocation" => {
             let text = |field| node.child_by_field_name(field).map(|child| file.text_of(child));
-            if text("object") == Some("Pattern") && text("name") == Some("compile") {
-                let given = arguments(node);
-                if let Some(pattern) = given.first().and_then(|first| literal(file, *first)) {
-                    let flags = given.get(1).map(|flags| file.text_of(*flags).to_string()).unwrap_or_default();
-                    format(stated, node, pattern, flags);
+            let given = arguments(node);
+            let flags = match (text("object"), text("name"), given.len()) {
+                (Some("Pattern"), Some("compile"), _) => {
+                    Some(given.get(1).map(|flags| file.text_of(*flags).to_string()).unwrap_or_default())
                 }
+                (Some("Pattern"), Some("matches"), 2) => Some(String::new()),
+                (Some("Pattern"), ..) | (None, ..) => None,
+                (_, Some("matches"), 1) | (_, Some("replaceAll" | "replaceFirst"), 2) | (_, Some("split"), 1 | 2) => {
+                    Some(String::new())
+                }
+                _ => None,
+            };
+            if let (Some(flags), Some(pattern)) = (flags, given.first().and_then(|first| literal(file, *first))) {
+                format(stated, node, pattern, flags);
             }
         }
+        "annotation" => java_annotation(file, node, stated),
         "variable_declarator" => {
             let name = node.child_by_field_name("name").map(|name| file.text_of(name).to_string());
             let values =

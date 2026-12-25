@@ -55,6 +55,8 @@ mod tls;
 mod values;
 mod xml;
 
+pub(crate) use statements::random::words;
+
 use super::helpers::under_any;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS};

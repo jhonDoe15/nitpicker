@@ -1,0 +1,127 @@
+=== a_babel_plugin_may_put_any_variable_in
+--- .babelrc
+{ "presets": ["next/babel"], "plugins": [["transform-define", { "process.env.API_URL": "https://a.example.com" }], "inline-dotenv"] }
+--- app/view.tsx
+'use client';
+export const View = () => <a href={process.env.API_URL}>a</a>;
+=== a_replace_plugin_puts_the_names_it_lists_in
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+import replace from '@rollup/plugin-replace';
+export default { plugins: [replace({ 'process.env.API_URL': JSON.stringify(process.env.API_URL), preventAssignment: true })] };
+--- index.html
+<script type="module" src="/src/main.ts"></script>
+--- src/main.ts
+fetch(process.env.API_URL + '/a');
+=== a_process_that_the_code_sets_is_there
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+export default {};
+--- index.html
+<script type="module" src="/src/main.ts"></script>
+--- src/main.ts
+import './setup';
+import { load } from './load';
+load();
+--- src/setup.ts
+window.process = { env: window.__ENV__ };
+--- src/load.ts
+export const load = () => fetch(process.env.API_URL + '/a');
+=== a_window_of_electron_may_have_a_real_process
+--- package.json
+{ "main": "dist-electron/main.js", "devDependencies": { "vite": "8.0.0", "electron": "39.0.0", "vite-plugin-electron": "0.29.0", "vite-plugin-electron-renderer": "0.14.0" } }
+--- vite.config.ts
+import electron from 'vite-plugin-electron/simple';
+export default { plugins: [electron({ main: { entry: 'electron/main.ts' }, renderer: {} })] };
+--- index.html
+<script type="module" src="/src/main.ts"></script>
+--- src/main.ts
+fetch(process.env.API_URL + '/a');
+=== a_server_module_of_a_vite_app_reads_every_variable
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+export default {};
+--- index.html
+<script type="module" src="/src/entry-client.ts"></script>
+--- src/entry-client.ts
+export const a = 1;
+--- src/entry-server.ts
+import { need } from './need';
+const url = need('API_URL');
+export const render = () => (import.meta.env.PROD ? url : 'dev');
+--- src/need.ts
+export const need = (name: string) => { const value = process.env[name]; if (!value) throw new Error(name); return value; };
+=== a_name_that_the_compiler_settings_define_is_there
+--- next.config.ts
+const nextConfig = { compiler: { define: { 'process.env.API_URL': '"x"' } } };
+export default nextConfig;
+--- app/view.tsx
+'use client';
+export const View = () => <a href={process.env.API_URL}>a</a>;
+=== wasp_has_a_prefix_of_its_own
+--- package.json
+{ "dependencies": { "wasp": "file:.wasp/out/sdk/wasp" }, "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+import { wasp } from 'wasp/client/vite';
+export default { plugins: [wasp()] };
+--- src/a.ts
+export const id = import.meta.env.REACT_APP_ANALYTICS;
+=== a_package_with_a_vite_config_for_its_tests_is_judged_by_its_app
+--- packages/stores/package.json
+{ "name": "@acme/stores", "main": "src/index.ts", "devDependencies": { "vite": "8.0.0", "vitest": "4.0.0" } }
+--- packages/stores/vite.config.ts
+export default { test: { environment: 'jsdom' } };
+--- packages/stores/src/index.ts
+export const base = import.meta.env.SHOP_BASE;
+--- apps/web/package.json
+{ "devDependencies": { "vite": "8.0.0" }, "dependencies": { "@acme/stores": "workspace:*" } }
+--- apps/web/vite.config.ts
+export default { envPrefix: ['SHOP_'] };
+=== a_library_is_judged_by_the_app_that_bundles_it
+--- packages/ui/package.json
+{ "name": "@acme/ui", "exports": "./src/index.ts", "devDependencies": { "vite": "8.0.0" } }
+--- packages/ui/vite.config.ts
+export default { build: { lib: { entry: 'src/index.ts' } } };
+--- packages/ui/src/index.ts
+export const base = import.meta.env.SHOP_BASE;
+export const other = () => import.meta.env.OTHER_BASE; //~ OTHER_BASE
+--- tsconfig.json
+{ "compilerOptions": { "baseUrl": ".", "paths": { "@acme/ui": ["packages/ui/src/index.ts"] } } }
+--- apps/web/package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- apps/web/index.html
+<script type="module" src="/src/main.ts"></script>
+--- apps/web/vite.config.ts
+export default { envPrefix: ['SHOP_'] };
+--- apps/web/src/main.ts
+import { base, other } from '@acme/ui';
+render(base, other());
+=== a_vite_plugin_of_the_project_may_set_the_prefix
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+import { settings } from './build/settings';
+export default { plugins: [settings()] };
+--- build/settings.ts
+export const settings = () => ({ name: 'settings', config: () => ({ envPrefix: 'SHOP_' }) });
+--- src/a.ts
+export const base = import.meta.env.SHOP_BASE;
+=== a_vite_config_that_replaces_names_from_elsewhere_may_set_any
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+import replace from '@rollup/plugin-replace';
+import { names } from 'shared-names';
+export default { plugins: [replace(names)] };
+--- src/a.ts
+export const base = import.meta.env.SHOP_BASE;
+=== an_app_with_the_main_that_npm_init_wrote_is_no_library
+--- package.json
+{ "main": "index.js", "scripts": { "build": "vite build" }, "devDependencies": { "vite": "8.0.0", "vitest": "4.0.0" } }
+--- vite.config.ts
+export default { test: { environment: 'jsdom' } };
+--- src/a.ts
+export const base = import.meta.env.SHOP_BASE; //~ SHOP_BASE

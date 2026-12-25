@@ -45,7 +45,7 @@
           "rule": "undefined-client-env",
           "file": "apps/web/src/lib/env.ts",
           "line": 8,
-          "message": "`NEXT_PUBLIC_SUPABASE_URL` is looked up by a computed name, which is undefined in the browser: Next.js replaces only the text `process.env.NEXT_PUBLIC_...`. This code runs in the browser through `apps/web/src/app/(authenticated)/request-queue/request-sheet.tsx`. Pass the value, written out as `process.env.NEXT_PUBLIC_SUPABASE_URL`, instead of its name.",
+          "message": "`NEXT_PUBLIC_SUPABASE_URL` is undefined in the browser, and the module throws without it as soon as it loads there through `apps/web/src/app/(authenticated)/request-queue/request-sheet.tsx`: Next.js replaces only a spelled out `process.env.NEXT_PUBLIC_SUPABASE_URL`, not a name that is looked up or `process.env` as a whole. Write `process.env.NEXT_PUBLIC_SUPABASE_URL` where the value is needed. Or move what needs it into a module that only the server imports.",
           "verdict": "true"
         },
         {
@@ -84,8 +84,16 @@
     {
       "name": "sporthub-tiles-url",
       "kind": "fix",
-      "total": 1,
+      "total": 2,
       "findings": [
+        {
+          "key": "c59e423c8771",
+          "rule": "undefined-client-env",
+          "file": "lib/env.ts",
+          "line": 41,
+          "message": "`NEXT_PUBLIC_SUPABASE_URL` is undefined in the browser, and the module throws without it as soon as it loads there through `app/[locale]/map/MapClient.tsx`: Next.js replaces only a spelled out `process.env.NEXT_PUBLIC_SUPABASE_URL`, not a name that is looked up or `process.env` as a whole. Write `process.env.NEXT_PUBLIC_SUPABASE_URL` where the value is needed. Or move what needs it into a module that only the server imports.",
+          "verdict": "true"
+        },
         {
           "key": "3fa91a2cef49",
           "rule": "undefined-client-env",
@@ -112,7 +120,7 @@
           "rule": "undefined-client-env",
           "file": "app/login/page.tsx",
           "line": 23,
-          "message": "`AUTH_MODE` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename the variable to `NEXT_PUBLIC_AUTH_MODE`.",
+          "message": "`AUTH_MODE` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_AUTH_MODE` and read `process.env.NEXT_PUBLIC_AUTH_MODE`, spelled out.",
           "verdict": "true"
         }
       ],
@@ -150,7 +158,7 @@
           "rule": "undefined-client-env",
           "file": "src/components/edit-studio/edit-studio-view.tsx",
           "line": 76,
-          "message": "`API_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename the variable to `NEXT_PUBLIC_API_URL`.",
+          "message": "`API_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_API_URL` and read `process.env.NEXT_PUBLIC_API_URL`, spelled out.",
           "verdict": "true"
         },
         {
@@ -158,7 +166,7 @@
           "rule": "undefined-client-env",
           "file": "src/components/saved-studios/saved-studios-view.tsx",
           "line": 253,
-          "message": "`API_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename the variable to `NEXT_PUBLIC_API_URL`.",
+          "message": "`API_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_API_URL` and read `process.env.NEXT_PUBLIC_API_URL`, spelled out.",
           "verdict": "true"
         },
         {
@@ -166,7 +174,7 @@
           "rule": "undefined-client-env",
           "file": "src/components/studios/studios-view.tsx",
           "line": 54,
-          "message": "`API_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename the variable to `NEXT_PUBLIC_API_URL`.",
+          "message": "`API_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_API_URL` and read `process.env.NEXT_PUBLIC_API_URL`, spelled out.",
           "verdict": "true"
         }
       ],
@@ -316,7 +324,7 @@
           "rule": "undefined-client-env",
           "file": "web/src/features/payment/components/PaymentModal.tsx",
           "line": 79,
-          "message": "`CROSSMINT_CLIENT_API_KEY` is undefined here: Vite puts only variables that start with `VITE_` into `import.meta.env`. If the value may be public, rename the variable to `VITE_CROSSMINT_CLIENT_API_KEY`; otherwise keep it on the server.",
+          "message": "`CROSSMINT_CLIENT_API_KEY` is undefined in the browser: Vite puts only variables that start with `VITE_` into `import.meta.env`, and this code runs there. Keep it on the server and pass on what the browser needs. Only if the value may be public, rename it to `VITE_CROSSMINT_CLIENT_API_KEY` and read `import.meta.env.VITE_CROSSMINT_CLIENT_API_KEY`, spelled out.",
           "verdict": "true"
         },
         {
@@ -324,7 +332,7 @@
           "rule": "undefined-client-env",
           "file": "web/src/features/payment/services/CrossmintService.ts",
           "line": 13,
-          "message": "`CROSSMINT_CLIENT_API_KEY` is undefined here: Vite puts only variables that start with `VITE_` into `import.meta.env`. If the value may be public, rename the variable to `VITE_CROSSMINT_CLIENT_API_KEY`; otherwise keep it on the server.",
+          "message": "`CROSSMINT_CLIENT_API_KEY` is undefined in the browser: Vite puts only variables that start with `VITE_` into `import.meta.env`, and this code runs there. Keep it on the server and pass on what the browser needs. Only if the value may be public, rename it to `VITE_CROSSMINT_CLIENT_API_KEY` and read `import.meta.env.VITE_CROSSMINT_CLIENT_API_KEY`, spelled out.",
           "verdict": "true"
         }
       ],
@@ -410,7 +418,7 @@
           "rule": "undefined-client-env",
           "file": "components/crisp-chat.tsx",
           "line": 8,
-          "message": "`CRISP_TOKEN_ID` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename the variable to `NEXT_PUBLIC_CRISP_TOKEN_ID`.",
+          "message": "`CRISP_TOKEN_ID` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_CRISP_TOKEN_ID` and read `process.env.NEXT_PUBLIC_CRISP_TOKEN_ID`, spelled out.",
           "verdict": "true"
         }
       ],
@@ -424,22 +432,14 @@
     {
       "name": "feastqr-base-url",
       "kind": "sample",
-      "total": 2,
+      "total": 1,
       "findings": [
-        {
-          "key": "12b226cac7f2",
-          "rule": "undefined-client-env",
-          "file": "src/utils/getBaseUrl.ts",
-          "line": 2,
-          "message": "`VERCEL_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there through `src/pageComponents/ResetPasswordPage/ResetPassword.page.tsx`. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename the variable to `NEXT_PUBLIC_VERCEL_URL`.",
-          "verdict": "true"
-        },
         {
           "key": "71b993c8fe8b",
           "rule": "undefined-client-env",
           "file": "src/utils/getBaseUrl.ts",
           "line": 2,
-          "message": "`VERCEL_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there through `src/pageComponents/ResetPasswordPage/ResetPassword.page.tsx`. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename the variable to `NEXT_PUBLIC_VERCEL_URL`.",
+          "message": "`VERCEL_URL` is undefined in the browser: Next.js puts only variables that start with `NEXT_PUBLIC_` into browser code, and this code runs there through `src/pageComponents/ResetPasswordPage/ResetPassword.page.tsx`. Read it on the server, in a Server Component, `getServerSideProps` or a route, and pass on what the browser needs. Only if the value may be public, rename it to `NEXT_PUBLIC_VERCEL_URL` and read `process.env.NEXT_PUBLIC_VERCEL_URL`, spelled out.",
           "verdict": "true"
         }
       ],

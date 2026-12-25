@@ -1,0 +1,232 @@
+=== headers_of_a_request_helper
+--- src/api.ts
+import { token } from './session';
+export function api(path: string, options: RequestInit = {}) {
+  return fetch(`/api${path}`, {
+    headers: { Authorization: `Bearer ${token()}`, ...options.headers }, //~ headers
+    ...options,
+  });
+}
+=== options_that_may_be_missing
+--- src/api.ts
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    headers: { 'Content-Type': 'application/json', ...init?.headers }, //~ headers
+    ...init,
+  });
+  return response.json();
+}
+=== an_empty_object_stands_in_for_missing_headers
+--- src/api.js
+export const request = (path, options) => fetch(path, {
+  headers: { Accept: 'application/json', ...(options.headers || {}) }, //~ headers
+  ...(options ?? {}),
+});
+=== other_settings_stand_between_the_two
+--- src/api.ts
+export function save(path: string, body: unknown, options: RequestInit) {
+  return fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options.headers }, //~ headers
+    body: JSON.stringify(body),
+    ...options,
+  });
+}
+=== the_merged_headers_have_a_name
+--- src/api.ts
+import { token } from './session';
+export function api(path: string, options: RequestInit = {}) {
+  const headers = { Authorization: `Bearer ${token()}`, ...options.headers };
+  return fetch(path, { headers, ...options }); //~ headers
+}
+=== the_named_headers_get_another_one_before_they_are_used
+--- src/api.ts
+import { token } from './session';
+export function api(path: string, options: RequestInit) {
+  const merged = new Headers(options.headers);
+  merged.set('Authorization', `Bearer ${token()}`);
+  return fetch(path, { headers: merged, ...options }); //~ headers
+}
+=== the_headers_are_taken_out_under_a_name_but_stay_in_the_options
+--- src/api.ts
+import { token } from './session';
+export function api(path: string, options: RequestInit) {
+  const { headers } = options;
+  return fetch(path, { headers: { ...headers, Authorization: token() }, ...options }); //~ headers
+}
+=== options_are_given_a_default_before
+--- src/api.js
+export function api(path, options) {
+  options = options || {};
+  return fetch(path, {
+    headers: { Accept: 'application/json', ...options.headers }, //~ headers
+    ...options,
+  });
+}
+=== headers_merged_by_a_function
+--- src/api.ts
+import { baseHeaders, mergeHeaders } from './headers';
+export const api = (path: string, options: RequestInit) =>
+  fetch(path, { headers: mergeHeaders(baseHeaders, options.headers), ...options }); //~ headers
+=== headers_merged_by_assign
+--- src/api.js
+export const api = (path, options) =>
+  fetch(path, { headers: Object.assign({}, { Accept: '*/*' }, options.headers), ...options }); //~ headers
+=== a_choice_between_merged_headers_and_new_ones
+--- src/api.ts
+export const api = (path: string, options: RequestInit) =>
+  fetch(path, {
+    headers: options.headers ? { Accept: '*/*', ...options.headers } : { Accept: '*/*' }, //~ headers
+    ...options,
+  });
+=== the_id_that_a_filter_has_to_have
+--- src/crud.ts
+import type { FindOptions, Model } from './orm';
+export class Crud<T> {
+  constructor(private readonly model: Model<T>) {}
+  findById(id: string, options: FindOptions<T> = {}) {
+    return this.model.findOne({
+      where: { id, deletedAt: null, ...options.where }, //~ where
+      ...options,
+    });
+  }
+}
+=== default_options_of_a_client
+--- src/client.ts
+import type { ClientOptions } from './types';
+export const settings = (options: ClientOptions) => ({
+  volume: options.volume ?? 1,
+  defaultOptions: { retry: 2, ...options.defaultOptions }, //~ defaultOptions
+  ...options,
+});
+=== plugins_added_to_a_list
+--- src/bundler.js
+import react from './react-plugin.js';
+export const withReact = (config) => ({
+  plugins: [react(), ...(config.plugins ?? [])], //~ plugins
+  ...config,
+});
+=== options_in_a_field_of_the_class
+--- src/client.ts
+export class Client {
+  constructor(private readonly options: { retry?: object; url: string }) {}
+  settings() {
+    return { retry: { times: 3, ...this.options.retry }, ...this.options }; //~ retry
+  }
+}
+=== the_options_are_part_of_a_larger_object
+--- src/client.ts
+export const start = (config: { fetch: RequestInit; name: string }) => ({
+  headers: { 'X-Name': config.name, ...config.fetch.headers }, //~ headers
+  ...config.fetch,
+});
+=== a_date_made_from_the_text_of_a_row
+--- src/rows.js
+export const fromRow = (row) => ({
+  createdAt: new Date(row.createdAt), //~ createdAt
+  ...row,
+});
+=== a_trimmed_name
+--- src/people.js
+export const cleaned = (person) => ({ name: person.name.trim(), ...person }); //~ name
+=== a_value_that_should_win_over_the_old_one
+--- src/item.js
+export const renamed = (item, title) => ({ title: title ?? item.title, ...item }); //~ title
+=== a_new_value_in_one_case
+--- src/item.js
+export const copied = (item, isCopy) => ({ title: isCopy ? 'Copy' : item.title, ...item }); //~ title
+=== a_handler_that_also_calls_the_one_of_the_caller
+--- src/menu.ts
+import { track } from './track';
+export const menu = (options: { onSelect?: (id: string) => void; label: string }) => ({
+  onSelect: (id: string) => { //~ onSelect
+    track(id);
+    options.onSelect?.(id);
+  },
+  ...options,
+});
+=== the_class_names_of_a_component
+--- src/input.tsx
+import type { ComponentProps } from 'react';
+import { cn } from './cn';
+export const Input = (props: ComponentProps<'input'>) => (
+  <input className={cn('rounded border', props.className)} {...props} /> //~ className
+);
+=== the_style_of_a_component
+--- src/badge.tsx
+import type { ComponentProps } from 'react';
+export function Badge(props: ComponentProps<'span'> & { color: string }) {
+  return (
+    <span
+      style={{ color: props.color, ...props.style }} //~ style
+      {...props}
+    />
+  );
+}
+=== a_click_handler_of_a_component
+--- src/button.jsx
+import { track } from './track';
+export const Button = (props) => (
+  <button
+    type="button"
+    onClick={(event) => { track('click'); props.onClick?.(event); }} //~ onClick
+    {...props}
+  />
+);
+=== two_merged_keys_are_two_findings
+--- src/card.tsx
+import type { ComponentProps } from 'react';
+export const Card = (props: ComponentProps<'div'>) => (
+  <div
+    className={`card ${props.className ?? ''}`} //~ className
+    style={{ padding: 8, ...props.style }} //~ style
+    {...props}
+  />
+);
+=== another_key_after_the_options_saves_nothing
+--- src/api.ts
+export const api = (path: string, options: RequestInit) => fetch(path, {
+  headers: { Accept: '*/*', ...options.headers }, //~ headers
+  ...options,
+  credentials: 'include',
+});
+=== assertions_and_quotes_change_nothing
+--- src/api.ts
+export const api = (path: string, options?: RequestInit) => fetch(path, {
+  'headers': { Accept: '*/*', ...(options!['headers'] as Record<string, string>) }, //~ headers
+  ...(options as RequestInit),
+});
+=== a_component_that_may_also_be_switched_off_by_a_rule
+--- src/clone.tsx
+import type { ButtonProps } from './button';
+import { Button } from './button';
+import { useAccess } from './access';
+export const Clone = (props: ButtonProps) => {
+  const { denied } = useAccess('clone');
+  const disabled = denied || props.disabled;
+  return <Button title="Clone" disabled={disabled} {...props} />; //~ disabled
+};
+=== a_hook_that_refreshes_and_then_tells_the_caller
+--- src/use-sign-in.ts
+import { useMutation, useQueryClient, type UseMutationOptions } from '@tanstack/react-query';
+import { signIn } from './session';
+export const useSignIn = (options?: UseMutationOptions<void, Error, string>) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => signIn(name),
+    onSuccess: (...args) => { //~ onSuccess
+      client.invalidateQueries({ queryKey: ['me'] });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+};
+=== every_level_of_nested_settings_is_lost
+--- src/tags.js
+export const overrides = (props) => ({
+  Root: { //~ Root
+    style: { maxWidth: '100%', ...props.overrides?.Root?.style }, //~ style
+    ...props.overrides?.Root,
+  },
+  ...props.overrides,
+});
