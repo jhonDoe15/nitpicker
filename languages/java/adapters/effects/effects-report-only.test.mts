@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { effectsRoot } from './__tests__/effects-roots.mts';
-import { readEffectsFindings } from './effects-findings.mts';
+import { readEffectsFindings } from './test-support/located-findings.mts';
 
 const lost = {
   rule: 'LostUpdate',

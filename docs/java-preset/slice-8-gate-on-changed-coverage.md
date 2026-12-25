@@ -18,7 +18,7 @@ Part of the [Java preset guide](../java-preset.md).
   rule name is unaffected (its identity keys on branch source; the predicate is tool-scoped).
 - **The `main` method.** Branch coverage is judged there as everywhere else: a `main` that only
   passes `System.out` to the code it starts has no branch, and one with branches needs a test (the
-  `static void main` exemption of [Slice 7](#slice-7-mutation-with-pit) covers mutants, not branches).
+  `static void main` exemption of [Slice 7](slice-7-mutation-with-pit.md) covers mutants, not branches).
 - **Identity.** A hash of the line's source text without formatting (tokens, so spacing, `;` and
   trailing commas do not count), `branch-source:<16 hex>`,
   with `#2`, `#3` for identical lines in one file, in order. No line number: inserting code above

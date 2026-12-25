@@ -681,7 +681,7 @@ Error Prone checks fire on the deliberate violations the Spring rule examples ho
 # Reactor rules
 
 A project whose main compile classpath has `reactor-core` gets nitpicker's Reactor ruleset,
-[`languages/java/gradle/reactor-ruleset.xml`](../languages/java/gradle/reactor-ruleset.xml), in the
+[`languages/java/gradle/reactor-ruleset.xml`](../../languages/java/gradle/reactor-ruleset.xml), in the
 main-only PMD wrapper (`pmd-main.xml`), on Gradle (the init script) and Maven
 (`maven/maven-build.mts` detects `reactor-core` next to the Spring facts and passes it to `maven/maven-lint.mts`) alike; a project without Reactor does not run it. The rules match `Mono`
 and `Flux` by PMD type resolution on the auxiliary classpath. A finding prints as `pmd/<rule>`, which is
@@ -725,5 +725,5 @@ Precision notes:
   reported. Main sources only: tests are not checked.
 - Reactor's own runtime guard (`IllegalStateException` for `block()` on a non-blocking thread) and the
   BlockHound agent complement the static rules; they are not part of the gate.
-- Kotlin: a Kotlin project gets the coroutine rules of the [Kotlin preset](kotlin-preset.md#review-rules);
+- Kotlin: a Kotlin project gets the coroutine rules of the [Kotlin preset](../kotlin-preset/review-rules.md);
   PMD reads Java sources only, so these two rules do not run on Kotlin files.

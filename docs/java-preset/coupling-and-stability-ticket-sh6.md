@@ -38,7 +38,7 @@ Part of the [Java preset guide](../java-preset.md).
   instability is `fanOut / (fanIn + fanOut)`, and a package pair whose source is more stable than
   its target is reported once.
 - **Feature packages.** A feature folder (`**/features/<name>`, the `layout.featureRoots`
-  default) is one unit, as in every preset (see [Stability direction](usage.md#stability-direction)):
+  default) is one unit, as in every preset (see [Stability direction](../usage.md#stability-direction)):
   the classes directly in the feature package are its public face, an edge between them and the
   feature's sub-packages does not count in either direction, an edge between two sub-packages of
   one feature is checked per package, and an edge to or from another feature or package is

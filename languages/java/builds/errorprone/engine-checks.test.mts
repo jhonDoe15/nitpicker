@@ -15,7 +15,6 @@ import {
   ownPackages,
   releaseOf,
   sourceLevelOf,
-  withProjectFlags,
   type ArgumentSet,
 } from './engine-arguments.mts';
 import CHECKS from '../../gradle/errorprone/checks.json' with { type: 'json' };
@@ -401,12 +400,6 @@ describe('the arguments file', () => {
     expect(sourceLevelOf(head)).toBe('17');
     expect(sourceLevelOf([...sourceOnly, '--source=11'])).toBe('11');
     expect(sourceLevelOf(sourceOnly)).toBeUndefined();
-  });
-
-  it('adds project flags before the sources', () => {
-    expect(withProjectFlags('-d\n/out\n--sources\n/A.java\n', ['-Xep:SystemOut:OFF'])).toBe(
-      '-d\n/out\n--errorprone-flag=-Xep:SystemOut:OFF\n--sources\n/A.java\n',
-    );
   });
 
   it('names the outermost packages that hold classes', () => {

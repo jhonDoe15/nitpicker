@@ -1091,7 +1091,7 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   passes). Run over nitpicker's own sources and several open-source TypeScript and JavaScript
   packages, the rule reported nothing; that measures false positives only, and the classes above
   come from probes written for them.
-- Parity with the other presets ([the matrix](../spec/checks.md#updates-across-a-suspension)): a
+- Parity with the other presets ([the matrix](../../spec/checks.md#updates-across-a-suspension)): a
   saved local is followed, `this` is not, and no lock or semaphore is recognized. The Python rule
   follows `self` and recognizes a proven shared lock and a one-slot semaphore; the Kotlin rule
   recognizes `Mutex.withLock` and a one-permit `Semaphore`.

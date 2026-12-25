@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import { ENGINE_LOG, ENGINE_SARIF, enginePlanOf, pmdRulesetsWithEngine } from './pmd-engine.mts';
+import { ENGINE_LOG, ENGINE_SARIF, enginePlanOf } from './pmd-engine.mts';
 import {
   GIT_ENVIRONMENT_RULE,
   LIVE_JOB_RULE,
@@ -28,6 +28,7 @@ import {
   XPATH,
   xpathRule,
   type Setup,
+  pmdRulesets,
 } from '../../test-support/pmd-engine-setup.mts';
 
 const projectWith = useTempProjects('nitpicker-pmd-engine-');
@@ -47,7 +48,7 @@ function renderedXml(name: string, lines: readonly string[]): string {
   ].join('\n');
 }
 
-describe('pmdRulesetsWithEngine', () => {
+describe('pmdRulesets', () => {
   it('runs the XPath rules on the engine and leaves PMD the rules it implements itself', () => {
     const { plan, environment } = setup();
     const root = path.dirname(plan.reportDir);
@@ -56,7 +57,7 @@ describe('pmdRulesetsWithEngine', () => {
 
     const loading = loadChecking({ status: 0, stderr: '' });
 
-    const rulesets = pmdRulesetsWithEngine(plan, environment, {
+    const rulesets = pmdRulesets(plan, environment, {
       run: engineWriting(
         {
           findings: [
@@ -155,7 +156,7 @@ describe('pmdRulesetsWithEngine', () => {
     const mainSources = [path.join(root, 'src/main'), path.join(root, 'src/generated')];
     const started: Started[] = [];
 
-    pmdRulesetsWithEngine({ ...plan, mainSources }, environment, {
+    pmdRulesets({ ...plan, mainSources }, environment, {
       run: engineWriting(
         {
           findings: [{ file, rule: 'ThreadLocalNeverRemoved', line: 4, column: 38, message: 'x' }],
@@ -212,7 +213,7 @@ describe('pmdRulesetsWithEngine', () => {
     const root = path.dirname(plan.reportDir);
     const broken = path.join(root, 'src/test/Broken.java');
 
-    const rulesets = pmdRulesetsWithEngine(plan, environment, {
+    const rulesets = pmdRulesets(plan, environment, {
       run: engineWriting({
         findings: [{ file: broken, rule: 'FastTest', line: 1, column: 1, message: 'FastTest' }],
         syntaxErrorFiles: [broken],
@@ -260,13 +261,13 @@ function wholeEngineSetup(extra: string): Setup {
   return { plan: { ...plan, rulesets: [main], project: [] }, environment };
 }
 
-describe('pmdRulesetsWithEngine when no rule is left on PMD', () => {
+describe('pmdRulesets when no rule is left on PMD', () => {
   it('runs no PMD and keeps the engine findings', () => {
     const { plan, environment } = wholeEngineSetup(UNUSED_SUPPRESSION_RULE);
     const file = path.join(path.dirname(plan.reportDir), 'src/main/A.java');
     const started: Started[] = [];
 
-    const rulesets = pmdRulesetsWithEngine(plan, environment, {
+    const rulesets = pmdRulesets(plan, environment, {
       run: engineWriting(
         {
           findings: [{ file, rule: 'Fast', line: 2, column: 1, message: 'Fast' }],
@@ -311,7 +312,7 @@ describe('pmdRulesetsWithEngine when no rule is left on PMD', () => {
       throw new Error('the engine must not start');
     };
 
-    expect(pmdRulesetsWithEngine(plan, environment, { run: unexpected })).toEqual(plan.rulesets);
+    expect(pmdRulesets(plan, environment, { run: unexpected })).toEqual(plan.rulesets);
     expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
   });
 
@@ -325,22 +326,20 @@ describe('pmdRulesetsWithEngine when no rule is left on PMD', () => {
     const started: Started[] = [];
     const run = engineWriting({ findings: [], syntaxErrorFiles: [] }, started);
 
-    expect(pmdRulesetsWithEngine(plan, environment, { run, loadCheck: loadsFine })).toEqual(
-      plan.rulesets,
-    );
+    expect(pmdRulesets(plan, environment, { run, loadCheck: loadsFine })).toEqual(plan.rulesets);
     expect(started).toHaveLength(0);
     expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
   });
 });
 
-describe('pmdRulesetsWithEngine with rulesets the project touches', () => {
+describe('pmdRulesets with rulesets the project touches', () => {
   it('leaves a ruleset of nitpicker that cannot be split whole with PMD and still answers the rest', () => {
     const { plan, environment } = setup();
     const [, , tests = ''] = plan.rulesets;
     writeFileSync(tests, `${HEAD}<rule ref="custom/rules.xml"/></ruleset>`);
     const { lines, log } = logged();
 
-    const rulesets = pmdRulesetsWithEngine(plan, environment, {
+    const rulesets = pmdRulesets(plan, environment, {
       run: engineWriting(NO_FINDINGS),
       loadCheck: loadsFine,
       log,
@@ -355,7 +354,7 @@ describe('pmdRulesetsWithEngine with rulesets the project touches', () => {
     const [main = '', , tests = ''] = plan.rulesets;
     const loading = loadChecking({ status: 0, stderr: '' });
 
-    const rulesets = pmdRulesetsWithEngine(
+    const rulesets = pmdRulesets(
       { ...plan, project: [], overlaid: ['FastTest'], rulesets: [main, tests] },
       environment,
       {
@@ -383,7 +382,7 @@ describe('pmdRulesetsWithEngine with rulesets the project touches', () => {
     const { plan, environment } = setup();
     const loading = loadChecking({ status: 1, stderr: 'unexpected' });
 
-    const rulesets = pmdRulesetsWithEngine({ ...plan, project: [] }, environment, {
+    const rulesets = pmdRulesets({ ...plan, project: [] }, environment, {
       run: engineWriting(NO_FINDINGS),
       loadCheck: loading.check,
     });
@@ -405,7 +404,7 @@ describe('pmdRulesetsWithEngine with rulesets the project touches', () => {
     writeFileSync(java, script(1));
     chmodSync(java, 0o755);
 
-    const rulesets = pmdRulesetsWithEngine(plan, environment, {
+    const rulesets = pmdRulesets(plan, environment, {
       run: engineWriting(NO_FINDINGS),
       log,
     });
@@ -424,9 +423,7 @@ describe('pmdRulesetsWithEngine with rulesets the project touches', () => {
 
     writeFileSync(java, script(0));
 
-    expect(pmdRulesetsWithEngine(plan, environment, { run: engineWriting(NO_FINDINGS) })).toEqual(
-      [],
-    );
+    expect(pmdRulesets(plan, environment, { run: engineWriting(NO_FINDINGS) })).toEqual([]);
   });
 });
 

@@ -16,7 +16,7 @@ const toolDependencies: (
   extra: unknown[],
 ) => Readonly<Record<string, readonly string[]>> = untypedToolDependencies;
 
-import { pinnedKotlinTools as readPinnedTools } from '../../typed/kotlin-setup-views.mts';
+import { pinnedKotlinTools as readPinnedTools } from '../../test-support/pinned-kotlin-tools.mts';
 
 const roots: string[] = [];
 const kotlin: KotlinRoots = {
