@@ -49,8 +49,10 @@ import { withoutClassesWithoutSource } from './spotbugs-sources.mts';
 import { withTracedLogForging } from '../../security/log-forging/log-forging.mts';
 import { withInitCyclesGrouped } from './grouped-findings/init-cycles.mts';
 import { sourceLocator } from '../../source-locator/source-locator.mts';
-import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
-import { callUntyped } from '../../typed/java-values.mts';
+import type { JpaFilterOptions, SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
+import type { JavaFinding } from '../../typed/java-values.mts';
+import type { ModuleContext } from '../typed/module-context.mts';
+import type { JavaManifest } from '../../../builds/typed/java-manifest.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -61,12 +63,10 @@ import {
   type Fields,
 } from '../../../../../shared/values/readers.mts';
 
-type SarifContext = Readonly<Record<string, unknown>> & {
-  readonly projectRoot: string;
-  readonly reportRoot: string;
-  readonly roots: readonly string[];
-  readonly sourceRoots: readonly string[];
-};
+type SarifContext = Pick<ModuleContext, 'projectRoot' | 'reportRoot' | 'roots' | 'sourceRoots'> &
+  Partial<Pick<ModuleContext, 'manifest' | 'allSourceRoots' | 'foreignKeys' | 'sequenceIds'>> & {
+    readonly spotbugsFilter?: (log: SarifLog) => unknown;
+  };
 type IdentityKey = (result: SarifResult) => string | undefined;
 
 const PRINTED_PMD_RULES = new Map([['timeout-abandons-async-task', 'timeout-abandons-operation']]);
@@ -97,17 +97,16 @@ function parsedReport(text: string): unknown {
 }
 
 function withJpaFilters(
-  findings: unknown,
-  { projectRoot, sourceRoots, foreignKeys, sequenceIds }: Record<string, unknown>,
-): unknown {
-  const options = { projectRoot, sourceRoots };
-  return callUntyped(
-    withoutMysqlSequenceIds,
-    callUntyped(withUnindexedForeignKeys, callUntyped(withCrossedFetches, findings, options), {
+  findings: readonly JavaFinding[],
+  options: JpaFilterOptions,
+  { foreignKeys, sequenceIds }: Pick<SarifContext, 'foreignKeys' | 'sequenceIds'>,
+): JavaFinding[] {
+  return withoutMysqlSequenceIds(
+    withUnindexedForeignKeys(withCrossedFetches(findings, options), {
       ...options,
       checks: foreignKeys,
     }),
-    { projectRoot, checks: sequenceIds },
+    { projectRoot: options.projectRoot, checks: sequenceIds },
   );
 }
 
@@ -149,10 +148,10 @@ function withOneAliasRule(log: Fields): Fields {
   };
 }
 
-function pmdFindings(raw: SarifLog, context: SarifContext): unknown {
+function pmdFindings(raw: SarifLog, context: SarifContext): JavaFinding[] {
   const { projectRoot } = context;
   const sourceText = sourceTextReader(projectRoot);
-  const current = withoutIdleFileStreams(raw, fieldOf(context['manifest'], 'compiler'));
+  const current = withoutIdleFileStreams(raw, context.manifest?.['compiler']);
   const prepared = preparedReport(current, context, (result) => {
     const text = optionalText(fieldOf(result.message, 'text'));
     return text === undefined ? undefined : withoutLineReferences(text);
@@ -167,59 +166,48 @@ function pmdFindings(raw: SarifLog, context: SarifContext): unknown {
       { projectRoot },
     ),
   );
-  const constrained = callUntyped(
-    withoutUnconstrainedBodies,
+  const constrained = withoutUnconstrainedBodies(
     withoutRuntimeCryptoKeys(
       withRenderedPlaceholders(ingestSarif(pmd, { tool: 'pmd' }).findings, {
         sourceText,
       }),
       { sourceText },
     ),
-    { projectRoot, roots: callUntyped(springRoots, context), readText: sourceText },
+    { projectRoot, roots: springRoots(context), readText: sourceText },
   );
-  return callUntyped(withoutSpringCoveredReads, constrained);
+  return withoutSpringCoveredReads(constrained);
 }
 
-function withProjectFilters(findings: unknown, context: SarifContext): unknown {
-  const { projectRoot } = context;
-  const allSourceRoots = context['allSourceRoots'];
-  const manifest = context['manifest'];
-  const mainRoots = [
-    ...textsOf(allSourceRoots),
-    ...textsOf(fieldOf(manifest, 'kotlinSourceRoots')),
-  ];
+function withProjectFilters(findings: JavaFinding[], context: SarifContext): JavaFinding[] {
+  const { projectRoot, allSourceRoots = [], manifest = {} } = context;
+  const mainRoots = [...allSourceRoots, ...(manifest.kotlinSourceRoots ?? [])];
   const testRoots = [
-    ...textsOf(fieldOf(manifest, 'testSourceRoots')),
-    ...textsOf(fieldOf(manifest, 'kotlinTestSourceRoots')),
+    ...(manifest.testSourceRoots ?? []),
+    ...(manifest.kotlinTestSourceRoots ?? []),
   ];
-  const steps: readonly (readonly [unknown, unknown])[] = [
-    [withSpringTransactionFilters, context],
-    [dropComputedReads, { projectRoot, roots: callUntyped(springRoots, context) }],
-    [withoutValidatedBodies, { projectRoot, roots: callUntyped(springRoots, context) }],
-    [withGeneratedMembers, { projectRoot }],
-    [
-      withJpaFilters,
-      {
-        projectRoot,
-        sourceRoots: allSourceRoots,
-        foreignKeys: context['foreignKeys'],
-        sequenceIds: context['sequenceIds'],
-      },
-    ],
-    [dropInheritedVersions, { projectRoot, sourceRoots: allSourceRoots }],
-    [withInverseOneToOneAdvice, { projectRoot }],
-    [withoutBackReferences, { projectRoot, sourceRoots: allSourceRoots }],
-    [withProjectTypeMocks, { projectRoot, mainRoots }],
-    [dropNetworkInIntegrationTests, { projectRoot, testRoots }],
-    [dropRestoredBySuperclass, { projectRoot, roots: [...testRoots, ...mainRoots] }],
-    [dropSleepsInFakes, { rule: FIXED_SLEEP_RULE, projectRoot, mainRoots }],
-    [withWaitAdvice, { manifest, projectRoot }],
-    [withFanOutDetails, { projectRoot }],
+  const sources = { projectRoot, sourceRoots: allSourceRoots };
+  const spring = { projectRoot, roots: springRoots(context) };
+  const steps: readonly ((current: JavaFinding[]) => JavaFinding[])[] = [
+    (current) => withSpringTransactionFilters(current, context),
+    (current) => dropComputedReads(current, spring),
+    (current) => withoutValidatedBodies(current, spring),
+    (current) => withGeneratedMembers(current, { projectRoot }),
+    (current) => withJpaFilters(current, sources, context),
+    (current) => dropInheritedVersions(current, sources),
+    (current) => withInverseOneToOneAdvice(current, { projectRoot }),
+    (current) => withoutBackReferences(current, sources),
+    (current) => withProjectTypeMocks(current, { projectRoot, mainRoots }),
+    (current) => dropNetworkInIntegrationTests(current, { projectRoot, testRoots }),
+    (current) =>
+      dropRestoredBySuperclass(current, { projectRoot, roots: [...testRoots, ...mainRoots] }),
+    (current) => dropSleepsInFakes(current, { rule: FIXED_SLEEP_RULE, projectRoot, mainRoots }),
+    (current) => withWaitAdvice(current, { manifest, projectRoot }),
+    (current) => withFanOutDetails(current, { projectRoot }),
   ];
-  return steps.reduce((current, [step, options]) => callUntyped(step, current, options), findings);
+  return steps.reduce((current, step) => step(current), findings);
 }
 
-export function sarifFindings(context: SarifContext): unknown[] {
+export function sarifFindings(context: SarifContext): JavaFinding[] {
   const { projectRoot } = context;
   const pmd = readPmdReport(context.reportRoot, readSarifReport);
   const spotbugs = preparedReport(
@@ -227,29 +215,27 @@ export function sarifFindings(context: SarifContext): unknown[] {
     context,
     (result) => securitySubject(result, spotbugsSubject(result)),
   );
-  const spotbugsFilter = context['spotbugsFilter'];
   const sourced = withoutClassesWithoutSource(
     dropEntityAssociations(spotbugs, projectRoot),
     projectRoot,
   );
   const withSources = withInitCyclesGrouped(withSpotbugsSourceContext(sourced.log, projectRoot));
-  const filtered: unknown =
-    typeof spotbugsFilter === 'function' ? callUntyped(spotbugsFilter, withSources) : withSources;
+  const filtered = context.spotbugsFilter?.(withSources) ?? withSources;
   const secured = withTracedLogForging(
     withSecurityMessages(withoutDuplicateSites(isSarifLog(filtered) ? filtered : EMPTY_SARIF, pmd)),
     {
       projectRoot,
-      resourceRoots: logResourceRoots(context['manifest']),
-      sourceRoots: textsOf(context['allSourceRoots']),
+      resourceRoots: logResourceRoots(context.manifest),
+      sourceRoots: textsOf(context.allSourceRoots),
     },
   );
   const decided = withoutIdleSecurity(secured, {
     projectRoot,
-    sourceRoots: textsOf(context['allSourceRoots']),
-    compiler: fieldOf(context['manifest'], 'compiler'),
+    sourceRoots: textsOf(context.allSourceRoots),
+    compiler: context.manifest?.['compiler'],
   });
   return [
-    ...listOf(withProjectFilters(pmdFindings(pmd, context), context)),
+    ...withProjectFilters(pmdFindings(pmd, context), context),
     ...pmdProcessingErrors(pmd, {
       ...context,
       loggedCrashFiles: pmdLoggedCrashFiles(context.reportRoot, projectRoot),
@@ -261,9 +247,9 @@ export function sarifFindings(context: SarifContext): unknown[] {
   ];
 }
 
-function logResourceRoots(manifest: unknown): string[] {
-  const declared = textsOf(fieldOf(manifest, 'resourceRoots'));
-  const beside = textsOf(fieldOf(manifest, 'sourceRoots')).map((root) =>
+function logResourceRoots(manifest: JavaManifest = {}): string[] {
+  const declared = manifest.resourceRoots ?? [];
+  const beside = (manifest.sourceRoots ?? []).map((root) =>
     root.replace(/[\\/](?:java|kotlin)[\\/]?$/u, '/resources'),
   );
   return [...new Set([...declared, ...beside, 'src/main/resources'])];

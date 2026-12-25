@@ -1,3 +1,4 @@
+import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -7,7 +8,6 @@ import { classSummaries } from '../classes/class-summary.mts';
 import { languageLevel, lintCompatible, lintCompiler } from '../javac/javac-options.mts';
 import { posix, inheritedLombokConfigs, lombokConfigs } from '../javac/lint-staging.mts';
 import { lombokPath } from './lint-arguments.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { type LintPlan } from '../typed/lint-plan.mts';
 import { jarFacts } from '../jar-facts/jar-facts.mts';
@@ -34,11 +34,11 @@ type ReuseRequest = {
   readonly reportPath: (file: string) => string;
 };
 
-function javacVersion(javac: string, spawn: unknown = spawnSync): string {
+function javacVersion(javac: string, spawn: JavaSpawn = spawnSync): string {
   const result =
     spawn === spawnSync
       ? probeJava(javac, ['-version'], spawnSync)
-      : callUntyped(spawn, javac, ['-version'], { encoding: 'utf8' });
+      : spawn(javac, ['-version'], { encoding: 'utf8' });
   const lines = [fieldOf(result, 'stdout'), fieldOf(result, 'stderr')].join('').split(/\r?\n/u);
   return lines.filter((line) => line.startsWith('javac')).join('\n');
 }

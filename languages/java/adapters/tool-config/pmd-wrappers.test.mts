@@ -6,7 +6,7 @@ import { writeRulesets } from './pmd-wrappers.mts';
 
 const projectWith = useTempProjects('nitpicker-pmd-wrappers-');
 
-function refsOf(options: { spring: boolean; springData: boolean; reactor?: true }): {
+function refsOf(options: { spring: boolean; springData: boolean; reactor: boolean }): {
   main: string[];
   tests: string[];
 } {
@@ -30,7 +30,7 @@ function refsOf(options: { spring: boolean; springData: boolean; reactor?: true 
 
 describe('writeRulesets', () => {
   it('runs only the plain main and test rulesets without Spring or Reactor', () => {
-    expect(refsOf({ spring: false, springData: false })).toEqual({
+    expect(refsOf({ reactor: false, spring: false, springData: false })).toEqual({
       main: ['pmd-main-ruleset.xml'],
       tests: ['pmd-test-ruleset.xml'],
     });
@@ -53,7 +53,7 @@ describe('writeRulesets', () => {
   });
 
   it('knows Spring Data calls as I/O in a Spring Data project', () => {
-    expect(refsOf({ spring: true, springData: true }).main).toEqual([
+    expect(refsOf({ reactor: false, spring: true, springData: true }).main).toEqual([
       'pmd-main-ruleset.xml',
       'IoCallInLoop',
       'IoCallInLoop',
@@ -64,6 +64,7 @@ describe('writeRulesets', () => {
   it('excludes the files and folders of a main root that holds the test folder', () => {
     const basedir = projectWith({ 'Main.java': '', 'demo/A.java': '', 'tests/T.java': '' });
     const { testsRuleset } = writeRulesets({
+      reactor: false,
       module: { basedir, sourceRoots: [basedir], testSourceRoots: [path.join(basedir, 'tests')] },
       reportDir: projectWith({}),
       configs: {},

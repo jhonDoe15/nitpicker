@@ -1,13 +1,15 @@
+import type { JavaManifest, ModuleReport } from '../typed/java-manifest.mts';
+import type { ReportProject } from '../typed/project-wide-views.mts';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { readOptions } from '../../adapters/options/java-read-options.mts';
-import { callUntyped, type JavaPolicy } from '../../adapters/typed/java-values.mts';
+import { type JavaPolicy } from '../../adapters/typed/java-values.mts';
 import { moduleReviewRoots, moduleSourceRoots } from '../../maven/manifest/maven-manifest.mts';
 import { relativeRoots } from '../../maven/paths/module-paths.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
 import type { MavenModule } from '../../maven/typed/maven-values.mts';
 import { filesUnder } from '../../../../shared/filesystem.mts';
-import { fieldOf, listOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { isProjectRoot, mavenReportProjects, moduleProjectOf } from '../java-modules.mts';
 import { reportModuleProjects } from '../project-wide.mts';
 import {
@@ -62,11 +64,11 @@ export function hasManySources(
 type Parts = {
   readonly policy: JavaPolicy;
   readonly reuse: boolean;
-  readonly reviewProjects?: readonly unknown[];
+  readonly reviewProjects?: readonly ReportProject[];
   readonly planned?: string | undefined;
 };
 
-function startFor(projectRoot: string, projects: readonly unknown[], parts: Parts): void {
+function startFor(projectRoot: string, projects: readonly ReportProject[], parts: Parts): void {
   const { policy, reuse, reviewProjects = projects, planned } = parts;
   if (!hasManySources(projectRoot, projects)) {
     claimPlannedReuse(planned, undefined);
@@ -87,11 +89,11 @@ function startFor(projectRoot: string, projects: readonly unknown[], parts: Part
   }
 }
 
-function plannedManifest(module: MavenModule): Readonly<Record<string, unknown>> {
-  return { ...moduleSourceRoots(module), published: module['published'] === true };
+function plannedManifest(module: MavenModule): JavaManifest {
+  return { ...moduleSourceRoots(module), published: module.published };
 }
 
-function mavenProjects(projectRoot: string, modules: readonly MavenModule[]): unknown[] {
+function mavenProjects(projectRoot: string, modules: readonly MavenModule[]): ReportProject[] {
   const reportDirectory = MAVEN_REPORT_DIRECTORY;
   if (
     isProjectRoot(
@@ -117,16 +119,16 @@ function mavenProjects(projectRoot: string, modules: readonly MavenModule[]): un
   );
 }
 
-function reviewRootsOf(module: MavenModule, kotlin: boolean): Readonly<Record<string, unknown>> {
+function reviewRootsOf(module: MavenModule, kotlin: boolean): JavaManifest {
   const roots = moduleReviewRoots(module);
-  const own = module['kotlin'];
+  const own = module.kotlin;
   if (!kotlin || own === undefined) {
     return roots;
   }
   return {
     ...roots,
-    kotlinSourceRoots: relativeRoots(module, textsOf(fieldOf(own, 'sourceRoots'))),
-    kotlinTestSourceRoots: relativeRoots(module, textsOf(fieldOf(own, 'testSourceRoots'))),
+    kotlinSourceRoots: relativeRoots(module, own.sourceRoots),
+    kotlinTestSourceRoots: relativeRoots(module, own.testSourceRoots),
   };
 }
 
@@ -134,7 +136,7 @@ function mavenReviewProjects(
   projectRoot: string,
   modules: readonly MavenModule[],
   kotlin: boolean,
-): unknown[] {
+): ReportProject[] {
   const reportDirectory = MAVEN_REPORT_DIRECTORY;
   const [only] = modules;
   if (
@@ -151,7 +153,7 @@ function mavenReviewProjects(
   return modules.map((module) =>
     moduleProjectOf(projectRoot, module.basedir, {
       reportDirectory,
-      manifest: { ...reviewRootsOf(module, kotlin), published: module['published'] },
+      manifest: { ...reviewRootsOf(module, kotlin), published: module.published },
     }),
   );
 }
@@ -203,11 +205,10 @@ export function planGradleReview(
 
 export function startGradleReuse(
   projectRoot: string,
-  report: unknown,
+  { modules }: { readonly modules: readonly ModuleReport[] },
   { policy = {}, planned }: { policy?: JavaPolicy | undefined; planned?: string | undefined } = {},
 ): void {
-  const modules = listOf(fieldOf(report, 'modules'));
-  const projects = listOf(callUntyped(reportModuleProjects, modules, 'root'));
+  const projects = reportModuleProjects(modules, 'root');
   startFor(projectRoot, projects, { policy, reuse: true, planned });
 }
 

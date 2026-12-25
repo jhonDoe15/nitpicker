@@ -1,3 +1,4 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import * as effectsRules from '../../catalog/rules/effects-rule-names.mts';
 import { STATE_MESSAGES } from './messages/state.mts';
 import { DELETED_MESSAGES } from './messages/deleted.mts';
@@ -285,3 +286,14 @@ export const EFFECTS_MESSAGES = {
   ...DELETED_MESSAGES,
   ...STATE_MESSAGES,
 };
+
+export function effectsMessage(
+  rule: string,
+  fact: unknown,
+  language: Language,
+): string | undefined {
+  const describe: unknown = Reflect.get(EFFECTS_MESSAGES, rule);
+  return typeof describe === 'function'
+    ? textOf(Reflect.apply(describe, undefined, [fact, language]))
+    : undefined;
+}

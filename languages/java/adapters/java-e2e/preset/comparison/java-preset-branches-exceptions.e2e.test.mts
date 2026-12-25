@@ -1,8 +1,9 @@
+import type { ExceptionEntry } from '../../../../../../shared/exceptions/finding-exceptions.mts';
 import { describe, it, expect } from 'vitest';
 import { summarize } from '../../../test-support/gradle-e2e.mts';
 import { useJavaPresetProject, enabled } from '../../__tests__/java-preset-project.mts';
 
-function branchExceptions(functionName: string): object[] {
+function branchExceptions(functionName: string): ExceptionEntry[] {
   return ['changed-branch-coverage', 'mutant-nocoverage'].map((rule) => ({
     rule,
     paths: ['src/main/java/demo/Branchy.java'],

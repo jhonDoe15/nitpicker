@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import path from 'node:path';
 import { childrenAt, parseXml } from '../../../../shared/ingest/report-records.mts';
 import type { EngineEnvironment, EngineLaunch } from '../../../../shared/engine/engine-run.mts';
-import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { MAVEN_REPORT_DIRECTORY, type MavenModule } from '../../maven/typed/maven-values.mts';
 import {
   INDEX_REPORT,
@@ -28,7 +27,7 @@ function plannedOf({ mavenRoot, built }: MavenBuild): (module: MavenModule) => P
   const ids = new Map(built.map((module) => [module.coordinates, idOf(mavenRoot, module)]));
   return (module) => ({
     id: idOf(mavenRoot, module),
-    needs: textsOf(module['requires']).flatMap((required) => {
+    needs: module.requires.flatMap((required) => {
       const id = ids.get(required);
       return id === undefined || required === module.coordinates ? [] : [id];
     }),
@@ -67,11 +66,7 @@ function inactiveModules(mavenRoot: string, reactor: readonly MavenModule[]): st
 }
 
 function rootsOf(module: MavenModule, name: 'sourceRoots' | 'testSourceRoots'): string[] {
-  const kotlin = module['kotlin'];
-  return [
-    ...textsOf(module[name]),
-    ...(kotlin === undefined ? [] : textsOf(fieldOf(kotlin, name))),
-  ];
+  return [...module[name], ...(module.kotlin?.[name] ?? [])];
 }
 
 function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
@@ -79,25 +74,22 @@ function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
   const testGenerated = foldersIn(path.join(module.buildDirectory, 'generated-test-sources'));
   return {
     ...planned,
-    published: module['published'] === true,
+    published: module.published,
     sets: [
       {
         role: 'main',
-        classes: [textOf(module['outputDirectory'])],
+        classes: [module.outputDirectory],
         sources: [...rootsOf(module, 'sourceRoots'), ...mainGenerated],
         generated: mainGenerated,
       },
       {
         role: 'test',
-        classes: [textOf(module['testOutputDirectory'])],
+        classes: [module.testOutputDirectory],
         sources: [...rootsOf(module, 'testSourceRoots'), ...testGenerated],
         generated: testGenerated,
       },
     ],
-    resources: [
-      ...textsOf(module['resourceRoots']),
-      path.join(module.basedir, 'src/test/resources'),
-    ],
+    resources: [...module.resourceRoots, path.join(module.basedir, 'src/test/resources')],
   };
 }
 

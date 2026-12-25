@@ -1,3 +1,4 @@
+import type { GuardModule } from '../builds/paths/module-path.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createLineIdentity, projectFile } from '../../../shared/ingest/report-records.mts';
@@ -31,13 +32,13 @@ type SetReport = {
   readonly set: SourceSet;
   readonly failure: string;
   readonly roots: readonly string[];
-  readonly module?: { moduleDir?: string; modulePath?: string } | undefined;
+  readonly module?: GuardModule | undefined;
 };
 type LintOptions = {
   readonly projectRoot: string;
   readonly sourceRoots?: readonly string[];
   readonly testRoots?: readonly string[];
-  readonly module?: { moduleDir?: string; modulePath?: string } | undefined;
+  readonly module?: GuardModule | undefined;
 };
 
 const LINT_TOOL = 'javac';

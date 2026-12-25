@@ -1,3 +1,5 @@
+import type { MavenModule } from '../typed/maven-values.mts';
+import { mavenModule } from '../test-support/maven-module.mts';
 import { mkdirSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -22,8 +24,8 @@ function copied(reportDir: string, task: string): string[] {
   return readdirSync(directory).sort();
 }
 
-function copy(module: unknown, reportDir: string): void {
-  copyTestResults({ module, reportDir, since, isArchunit: archunitMatcher() });
+function copy(module: Partial<MavenModule>, reportDir: string): void {
+  copyTestResults({ module: mavenModule(module), reportDir, since, isArchunit: archunitMatcher() });
 }
 
 afterEach(trees.cleanup);
@@ -136,8 +138,13 @@ describe('requireTestngRun', () => {
     };
   }
 
-  const check = (module: unknown, testRuntime: readonly unknown[]) => () => {
-    requireTestngRun({ module, since, isArchunit: archunitMatcher(), testRuntime });
+  const check = (module: Partial<MavenModule>, testRuntime: readonly string[]) => () => {
+    requireTestngRun({
+      module: mavenModule(module),
+      since,
+      isArchunit: archunitMatcher(),
+      testRuntime,
+    });
     return 'passed';
   };
 

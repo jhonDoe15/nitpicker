@@ -23,7 +23,7 @@ type DuplicatesRun = {
   format?: string;
   rootsKey?: string;
   reportFile?: string;
-  skippedFolders?: readonly string[];
+  skippedFolders?: readonly string[] | undefined;
   renamedExtensions?: string[];
   analyzeGeneratedSources: boolean;
   environment?: Readonly<Record<string, string | undefined>> | undefined;

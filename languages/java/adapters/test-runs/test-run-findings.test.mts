@@ -5,6 +5,12 @@ describe('testRunFindings', () => {
   it('judges no test run in a quick check, which runs no tests', () => {
     const roots = { reportRoot: 'absent', projectRoot: 'absent', testRoots: ['src/test/java'] };
 
-    expect(testRunFindings({ quick: true }, roots)).toEqual([]);
+    const context = {
+      quick: true,
+      testTimes: { modulePath: undefined },
+      testConsole: {},
+      manifest: {},
+    };
+    expect(testRunFindings(context, roots)).toEqual([]);
   });
 });

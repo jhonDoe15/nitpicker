@@ -1,10 +1,9 @@
 import { withBuildSessions } from '../../../../../shared/engine/module/session/build-sessions.mts';
 import { openGradleHosts } from '../../../builds/host/gradle/gradle-hosts.mts';
 import { gradleWorkerArguments } from '../../gradle-wrapper/memory/gradle-memory.mts';
-import { type JavaPolicy, callUntyped } from '../../typed/java-values.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import type { KotlinRun } from '../../kotlin/kotlin-run.mts';
+import { type JavaPolicy } from '../../typed/java-values.mts';
 
-type KotlinArgumentsRun = (kotlinArguments: readonly string[]) => void;
 type CommonRun = {
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
   readonly reportBase: string;
@@ -21,13 +20,15 @@ export function lintBaselineProperties({ snapshot, baselineRoot }: JavaPolicy = 
     : [];
 }
 
-export function withKotlinArguments(kotlinRun: unknown, run: KotlinArgumentsRun): void {
-  const withArguments = fieldOf(kotlinRun, 'withArguments');
-  if (typeof withArguments === 'function') {
-    callUntyped(withArguments, run);
+export function withKotlinArguments(
+  kotlinRun: Pick<KotlinRun, 'withArguments'> | undefined,
+  run: (kotlinArguments: readonly string[]) => void,
+): void {
+  if (kotlinRun === undefined) {
+    run([]);
     return;
   }
-  run([]);
+  kotlinRun.withArguments(run);
 }
 
 export function withGradleHosts(

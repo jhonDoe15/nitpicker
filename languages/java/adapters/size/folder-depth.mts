@@ -1,15 +1,14 @@
 import { FOLDER_DEPTH_DEFAULTS } from '../../../../shared/project-rules/size-rules.mts';
 import { isGeneratedOutput } from '../../../../shared/rules/output/generated.mts';
 import { folderDepthFindings } from '../../../../shared/rules/size/folder-depth.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
 
 type PackageEntry = { readonly path: string; readonly packagePath: string };
 
 type FolderDepthOptions = {
   readonly analyzerName: string;
-  readonly thresholds?: unknown;
-  readonly exceptions?: unknown;
+  readonly thresholds?: Readonly<Record<string, number>> | undefined;
+  readonly exceptions?: readonly unknown[] | undefined;
   readonly rootEntries?: readonly PackageEntry[];
 };
 
@@ -90,12 +89,11 @@ export function javaFolderDepthFindings(
   }
   const baseline = rootEntries.filter(({ path: file }) => !isGeneratedOutput(file));
   const depths = moduleDepths(hand, baseline);
-  const findings: unknown = callUntyped(folderDepthFindings, hand, {
+  return folderDepthFindings(hand, {
     analyzerName,
-    limit: fieldOf(thresholds, 'folderDepth') ?? FOLDER_DEPTH_DEFAULTS.java,
+    limit: thresholds['folderDepth'] ?? FOLDER_DEPTH_DEFAULTS.java,
     exceptions,
     wording: WORDING,
     depthOf: (entry: PackageEntry) => depths.get(entry),
   });
-  return findingsOf(findings);
 }

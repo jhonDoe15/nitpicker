@@ -1,3 +1,4 @@
+import type { TrackedFinding } from '../../../../core/diff/comparison/model/finding-types.mts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -85,7 +86,7 @@ describe.skipIf(!enabled)('Java preset on Maven builds', () => {
       ['FileTabCharacter', 'Indentation'].includes(rule);
     const both = [`checkstyle FileTabCharacter ${TABBED}`, `checkstyle Indentation ${TABBED}`];
     const once = [`checkstyle FileTabCharacter ${TABBED}`];
-    const reported = (findings: readonly JavaFinding[]) => findings;
+    const reported = (findings: readonly TrackedFinding[]) => findings;
 
     expect(
       summaryOf(

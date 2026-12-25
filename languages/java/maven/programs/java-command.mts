@@ -1,22 +1,9 @@
-import type { SpawnSyncReturns } from 'node:child_process';
-import { type JavaSpawn } from '../../adapters/typed/java-values.mts';
+import type { SpawnResult } from '../../adapters/typed/java-values.mts';
 import { hostedSpawnFor } from '../../builds/host/client/host-client.mts';
-import { runJava as untypedRunJava } from '../maven-command.mts';
+import { type JavaRunRequest, runJava as runJavaCommand } from '../maven-command.mts';
 
-export type JavaRun = {
-  readonly tool: string;
-  readonly args: readonly string[];
-  readonly cwd: string;
-  readonly java?: string | undefined;
-  readonly classpath?: readonly string[] | undefined;
-  readonly mainClass?: string;
-  readonly jvmArgs?: readonly string[];
-  readonly accept?: (result: SpawnSyncReturns<string>) => boolean;
-  readonly spawn?: JavaSpawn | undefined;
-  readonly timeoutMs?: number | undefined;
-};
+export type JavaRun = JavaRunRequest;
 
-export function runJava(options: JavaRun): unknown {
-  const spawn = options.spawn ?? hostedSpawnFor(options);
-  return untypedRunJava(spawn === undefined ? options : { ...options, spawn });
+export function runJava(options: JavaRun): SpawnResult {
+  return runJavaCommand({ ...options, spawn: options.spawn ?? hostedSpawnFor(options) });
 }
