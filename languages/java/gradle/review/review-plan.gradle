@@ -1,5 +1,5 @@
 // Writes the module list with the source roots of each module to -Pnitpicker.reviewPlan once the task graph
-// is ready, so the source-only review rules can start while the tool tasks run (docs/internals/presets/java.md).
+// is ready, so the source-only review rules and the reuse search can start while the tool tasks run (docs/internals/presets/java.md).
 def shared = gradle.ext.nitpickerReviewPlan
 def planArgument = shared.argument
 
@@ -12,6 +12,7 @@ def rootsOf = { module ->
     if (project.ext.has('nitpickerKotlinReviewRoots')) {
         roots.putAll(project.ext.nitpickerKotlinReviewRoots())
     }
+    roots.published = project.ext.nitpickerPublishes()
     roots
 }
 

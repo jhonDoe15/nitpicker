@@ -1,0 +1,82 @@
+=== the product is rounded
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const toCents = (price: number) => Math.round(price * 100);
+export const pay = (total: number) =>
+  stripe.paymentIntents.create({ amount: Math.round(total * 100), currency: 'usd' });
+=== rounded, then made a whole type
+--- src/cents.ts
+export const first = (price: number) => BigInt(Math.round(price * 100));
+export const second = (price: number) => Math.floor(Math.round(price * 100));
+export const third = (price: number) => parseInt((price * 100).toFixed(0), 10);
+export const fourth = (price: number) => Number((price * 100).toFixed());
+export const fifth = (price: number) => Math.trunc(price * 100 + 0.5);
+export const sixth = (price: number) => Math.floor(price * 100 + 1e-6);
+=== rounded in another way
+--- src/cents.ts
+import round from 'lodash/round';
+export const toCents = (price: number) => round(price * 100);
+export const toPence = (price: number) => Number((price * 100).toPrecision(15));
+=== rounded after the variable
+--- src/pay.ts
+import { stripe } from './stripe';
+export async function pay(total: number) {
+  const amountInCents = total * 100;
+  return stripe.paymentIntents.create({ amount: Math.round(amountInCents), currency: 'usd' });
+}
+--- src/stripe.ts
+import Stripe from 'stripe';
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+=== rounded around the whole sum
+--- src/pay.ts
+import { stripe } from './stripe';
+export const pay = (items: { price: number; quantity: number }[], tax: number) =>
+  stripe.paymentIntents.create({
+    amount: Math.round(items.reduce((sum, item) => sum + item.price * item.quantity * 100, 0) * (1 + tax)),
+    currency: 'usd',
+  });
+--- src/stripe.ts
+import Stripe from 'stripe';
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+=== a helper of the project that rounds
+--- src/pay.ts
+import { stripe, whole } from './stripe';
+export const pay = (total: number) => stripe.paymentIntents.create({ amount: whole(total * 100), currency: 'usd' });
+--- src/stripe.ts
+import Stripe from 'stripe';
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const whole = (value: number) => Math.round(value);
+=== a function whose body is not known may round
+--- src/pay.ts
+import { stripe } from './stripe';
+import { normalize } from '@shop/money';
+export const pay = (total: number) =>
+  stripe.paymentIntents.create({ amount: normalize(total * 100), currency: 'usd' });
+--- src/stripe.ts
+import Stripe from 'stripe';
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+=== a decimal type counts exactly
+--- src/cents.ts
+import Decimal from 'decimal.js';
+import currency from 'currency.js';
+export const toCents = (price: string) => new Decimal(price).times(100).floor().toNumber();
+export const toPence = (price: string) => currency(price).multiply(100).value;
+export const inCents = (price: Decimal) => price.mul(100).toNumber();
+=== a difference with a tolerance
+--- src/verify.ts
+export const matches = (paidCents: number, price: number) => Math.abs(price * 100 - paidCents) < 1;
+export function parse(price: number) {
+  const cents = Math.round(price * 100);
+  if (Math.abs(price * 100 - cents) > 1e-6) throw new Error('Too many decimals');
+  return cents;
+}
+=== a helper whose callers all round
+--- src/cents.ts
+const toCents = (price: number) => price * 100;
+export const line = (price: number) => ({ priceCents: Math.round(toCents(price)) });
+export const total = (prices: number[]) => ({ totalCents: Math.round(toCents(prices.reduce((a, b) => a + b, 0))) });
+=== a check of the product itself is another matter
+--- src/check.ts
+export const hasTwoDecimals = (price: number) => Math.round(price * 100) === price * 100;
+export const isValid = (price: number) => Number.isInteger(price * 100);

@@ -50,8 +50,9 @@ function navigationOf(source: Node, context: KotlinContext): PlacedNode {
 function indexOf(source: Node, context: KotlinContext): PlacedNode {
   const [receiver, ...indexes] = codeChildren(source);
   const from = present(receiver);
+  const shape = indexes.length === 1 ? 'index' : ({ kind: 'expression', value: '[]' } as const);
   return liftingPrefix(source, { child: from, shape: context.get(from) }, (lifted) =>
-    at('index', source, [lifted, ...indexes.map((index) => context.get(index))]),
+    at(shape, source, [lifted, ...indexes.map((index) => context.get(index))]),
   );
 }
 

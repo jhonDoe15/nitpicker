@@ -2,6 +2,8 @@ import ast
 
 from near_tree_parts import NONE, BaseConverter, flat, literal_of, located, operator
 
+EXPRESSION = "expression"
+
 
 class StatementConverter(BaseConverter):
     def looped(self, loop, value, source):
@@ -97,13 +99,14 @@ class StatementConverter(BaseConverter):
                 return [part[0] for part in parts]
         if isinstance(pattern, ast.MatchAs) and pattern.pattern is None and pattern.name is None:
             return []
-        segment = ast.get_source_segment(self.text, pattern) or type(pattern).__name__
+        segment = self.source_lines.segment(pattern) or type(pattern).__name__
         return [located("expression", pattern, value="pattern:" + flat(segment))]
 
     def match_case(self, case):
         labels = self.pattern_labels(case.pattern)
         if case.guard is not None:
-            guard = located("expression", case.guard, value="guard:" + flat(ast.get_source_segment(self.text, case.guard) or ""))
+            condition = flat(self.source_lines.segment(case.guard) or "")
+            guard = located(EXPRESSION, case.guard, value="guard:" + condition)
             labels.append(guard)
         label = located("statement", case.pattern, labels, value="label")
         return located("statement", case.pattern, [label, self.block(case.body, case.pattern)], value="rule")

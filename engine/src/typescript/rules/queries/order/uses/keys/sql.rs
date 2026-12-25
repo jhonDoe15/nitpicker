@@ -16,7 +16,7 @@ static WORD_OR_BRACKET: LazyLock<Regex> = LazyLock::new(|| pattern("(?i)'[^']*'|
 static IN_BRACKETS: LazyLock<Regex> = LazyLock::new(|| pattern(r"^{s}*\(([^()]*)\){s}*$"));
 static SQL_PART: LazyLock<Regex> = LazyLock::new(|| pattern(r#"^(\{[0-9]+\}|"?{w}+"?)([^0-9A-Za-z_].*)?$"#));
 static SQL_TEST: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"(?i)^(?:=(?<value>[^=].*)|is{s}+(?<negated>not{s}+)?(?<empty>null)|in{s}*\((?<list>[^()]*)\))$")
+    pattern(r"(?i)^(?<operator>=|<>|!=|is{s}+(?:not{s}+)?null{b}|(?:not{s}+)?in{b})(?<operand>.*)$")
 });
 static SQL_VALUE: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"(?i)^{s}*(?:'(?<text>[^']*)'|(?<plain>true|false|[0-9]+)|\{(?<index>[0-9]+)\})(?:::{w}+)?{s}*$"));
@@ -49,12 +49,26 @@ pub struct Parts {
     pub whole: bool,
 }
 
-struct Sql<'t, 'm, 'c, 'a, 's> {
-    tables: &'t Tables<'m, 'c, 'a, 's>,
+fn is_space(letter: char) -> bool {
+    letter.is_whitespace() || letter == '\u{FEFF}'
+}
+
+fn sql_kind(operator: &str) -> Kind {
+    match operator {
+        "=" => Kind::Value,
+        "in" => Kind::Listed,
+        "is null" => Kind::Null,
+        "is not null" => Kind::Set,
+        _ => Kind::NoneOf,
+    }
+}
+
+struct Sql<'t, 'c, 'a, 's> {
+    tables: &'t Tables<'c, 'a, 's>,
     expressions: Vec<Node<'s>>,
 }
 
-impl<'s> Sql<'_, '_, '_, '_, 's> {
+impl<'s> Sql<'_, '_, '_, 's> {
     fn expression(&self, index: &str) -> Option<Node<'s>> {
         self.expressions.get(index.parse::<usize>().ok()?).copied()
     }
@@ -86,19 +100,23 @@ impl<'s> Sql<'_, '_, '_, '_, 's> {
         let part = SQL_PART.captures(part.trim())?;
         let column = self.column(&part[1])?;
         let found = SQL_TEST.captures(part.get(2).map_or("= true", |test| test.as_str().trim()))?;
-        if found.name("empty").is_some() {
-            let kind = if found.name("negated").is_some() { Kind::Set } else { Kind::Null };
-            return Some(Fact { column, kind, texts: Vec::new() });
+        let words: Vec<String> = found["operator"].split(is_space).filter(|word| !word.is_empty()).map(str::to_ascii_lowercase).collect();
+        let kind = sql_kind(&words.join(" "));
+        Some(Fact { column, kind, texts: self.operand_texts(&words, &found["operand"])? })
+    }
+
+    /// `operandTexts`.
+    fn operand_texts(&self, words: &[String], operand: &str) -> Option<Vec<String>> {
+        match words.last().map(String::as_str) {
+            Some("null") => operand.is_empty().then(Vec::new),
+            Some("in") => self.list_texts(IN_BRACKETS.captures(operand)?.get(1)?.as_str()),
+            _ => self.texts(operand),
         }
-        if let Some(list) = found.name("list") {
-            return Some(Fact { column, kind: Kind::Listed, texts: self.list_texts(list.as_str())? });
-        }
-        Some(Fact { column, kind: Kind::Value, texts: self.texts(found.name("value")?.as_str())? })
     }
 }
 
 /// `sqlFacts`: the parts of a `sql` template.
-pub fn sql_facts<'s>(tables: &Tables<'_, '_, '_, 's>, template: Node<'s>) -> Parts {
+pub fn sql_facts<'s>(tables: &Tables<'_, '_, 's>, template: Node<'s>) -> Parts {
     let written: String = template
         .nodes("quasis")
         .into_iter()

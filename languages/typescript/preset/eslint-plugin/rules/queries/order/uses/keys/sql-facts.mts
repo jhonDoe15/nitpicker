@@ -6,6 +6,7 @@ import {
   ONE_OF,
   NULL,
   ownColumn,
+  NONE_OF,
   NOT_NULL,
   VALUE,
   valueTexts,
@@ -15,7 +16,6 @@ import {
 
 type Parts = { readonly facts: readonly Fact[]; readonly isWhole: boolean };
 type Sql = { readonly tables: Tables; readonly expressions: readonly TSESTree.Node[] };
-type Compared = { readonly list: string | undefined; readonly value: string | undefined };
 
 const NAMED_TEXT = /^\s*(?:(?<owner>\w+)\.)?(?<name>\w+)\s*=\s*(?::\w+|\?|\$\d+|'[^']*'|\d+)\s*$/u;
 const UNCLEAR_TEXT = /\b(?:case|or)\b/iu;
@@ -23,8 +23,17 @@ const WORD_OR_BRACKET = /'[^']*'|[()]|\b(?:and|between)\b/giu;
 const AND_LENGTH = 3;
 const IN_BRACKETS = /^\s*\((?<inner>[^()]*)\)\s*$/u;
 const SQL_PART = /^(?<column>\{\d+\}|"?\w+"?)(?<test>\W.*)?$/su;
-const SQL_TEST =
-  /^(?:=(?<value>[^=].*)|is\s+(?<negated>not\s+)?(?<empty>null)|in\s*\((?<list>[^()]*)\))$/isu;
+const SQL_TEST = /^(?<operator>=|<>|!=|is\s+(?:not\s+)?null\b|(?:not\s+)?in\b)(?<operand>.*)$/isu;
+const SPACES = /\s+/gu;
+const SQL_KINDS = new Map<string, Fact['kind']>([
+  ['=', VALUE],
+  ['<>', NONE_OF],
+  ['!=', NONE_OF],
+  ['in', ONE_OF],
+  ['not in', NONE_OF],
+  ['is null', NULL],
+  ['is not null', NOT_NULL],
+]);
 const SQL_VALUE =
   /^\s*(?:'(?<text>[^']*)'|(?<plain>true|false|\d+)|\{(?<index>\d+)\})(?:::\w+)?\s*$/iu;
 const EXPRESSION = /^\{(?<index>\d+)\}$/u;
@@ -93,17 +102,23 @@ function listTexts(sql: Sql, list: string): readonly string[] | undefined {
   return texts.length < items.length ? undefined : texts.flat();
 }
 
-function comparedFact(sql: Sql, column: string, { list, value }: Compared): Fact | undefined {
-  const isList = list !== undefined;
-  const texts = isList ? listTexts(sql, list) : textsOf(sql, value ?? '');
-  return texts && { column, kind: isList ? ONE_OF : VALUE, texts };
+function operandTexts(sql: Sql, operator: string, operand: string): readonly string[] | undefined {
+  if (operator.startsWith('is')) {
+    return operand === '' ? [] : undefined;
+  }
+  if (!operator.endsWith('in')) {
+    return textsOf(sql, operand);
+  }
+  const list = IN_BRACKETS.exec(operand)?.groups?.['inner'];
+  return list === undefined ? undefined : listTexts(sql, list);
 }
 
 function testedFact(sql: Sql, column: string, test: string): Fact | undefined {
-  const { empty, negated, list, value } = SQL_TEST.exec(test)?.groups ?? {};
-  return empty === undefined
-    ? comparedFact(sql, column, { list, value })
-    : { column, kind: negated === undefined ? NULL : NOT_NULL, texts: [] };
+  const { operator, operand } = SQL_TEST.exec(test)?.groups ?? {};
+  const word = operator?.toLowerCase().replaceAll(SPACES, ' ') ?? '';
+  const kind = SQL_KINDS.get(word);
+  const texts = operandTexts(sql, word, operand ?? '');
+  return kind && texts && { column, kind, texts };
 }
 
 function partFact(sql: Sql, part: string): Fact | undefined {

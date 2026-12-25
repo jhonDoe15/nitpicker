@@ -1,6 +1,6 @@
-import path from 'node:path';
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
 import { rule } from '../../no-unordered-query.mts';
+import { importedQueries, on, query } from './test-support/one-row-queries.mts';
 
 const IMPORTS = `import { alias, index, integer, pgTable, primaryKey, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
 import { and, eq, inArray, isNotNull, isNull, not, or, sql } from 'drizzle-orm';`;
@@ -14,10 +14,6 @@ const invites = pgTable('invites', {
   email: text('email'),
 }, (t) => [uniqueIndex('invites_team_slot').on(t.teamId, t.slot), index('invites_email').on(t.email)]);`;
 const page = (form: string) => [{ messageId: 'page', data: { form } }];
-const query = (tables: string, body: string) =>
-  `${tables}\nexport async function f(db, id, n, other) { return ${body}; }`;
-const on = (table: string, filter: string) =>
-  `db.select().from(${table}).where(${filter}).limit(1)`;
 const invite = (filter: string) => query(TABLES, on('invites', filter));
 const many = (filter: string) => ({ code: invite(filter), errors: page('limit(1)') });
 
@@ -217,8 +213,6 @@ typescriptRuleTester().run('no-unordered-query: a unique index over some of the 
       ["eq(t.status, 'active')", "inArray(seats.status, ['active', 'open'])"],
       ["eq(t.status, 'active')", "inArray(seats.status, ['active', n])"],
       ['eq(t.status, ACTIVE)', "eq(seats.status, 'active')"],
-      ["ne(t.status, 'open')", "eq(seats.status, 'active')"],
-      ["sql`${t.status} != 'open'`", "eq(seats.status, 'active')"],
       ["sql`${t.status} like 'a%'`", "eq(seats.status, 'active')"],
       ["sql`${t.status} = 'active' or ${t.slot} = 1`", "eq(seats.status, 'active')"],
       ["sql`${t.status} in ('open', upper)`", "eq(seats.status, 'open')"],
@@ -275,33 +269,24 @@ typescriptRuleTester().run('no-unordered-query: one row through joins', rule, {
   ].map((code) => ({ code, errors: page('limit(1)') })),
 });
 
-const FIXTURES = path.resolve(
-  import.meta.dirname,
-  '../../../../../../../../../engine/tests/fixtures/typescript-data-rules/no-unordered-query',
-);
 const HEAD = `import { and, eq, isNotNull } from 'drizzle-orm';
 import * as schema from './schema';
 import { invites, places, teams } from './schema';
 import own from './tables';
 import { missing } from './not-there';`;
-const imported = (body: string) => ({
-  filename: path.join(FIXTURES, 'query.ts'),
-  code: query(HEAD, body),
-});
-
 typescriptRuleTester().run('no-unordered-query: a table of another file', rule, {
-  valid: [
+  valid: importedQueries(HEAD, [
     on('invites', 'eq(invites.code, id)'),
     on('invites', 'and(eq(invites.teamId, id), eq(invites.slot, n))'),
     on('schema.invites', 'eq(schema.invites.code, id)'),
     on('places', 'eq(places.place, id)'),
     on('teams', 'eq(teams.slug, id)'),
     on('own', 'eq(own.slug, id)'),
-  ].map(imported),
-  invalid: [
+  ]),
+  invalid: importedQueries(HEAD, [
     on('invites', 'eq(invites.email, id)'),
     on('invites', 'and(eq(invites.teamId, id), isNotNull(invites.slot))'),
     on('places', 'eq(places.room, id)'),
     on('missing', 'eq(missing.code, id)'),
-  ].map((body) => ({ ...imported(body), errors: page('limit(1)') })),
+  ]).map((form) => ({ ...form, errors: page('limit(1)') })),
 });
