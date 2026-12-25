@@ -92,3 +92,45 @@ describe.skipIf(engine === undefined)('a dropped error that was missed', () => {
     expect(droppedLines(inRun(statement))).toEqual([statement]);
   });
 });
+
+const BOT =
+  'pub struct Bot;\n\nimpl Bot {\n    fn reply(&self, path: &Path) -> io::Result<()> {\n        self.send_msg(path)\n    }\n\n    fn reply_action(&self, path: &Path) -> io::Result<()> {\n        self.send_msg(path)\n    }\n\n    fn send_msg(&self, path: &Path) -> io::Result<()> {\n        fs::write(path, "hello")\n    }\n\n    fn kick(&self, path: &Path) -> io::Result<()> {\n        self.send_msg(path)\n    }\n\n';
+
+function inBot(statement: string): string {
+  return `${BOT}    pub fn run(&self, path: &Path) {\n        ${statement}\n    }\n}\n`;
+}
+
+describe.skipIf(engine === undefined)('a chat reply', () => {
+  it.each([
+    'self.reply(path).ok();',
+    'self.reply_action(path).ok();',
+    'self.send_msg(path).ok();',
+    'let _ = self.reply(path);',
+  ])('is a send, so it stays silent: %s', (statement) => {
+    expect(droppedLines(inBot(statement))).toEqual([]);
+  });
+
+  it('is not an action that goes the same way', () => {
+    expect(droppedLines(inBot('self.kick(path).ok();'))).toEqual(['self.kick(path).ok();']);
+  });
+});
+
+describe.skipIf(engine === undefined)('a function that logs its failure and returns it', () => {
+  const JOIN =
+    'fn join(path: &Path) -> io::Result<()> {\n    match fs::write(path, "x") {\n        Ok(()) => Ok(()),\n        Err(error) => {\n            eprintln!("{error}");\n            Err(error)\n        }\n    }\n}\n\n';
+  const SOME =
+    'fn join(path: &Path) -> io::Result<()> {\n    fs::write(path, "a")?;\n    match fs::write(path, "x") {\n        Ok(()) => Ok(()),\n        Err(error) => {\n            eprintln!("{error}");\n            Err(error)\n        }\n    }\n}\n\n';
+  const MAPPED =
+    'fn join(path: &Path) -> io::Result<()> {\n    fs::write(path, "x").inspect_err(|error| eprintln!("{error}"))?;\n    Ok(())\n}\n\n';
+
+  it.each([
+    ['in the arm that returns it', JOIN],
+    ['on the way up', MAPPED],
+  ])('stays silent when every path logs %s', (_, before) => {
+    expect(droppedLines(inRun('join(path).ok();', before))).toEqual([]);
+  });
+
+  it('is told when only some paths log', () => {
+    expect(droppedLines(inRun('join(path).ok();', SOME))).toEqual(['join(path).ok();']);
+  });
+});
