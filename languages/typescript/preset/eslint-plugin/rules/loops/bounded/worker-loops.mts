@@ -13,6 +13,7 @@ import {
   type TestedLoop,
 } from '../shapes/loop-shapes.mts';
 import { isOpenLoop } from '../paging-calls.mts';
+import { endsByLeaving } from '../../support/flow/guard-forms.mts';
 import { readsChanging, unsteadyNames } from './steady-names.mts';
 
 const wordsOf: (name: string) => string[] = untypedWordsOf;
@@ -48,11 +49,6 @@ const STOPS = new Set([
   'started',
 ]);
 const STOP_SUFFIXES = new Set(['requested', 'down', 'signaled', 'signalled']);
-const LEAVING = new Set<string>([
-  AST_NODE_TYPES.ReturnStatement,
-  AST_NODE_TYPES.BreakStatement,
-  AST_NODE_TYPES.ThrowStatement,
-]);
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
 const TAKING_VERBS = new Set<string | undefined>([
   'next',
@@ -122,9 +118,12 @@ function takesSomethingNew(call: Call, loop: LoopNode, context: Context): boolea
     );
 }
 
-function leaves(statement: TSESTree.Statement): boolean {
-  const last = statement.type === AST_NODE_TYPES.BlockStatement ? statement.body.at(-1) : statement;
-  return last !== undefined && LEAVING.has(last.type);
+function endsLoop(statement: TSESTree.Statement): boolean {
+  const skips =
+    statement.type === AST_NODE_TYPES.ContinueStatement ||
+    (statement.type === AST_NODE_TYPES.BlockStatement &&
+      statement.body.at(-1)?.type === AST_NODE_TYPES.ContinueStatement);
+  return !skips && endsByLeaving(statement);
 }
 
 function stopsFromBody({ body }: TestedLoop): boolean {
@@ -134,7 +133,7 @@ function stopsFromBody({ body }: TestedLoop): boolean {
       (statement) =>
         statement.type === AST_NODE_TYPES.IfStatement &&
         statement.alternate === null &&
-        leaves(statement.consequent) &&
+        endsLoop(statement.consequent) &&
         testsOnlyStopFlags(statement.test),
     )
   );

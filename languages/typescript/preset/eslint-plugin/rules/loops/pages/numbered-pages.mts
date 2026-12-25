@@ -88,8 +88,8 @@ function advancedBy(
   const { operator, left, right } = node;
   const sum =
     right.type === AST_NODE_TYPES.BinaryExpression && right.operator === '+' ? right : undefined;
-  const step =
-    operator === '+=' ? right : identifierName(sum?.left) === left.name ? sum?.right : undefined;
+  const added = identifierName(sum?.left) === left.name ? sum?.right : undefined;
+  const step = operator === '+=' ? right : added;
   if (step === undefined) {
     return undefined;
   }

@@ -62,6 +62,7 @@ export const IO_POLICY_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/support/checked-types.mjs',
   'languages/typescript/preset/eslint-plugin/rules/support/flow/consumed.mjs',
   'languages/typescript/preset/eslint-plugin/rules/support/flow/fill-once.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/support/flow/guard-forms.mjs',
   'languages/typescript/preset/eslint-plugin/rules/support/flow/scope-owners.mjs',
   'languages/typescript/preset/eslint-plugin/rules/support/flow/sync-callbacks.mjs',
   'languages/typescript/preset/eslint-plugin/rules/support/io-effects.mjs',

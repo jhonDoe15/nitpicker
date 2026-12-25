@@ -45,7 +45,15 @@ const HEADER = [
   '',
 ].join('\n');
 
-export function loopCases(prefix: string) {
+type Case = { readonly name: string; readonly code: string; readonly filename?: string };
+type Failing = Case & { readonly errors: { readonly messageId: string }[] };
+type LoopCases = {
+  readonly tester: ReturnType<typeof typedIoProject>['tester'];
+  readonly silent: (name: string, statements: string) => Case;
+  readonly reported: (name: string, statements: string, messageId?: string) => Failing;
+};
+
+export function loopCases(prefix: string): LoopCases {
   const { tester, typed } = typedIoProject(prefix, STORE, {}, { ...IO_PACKAGES, knex: KNEX });
   function body(statements: string) {
     return typed(`${HEADER}export async function run() { ${statements} }`);

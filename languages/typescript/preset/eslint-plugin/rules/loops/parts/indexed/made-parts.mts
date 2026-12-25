@@ -41,17 +41,18 @@ function walkOf(node: TSESTree.Node): Walk | undefined {
   return item === undefined ? undefined : { list: node.callee.object, item, body: callback.body };
 }
 
-function startsEmpty(variable: Variable, nodes: readonly TSESTree.Node[]): boolean {
-  return nodes.some(
-    (node) =>
-      node.type === AST_NODE_TYPES.VariableDeclarator &&
-      node.init?.type === AST_NODE_TYPES.ArrayExpression &&
-      node.init.elements.length === 0 &&
-      variable.defs.some((def) => def.node === node),
+function emptyLists(nodes: readonly TSESTree.Node[]): ReadonlySet<TSESTree.Node> {
+  return new Set(
+    nodes.filter(
+      (node) =>
+        node.type === AST_NODE_TYPES.VariableDeclarator &&
+        node.init?.type === AST_NODE_TYPES.ArrayExpression &&
+        node.init.elements.length === 0,
+    ),
   );
 }
 
-function filledBy(walk: Walk, nodes: readonly TSESTree.Node[], context: Context): Variable[] {
+function filledBy(walk: Walk, empty: ReadonlySet<TSESTree.Node>, context: Context): Variable[] {
   const { visitorKeys } = context.sourceCode;
   const items = patternNames(walk.item);
   return descendants(walk.body, visitorKeys, isFunction)
@@ -71,17 +72,18 @@ function filledBy(walk: Walk, nodes: readonly TSESTree.Node[], context: Context)
         : undefined,
     )
     .filter((variable) => variable !== undefined)
-    .filter((variable) => startsEmpty(variable, nodes));
+    .filter((variable) => empty.has(variable.defs[0]?.node ?? walk.body));
 }
 
 function filledLists(parts: readonly Variable[], { found, context }: Pass): Variable[] {
   const nodes = passNodes(found, context.sourceCode.visitorKeys);
+  const empty = emptyLists(nodes);
   return nodes.flatMap((node) => {
     const walk = walkOf(node);
     const walked =
       walk !== undefined &&
       parts.some((part) => part.references.some(({ identifier }) => identifier === walk.list));
-    return walked ? filledBy(walk, nodes, context) : [];
+    return walked ? filledBy(walk, empty, context) : [];
   });
 }
 
@@ -101,10 +103,20 @@ function queriedRows(parts: readonly Variable[], { found, context, takesPart }: 
     });
 }
 
-export function withMadeParts(parts: readonly Variable[], pass: Pass): readonly Variable[] {
-  const known = withMadeValues(parts, pass.found, pass.context);
+function grown(known: readonly Variable[], pass: Pass): readonly Variable[] {
   const added = [...filledLists(known, pass), ...queriedRows(known, pass)].filter(
     (variable) => !known.includes(variable),
   );
-  return added.length === 0 ? known : withMadeParts([...known, ...added], pass);
+  return added.length === 0
+    ? known
+    : withMadeValues([...known, ...added], pass.found, pass.context);
+}
+
+export function withMadeParts(parts: readonly Variable[], pass: Pass): readonly Variable[] {
+  return passNodes(pass.found, pass.context.sourceCode.visitorKeys)
+    .filter((node) => node.type === AST_NODE_TYPES.VariableDeclarator)
+    .reduce<readonly Variable[]>(
+      (known) => grown(known, pass),
+      withMadeValues(parts, pass.found, pass.context),
+    );
 }
