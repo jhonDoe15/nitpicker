@@ -70,7 +70,14 @@ function nameOfMaker(maker: TypeScript.Node): string | undefined {
   return name !== undefined && ts.isIdentifier(name) ? name.text : localNameOf(maker);
 }
 
-export function creationBy(reference: TypeScript.Node): Call | undefined {
+function calledWithHost({ parent }: TypeScript.Node): TypeScript.Node | undefined {
+  return ts.isPropertyAccessExpression(parent) && /^(?:apply|call)$/u.test(parent.name.text)
+    ? parent
+    : undefined;
+}
+
+export function creationBy(node: TypeScript.Node): Call | undefined {
+  const reference = calledWithHost(node) ?? node;
   const { parent } = reference;
   return isCall(parent) && parent.expression === reference ? parent : undefined;
 }
@@ -82,10 +89,14 @@ function isRenamed({ parent }: TypeScript.Node): boolean {
   );
 }
 
+function isBound(node: TypeScript.Node): boolean {
+  return ts.isPropertyAccessExpression(node) && node.name.text === 'bind';
+}
+
 function isMention({ parent }: TypeScript.Node): boolean {
   return (
     ts.isTypeNode(parent) ||
-    MENTIONING.has(parent.kind) ||
+    (MENTIONING.has(parent.kind) && !isBound(parent)) ||
     (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword)
   );
 }
@@ -127,7 +138,11 @@ function moduleNameOf(fileName: string): string {
   return name === 'index' ? folder : name;
 }
 
-function importedNames(file: TypeScript.SourceFile, name: string, module: string): string[] {
+function importedNames(
+  file: TypeScript.SourceFile,
+  name: string,
+  module: string | undefined,
+): string[] {
   return file.statements.filter(ts.isImportDeclaration).flatMap((statement) => {
     const { importClause, moduleSpecifier } = statement;
     const isOwnModule =
@@ -150,12 +165,13 @@ function namesIn(
   maker: TypeScript.Node,
 ): TypeScript.Identifier[] {
   const owner = maker.getSourceFile().fileName;
-  const module = moduleNameOf(owner);
+  const isOfMember = memberOf(maker) !== undefined;
+  const module = isOfMember ? undefined : moduleNameOf(owner);
   const files = program
     .getSourceFiles()
     .filter((file) => isProjectSource(file, NO_PATH) && !isTestBeside(file.fileName, owner))
-    .filter(({ text }) => text.includes(name) || text.includes(module));
-  if (memberOf(maker) !== undefined && files.length > MOST_FILES_WITH_A_MEMBER) {
+    .filter(({ text }) => text.includes(name) || (module !== undefined && text.includes(module)));
+  if (isOfMember && files.length > MOST_FILES_WITH_A_MEMBER) {
     return [];
   }
   return files.flatMap((file) => {
@@ -184,6 +200,18 @@ function isSignature(declaration: TypeScript.Declaration): boolean {
   );
 }
 
+function isBuiltCopy(declaration: TypeScript.Declaration, maker: TypeScript.Node): boolean {
+  const { fileName, isDeclarationFile } = declaration.getSourceFile();
+  return (
+    isDeclarationFile &&
+    !fileName.includes('/node_modules/') &&
+    declaration.kind === maker.kind &&
+    localNameOf(declaration) === localNameOf(maker) &&
+    moduleNameOf(fileName.replace(/\.d\.[cm]?ts$/u, '.ts')) ===
+      moduleNameOf(maker.getSourceFile().fileName)
+  );
+}
+
 function standsFor(checker: TypeScript.TypeChecker, maker: TypeScript.Node, name: string) {
   const member = memberOf(maker);
   const contracts = member === undefined ? [] : contractsOf(checker, member);
@@ -197,19 +225,29 @@ function standsFor(checker: TypeScript.TypeChecker, maker: TypeScript.Node, name
     );
   }
   function declarationsAt(node: TypeScript.Node): readonly TypeScript.Declaration[] {
-    return checker.getTypeAtLocation(node).getSymbol()?.declarations ?? [];
+    const property = ts.isPropertyAccessExpression(node)
+      ? checker.getSymbolAtLocation(node.name)
+      : undefined;
+    return [checker.getTypeAtLocation(node).getSymbol(), property].flatMap(
+      (symbol) => symbol?.declarations ?? [],
+    );
   }
   function isMaker(node: TypeScript.Node): boolean {
     return declarationsAt(node).some(
       (each) => each === maker || promised.has(each) || promised.has(each.parent),
     );
   }
+  function mayBeMember(node: TypeScript.Node, declarations: readonly TypeScript.Declaration[]) {
+    const isAny = (checker.getTypeAtLocation(node).flags & ts.TypeFlags.Any) !== 0;
+    const isUnknown = (isAny || declarations.length === 0) && creationBy(node) !== undefined;
+    return isUnknown || (declarations.some(isSignature) && fits(node));
+  }
   function mayBeMaker(node: TypeScript.Node): boolean {
     const declarations = declarationsAt(node);
-    const isUnknown = declarations.length === 0 && creationBy(node) !== undefined;
     return (
       isMaker(node) ||
-      (member !== undefined && (isUnknown || (declarations.some(isSignature) && fits(node))))
+      declarations.some((each) => isBuiltCopy(each, maker)) ||
+      (member !== undefined && mayBeMember(node, declarations))
     );
   }
   return { isMaker, mayBeMaker };

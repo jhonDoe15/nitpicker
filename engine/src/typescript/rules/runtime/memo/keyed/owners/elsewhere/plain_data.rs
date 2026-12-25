@@ -45,7 +45,7 @@ fn member_types(types: &mut Types, kind: &Type) -> Option<Vec<Type>> {
         found.extend(types.type_of_symbol(&property));
     }
     found.extend(types.index_value_types(kind));
-    Some(found)
+    (!found.is_empty()).then_some(found)
 }
 
 /// `innerTypes`: `None` when the type can hold what nobody can tell, such as a function.

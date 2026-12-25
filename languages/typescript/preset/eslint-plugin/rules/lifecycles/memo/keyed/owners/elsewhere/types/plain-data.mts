@@ -36,12 +36,11 @@ function isReference(type: Type): type is TypeScript.TypeReference {
 
 function memberTypes(checker: Checker, type: Type): readonly Type[] | undefined {
   const signatures = [...type.getCallSignatures(), ...type.getConstructSignatures()];
-  return signatures.length > 0
-    ? undefined
-    : [
-        ...checker.getPropertiesOfType(type).map((each) => checker.getTypeOfSymbol(each)),
-        ...checker.getIndexInfosOfType(type).map((each) => each.type),
-      ];
+  const members = [
+    ...checker.getPropertiesOfType(type).map((each) => checker.getTypeOfSymbol(each)),
+    ...checker.getIndexInfosOfType(type).map((each) => each.type),
+  ];
+  return signatures.length > 0 || members.length === 0 ? undefined : members;
 }
 
 function innerTypes(checker: Checker, type: Type): readonly Type[] | undefined {
