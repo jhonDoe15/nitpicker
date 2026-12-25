@@ -91,7 +91,7 @@ pub(crate) fn jdk_modules() -> Vec<PathBuf> {
         return vec![image];
     }
     if modules.is_empty() {
-        eprintln!("nitpicker-engine: no jmods folder or lib/modules under NITPICKER_JDK or JAVA_HOME; JDK types are unknown");
+        eprintln!("nitpicker-engine: no jmods folder or lib/modules under --jdk or JAVA_HOME; JDK types are unknown");
     }
     modules
 }

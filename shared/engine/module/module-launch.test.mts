@@ -261,34 +261,7 @@ describe('moduleLaunch', () => {
     ]);
   });
 
-  it('takes NITPICKER_JDK before JAVA_HOME and leaves an empty one alone, as the engine does', () => {
-    const handBack = writingHandBack([]);
-    const engine = engineOf((argumentList) =>
-      argumentList.includes('java-module') ? handBack(argumentList) : DONE,
-    );
-    const launch = moduleLaunch(engine.launch);
-    const calls = [
-      launch(['--files', 'a.txt', '--jdk', '/own', '--out', 'a.json'], {
-        ...OPTIONS,
-        environment: { NITPICKER_JDK: '/own', JAVA_HOME: '/home' },
-      }),
-      launch(['--files', 'b.txt', '--out', 'b.json'], {
-        ...OPTIONS,
-        environment: { NITPICKER_JDK: '/own', JAVA_HOME: '/home' },
-      }),
-      launch(['--files', 'c.txt', '--out', 'c.json'], {
-        ...OPTIONS,
-        environment: { NITPICKER_JDK: '', JAVA_HOME: '/home' },
-      }),
-    ];
-
-    expect(calls.map((wait) => wait())).toStrictEqual([DONE, DONE, DONE]);
-    expect(
-      engine.calls.map(({ argumentList }) => argumentList.includes('java-module')),
-    ).toStrictEqual([true, false]);
-  });
-
-  it('leaves an empty JAVA_HOME alone when NITPICKER_JDK is not set', () => {
+  it('leaves an empty JAVA_HOME alone', () => {
     const handBack = writingHandBack([]);
     const engine = engineOf((argumentList) =>
       argumentList.includes('java-module') ? handBack(argumentList) : DONE,
@@ -338,7 +311,7 @@ describe('moduleLaunch', () => {
       request.indexOf('];', request.indexOf('PER_REQUEST')),
     );
     const perRequest = [...listed.matchAll(/"(--[a-z-]+)"/gu)].map(([, flag]) => flag);
-    const all = [...settings.matchAll(/setting\("(--[a-z-]+)", "[^"]*", (None|Some)/gu)].map(
+    const all = [...settings.matchAll(/setting\("(--[a-z-]+)", (None|Some)/gu)].map(
       ([, flag, value]) => [flag ?? '', value === 'Some'] as const,
     );
 

@@ -43,11 +43,10 @@ const writing: EngineStart = (argumentList) => {
 describe('forbiddenApisOnEngine', () => {
   it('runs forbidden-apis with the signatures, report, class path list, --jdk and every class folder', () => {
     const { plan, environment, log } = setup();
-    const calls: { argumentList: readonly string[]; jdk: string | undefined; listed: string }[] =
-      [];
+    const calls: { argumentList: readonly string[]; listed: string }[] = [];
     const run: EngineStart = (argumentList, options) => {
       const listed = readFileSync(String(argumentList[6]), 'utf8');
-      calls.push({ argumentList, jdk: options.environment['NITPICKER_JDK'], listed });
+      calls.push({ argumentList, listed });
       return writing(argumentList, options);
     };
 
@@ -63,7 +62,6 @@ describe('forbiddenApisOnEngine', () => {
           ...['--jdk', plan.javaHome],
           ...plan.classDirectories,
         ],
-        jdk: undefined,
         listed: '/libs/a.jar\n/libs/b.jar\n',
       },
     ]);

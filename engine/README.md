@@ -92,11 +92,9 @@ keyed by the request (`JavaProject::run`, the id of the compiled XPath and custo
 (`{"xpath-rules": "rules.json", "lombok": true, "custom-rules": ["a.yaml", "b.yaml"]}`); it may stand anywhere among
 the flags (`src/engine/run_file.rs`).
 
-The environment variables that carried these settings (`NP_XPATH_RULES`, `NP_SUPPRESS_MARKER`, `NITPICKER_JDK`,
-`NP_EP_MAY_REPORT`, `NP_DBG`, `NITPICKER_ENGINE_TRACE`, ...) are still read for one release when no flag gives the
-setting, each with a line `nitpicker-engine: <variable> is deprecated; use <flag>` on stderr. `JAVA_HOME` stays the
-default of `--jdk`. Variables read only by `cargo test` (`NP_UPDATE_VOUCHED`, `NP_DOC_TREES`, ...) are not run
-settings and stay.
+`JAVA_HOME` is the default of `--jdk`. With `NITPICKER_ENGINE_TRACE` set, nitpicker passes
+`--debug trace` to its lint and typed check runs. Variables read only by `cargo test` (`NP_UPDATE_VOUCHED`, `NP_DOC_TREES`, ...)
+are not run settings.
 
 ## Command line
 

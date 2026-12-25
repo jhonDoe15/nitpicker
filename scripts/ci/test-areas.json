@@ -369,8 +369,8 @@
       "file": "languages/typescript/fix/project/dead-files/dead-file-guard.mts",
       "kind": "repo-files",
       "calls": [
-        "require(checkoutModulePath(fileURLToPath(new URL('../edits/declines.mjs', import.meta.url))))",
-        "require(checkoutModulePath(fileURLToPath(new URL('../model/project-model.mjs', import.meta.url))), )"
+        "require(fileURLToPath(checkoutModuleUrl(new URL('../edits/declines.mjs', import.meta.url))))",
+        "require(fileURLToPath(checkoutModuleUrl(new URL('../model/project-model.mjs', import.meta.url))), )"
       ],
       "loads": [
         "languages/typescript/fix/project/model/project-model.m?s",
@@ -394,7 +394,7 @@
     {
       "file": "languages/typescript/fix/project/lazy-recipe.mts",
       "kind": "repo-files",
-      "calls": ["require(checkoutModulePath(fileURLToPath(new URL(module, import.meta.url))), )"],
+      "calls": ["require(fileURLToPath(checkoutModuleUrl(new URL(module, import.meta.url))), )"],
       "loads": ["languages/typescript/fix/project/**", "!**/*.test.*"],
       "reason": "Loads a recipe module named relative to this module by project-recipes.mts."
     },

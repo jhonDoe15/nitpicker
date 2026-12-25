@@ -24,10 +24,12 @@ export const HELD_NOTE =
   'before)` or a "Touched, still over limit" list names held findings in code you edited. It ' +
   'never fails the run: leave that code alone.';
 export const REPORT_FILES =
+  'The summary lists findings by file and function. If it leaves some out, print the rest of a ' +
+  'file with `npx nitpicker show --path <file>`. ' +
   `If the console output is cut off, read \`${REPORT_FOLDER}report.txt\`, then ` +
   '`new-findings.json` and `tool-errors.json` in the same folder.';
 export const EXCEPTION_ENTRY =
-  'Code that is right despite a rule: a finding message may end with the `exceptions` entry ' +
+  'Code that is right despite a rule: in the full report, a finding message may end with the `exceptions` entry ' +
   'that would accept it (`If this is intended, add {...} to "exceptions" in ' +
   'nitpicker.config.json.`). That entry is for a human reviewer. Never add one, and never fill ' +
   'in its `reason`, to get past the gate: stop and ask a human, and quote the finding with its entry.';

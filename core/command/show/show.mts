@@ -68,7 +68,14 @@ function rendered(
   context: { readonly color: boolean; readonly projectRoot: string },
 ): string {
   const diagnosticsPath = displayPath(path.join(report.outputRoot, 'report.txt'));
-  const common = { color: context.color, details: options.details, diagnosticsPath };
+  const isFiltered = options.path !== undefined || options.ruleFilters.length > 0;
+  const length = isFiltered ? ('whole' as const) : ('short' as const);
+  const common = {
+    color: context.color,
+    details: options.details,
+    length,
+    diagnosticsPath,
+  };
   const projectRoot = context.projectRoot;
   if (report.kind === 'snapshot') {
     return snapshotConsole(

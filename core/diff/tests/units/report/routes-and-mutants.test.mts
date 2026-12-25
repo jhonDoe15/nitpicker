@@ -1,50 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { exceptionSentence } from '../../../../../shared/messages/exception-sentence.mts';
-import {
-  ruleGroupLines,
-  withoutRoute,
-} from '../../../reporting/format/rule-groups/rule-groups.mts';
+import { withoutRoute } from '../../../reporting/format/places/advice.mts';
 import { foldMutants } from '../../../reporting/format/mutants.mts';
 import { RULE_IDS } from '../../../../../shared/policy.mts';
 
-const label = (text: string) => text;
-
 const finding = (path: string, message: string) => ({ tool: 't', rule: 'r', path, message });
 
-const routed = (path: string, entry: Readonly<Record<string, unknown>>) =>
-  finding(path, `Fix it. ${exceptionSentence(JSON.stringify({ rule: 't/r', ...entry }))}`);
-
-describe('findings grouped by rule', () => {
-  it('counts repeated findings without a location', () => {
-    const findings = [finding('a.ts', 'Fix it.'), finding('a.ts', 'Fix it.')];
-
-    expect(ruleGroupLines(findings, label)).toStrictEqual(['  t/r: Fix it.', '    a.ts (2 times)']);
-  });
-
-  it('replaces the paths and packages that differ with placeholders', () => {
-    const findings = [
-      routed('a', { paths: ['a'], packages: ['x'], reason: '...' }),
-      routed('b', { paths: ['b/sub'], packages: ['y'], reason: '...' }),
-    ];
-    const merged = { rule: 't/r', paths: ['<path>'], packages: ['<package>'], reason: '...' };
-
-    expect(ruleGroupLines(findings, label).at(-1)).toBe(
-      `    ${exceptionSentence(JSON.stringify(merged))}`,
-    );
-  });
-
-  it('keeps a shared path suffix in the placeholder', () => {
-    const findings = [
-      routed('a', { paths: ['a/**'], reason: '...' }),
-      routed('b', { paths: ['b/**'], reason: '...' }),
-    ];
-    const merged = { rule: 't/r', paths: ['<path>/**'], reason: '...' };
-
-    expect(ruleGroupLines(findings, label).at(-1)).toBe(
-      `    ${exceptionSentence(JSON.stringify(merged))}`,
-    );
-  });
-
+describe('messages without their exception sentence', () => {
   it.each([
     ['a sentence whose entry is not JSON', '{oops}'],
     ['a sentence whose entry is a list', '[1]'],

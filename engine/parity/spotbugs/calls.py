@@ -1,7 +1,7 @@
 """calls.py <classes dir> <engine calls.tsv> [samples]
 
 Compares the class call graph the visiting order is built from: the calls javap shows in the class files
-against the ones the engine wrote with NP_SB_CALLS=<engine calls.tsv>. An edge is a class calling a method or
+against the ones the engine wrote with --debug spotbugs-calls=<engine calls.tsv>. An edge is a class calling a method or
 constructor, taking or returning an object, of another class of the folder that is not an interface.
 """
 import os
