@@ -1,6 +1,16 @@
 use super::shape::{Field, Shape, Value};
 
 impl<'a> Value<'a> {
+    pub fn is_empty_default(&self) -> bool {
+        let empty = match &self.shape {
+            Shape::Plain => true,
+            Shape::Object(object) => object.fields.is_empty() && object.rest.is_none(),
+            Shape::List(element) => element.is_empty_default(),
+            _ => false,
+        };
+        empty && !self.stored && self.origins.is_empty()
+    }
+
     pub fn or_element(self, other: Value<'a>) -> Value<'a> {
         match (&self.shape, &other.shape) {
             (Shape::Schema(left), Shape::Schema(right)) => {
@@ -39,6 +49,8 @@ impl<'a> Value<'a> {
         match (&self.shape, &other.shape) {
             _ if constant(&self) && server(&other) => other,
             _ if constant(&other) && server(&self) => self,
+            (Shape::Caller, _) if other.is_empty_default() => self,
+            (_, Shape::Caller) if self.is_empty_default() => other,
             _ if server(&self) && !other.reaching().is_empty() => self,
             _ if server(&other) && !self.reaching().is_empty() => other,
             (Shape::Object(left), Shape::Object(right)) => {

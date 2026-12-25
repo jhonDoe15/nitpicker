@@ -40,7 +40,8 @@ pub(super) fn scaled<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
 }
 
 pub(super) fn fallback<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
-    if left.reaching().is_empty() && left.stored {
+    let request = matches!(left.shape, Shape::Caller) && right.is_empty_default();
+    if request || (left.reaching().is_empty() && left.stored) {
         left
     } else {
         left.with(&right)

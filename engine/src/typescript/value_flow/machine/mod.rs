@@ -33,7 +33,7 @@ pub trait Rules<'a> {
     fn limit(&mut self);
 }
 
-const MAX_DEPTH: usize = 12;
+const MAX_DEPTH: usize = 24;
 const MAX_STEPS: usize = 60_000;
 
 pub struct Machine<'m, 'a, R> {
@@ -50,6 +50,7 @@ pub struct Machine<'m, 'a, R> {
     returns: Vec<Vec<Value<'a>>>,
     this: Option<Value<'a>>,
     depth: usize,
+    running: Vec<(usize, u32)>,
     steps: usize,
 }
 
@@ -69,6 +70,7 @@ impl<'m, 'a, R: Rules<'a>> Machine<'m, 'a, R> {
             returns: Vec::new(),
             this: None,
             depth: 0,
+            running: Vec::new(),
             steps: 0,
         }
     }
@@ -189,9 +191,11 @@ impl<'m, 'a, R: Rules<'a>> Machine<'m, 'a, R> {
         this: Option<Value<'a>>,
         arguments: &[Value<'a>],
     ) -> Value<'a> {
-        if self.spent() {
+        let body = (module, function.span().start);
+        if self.running.contains(&body) || self.spent() {
             return Value::server();
         }
+        self.running.push(body);
         self.depth += 1;
         let outer = std::mem::replace(&mut self.module, module);
         let lexical = self.written(function.span()).is_some();
@@ -232,6 +236,7 @@ impl<'m, 'a, R: Rules<'a>> Machine<'m, 'a, R> {
         self.this = kept;
         self.module = outer;
         self.depth -= 1;
+        self.running.pop();
         result
     }
 }

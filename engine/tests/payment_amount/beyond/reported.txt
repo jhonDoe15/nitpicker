@@ -81,3 +81,14 @@ export const buy = actionClient
   .action(async ({ parsedInput }) => {
     await stripe.paymentIntents.create({ amount: «parsedInput.price», currency: 'usd' });
   });
+=== a body with an empty object or list in its place keeps its names
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const body = req.body || {};
+  const items = Array.isArray(body.items) ? body.items : [];
+  let total = 0;
+  items.forEach((item) => { total += Number(item.unitAmount); });
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd' });
+  res.sendStatus(204);
+}
