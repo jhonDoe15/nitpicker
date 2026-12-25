@@ -1,0 +1,47 @@
+{
+  "issue": 6099,
+  "language": "rust",
+  "rules": ["no-allocating-sort-key"],
+  "expect": "Reports a sort whose key closure builds a new string, path or list for every comparison. No wrong reports.",
+  "cases": [
+    {
+      "name": "tract-layout",
+      "kind": "sample",
+      "repo": "https://github.com/sonos/tract",
+      "commit": "179de706cc7fc28d35af6ca4a98ad51295f1c722",
+      "files": ["core/src/optim/cnn_layout/mincut.rs"],
+      "at": [
+        {
+          "file": "core/src/optim/cnn_layout/mincut.rs",
+          "lines": [255, 255]
+        }
+      ]
+    },
+    {
+      "name": "cargo-chef-skeleton",
+      "kind": "sample",
+      "repo": "https://github.com/LukeMathWalker/cargo-chef",
+      "commit": "7acf1daaf01fe7770f8350fd1ce879522ee9de19",
+      "files": ["src"],
+      "at": [
+        {
+          "file": "src/skeleton/mod.rs",
+          "lines": [71, 71]
+        }
+      ]
+    },
+    {
+      "name": "mitts-metadata",
+      "kind": "sample",
+      "repo": "https://github.com/alex09x/mitts",
+      "commit": "7f7103ddadf24c7934cc200e84a8b49e868a9f50",
+      "files": ["src/cli/metadata"],
+      "at": [
+        {
+          "file": "src/cli/metadata/package.rs",
+          "lines": [44, 44]
+        }
+      ]
+    }
+  ]
+}

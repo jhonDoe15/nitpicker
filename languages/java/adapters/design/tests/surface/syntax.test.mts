@@ -218,6 +218,7 @@ const CALLABLES_0 = [
     member: 'speed',
     line: 42,
     exported: false,
+    packaged: true,
     returns: 'int',
   }),
   callable({
