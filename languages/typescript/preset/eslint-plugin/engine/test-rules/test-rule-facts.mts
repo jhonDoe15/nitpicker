@@ -32,8 +32,8 @@ function optionJson(options: readonly unknown[], name: string): string {
   return JSON.stringify(Reflect.get(Object(options[0]), name) ?? null);
 }
 
-function isIntegrationTest(filename: string): boolean {
-  return isInRootFolder(filename, { roots: readLayout().testRoots, folder: 'integration' });
+function isIntegrationTest(filename: string, cwd: string): boolean {
+  return isInRootFolder(filename, { roots: readLayout().testRoots, folder: 'integration', cwd });
 }
 
 function containerFixtureFact(filename: string): Record<string, string> {
@@ -47,8 +47,8 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   [
     'integration-test-uses-approved-harness',
     {
-      facts: (filename, options) => ({
-        integration: String(isIntegrationTest(filename)),
+      facts: (filename, options, { root }) => ({
+        integration: String(isIntegrationTest(filename, root)),
         'approved-functions': optionJson(options, 'approvedFunctions'),
         'approved-subprocesses': optionJson(options, 'approvedSubprocesses'),
       }),

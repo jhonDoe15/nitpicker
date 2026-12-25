@@ -181,12 +181,13 @@ function rootsToDerive(
 function withSourceRoots(
   overlay: ProjectOverlay | undefined,
   roots: readonly string[],
-  folder: string,
+  { folder, config }: { folder: string; config: NitpickerConfig | undefined },
 ): ProjectOverlay {
   const settings = overlay?.settings ?? {};
   const declared = fieldOf(settings, 'layout');
   const declaredLayout = isPlainObject(declared) ? declared : undefined;
-  const testPackage = isTestPackage(folder) && fieldOf(declaredLayout, 'testRoots') === undefined;
+  const declaredTests = fieldOf(declaredLayout, 'testRoots') ?? config?.layout?.['testRoots'];
+  const testPackage = isTestPackage(folder) && declaredTests === undefined;
   const layout = testPackage
     ? { ...declaredLayout, sourceRoots: ['.'], testRoots: ['.'] }
     : { ...declaredLayout, sourceRoots: roots };
@@ -206,7 +207,7 @@ function withDerivedRoots(
   if (roots === undefined) {
     return { overlay, loaded };
   }
-  const derived = withSourceRoots(overlay, roots, entry.path);
+  const derived = withSourceRoots(overlay, roots, { folder: entry.path, config: loaded.config });
   return {
     overlay: derived,
     loaded: loadSettings(absolute, derived, repositoryRoot),

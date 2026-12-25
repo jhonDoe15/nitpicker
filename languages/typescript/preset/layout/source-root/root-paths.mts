@@ -23,6 +23,10 @@ export function isProjectRoot(root: string): boolean {
   return root === PROJECT_ROOT;
 }
 
+export function isTestsAsAWhole({ testRoots }: { readonly testRoots: readonly string[] }): boolean {
+  return testRoots.some((root) => isProjectRoot(root));
+}
+
 export function underRoot(root: string, rest: string): string {
   return isProjectRoot(root) ? rest : `${root}/${rest}`;
 }

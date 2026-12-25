@@ -1,4 +1,4 @@
-import { rootPrefixPattern, underRoot } from '../layout/source-root/root-paths.mts';
+import { isTestsAsAWhole } from '../layout/source-root/root-paths.mts';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import type {
@@ -54,10 +54,13 @@ function sourceEvidence(source: string, sourceText: string): { dynamicImports: S
 
 function isPathExcludedTest(source: string, layout: AnalysisLayout): boolean {
   return (
+    isTestsAsAWhole(layout) ||
     isExcludedPath(source) ||
     layout.isExcluded(source) ||
     layout.isEndToEndTest(source) ||
-    new RegExp(`(?:^|/)(?:${rootPrefixPattern(layout.testRoots)})contract(?:/|$)`).test(source)
+    new RegExp(`(?:^|/)(?:${layout.testRoots.map(escapeRegExp).join('|')})/contract(?:/|$)`).test(
+      source,
+    )
   );
 }
 
@@ -152,7 +155,7 @@ export async function loadModuleSources(
 
 function defaultBridges(layout: AnalysisLayout): string[] {
   return layout.testRoots.flatMap((root) =>
-    layout.entryExtensions.map((extension) => underRoot(root, `fixtures/app-process.${extension}`)),
+    layout.entryExtensions.map((extension) => `${root}/fixtures/app-process.${extension}`),
   );
 }
 
