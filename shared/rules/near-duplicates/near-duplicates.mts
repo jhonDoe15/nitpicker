@@ -5,6 +5,7 @@ import { compareText } from '../../near-duplicates/tree/keys.mts';
 import { RULE_IDS } from '../../policy.mts';
 import { listNames } from '../../messages/messages.mts';
 import { reuseFinding } from '../reuse/reuse-finding.mts';
+import { crashFindings, type RuleCrash } from '../crashes/rule-crashes.mts';
 import { isLeftToCloneAnalyzer } from './clones/clone-analyzer.mts';
 import { oncePerCopy, type CopyCheck } from './groups/copy-groups.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
@@ -203,11 +204,30 @@ function warnOfSkipped(failed: readonly SkippedPair[]): void {
   }
 }
 
+function fileOfUnit(id: string): string {
+  return id.slice(0, id.indexOf('#'));
+}
+
+function isExceptedPair({ units }: SkippedPair, isExcepted: RuleContext['isExcepted']): boolean {
+  return units.some((id) => isExcepted(RULE_IDS.nearDuplicate, fileOfUnit(id)));
+}
+
+function skippedCrash({ units, reason }: SkippedPair): RuleCrash {
+  const [first = ''] = units;
+  return {
+    rule: RULE_IDS.nearDuplicate,
+    file: fileOfUnit(first),
+    subject: units.map((unit) => `\`${unit}\``).join(' with '),
+    error: reason,
+  };
+}
+
 export type NearDuplicateSearch = {
   readonly search?: typeof findNearDuplicates;
   readonly proveLogic?: ProveLogic | undefined;
   readonly withoutEngine?: 'notice' | 'javascript';
   readonly exactCopies?: 'reported' | 'left-to-duplicate-clone';
+  readonly onSkipped?: (skipped: SkippedPair) => void;
 };
 
 type MatchOptions = Pick<RuleContext, 'isExcepted'> & NearDuplicateSearch;
@@ -240,7 +260,11 @@ export function nearDuplicateMatches(
     proveLogic: options.proveLogic,
     withoutEngine: options.withoutEngine ?? 'javascript',
   });
-  warnOfSkipped(failed);
+  if (options.onSkipped === undefined) {
+    warnOfSkipped(failed);
+  } else {
+    failed.forEach(options.onSkipped);
+  }
   return findings
     .map((finding) => ({ finding, pair: sides(finding, byId) }))
     .filter((match) => isReported(match, options));
@@ -262,8 +286,18 @@ export function nearDuplicateFindings(
   search: NearDuplicateSearch = {},
 ): Finding[] {
   const options = { ...search, isExcepted };
-  const matches = nearDuplicateMatches(units, options);
-  return oncePerCopy(matches, copyCheck(units, options)).map(({ finding, pair }) =>
-    nearDuplicateFinding(finding, { pair, analyzerName }),
-  );
+  const skipped: SkippedPair[] = [];
+  const matches = nearDuplicateMatches(units, {
+    ...options,
+    onSkipped: (pair) => skipped.push(pair),
+  });
+  return [
+    ...oncePerCopy(matches, copyCheck(units, options)).map(({ finding, pair }) =>
+      nearDuplicateFinding(finding, { pair, analyzerName }),
+    ),
+    ...crashFindings(
+      skipped.filter((pair) => !isExceptedPair(pair, isExcepted)).map(skippedCrash),
+      analyzerName,
+    ),
+  ];
 }
