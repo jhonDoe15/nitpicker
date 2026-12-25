@@ -2,6 +2,7 @@ import * as effectsRules from '../../catalog/rules/effects-rule-names.mts';
 import { STATE_MESSAGES } from './messages/state.mts';
 import { DELETED_MESSAGES } from './messages/deleted.mts';
 import { JOB_MESSAGES } from './messages/jobs.mts';
+import { RANGE_MESSAGES } from './messages/ranges/ranges.mts';
 import { TRANSACTION_MESSAGES } from './messages/transactions.mts';
 import { callPath, code } from './messages/text.mts';
 import type { Language } from '../reuse/source/jvm-source-types.mts';
@@ -276,6 +277,7 @@ export const EFFECTS_MESSAGES = {
   [effectsRules.ROWS_CHANGED_IN_MEMORY]: rowsChanged,
   [effectsRules.ENTITY_LOADED_FOR_ONE_COLUMN]: oneColumn,
   [effectsRules.ENTITY_LOADED_FOR_EXISTENCE]: existence,
+  ...RANGE_MESSAGES,
   ...TRANSACTION_MESSAGES,
   [effectsRules.ASYNC_METHOD_DOES_BLOCKING_WORK]: asyncBlocking,
   [effectsRules.WAIT_ON_ASYNC_TWIN]: asyncTwin,

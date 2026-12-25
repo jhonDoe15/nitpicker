@@ -1,6 +1,7 @@
 //! A rule that reads an imported file on the side reads it only when it parses cleanly, as the compiler would read
 //! it; else the linted file goes back to the JavaScript rules, whose parser recovers. The expected rows are what the
 //! ESLint rule reports (`parity/typescript-lint-expected.mts <list> <out> react-no-uncached-use-promise`).
+mod lint_rows;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
@@ -24,12 +25,12 @@ fn a_helper_that_does_not_parse_hands_the_importing_file_back() {
         READ.iter().chain(&HANDED_BACK).map(|name| format!("{}\t{name}", project.join(name).display())).collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-side-files-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let arguments = ["typescript-lint", "--format", "legacy", "--rules", "react-no-uncached-use-promise", "--files"];
+    let arguments = ["typescript-lint", "--rules", "react-no-uncached-use-promise", "--files"];
     let output =
         Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(arguments).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let found: Vec<Row> = lint_rows::rows(&output.stdout);
     let expected: Vec<Row> = serde_json::from_str(
         &std::fs::read_to_string(root.join("expected").join("typescript-side-files.json")).expect("rows"),
     )
@@ -53,11 +54,11 @@ fn copied_constants_read_helpers_as_the_other_side_file_rules_do() {
     let lines: Vec<String> = ["a.test.ts", "b.test.ts"].iter().map(|name| format!("{}\t{name}", project.join(name).display())).collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-side-files-copied-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let arguments = ["typescript-lint", "--format", "legacy", "--rules", "no-copied-constant", "--files"];
+    let arguments = ["typescript-lint", "--rules", "no-copied-constant", "--files"];
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(arguments).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let found: Vec<Row> = lint_rows::rows(&output.stdout);
     let places: Vec<(String, String, u64, u64)> = found
         .iter()
         .map(|row| (row[0].as_str().unwrap().to_string(), row[1].as_str().unwrap().to_string(), row[2].as_u64().unwrap(), row[3].as_u64().unwrap()))

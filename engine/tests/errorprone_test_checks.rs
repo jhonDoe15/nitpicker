@@ -2,6 +2,7 @@
 //! rows Error Prone 2.50.0 reports on `fixtures/errorprone-test-checks` (`expected/errorprone-test-checks.json`), and
 //! the files the engine leaves to Error Prone because a name there may mean a pattern variable or a field, or a method
 //! reference may name a static or an instance method.
+mod handed;
 use std::path::Path;
 use std::process::Command;
 
@@ -13,7 +14,6 @@ fn report() -> serde_json::Value {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-test-checks");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-test-checks-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&source)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
@@ -26,7 +26,10 @@ fn report() -> serde_json::Value {
 }
 
 fn relative(finding: &serde_json::Value) -> String {
-    let file = finding["file"].as_str().expect("file");
+    under_the_fixture(finding["file"].as_str().expect("file"))
+}
+
+fn under_the_fixture(file: &str) -> String {
     file[file.find("errorprone-test-checks/").expect("under the fixture folder") + "errorprone-test-checks/".len()..].to_string()
 }
 
@@ -34,16 +37,11 @@ fn relative(finding: &serde_json::Value) -> String {
 fn test_checks_match_error_prone_and_hand_back_unsure_names() {
     let report = report();
     let findings = report["findings"].as_array().expect("findings");
-    let mut handed: Vec<(String, String)> = findings
-        .iter()
-        .filter(|finding| finding["rule"] == "_HandBack")
-        .flat_map(|finding| {
-            let file = relative(finding);
-            finding["message"].as_str().expect("checks").split(',').map(move |check| (file.clone(), check.to_string())).collect::<Vec<_>>()
-        })
+    let handed: Vec<(String, String)> = handed::handed_back(&report, "")
+        .into_iter()
+        .map(|(file, check)| (under_the_fixture(&file), check))
         .filter(|(_, check)| CHECKS.contains(&check.as_str()))
         .collect();
-    handed.sort();
     let wanted = [("probes/MixedLogReferences.java", "MissingFail"), ("probes/PatternOrField.java", "MissingFail")];
     assert_eq!(handed, wanted.map(|(file, check)| (file.to_string(), check.to_string())));
     let mut rows: Vec<Row> = findings

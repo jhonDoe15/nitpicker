@@ -13,7 +13,6 @@ fn redos(source: &str, flags: &[&str]) -> Vec<(u64, u64)> {
     std::fs::write(dir.join("e").join("Shapes.java"), source).expect("write");
     let out = dir.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)
@@ -24,7 +23,7 @@ fn redos(source: &str, flags: &[&str]) -> Vec<(u64, u64)> {
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let findings = report["findings"].as_array().expect("findings").iter().filter(|finding| finding["rule"] == "REDOS");
-    let mut found: Vec<(u64, u64)> = findings.map(|finding| (finding["line"].as_u64().expect("line"), finding["priority"].as_u64().expect("priority"))).collect();
+    let mut found: Vec<(u64, u64)> = findings.map(|finding| (finding["line"].as_u64().expect("line"), finding["data"]["priority"].as_u64().expect("priority"))).collect();
     found.sort_unstable();
     found
 }

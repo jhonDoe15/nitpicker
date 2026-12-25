@@ -2,6 +2,7 @@
 //! subproject's `node_modules` (copied for the run from the effects fixture's `libraries`, then the fixture's own,
 //! then the subproject's `installed`, since `node_modules` is never committed), and compares with what the
 //! ESLint-plugin rules reported for the same files with the JavaScript compiler.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -115,7 +116,7 @@ fn lint(rules: &[&str], root: &Path, files: &[String], (compiler, bare): (&Path,
         .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
+        .args(["typescript-lint", "--rules", &rules.join(","), "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -127,7 +128,7 @@ fn lint(rules: &[&str], root: &Path, files: &[String], (compiler, bare): (&Path,
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let mut rows: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(&out).expect("rows")).expect("json");
+    let mut rows: Vec<Row> = lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     rows
 }
@@ -272,7 +273,7 @@ fn the_implementation_index_asks_alias_and_origin_questions_in_batches() {
     let linted: Vec<String> = files.iter().filter(|file| file.contains("/case-")).map(|file| format!("{}\t{file}\t{settings}", root.join(file).display())).collect();
     std::fs::write(&list, linted.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", "no-remote-call-in-transaction", "--files"])
+        .args(["typescript-lint", "--rules", "no-remote-call-in-transaction", "--files"])
         .arg(&list)
         .arg("--out")
         .arg(root.join("rows.json"))

@@ -3708,7 +3708,52 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
       | //MethodCall[exists(*[1]/descendant-or-self::MethodCall intersect $bound)],
     $polled := //(MethodCall | ConstructorCall)[ancestor::*[self::ForStatement or self::ForeachStatement
       or self::WhileStatement or self::DoStatement or self::LambdaExpression][1][nitpicker:polling()]],
+    $walked := for $loop in //ForStatement[empty(ancestor::* intersect ($loops | $lambdas))],
+        $counter in $loop[ForUpdate//(UnaryExpression[@Operator = '++']
+            | AssignmentExpression[@Operator = '+='][*[2]/@ValueAsInt = 1])]/ForInit//VariableId/@Name
+      return
+        let $body := $loop/*[last()],
+            $written := $loop//(AssignmentExpression | UnaryExpression[@Operator = ('++', '--')])/*[1][self::VariableAccess or self::FieldAccess]/@Name,
+            $set := $loop/ancestor::ClassDeclaration[last()]//MethodDeclaration//(AssignmentExpression
+              | UnaryExpression[@Operator = ('++', '--')])/*[1][self::VariableAccess or self::FieldAccess]/@Name,
+            $changing := ($body/descendant-or-self::*//VariableId/@Name, $written, $set),
+            $requests := $body/descendant-or-self::*//MethodCall
+              [(@MethodName = 'of'
+                  and exists(*[1][self::TypeExpression][pmd-java:typeIsExactly('org.springframework.data.domain.PageRequest')])
+                  and exists(ArgumentList/*[1][self::VariableAccess][@Name = $counter])
+                  and exists($big intersect ArgumentList/*[2]))
+                or (@MethodName = 'withPage'
+                  and exists(ArgumentList/*[1][self::VariableAccess][@Name = $counter])
+                  and exists(*[1][self::MethodCall][@MethodName = 'ofSize']
+                    [*[1][self::TypeExpression][pmd-java:typeIsExactly('org.springframework.data.domain.PageRequest')
+                      or pmd-java:typeIsExactly('org.springframework.data.domain.Pageable')]]
+                    [exists($big intersect ArgumentList/*[1])]))],
+            $held := $body/descendant-or-self::*//VariableDeclarator[exists(*[2] intersect $requests)]/VariableId/@Name,
+            $bound := $loop/InfixExpression[@Operator = ('<', '<=')][*[1][self::VariableAccess][@Name = $counter]]/*[2]
+              [self::NumericLiteral or ((self::VariableAccess or self::FieldAccess) and not(@Name = $written))]
+        return
+          if (exists($bound)
+              and empty($body/descendant-or-self::*//VariableAccess[@Name = $counter]
+                except $requests/ArgumentList/*[1])
+              and empty($requests[@MethodName = 'of']/ArgumentList/*[position() > 2]/descendant-or-self::*
+                [(self::MethodCall and empty(*[1][self::TypeExpression])) or self::AssignmentExpression
+                  or (self::VariableAccess and @Name = $changing)]))
+          then $body/descendant-or-self::*//MethodCall
+            [ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement
+              or self::LambdaExpression][1] is $loop]
+            [exists(*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]][not(@Name = $changing)])]
+            [ArgumentList/*[exists(. intersect $requests) or exists(self::VariableAccess[@Name = $held])]]
+            [empty(ArgumentList/*
+              [empty(. intersect $requests)]
+              [not(self::VariableAccess[@Name = $held][not(@Name = $written)])]
+              [not(self::NumericLiteral or self::StringLiteral or self::NullLiteral or self::BooleanLiteral)]
+              [not((self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]) and not(@Name = $changing)
+                and (pmd-java:typeIs('java.lang.String') or pmd-java:typeIs('long') or pmd-java:typeIs('int')
+                  or pmd-java:typeIs('boolean') or pmd-java:typeIs('java.lang.Long') or pmd-java:typeIs('java.lang.Integer')
+                  or pmd-java:typeIs('java.lang.Boolean') or pmd-java:typeIs('java.util.UUID')))])]
+          else (),
     $calls := ($bodies//(MethodCall | ConstructorCall) except $attempts) except $paging except $chunks except $polled except $sent
+      except $walked
 return
 (
   $calls[

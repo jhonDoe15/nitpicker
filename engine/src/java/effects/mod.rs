@@ -49,6 +49,7 @@ mod jdk;
 mod jobs;
 mod jpa;
 pub mod kinds;
+mod left_out_day;
 mod lost_update;
 mod memo;
 mod races;
@@ -198,7 +199,7 @@ fn analyse(store: &Arc<Store>, module: &Module, view: &View<'_>) -> (String, Opt
     prepare(&index);
     let budget = Rc::new(Budget::begin(module.number("timeBudgetSeconds")));
     let program = Program::new(index.clone(), budget.clone());
-    let sums = rules::run(&program, &mut report, module);
+    let sums = rules::run(&program, &mut report, module, view.build.used(view.at));
     report.unreadable_libraries = index.unreadable();
     let (missing, total) = index.supertype_coverage();
     report.note("unresolved", vec![("supertypes", missing.into()), ("total", total.into())]);

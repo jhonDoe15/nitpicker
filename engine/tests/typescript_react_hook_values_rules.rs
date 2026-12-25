@@ -1,5 +1,6 @@
 //! The effect dependency rule on the engine against what its ESLint-plugin rule reports for the same project.
 //! The expected rows come from `parity/typescript-lint-expected.mts <list> <out> <rule>`.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -31,10 +32,10 @@ fn the_dependency_rule_reports_what_the_eslint_rule_reports() {
     let lines: Vec<String> = FILES.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-react-hook-values-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULE, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULE, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let found: Vec<Row> = lint_rows::rows(&output.stdout);
     let expected_file = root.join("expected").join("typescript-react-hook-values.json");
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected_file).expect("rows")).expect("json");
     assert!(found.iter().all(|row| row[7][0][0] == "without-react-compiler"));
