@@ -54,8 +54,16 @@ function workOutlivesTimeoutRule(id: string): RuleEntry {
     id,
     ...IN_SCRIPTS,
     limit:
-      'report-only: work that a race against a timer, `p-timeout` or a helper of the project stops waiting for, which goes on and does harm that the code shows: it still writes, sends or charges after the caller was told that it failed or while it is tried again, runs on a connection, transaction or lock that was given back, arrives as a connection, client or lock that nobody closes, or goes on paying for model answers; reads, one repeatable write, keyed calls, work that gets a signal, reads a flag or is closed, transactions that end before the wait, plain HTTP requests, late work of packages whose effect is not shown, and test files are left alone',
+      'report-only: work that a race against a timer, `p-timeout` or a helper of the project stops waiting for, which goes on and does harm that the code shows: it sends, charges or adds the same thing again when it is tried once more, runs on a connection, transaction or lock that was given back, arrives as a connection, client or lock that nobody closes, or goes on paying for model answers; reads, one repeatable write, keyed calls, work that gets a signal, reads a flag or is closed, transactions that end before the wait, plain HTTP requests, late work of packages whose effect is not shown, and test files are left alone',
   };
+}
+
+function failureAndWaitRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
+  return [
+    failedReadAsEmptyRule(ids.failedReadAsEmpty),
+    rescannedStreamTextRule(ids.rescannedStreamText),
+    workOutlivesTimeoutRule(ids.workOutlivesTimeout),
+  ];
 }
 
 function overwrittenRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
@@ -124,9 +132,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       limit:
         'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
     },
-    failedReadAsEmptyRule(ids.failedReadAsEmpty),
-    rescannedStreamTextRule(ids.rescannedStreamText),
-    workOutlivesTimeoutRule(ids.workOutlivesTimeout),
+    ...failureAndWaitRules(ids),
     ...overwrittenRules(ids),
     {
       id: ids.importedStateChange,
