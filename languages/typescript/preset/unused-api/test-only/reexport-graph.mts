@@ -58,11 +58,14 @@ function usedNames({
 }
 
 function rootOf(name: string, aliases: readonly Alias[]): string {
+  const localOf = new Map(
+    aliases.toReversed().map(({ exported, local }) => [exported, local] as const),
+  );
   const chain = new Set([name]);
   for (const current of chain) {
-    const alias = aliases.find(({ exported }) => exported === current);
-    if (alias !== undefined) {
-      chain.add(alias.local);
+    const local = localOf.get(current);
+    if (local !== undefined) {
+      chain.add(local);
     }
   }
   return [...chain].reduce((_first, current) => current, name);

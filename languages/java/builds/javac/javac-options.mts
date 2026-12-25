@@ -81,17 +81,17 @@ function hasOption(args: readonly string[], names: readonly string[]): boolean {
   return args.some((arg) => names.some((name) => arg === name || arg.startsWith(`${name}=`)));
 }
 
+function valuesAt(args: readonly string[], index: number, name: string): readonly string[] {
+  const following = args.slice(index);
+  const [arg = ''] = following;
+  if (arg === name) {
+    return following.slice(1, 2);
+  }
+  return arg.startsWith(`${name}=`) ? [arg.slice(name.length + 1)] : [];
+}
+
 function optionValue(args: readonly string[], names: readonly string[]): string | undefined {
-  return args
-    .flatMap((arg, index) =>
-      names.flatMap((name) => {
-        if (arg === name) {
-          return args.slice(index + 1, index + 2);
-        }
-        return arg.startsWith(`${name}=`) ? [arg.slice(name.length + 1)] : [];
-      }),
-    )
-    .at(-1);
+  return args.flatMap((_arg, index) => names.flatMap((name) => valuesAt(args, index, name))).at(-1);
 }
 
 export function targetRelease(compiler: LintCompiler): string {

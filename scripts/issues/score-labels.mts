@@ -62,12 +62,7 @@ function pages(api: Api, path: string): Issue[] {
   Array.from({ length: MAX_PAGES }, (_, index) => index + 1).some((page) => {
     const batch = api.get(`${path}${separator}per_page=${String(PAGE_SIZE)}&page=${String(page)}`);
     const list: unknown[] = Array.isArray(batch) ? batch : [];
-    for (const item of list) {
-      const issue = toIssue(item);
-      if (issue) {
-        items.push(issue);
-      }
-    }
+    items.push(...list.map(toIssue).filter((issue) => issue !== undefined));
     return list.length < PAGE_SIZE;
   });
   return items;

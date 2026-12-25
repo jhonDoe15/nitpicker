@@ -127,23 +127,27 @@ function scopeKeys(locate: Locate): KeyOf {
   };
 }
 
+function primariesOf(
+  { primary, scope }: OverlapPair,
+  findings: readonly JavaFinding[],
+  keyOf: KeyOf,
+): Map<string, JavaFinding[]> {
+  const primaries = new Map<string, JavaFinding[]>();
+  for (const finding of findings.filter((candidate) => matchesRule(primary, ruleOf(candidate)))) {
+    const key = keyOf(scope, finding);
+    if (key !== undefined) {
+      addToGroup(primaries, key, finding);
+    }
+  }
+  return primaries;
+}
+
 function primaryIndex(
   pairs: readonly OverlapPair[],
   findings: readonly JavaFinding[],
   keyOf: KeyOf,
 ): IndexedPair[] {
-  return pairs.map((pair) => {
-    const primaries = new Map<string, JavaFinding[]>();
-    for (const finding of findings.filter((candidate) =>
-      matchesRule(pair.primary, ruleOf(candidate)),
-    )) {
-      const key = keyOf(pair.scope, finding);
-      if (key !== undefined) {
-        addToGroup(primaries, key, finding);
-      }
-    }
-    return { pair, primaries };
-  });
+  return pairs.map((pair) => ({ pair, primaries: primariesOf(pair, findings, keyOf) }));
 }
 
 function coveringPrimaries(

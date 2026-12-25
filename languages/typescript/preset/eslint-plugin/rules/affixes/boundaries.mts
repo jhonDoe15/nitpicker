@@ -150,7 +150,7 @@ function boundaryStep(context: SourceContext, resolved: TSESTree.Node): Step {
   return resolved.type === AST_NODE_TYPES.Identifier ? nameStep(context, resolved) : PLAIN_STEP;
 }
 
-type Goal = { readonly node: TSESTree.Node; ends: boolean; parts: readonly (readonly Goal[])[] };
+type Goal = { readonly node: TSESTree.Node; ends: boolean; readonly parts: (readonly Goal[])[] };
 
 function goalOf(node: TSESTree.Node): Goal {
   return { node, ends: false, parts: [] };
@@ -161,10 +161,9 @@ function walkGoal(context: SourceContext, goal: Goal): void {
   for (const level of levels) {
     const steps = [...level].map((item) => boundaryStep(context, resolveConstant(context, item)));
     const below = new Set(steps.flatMap(({ next }) => next));
-    const iterated = steps
-      .map(({ elements }) => elements)
-      .filter((elements) => elements !== undefined);
-    goal.parts = [...goal.parts, ...iterated.map((elements) => elements.map(goalOf))];
+    for (const { elements } of steps.filter((step) => step.elements !== undefined)) {
+      goal.parts.push((elements ?? []).map(goalOf));
+    }
     goal.ends = steps.some(({ ends }) => ends) || (below.size > 0 && levels.length > MAX_DEPTH);
     if (!goal.ends && below.size > 0) {
       levels.push(below);

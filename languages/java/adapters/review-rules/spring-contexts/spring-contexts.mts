@@ -160,9 +160,12 @@ function moduleFindings(
   localConfiguration: boolean,
   finding: ReturnType<typeof findingFactory>,
 ): ReviewFinding[] {
-  return contextsOf(classes, localConfiguration).flatMap((contexts) => {
-    const sharing = contexts.reduce((count, context) => count + context.classes.length, 0) - 1;
-    return extraContexts(contexts).flatMap(({ extra, largest }) => {
+  return contextsOf(classes, localConfiguration)
+    .flatMap((contexts) => {
+      const sharing = contexts.reduce((count, context) => count + context.classes.length, 0) - 1;
+      return extraContexts(contexts).map((found) => ({ ...found, contexts, sharing }));
+    })
+    .flatMap(({ extra, largest, contexts, sharing }) => {
       const [reported] = extra.classes;
       const [example] = largest.classes;
       if (reported === undefined || example === undefined) {
@@ -188,7 +191,6 @@ function moduleFindings(
         },
       ];
     });
-  });
 }
 
 function severalApplications(projectRoot: string, project: SourceProject): boolean {

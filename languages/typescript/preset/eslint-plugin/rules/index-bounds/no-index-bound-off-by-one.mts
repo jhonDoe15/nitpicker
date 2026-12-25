@@ -92,14 +92,9 @@ function isRead(context: Context, node: TSESTree.Node, { index, owner }: Bound):
 }
 
 function reads(context: Context, roots: readonly TSESTree.Node[], bound: Bound): boolean {
-  return roots.some((root) => {
-    for (const node of depthFirst(root, nodeChildren)) {
-      if (isRead(context, node, bound)) {
-        return true;
-      }
-    }
-    return false;
-  });
+  return roots.some((root) =>
+    [...depthFirst(root, nodeChildren)].some((node) => isRead(context, node, bound)),
+  );
 }
 
 function hasPairCheck(text: string, { index, owner }: Bound): boolean {

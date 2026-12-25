@@ -50,9 +50,10 @@ function linkOf(source: SourceFile, call: MethodCall): Link | undefined {
 }
 
 function chainEndingAt(links: readonly Link[], call: Link): Link[] {
+  const endingAt = new Map(links.map((link) => [link.call.close, link]));
   const chain = [call];
   for (const current of chain) {
-    const before = links.find(({ call: other }) => other.close === current.call.dot - 1);
+    const before = endingAt.get(current.call.dot - 1);
     if (before !== undefined) {
       chain.push(before);
     }

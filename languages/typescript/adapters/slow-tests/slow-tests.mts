@@ -38,6 +38,10 @@ function matchedCalls(file: string, text: string, name: string): TestCall[] {
   return named.length > 0 ? named : matched;
 }
 
+function callKey({ key, text }: TestCall): string {
+  return JSON.stringify([key, text]);
+}
+
 function isEdited({
   run,
   head,
@@ -54,10 +58,8 @@ function isEdited({
   if (matched.every((call) => call.fileLevel)) {
     return head !== base;
   }
-  const baseCalls = testCallsOf(run.file, base);
-  return matched.some(
-    (call) => !baseCalls.some((old) => old.key === call.key && old.text === call.text),
-  );
+  const baseCalls = new Set(testCallsOf(run.file, base).map(callKey));
+  return matched.some((call) => !baseCalls.has(callKey(call)));
 }
 
 function slowRuns(
