@@ -951,6 +951,11 @@ share one tree per file, kept until the call ends.
   such sets are kept (`src/java/pmd/rules/prepared.rs`). Threads do not share the parsed queries, since they would all count
   references on the same memory: each borrows a copy, and the copy of a thread that ends goes to the next one. At
   most one idle copy per core stays, since a copy of a full list takes megabytes.
+- What depends on the selected checks and not on the file is worked out once and kept for the process, such as the table
+  of the Error Prone checks that read each kind of node (`src/java/errorprone/plan.rs`). The scans of a text that need
+  to know which bytes are code share one answer (`src/java/grammar/code.rs`).
+- The caches of the name resolver and the class lineages use `rustc_hash`. Use it for a new map on a hot path: with the
+  standard hash, hashing was 12% of a profile of the SpotBugs checks and 8% of the Error Prone checks.
 
 ## Context facts for XPath rules
 

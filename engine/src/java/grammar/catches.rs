@@ -1,16 +1,15 @@
-use super::code::code_bytes;
+use super::code::Code;
 use crate::java::annotations_run::run_from;
 use regex::Regex;
 use std::sync::LazyLock;
 
 /// The grammar rejects annotations on the alternatives after the `|` of a multi-catch
 /// (`catch (A | @Nullable B e)`): they become spaces, and the checks read them from the real text.
-pub(super) fn blank_alternative_annotations(text: &str, bytes: &mut Option<Vec<u8>>) {
+pub(super) fn blank_alternative_annotations(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
     static CATCH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bcatch\b").expect("pattern"));
     let raw = text.as_bytes();
-    let mut code: Option<Vec<bool>> = None;
     for found in CATCH.find_iter(text) {
-        let code = code.get_or_insert_with(|| code_bytes(text));
+        let code = code.bytes();
         if !code[found.start()] {
             continue;
         }

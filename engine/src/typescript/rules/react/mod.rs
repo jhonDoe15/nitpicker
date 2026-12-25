@@ -22,6 +22,7 @@ pub mod stores;
 mod styling;
 pub mod variable_scope;
 
+pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use super::Rule;
 
 use crate::typescript::rules::loop_repeats::names::pattern_names;
@@ -30,7 +31,6 @@ use crate::typescript::rules::support::scope::{Def, DefKind, Reference, Scopes};
 use oxc_semantic::SymbolId;
 use crate::typescript::rules::support::view::{Node, Value};
 
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 const EFFECT_HOOKS: [&str; 2] = ["useEffect", "useLayoutEffect"];
 const REACT_PACKAGE: &str = "react";
 const REACT_NAMESPACE: &str = "React";
@@ -56,16 +56,6 @@ pub const RULES: &[(&str, Rule)] = &[
     ("react-pure-state-updater", state::pure_updater::check),
     ("react-single-styling-approach", styling::check),
 ];
-
-/// `isFunctionNode`.
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
-
-/// `enclosingFunction`: the closest function around the node.
-pub fn enclosing_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function(*ancestor))
-}
 
 /// `nameOf`.
 pub fn name_of(node: Option<Node>) -> Option<String> {

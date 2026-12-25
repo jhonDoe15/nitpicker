@@ -1,10 +1,6 @@
 //! The node-views helpers of the ESLint plugin that the runtime rules share.
+pub use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::Node;
-
-/// `nameOf`: the `name` of a node that has one as a string.
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node?.name().map(|name| name.into_owned())
-}
 
 /// `nodesWithoutNested`: the nodes under `root` (itself included), parents first in `nodeChildren` order, without
 /// descending into a node of the `nested` kinds other than `root`.

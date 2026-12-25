@@ -1,15 +1,12 @@
 //! The ESTree side of the effects rules: a call's view read from the engine's ESTree-shaped tree, the calls
 //! of a body that run while it runs, and whether a function runs with its caller.
+pub use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::effects::flow::is_sync_callee;
 use crate::typescript::rules::effects::views::{Argument, CallView, Literal, SPREAD, Step, view_of};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
 const TEXT_KEYS: [&str; 2] = ["text", "sql"];
-
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration")
-}
 
 fn wrapped(node: Node) -> Option<Node> {
     match node.kind() {
