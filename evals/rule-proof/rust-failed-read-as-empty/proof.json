@@ -1,0 +1,126 @@
+{
+  "issue": 6001,
+  "language": "rust",
+  "rules": ["failed-read-as-empty"],
+  "expect": "Reports a read whose failure becomes an empty answer, where the function or its caller then makes something a second time, writes over what is stored, or skips a removal and goes on. Silent after the fix. No wrong reports on the samples.",
+  "cases": [
+    {
+      "name": "take-from-factory",
+      "kind": "fix",
+      "repo": "https://github.com/Hampternt/ecogame",
+      "commit": "11f1a3146d8ef6bb10c20acc5e7ac47c4d5c236f",
+      "fixed": "74252ff213111f50748cf44de7bc4fe1f8b425b2",
+      "files": ["src", "Cargo.toml"],
+      "at": [
+        {
+          "file": "src/owned_factory.rs",
+          "lines": [36, 40]
+        }
+      ]
+    },
+    {
+      "name": "room-tags",
+      "kind": "sample",
+      "repo": "https://github.com/palpo-im/palpo",
+      "commit": "4ad959c8a737911116173c9dae24984fdd50ccac",
+      "files": [
+        "crates/server/src/admin/user",
+        "crates/server/src/routing/client/user",
+        "crates/server/src/user.rs",
+        "crates/server/Cargo.toml",
+        "crates/data/src/user",
+        "crates/data/Cargo.toml",
+        "Cargo.toml"
+      ]
+    },
+    {
+      "name": "clear-expiry",
+      "kind": "sample",
+      "repo": "https://github.com/nechodom/hyperion",
+      "commit": "95db8eff2e751aaf85a67d55ab7f02fca16e36d8",
+      "files": ["crates/hyperion-core", "crates/hyperion-state", "Cargo.toml"]
+    },
+    {
+      "name": "delete-cohort",
+      "kind": "sample",
+      "repo": "https://github.com/tatonetti-lab/webgwas-backend",
+      "commit": "62856b572110fb0b008572a85c9fbfca773073f6",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "revoke-session",
+      "kind": "sample",
+      "repo": "https://github.com/cstruct/konklav",
+      "commit": "581417e7e6fe23b5d2d65f3434e1f29acc5a29b0",
+      "files": [
+        "items/server/src",
+        "items/server/Cargo.toml",
+        "items/store/src",
+        "items/store/Cargo.toml"
+      ]
+    },
+    {
+      "name": "generated-domain",
+      "kind": "sample",
+      "repo": "https://github.com/joveptesg/Pier",
+      "commit": "3f63dd54970614d90b23cd496a73a5659275890d",
+      "files": ["crates/pier-core/src/api", "crates/pier-core/Cargo.toml", "Cargo.toml"]
+    },
+    {
+      "name": "clipboard-history",
+      "kind": "sample",
+      "repo": "https://github.com/abhijith-p-subash/ortu",
+      "commit": "d61313957907bc6306e1195c65959e3a50855f94",
+      "files": ["src-tauri/src", "src-tauri/Cargo.toml"]
+    },
+    {
+      "name": "flow-bill",
+      "kind": "sample",
+      "repo": "https://github.com/kuintessence/billing-system",
+      "commit": "b9f7dc0bbbe77731ec78ee719b79f8341b9cc759",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "book-exists",
+      "kind": "sample",
+      "repo": "https://github.com/tiago-cos/prosa",
+      "commit": "4baec434f59bd02c8a575ac694903f62fa09f3e0",
+      "files": ["src", "migrations", "Cargo.toml"]
+    },
+    {
+      "name": "attachment-attempts",
+      "kind": "sample",
+      "repo": "https://github.com/henrikekblad/rave",
+      "commit": "7f34f8d19b91683ea54e24252f0393d7b441111f",
+      "files": ["backend/src", "backend/Cargo.toml"]
+    },
+    {
+      "name": "workspace-memory",
+      "kind": "sample",
+      "repo": "https://github.com/azavibe/airo-bot",
+      "commit": "3f9995812871c1ecd188934a9237960bbe89e204",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "paste-documents",
+      "kind": "sample",
+      "repo": "https://github.com/mplatypus/platy-paste-backend",
+      "commit": "6baa9c53bfa1f376b93166f80bcb18b4c263803f",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "sign-out",
+      "kind": "sample",
+      "repo": "https://github.com/gilcierweb/app-simple-chat",
+      "commit": "84da5c5139589953844a6facacb2f27059dddfbe",
+      "files": ["backend/src", "backend/Cargo.toml"]
+    },
+    {
+      "name": "votes",
+      "kind": "sample",
+      "repo": "https://github.com/henrythe3rdforge/wrench-forum",
+      "commit": "2380777846defbb1c6f17ca2ada0e5a3b1338064",
+      "files": ["src", "Cargo.toml"]
+    }
+  ]
+}

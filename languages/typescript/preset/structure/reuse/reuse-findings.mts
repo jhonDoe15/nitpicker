@@ -162,7 +162,7 @@ export function reuseFindings(
   },
   environment: NodeJS.ProcessEnv,
 ): Finding[] {
-  const { exceptions, react, layout: configured } = readHeadPolicy(environment);
+  const { exceptions, react, rules, layout: configured } = readHeadPolicy(environment);
   const layout = readLayout(environment);
   const resolve = projectResolver(projectRoot);
   const facts = productionFacts(projectRoot, {
@@ -179,7 +179,7 @@ export function reuseFindings(
   const featureLayout = typescriptFeatureLayout(configured, layout.sourceRoots);
   const policy = { exceptions, layout: featureLayout };
   const files = facts.map((fact) => fact.path);
-  const sources = { projectRoot, files, environment, analyzerName, exceptions };
+  const sources = { projectRoot, files, environment, analyzerName, exceptions, rules };
   return uniqueFindings([
     ...reuseFactFindings(neutral, { analyzerName, policy, baseline }),
     ...statedValueFindings(sources),

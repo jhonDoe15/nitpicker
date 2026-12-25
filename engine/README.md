@@ -25,7 +25,8 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
 - `src/java/bytecode/`: class files with method bodies as ASM's tree API shows them, and ASM's frame analysis (see
   "Class files with method bodies").
 - `src/rust/`: Rust on tree-sitter-rust (see "Rust").
-- `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`), the PMD functions
+- `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`, its short ways in
+  `xpath/quick/`), the PMD functions
   `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library.rs`), suppressions
   (`suppress.rs`) and the rule runner (`rules.rs`).
 - `tests/`: Java fixtures, rule lists and the findings PMD gave for them.
@@ -966,6 +967,16 @@ requests so far.
   `memcpy` is replaced on x86-64 only, because musl has a fast one for arm64. The empty `asm!` in the copy loops keeps
   the compiler from turning a loop into a call of the function it is part of. `engine-binaries.yml`, which runs for a
   release or by hand, checks that the linked binary uses the replacements.
+- `engine::memory::counted::allocations` counts the allocations of a piece of work in a unit test. Use it to guard a
+  saving: the count is the same on every machine, unlike a time. It counts the calling thread only, and
+  musl test builds do not have it.
+- The XPath evaluator (`src/java/pmd/xpath/`) answers most questions of a rule without a list (`quick/`): `walk.rs`
+  judges the nodes of an axis one by one and stops at the first hit when a query only asks whether there is one,
+  `compare.rs` compares an attribute with literals where the tree keeps it, and `names.rs` numbers node names so that a
+  node test compares two integers. A predicate that may read `position()` or `last()`, or that may give a number, goes
+  the long way (`predicates.rs`), and so does a rule whose reads are recorded (`vouched.rs`), so the record stays
+  complete. A query that would fail on a node after its first hit no longer fails, and of two predicates that both
+  fail another one may be named.
 
 ## Context facts for XPath rules
 
@@ -1088,7 +1099,7 @@ rule a mark names on a marked line is dropped (`guards/forbidden-apis.mts`).
 
 `nitpicker-engine spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] --classpath <file>
 [--roles <file>]` takes the
-arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
+arguments of `engine/parity/spring-arch/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
 files alone and without a JVM. The Gradle and Maven steps run it when the engine binary is there
 (`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the module's JDK as `--jdk`) and write an empty
 report with an engine notice when the engine is off, cannot read that JDK, or fails; ArchRules on ArchUnit no longer

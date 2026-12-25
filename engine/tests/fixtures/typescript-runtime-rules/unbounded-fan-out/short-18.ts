@@ -1,4 +1,7 @@
-export async function upload(parts: string[], options: Options) {
-  if (parts.length > 16) log(parts);
-  await Promise.all(parts.map((part) => fetch(part)));
+let pending = [];
+for (const url of urls) {
+count += 1;
+pending.push(fetch(url));
+if (count % 8 === 0) { await Promise.all(pending); pending = []; }
 }
+await Promise.all(pending);

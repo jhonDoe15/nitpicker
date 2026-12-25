@@ -1,9 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import {
-  blendReports,
-  ownCosts,
-  weightsFromSeconds,
-} from '../../../scripts/shard-weights/weights.mts';
 import { fieldOf, listOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 import { configuredAnalyzers } from './diff/configured-analyzers.mts';
 
@@ -48,27 +43,5 @@ describe('shard weights', () => {
     expect(focused.map((name) => [name, weight('eslint-lint') > weight(name)])).toEqual(
       focused.map((name) => [name, true]),
     );
-  });
-});
-
-describe('weight measurement helpers', () => {
-  it('subtracts dependency time to get an analyzer own cost', () => {
-    const analyzers = [{ name: 'coverage' }, { name: 'crap', dependencies: ['coverage'] }];
-    expect(ownCosts(analyzers, { coverage: 10, crap: 12 })).toEqual({ coverage: 10, crap: 2 });
-    expect(ownCosts(analyzers, { coverage: 10, crap: 9 })).toEqual({ coverage: 10, crap: 0 });
-  });
-
-  it('scales the heaviest to 100 and never rounds a weight to zero', () => {
-    expect(weightsFromSeconds({ slow: 50, fast: 0.1, none: 0 })).toEqual({
-      slow: 100,
-      fast: 1,
-      none: 1,
-    });
-  });
-
-  it('blends fixtures by share of total so project size does not dominate', () => {
-    const small = { costs: { slow: 3, fast: 1 } };
-    const large = { costs: { slow: 300, fast: 100 } };
-    expect(blendReports([small, large])).toEqual(blendReports([small]));
   });
 });

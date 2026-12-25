@@ -129,7 +129,11 @@ impl Seq {
     }
 
     pub fn owned(value: String) -> Seq {
-        Seq::One(Item::Text(Arc::from(value)))
+        Seq::shared(Arc::from(value))
+    }
+
+    pub fn shared(value: Arc<str>) -> Seq {
+        Seq::One(Item::Text(value))
     }
 
     pub fn whole(value: i64) -> Seq {
