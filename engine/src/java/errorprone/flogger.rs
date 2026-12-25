@@ -398,7 +398,7 @@ fn instance_initializer<'t>(context: &Context<'t>, class: &str, field: &str) -> 
         {
             return;
         }
-        for member in super::junit_init::members(node)
+        for member in crate::java::helpers::class_members(node)
             .into_iter()
             .filter(|member| member.kind() == "field_declaration")
         {

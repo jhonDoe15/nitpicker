@@ -1,11 +1,12 @@
 //! `temp-path-parts.mts` and the path helpers of `time-values.mts`: what a path is built from, followed through
 //! joins, concatenations, templates and `const` names.
+pub use crate::typescript::rules::runtime::unique_names::time_values::is_join;
+use crate::typescript::rules::runtime::unique_names::time_values::is_tmpdir_call;
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_of, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
 const MAX_DEPTH: usize = 8;
-const PATH_JOINS: [&str; 2] = ["join", "resolve"];
 const FUNCTIONS: [&str; 5] = [
     "FunctionDeclaration",
     "FunctionExpression",
@@ -37,27 +38,6 @@ pub fn callee_name(callee: Option<Node>) -> String {
     } else {
         String::new()
     }
-}
-
-/// `isJoin`: a `join(...)` or `resolve(...)` call, of `path` or of any object.
-pub fn is_join(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else {
-        return false;
-    };
-    let name = if callee.is("MemberExpression") {
-        name_of(callee.node("property"))
-    } else {
-        name_of(Some(callee))
-    };
-    name.is_some_and(|name| PATH_JOINS.contains(&name.as_str()))
-}
-
-fn is_tmpdir_call(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else {
-        return false;
-    };
-    name_of(Some(callee)).as_deref() == Some("tmpdir")
-        || (callee.is("MemberExpression") && name_of(callee.node("property")).as_deref() == Some("tmpdir"))
 }
 
 fn is_process_id(node: Option<Node>) -> bool {

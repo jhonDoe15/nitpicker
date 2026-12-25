@@ -16,6 +16,7 @@ use super::{lambdas, nested};
 use crate::engine::source::{ancestor, children, named_children, parent};
 use crate::java::flow::cfg::unwrap;
 use crate::java::helpers::has_modifier;
+pub(super) use crate::java::helpers::parameter_name;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{Type, flag};
 use std::collections::HashSet;
@@ -446,7 +447,7 @@ fn constructors(context: &Context, own: &str, class: Node) -> Vec<String> {
     if class.kind() == "object_creation_expression" {
         return vec![names::anonymous(context, own, class)];
     }
-    let declared: Vec<Node> = super::members(class)
+    let declared: Vec<Node> = crate::java::helpers::body_children(class)
         .into_iter()
         .filter(|part| {
             matches!(
@@ -491,13 +492,4 @@ fn listed(context: &Context, class: Node, member: Node) -> Vec<String> {
         .filter_map(parameter_name)
         .map(|name| context.text(name).to_string())
         .collect()
-}
-
-pub(super) fn parameter_name(part: Node) -> Option<Node> {
-    part.child_by_field_name("name").or_else(|| {
-        let declarator = named_children(part)
-            .into_iter()
-            .find(|inner| inner.kind() == "variable_declarator")?;
-        declarator.child_by_field_name("name")
-    })
 }

@@ -19,8 +19,8 @@ use super::super::idioms::Compiled;
 use super::super::observed::local_values;
 use super::super::taint::lines::line as invoke_line;
 use super::super::{Context, names, place};
-use crate::engine::source::parent;
-use crate::java::helpers::arguments;
+use crate::java::helpers::{arguments, used_by};
+use crate::java::spotbugs::dumb::calls::randoms::call_line;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_types;
@@ -147,19 +147,9 @@ fn boxed_from(context: &Context, node: Node, boxed: &str, locals: bool) -> Optio
     }
 }
 
-fn holder(node: Node) -> Option<(Node, Node)> {
-    let mut inner = node;
-    let mut above = parent(node)?;
-    while above.kind() == "parenthesized_expression" {
-        inner = above;
-        above = parent(above)?;
-    }
-    Some((above, inner))
-}
-
 /// Whether javac unboxes the value of an expression of a box type right after computing it.
 fn unboxed_at_once(context: &Context, node: Node, kind: &str) -> bool {
-    let Some((above, inner)) = holder(node) else {
+    let Some((above, inner)) = used_by(node) else {
         return false;
     };
     match above.kind() {
@@ -219,11 +209,6 @@ fn unboxed_at_once(context: &Context, node: Node, kind: &str) -> bool {
     }
 }
 
-fn call_line(context: &Context, node: Node) -> usize {
-    node.child_by_field_name("arguments")
-        .map_or_else(|| context.line(node), |arguments| context.line(arguments))
-}
-
 fn short(boxed: &str) -> &str {
     boxed.trim_start_matches("java.lang.")
 }
@@ -267,7 +252,7 @@ fn parsing(context: &Context, node: Node) -> Option<Found> {
         return None;
     }
     let called = format!("{}.{parse}(String)", short(&declaring));
-    let explicit = holder(node)
+    let explicit = used_by(node)
         .filter(|(above, _)| above.kind() == "method_invocation")
         .map(|(above, _)| above);
     let line = explicit.map_or_else(|| context.line(node), |explicit| call_line(context, explicit));

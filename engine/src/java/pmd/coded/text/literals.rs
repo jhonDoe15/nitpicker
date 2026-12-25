@@ -1,5 +1,5 @@
 //! Rules about repeated and hard coded string literals.
-use super::grouped;
+use crate::java::helpers::grouped;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::logging::log_message;
 use std::collections::{HashMap, HashSet};

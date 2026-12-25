@@ -5,6 +5,7 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::effects::views::At;
+use crate::typescript::rules::program_index::nodes;
 use crate::typescript::rules::program_index::nodes::breadth_first;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::nodes::ROOT;
@@ -401,14 +402,7 @@ fn children_of(node: &At) -> Vec<At> {
 }
 
 fn without_parentheses(node: At) -> At {
-    let mut current = node;
-    while current.is(k::PARENTHESIZED_EXPRESSION) {
-        let Some(inner) = current.child("expression") else {
-            break;
-        };
-        current = inner;
-    }
-    current
+    nodes::without_parentheses(&node)
 }
 
 fn thrown_class(types: &mut Types, node: &At) -> Option<At> {

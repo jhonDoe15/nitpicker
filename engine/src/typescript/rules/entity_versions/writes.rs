@@ -1,4 +1,5 @@
 //! What the optimistic-lock rule reads from the syntax tree: loads, locks, field writes and saves.
+use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
@@ -27,12 +28,8 @@ const OBJECT_SAVERS: [&str; 2] = ["save", "update"];
 const LOCK_KEYS: [&str; 2] = ["lock", "lockMode"];
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
-pub fn unwrapped(mut node: Node) -> Node {
-    while WRAPPERS.contains(&node.kind()) {
-        let Some(inner) = node.node("expression") else { break };
-        node = inner;
-    }
-    node
+pub fn unwrapped(node: Node) -> Node {
+    nodes::unwrap(node, &WRAPPERS)
 }
 
 fn string_value(node: Node) -> Option<String> {

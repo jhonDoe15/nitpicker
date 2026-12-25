@@ -136,7 +136,7 @@ impl<'a> Known<'a> {
     }
 }
 
-fn shown(file: &str) -> String {
+pub fn shown(file: &str) -> String {
     let path = Path::new(file);
     let root = path
         .ancestors()

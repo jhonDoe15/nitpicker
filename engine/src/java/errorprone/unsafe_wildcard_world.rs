@@ -5,6 +5,7 @@
 use super::Context;
 use super::unsafe_wildcard_rule::{Bound, World, printed};
 use crate::engine::source::{SourceFile, children, named_children, walk};
+use crate::java::errorprone::exposed_fixes::declaration_named;
 use crate::java::types::model::{Method, Type};
 use crate::java::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS, type_parameter};
 use crate::java::types::super_wildcards::{TypeParameter, WrittenSafety};
@@ -168,7 +169,7 @@ impl Classes<'_> {
     }
 
     fn from_declaration(&self, file: &SourceFile, scope: &FileScope, class: &str) -> Option<Vec<Bound>> {
-        let declaration = declaration_named(file, scope, class)?;
+        let declaration = declaration_of(file, scope, class)?;
         let resolver = Resolver::new(self.context.resolver.index, file, scope).printing();
         let mut parameters = Vec::new();
         let list = declaration.child_by_field_name("type_parameters").or_else(|| {
@@ -249,7 +250,7 @@ impl Classes<'_> {
             Some(parsed) => (&parsed.0, &parsed.1),
             None => (self.context.file, self.context.resolver.scope),
         };
-        let declaration = declaration_named(file, scope, class)?;
+        let declaration = declaration_of(file, scope, class)?;
         let body = declaration
             .child_by_field_name("body")
             .map(children)
@@ -279,17 +280,8 @@ impl Classes<'_> {
     }
 }
 
-fn declaration_named<'t>(file: &'t SourceFile, scope: &FileScope, class: &str) -> Option<Node<'t>> {
-    let mut declaration = None;
-    walk(file.tree.root_node(), |node| {
-        if declaration.is_none()
-            && TYPE_DECLARATIONS.contains(&node.kind())
-            && scope.names.get(&node.id()).is_some_and(|name| name == class)
-        {
-            declaration = Some(node);
-        }
-    });
-    declaration
+fn declaration_of<'t>(file: &'t SourceFile, scope: &FileScope, class: &str) -> Option<Node<'t>> {
+    declaration_named(file.tree.root_node(), scope, TYPE_DECLARATIONS, class)
 }
 
 /// Whether a written node holds an annotation.

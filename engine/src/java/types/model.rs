@@ -296,7 +296,7 @@ impl Method {
         !self.is_static && self.name != "<init>"
     }
 
-    pub fn is_overridable(&self) -> bool {
+    pub fn is_neither_static_nor_private(&self) -> bool {
         !self.is_static && !self.is_private
     }
 
@@ -308,6 +308,7 @@ impl Method {
         self.name == "hashCode" && self.parameters.is_empty()
     }
 
+    /// `getClass()` gives `Class<? extends |T|>`, which holds a raw type for a generic class.
     pub fn is_get_class(&self) -> bool {
         self.name == "getClass" && self.parameters.is_empty()
     }

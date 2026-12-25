@@ -1,4 +1,5 @@
 //! `unit-nodes.mts`: wrappers, property names and the dotted text of a callee.
+use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
 use std::borrow::Cow;
@@ -13,12 +14,8 @@ const WRAPPERS: [&str; 5] = [
 const MAX_TEXT: usize = 40;
 const ELLIPSIS: &str = "...";
 
-pub fn unwrap(mut node: Node) -> Node {
-    while WRAPPERS.contains(&node.kind()) {
-        let Some(inner) = node.node("expression") else { break };
-        node = inner;
-    }
-    node
+pub fn unwrap(node: Node) -> Node {
+    nodes::unwrap(node, &WRAPPERS)
 }
 
 /// `typeof node.value === 'string'` on a `Literal`.

@@ -125,7 +125,7 @@ fn held_names<const N: usize>(entry: &Path, wanted: [&str; N]) -> Option<[bool; 
     Some(wanted.map(|name| archive.index_for_name(name).is_some()))
 }
 
-fn carries(file: &SourceFile, node: Node, wanted: &[&str]) -> bool {
+pub fn carries(file: &SourceFile, node: Node, wanted: &[&str]) -> bool {
     annotation_names(file, node)
         .iter()
         .any(|written| wanted.contains(&simple(written)))

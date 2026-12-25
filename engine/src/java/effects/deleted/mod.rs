@@ -8,6 +8,7 @@ mod query_reads;
 use crate::java::effects::classes::annotations::{self, Annotated};
 use crate::java::effects::classes::index::ClassIndex;
 use crate::java::effects::jdk;
+pub use crate::java::effects::scopes::simple;
 use regex::Regex;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -63,11 +64,6 @@ static CAMEL: LazyLock<Regex> = LazyLock::new(|| Regex::new("([a-z0-9])([A-Z])")
 /// `SoftDelete.snake`.
 pub fn snake(name: &str) -> String {
     CAMEL.replace_all(name, "${1}_${2}").to_lowercase()
-}
-
-/// `SoftDelete.simple`.
-pub fn simple(kind: &str) -> String {
-    kind[kind.rfind('/').map_or(0, |slash| slash + 1)..].replace('$', ".")
 }
 
 fn normal(name: &str) -> String {

@@ -1,26 +1,16 @@
 //! `guarding-wrappers.mts`: whether a function runs a callback it is given only inside a `try` that handles it.
 use crate::typescript::resolve::{Modules, with_side_parsed};
 use crate::typescript::rules::security_values::is_function_node;
+use crate::typescript::rules::support::nodes::every_node;
 use crate::typescript::rules::support::view::{Node, View};
 use std::path::Path;
 
 const MAX_WRAPPERS: usize = 3;
 
-fn every(root: Node) -> Vec<Node> {
-    let mut nodes = vec![root];
-    let mut index = 0;
-    while index < nodes.len() {
-        let children = nodes[index].children();
-        nodes.extend(children);
-        index += 1;
-    }
-    nodes
-}
-
 fn catches(statement: Node) -> bool {
     statement
         .node("handler")
-        .is_some_and(|handler| !every(handler).iter().any(|node| node.is("ThrowStatement")))
+        .is_some_and(|handler| !every_node(handler).iter().any(|node| node.is("ThrowStatement")))
 }
 
 fn runs_in_try(call: Node, body: Node) -> bool {
@@ -116,7 +106,7 @@ fn guards_parameter(program: Node, file: &Path, function: Node, index: usize, de
     let (Some(name), Some(body)) = (parameter.and_then(|parameter| parameter.name()), function.node("body")) else {
         return false;
     };
-    let uses: Vec<Node> = every(body)
+    let uses: Vec<Node> = every_node(body)
         .into_iter()
         .filter(|node| node.is("Identifier") && node.name().as_deref() == Some(name.as_ref()))
         .collect();

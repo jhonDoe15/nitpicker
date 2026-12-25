@@ -19,9 +19,9 @@ pub mod typed;
 pub mod units;
 mod unstable;
 
+use crate::engine::nodes::sitter::token_kind;
 use crate::engine::source::{SourceFile, Token};
 use crate::engine::{FileFacts, FileRule, FunctionMetric, Language};
-use std::hash::{Hash, Hasher};
 use tree_sitter::Node;
 
 pub struct Rust;
@@ -147,15 +147,6 @@ const UNTOKENED: &[&str] = &[
     "block_comment",
     "extern_crate_declaration",
 ];
-
-fn token_kind(file: &SourceFile, node: Node) -> u32 {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    node.kind_id().hash(&mut hasher);
-    if node.is_named() {
-        file.text_of(node).hash(&mut hasher);
-    }
-    hasher.finish() as u32
-}
 
 /// The leaves of the file in order, for the token-window duplicate pass.
 pub fn tokens(file: &SourceFile) -> Vec<Token> {

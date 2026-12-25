@@ -2,6 +2,7 @@
 //! temporary folder without `compilerOptions.typeRoots` (or `types`).
 use super::{find_variable, in_temp, name_of_call, property_named, resolve_from, resolved_values};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::outermost_member;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
@@ -91,17 +92,6 @@ fn extends_sibling(config: Node) -> bool {
     })
 }
 
-fn access_root(identifier: Node) -> Node {
-    let mut root = identifier;
-    while let Some(parent) = root
-        .parent()
-        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(root))
-    {
-        root = parent;
-    }
-    root
-}
-
 fn is_mutated(scopes: &Scopes, node: Option<Node>) -> bool {
     let Some(symbol) = node
         .filter(|node| node.is("Identifier"))
@@ -110,7 +100,7 @@ fn is_mutated(scopes: &Scopes, node: Option<Node>) -> bool {
         return false;
     };
     scopes.references(symbol).iter().any(|reference| {
-        let root = access_root(reference.identifier);
+        let root = outermost_member(reference.identifier);
         let parent = root.parent();
         let assigned = root != reference.identifier
             && parent.is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(root));

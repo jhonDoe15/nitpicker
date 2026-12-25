@@ -1,7 +1,7 @@
 //! `batch-values.mts`: what is wrong with a value a batch function returns.
 use crate::engine::nodes::breadth_first;
 use crate::typescript::rules::security_values::{is_function_node, resolve_constant};
-use crate::typescript::rules::support::nodes::name_of;
+use crate::typescript::rules::support::nodes::{called_method, name_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::resolve_function;
@@ -50,14 +50,8 @@ fn unwrap_value(node: Node) -> Node {
     current
 }
 
-fn method_of(call: Node) -> Option<String> {
-    call.node("callee")
-        .filter(|callee| callee.is("MemberExpression"))
-        .and_then(|callee| name_of(callee.node("property")))
-}
-
 fn is_row_query(call: Node) -> bool {
-    let method = method_of(call).unwrap_or_default();
+    let method = called_method(call).unwrap_or_default();
     ROW_METHODS.contains(&method.as_str())
         && !(method == "find"
             && call
@@ -132,7 +126,7 @@ impl<'s> Scope<'_, '_, 's> {
     }
 
     fn is_key_lookup(&self, node: Node<'s>, params: &HashSet<String>) -> bool {
-        if !node.is("CallExpression") || !method_of(node).is_some_and(|method| LOOKUPS.contains(&method.as_str())) {
+        if !node.is("CallExpression") || !called_method(node).is_some_and(|method| LOOKUPS.contains(&method.as_str())) {
             return false;
         }
         if !node
@@ -227,7 +221,7 @@ impl<'s> Scope<'_, '_, 's> {
     fn rows_problem(&self, call: Node<'s>) -> Option<(Kind, Node<'s>)> {
         let callee = call.node("callee");
         let receiver = callee
-            .filter(|callee| callee.is("MemberExpression") && method_of(call).as_deref() == Some("map"))
+            .filter(|callee| callee.is("MemberExpression") && called_method(call).as_deref() == Some("map"))
             .and_then(|callee| resolve_constant(self.scopes, callee.node("object")))
             .map(unwrap_value);
         let source = receiver.unwrap_or(call);

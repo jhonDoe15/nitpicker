@@ -3,10 +3,9 @@
 //! refa's case check of a printed class with the `i` flag, and the automaton `characterInBetween` builds, which runs
 //! out of nodes for large minimums. Past the minimums where refa was checked to stay in bounds, the file is handed
 //! back rather than guessed.
-use super::super::super::analysis::Flags;
 use super::super::super::analysis::cache::Analysis;
 use super::super::super::analysis::chars::CharSet;
-use super::super::super::analysis::{is_potentially_zero_length, matches_backward};
+use super::super::super::analysis::{Flags, is_potentially_zero_length, matches_backward};
 use super::super::super::ast::{Id, Kind};
 use super::literal::{Choice, ignore_case_choice};
 

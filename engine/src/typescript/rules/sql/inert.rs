@@ -4,10 +4,11 @@ use super::arrays::{Kind, Obligation, Obligations, array_obligations, array_of, 
 use super::text::DYNAMIC;
 use crate::typescript::rules::security_values::leaves::leaf_values;
 use crate::typescript::rules::security_values::{member_name, resolved_value, unwrapped, variable_of};
+use crate::typescript::rules::support::nodes::last_statement;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 use oxc_semantic::SymbolId;
 use std::collections::HashSet;
 
@@ -111,17 +112,6 @@ fn checks<'s>(scopes: &Scopes<'_, 's>, test: Node<'s>, variable: SymbolId) -> bo
         && is_constant_collection(scopes, callee.node("object"))
 }
 
-fn block_tail(statement: Node) -> Node {
-    let mut current = statement;
-    while current.is("BlockStatement") {
-        match current.nodes("body").last() {
-            Some(last) => current = *last,
-            None => break,
-        }
-    }
-    current
-}
-
 fn is_stop_guard<'s>(scopes: &Scopes<'_, 's>, statement: Node<'s>, variable: SymbolId) -> bool {
     if !statement.is("IfStatement") {
         return false;
@@ -135,7 +125,7 @@ fn is_stop_guard<'s>(scopes: &Scopes<'_, 's>, statement: Node<'s>, variable: Sym
     };
     let exits = statement
         .node("consequent")
-        .is_some_and(|consequent| EXITS.contains(&block_tail(consequent).kind()));
+        .is_some_and(|consequent| EXITS.contains(&last_statement(consequent).kind()));
     exits
         && test
             .node("argument")

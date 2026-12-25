@@ -2,6 +2,7 @@
 //! the same parameter and return types.
 use super::callee::{has_same_function_signature, is_async_callee};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::is_pascal_case;
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -14,12 +15,6 @@ struct Candidate<'v> {
     name: String,
     statement: Node<'v>,
     report: Node<'v>,
-}
-
-fn is_component_name(name: &str) -> bool {
-    let mut characters = name.chars();
-    characters.next().is_some_and(|first| first.is_ascii_uppercase())
-        && characters.all(|rest| rest.is_ascii_alphanumeric())
 }
 
 fn forwarded_call(function: Node) -> Option<Node> {
@@ -140,7 +135,7 @@ fn forwarded_target<'v>(scopes: &Scopes, types: &mut Types, candidate: &Candidat
     let call = forwarded_call(function)?;
     let callee = call.node("callee")?;
     let simple =
-        !function.flag("generator") && function.node("typeParameters").is_none() && !is_component_name(&candidate.name);
+        !function.flag("generator") && function.node("typeParameters").is_none() && !is_pascal_case(&candidate.name);
     let plain_call = call.is("CallExpression")
         && !call.flag("optional")
         && call.node("typeArguments").is_none()

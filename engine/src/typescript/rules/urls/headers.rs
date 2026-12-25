@@ -4,7 +4,7 @@ use super::relative::NULLISH_WRAPPERS;
 use super::values::{last_name_of, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::resolve_constant;
-use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::nodes::{name_of, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
@@ -35,14 +35,10 @@ static HEADER_VALUE_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)he
 static INCOMING_MESSAGE_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:req|request|incoming)$").expect("pattern"));
 
-fn name(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
 fn property_key(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if !property.flag("computed") && key.is("Identifier") {
-        return name(Some(key));
+        return name_of(Some(key));
     }
     string_value(Some(key))
 }
@@ -52,11 +48,11 @@ fn is_headers_target(node: Node) -> bool {
     match parent.kind() {
         "Property" => {
             !parent.flag("computed")
-                && name(parent.node("key")).as_deref() == Some("headers")
+                && name_of(parent.node("key")).as_deref() == Some("headers")
                 && parent.node("value") == Some(node)
         }
         "VariableDeclarator" => {
-            HEADER_VALUE_NAME.is_match(&name(parent.node("id")).unwrap_or_default())
+            HEADER_VALUE_NAME.is_match(&name_of(parent.node("id")).unwrap_or_default())
                 && parent.node("init") == Some(node)
         }
         "AssignmentExpression" => {
@@ -88,9 +84,9 @@ fn is_lowercase_source(spread: Node) -> bool {
     };
     value.is("MemberExpression")
         && !value.flag("computed")
-        && name(value.node("property")).as_deref() == Some("headers")
+        && name_of(value.node("property")).as_deref() == Some("headers")
         && INCOMING_MESSAGE_NAME
-            .is_match(&name(value.node("object").map(|object| unwrap(object, NULLISH_WRAPPERS))).unwrap_or_default())
+            .is_match(&name_of(value.node("object").map(|object| unwrap(object, NULLISH_WRAPPERS))).unwrap_or_default())
 }
 
 fn is_mixable(scopes: &Scopes, spread: Node, key: &str) -> bool {

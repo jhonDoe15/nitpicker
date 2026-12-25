@@ -3,19 +3,14 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::{removing_property, removing_statement};
+use crate::typescript::rules::support::nodes::is_argument;
 use crate::typescript::rules::support::view::Node;
-
-fn is_options_of_call(object: Node) -> bool {
-    object
-        .parent()
-        .is_some_and(|parent| parent.is("CallExpression") && parent.nodes("arguments").contains(&object))
-}
 
 pub fn retry_fix(context: &Context, retry: Node) -> Option<Edit> {
     let parent = retry.parent()?;
     if parent.is("Property") && parent.node("value") == Some(retry) && !parent.flag("computed") {
         let object = parent.parent().filter(|object| object.is("ObjectExpression"))?;
-        return if is_options_of_call(object) {
+        return if is_argument(object) {
             removing_property(context, parent)
         } else {
             None

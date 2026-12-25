@@ -7,7 +7,7 @@ use super::nodes::{class_position, name_position};
 use super::shape::{is_class, suppressed_any};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent, walk};
-use crate::java::helpers::{declarators, has_modifier, modifiers};
+use crate::java::helpers::{class_members, declarators, has_modifier, modifiers};
 use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
@@ -67,21 +67,6 @@ fn scope_annotations<'t>(context: &Context, class: Node<'t>) -> Vec<Node<'t>> {
         })
         .map(|(annotation, _)| annotation)
         .collect()
-}
-
-fn class_members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
-    let Some(body) = class.child_by_field_name("body") else {
-        return Vec::new();
-    };
-    let mut members = Vec::new();
-    for part in named_children(body) {
-        if part.kind() == "enum_body_declarations" {
-            members.extend(named_children(part));
-        } else {
-            members.push(part);
-        }
-    }
-    members
 }
 
 fn constructors<'t>(class: Node<'t>) -> Vec<Node<'t>> {

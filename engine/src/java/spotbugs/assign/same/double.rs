@@ -96,13 +96,8 @@ fn steps<'a>(node: Node<'a>, initializers: &[Node<'a>], out: &mut Vec<Step<'a>>)
 
 /// An instance field: stores into static fields count for nothing here.
 fn instance(context: &Context, (declaring, name): &(String, String)) -> bool {
-    let field = context.resolver.index.get(declaring).and_then(|info| {
-        info.fields
-            .iter()
-            .find(|field| &field.name == name)
-            .map(|field| field.flags)
-    });
-    field.is_some_and(|flags| flags & flag::STATIC == 0)
+    let flags = context.resolver.index.declared_flags(declaring, name);
+    flags.is_some_and(|flags| flags & flag::STATIC == 0)
 }
 
 /// What FindSelfComparison knows about a stored value.

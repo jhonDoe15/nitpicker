@@ -1,4 +1,6 @@
 //! `isMainGuard` and `guardedByMain`: an `if` that runs only when the module is the script that was started.
+use crate::typescript::rules::patterns::syntax::operands_of;
+use crate::typescript::rules::support::nodes::cooked_or_empty;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -105,20 +107,8 @@ fn is_file_path(scopes: &Scopes, node: Node) -> bool {
 }
 
 fn cooked_pieces(node: Node) -> String {
-    let pieces: Vec<String> = node
-        .nodes("quasis")
-        .into_iter()
-        .map(|quasi| match quasi.get("value") {
-            Value::Node(index) => quasi
-                .view
-                .at(index)
-                .text("cooked")
-                .map(|text| text.into_owned())
-                .unwrap_or_default(),
-            _ => String::new(),
-        })
-        .collect();
-    pieces.join("|")
+    let pieces = node.nodes("quasis").into_iter();
+    pieces.map(cooked_or_empty).collect::<Vec<_>>().join("|")
 }
 
 fn is_script_url(scopes: &Scopes, node: Node) -> bool {
@@ -172,20 +162,7 @@ fn is_script_path_check(scopes: &Scopes, test: Node) -> bool {
 }
 
 fn operands(root: Node) -> Vec<Node> {
-    let mut pending = vec![root];
-    let mut found = Vec::new();
-    let mut at = 0;
-    while at < pending.len() {
-        let node = pending[at];
-        at += 1;
-        let joined = matches!(node.kind(), "LogicalExpression" | "BinaryExpression")
-            && node.text("operator").as_deref() == Some("&&");
-        match (joined, node.node("left"), node.node("right")) {
-            (true, Some(left), Some(right)) => pending.extend([left, right]),
-            _ => found.push(node),
-        }
-    }
-    found
+    operands_of(root, "&&")
 }
 
 pub fn is_main_guard(scopes: &Scopes, statement: Node) -> bool {

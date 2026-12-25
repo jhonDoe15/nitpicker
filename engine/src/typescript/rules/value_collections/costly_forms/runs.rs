@@ -1,8 +1,9 @@
 //! The parts of `repeated-runs.mts` the costly-form rules use beyond `repeated_runs`: how a name is used as a
 //! receiver, the role of the code a node sits in, and the shape of a one-expression callback.
 use crate::typescript::rules::repeated_runs::{
-    Role as Called, callback_role, called_member, is_function, member_name, outer_of, some_node, unwrapped,
+    Role as Called, callback_role, called_member, is_function, member_name, outer_of, unwrapped,
 };
+use crate::typescript::rules::repeated_work::reads_name;
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
@@ -79,7 +80,7 @@ fn function_name(function: Node) -> Option<String> {
 
 fn is_recursive(function: Node) -> bool {
     match (function_name(function), function.node("body")) {
-        (Some(name), Some(body)) => references_name(body, &name),
+        (Some(name), Some(body)) => reads_name(body, &name),
         _ => false,
     }
 }
@@ -130,13 +131,6 @@ pub fn repeated_role(node: Node, boundary: Node, recursion: bool) -> Option<Role
         !chain[*index].contains(boundary) && role_of(chain[*index], chain[index - 1], recursion).is_some()
     })?;
     role_of(chain[index], chain[index - 1], recursion)
-}
-
-/// `referencesName`.
-pub fn references_name(node: Node, name: &str) -> bool {
-    some_node(node, &mut |child| {
-        child.is("Identifier") && child.name().as_deref() == Some(name)
-    })
 }
 
 fn is_callback(node: Option<Node>) -> Option<Node> {

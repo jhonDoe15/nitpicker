@@ -1,6 +1,7 @@
 //! `guards/unchanged-lists.mts`: whether a list may have changed since a place in the code.
-use super::super::pairing::callee_name_of;
+
 use crate::typescript::rules::repeated_runs::{is_function, member_name};
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
@@ -43,7 +44,7 @@ pub fn only_reads(node: Node) -> bool {
     let Some(user) = node.parent() else { return false };
     match user.kind() {
         "MemberExpression" => user.node("object") == Some(node) && reads_member(user),
-        "CallExpression" => user.node("callee").and_then(callee_name_of).as_deref() == Some("zip"),
+        "CallExpression" => user.node("callee").and_then(callee_name).as_deref() == Some("zip"),
         "ForOfStatement" => user.node("right") == Some(node),
         "ReturnStatement" | "SpreadElement" => true,
         kind => WRAPPERS.contains(&kind) && only_reads(user),

@@ -1,10 +1,9 @@
 //! refa's `JS.parseUnicodeSet` of a class element (`toUnicodeSet` of regexp-ast-analysis): `createCharSet` folds
 //! single characters and, once a range holds a cased character, the whole set; predefined sets come as the
 //! environment holds them. `None` where refa throws: an unknown property, or a property of strings.
-use super::CharSet;
 use super::env::{self, Env};
-use super::tables;
 use super::unicode_set::UnicodeSet;
+use super::{CharSet, tables};
 use crate::typescript::rules::regexp::analysis::Flags;
 use crate::typescript::rules::regexp::ast::{Id, Kind, Pattern, SetKind};
 

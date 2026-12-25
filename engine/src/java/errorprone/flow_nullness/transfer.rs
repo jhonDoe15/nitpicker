@@ -138,26 +138,22 @@ impl<'a, 't> Flow<'a, 't> {
     }
     /// `setNonnullIfTrackable`: a local variable or a field read is known non-null afterwards.
     pub fn non_null(&mut self, store: &mut Store, node: Node, unsure: bool) {
-        let node = unwrap(node);
-        if !matches!(node.kind(), "identifier" | "field_access") {
-            return;
-        }
-        match paths::trackable(self.context, node) {
-            Ok(Some(name)) => self.set(store, name, NONNULL.tainted(unsure)),
-            Ok(None) => {}
-            Err(()) => self.lose("transfer:1"),
-        }
+        self.assume(store, node, NONNULL.tainted(unsure), "transfer:1");
     }
     /// The engine cannot tell what the step does to the variable it reads: what the variable holds afterwards is unsure.
     pub fn doubt(&mut self, store: &mut Store, node: Node, value: Value) {
+        self.assume(store, node, value.tainted(true), "transfer:2");
+    }
+
+    fn assume(&mut self, store: &mut Store, node: Node, value: Value, lost_at: &'static str) {
         let node = unwrap(node);
         if !matches!(node.kind(), "identifier" | "field_access") {
             return;
         }
         match paths::trackable(self.context, node) {
-            Ok(Some(name)) => self.set(store, name, value.tainted(true)),
+            Ok(Some(name)) => self.set(store, name, value),
             Ok(None) => {}
-            Err(()) => self.lose("transfer:2"),
+            Err(()) => self.lose(lost_at),
         }
     }
     pub fn value(&self, node: Node) -> Value {

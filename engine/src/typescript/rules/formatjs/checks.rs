@@ -63,38 +63,42 @@ fn mode(options: &[Json]) -> Option<&str> {
 }
 
 fn default_message(run: &mut Run, rule: &'static str, options: &[Json], message: &Message) {
-    if message.text.as_deref().is_some_and(|text| !text.is_empty()) {
-        return;
-    }
-    match message.node {
-        Some(node) if mode(options) == Some("literal") => run.report(
-            rule,
-            node,
-            "`defaultMessage` has to be a non-empty string literal, or a template literal without variables",
-        ),
-        Some(_) => {}
-        None => run.report(
-            rule,
-            message.descriptor,
-            "`defaultMessage` has to be specified in message descriptor",
-        ),
-    }
+    let part = Part {
+        text: message.text.as_deref(),
+        node: message.node,
+        not_literal: "`defaultMessage` has to be a non-empty string literal, or a template literal without variables",
+        missing: "`defaultMessage` has to be specified in message descriptor",
+    };
+    required(run, rule, options, message, &part);
 }
 
 fn description(run: &mut Run, rule: &'static str, options: &[Json], message: &Message) {
-    if message.description.as_deref().is_some_and(|text| !text.is_empty()) {
+    let part = Part {
+        text: message.description.as_deref(),
+        node: message.description_node,
+        not_literal: "`description` has to be a non-empty string literal",
+        missing: "`description` has to be specified in message descriptor",
+    };
+    required(run, rule, options, message, &part);
+}
+
+/// A part a message has to have, and what to report when it is no literal or is missing.
+struct Part<'a, 'v> {
+    text: Option<&'a str>,
+    node: Option<Node<'v>>,
+    not_literal: &'static str,
+    missing: &'static str,
+}
+
+/// Reports a part of a message that is written but not as a literal, or missing.
+fn required(run: &mut Run, rule: &'static str, options: &[Json], message: &Message, part: &Part) {
+    if part.text.is_some_and(|text| !text.is_empty()) {
         return;
     }
-    match message.description_node {
-        Some(node) if mode(options) == Some("literal") => {
-            run.report(rule, node, "`description` has to be a non-empty string literal")
-        }
+    match part.node {
+        Some(node) if mode(options) == Some("literal") => run.report(rule, node, part.not_literal),
         Some(_) => {}
-        None => run.report(
-            rule,
-            message.descriptor,
-            "`description` has to be specified in message descriptor",
-        ),
+        None => run.report(rule, message.descriptor, part.missing),
     }
 }
 

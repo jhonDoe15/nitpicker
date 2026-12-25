@@ -9,7 +9,7 @@ use crate::typescript::rules::runtime::lifecycles::scopes::{
     react_component,
 };
 use crate::typescript::rules::runtime::walk::name_of;
-use crate::typescript::rules::support::nodes::is_called;
+use crate::typescript::rules::support::nodes::{is_called, is_returned};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
@@ -23,12 +23,6 @@ const KEEPERS: &[&str] = &[
     "useLayoutEffect",
     "useImperativeHandle",
 ];
-
-fn returned(call: Node) -> bool {
-    call.parent().is_some_and(|parent| {
-        parent.is("ReturnStatement") || (parent.is("ArrowFunctionExpression") && parent.node("body") == Some(call))
-    })
-}
 
 fn is_keeper(name: Option<String>) -> bool {
     name.is_some_and(|name| KEEPERS.contains(&name.as_str()))
@@ -127,7 +121,7 @@ pub fn check(context: &mut Context) {
         let Some(name) = debounce_name(scopes, call) else {
             continue;
         };
-        if nearest_function(call).is_none() || returned(call) {
+        if nearest_function(call).is_none() || is_returned(call) {
             continue;
         }
         let per_call = is_called(call)

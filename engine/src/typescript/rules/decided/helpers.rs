@@ -3,6 +3,7 @@
 use super::built::{Built, Helper, Range, any, rebuilt, to_built};
 use super::scan::{Scan, inside};
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
+use crate::typescript::rules::support::nodes::sole_result;
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
@@ -16,21 +17,6 @@ struct Definition<'s> {
 
 fn function_value(init: Option<Node>) -> Option<Node> {
     init.filter(|init| init.is("ArrowFunctionExpression") || init.is("FunctionExpression"))
-}
-
-/// `soleReturnedValue` of a function that is neither async nor a generator.
-fn returned_expression(function: Node) -> Option<Node> {
-    if function.flag("async") || function.flag("generator") {
-        return None;
-    }
-    let body = function.node("body")?;
-    if !body.is("BlockStatement") {
-        return Some(body);
-    }
-    match body.nodes("body").as_slice() {
-        [only] if only.is("ReturnStatement") => only.node("argument"),
-        _ => None,
-    }
 }
 
 fn parameter_names(function: Node) -> Option<Vec<String>> {
@@ -133,7 +119,7 @@ impl<'s> Scan<'s, '_> {
         }
         let name = callee.name()?.into_owned();
         let function = self.function_of(&name, call.start())?;
-        let body = returned_expression(function)?;
+        let body = sole_result(function)?;
         let params = parameter_names(function)?;
         let closed = params.len() == call.list("arguments").len() && self.reads_only_known(function, site);
         closed.then_some(Definition { name, params, body })

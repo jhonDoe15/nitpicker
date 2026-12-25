@@ -7,6 +7,7 @@ use super::scope::Resolver;
 use crate::engine::source::children;
 use crate::java::fields::Fields;
 use crate::java::helpers::{declarators, has_modifier, modifiers};
+use crate::wording::{capitalized, decapitalized};
 use tree_sitter::Node;
 
 /// What a class or field asks Lombok to write: an accessor's access bits, `None` inside for `AccessLevel.NONE`.
@@ -62,22 +63,6 @@ fn accessor(name: &str, parameters: Vec<Type>, returns: Type, generic: Type, acc
         contract: String::new(),
         starts: false,
     }
-}
-
-fn capitalized(name: &str) -> String {
-    let mut letters = name.chars();
-    letters
-        .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
-}
-
-fn decapitalized(name: &str) -> String {
-    let mut letters = name.chars();
-    letters
-        .next()
-        .map(|first| first.to_lowercase().chain(letters).collect())
-        .unwrap_or_default()
 }
 
 /// The access bits an `AccessLevel` argument asks for, `None` for `NONE`.

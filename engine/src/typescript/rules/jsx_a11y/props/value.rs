@@ -2,7 +2,7 @@
 //! them. A value the engine cannot follow exactly (a bigint, a regular expression, an operator on objects whose
 //! answer depends on their prototypes, a thrown error) is `Unsure`, and the rule hands the file back to ESLint.
 use crate::typescript::rules::support::static_value::coerce;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 
 /// The text of the function jsx-ast-utils-x returns for a function expression, which `String` gives.
 const CLOSURE_TEXT: &str = "function () {\n    return value;\n  }";

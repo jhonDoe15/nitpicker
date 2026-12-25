@@ -1,8 +1,10 @@
 //! `typed-fields`: class-validator fields with presence decorators only, and the opaque fields of the type a typia
 //! validator checks.
 use super::library_nodes::chain_base;
-use crate::typescript::rules::api_shape::bare_type;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
+
 use crate::typescript::rules::boundaries::schema_receivers::Receivers;
+use crate::typescript::rules::support::nodes::type_reference_name;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::time_zones::bindings::{Binding, is_from_packages, of_definition};
 use regex::Regex;
@@ -100,7 +102,7 @@ impl<'v> Receivers<'_, 'v, '_> {
         }
         call.node("typeArguments")
             .and_then(|arguments| arguments.nodes("params").first().copied())
-            .map(bare_type)
+            .map(unparenthesized_type)
     }
 }
 
@@ -118,7 +120,7 @@ fn declarations_by_name(program: Node) -> HashMap<String, Node> {
         let Some(declaration) = declaration else { continue };
         let held = match declaration.kind() {
             "TSInterfaceDeclaration" => declaration.node("body"),
-            "TSTypeAliasDeclaration" => declaration.node("typeAnnotation").map(bare_type),
+            "TSTypeAliasDeclaration" => declaration.node("typeAnnotation").map(unparenthesized_type),
             _ => None,
         };
         if let (Some(name), Some(held)) = (declaration.node("id").and_then(|id| id.name()), held) {
@@ -128,31 +130,24 @@ fn declarations_by_name(program: Node) -> HashMap<String, Node> {
     declarations
 }
 
-fn reference_name(kind: Node) -> Option<String> {
-    let name = kind
-        .node("typeName")
-        .filter(|name| kind.is("TSTypeReference") && name.is("Identifier"))?;
-    name.name().map(|name| name.into_owned())
-}
-
 fn type_arguments(kind: Node) -> Vec<Node> {
     let arguments = kind.node("typeArguments").filter(|_| kind.is("TSTypeReference"));
     arguments
         .map(|arguments| arguments.nodes("params"))
         .unwrap_or_default()
         .into_iter()
-        .map(bare_type)
+        .map(unparenthesized_type)
         .collect()
 }
 
 fn is_container(kind: Node) -> bool {
-    reference_name(kind).is_some_and(|name| OPAQUE_CONTAINERS.contains(&name.as_str()))
+    type_reference_name(kind).is_some_and(|name| OPAQUE_CONTAINERS.contains(&name.as_str()))
 }
 
 fn parts(kind: Node) -> Option<Vec<Node>> {
     match kind.kind() {
-        "TSArrayType" => Some(kind.node("elementType").map(bare_type).into_iter().collect()),
-        "TSUnionType" => Some(kind.nodes("types").into_iter().map(bare_type).collect()),
+        "TSArrayType" => Some(kind.node("elementType").map(unparenthesized_type).into_iter().collect()),
+        "TSUnionType" => Some(kind.nodes("types").into_iter().map(unparenthesized_type).collect()),
         _ if is_container(kind) => Some(type_arguments(kind)),
         _ => None,
     }
@@ -191,7 +186,7 @@ fn members_of<'v>(kind: Node<'v>, declarations: &HashMap<String, Node<'v>>) -> M
     if kind.is("TSTypeLiteral") {
         return Some(kind);
     }
-    let declared = reference_name(kind).and_then(|name| declarations.get(&name).copied())?;
+    let declared = type_reference_name(kind).and_then(|name| declarations.get(&name).copied())?;
     (declared.is("TSInterfaceBody") || declared.is("TSTypeLiteral")).then_some(declared)
 }
 
@@ -208,7 +203,7 @@ fn property_types(holder: Node) -> Vec<(Node, Node)> {
             member
                 .node("typeAnnotation")
                 .and_then(|annotation| annotation.node("typeAnnotation"))
-                .map(|kind| (member, bare_type(kind)))
+                .map(|kind| (member, unparenthesized_type(kind)))
         })
         .collect()
 }

@@ -1,29 +1,13 @@
 //! The text the batch suggestions write: free names for the hoisted block, its indent, a call with parts of it
 //! replaced, and plural names.
 use super::Ask;
-use crate::typescript::rules::signatures::is_function;
+use crate::typescript::rules::collections::fixes::loop_concat::{declares_name, opens_scope};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
 
 pub const CHUNK: u32 = 500;
 const MAX_SUFFIX: usize = 50;
-const SCOPE_BLOCKS: [&str; 13] = [
-    "FunctionDeclaration",
-    "FunctionExpression",
-    "ArrowFunctionExpression",
-    "ClassDeclaration",
-    "ClassExpression",
-    "BlockStatement",
-    "ForStatement",
-    "ForInStatement",
-    "ForOfStatement",
-    "CatchClause",
-    "SwitchStatement",
-    "StaticBlock",
-    "Program",
-];
-const LOOP_HEADS: [&str; 3] = ["ForStatement", "ForInStatement", "ForOfStatement"];
 static TYPESCRIPT_FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.[cm]?tsx?$").expect("pattern"));
 
 pub fn is_typescript_file(path: &str) -> bool {
@@ -74,45 +58,18 @@ pub fn plural_of(name: &str) -> String {
     }
 }
 
-/// A `for` loop has a scope of its own only when its head declares with `let`, `const` or `using`.
-fn declares_lexically(looped: Node) -> bool {
-    let head = looped.node(if looped.is("ForStatement") { "init" } else { "left" });
-    head.is_some_and(|head| head.is("VariableDeclaration") && head.text("kind").is_some_and(|kind| kind != "var"))
-}
-
-fn is_mapped_key(node: Node) -> bool {
-    node.parent().is_some_and(|parent| {
-        parent.is("TSMappedType")
-            || (parent.is("TSTypeParameter") && parent.parent().is_some_and(|holder| holder.is("TSMappedType")))
-    })
-}
-
 /// `getScope(node).block`: the node itself or the innermost node around it that holds a scope.
 fn scope_block(node: Node) -> Option<Node> {
-    std::iter::once(node).chain(node.ancestors()).find(|candidate| {
-        let function_body = candidate.is("BlockStatement")
-            && candidate
-                .parent()
-                .is_some_and(|parent| parent.node("body") == Some(*candidate) && is_function(parent));
-        SCOPE_BLOCKS.contains(&candidate.kind())
-            && !function_body
-            && (!LOOP_HEADS.contains(&candidate.kind()) || declares_lexically(*candidate))
-    })
+    std::iter::once(node)
+        .chain(node.ancestors())
+        .find(|candidate| opens_scope(*candidate))
 }
 
 impl Ask<'_, '_, '_> {
     fn declared_below(&self, block: Node, name: &str) -> bool {
-        std::iter::once(block).chain(block.subtree()).any(|node| {
-            node.is("Identifier")
-                && node.name().is_some_and(|found| found == name)
-                && (is_mapped_key(node)
-                    || self.scopes.variable_named(node).is_some_and(|symbol| {
-                        self.scopes
-                            .defs(symbol)
-                            .iter()
-                            .any(|definition| definition.name == node)
-                    }))
-        })
+        std::iter::once(block)
+            .chain(block.subtree())
+            .any(|node| declares_name(self.scopes, node, name))
     }
 
     fn is_taken(&self, sites: &[Node], name: &str) -> bool {

@@ -1,7 +1,7 @@
 //! `walk-up-searches` of the preset: whether code climbs the folder tree, in the lookup's function or any function
 //! that calls it.
-use super::name;
-use crate::typescript::rules::support::nodes::enclosing_function;
+
+use crate::typescript::rules::support::nodes::{enclosing_function, name_or_empty};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -33,9 +33,9 @@ pub fn every_node(root: Node) -> impl Iterator<Item = Node> {
 
 fn callee_identifier(callee: Node) -> String {
     if callee.is("MemberExpression") {
-        name(callee.node("property"))
+        name_or_empty(callee.node("property"))
     } else {
-        name(Some(callee))
+        name_or_empty(Some(callee))
     }
 }
 

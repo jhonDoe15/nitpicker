@@ -7,7 +7,7 @@ use super::returns::referenced;
 use super::unused::{dropped, exception_testing, function_returns_void, mocking, throwing_type};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent};
-use crate::java::types::expr::Receiver;
+use crate::java::errorprone::returns_ignored::qualifier_owner;
 use crate::java::types::model::{ClassInfo, Method, Type, flag};
 use tree_sitter::Node;
 
@@ -117,14 +117,6 @@ fn creation(context: &Context, node: Node) {
     );
 }
 
-fn owner_of_qualifier(context: &Context, qualifier: Node) -> Option<String> {
-    match context.resolver.receiver(qualifier) {
-        Some(Receiver::Value(kind)) => Some(kind.name()),
-        Some(Receiver::Static(name)) => Some(name),
-        None => context.resolver.type_node(qualifier).map(|kind| kind.erased().name()),
-    }
-}
-
 fn reference(context: &Context, node: Node) {
     let parts = children(node);
     let (Some(qualifier), Some(last)) = (parts.first().copied(), parts.last().copied()) else {
@@ -140,7 +132,7 @@ fn reference(context: &Context, node: Node) {
     };
     if function.returns != VOID
         || throwing_type(context, &target.name())
-        || owner_of_qualifier(context, qualifier).is_none()
+        || qualifier_owner(context, qualifier).is_none()
     {
         return;
     }

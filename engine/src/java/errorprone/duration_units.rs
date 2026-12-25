@@ -12,7 +12,7 @@ const TEMPORAL_UNIT: &str = "java.time.temporal.TemporalUnit";
 const TIME_UNIT: &str = "java.util.concurrent.TimeUnit";
 
 /// The name an enum constant is written with: `SECONDS` or `ChronoUnit.SECONDS`.
-fn enum_name<'f>(context: &'f Context, node: Node) -> Option<&'f str> {
+pub fn enum_name<'f>(context: &'f Context, node: Node) -> Option<&'f str> {
     match node.kind() {
         "identifier" => Some(context.text(node)),
         "field_access" => node.child_by_field_name("field").map(|field| context.text(field)),

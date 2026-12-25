@@ -3,7 +3,7 @@ use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, simple_name, super_methods};
 use crate::engine::source::{children, parent, walk};
-use crate::java::helpers::enclosing_method;
+use crate::java::helpers::{enclosing_method, is_plus};
 use crate::java::types::model::Type;
 use std::collections::HashMap;
 use tree_sitter::Node;
@@ -222,25 +222,18 @@ fn element_assignable(context: &Context, have: &Type, want: &Type) -> bool {
 fn chain_top(node: Node) -> Node {
     let mut top = node;
     while let Some(up) = parent(top)
-        .filter(|up| up.kind() == "binary_expression" && up.child_by_field_name("left") == Some(top) && plus(*up))
+        .filter(|up| up.kind() == "binary_expression" && up.child_by_field_name("left") == Some(top) && is_plus(*up))
     {
         top = up;
     }
     top
 }
 
-fn plus(node: Node) -> bool {
-    node.kind() == "binary_expression"
-        && node
-            .child_by_field_name("operator")
-            .is_some_and(|sign| sign.kind() == "+")
-}
-
 /// The operands of a run of `+`, left to right, each with its start and whether it is a string literal.
 fn operands(top: Node) -> Vec<(Node, bool)> {
     let mut found = Vec::new();
     let mut at = top;
-    while plus(at) {
+    while is_plus(at) {
         let (Some(left), Some(right)) = (at.child_by_field_name("left"), at.child_by_field_name("right")) else {
             break;
         };

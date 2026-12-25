@@ -7,6 +7,7 @@ use super::positions::preferred;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::outermost_ancestor;
 use crate::engine::source::{ancestor, children, named_children, parent};
+use crate::java::errorprone::owners::is_annotated_class;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::{ClassInfo, Method, Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -302,11 +303,7 @@ pub fn missing_super_call_method(context: &Context, method: Node) {
 }
 
 fn functional_interface(context: &Context, class: &str) -> bool {
-    context.resolver.index.get(class).is_some_and(|info| {
-        info.class_annotations
-            .iter()
-            .any(|name| name == "java.lang.FunctionalInterface")
-    })
+    is_annotated_class(context, class, "java.lang.FunctionalInterface")
 }
 
 fn preserves_behaviour(context: &Context, method: Node, own: (&ClassInfo, &Method), class: &str) -> bool {

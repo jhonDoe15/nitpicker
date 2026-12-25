@@ -5,7 +5,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::property_name;
 use crate::typescript::rules::test_checks::is_expect_call;
 use crate::typescript::rules::test_quality::test_calls::chain_of;
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 use std::collections::HashMap;
 
 const RULE: &str = "no-unpinned-assertion";

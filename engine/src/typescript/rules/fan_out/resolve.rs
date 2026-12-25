@@ -186,7 +186,7 @@ impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
     }
 }
 
-fn is_const(definition: &Def) -> bool {
+pub fn is_const(definition: &Def) -> bool {
     definition.kind == DefKind::Variable
         && definition
             .node
@@ -196,7 +196,7 @@ fn is_const(definition: &Def) -> bool {
             == Some("const")
 }
 
-fn operand_nodes(node: Option<Node>) -> Vec<Node> {
+pub fn operand_nodes(node: Option<Node>) -> Vec<Node> {
     let Some(node) = node else { return Vec::new() };
     let operator = node.text("operator");
     if node.is("UnaryExpression") && matches!(operator.as_deref(), Some("-" | "+")) {

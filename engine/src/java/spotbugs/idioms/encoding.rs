@@ -9,6 +9,7 @@ use super::super::observed::{field_stores, local_values};
 use super::super::{Context, fields::field_key, names};
 use super::Compiled;
 use super::encoding_ascii::AsciiBytes;
+use crate::java::spotbugs::observed::same_type;
 use crate::java::types::expr::{Binding, unwrap};
 use crate::java::types::model::{Type, flag};
 use std::collections::HashSet;
@@ -85,13 +86,6 @@ fn lands(context: &Context, class: &str, name: &str, parameters: &[Type]) -> Opt
     found.map(|(info, _)| info.name.clone())
 }
 
-fn same(all: Vec<Option<Type>>) -> Option<Type> {
-    let mut all = all.into_iter();
-    let first = all.next()??;
-    all.all(|next| next.as_ref().map(Type::name) == Some(first.name()))
-        .then_some(first)
-}
-
 const DEPTH: usize = 6;
 
 /// A final field the file only ever initialises with the `null` literal: SpotBugs types it as the null type, so
@@ -149,7 +143,7 @@ fn field_tracked(context: &Context, key: &(String, String), declared: Type, flag
     if values.is_empty() {
         return Some(declared);
     }
-    same(
+    same_type(
         values
             .into_iter()
             .map(|value| tracked(context, value, depth + 1))
@@ -190,7 +184,7 @@ pub fn tracked(context: &Context, value: Node, depth: usize) -> Option<Type> {
                 value.child_by_field_name("consequence")?,
                 value.child_by_field_name("alternative")?,
             ];
-            same(
+            same_type(
                 sides
                     .into_iter()
                     .map(unwrap)
@@ -217,7 +211,7 @@ pub fn tracked(context: &Context, value: Node, depth: usize) -> Option<Type> {
                 if known.is_empty() {
                     return declared;
                 }
-                same(
+                same_type(
                     known
                         .into_iter()
                         .map(|held| tracked(context, held, depth + 1))

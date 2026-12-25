@@ -11,8 +11,9 @@ use super::super::source::strings::value_range;
 use super::super::source::values::{is_regex_literal, string_literal};
 use super::super::usage::types::{Comments, Tracker};
 use crate::engine::finding::Finding;
+use crate::typescript::rules::support::nodes::held_text;
 use crate::typescript::rules::support::static_value::calls::take_unsure;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::{Context, Reported};
 pub use pattern::check as check_pattern;
 use std::collections::HashMap;
@@ -140,10 +141,7 @@ fn span(node: Node) -> Span {
 }
 
 fn regex_flags(literal: Node) -> Option<String> {
-    match literal.get("regex") {
-        Value::Node(at) => literal.view.at(at).text("flags").map(|flags| flags.into_owned()),
-        _ => None,
-    }
+    held_text(literal, "regex", "flags")
 }
 
 /// `getFlagsLocation`: the flags a literal writes, or the node that gives them.

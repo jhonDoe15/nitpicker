@@ -1,10 +1,10 @@
 //! The blind waits written without `await new Promise`: a helper that returns the timer, a timer joined, kept or
 //! returned, a timer that asserts, and the sleep of a library.
-use super::flow::{chained, declared_id, handed_over, polled, references_of, waited};
+use super::flow::{chained, handed_over, polled, references_of, waited};
 use super::numbers::constant_number;
 use super::waits::{is_promise_executor_sleep, is_set_timeout, is_tick_flush};
 use crate::typescript::rules::security_values::{defs, is_function_node};
-use crate::typescript::rules::support::nodes::is_identifier_in;
+use crate::typescript::rules::support::nodes::{declared_function_name, is_identifier_in};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, property_name};
@@ -61,7 +61,7 @@ fn helper_of(timer: Node) -> Option<Node> {
         return None;
     }
     let function = if body { parent } else { enclosing_function(value)? };
-    declared_id(function).map(|_| function)
+    declared_function_name(function).map(|_| function)
 }
 
 /// The index of the parameter the helper takes its delay from.
@@ -79,7 +79,9 @@ fn delay_parameter(helper: Node, timer: Node) -> Option<usize> {
 }
 
 fn helper_awaited<'s>(scopes: &Scopes<'_, 's>, helper: Node<'s>, timer: Node<'s>) -> bool {
-    let Some(id) = declared_id(helper) else { return false };
+    let Some(id) = declared_function_name(helper) else {
+        return false;
+    };
     let delay = delay_parameter(helper, timer);
     references_of(scopes, id).into_iter().any(|reference| {
         let call = reference

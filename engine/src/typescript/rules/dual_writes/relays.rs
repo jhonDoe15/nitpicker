@@ -4,7 +4,7 @@ use super::no_dual_write::Check;
 use super::sites::Site;
 use crate::typescript::rules::collections::loops::{Site as Loop, enclosing_loop};
 use crate::typescript::rules::effects::tags::has;
-use crate::typescript::rules::support::scope::DefKind;
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
@@ -105,22 +105,13 @@ impl<'a, 'v> Check<'a, 'v> {
         }
     }
 
-    fn init_of(&self, variable: SymbolId) -> Option<Node<'v>> {
-        let definition = self.scopes.defs(variable).into_iter().next()?;
-        if definition.kind == DefKind::Variable {
-            definition.node.node("init")
-        } else {
-            None
-        }
-    }
-
     fn source_call(&self, iterable: Option<Node<'v>>) -> Option<Node<'v>> {
         let value = awaited(iterable)?;
         if !value.is("Identifier") {
             return Some(value);
         }
         let variable = self.scopes.variable_by_name(&value.name()?, value.start())?;
-        awaited(self.init_of(variable))
+        awaited(initializer_of(self.scopes, variable))
     }
 
     /// `isDatabaseRead`; `None` when the compiler refused.
@@ -164,7 +155,7 @@ impl<'a, 'v> Check<'a, 'v> {
         }
         let mut rows = Vec::new();
         for variable in variables {
-            if self.is_database_read(self.init_of(variable))? {
+            if self.is_database_read(initializer_of(self.scopes, variable))? {
                 rows.push(variable);
             }
         }
@@ -189,4 +180,12 @@ impl<'a, 'v> Check<'a, 'v> {
         let rows = self.read_rows(publish.call)?;
         Some(!rows.is_empty() && self.is_marked_after(&rows, self.program, publish.call, writes))
     }
+}
+
+/// The value a variable is declared with.
+pub fn initializer_of<'v>(scopes: &Scopes<'_, 'v>, variable: SymbolId) -> Option<Node<'v>> {
+    let definition = scopes.defs(variable).into_iter().next()?;
+    (definition.kind == DefKind::Variable)
+        .then(|| definition.node.node("init"))
+        .flatten()
 }

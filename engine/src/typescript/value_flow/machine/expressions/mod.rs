@@ -5,9 +5,10 @@ pub(super) use arithmetic::{CAP, FLOOR, bounded};
 
 use super::{Machine, Rules};
 use crate::typescript::value_flow::{Field, Function, Object, Shape, Value, key_name};
-use oxc_ast::ast::ArrayExpressionElement;
-use oxc_ast::ast::{BinaryExpression, BinaryOperator, ChainElement, Expression, LogicalOperator};
-use oxc_ast::ast::{ObjectExpression, ObjectPropertyKind, TemplateLiteral, UnaryOperator};
+use oxc_ast::ast::{
+    ArrayExpressionElement, BinaryExpression, BinaryOperator, ChainElement, Expression, LogicalOperator,
+    ObjectExpression, ObjectPropertyKind, TemplateLiteral, UnaryOperator,
+};
 use oxc_span::GetSpan;
 
 const PRICE_WORDS: [&str; 7] = ["price", "total", "subtotal", "cost", "fare", "fee", "prices"];

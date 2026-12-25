@@ -8,6 +8,7 @@ use super::inject_checks::annotation_class;
 use super::junit_tests::is_test_case;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
+use crate::java::errorprone::mock_unused::any_annotation_of;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
@@ -94,9 +95,7 @@ fn qualifier_annotations<'t>(context: &Context, declaration: Node<'t>) -> Vec<No
 }
 
 fn has_any(context: &Context, declaration: Node, names: &[&str]) -> bool {
-    modifiers_of(declaration)
-        .into_iter()
-        .any(|annotation| annotation_class(context, annotation).is_some_and(|class| names.contains(&class.as_str())))
+    any_annotation_of(context, modifiers_of(declaration), names)
 }
 
 fn starts_with_provides(context: &Context, declaration: Node) -> bool {

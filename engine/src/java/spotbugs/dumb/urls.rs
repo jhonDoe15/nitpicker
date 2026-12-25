@@ -18,6 +18,7 @@ use super::super::idioms::encoding::{reads_null_final, tracked, written_owner};
 use super::super::{Context, names, place};
 use crate::engine::source::{children, named_children, walk};
 use crate::java::helpers::declarators;
+use crate::java::spotbugs::dumb::calls::randoms::call_line;
 use crate::java::types::model::Type;
 use crate::java::types::scope::{TYPE_DECLARATIONS, enclosing_types};
 use std::collections::HashSet;
@@ -306,11 +307,6 @@ fn arity(node: Node) -> usize {
             .filter(|part| !part.kind().ends_with("comment"))
             .count()
     })
-}
-
-fn call_line(context: &Context, node: Node) -> usize {
-    node.child_by_field_name("arguments")
-        .map_or_else(|| context.line(node), |arguments| context.line(arguments))
 }
 
 fn on_super(node: Node) -> bool {

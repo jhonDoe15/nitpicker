@@ -480,7 +480,7 @@ fn orphaned<'f>(found: &[Token<'f>], name: Option<&str>) -> Option<(usize, &'f s
 }
 
 /// Whether javac attaches a doc comment to the declaration: one among the comments before its first token.
-fn documented(context: &Context, declaration: Node) -> bool {
+pub fn documented(context: &Context, declaration: Node) -> bool {
     let mut current = declaration.prev_sibling();
     while let Some(at) = current.filter(|at| matches!(at.kind(), "block_comment" | "line_comment")) {
         if context.text(at).starts_with("/**") {

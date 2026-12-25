@@ -8,6 +8,7 @@ use super::shape::{arguments, preferred, stripped};
 use super::vars::{Named, named};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{ancestor, children, parent};
+use crate::java::errorprone::protosetter::upper_underscore;
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::flag;
@@ -35,18 +36,6 @@ fn is_nested_class(node: Node) -> bool {
         || (node.tag() == "class_body"
             && parent(node)
                 .is_some_and(|holder| matches!(holder.tag(), "object_creation_expression" | "enum_constant")))
-}
-
-/// LOWER_CAMEL to UPPER_UNDERSCORE the way Guava's `CaseFormat` does it.
-fn upper_underscore(name: &str) -> String {
-    let mut out = String::new();
-    for (at, character) in name.chars().enumerate() {
-        if at > 0 && character.is_ascii_uppercase() {
-            out.push('_');
-        }
-        out.push(character.to_ascii_uppercase());
-    }
-    out
 }
 
 fn constant_name(variable: &str) -> String {

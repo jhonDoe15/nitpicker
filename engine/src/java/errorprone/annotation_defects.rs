@@ -70,7 +70,7 @@ fn literal(context: &Context, node: Node) -> Option<String> {
 }
 
 /// `VisitorState.getConstantExpression` does not escape single quotes.
-fn unescape_quotes(escaped: &str) -> String {
+pub fn unescape_quotes(escaped: &str) -> String {
     let chars: Vec<char> = escaped.chars().collect();
     let mut text = String::new();
     let mut at = 0;

@@ -5,6 +5,7 @@ mod text;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::secrets::nodes::string_key;
+use crate::typescript::rules::support::nodes::is_concatenation;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::quasi_text;
 use text::{OPAQUE, Problem, is_full_query, message, query_text_problem, run_together};
@@ -36,10 +37,6 @@ const QUERY_CALLS: [&str; 18] = [
     "any",
     "none",
 ];
-
-fn is_concatenation(node: Option<Node>) -> bool {
-    node.is_some_and(|node| node.is("BinaryExpression") && node.text("operator").as_deref() == Some("+"))
-}
 
 fn text_of(node: Node) -> String {
     if let Some(plain) = string_key(node) {

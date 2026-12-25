@@ -6,7 +6,7 @@ use tree_sitter::Node;
 
 /// The named children of an argument list, without comments.
 /// The first child of a node that is the token with this text.
-fn token(node: Node, text: &str) -> Option<usize> {
+pub fn token(node: Node, text: &str) -> Option<usize> {
     children(node)
         .into_iter()
         .find(|part| !part.is_named() && part.kind() == text)

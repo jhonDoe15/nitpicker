@@ -8,8 +8,8 @@
 use super::super::Context;
 use super::units::{Unit, Units, unit_of};
 use crate::engine::source::{ancestor, walk};
-use crate::java::helpers::has_modifier;
-use crate::java::types::expr::{Binding, unwrap};
+use crate::java::helpers::{has_modifier, uncast};
+use crate::java::types::expr::Binding;
 use crate::java::types::scope::{TYPE_DECLARATIONS, enclosing_types};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -28,7 +28,7 @@ pub struct Privates {
 /// How a monitor or the object of an access is named: `this:Class` for an instance of a class around the code,
 /// else the expression's text.
 fn name<'a>(context: &Context<'a>, expression: Node<'a>) -> String {
-    let mut expression = plain(expression);
+    let mut expression = uncast(expression);
     for _ in 0..ALIAS_DEPTH {
         let local = expression.kind() == "identifier"
             && matches!(
@@ -36,7 +36,7 @@ fn name<'a>(context: &Context<'a>, expression: Node<'a>) -> String {
                 Some(Binding::Local(_))
             );
         match local.then(|| assigned_once(context, expression)).flatten() {
-            Some(value) => expression = plain(value),
+            Some(value) => expression = uncast(value),
             None => break,
         }
     }
@@ -61,19 +61,6 @@ fn name<'a>(context: &Context<'a>, expression: Node<'a>) -> String {
             found.map_or_else(|| written.to_string(), |class| format!("this:{class}"))
         }
         _ => context.text(expression).replace(char::is_whitespace, ""),
-    }
-}
-
-fn plain(mut node: Node) -> Node {
-    loop {
-        node = unwrap(node);
-        match node.kind() {
-            "cast_expression" => match node.child_by_field_name("value") {
-                Some(value) => node = value,
-                None => return node,
-            },
-            _ => return node,
-        }
     }
 }
 

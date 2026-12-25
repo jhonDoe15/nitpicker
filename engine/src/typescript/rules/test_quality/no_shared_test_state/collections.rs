@@ -1,8 +1,9 @@
 //! A `const` list, map, set or object that one test changes and another reads is shared like a `let`.
 use super::super::test_calls::{enclosing_function, resolve_function, test_callback};
 use super::depends::{Step, depends};
-use super::{callee_parts, identifier_name, is_top_level_or_suite_level};
+use super::{callee_parts, is_top_level_or_suite_level};
 use crate::typescript::rules::security_values::{is_function_node, variable_of};
+use crate::typescript::rules::support::nodes::{function_binding, identifier_text};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};
 use std::collections::{HashMap, HashSet};
@@ -51,7 +52,7 @@ fn kind_of(init: Node) -> Option<Kind> {
         "ArrayExpression" => Some(Kind::Array),
         "ObjectExpression" => Some(Kind::Object),
         "TSAsExpression" | "TSSatisfiesExpression" | "TSNonNullExpression" => init.node("expression").and_then(kind_of),
-        "NewExpression" => match identifier_name(init.node("callee"))?.as_str() {
+        "NewExpression" => match identifier_text(init.node("callee"))?.as_str() {
             "Array" => Some(Kind::Array),
             "Map" => Some(Kind::Map),
             "Set" => Some(Kind::Set),
@@ -87,14 +88,6 @@ fn callbacks<'s>(view: &'s View, scopes: &Scopes<'_, 's>) -> Callbacks {
     found
 }
 
-fn declared_name(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    let declarator = function.parent().filter(|parent| parent.is("VariableDeclarator"))?;
-    declarator.node("id").filter(|id| id.is("Identifier"))
-}
-
 /// The tests and hooks that run the code at `node`, through the functions of the file that hold it.
 fn places<'s>(
     scopes: &Scopes<'_, 's>,
@@ -119,7 +112,7 @@ fn places<'s>(
             found.insert((hook, node.start()));
             return;
         }
-        if let Some(symbol) = declared_name(function).and_then(|id| variable_of(scopes, id)) {
+        if let Some(symbol) = function_binding(function).and_then(|id| variable_of(scopes, id)) {
             for reference in scopes.references(symbol).into_iter().filter(|reference| reference.read) {
                 if depth < MAX_DEPTH {
                     places(scopes, callbacks, reference.identifier, depth + 1, found);
@@ -153,7 +146,7 @@ fn use_of(reference: Node) -> Use {
         .parent()
         .is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(path));
     let method = (called && members > 0)
-        .then(|| identifier_name(path.node("property")))
+        .then(|| identifier_text(path.node("property")))
         .flatten();
     Use { path, members, method }
 }
@@ -214,7 +207,7 @@ fn assigns_into(reference: Node) -> bool {
     };
     let object = call.node("callee").and_then(|callee| callee.node("object"));
     let assign = call.node("callee").map(callee_parts).and_then(|parts| parts.1);
-    identifier_name(object).as_deref() == Some("Object")
+    identifier_text(object).as_deref() == Some("Object")
         && assign.as_deref() == Some("assign")
         && call.list("arguments").first().copied().flatten() == Some(reference)
 }
@@ -250,7 +243,7 @@ fn empties_whole(found: &Use) -> bool {
     match found.method.as_deref() {
         Some("clear" | "splice") => empties(found),
         Some(_) => false,
-        None => writes_member(found) && identifier_name(found.path.node("property")).as_deref() == Some("length"),
+        None => writes_member(found) && identifier_text(found.path.node("property")).as_deref() == Some("length"),
     }
 }
 
@@ -259,7 +252,7 @@ fn property_of(reference: Node) -> Option<String> {
     let member = reference
         .parent()
         .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(reference))?;
-    identifier_name(member.node("property").filter(|_| !member.flag("computed")))
+    identifier_text(member.node("property").filter(|_| !member.flag("computed")))
 }
 
 /// `state.user = value`, which leaves nothing of the property an earlier test wrote.

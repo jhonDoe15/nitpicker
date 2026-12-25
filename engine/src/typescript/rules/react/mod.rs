@@ -23,6 +23,8 @@ mod styling;
 pub mod variable_scope;
 
 use super::Rule;
+use crate::typescript::rules::io_loops::batch::loops::descendants_within;
+pub use crate::typescript::rules::support::nodes::name_of;
 pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 
 use crate::typescript::rules::loop_repeats::names::pattern_names;
@@ -56,11 +58,6 @@ pub const RULES: &[(&str, Rule)] = &[
     ("react-pure-state-updater", state::pure_updater::check),
     ("react-single-styling-approach", styling::check),
 ];
-
-/// `nameOf`.
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.text("name")).map(|name| name.into_owned())
-}
 
 /// `x` of `object.x`: a member name, not a variable.
 pub fn is_property_name(identifier: Node) -> bool {
@@ -184,15 +181,7 @@ pub fn const_function_of<'s>(definition: &Def<'s>) -> Option<Node<'s>> {
 
 /// The nodes under `root` (itself included) that are not inside a function nested in it, parents first.
 pub fn own_nodes(root: Node) -> Vec<Node> {
-    let mut found = Vec::new();
-    let mut pending = vec![root];
-    while let Some(node) = pending.pop() {
-        found.push(node);
-        if node == root || !is_function(node) {
-            pending.extend(node.children().into_iter().rev());
-        }
-    }
-    found
+    descendants_within(root, is_function)
 }
 
 /// The `catch` clause whose parameter oxc merged the variable with (a `var` of the same name in the clause's body),

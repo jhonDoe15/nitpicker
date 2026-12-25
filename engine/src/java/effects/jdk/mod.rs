@@ -28,18 +28,17 @@ pub fn order(hashes: &[i32]) -> Vec<usize> {
 
 /// Items keyed by text, in the order a `HashMap<String, _>` that got them in this order iterates them.
 pub fn by_text<T>(items: Vec<(String, T)>) -> Vec<(String, T)> {
-    let hashes: Vec<i32> = items.iter().map(|(key, _)| string_hash(key)).collect();
-    let mut slots: Vec<Option<(String, T)>> = items.into_iter().map(Some).collect();
-    order(&hashes)
-        .into_iter()
-        .filter_map(|position| slots[position].take())
-        .collect()
+    by_hash(items, |key| string_hash(key))
 }
 
 /// Items keyed by a small number, in the order a `HashMap<Integer, _>` iterates them.
 pub fn by_number<T>(items: Vec<(usize, T)>) -> Vec<(usize, T)> {
-    let hashes: Vec<i32> = items.iter().map(|(key, _)| *key as i32).collect();
-    let mut slots: Vec<Option<(usize, T)>> = items.into_iter().map(Some).collect();
+    by_hash(items, |key| *key as i32)
+}
+
+fn by_hash<K, T>(items: Vec<(K, T)>, hash: impl Fn(&K) -> i32) -> Vec<(K, T)> {
+    let hashes: Vec<i32> = items.iter().map(|(key, _)| hash(key)).collect();
+    let mut slots: Vec<Option<(K, T)>> = items.into_iter().map(Some).collect();
     order(&hashes)
         .into_iter()
         .filter_map(|position| slots[position].take())

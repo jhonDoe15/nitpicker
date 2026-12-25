@@ -408,22 +408,7 @@ impl<'t> Pieces<'t> {
     }
 
     fn map_contains_key(&self) {
-        if !instance_on(
-            self.context,
-            self.call,
-            &Self::map_owners(),
-            &["containsKey", "doesNotContainKey"],
-        ) {
-            return;
-        }
-        let Some(start) = assertion_start(self.context, self.call) else {
-            return;
-        };
-        let Some(argument) = only_argument(self.call) else {
-            return;
-        };
-        let target = self.target(start, 0);
-        self.check(argument, target, self.type_of(argument));
+        self.check_only_argument(&Self::map_owners(), &["containsKey", "doesNotContainKey"]);
     }
 
     fn map_scalar_contains(&self) {
@@ -464,7 +449,11 @@ impl<'t> Pieces<'t> {
     }
 
     fn has_count(&self) {
-        if !instance_on(self.context, self.call, &[MULTISET_SUBJECT], &["hasCount"]) {
+        self.check_only_argument(&[MULTISET_SUBJECT], &["hasCount"]);
+    }
+
+    fn check_only_argument(&self, owners: &[&str], methods: &[&str]) {
+        if !instance_on(self.context, self.call, owners, methods) {
             return;
         }
         let Some(start) = assertion_start(self.context, self.call) else {

@@ -4,13 +4,12 @@ use super::fix_helpers::{add_modifiers, remove_modifiers};
 use super::fixes::Fix;
 use super::guice::annotations;
 use super::hierarchy::{declared_method, formals, super_methods};
-use super::junit_init::{
-    TEST, annotated_on_overridden, enclosing_class, is_junit4_test_class, members, runner_annotation,
-};
+use super::junit_init::{TEST, annotated_on_overridden, enclosing_class, is_junit4_test_class, runner_annotation};
 use super::nodes::name_position;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{ancestor, children, parent, walk};
+use crate::java::helpers::class_members;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -53,7 +52,7 @@ pub(super) fn has_class_annotation(context: &Context, class: Node, wanted: &str)
 }
 
 fn has_junit4_test_cases(context: &Context, class: Node) -> bool {
-    members(class)
+    class_members(class)
         .into_iter()
         .any(|member| member.kind() == "method_declaration" && annotated_on_overridden(context, member, &[TEST]))
 }

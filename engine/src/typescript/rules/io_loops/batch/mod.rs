@@ -2,7 +2,7 @@
 //! `find`/`findBy` with `In`, `mget`, bulk `update`/`delete` or `createMany`/`insert` per chunk.
 mod imports;
 mod lookups;
-mod loops;
+pub(crate) mod loops;
 pub mod orm;
 mod redis;
 mod text;

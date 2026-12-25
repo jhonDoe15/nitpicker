@@ -5,7 +5,7 @@ use super::references::{References, variable_scope_of};
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 use oxc_semantic::SymbolId;
 use std::collections::{HashMap, HashSet};
 

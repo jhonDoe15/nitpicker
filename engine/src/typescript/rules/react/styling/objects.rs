@@ -4,7 +4,7 @@ use crate::typescript::rules::escaping::is_valid_regex;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 use std::collections::HashSet;
 
 /// How many lookups one `style` value gets, so that an initializer that reads itself ends (`const w = { a: w.a.a }`).

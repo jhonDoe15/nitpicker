@@ -1,5 +1,6 @@
 //! When a piece of JSX is on screen: the conditions around it and the returns before it.
 use super::states::States;
+pub use crate::typescript::row_fetches::walk::returns;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, Statement};
 use oxc_semantic::{NodeId, SymbolId};
@@ -71,15 +72,6 @@ fn condition<'a>(above: AstKind<'a>, span: Span) -> Option<(&'a Expression<'a>, 
             Some((&branch.test, branch.consequent.span().contains_inclusive(span)))
         }
         _ => None,
-    }
-}
-
-pub fn returns(statement: &Statement) -> bool {
-    match statement {
-        Statement::ReturnStatement(_) | Statement::ThrowStatement(_) => true,
-        Statement::BlockStatement(block) => block.body.iter().any(returns),
-        Statement::IfStatement(branch) => returns(&branch.consequent) || branch.alternate.as_ref().is_some_and(returns),
-        _ => false,
     }
 }
 

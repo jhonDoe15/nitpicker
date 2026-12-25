@@ -154,8 +154,6 @@ pub fn created_raw(unchecked: &Unchecked, creation: Node) -> bool {
     })
 }
 
-/// `getClass()` gives `Class<? extends |T|>`, which holds a raw type for a generic class.
-
 fn assigned_through_raw(unchecked: &Unchecked, access: Node) -> bool {
     let target = parent(access).filter(|holder| {
         holder.kind() == "assignment_expression" && holder.child_by_field_name("left") == Some(access)

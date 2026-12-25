@@ -1,9 +1,10 @@
 //! `no-undefined-only-env-check`: an environment variable tested only for `undefined`, which counts an empty value
 //! as set, and outside composition roots a `??` or destructuring default that keeps an empty value.
 use super::env_reads::{EnvReads, bare, key_name};
-use super::{first_argument, is_null_literal, name, string_value};
+use super::{first_argument, is_null_literal, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::composition_root::is_composition_root;
+use crate::typescript::rules::support::nodes::name_or_empty;
 use crate::typescript::rules::support::view::Node;
 
 const RULE: &str = "no-undefined-only-env-check";
@@ -66,7 +67,7 @@ fn trimmed_value(node: Node) -> Option<Node> {
         .node("callee")
         .filter(|callee| plain.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"))?;
     TRIMS
-        .contains(&name(callee.node("property")).as_str())
+        .contains(&name_or_empty(callee.node("property")).as_str())
         .then(|| callee.node("object"))
         .flatten()
 }
@@ -110,7 +111,7 @@ impl<'v> Check<'_, '_, 'v, '_> {
         let callee = node
             .node("callee")
             .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
-        let method = name(callee.node("property"));
+        let method = name_or_empty(callee.node("property"));
         if !OWN_CHECKS.contains(&method.as_str()) {
             return None;
         }
@@ -137,8 +138,9 @@ impl<'v> Check<'_, '_, 'v, '_> {
 
     fn length_subject(&self, node: Node<'v>) -> Option<String> {
         let plain = bare(node);
-        let length =
-            plain.is("MemberExpression") && !plain.flag("computed") && name(plain.node("property")) == "length";
+        let length = plain.is("MemberExpression")
+            && !plain.flag("computed")
+            && name_or_empty(plain.node("property")) == "length";
         if length {
             plain.node("object").and_then(|object| self.measured_subject(object))
         } else {
@@ -167,7 +169,7 @@ impl<'v> Check<'_, '_, 'v, '_> {
         let callee = plain.node("callee").filter(|_| plain.is("CallExpression"));
         if let Some(callee) = callee.filter(|callee| callee.is("Identifier")) {
             let argument = first_argument(plain);
-            return if name(Some(callee)) == "Boolean" {
+            return if name_or_empty(Some(callee)) == "Boolean" {
                 argument.and_then(|argument| self.env.subject(argument))
             } else {
                 None

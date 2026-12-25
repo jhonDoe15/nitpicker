@@ -1,14 +1,14 @@
 //! Statement and declaration shape checks from google_checks.xml.
 use super::helpers::{declarators, modifiers, report};
-use crate::engine::source::Up;
-use crate::engine::source::{SourceFile, children, walk};
+use crate::engine::source::{SourceFile, Up, children, walk};
 use crate::engine::{FileRule, finding::Finding};
 use crate::java::fields::Fields;
 use tree_sitter::Node;
 
-struct Simple {
-    id: &'static str,
-    check: fn(&SourceFile, Node, &mut Vec<Finding>),
+/// A rule that looks at every node on its own.
+pub(super) struct Simple {
+    pub(super) id: &'static str,
+    pub(super) check: fn(&SourceFile, Node, &mut Vec<Finding>),
 }
 
 impl FileRule for Simple {

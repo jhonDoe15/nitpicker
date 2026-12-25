@@ -2,9 +2,9 @@
 use super::constant::{Constant, cast, char_value, literal, unary};
 use super::model::{ClassInfo, Field, Method, OBJECT, Type};
 use super::scope::{Resolver, class_at, enclosing_type, enclosing_types};
-use crate::engine::source::Up;
-use crate::engine::source::children;
+use crate::engine::source::{Up, children};
 use crate::java::fields::Fields;
+use crate::java::types::model::mentions;
 use std::collections::HashMap;
 use std::rc::Rc;
 use tree_sitter::Node;
@@ -167,7 +167,7 @@ fn fits(value: &Constant, small: &str) -> bool {
     }
 }
 
-fn widens(from: &str, to: &str) -> bool {
+pub fn widens(from: &str, to: &str) -> bool {
     const ORDER: &[&str] = &["byte", "short", "int", "long", "float", "double"];
     let place = |name: &str| ORDER.iter().position(|known| *known == name);
     match (if from == "char" { Some(1) } else { place(from) }, place(to)) {
@@ -295,15 +295,6 @@ fn leaves(node: Node, nested: bool, labeled: bool) -> bool {
         "labeled_statement" => leaves(kid, nested, true),
         _ => leaves(kid, nested, labeled),
     })
-}
-
-fn mentions(kind: &Type, variable: &str) -> bool {
-    match kind {
-        Type::Variable(name) => name == variable,
-        Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, variable)),
-        Type::Array(element) | Type::Bounded(_, element) => mentions(element, variable),
-        _ => false,
-    }
 }
 
 /// The values a switch expression can have: what its arrow cases name and its `yield` statements give.

@@ -5,6 +5,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::value_checks::bounds::guard::math_method_of;
+use crate::wording::contains_folded;
 
 const RULE: &str = "no-overflowing-backoff";
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
@@ -16,14 +17,7 @@ struct Growth<'v> {
 
 /// `/attempt|retr(?:y|ies)|tries|backoff|failure/iu`
 fn is_retry_name(name: &str) -> bool {
-    let folded: String = name
-        .chars()
-        .flat_map(char::to_lowercase)
-        .map(|character| if character == '\u{17f}' { 's' } else { character })
-        .collect();
-    ["attempt", "retry", "retries", "tries", "backoff", "failure"]
-        .iter()
-        .any(|word| folded.contains(word))
+    contains_folded(name, &["attempt", "retry", "retries", "tries", "backoff", "failure"])
 }
 
 /// `/^(?:setTimeout|sleep|delay|wait|waitFor|timeout)$/iu`

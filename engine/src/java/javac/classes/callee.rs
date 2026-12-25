@@ -1,3 +1,4 @@
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{SourceFile, children, named_children, parent, walk};
 use std::collections::BTreeSet;
 use tree_sitter::Node;
@@ -99,7 +100,7 @@ fn late_arguments<'t>(file: &SourceFile, call: Node<'t>) -> Vec<Node<'t>> {
     let list = call
         .child_by_field_name("arguments")
         .or_else(|| children(call).into_iter().find(|part| part.kind() == "argument_list"));
-    list.map(super::arguments_of)
+    list.map(code_children)
         .unwrap_or_default()
         .into_iter()
         .filter(|argument| super::decided_late(file, *argument))
@@ -135,7 +136,7 @@ fn passes_untyped_lambda(argument: Node) -> bool {
     let list = children(call).into_iter().find(|part| part.kind() == "argument_list");
     matches!(call.kind(), "method_invocation" | "object_creation_expression")
         && list
-            .map(super::arguments_of)
+            .map(code_children)
             .unwrap_or_default()
             .into_iter()
             .any(|inner| has_untyped_lambda(inner) || passes_untyped_lambda(inner))
@@ -185,7 +186,7 @@ fn declared(file: &SourceFile, call: Node) -> Option<Callee> {
         return None;
     }
     let name = file.text_of(call.child_by_field_name("name")?);
-    let count = super::arguments_of(call.child_by_field_name("arguments")?).len();
+    let count = code_children(call.child_by_field_name("arguments")?).len();
     let is_named = |member: Node| {
         member.kind() == "method_declaration"
             && member

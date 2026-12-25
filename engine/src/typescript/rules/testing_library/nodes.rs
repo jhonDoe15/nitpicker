@@ -1,6 +1,7 @@
 //! The node helpers of eslint-plugin-testing-library 7.16.2 (`src/node-utils`), on the ESTree-shaped view.
-use crate::typescript::rules::support::nodes::is_function;
-use crate::typescript::rules::support::view::{Node, Value};
+pub use crate::typescript::rules::support::nodes::literal_text as string_literal;
+use crate::typescript::rules::support::nodes::{is_function, only_quasi};
+use crate::typescript::rules::support::view::Node;
 
 const VALID_LEFT_HAND_SIDES: [&str; 23] = [
     "CallExpression",
@@ -48,26 +49,11 @@ pub fn is_kind(node: Option<Node>, kind: &str) -> bool {
     node.is_some_and(|node| node.is(kind))
 }
 
-pub fn string_literal(node: Option<Node>) -> Option<String> {
-    node.filter(|node| node.is("Literal"))
-        .and_then(|node| node.text("value"))
-        .map(|value| value.into_owned())
-}
-
-fn quasi(node: Node, field: &str) -> Option<String> {
-    let quasis = node.nodes("quasis");
-    let [only] = quasis.as_slice() else { return None };
-    match only.get("value") {
-        Value::Node(index) => node.view.at(index).text(field).map(|text| text.into_owned()),
-        _ => None,
-    }
-}
-
 /// `isStringNode` with `getStringValue`: a string literal, or a template literal of one piece (its raw text).
 pub fn string_node(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("TemplateLiteral") {
-        quasi(node, "raw")
+        only_quasi(node, "raw")
     } else {
         string_literal(Some(node))
     }
@@ -81,7 +67,7 @@ pub fn accessor(node: Option<Node>) -> Option<String> {
 fn constant_text(node: Node) -> Option<String> {
     match node.kind() {
         "Literal" => string_literal(Some(node)).or_else(|| node.text("raw").map(|raw| raw.into_owned())),
-        "TemplateLiteral" => quasi(node, "cooked"),
+        "TemplateLiteral" => only_quasi(node, "cooked"),
         _ => None,
     }
 }

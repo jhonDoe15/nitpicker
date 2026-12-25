@@ -4,6 +4,7 @@ use super::super::Context;
 use super::super::lookup::field_of;
 use crate::engine::source::parent;
 use crate::java::javac::locals::{Found, Scopes, declaration};
+use crate::java::javac::references::is_local_class;
 use crate::java::types::expr::{Binding, Call, Receiver};
 use crate::java::types::model::{ClassInfo, flag};
 use crate::java::types::scope::type_parameter;
@@ -235,12 +236,6 @@ fn record_component(context: &Context, declared: Node, usage: Node) -> Option<St
     context.resolver.scope.names.get(&record.id()).cloned()
 }
 
-/// A class name of the engine with a local or anonymous class in it (`Outer.1Local`, `Outer.2`).
-fn in_local_class(name: &str) -> bool {
-    name.split('.')
-        .any(|part| part.starts_with(|c: char| c.is_ascii_digit()))
-}
-
 /// The symbol of a javac identifier: a name, a method name written without an object, a simple type name, `this` or
 /// `super`. A local or anonymous class and its members are local to javac (`isDirectlyOrIndirectlyLocal`).
 pub fn ident(context: &Context, scopes: &Scopes, node: Node) -> Option<Sym> {
@@ -249,8 +244,8 @@ pub fn ident(context: &Context, scopes: &Scopes, node: Node) -> Option<Sym> {
         && context
             .resolver
             .class_name(node, context.text(node))
-            .is_some_and(|full| in_local_class(&full));
-    if local_class || found.owner.as_deref().is_some_and(in_local_class) {
+            .is_some_and(|full| is_local_class(&full));
+    if local_class || found.owner.as_deref().is_some_and(is_local_class) {
         found.kind = Kind::Local;
     }
     Some(found)

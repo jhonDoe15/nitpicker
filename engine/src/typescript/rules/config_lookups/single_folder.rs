@@ -1,10 +1,10 @@
 //! `no-single-folder-config-lookup`: looking for a tool config file in one folder and falling back to a default,
 //! where the tool itself searches the parent folders.
 use super::walk_up::{every_node, function_binding, searches_parents, walks_up};
-use super::{first_argument, name, string_value};
+use super::{first_argument, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
-use crate::typescript::rules::support::nodes::{enclosing_function, unwrap};
+use crate::typescript::rules::support::nodes::{enclosing_function, name_or_empty, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
@@ -62,7 +62,7 @@ fn last_name(node: Option<Node>) -> String {
             }
         })
         .flatten();
-    name(target)
+    name_or_empty(target)
 }
 
 fn is_default(node: Option<Node>) -> bool {

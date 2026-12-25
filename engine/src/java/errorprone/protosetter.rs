@@ -11,7 +11,7 @@ use tree_sitter::Node;
 const MESSAGE_BUILDER: &str = "com.google.protobuf.Message.Builder";
 const MESSAGE_ENUM: &str = "com.google.protobuf.ProtocolMessageEnum";
 
-fn upper_underscore(name: &str) -> String {
+pub fn upper_underscore(name: &str) -> String {
     let mut out = String::new();
     for (at, part) in name.chars().enumerate() {
         if at > 0 && part.is_ascii_uppercase() {

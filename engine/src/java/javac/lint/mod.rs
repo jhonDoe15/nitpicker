@@ -9,7 +9,7 @@ mod lombok;
 mod overrides;
 mod raw;
 mod shown;
-mod unchecked;
+pub(crate) mod unchecked;
 mod uses;
 
 use crate::engine::source::{SourceFile, children, parent};

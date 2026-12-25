@@ -11,7 +11,7 @@ use crate::java::errorprone::parts::name_text;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
-fn string_constant(context: &Context, node: Node) -> Option<String> {
+pub fn string_constant(context: &Context, node: Node) -> Option<String> {
     match constant(context, node)? {
         Const::Str(text) => Some(text),
         _ => None,

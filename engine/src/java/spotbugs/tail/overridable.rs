@@ -19,6 +19,7 @@ use super::super::{Context, names};
 use super::in_order;
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::has_modifier;
+use crate::java::spotbugs::dumb::calls::checks::name_and_signature;
 use crate::java::types::expr::Call;
 use crate::java::types::model::flag;
 use std::collections::HashSet;
@@ -80,12 +81,6 @@ fn read_object(context: &Context, member: Node) -> bool {
             .is_some_and(|kind| context.text(kind).ends_with("ObjectInputStream"))
 }
 
-/// The tail of what javac writes for a target: its erased signature without the class.
-fn signature(shown: &str) -> &str {
-    let open = shown.find('(').unwrap_or(shown.len());
-    &shown[shown[..open].rfind('.').map_or(0, |dot| dot + 1)..]
-}
-
 struct Site<'a, 'b> {
     context: &'b Context<'a>,
     own: &'b str,
@@ -107,10 +102,13 @@ impl<'a> Site<'a, '_> {
         let message = match self.pattern {
             CLONE => format!(
                 "Overridable method {} is called from method clone() in class {}.",
-                signature(&shown),
+                name_and_signature(&shown),
                 self.binary
             ),
-            _ => format!("Overridable method {} is called from readObject.", signature(&shown)),
+            _ => format!(
+                "Overridable method {} is called from readObject.",
+                name_and_signature(&shown)
+            ),
         };
         let own_class = shown.strip_prefix(&format!("{}.", self.binary));
         let named = own_class

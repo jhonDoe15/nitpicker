@@ -3,8 +3,7 @@
 use crate::typescript::rules::persistence::orm_bindings::{
     names_own_class, object_of, properties_of, static_key_name, value_of,
 };
-use crate::typescript::rules::support::scope::DefKind;
-use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::time_zones::bindings::{definitions, library_binding};
 use std::collections::HashMap;

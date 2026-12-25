@@ -4,8 +4,9 @@ mod judge;
 
 use super::super::cast::typed_by_cast;
 use super::{Unchecked, cast_reifiable, object_bound_array, object_bound_unbounded};
-use crate::engine::source::{SourceFile, children};
+use crate::engine::source::SourceFile;
 use crate::java::errorprone::nodes::position;
+use crate::java::helpers::declares_anonymous_class;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -35,7 +36,11 @@ pub fn check(unchecked: &Unchecked) {
 
 /// The line of the position javac gives a node.
 pub fn line_at(node: Node) -> usize {
-    let at = position(node);
+    line_of(node, position(node))
+}
+
+/// The line of the innermost node at the position, below or at `node`.
+pub fn line_of(node: Node, at: usize) -> usize {
     node.descendant_for_byte_range(at, at)
         .map_or(node.start_position().row, |found| found.start_position().row)
         + 1
@@ -81,7 +86,7 @@ fn decided(unchecked: &Unchecked, cast: Node) -> Option<bool> {
         );
         return Some(false);
     }
-    if anonymous(value) {
+    if declares_anonymous_class(value) {
         return None;
     }
     let source = resolver
@@ -159,8 +164,4 @@ pub fn var_local(file: &SourceFile, name: Node) -> bool {
         }
     });
     found
-}
-
-fn anonymous(value: Node) -> bool {
-    value.kind() == "object_creation_expression" && children(value).iter().any(|part| part.kind() == "class_body")
 }

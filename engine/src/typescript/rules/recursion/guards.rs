@@ -1,6 +1,7 @@
 //! `recursion/guards/guard-uses.mts`: the shared collections a recursion uses as re-entry guards, and the
 //! two rules built on them.
 use super::file_calls::{FileFunction, file_calls, is_module_level, is_recursive, method_call};
+use crate::typescript::rules::support::nodes::member_root;
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};
 
@@ -53,15 +54,6 @@ fn field_name(node: Node) -> Option<String> {
 /// Names of module-level, class-field and `this.x = new ...` Set/Map guards.
 pub fn shared_guards(program: Node) -> HashSet<String> {
     program.descendants().into_iter().filter_map(field_name).collect()
-}
-
-fn member_root(start: Node) -> Node {
-    let mut root = start;
-    while root.is("MemberExpression") {
-        let Some(object) = root.node("object") else { break };
-        root = object;
-    }
-    root
 }
 
 /// Calls of add/has/set/get/delete whose first argument is rooted in a parameter of the function.

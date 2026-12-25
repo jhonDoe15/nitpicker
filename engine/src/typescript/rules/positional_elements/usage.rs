@@ -2,6 +2,7 @@
 //! returns into a list that a later callback reads unchecked.
 use crate::typescript::rules::handlers::walk::is_function;
 use crate::typescript::rules::signatures::name_of;
+use crate::typescript::rules::support::nodes::is_returned;
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -52,12 +53,6 @@ pub fn is_unchecked(reference: Node) -> bool {
         return parent.node("object") == Some(reference) && !parent.flag("optional");
     }
     parent.is("CallExpression") && parent.nodes("arguments").contains(&reference)
-}
-
-fn is_returned(reference: Node) -> bool {
-    reference.parent().is_some_and(|parent| {
-        parent.is("ReturnStatement") || (parent.is("ArrowFunctionExpression") && parent.node("body") == Some(reference))
-    })
 }
 
 fn collected_variable(call: Node) -> Option<Node> {

@@ -1,19 +1,13 @@
 use super::sites::Site;
 use crate::context::calls::{self, Argument};
-use crate::engine::source::{named_children, parent};
+use crate::engine::nodes::sitter::code_children;
+use crate::engine::source::parent;
 use crate::java::fields::Fields;
 use crate::java::types::constant::Constant;
 use crate::java::types::expr::{Binding, Receiver, unwrap};
 use crate::java::types::index::simple_name;
 use crate::java::types::model::flag;
 use tree_sitter::Node;
-
-pub fn listed(arguments: Node) -> Vec<Node> {
-    named_children(arguments)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect()
-}
 
 const LITERALS: &[&str] = &[
     "true",
@@ -115,7 +109,7 @@ fn derived(site: &Site, expression: Node, others: &[Node]) -> Option<Argument> {
     loop {
         let (next, step) = match current.kind() {
             "field_access" => (current.field("object")?, text(current.field("field")?)),
-            "method_invocation" if listed(current.field("arguments")?).is_empty() => {
+            "method_invocation" if code_children(current.field("arguments")?).is_empty() => {
                 (current.field("object")?, format!("{}()", text(current.field("name")?)))
             }
             _ => break,
@@ -134,7 +128,7 @@ fn derived(site: &Site, expression: Node, others: &[Node]) -> Option<Argument> {
 }
 
 pub fn arguments(site: &Site, list: Node) -> Vec<Argument> {
-    let all = listed(list);
+    let all = code_children(list);
     all.iter()
         .map(|argument| match constant(site, *argument) {
             Some(value) => Argument::Constant { value },

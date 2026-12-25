@@ -1,6 +1,7 @@
 use super::sites::Site;
-use super::values::{self, listed};
+use super::values::{self};
 use crate::context::calls::{Catch, Constant, Use};
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::fields::Fields;
 use crate::java::types::model::Type;
@@ -53,7 +54,7 @@ fn written(child: Node) -> bool {
 }
 
 fn passed(site: &Site, list: Node, child: Node) -> Use {
-    let all = listed(list);
+    let all = code_children(list);
     let position = all.iter().position(|argument| argument.id() == child.id()).unwrap_or(0);
     let call = parent(list);
     let into = call.and_then(|call| call.field("name").or_else(|| call.field("type")));
@@ -108,7 +109,7 @@ impl Walk {
                 let name = above
                     .field("name")
                     .map_or_else(String::new, |it| text(site, it).to_string());
-                let arguments = above.field("arguments").map(listed).unwrap_or_default();
+                let arguments = above.field("arguments").map(code_children).unwrap_or_default();
                 let constants = arguments.into_iter().map(|it| values::constant(site, it)).collect();
                 self.uses.push(Use::Method { name, constants });
             }

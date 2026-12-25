@@ -4,6 +4,7 @@
 mod words;
 
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::view::Node;
 use words::{Member, Pair, round_trip_pairs};
 
@@ -16,12 +17,8 @@ struct Found<'v> {
     is_static: bool,
 }
 
-fn unwrapped(mut node: Node) -> Node {
-    while ASSERTION_FORMS.contains(&node.kind()) {
-        let Some(inner) = node.node("expression") else { break };
-        node = inner;
-    }
-    node
+fn unwrapped(node: Node) -> Node {
+    nodes::unwrap(node, &ASSERTION_FORMS)
 }
 
 fn member<'v>(context: &Context, node: Node<'v>, is_static: bool) -> Option<Member<Found<'v>>> {

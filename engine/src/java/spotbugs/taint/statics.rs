@@ -3,10 +3,9 @@
 use super::flow::{Flow, Mode, Shared};
 use super::{Level, Value};
 use crate::engine::source::children;
-use crate::java::helpers::has_modifier;
+use crate::java::helpers::{body_children, has_modifier};
 use std::collections::HashMap;
 use std::rc::Rc;
-use tree_sitter::Node;
 
 pub fn value(flow: &Flow, class: &str, field: &str) -> Value {
     if flow.mode == Mode::Summary || class != flow.own {
@@ -30,21 +29,6 @@ pub fn value(flow: &Flow, class: &str, field: &str) -> Value {
     fields.get(field).copied().unwrap_or(Value::UNKNOWN)
 }
 
-fn members(class: Node) -> Vec<Node> {
-    let body = class
-        .child_by_field_name("body")
-        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-    let Some(body) = body else { return Vec::new() };
-    let mut found = children(body);
-    found.extend(
-        children(body)
-            .into_iter()
-            .filter(|part| part.kind() == "enum_body_declarations")
-            .flat_map(children),
-    );
-    found
-}
-
 fn work<'c>(shared: &Shared<'c, '_>, own: &'c str) -> HashMap<String, Value> {
     let context = shared.context;
     let Some(class) = context.classes.get(own) else {
@@ -52,7 +36,7 @@ fn work<'c>(shared: &Shared<'c, '_>, own: &'c str) -> HashMap<String, Value> {
     };
     let mut initial: HashMap<String, Value> = HashMap::new();
     let mut later: HashMap<String, Value> = HashMap::new();
-    for member in members(*class) {
+    for member in body_children(*class) {
         match member.kind() {
             "field_declaration" if has_modifier(member, "static") => {
                 for declarator in children(member)

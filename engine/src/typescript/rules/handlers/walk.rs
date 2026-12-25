@@ -1,5 +1,6 @@
 //! The walks and shapes the handler rules share: ESLint's `inside`, `chainOf` and named members.
 use crate::typescript::rules::security_values::defs;
+pub use crate::typescript::rules::support::nodes::chain_of;
 pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use crate::typescript::rules::support::scope::{Def, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -21,15 +22,6 @@ pub fn any_below<'v>(root: Node<'v>, stop: impl Fn(Node<'v>) -> bool, test: impl
 /// Whether a node in `inside(root)`, the syntax of `root` outside the functions nested in it, passes `test`.
 pub fn any_inside<'v>(root: Node<'v>, test: impl Fn(Node<'v>) -> bool) -> bool {
     any_below(root, |node| node != root && is_function(node), test)
-}
-
-/// `chainOf(start, next)`.
-pub fn chain_of<'v>(start: Option<Node<'v>>, next: impl Fn(Node<'v>) -> Option<Node<'v>>) -> Vec<Node<'v>> {
-    let mut nodes: Vec<Node> = start.into_iter().collect();
-    while let Some(following) = nodes.last().and_then(|last| next(*last)) {
-        nodes.push(following);
-    }
-    nodes
 }
 
 /// A member written `object.name`: its name.

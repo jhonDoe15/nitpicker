@@ -4,6 +4,7 @@
 use super::module::{
     DEFAULT_EXPORT, Key, MAX_REEXPORT_DEPTH, Module, Value, is_constant_path, module_of, relevant_files, renamed_head,
 };
+use crate::typescript::resolve::is_declaration;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -56,13 +57,6 @@ struct Step {
     file: PathBuf,
     depth: usize,
     rename: Rc<Rename>,
-}
-
-fn is_declaration(file: &Path) -> bool {
-    let name = file.to_string_lossy();
-    [".d.ts", ".d.mts", ".d.cts"]
-        .iter()
-        .any(|ending| name.ends_with(ending))
 }
 
 /// `path.relative(root, file)` with `/` between its parts, when it stays inside the root.

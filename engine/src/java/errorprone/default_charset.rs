@@ -75,22 +75,20 @@ pub fn is_ascii_constant_bytes(context: &Context, node: Node) -> bool {
 }
 
 fn to_path(context: &Context, arg: Node) -> Option<String> {
+    let text = context.text(arg);
     if is_string(context, arg) {
-        Some(format!("Paths.get({})", context.text(arg)))
-    } else if is_file(context, arg) {
-        Some(format!("{}.toPath()", context.text(arg)))
+        Some(format!("Paths.get({text})"))
     } else {
-        None
+        is_file(context, arg).then(|| format!("{text}.toPath()"))
     }
 }
 
 fn to_file(context: &Context, arg: Node) -> Option<String> {
+    let text = context.text(arg);
     if is_string(context, arg) {
-        Some(format!("new File({})", context.text(arg)))
-    } else if is_file(context, arg) {
-        Some(context.text(arg).to_string())
+        Some(format!("new File({text})"))
     } else {
-        None
+        is_file(context, arg).then(|| text.to_string())
     }
 }
 

@@ -2,7 +2,7 @@
 //! exported mutable collection without a readonly type. Composition roots are left alone.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::composition_root::is_composition_root;
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_or_empty, outermost_member, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
@@ -45,17 +45,13 @@ const READONLY_TYPES: [&str; 3] = ["ReadonlyMap", "ReadonlySet", "ReadonlyArray"
 const MODULE_STATE: &str = "Module-level '{{name}}' is mutated, which is hidden shared state. Build a lookup table inside a function and return it, create shared state in the composition root and pass it in, or return a new value instead of mutating. An exception fits only when it is a deliberate per-process singleton.";
 const EXPORTED_STATE: &str = "Module-level '{{name}}' is an exported mutable collection that any importer can change. If importers only read it, annotate it with a readonly type (`ReadonlySet<T>`, `ReadonlyMap<K, V>`, `readonly number[]`); otherwise build it inside a function and return it, or create it in the composition root and pass it in. An exception fits only when it is a deliberate per-process singleton.";
 
-fn name(node: Option<Node>) -> String {
-    node.and_then(|node| node.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
-}
-
 fn is_object_create(expression: Node) -> bool {
     let callee = expression
         .node("callee")
         .filter(|callee| expression.is("CallExpression") && callee.is("MemberExpression"));
-    callee.is_some_and(|callee| name(callee.node("object")) == "Object" && name(callee.node("property")) == "create")
+    callee.is_some_and(|callee| {
+        name_or_empty(callee.node("object")) == "Object" && name_or_empty(callee.node("property")) == "create"
+    })
 }
 
 fn is_constructed(expression: Node, array: bool) -> bool {
@@ -63,7 +59,7 @@ fn is_constructed(expression: Node, array: bool) -> bool {
         .node("callee")
         .filter(|callee| expression.is("NewExpression") && callee.is("Identifier"));
     callee.is_some_and(|callee| {
-        let called = name(Some(callee));
+        let called = name_or_empty(Some(callee));
         COLLECTIONS.contains(&called.as_str()) || (array && called == "Array")
     })
 }
@@ -86,17 +82,6 @@ fn is_container(initializer: Node) -> bool {
         || is_constructed(expression, true)
 }
 
-fn outermost_member(identifier: Node) -> Node {
-    let mut current = identifier;
-    while let Some(parent) = current
-        .parent()
-        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(current))
-    {
-        current = parent;
-    }
-    current
-}
-
 fn is_mutating_static_target(identifier: Node) -> bool {
     let Some(call) = identifier.parent().filter(|parent| parent.is("CallExpression")) else {
         return false;
@@ -108,8 +93,8 @@ fn is_mutating_static_target(identifier: Node) -> bool {
     else {
         return false;
     };
-    let method = name(callee.node("property"));
-    let statics: &[&str] = match name(callee.node("object")).as_str() {
+    let method = name_or_empty(callee.node("property"));
+    let statics: &[&str] = match name_or_empty(callee.node("object")).as_str() {
         "Object" => &OBJECT_STATICS,
         "Reflect" => &REFLECT_STATICS,
         _ => &[],
@@ -125,7 +110,7 @@ fn is_mutated_by(identifier: Node, own_methods_mutate: bool) -> bool {
     let Some(parent) = member.parent() else { return false };
     let mutating_call = parent.is("CallExpression")
         && parent.node("callee") == Some(member)
-        && MUTATING_METHODS.contains(&name(member.node("property")).as_str())
+        && MUTATING_METHODS.contains(&name_or_empty(member.node("property")).as_str())
         && (own_methods_mutate || member.node("object") != Some(identifier));
     mutating_call
         || (parent.is("AssignmentExpression") && parent.node("left") == Some(member))
@@ -230,7 +215,11 @@ pub fn check(context: &mut Context) {
             }
             MODULE_STATE
         };
-        found.push((id.start(), id.end(), message.replace("{{name}}", &name(Some(id)))));
+        found.push((
+            id.start(),
+            id.end(),
+            message.replace("{{name}}", &name_or_empty(Some(id))),
+        ));
     }
     for (start, end, message) in found {
         context.report_range(RULE, start, Some(end), message);

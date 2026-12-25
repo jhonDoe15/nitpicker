@@ -3,7 +3,7 @@
 use super::libraries::{Library, QueryScope, chain_library};
 use crate::typescript::rules::security_values::leaves::{assigned_writes, declared_writes};
 use crate::typescript::rules::security_values::{member_name, unwrapped};
-use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, outermost};
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, assignment_target, outermost};
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -103,19 +103,6 @@ pub fn is_outermost_step(node: Node) -> bool {
     next_step(node).is_none()
 }
 
-/// `assignedTarget`: the variable or target a declarator or assignment gives `node` to.
-pub fn assigned_target(node: Node) -> Option<Node> {
-    let holder = node.parent()?;
-    if holder.is("VariableDeclarator") && holder.node("init") == Some(node) {
-        return holder.node("id");
-    }
-    if holder.is("AssignmentExpression") && holder.node("right") == Some(node) {
-        holder.node("left")
-    } else {
-        None
-    }
-}
-
 fn builder_variable(scopes: &Scopes, identifier: Node) -> Option<SymbolId> {
     let name = identifier.name().filter(|_| identifier.is("Identifier"))?;
     let variable = scopes.variable_by_name(&name, identifier.start())?;
@@ -188,7 +175,7 @@ pub fn expanded_chain<'s>(
         .any(|step| step.name.as_deref().is_some_and(|name| START_STEPS.contains(&name)))
         || is_root(own.root);
     let root = if starts_query { None } else { Some(own.root) };
-    let variables: Vec<SymbolId> = [root, assigned_target(outermost(node, TYPE_WRAPPERS))]
+    let variables: Vec<SymbolId> = [root, assignment_target(outermost(node, TYPE_WRAPPERS))]
         .into_iter()
         .flatten()
         .filter_map(|identifier| builder_variable(scopes, identifier))

@@ -2,12 +2,10 @@
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::source::Up;
-use crate::engine::source::{children, named_children};
+use crate::engine::source::{Up, children, named_children};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Receiver;
-use crate::java::types::model::Type;
-use crate::java::types::model::mentions;
+use crate::java::types::model::{Type, mentions};
 use tree_sitter::Node;
 
 const UNNECESSARY: &str = "This method reference is unnecessary, and can be replaced with the variable itself.";
@@ -188,7 +186,7 @@ fn written_arguments(context: &Context, node: Node) -> Option<Vec<Written>> {
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .position(|part| part.id() == at.id())?;
-    let parameters = split_top(&method.shown, 0);
+    let parameters = split_top(&method.shown);
     let parameter = parameters.get(position.min(parameters.len().checked_sub(1)?))?.trim();
     let mut parameter = parameter.strip_suffix("...").unwrap_or(parameter).trim();
     while parameter.starts_with('@') {
@@ -196,7 +194,7 @@ fn written_arguments(context: &Context, node: Node) -> Option<Vec<Written>> {
     }
     let inner = &parameter[parameter.find('<')? + 1..parameter.rfind('>')?];
     Some(
-        split_top(inner, 0)
+        split_top(inner)
             .into_iter()
             .map(|argument| {
                 let argument = argument.trim();
@@ -368,13 +366,13 @@ fn wildcards_where_written(context: &Context, receiver: Node, written: &[Written
 }
 
 /// Splits at commas outside any `<...>`.
-fn split_top(text: &str, base: i32) -> Vec<&str> {
-    let (mut depth, mut start, mut parts) = (base, 0, Vec::new());
+pub fn split_top(text: &str) -> Vec<&str> {
+    let (mut depth, mut start, mut parts) = (0, 0, Vec::new());
     for (at, byte) in text.bytes().enumerate() {
         match byte {
             b'<' => depth += 1,
             b'>' => depth -= 1,
-            b',' if depth == base => {
+            b',' if depth == 0 => {
                 parts.push(&text[start..at]);
                 start = at + 1;
             }

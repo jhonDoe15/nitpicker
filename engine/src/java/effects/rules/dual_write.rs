@@ -64,15 +64,8 @@ impl Visitor for Found<'_, '_> {
         );
     }
 
-    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, _ctx: Ctx) {
-        self.rule.add(
-            &mut self.found,
-            Call {
-                flow: flow.clone(),
-                index,
-                target: target.clone(),
-            },
-        );
+    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, ctx: Ctx) {
+        self.visit(flow, index, target, ctx);
     }
 }
 

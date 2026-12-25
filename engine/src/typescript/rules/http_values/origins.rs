@@ -3,6 +3,7 @@
 //! single-write names in the same function. Run without type information, receivers are known by name alone.
 use crate::typescript::rules::runtime::processes::timeouts::keys::variable_scope;
 use crate::typescript::rules::security_values::{defs, unwrapped, variable_of};
+use crate::typescript::rules::support::nodes::plain_callee_name;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
@@ -65,14 +66,7 @@ enum Step<'v> {
 
 /// `nameOf`: an identifier's name, or the name of the identifier a plain member reads.
 pub fn name_of(node: Option<Node>) -> Option<String> {
-    let target = unwrapped(node?);
-    if target.is("Identifier") {
-        return target.name().map(|name| name.into_owned());
-    }
-    let property = target
-        .node("property")
-        .filter(|property| target.is("MemberExpression") && !target.flag("computed") && property.is("Identifier"))?;
-    property.name().map(|name| name.into_owned())
+    plain_callee_name(unwrapped(node?))
 }
 
 fn matches(regex: &Regex, name: Option<String>) -> bool {

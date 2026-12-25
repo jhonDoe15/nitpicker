@@ -1,6 +1,6 @@
 //! Which client a call goes through, when the file shows how it was built and that its own retries are on.
 use super::File;
-use crate::typescript::rules::support::nodes::is_function;
+use crate::typescript::rules::support::nodes::{is_assignment_left, is_function};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::retry_loops::descendants;
@@ -67,7 +67,8 @@ fn assigned_value<'v>(target: Node<'v>) -> Option<Node<'v>> {
     if parent.is("VariableDeclarator") && parent.node("id") == Some(target) {
         return parent.node("init");
     }
-    let assigned = is_written(target) && ASSIGNMENTS.contains(&parent.text("operator").as_deref().unwrap_or_default());
+    let assigned =
+        is_assignment_left(target) && ASSIGNMENTS.contains(&parent.text("operator").as_deref().unwrap_or_default());
     if assigned { parent.node("right") } else { None }
 }
 
@@ -96,11 +97,6 @@ pub fn is_own_field(node: Node, name: &str) -> bool {
         && member_name(node).as_deref() == Some(name)
 }
 
-fn is_written(node: Node) -> bool {
-    node.parent()
-        .is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(node))
-}
-
 fn written_field<'v>(node: Node<'v>, name: &str) -> Option<Option<Node<'v>>> {
     if node.is("TSParameterProperty") {
         let parameter = node.node("parameter").filter(|parameter| parameter.is("Identifier"));
@@ -115,7 +111,7 @@ fn written_field<'v>(node: Node<'v>, name: &str) -> Option<Option<Node<'v>>> {
             Some(node.node("value"))
         };
     }
-    (is_own_field(node, name) && is_written(node)).then(|| assigned_value(node))
+    (is_own_field(node, name) && is_assignment_left(node)).then(|| assigned_value(node))
 }
 
 fn field_value<'v>(field: Node<'v>) -> Option<Node<'v>> {

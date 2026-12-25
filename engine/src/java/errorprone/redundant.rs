@@ -5,6 +5,7 @@ use super::fixes::Fix;
 use super::hierarchy::{declared_method, formals, super_methods};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children};
+use crate::java::errorprone::annotated::documented;
 use crate::java::types::model::target;
 use tree_sitter::Node;
 
@@ -151,17 +152,6 @@ fn declaration_annotations(context: &Context, names: &[String], element: &str) -
         }
     }
     out
-}
-
-fn documented(context: &Context, method: Node) -> bool {
-    let mut current = method.prev_sibling();
-    while let Some(at) = current.filter(|at| matches!(at.kind(), "block_comment" | "line_comment")) {
-        if context.text(at).starts_with("/**") {
-            return true;
-        }
-        current = at.prev_sibling();
-    }
-    false
 }
 
 fn body_has_comment(body: Node) -> bool {

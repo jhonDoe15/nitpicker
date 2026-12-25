@@ -8,7 +8,7 @@ use crate::java::types::scope::enclosing_type;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
-fn supers(index: &TypeIndex, name: &str) -> Vec<String> {
+pub fn supers(index: &TypeIndex, name: &str) -> Vec<String> {
     let Some(info) = index.get(name) else { return Vec::new() };
     let mut list: Vec<String> = info.superclass.iter().cloned().collect();
     if info.superclass.is_none() && name != OBJECT {

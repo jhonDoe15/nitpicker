@@ -3,6 +3,7 @@
 use super::schema::typeorm_declaration;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::held_scopes::estree_calls::call_view;
+use crate::typescript::rules::held_scopes::owners::compiler_node_at;
 use crate::typescript::rules::support::nodes::{enclosing_function, name_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
@@ -71,13 +72,12 @@ fn property_handle(types: &mut Types, property: Node) -> Option<At> {
     } else {
         k::IDENTIFIER
     };
-    let found = types
-        .handle_at(Some(kind), property.start(), property.end())
-        .and_then(|handle| At::of(types, &handle));
-    if found.is_none() {
-        types.refuse("the compiler has no node for a method name of the file");
-    }
-    found
+    compiler_node_at(
+        types,
+        Some(kind),
+        property,
+        "the compiler has no node for a method name of the file",
+    )
 }
 
 /// `originQuery`; `None` also when the compiler refused (the caller checks).

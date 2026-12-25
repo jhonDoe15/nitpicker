@@ -9,6 +9,7 @@ use super::release::{released, runs_immediately};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children};
 use crate::java::errorprone::Context;
+use crate::java::errorprone::parts::first_of_kind;
 use crate::java::errorprone::shape::preferred;
 use crate::java::helpers::has_modifier;
 use crate::java::javac::locals::is_use;
@@ -42,13 +43,6 @@ pub struct Scanner<'c, 't> {
     pub context: &'c Context<'t>,
     pub shared: &'c Shared<'t>,
     pub env: TreeEnv<'c, 't>,
-}
-
-fn dot_position(call: Node) -> usize {
-    children(call)
-        .into_iter()
-        .find(|part| part.kind() == ".")
-        .map_or(call.start_byte(), |dot| dot.start_byte())
 }
 
 impl<'c, 't> Scanner<'c, 't> {
@@ -275,7 +269,7 @@ impl<'c, 't> Scanner<'c, 't> {
         }
         let offset = match node.kind() {
             "field_access" => preferred(node),
-            "method_invocation" if node.child_by_field_name("object").is_some() => dot_position(node),
+            "method_invocation" if node.child_by_field_name("object").is_some() => first_of_kind(node, "."),
             "method_invocation" => node
                 .child_by_field_name("name")
                 .map_or(node.start_byte(), |name| name.start_byte()),

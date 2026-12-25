@@ -14,13 +14,13 @@
 //! two edits from the field's. Otherwise priority 2, placed on the field.
 mod checks;
 mod hidden;
-mod loops;
+pub(crate) mod loops;
 mod reads;
 mod walk;
 
 use super::super::{Context, names, place, statements};
 use crate::engine::source::{children, parent, walk as every};
-use crate::java::helpers::edit_distance;
+use crate::java::helpers::{calls_this_first, edit_distance};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -186,20 +186,6 @@ fn meant<'p>(parameters: &'p [Parameter], field: &str, kind: &Type) -> Option<&'
     }
 }
 
-fn starts_with_this(constructor: Node) -> bool {
-    let first = constructor.child_by_field_name("body").and_then(|body| {
-        crate::engine::source::named_children(body)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-    });
-    first.is_some_and(|first| {
-        first.kind() == "explicit_constructor_invocation"
-            && first
-                .child_by_field_name("constructor")
-                .is_some_and(|called| called.kind() == "this")
-    })
-}
-
 pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
     let anonymous = matches!(class.kind(), "object_creation_expression" | "enum_constant");
     if !context.wants(&[PATTERN]) || !(anonymous || matches!(class.kind(), "class_declaration" | "enum_declaration")) {
@@ -233,7 +219,7 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
         constructors.push(None);
     }
     for constructor in constructors {
-        if constructor.is_some_and(starts_with_this) {
+        if constructor.is_some_and(calls_this_first) {
             continue;
         }
         let parameters = if anonymous {

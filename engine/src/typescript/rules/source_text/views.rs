@@ -3,6 +3,7 @@
 use crate::typescript::rules::handlers::walk::chain_of;
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::signatures::name_of;
+use crate::typescript::rules::support::nodes::called_node;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::temp_staging::{find_variable, resolve_from};
@@ -118,17 +119,8 @@ fn path_text(node: Option<Node>) -> Option<String> {
     string_value(last)
 }
 
-fn callee_node(node: Node) -> Option<Node> {
-    let callee = node.node("callee")?;
-    if callee.is("MemberExpression") {
-        callee.node("property")
-    } else {
-        Some(callee)
-    }
-}
-
 fn callee_name(node: Node) -> String {
-    name_text(callee_node(node))
+    name_text(called_node(node))
 }
 
 fn reads_source_file(node: Node) -> bool {
@@ -229,7 +221,7 @@ fn masked_parameter(scopes: &Scopes, program: Node, text: Node) -> bool {
     let calls: Vec<Node> = std::iter::once(program)
         .chain(program.subtree())
         .filter(|candidate| {
-            candidate.is("CallExpression") && name_of(callee_node(*candidate)).as_deref() == Some(owner.as_str())
+            candidate.is("CallExpression") && name_of(called_node(*candidate)).as_deref() == Some(owner.as_str())
         })
         .collect();
     !calls.is_empty()

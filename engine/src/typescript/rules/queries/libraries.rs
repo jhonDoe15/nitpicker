@@ -1,7 +1,7 @@
 //! `chain-libraries.mts`: the query builder libraries a file imports and the library a chain of steps builds
 //! with. Without type information only the imports and the step names count.
 use crate::typescript::rules::database::modules::ModuleScope;
-use crate::typescript::rules::security_values::{member_name, string_value, unwrapped};
+use crate::typescript::rules::security_values::{last_name, string_value, unwrapped};
 use crate::typescript::rules::support::view::Node;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -60,15 +60,7 @@ impl<'c, 'a, 's> QueryScope<'c, 'a, 's> {
 }
 
 fn root_name(root: Option<Node>) -> Option<String> {
-    let target = unwrapped(root?);
-    if target.is("Identifier") {
-        return target.name().map(|name| name.into_owned());
-    }
-    if target.is("MemberExpression") {
-        member_name(target)
-    } else {
-        None
-    }
+    last_name(root?)
 }
 
 fn is_knex_call(scope: &QueryScope, root: Option<Node>) -> bool {

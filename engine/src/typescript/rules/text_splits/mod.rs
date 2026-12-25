@@ -12,6 +12,7 @@ use crate::typescript::rules::security_values::{is_function_node, resolve_consta
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::test_values::weak::forms::is_number;
 use crate::typescript::rules::urls::values::string_value;
 use oxc_span::Span;
 
@@ -94,13 +95,6 @@ pub fn scope_text<'a>(context: &Context<'a, '_>, node: Node) -> &'a str {
     }
     let start = scope.nodes("body").first().map_or(scope.end(), Node::start);
     context.text(Span::new(start, scope.end()))
-}
-
-/// Whether a literal's value is that number (`node.value === number`).
-pub fn is_number(node: Option<Node>, number: f64) -> bool {
-    node.is_some_and(|node| {
-        node.is("Literal") && node.get("value") == Value::Number(number) && node.get("bigint") == Value::Null
-    })
 }
 
 /// The `{ pattern, flags }` of a regular expression literal.

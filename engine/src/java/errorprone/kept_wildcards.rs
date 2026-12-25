@@ -8,6 +8,7 @@ use super::vars::{Named, named};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
+pub(super) use crate::java::types::model::mentions;
 use std::cell::Cell;
 use tree_sitter::Node;
 
@@ -81,15 +82,6 @@ pub(super) fn member_map(
         }
     }
     map
-}
-
-pub(super) fn mentions(kind: &Type, name: &str) -> bool {
-    match kind {
-        Type::Variable(own) => own == name,
-        Type::Class(_, given) => given.iter().any(|each| mentions(each, name)),
-        Type::Array(element) | Type::Bounded(_, element) => mentions(element, name),
-        _ => false,
-    }
 }
 
 /// A wildcard inside a wildcard's bound: an inferred captured variable put where a bound is written, which the

@@ -1,7 +1,7 @@
 //! The JavaScript coercions `getStaticValue` relies on when it runs an operator on the values it found.
 use super::Js;
-use crate::typescript::rules::writes::syntax::js_number;
 use crate::typescript::strings::is_space;
+use crate::typescript::support::numbers::js_number;
 
 pub fn radix_number(digits: &str, radix: u32) -> f64 {
     if digits.is_empty() || !digits.chars().all(|digit| digit.is_digit(radix)) {

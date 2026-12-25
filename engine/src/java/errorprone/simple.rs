@@ -5,6 +5,7 @@ use super::fix_helpers::{add_modifiers, qualify_type};
 use super::fixes::Fix;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent, walk};
+use crate::java::errorprone::parts::class_of;
 use crate::java::helpers::{has_modifier, modifiers};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
@@ -185,13 +186,6 @@ fn final_fix(context: &Context, field: Node, declarator: Node) -> Fix {
 
 const SPECIFIC: &str = "Base exception classes should be treated as abstract. If the exception is intended to be caught, throw a domain-specific exception. Otherwise, prefer a more specific exception for clarity. Common alternatives include: AssertionError, IllegalArgumentException, IllegalStateException, and (Guava's) VerifyException.";
 
-fn created_class(context: &Context, creation: Node) -> Option<String> {
-    match context.resolver.type_node(creation.child_by_field_name("type")?)? {
-        Type::Class(name, _) => Some(name),
-        _ => None,
-    }
-}
-
 pub fn throw_specific_exceptions(context: &Context, node: Node) {
     if node.tag() != "object_creation_expression" || parent(node).is_none_or(|above| above.tag() != "throw_statement") {
         return;
@@ -199,14 +193,14 @@ pub fn throw_specific_exceptions(context: &Context, node: Node) {
     if children(node).iter().any(|part| part.kind() == "class_body") {
         return;
     }
-    let base = created_class(context, node).is_some_and(|name| {
+    let base = class_of(context, node).is_some_and(|name| {
         matches!(
             name.as_str(),
             "java.lang.RuntimeException" | "java.lang.Throwable" | "java.lang.Error"
         )
     });
     if base {
-        let replacement = if created_class(context, node).is_some_and(|name| name == "java.lang.RuntimeException") {
+        let replacement = if class_of(context, node).is_some_and(|name| name == "java.lang.RuntimeException") {
             "com.google.common.base.VerifyException"
         } else {
             "java.lang.AssertionError"
@@ -323,7 +317,7 @@ fn jdk_owned(declaring: &str) -> bool {
 pub fn java_util_date(context: &Context, node: Node) {
     match node.tag() {
         "object_creation_expression" => {
-            if created_class(context, node).is_some_and(|name| name == DATE) && !date_parameter(context, node) {
+            if class_of(context, node).is_some_and(|name| name == DATE) && !date_parameter(context, node) {
                 let at = children(node)
                     .into_iter()
                     .find(|part| part.kind() == "new")

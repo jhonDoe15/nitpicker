@@ -3,7 +3,8 @@
 use super::instanceof_guards::is_narrowed_by_instanceof;
 use super::schema_receivers::{Library, Receivers};
 use crate::typescript::rules::Context;
-use crate::typescript::rules::api_shape::bare_type;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
+
 use crate::typescript::rules::comments::jsdoc;
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::DefKind;
@@ -37,7 +38,7 @@ static TYPE_PREDICATE: LazyLock<Regex> = LazyLock::new(|| {
 fn annotation_of(node: Node) -> Option<Node> {
     node.node("typeAnnotation")
         .and_then(|annotation| annotation.node("typeAnnotation"))
-        .map(bare_type)
+        .map(unparenthesized_type)
 }
 
 fn is_untyped_input(kind: Option<Node>) -> bool {
@@ -50,7 +51,7 @@ fn is_untyped_input(kind: Option<Node>) -> bool {
             .and_then(|arguments| arguments.nodes("params").get(1).copied())
             .filter(|_| record);
         match value {
-            Some(value) => current = Some(bare_type(value)),
+            Some(value) => current = Some(unparenthesized_type(value)),
             None => break,
         }
     }
@@ -129,7 +130,7 @@ fn is_overload_cast(node: Node) -> bool {
     let returned = node
         .node("returnType")
         .and_then(|returned| returned.node("typeAnnotation"))
-        .map(bare_type);
+        .map(unparenthesized_type);
     if !returned.is_some_and(|kind| kind.is("TSUnknownKeyword") || kind.is("TSAnyKeyword")) {
         return false;
     }

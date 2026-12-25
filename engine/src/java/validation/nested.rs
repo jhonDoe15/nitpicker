@@ -8,6 +8,7 @@ use crate::engine::{FileRule, Project};
 use crate::java::helpers::{annotation_names, modifiers};
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Resolver, class_at};
+use crate::java::validation::provider::carries;
 use crate::java::wiring::in_main;
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
@@ -34,13 +35,6 @@ pub struct NestedConstraintsNotCascaded(Mutex<Seen>);
 fn validated_without_group(file: &SourceFile, scope: &FileScope, parameter: Node) -> bool {
     marked(file, scope, parameter, &[VALIDATED])
         && modifiers(parameter).is_some_and(|holder| !file.text_of(holder).contains(".class"))
-}
-
-/// Whether an annotation's simple name is one of `wanted`.
-fn carries(file: &SourceFile, node: Node, wanted: &[&str]) -> bool {
-    annotation_names(file, node)
-        .iter()
-        .any(|written| wanted.contains(&simple(written)))
 }
 
 /// Whether something checks the parameter: `@Validated` on it, or `@Valid` where Spring or a container looks.

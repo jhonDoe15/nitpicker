@@ -180,13 +180,8 @@ fn line(context: &Context, node: Node) -> usize {
 }
 
 fn volatile(context: &Context, (declaring, name): &(String, String)) -> bool {
-    let field = context.resolver.index.get(declaring).and_then(|info| {
-        info.fields
-            .iter()
-            .find(|field| &field.name == name)
-            .map(|field| field.flags)
-    });
-    field.is_some_and(|flags| flags & flag::VOLATILE != 0)
+    let flags = context.resolver.index.declared_flags(declaring, name);
+    flags.is_some_and(|flags| flags & flag::VOLATILE != 0)
 }
 
 /// FindSelfComparison: the field, else the variable, both sides come from; the key it accumulates findings by.

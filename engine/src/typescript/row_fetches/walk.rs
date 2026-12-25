@@ -292,7 +292,7 @@ impl Walk {
     }
 }
 
-fn returns(statement: &Statement) -> bool {
+pub fn returns(statement: &Statement) -> bool {
     match statement {
         Statement::ReturnStatement(_) | Statement::ThrowStatement(_) => true,
         Statement::BlockStatement(block) => block.body.iter().any(returns),

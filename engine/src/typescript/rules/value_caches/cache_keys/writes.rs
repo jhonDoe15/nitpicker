@@ -1,12 +1,8 @@
 //! `reference.writeExpr` of the ESLint scope manager: the expressions a variable is written from.
+use crate::typescript::rules::support::nodes::is_assignment_left;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
-
-fn is_assignment_left(node: Node) -> bool {
-    node.parent()
-        .is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(node))
-}
 
 fn pattern_step(current: Node) -> Option<(Node, Option<Node>)> {
     let parent = current.parent()?;

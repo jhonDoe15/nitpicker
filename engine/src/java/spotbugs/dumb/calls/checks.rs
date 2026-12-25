@@ -81,7 +81,7 @@ fn value_place(context: &Context, node: Node, label: &str) -> String {
 }
 
 /// `name(A, B)` of `pkg.Class.name(A, B)`.
-fn name_and_signature(full: &str) -> &str {
+pub fn name_and_signature(full: &str) -> &str {
     let open = full.find('(').unwrap_or(full.len());
     &full[full[..open].rfind('.').map_or(0, |dot| dot + 1)..]
 }

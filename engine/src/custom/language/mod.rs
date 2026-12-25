@@ -1,4 +1,5 @@
 //! What a rule file may name for each language: node kinds, their fields, and the snippets a `pattern` holds.
+use std::sync::atomic::{AtomicU64, Ordering};
 pub(crate) mod java;
 pub(crate) mod rust;
 pub(crate) mod typescript;
@@ -118,5 +119,37 @@ fn distance(left: &str, right: &str) -> usize {
     }
     row[right.len()]
 }
+
+/// Writes the time spent and the findings per custom rule, for `debug_value("custom-stats")`.
+pub fn write_stats<'a>(rows: impl Iterator<Item = (String, &'a (AtomicU64, AtomicU64))>) {
+    let Some(path) = crate::engine::settings::debug_value("custom-stats") else {
+        return;
+    };
+    let lines: String = rows
+        .map(|(rule, (nanos, found))| {
+            let milliseconds = nanos.load(Ordering::Relaxed) as f64 / 1e6;
+            format!("{rule}\t{milliseconds:.3}\t{}\n", found.load(Ordering::Relaxed))
+        })
+        .collect();
+    let _ = std::fs::write(path, format!("rule\tms\tfindings\n{lines}"));
+}
+
+/// Whether the children of `holder` that touch `start..end` all lie inside it, so the snippet is a run of whole
+/// nodes and does not close a node it did not open.
+fn whole(holder: tree_sitter::Node, start: usize, end: usize) -> bool {
+    if holder.start_byte() == start && holder.end_byte() == end {
+        return true;
+    }
+    let mut cursor = holder.walk();
+    let touching: Vec<_> = holder
+        .children(&mut cursor)
+        .filter(|child| child.end_byte() > start && child.start_byte() < end)
+        .collect();
+    !touching.is_empty()
+        && touching
+            .iter()
+            .all(|child| child.start_byte() >= start && child.end_byte() <= end)
+}
+
 #[cfg(test)]
 mod tests;

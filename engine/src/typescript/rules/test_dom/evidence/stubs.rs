@@ -2,6 +2,7 @@
 //! file uses the DOM (`dom`) or may (`opaque`).
 use super::modules::{bare, string_like};
 use super::names::is_stubbable;
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};
 use crate::typescript::rules::support::view::{Node, View};
 use std::collections::HashSet;
 
@@ -17,17 +18,8 @@ const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "global", "self", "window"];
 const TEST_API_STUBS: [&str; 2] = ["spyOn", "replaceProperty"];
 
 /// `unwrappedExpression`: the expression under parentheses, `as`, `satisfies`, `<T>` and `!`.
-pub fn unwrapped(mut node: Node) -> Node {
-    while matches!(
-        node.kind(),
-        "TSAsExpression" | "TSTypeAssertion" | "TSSatisfiesExpression" | "TSNonNullExpression" | "ChainExpression"
-    ) {
-        match node.node("expression") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+pub fn unwrapped(node: Node) -> Node {
+    unwrap(node, TYPE_WRAPPERS)
 }
 
 fn identifier_name(node: Node) -> Option<String> {

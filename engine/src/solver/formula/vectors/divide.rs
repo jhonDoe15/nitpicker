@@ -4,6 +4,7 @@
 use super::ranged::{Ranged, choice, constant, difference, product, sum};
 use super::{Derived, Vector, Width, bitwise, compared, index_of, wrapped};
 use crate::solver::formula::encode::Encoding;
+use crate::solver::formula::vectors::negated;
 use crate::solver::formula::{Arith, Bool, Compare};
 use num_bigint::BigInt;
 use num_integer::Integer;
@@ -58,14 +59,6 @@ pub fn floored(encoding: &mut Encoding, value: &Ranged, divisor: &BigInt) -> (Ra
     (quotient, remainder)
 }
 
-fn mirrored(value: &Ranged) -> Ranged {
-    Ranged {
-        value: Rc::new(Arith::Negated(value.value.clone())),
-        least: -&value.most,
-        most: -&value.least,
-    }
-}
-
 fn bound(value: &Ranged) -> BigInt {
     value.least.abs().max(value.most.abs())
 }
@@ -81,14 +74,14 @@ fn truncated(encoding: &mut Encoding, value: &Ranged, divisor: &Ranged, ones: &B
     if let Some(known) = divisor.known().filter(|known| !known.is_zero()) {
         if !value.least.is_negative() || !value.most.is_positive() {
             let flipped = value.most.is_positive();
-            let magnitude = if flipped { value.clone() } else { mirrored(value) };
+            let magnitude = if flipped { value.clone() } else { negated(value) };
             let (quotient, remainder) = floored(encoding, &magnitude, &known.abs());
             let quotient = if flipped == known.is_positive() {
                 quotient
             } else {
-                mirrored(&quotient)
+                negated(&quotient)
             };
-            return (quotient, if flipped { remainder } else { mirrored(&remainder) });
+            return (quotient, if flipped { remainder } else { negated(&remainder) });
         }
     }
     let (most_quotient, most_remainder) = (bound(value), (bound(divisor) - BigInt::one()).max(BigInt::zero()));
@@ -124,12 +117,8 @@ fn truncated(encoding: &mut Encoding, value: &Ranged, divisor: &Ranged, ones: &B
         ]
     };
     let smaller = Rc::new(Bool::Any(vec![
-        Rc::new(Bool::All(
-            [vec![positive], inside(&mirrored(divisor), divisor)].concat(),
-        )),
-        Rc::new(Bool::All(
-            [vec![negative], inside(divisor, &mirrored(divisor))].concat(),
-        )),
+        Rc::new(Bool::All([vec![positive], inside(&negated(divisor), divisor)].concat())),
+        Rc::new(Bool::All([vec![negative], inside(divisor, &negated(divisor))].concat())),
     ]));
     let defined = Rc::new(Bool::All(vec![
         holds(Compare::Equal, value, &rebuilt),

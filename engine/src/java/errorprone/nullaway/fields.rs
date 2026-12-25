@@ -3,7 +3,7 @@
 use super::*;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::java::errorprone::hierarchy;
-use crate::java::helpers::{has_modifier, marked_nullable};
+use crate::java::helpers::{has_modifier, is_this_call, marked_nullable};
 use std::collections::HashSet;
 
 const INIT: &str = "NullAway.Init";
@@ -293,12 +293,7 @@ fn first_statement(body: Node) -> Option<Node> {
 /// Whether a constructor starts by calling another constructor of its class.
 fn delegates(constructor: Node) -> bool {
     let first = constructor.child_by_field_name("body").and_then(first_statement);
-    first.is_some_and(|first| {
-        first.kind() == "explicit_constructor_invocation"
-            && first
-                .child_by_field_name("constructor")
-                .is_some_and(|called| called.kind() == "this")
-    })
+    first.is_some_and(is_this_call)
 }
 
 fn body_of(unit: Node) -> Option<Node> {

@@ -2,9 +2,9 @@
 use super::index::TypeIndex;
 use super::model::{ClassInfo, Type};
 use super::scope::{FileScope, Resolver, declared_name};
-use crate::engine::source::Up;
-use crate::engine::source::{SourceFile, walk};
+use crate::engine::source::{SourceFile, Up, walk};
 use crate::java::javac::classes;
+use crate::java::types::super_wildcards::super_wildcard;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -667,14 +667,6 @@ fn loaded_by_name(resolver: &Resolver, index: &TypeIndex, call: Node) -> Option<
 }
 
 const CLASS_BODIES: [&str; 4] = ["class_body", "interface_body", "enum_body", "annotation_type_body"];
-
-/// Whether the node is a `? super` wildcard, which `UnsafeWildcard`'s gate reads wherever it is written.
-fn super_wildcard(node: Node) -> bool {
-    node.kind() == "wildcard"
-        && crate::engine::source::children(node)
-            .iter()
-            .any(|part| part.kind() == "super")
-}
 
 /// The file with the bodies of methods, constructors and initializers blanked, unless a class is declared inside, a
 /// `? super` wildcard is written inside, or a unicode escape is (it can spell `super`).

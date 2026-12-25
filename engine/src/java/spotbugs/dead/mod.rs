@@ -35,24 +35,10 @@ mod walk;
 use super::{Context, names};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::flow::cfg::{self, Cfg, Exit};
-use crate::java::helpers::{class_body, has_modifier};
+use crate::java::helpers::{body_children, has_modifier};
 use crate::java::types::model::flag;
 use std::collections::HashSet;
 use tree_sitter::Node;
-
-fn members(class: Node) -> Vec<Node> {
-    let Some(body) = class_body(class) else {
-        return Vec::new();
-    };
-    let mut found = children(body);
-    found.extend(
-        children(body)
-            .into_iter()
-            .filter(|part| part.kind() == "enum_body_declarations")
-            .flat_map(children),
-    );
-    found
-}
 
 fn parameters(list: Option<Node>) -> Vec<Node> {
     list.map(named_children)
@@ -122,7 +108,7 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
     let mut fixed_blocks = Vec::new();
     let mut init_blocks = Vec::new();
     let mut has_constructor = false;
-    for member in members(class) {
+    for member in body_children(class) {
         let body = member.child_by_field_name("body");
         let listed = parameters(member.child_by_field_name("parameters"));
         let unit = match member.kind() {

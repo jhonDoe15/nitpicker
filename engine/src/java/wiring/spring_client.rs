@@ -4,7 +4,7 @@
 //! construction gets one finding. A file that handles observation, customizers or interceptors itself is left alone.
 use crate::engine::source::{SourceFile, children, parent, walk};
 use crate::engine::{FileRule, Project, finding::Finding};
-use crate::java::helpers::{annotation_names, has_modifier, report};
+use crate::java::helpers::{annotated, has_modifier, report};
 use crate::java::types::expr::Receiver;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::project::JavaProject;
@@ -90,12 +90,6 @@ const CLIENTS: &[Client] = &[
 ];
 
 pub struct HttpClientWithoutBootBuilder;
-
-fn annotated(file: &SourceFile, node: Node, names: &[&str]) -> bool {
-    annotation_names(file, node)
-        .iter()
-        .any(|found| names.contains(&found.rsplit('.').next().unwrap_or(found)))
-}
 
 fn outside_telemetry(file: &SourceFile, class: Node) -> bool {
     ["interfaces", "superclass"]
