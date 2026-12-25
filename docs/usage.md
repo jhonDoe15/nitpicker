@@ -2242,6 +2242,10 @@ remove it. The same rules run on every preset whose column in the
   `...options` or `{...props}` after it sets again, so what was merged in is thrown away.
 - `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
   `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
+- `failed-read-as-empty` (TypeScript and JavaScript): a read whose failure becomes `[]`, `null` or another empty
+  value, where later code takes that for "nothing found": it skips a removal and claims success, makes a second row,
+  or replaces what is stored. Throwing on, an answer that says it failed, stopping the work and a typed result are
+  all fine; a log line alone is not.
 - `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
   searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never

@@ -221,6 +221,52 @@ It does not read generic types, classes, mapped types, namespaces and the types 
 inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
 function that converts what another one returns does not silence the other one: its declared type is still wrong.
 
+## Failed reads that look like nothing found (`engine/src/typescript/failures/`)
+
+`nitpicker-engine failed-read-as-empty --out <file> --project <folder> --files <list>` starts at each read whose failure
+becomes an empty value: `.catch(() => [])`, the second argument of `.then`, or a `catch` clause that returns, sets or
+leaves an empty value and does nothing else except log. For each one it goes through the function as it runs when that
+read has failed (`reads/follow/`): it keeps what each name is worth, takes the branch that the empty value decides,
+follows both ways where nothing decides, and stops where a member of `null` is read, because the failure shows there
+after all. What it meets on the way is an event: a change that ran, a change of each item that did not run, a claim of
+success, a second read, or the empty value going to the caller. With several reads in one `try`, each one is taken as
+the one that fails, the last one first. `reads/harms/` judges the events:
+
+- a change of each item is skipped, and later code claims success after a removal, removes something else, marks
+  something as done, or makes the thing that was to be replaced;
+- something is made only because nothing was found, and the names say that it is what was looked for;
+- a stored value is replaced with one that was built on the empty value, or with a new random one.
+
+A function that hands the empty value on is a helper. The next round reads the files that name it and does the same at
+its calls, through imports, methods, `new X()` and typed fields (`reads/links/`), for up to two helpers in a row. There
+is one finding for each empty value, for the first use that goes wrong, with the function itself before its callers.
+
+`calls/` tells from the names what a call does and to which thing, and `signs/` knows log lines, empty values, claims
+of success and marks for done.
+
+It stays silent for:
+
+- a failure that is thrown on, answered as a failure, or told apart by a flag, a typed result or a `Map` that is asked
+  whether it is null;
+- caches, files, browser storage, bodies of requests, and what is `expired`, `stale` or left over from before;
+- a second one that the store refuses (`calls/given.rs`, `calls/nature/`): made under the `id`, `path`, `ref`, `tag` or
+  own name it was looked up by, in Kubernetes, with a revision (`_rev`), with a caught duplicate, with `onConflict` or
+  another word for it (`HARMLESS`), or a thing that exists once by its name, such as a bucket or a fork. The `name` in a
+  `where` or in a call of a repository is no such key, because a database refuses nothing unless it is told to;
+- a call that never returns (`links/stopping.rs`): `redirect()`, `process.exit()`, `error()` of SvelteKit, a failed
+  `assert`, a function of the project that only throws, or one that throws when its first parameter is empty;
+- closing down what the program holds (`calls/nature/closing.rs`, `HANDLES`). Only the thing that is closed counts:
+  `closePool(pool)` is left alone, `closeAccount(account)` and `client.tickets.close(ticket)` are not;
+- removing what is there for a while only (`SHORT_LIVED`, `ON_SCREEN`);
+- rows saved one by one (`repository.save(list)`), and `{ merge: true }`;
+- skipped work that later code makes up for with a second look, or with a removal by a condition of its own
+  (`deleteMany({ where })`, but not `revokeSession(currentId)`);
+- a message that goes out because something was not found, unless the read asked whether it was sent;
+- an answer that carries a warning beside the success;
+- a message that is sent again where the failure is logged.
+
+It does not follow helpers of installed packages, functions that are given as values, and `if (!response.ok)`.
+
 ## Messages read again for every chunk (`engine/src/typescript/rescanned_stream/`)
 
 `nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>` reads one TypeScript or JavaScript

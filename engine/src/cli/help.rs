@@ -184,6 +184,8 @@ nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"
 nitpicker-engine no-imported-state-change --out <file> --project <folder> --files <list>"),
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
+    internal("failed-read-as-empty", "reads whose failure looks like nothing found, and a change relies on it", "\
+nitpicker-engine failed-read-as-empty --out <file> --project <folder> --files <list>"),
     internal("rescanned-stream-text", "messages of a stream that are searched or copied again for every chunk", "\
 nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>"),
     internal("overwritten-merge", "merged values that the options spread after them replace", "\

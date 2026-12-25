@@ -83,10 +83,12 @@ impl Links {
                 self.exports.extend(declared(&export.declaration).map(|name| (name.clone(), name)));
             }
             Statement::ExportDefaultDeclaration(export) => {
-                if let ExportDefaultDeclarationKind::ClassDeclaration(class) = &export.declaration {
-                    let name = class.id.as_ref().map(|name| name.name.to_string());
-                    self.exports.extend(name.map(|name| ("default".to_string(), name)));
-                }
+                let id = match &export.declaration {
+                    ExportDefaultDeclarationKind::ClassDeclaration(class) => class.id.as_ref(),
+                    ExportDefaultDeclarationKind::FunctionDeclaration(function) => function.id.as_ref(),
+                    _ => None,
+                };
+                self.exports.extend(id.map(|name| ("default".to_string(), name.name.to_string())));
             }
             Statement::ExportFromDeclaration(export) => {
                 for specifier in &export.specifiers {

@@ -101,6 +101,7 @@
   "structure/payment-amount-from-request": ["security"],
   "structure/stale-prop-copy": ["bug", "react"],
   "structure/lossy-json-type": ["bug"],
+  "structure/failed-read-as-empty": ["bug", "reliability"],
   "structure/rescanned-stream-text": ["performance"],
   "structure/overwritten-optional-spread": ["bug"],
   "structure/overwritten-merge": ["bug"],

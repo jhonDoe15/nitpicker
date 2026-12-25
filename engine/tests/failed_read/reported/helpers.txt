@@ -1,0 +1,165 @@
+=== the helper drops the failure and its caller acts on it
+--- src/sessions.ts
+import { db } from './db';
+export async function sessionsOf(userId: string) {
+  try {
+    return await db.session.findMany({ where: { userId } });
+  } catch (error) {
+    console.error(error);
+    return «[]»;
+  }
+}
+--- src/reset.ts
+import { sessionsOf } from './sessions';
+import { revokeSession } from './revoke';
+export async function signOut(userId: string) {
+  const sessions = await sessionsOf(userId);
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== a helper in the same file
+--- src/shares.ts
+import { client } from './client';
+const findShare = async (id: string) => {
+  try {
+    const { data } = await client.query({ query: 'SELECT * FROM share WHERE id = {id}', params: { id } });
+    return data[0] ?? null;
+  } catch {
+    return «null»;
+  }
+};
+export async function share(id: string) {
+  const existing = await findShare(id);
+  if (existing) throw new Error('Already shared');
+  await client.insert({ table: 'share', values: [{ id }] });
+}
+=== a method of the same class
+--- src/hooks.ts
+import { api } from './api';
+export class Hooks {
+  async list() {
+    try {
+      return await api.get('/hooks');
+    } catch {
+      return «[]»;
+    }
+  }
+  async replace(url: string) {
+    const old = await this.list();
+    await Promise.all(old.map((hook) => api.delete(`/hooks/${hook.id}`)));
+    await api.post('/hooks', { url });
+  }
+}
+=== a method of an object made here
+--- src/paypal.ts
+import { api } from './api';
+export class Paypal {
+  async listWebhooks() {
+    try {
+      return await api.get('/webhooks');
+    } catch (error) {
+      console.error(error);
+      return «[]»;
+    }
+  }
+  async deleteWebhook(id: string) {
+    await api.delete(`/webhooks/${id}`);
+  }
+  async createWebhook() {
+    return api.post('/webhooks', {});
+  }
+}
+--- src/install.ts
+import { Paypal } from './paypal';
+export async function install() {
+  const paypal = new Paypal();
+  const old = await paypal.listWebhooks();
+  await Promise.all(old.map((id) => paypal.deleteWebhook(id)));
+  return paypal.createWebhook();
+}
+=== a method of an injected service
+--- src/share.store.ts
+import { db } from './db';
+export class ShareStore {
+  async findShare(id: string) {
+    return db.share.findFirst({ where: { id } }).catch(() => «null»);
+  }
+  async createShare(id: string) {
+    await db.share.create({ data: { id } });
+  }
+}
+--- src/share.service.ts
+import { ShareStore } from './share.store';
+export class ShareService {
+  constructor(private readonly shares: ShareStore) {}
+  async share(id: string) {
+    const existing = await this.shares.findShare(id);
+    if (existing) throw new Error('Already shared');
+    await this.shares.createShare(id);
+  }
+}
+=== a helper that hands on the answer of another helper
+--- src/sessions.ts
+import { db } from './db';
+export const allSessions = (userId: string) => db.session.findMany({ where: { userId } }).catch(() => «[]»);
+export async function openSessions(userId: string) {
+  const sessions = await allSessions(userId);
+  return sessions.filter((session) => session.open);
+}
+--- src/reset.ts
+import { openSessions } from './sessions';
+import { revokeSession } from './revoke';
+export async function signOut(userId: string) {
+  for (const session of await openSessions(userId)) await revokeSession(session.id);
+  return { ok: true };
+}
+=== several callers of one helper, one of them wrong
+--- src/sessions.ts
+import { db } from './db';
+export const sessionsOf = (userId: string) => db.session.findMany({ where: { userId } }).catch(() => «[]»);
+--- src/page.ts
+import { sessionsOf } from './sessions';
+export const sessionPage = async (userId: string) => ({ sessions: await sessionsOf(userId) });
+--- src/reset.ts
+import { sessionsOf } from './sessions';
+import { revokeSession } from './revoke';
+export async function signOut(userId: string) {
+  for (const session of await sessionsOf(userId)) await revokeSession(session.id);
+  return { ok: true };
+}
+=== a helper that says it reads, a default import, and promises that are kept first
+--- src/paypal.ts
+import { api } from './api';
+class Paypal {
+  private request(path: string) {
+    return api.send(path);
+  }
+  async listWebhooks() {
+    try {
+      return await this.request('/webhooks');
+    } catch (error) {
+      console.error(error);
+      return «[]»;
+    }
+  }
+  async deleteWebhook(id: string) {
+    await api.delete(`/webhooks/${id}`);
+  }
+  async createWebhook() {
+    return api.post('/webhooks', {});
+  }
+}
+export default Paypal;
+--- src/install.ts
+import Paypal from './paypal';
+export async function install() {
+  const paypal = new Paypal();
+  const old = await paypal.listWebhooks();
+  if (old) {
+    const removals = old.map((id) => paypal.deleteWebhook(id));
+    await Promise.all(removals);
+  }
+  const id = await paypal.createWebhook();
+  if (!id) throw new Error('No webhook');
+  return { id };
+}

@@ -1,0 +1,140 @@
+=== a password reset signs nobody out and says it did
+--- src/reset.ts
+import { db } from './db';
+export async function resetPassword(userId: string, hash: string) {
+  await db.user.update({ where: { id: userId }, data: { hash } });
+  const sessions = await db.session.findMany({ where: { userId } }).catch(() => «[]»);
+  for (const session of sessions) {
+    await db.session.delete({ where: { id: session.id } });
+  }
+  return { success: true, message: 'All devices are signed out' };
+}
+=== the items are removed through a map
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => «[]»);
+  await Promise.all(sessions.map((session) => revokeSession(session.id)));
+  return true;
+}
+=== a map over promises that settle on their own
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => «[]»);
+  await Promise.allSettled(sessions.map((session) => revokeSession(session.id)));
+  return { ok: true };
+}
+=== the ids of the items are removed in one call
+--- src/reset.ts
+import { listKeys, revokeKeys } from './keys';
+export async function revokeAll(userId: string) {
+  const keys = await listKeys(userId).catch(() => «[]»);
+  if (keys.length > 0) {
+    await revokeKeys(keys.map((key) => key.id));
+  }
+  return { success: true };
+}
+=== null is turned into an empty list later
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => «null»);
+  for (const session of sessions ?? []) {
+    await revokeSession(session.id);
+  }
+  return { ok: true };
+}
+=== the early exit for an empty list claims success
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => «[]»);
+  if (sessions.length === 0) return { success: true };
+  const results = await Promise.all(sessions.map((session) => revokeSession(session.id)));
+  return { success: results.every(Boolean) };
+}
+=== the old hooks stay and a new one is added
+--- src/hooks.ts
+import { hooks } from './client';
+export async function replaceHook(url: string) {
+  const old = await hooks.list().catch(() => «[]»);
+  for (const hook of old) {
+    await hooks.delete(hook.id);
+  }
+  await hooks.create({ url });
+}
+=== the containers keep running after their project is gone
+--- src/projects.ts
+import { db } from './db';
+import { stopContainer } from './docker';
+export async function deleteProject(id: string) {
+  const services = await db.service.findMany({ where: { projectId: id } }).catch(() => «[]»);
+  for (const service of services) {
+    await stopContainer(service.containerId);
+  }
+  await db.project.delete({ where: { id } });
+}
+=== nobody gets the mail and the campaign is marked as sent
+--- src/campaign.ts
+import { db } from './db';
+import { sendMail } from './mail';
+export async function runCampaign(id: string) {
+  const readers = await db.reader.findMany({ where: { campaignId: id } }).catch(() => «[]»);
+  await Promise.all(readers.map((reader) => sendMail(reader.email)));
+  await db.campaign.update({ where: { id }, data: { status: 'sent' } });
+}
+=== an answer through a response object
+--- src/routes.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOutEverywhere(req, res) {
+  const sessions = await listSessions(req.user.id).catch(() => «[]»);
+  for (const session of sessions) {
+    await revokeSession(session.id);
+  }
+  res.json({ success: true });
+}
+=== an answer that is only a status
+--- src/routes.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOutEverywhere(req, res) {
+  const sessions = await listSessions(req.user.id).catch(() => «[]»);
+  for (const session of sessions) {
+    await revokeSession(session.id);
+  }
+  res.sendStatus(204);
+}
+=== plain JavaScript
+--- src/reset.js
+import { listSessions, revokeSession } from './sessions.js';
+export const signOut = async (userId) => {
+  const sessions = await listSessions(userId).catch(() => «[]»);
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+};
+=== the ids are kept in a variable first
+--- src/reset.ts
+import { db } from './db';
+export async function signOut(userId: string) {
+  const sessions = await db.session.findMany({ where: { userId } }).catch(() => «[]»);
+  const ids = sessions.map((session) => session.id);
+  await db.session.deleteMany({ where: { id: { in: ids } } });
+  return { success: true };
+}
+=== the answer of a route handler
+--- src/route.ts
+import { NextResponse } from 'next/server';
+import { listSessions, revokeSession } from './sessions';
+export async function DELETE(request: Request, { params }) {
+  const sessions = await listSessions(params.id).catch(() => «[]»);
+  for (const session of sessions) await revokeSession(session.id);
+  return NextResponse.json({ success: true });
+}
+=== an empty answer with a status
+--- src/route.ts
+import { listSessions, revokeSession } from './sessions';
+export async function DELETE(request: Request, { params }) {
+  const sessions = await listSessions(params.id).catch(() => «[]»);
+  for (const session of sessions) await revokeSession(session.id);
+  return new Response(null, { status: 204 });
+}
