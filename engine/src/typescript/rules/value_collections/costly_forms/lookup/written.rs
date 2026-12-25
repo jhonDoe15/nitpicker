@@ -8,6 +8,7 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
+const FEW_ITEMS: f64 = 100.0;
 const GROWING: &[&str] = &["push", "splice", "unshift"];
 const KEEPING_LENGTH: &[&str] = &["entries", "filter", "map", "reverse", "toReversed", "toSorted"];
 const OBJECT_LISTS: &[&str] = &["entries", "keys", "values"];
@@ -102,7 +103,7 @@ fn has_literal_length(node: Option<Node>) -> bool {
     properties.into_iter().any(|property| {
         property.is("Property")
             && property.node("key").is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some("length"))
-            && number_value(property.node("value")).is_some()
+            && number_value(property.node("value")).is_some_and(|length| length <= FEW_ITEMS)
     })
 }
 
@@ -125,7 +126,7 @@ fn call_parts<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> Option<Vec<Node<'v
     let argument = call.list("arguments").first().copied().flatten();
     let global = object.is("Identifier").then(|| object.name()).flatten();
     match global.as_deref() {
-        Some("Array") => (method == "from" && has_literal_length(argument)).then(Vec::new),
+        Some("Array") => (method == "from" && call.list("arguments").len() == 1 && has_literal_length(argument)).then(Vec::new),
         Some("Object") => {
             let listed = OBJECT_LISTS.contains(&method.as_str())
                 && argument.is_some_and(|argument| is_enum(scopes, argument) || written_object(scopes, argument).is_some());

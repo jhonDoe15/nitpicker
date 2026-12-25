@@ -1663,15 +1663,6 @@
   18
  ],
  [
-  "fixes/no-accumulating-spread-loop-suggestion/29/tmp/nitpicker-loop-push-yW1EFD/src/case-9b383c16-cbec-4fe6-b705-83873cb4c8be.ts",
-  "nitpicker/no-accumulating-spread",
-  8,
-  12,
-  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
-  8,
-  18
- ],
- [
   "fixes/no-accumulating-spread-loop-suggestion/30/tmp/nitpicker-loop-push-yW1EFD/src/case-7d2def84-4276-4875-999c-1f7235906ee1.ts",
   "nitpicker/no-accumulating-spread",
   8,
@@ -4234,6 +4225,60 @@
   "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or push onto a const array in a for...of loop. An exception fits only when the input stays small.",
   1,
   51
+ ],
+ [
+  "no-accumulating-spread/review/a7.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  96,
+  "Spreading `state.items` into its own next value copies it on every pass, which is quadratic: collect the new entries in a const array or object, and write `state.items` once after the loop. An exception fits only when the input stays small.",
+  1,
+  110
+ ],
+ [
+  "no-accumulating-spread/review/a8.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  93,
+  "Spreading `state.items` into its own next value copies it on every pass, which is quadratic: collect the new entries in a const array or object, and write `state.items` once after the loop. An exception fits only when the input stays small.",
+  1,
+  107
+ ],
+ [
+  "no-accumulating-spread/review/a9.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  131,
+  "Spreading `state.items` into its own next value copies it on every pass, which is quadratic: collect the new entries in a const array or object, and write `state.items` once after the loop. An exception fits only when the input stays small.",
+  1,
+  145
+ ],
+ [
+  "no-accumulating-spread/review/c4.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  33,
+  "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value])) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))), or fill a const object in a for...of loop. An exception fits only when the input stays small.",
+  1,
+  37
+ ],
+ [
+  "no-accumulating-spread/review/c7.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  164,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  1,
+  168
+ ],
+ [
+  "no-accumulating-spread/review/h2.ts",
+  "nitpicker/no-accumulating-spread",
+  1,
+  137,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  1,
+  144
  ],
  [
   "no-costly-collection-form/forms/boundaries/104.ts",

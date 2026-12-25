@@ -15,6 +15,7 @@ import { fieldNameOf, isAssignmentTarget } from '../read-only-uses.mts';
 const { DefinitionType } = TSESLint.Scope;
 
 const GROWING = new Set(['push', 'splice', 'unshift']);
+const FEW_ITEMS = 100;
 const KEEPING_LENGTH = new Set(['entries', 'filter', 'map', 'reverse', 'toReversed', 'toSorted']);
 const OBJECT_LISTS = new Set(['entries', 'keys', 'values']);
 
@@ -127,7 +128,7 @@ function hasLiteralLength(node: TSESTree.Node | undefined): boolean {
         property.type === AST_NODE_TYPES.Property &&
         property.key.type === AST_NODE_TYPES.Identifier &&
         property.key.name === 'length' &&
-        numberValue(property.value) !== undefined,
+        (numberValue(property.value) ?? Infinity) <= FEW_ITEMS,
     )
   );
 }
@@ -136,10 +137,10 @@ function staticParts(
   sourceCode: SourceCode,
   object: string,
   method: string,
-  argument: TSESTree.Node | undefined,
+  [argument, mapper]: readonly TSESTree.Node[],
 ): Parts {
   if (object === 'Array') {
-    return method === 'from' && hasLiteralLength(argument) ? [] : undefined;
+    return method === 'from' && mapper === undefined && hasLiteralLength(argument) ? [] : undefined;
   }
   const listed =
     OBJECT_LISTS.has(method) &&
@@ -171,7 +172,7 @@ function callParts(sourceCode: SourceCode, call: TSESTree.CallExpression): Parts
   }
   const object = unwrapped(callee.object);
   if (object.type === AST_NODE_TYPES.Identifier && ['Array', 'Object'].includes(object.name)) {
-    return staticParts(sourceCode, object.name, method, call.arguments[0]);
+    return staticParts(sourceCode, object.name, method, call.arguments);
   }
   return KEEPING_LENGTH.has(method) ? [object] : memoParts(call);
 }

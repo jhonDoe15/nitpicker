@@ -28,7 +28,7 @@ fn leaves_every_repeat(exit: Node, repeating: &[Node], between: &[Node]) -> bool
     }
 }
 
-fn runs_once(node: Node, boundary: Node) -> bool {
+pub fn runs_once(node: Node, boundary: Node) -> bool {
     let ancestors: Vec<Node> = node.ancestors().collect();
     let repeating: Vec<Node> = ancestors.iter().copied().filter(|ancestor| !ancestor.contains(boundary) && repeats(*ancestor)).collect();
     let Some(nearest) = repeating.first() else { return false };

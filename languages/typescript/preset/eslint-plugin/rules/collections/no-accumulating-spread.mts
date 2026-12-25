@@ -19,6 +19,8 @@ import {
 import { loopSites } from './loop-accumulators/loop-spread-sites.mts';
 import { isFixedShape } from './spreads/spread-shapes.mts';
 import { iteratesFixedList, onlyFixedRepeats } from './costly-forms/scans/fixed-repeats.mts';
+import { addsEntry, keepsSnapshots } from './growing-copies/kept-short.mts';
+import { repeatedRegion } from './growing-copies/regions.mts';
 import { grownProperty, helpedCopy, namedReduceCall } from './growing-copies/spread-sites.mts';
 import { reduceArrayFix } from '../../fixes/collections/reduce/reduce-array-fix.mts';
 import { reduceObjectFix } from '../../fixes/collections/reduce/reduce-object-fix.mts';
@@ -144,6 +146,9 @@ function reduceReport(
     return undefined;
   }
   const inline = isCallback(fn) ? inlineReduce(fn) : undefined;
+  if (inline === undefined && !addsEntry(sourceCode, spread.parent)) {
+    return undefined;
+  }
   const call = inline ?? namedReduceCall(sourceCode, fn);
   if (call === undefined || (isCallback(fn) && iteratesFixedList(sourceCode, fn))) {
     return undefined;
@@ -173,7 +178,9 @@ function loopReport({ definition, variable, spread, sourceCode }: LoopFinding): 
   }
   const sites = loopSites(variable, declaration, { sourceCode, inner: innerExpression });
   const site = sites?.find((candidate) => candidate.spread === spread);
-  return site === undefined || onlyFixedRepeats(sourceCode, spread, definition.name)
+  const region = site && repeatedRegion(spread, false);
+  const kept = region !== undefined && keepsSnapshots(sourceCode, region, variable.name);
+  return site === undefined || kept || onlyFixedRepeats(sourceCode, spread, definition.name)
     ? undefined
     : { variable, kind: site.kind, primary: site === sites?.[0], descriptor: { node: spread } };
 }

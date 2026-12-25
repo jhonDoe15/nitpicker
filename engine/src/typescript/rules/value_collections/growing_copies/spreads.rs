@@ -1,11 +1,11 @@
 //! `growing-copies/spread-sites.mts`: a property, a named reducer or a helper that copies on every pass.
+use super::kept::adds_entry;
 use super::{assigned_from, grows_every_pass};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, outer_of};
 use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::costly_forms::lookup::written::is_short_list;
-use crate::typescript::rules::value_collections::costly_forms::scans::fixed::only_fixed_repeats;
 
 /// `grownProperty`: `target.name = [...target.name, more]` on every pass.
 pub fn grown_property<'v>(scopes: &Scopes<'_, 'v>, text: &str, spread: Node<'v>) -> Option<String> {
@@ -62,16 +62,14 @@ fn grows_through_helper<'v>(scopes: &Scopes<'_, 'v>, text: &str, used: Node<'v>,
     let Some(declared) = first_def(scopes, left).map(|definition| definition.name) else { return false };
     let Some(symbol) = scopes.variable_named(left) else { return false };
     let mut writes = scopes.references(symbol).into_iter().filter(|reference| reference.write && reference.identifier != declared);
-    writes.all(|reference| feeds_back(text, reference.identifier, uses, at))
-        && grows_every_pass(scopes, text, site, false)
-        && !only_fixed_repeats(scopes, site, declared)
+    writes.all(|reference| feeds_back(text, reference.identifier, uses, at)) && grows_every_pass(scopes, text, site, false)
 }
 
 /// `helpedCopy`: whether a function of this file returns the copy that a loop keeps feeding back to it.
 pub fn helped_copy<'v>(scopes: &Scopes<'_, 'v>, text: &str, spread: Node<'v>, function: Node<'v>, name: Node<'v>) -> bool {
     let Some(container) = spread.parent() else { return false };
     let Some(at) = function.list("params").iter().position(|parameter| *parameter == Some(name)) else { return false };
-    if !returned_from(function, container) {
+    if !returned_from(function, container) || !adds_entry(text, container) {
         return false;
     }
     let uses = uses_of(scopes, function);

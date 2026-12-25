@@ -132,3 +132,18 @@ export namespace Case13 {
     return Buffer.concat(chunks);
   }
 }
+
+export namespace Appended {
+  interface Store {
+    items: number[];
+  }
+  function joined(state: Store, groups: number[][]) {
+    for (const group of groups) state.items = state.items.concat(group);
+  }
+  class Held {
+    private st: Store = { items: [] };
+    run(groups: number[][]) {
+      for (const group of groups) this.st.items = this.st.items.concat(group);
+    }
+  }
+}

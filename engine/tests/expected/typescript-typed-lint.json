@@ -3724,6 +3724,24 @@
  ],
  [
   "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  141,
+  33,
+  "This loop copies `state.items` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  141,
+  72
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  146,
+  35,
+  "This loop copies `this.st.items` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  146,
+  78
+ ],
+ [
+  "src/collections/growing.ts",
   "nitpicker/no-mutating-method-in-domain",
   23,
   7,

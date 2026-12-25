@@ -2,7 +2,6 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, contains, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import {
-  allNodes,
   callbackRole,
   LOOPS,
   memberChain,
@@ -10,6 +9,8 @@ import {
   outerOf,
 } from '../costly-forms/repeated-runs.mts';
 import { onlyFixedRepeats } from '../costly-forms/scans/fixed-repeats.mts';
+import { runsOnce } from '../costly-forms/scans/repetition.mts';
+import { addsNothingNew, rewrites, staysShort } from './kept-short.mts';
 
 export type Rewrite = {
   readonly site: TSESTree.AssignmentExpression;
@@ -18,11 +19,6 @@ export type Rewrite = {
 
 const LISTENING = new Set(['addEventListener', 'addListener', 'on', 'prependListener']);
 const STREAMED = new Set<unknown>(['data', 'message']);
-const LEAVING = new Set<string>([
-  AST_NODE_TYPES.BreakStatement,
-  AST_NODE_TYPES.ReturnStatement,
-  AST_NODE_TYPES.ThrowStatement,
-]);
 
 function isDataListener(fn: TSESTree.Node): boolean {
   const call = fn.parent;
@@ -48,7 +44,7 @@ function isRepeatedPart(loop: TSESTree.Node, child: TSESTree.Node): boolean {
   );
 }
 
-function repeatedRegion(node: TSESTree.Node, listeners: boolean): TSESTree.Node | undefined {
+export function repeatedRegion(node: TSESTree.Node, listeners: boolean): TSESTree.Node | undefined {
   const chain = [node, ...ancestorsOf(node)];
   const found = chain.findIndex(
     (ancestor, at) => isFunction(ancestor) || isRepeatedPart(ancestor, chain[at - 1] ?? node),
@@ -89,38 +85,42 @@ function boundaryOf(
   return declared ?? sourceCode.ast;
 }
 
-function startsAgain(
-  sourceCode: SourceCode,
-  region: TSESTree.Node,
-  site: TSESTree.AssignmentExpression,
-): boolean {
-  const written = sourceCode.getText(site.left);
-  return allNodes(region).some((node) => {
-    if (node.type !== AST_NODE_TYPES.AssignmentExpression || node === site) {
-      return false;
-    }
-    const other = sourceCode.getText(node.left);
-    return other === written || written.startsWith(`${other}.`);
-  });
+const GLOBALS = new Set(['document', 'window']);
+
+function isLiveGlobal(sourceCode: SourceCode, root: TSESTree.Node): boolean {
+  return (
+    root.type === AST_NODE_TYPES.Identifier &&
+    GLOBALS.has(root.name) &&
+    (variableNamed(sourceCode, root)?.defs.length ?? 0) === 0
+  );
 }
 
-function leavesAfter(site: TSESTree.AssignmentExpression): boolean {
-  const block = outerOf(site).parent?.parent;
-  const last = block?.type === AST_NODE_TYPES.BlockStatement ? block.body.at(-1) : undefined;
-  return LEAVING.has(last?.type ?? '');
+function rewrittenElsewhere(
+  sourceCode: SourceCode,
+  site: TSESTree.AssignmentExpression,
+  boundary: TSESTree.Node,
+): boolean {
+  return rewrites(sourceCode, sourceCode.ast, site, (node) => {
+    const root = targetRoot(node);
+    return root !== undefined && boundaryOf(sourceCode, root) === boundary;
+  });
 }
 
 export function growsEveryPass(sourceCode: SourceCode, { site, listeners }: Rewrite): boolean {
   const region = repeatedRegion(site, listeners);
   const root = targetRoot(site.left);
-  if (region === undefined || root === undefined) {
+  if (region === undefined || root === undefined || isLiveGlobal(sourceCode, root)) {
     return false;
   }
   const boundary = boundaryOf(sourceCode, root);
+  const listening = listeners && isDataListener(region);
   return !(
     contains(region, boundary) ||
-    startsAgain(sourceCode, region, site) ||
-    leavesAfter(site) ||
+    rewrites(sourceCode, region, site) ||
+    (listening && rewrittenElsewhere(sourceCode, site, boundary)) ||
+    staysShort(sourceCode, region, site) ||
+    addsNothingNew(sourceCode, region, site) ||
+    runsOnce(site, boundary) ||
     onlyFixedRepeats(sourceCode, site, boundary)
   );
 }

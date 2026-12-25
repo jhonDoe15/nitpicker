@@ -1,5 +1,6 @@
 //! `growing-copies/copy-sites.mts`: a map, set or byte buffer copied again on every pass to add one entry.
-use super::{assigned_from, grows_every_pass};
+use super::kept::{is_foreign_buffer, reads_until_enough};
+use super::{assigned_from, grows_every_pass, repeated_region};
 use crate::typescript::rules::repeated_runs::member_name;
 use crate::typescript::rules::repeated_work::text_of;
 use crate::typescript::rules::support::scope::Scopes;
@@ -20,6 +21,7 @@ fn local_write<'v>(scopes: &Scopes<'_, 'v>, copy: Node<'v>) -> Option<Node<'v>> 
     let id = declarator.node("id").filter(|id| id.is("Identifier"))?;
     let symbol = scopes.variable_named(id)?;
     let mut writes = Vec::new();
+    let mut grows = false;
     for reference in scopes.references(symbol) {
         let identifier = reference.identifier;
         if identifier == id {
@@ -30,12 +32,13 @@ fn local_write<'v>(scopes: &Scopes<'_, 'v>, copy: Node<'v>) -> Option<Node<'v>> 
             continue;
         }
         let method = method_call_on(identifier)?;
+        grows |= method.call.is_some() && method.name.as_deref().is_some_and(|name| CHAINED.contains(&name));
         if method.call.is_none() || !method.name.as_deref().is_some_and(|name| ADDING.contains(&name)) {
             return None;
         }
     }
     match writes.as_slice() {
-        [only] => Some(*only),
+        [only] if grows => Some(*only),
         _ => None,
     }
 }
@@ -57,17 +60,16 @@ pub fn collection_copy<'v>(scopes: &Scopes<'_, 'v>, text: &str, copy: Node<'v>) 
 /// `joinedBytes`: the buffer that `Buffer.concat` joins to itself for every chunk.
 pub fn joined_bytes<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) -> Option<String> {
     let callee = call.node("callee").filter(|callee| member_name(*callee).as_deref() == Some("concat"))?;
-    callee.node("object").filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Buffer"))?;
+    let buffer = callee.node("object").filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Buffer"))?;
     let parts = call.nodes("arguments").first().copied().filter(|parts| parts.is("ArrayExpression"))?;
     let site = assigned_from(call)?;
     let name = text_of(text, site.node("left")?);
     let keeps = parts.list("elements").into_iter().flatten().any(|part| text_of(text, part) == name);
-    (keeps && grows_every_pass(scopes, text, site, true)).then(|| name.to_string())
-}
-
-/// Only a field of the class: the array test of another property needs its declared type.
-fn is_own_member(member: Node) -> bool {
-    member.node("object").is_some_and(|object| object.is("ThisExpression"))
+    if !keeps || is_foreign_buffer(scopes, buffer) {
+        return None;
+    }
+    let region = repeated_region(site, true)?;
+    (!reads_until_enough(text, region, site) && grows_every_pass(scopes, text, site, true)).then(|| name.to_string())
 }
 
 /// `propertyConcat` without its array test: `this.items = this.items.concat(more)` on every pass.
@@ -77,5 +79,5 @@ pub fn property_concat<'v>(scopes: &Scopes<'_, 'v>, text: &str, site: Node<'v>) 
     let callee = right.node("callee").filter(|callee| member_name(*callee).as_deref() == Some("concat"))?;
     let same = callee.node("object").is_some_and(|object| text_of(text, object) == text_of(text, left));
     let plain = site.text("operator").as_deref() == Some("=");
-    (plain && same && is_own_member(left) && grows_every_pass(scopes, text, site, false)).then_some(left)
+    (plain && same && grows_every_pass(scopes, text, site, false)).then_some(left)
 }

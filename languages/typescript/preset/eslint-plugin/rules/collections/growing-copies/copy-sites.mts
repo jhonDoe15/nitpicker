@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { memberName, methodCallOn } from '../costly-forms/repeated-runs.mts';
-import { assignedFrom, growsEveryPass } from './regions.mts';
+import { isForeignBuffer, readsUntilEnough } from './kept-short.mts';
+import { assignedFrom, growsEveryPass, repeatedRegion } from './regions.mts';
 
 export type Copied = { readonly name: string; readonly copy: string };
 
@@ -29,6 +30,7 @@ function localWrite(
   }
   const references = variableNamed(sourceCode, declarator.id)?.references ?? [];
   const writes: TSESTree.AssignmentExpression[] = [];
+  let grows = false;
   const onlyAdds = references.every((reference) => {
     const { identifier } = reference;
     if (reference.init === true || identifier.type !== AST_NODE_TYPES.Identifier) {
@@ -40,10 +42,11 @@ function localWrite(
       return true;
     }
     const method = methodCallOn(identifier);
+    grows ||= method?.call !== undefined && CHAINED.has(method.name ?? '');
     return method?.call !== undefined && ADDING.has(method.name ?? '');
   });
   const [only, more] = writes;
-  return onlyAdds && more === undefined ? only : undefined;
+  return onlyAdds && grows && more === undefined ? only : undefined;
 }
 
 export function collectionCopy(
@@ -87,7 +90,15 @@ export function joinedBytes(
   const site = assignedFrom(call);
   const name = site && sourceCode.getText(site.left);
   const keeps = parts.elements.some((part) => part !== null && sourceCode.getText(part) === name);
-  return keeps && site && growsEveryPass(sourceCode, { site, listeners: true }) ? name : undefined;
+  if (!keeps || !site || isForeignBuffer(sourceCode, callee.object)) {
+    return undefined;
+  }
+  const region = repeatedRegion(site, true);
+  return region !== undefined &&
+    !readsUntilEnough(sourceCode, region, site) &&
+    growsEveryPass(sourceCode, { site, listeners: true })
+    ? name
+    : undefined;
 }
 
 function fieldStart(member: TSESTree.MemberExpression): TSESTree.Node | undefined {

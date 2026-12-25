@@ -2,8 +2,8 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { memberName, outerOf } from '../costly-forms/repeated-runs.mts';
-import { onlyFixedRepeats } from '../costly-forms/scans/fixed-repeats.mts';
 import { isShortList } from '../costly-forms/receivers/written/short-lists.mts';
+import { addsEntry } from './kept-short.mts';
 import { assignedFrom, growsEveryPass } from './regions.mts';
 
 export type Helped = { readonly kind: 'loopArray' | 'loopObject' };
@@ -115,8 +115,7 @@ function growsThroughHelper(
   return (
     declared !== undefined &&
     writes.every((write) => feedsBack(sourceCode, write, { uses, at })) &&
-    growsEveryPass(sourceCode, { site, listeners: false }) &&
-    !onlyFixedRepeats(sourceCode, site, declared)
+    growsEveryPass(sourceCode, { site, listeners: false })
   );
 }
 
@@ -127,7 +126,7 @@ export function helpedCopy(
 ): Helped | undefined {
   const container = spread.parent;
   const at = fn.params.findIndex((parameter) => parameter === name);
-  if (at === -1 || !returnedFrom(fn, container)) {
+  if (at === -1 || !returnedFrom(fn, container) || !addsEntry(sourceCode, container)) {
     return undefined;
   }
   const uses = new Set<TSESTree.Node>(usesOf(sourceCode, fn));

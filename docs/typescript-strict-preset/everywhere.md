@@ -186,8 +186,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   with one more entry and is fed its own result in a loop (`entries = add(entries, user)`). A
   property is left alone when it belongs to the element of the loop, when its key changes from pass
   to pass, when the loop writes it some other way as well, or when the write leaves the loop. Loops
-  that all run over a list written out in the file, or to a literal bound, are left alone. Known
-  limit: a helper or reducer in another file is not followed. A
+  that all run over a list written out in the file, or to a literal bound of at most 100, are left
+  alone. So are a helper or a named reducer that does not always add one entry, a global of
+  `document` or `window`, a copy that runs once or only for one key (`if (name === 'x')`), and a
+  variable the loop cuts back, empties or takes entries from, or whose earlier values something else
+  keeps (a snapshot). Known limit: a helper or reducer in another file is not followed. A
   spread of the current element (`{ ...x, total }`), a spread inside a function nested in the
   reducer and a callback with one or three parameters are not reported either. A spread in `map`
   that adds a field (`items.map((item) => ({ ...item, done: true }))`) is the allowed immutable
@@ -1315,8 +1318,12 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   (`seen = new Set(seen).add(id)`), a field of the class joined to itself
   (`this.items = this.items.concat(group)`), and bytes joined again for every chunk
   (`data = Buffer.concat([data, chunk])`, also in a `data` or `message` listener). These are left
-  alone when something else keeps each copy, when the loop starts the target again or cuts it back,
-  and when the loop has only a few fixed turns. Allowed forms: `flatMap`, `Object.fromEntries`, `Object.groupBy`, push
+  alone when something else keeps each copy; when the loop writes the target again (an assignment or
+  a destructuring), cuts it back or takes entries from it, also in a method or function it calls;
+  when reading stops at a few bytes (at most 4096) or at a length worked out from the target; and
+  when the loop has at most 100 fixed turns. For a listener, any other write to the same variable or
+  field after its first value counts. A `Buffer` imported from another package is not reported.
+  Allowed forms: `flatMap`, `Object.fromEntries`, `Object.groupBy`, push
   into an array created before the loop, or change a fresh accumulator created for the `reduce` in
   place and return it.
 - `nitpicker/no-array-spread-arguments`: a list of unknown length is not spread into `push`,
@@ -1957,7 +1964,7 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   member of it (`this.root`). The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
   awaited); a function imported from another file is not followed. `const real =
-  realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
+realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
   comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. The same goes
   for a `let real;` without a value that the last statement of a `try` sets, when there is no `finally` and the
   `catch` leaves. The check leaves when `real` is outside, or it is an `if` that proves it inside and holds every

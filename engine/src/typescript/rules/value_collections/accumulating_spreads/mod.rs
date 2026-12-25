@@ -6,6 +6,8 @@ mod messages;
 mod shapes;
 
 use super::costly_forms::scans::fixed::{iterates_fixed_list, only_fixed_repeats};
+use super::growing_copies::kept::{adds_entry, keeps_snapshots};
+use super::growing_copies::repeated_region;
 use super::growing_copies::spreads::{grown_property, helped_copy, named_reduce_call};
 use crate::typescript::rules::value_checks::bounds::guard::in_discriminant;
 use crate::typescript::rules::Context;
@@ -66,7 +68,7 @@ fn reduce_kind(call: Node) -> Kind {
     }
 }
 
-fn reduce_report<'v>(scopes: &Scopes<'_, 'v>, function: Node<'v>, name: Node<'v>, spread: Node<'v>) -> Option<Kind> {
+fn reduce_report<'v>(scopes: &Scopes<'_, 'v>, text: &str, function: Node<'v>, name: Node<'v>, spread: Node<'v>) -> Option<Kind> {
     let parameters: Vec<Node> = function
         .nodes("params")
         .into_iter()
@@ -79,12 +81,16 @@ fn reduce_report<'v>(scopes: &Scopes<'_, 'v>, function: Node<'v>, name: Node<'v>
         return None;
     }
     let inline = function.parent().filter(|call| is_reduce_call(*call) && call.nodes("arguments").first() == Some(&function));
-    let call = inline.filter(|_| !function.is("FunctionDeclaration")).or_else(|| named_reduce_call(scopes, function))?;
+    let inline = inline.filter(|_| !function.is("FunctionDeclaration"));
+    if inline.is_none() && !spread.parent().is_some_and(|container| adds_entry(text, container)) {
+        return None;
+    }
+    let call = inline.or_else(|| named_reduce_call(scopes, function))?;
     (function.is("FunctionDeclaration") || !iterates_fixed_list(scopes, function)).then(|| reduce_kind(call))
 }
 
 fn parameter_report<'v>(context: &Context, scopes: &Scopes<'_, 'v>, function: Node<'v>, name: Node<'v>, spread: Node<'v>) -> Option<Kind> {
-    reduce_report(scopes, function, name, spread).or_else(|| {
+    reduce_report(scopes, context.file.text, function, name, spread).or_else(|| {
         let container = spread.parent()?;
         let kind = if container.is("ArrayExpression") { Kind::LoopArray } else { Kind::LoopObject };
         (FUNCTIONS.contains(&function.kind()) && helped_copy(scopes, context.file.text, spread, function, name)).then_some(kind)
@@ -111,7 +117,9 @@ fn spread_kind<'v>(context: &Context, scopes: &Scopes<'_, 'v>, spread: Node<'v>)
         DefKind::Variable => {
             let declaration = definition.node.parent().filter(|declaration| declaration.text("kind").as_deref() == Some("let"))?;
             let sites = loop_sites(context, scopes, symbol, declaration)?;
-            if only_fixed_repeats(scopes, spread, definition.name) {
+            let target = definition.name.name().unwrap_or_default();
+            let kept = repeated_region(spread, false).is_some_and(|region| keeps_snapshots(context.file.text, region, &target));
+            if kept || only_fixed_repeats(scopes, spread, definition.name) {
                 return None;
             }
             let kind = sites.iter().find(|(candidate, _)| *candidate == spread).map(|(_, kind)| *kind)?;

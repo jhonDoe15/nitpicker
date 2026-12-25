@@ -1,0 +1,220 @@
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import {
+  allNodes,
+  memberName,
+  numberValue,
+  referencesName,
+  unwrapped,
+} from '../costly-forms/repeated-runs.mts';
+import { isAssignmentTarget } from '../costly-forms/receivers/read-only-uses.mts';
+import { readsElement } from '../costly-forms/scans/fixed-repeats.mts';
+
+const CUTTING = new Set(['clear', 'delete', 'pop', 'shift', 'splice']);
+const KEEPING = new Set(['add', 'push', 'set', 'unshift']);
+const COMPARING = new Set(['<', '<=', '>', '>=']);
+const FEW_BYTES = 4096;
+
+type Site = TSESTree.AssignmentExpression;
+
+function written(sourceCode: SourceCode, node: TSESTree.Node, target: string): boolean {
+  const text = sourceCode.getText(node);
+  return text === target || target.startsWith(`${text}.`);
+}
+
+export function rewrites(
+  sourceCode: SourceCode,
+  region: TSESTree.Node,
+  site: Site,
+  holds: (node: TSESTree.Node) => boolean = () => true,
+): boolean {
+  const target = sourceCode.getText(site.left);
+  return allNodes(region).some(
+    (node) =>
+      node !== site.left &&
+      node.parent !== site &&
+      (node.type === AST_NODE_TYPES.Identifier || node.type === AST_NODE_TYPES.MemberExpression) &&
+      isAssignmentTarget(node) &&
+      written(sourceCode, node, target) &&
+      holds(node),
+  );
+}
+
+function methodOf(call: TSESTree.CallExpression): string | undefined {
+  return call.callee.type === AST_NODE_TYPES.MemberExpression ? memberName(call.callee) : undefined;
+}
+
+function cuts(sourceCode: SourceCode, node: TSESTree.Node, target: string): boolean {
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return (
+      memberName(node) === 'length' &&
+      isAssignmentTarget(node) &&
+      sourceCode.getText(node.object) === target
+    );
+  }
+  return (
+    node.type === AST_NODE_TYPES.CallExpression &&
+    node.callee.type === AST_NODE_TYPES.MemberExpression &&
+    CUTTING.has(methodOf(node) ?? '') &&
+    sourceCode.getText(node.callee.object) === target
+  );
+}
+
+export function keepsSnapshots(
+  sourceCode: SourceCode,
+  region: TSESTree.Node,
+  target: string,
+): boolean {
+  return allNodes(region).some((node) => keepsCopy(sourceCode, node, target));
+}
+
+function keepsCopy(sourceCode: SourceCode, node: TSESTree.Node, target: string): boolean {
+  return (
+    node.type === AST_NODE_TYPES.CallExpression &&
+    KEEPING.has(methodOf(node) ?? '') &&
+    node.arguments.some((argument) => sourceCode.getText(argument) === target) &&
+    !(
+      node.callee.type === AST_NODE_TYPES.MemberExpression &&
+      sourceCode.getText(node.callee.object) === target
+    )
+  );
+}
+
+function ownMethodWrites(sourceCode: SourceCode, node: TSESTree.Node, site: Site): boolean {
+  if (
+    node.type !== AST_NODE_TYPES.CallExpression ||
+    node.callee.type !== AST_NODE_TYPES.MemberExpression ||
+    node.callee.object.type !== AST_NODE_TYPES.ThisExpression
+  ) {
+    return false;
+  }
+  const name = memberName(node.callee);
+  const body = ancestorsOf(node).find(
+    (ancestor): ancestor is TSESTree.ClassBody => ancestor.type === AST_NODE_TYPES.ClassBody,
+  );
+  const method = body?.body.find(
+    (element) =>
+      element.type === AST_NODE_TYPES.MethodDefinition &&
+      element.key.type === AST_NODE_TYPES.Identifier &&
+      element.key.name === name,
+  );
+  return method !== undefined && rewrites(sourceCode, method, site);
+}
+
+export function staysShort(sourceCode: SourceCode, region: TSESTree.Node, site: Site): boolean {
+  const target = sourceCode.getText(site.left);
+  return allNodes(region).some(
+    (node) =>
+      cuts(sourceCode, node, target) ||
+      keepsCopy(sourceCode, node, target) ||
+      ownMethodWrites(sourceCode, node, site),
+  );
+}
+
+export function readsUntilEnough(
+  sourceCode: SourceCode,
+  region: TSESTree.Node,
+  site: Site,
+): boolean {
+  const target = sourceCode.getText(site.left);
+  const length = `${target}.length`;
+  return allNodes(region).some((node) => {
+    if (node.type !== AST_NODE_TYPES.BinaryExpression || !COMPARING.has(node.operator)) {
+      return false;
+    }
+    const [left, right] = [unwrapped(node.left), unwrapped(node.right)];
+    const other =
+      sourceCode.getText(left) === length
+        ? right
+        : sourceCode.getText(right) === length
+          ? left
+          : undefined;
+    if (other === undefined) {
+      return false;
+    }
+    const number = numberValue(other);
+    return number === undefined ? sourceCode.getText(other).includes(target) : number <= FEW_BYTES;
+  });
+}
+
+export function isForeignBuffer(sourceCode: SourceCode, name: TSESTree.Identifier): boolean {
+  const definition = variableNamed(sourceCode, name)?.defs[0];
+  if (definition === undefined) {
+    return false;
+  }
+  const { parent } = definition;
+  const source =
+    parent?.type === AST_NODE_TYPES.ImportDeclaration ? parent.source.value : undefined;
+  return source !== 'buffer' && source !== 'node:buffer';
+}
+
+function loopNames(region: TSESTree.Node): TSESTree.Identifier[] {
+  const left =
+    region.type === AST_NODE_TYPES.ForOfStatement || region.type === AST_NODE_TYPES.ForInStatement
+      ? region.left
+      : undefined;
+  const bound = 'params' in region ? region.params : left === undefined ? [] : allNodes(left);
+  return bound
+    .flatMap((node) => allNodes(node))
+    .filter((node): node is TSESTree.Identifier => node.type === AST_NODE_TYPES.Identifier);
+}
+
+function forOneKey(region: TSESTree.Node, site: Site): boolean {
+  const names = loopNames(region).map(({ name }) => name);
+  const chain = [site, ...ancestorsOf(site)];
+  return chain.some((node, at) => {
+    if (node.type !== AST_NODE_TYPES.IfStatement || chain[at - 1] !== node.consequent) {
+      return false;
+    }
+    const test = unwrapped(node.test);
+    return (
+      test.type === AST_NODE_TYPES.BinaryExpression &&
+      test.operator === '===' &&
+      test.right.type === AST_NODE_TYPES.Literal &&
+      typeof test.right.value === 'string' &&
+      names.some((name) => referencesName(test.left, name))
+    );
+  });
+}
+
+function sameEveryPass(sourceCode: SourceCode, site: Site): boolean {
+  const value = unwrapped(site.right);
+  if (value.type !== AST_NODE_TYPES.ObjectExpression) {
+    return false;
+  }
+  const keys = value.properties.flatMap((property) =>
+    property.type === AST_NODE_TYPES.Property && property.computed ? [property.key] : [],
+  );
+  const spreads = value.properties.filter(
+    (property) => property.type === AST_NODE_TYPES.SpreadElement,
+  );
+  return (
+    keys.length > 0 &&
+    spreads.length === 1 &&
+    keys.every((key) => !readsElement(sourceCode, key, site))
+  );
+}
+
+export function addsNothingNew(sourceCode: SourceCode, region: TSESTree.Node, site: Site): boolean {
+  return forOneKey(region, site) || sameEveryPass(sourceCode, site);
+}
+
+export function addsEntry(sourceCode: SourceCode, container: TSESTree.Node): boolean {
+  if (container.type === AST_NODE_TYPES.ArrayExpression) {
+    return container.elements.length > 1;
+  }
+  if (container.type !== AST_NODE_TYPES.ObjectExpression) {
+    return false;
+  }
+  const spread = container.properties.find(
+    (property) => property.type === AST_NODE_TYPES.SpreadElement,
+  );
+  const base = spread === undefined ? '' : sourceCode.getText(spread.argument);
+  return container.properties.some((property) => {
+    if (property.type !== AST_NODE_TYPES.Property || !property.computed) {
+      return false;
+    }
+    const read = `${base}[${sourceCode.getText(property.key)}]`;
+    return !allNodes(property.value).some((node) => sourceCode.getText(node) === read);
+  });
+}

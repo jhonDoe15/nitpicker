@@ -50,7 +50,7 @@ function leavesEveryRepeat(exit: TSESTree.Node, { repeating, between }: Around):
   );
 }
 
-function runsOnce(node: TSESTree.Node, boundary: Ranged): boolean {
+export function runsOnce(node: TSESTree.Node, boundary: Ranged): boolean {
   const ancestors = ancestorsOf(node);
   const repeating = ancestors.filter(
     (ancestor) => !contains(ancestor, boundary) && repeats(ancestor),

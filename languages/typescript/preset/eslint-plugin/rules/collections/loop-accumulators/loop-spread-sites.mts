@@ -50,11 +50,13 @@ function siteOf(
   const value = context.inner(assignment.right);
   const kind = LOOP_KINDS.get(value.type);
   const spread = context.spreads.find((candidate) => contains(value, candidate));
-  const inLoop = ancestorsOf(assignment).some(
-    (node) =>
-      (LOOP_TYPES.has(node.type) || (isFunction(node) && callbackRole(node) === 'callback')) &&
-      !contains(node, context.declaration),
+  const around = ancestorsOf(assignment).find(
+    (node) => LOOP_TYPES.has(node.type) || isFunction(node),
   );
+  const inLoop =
+    around !== undefined &&
+    !contains(around, context.declaration) &&
+    (!isFunction(around) || callbackRole(around) === 'callback');
   return kind === undefined || spread === undefined || !inLoop ? undefined : { spread, kind };
 }
 

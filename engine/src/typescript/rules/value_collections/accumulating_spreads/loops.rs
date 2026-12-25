@@ -64,7 +64,8 @@ fn site_of<'v>(identifier: Node<'v>, declaration: Node, spreads: &[Node<'v>]) ->
     };
     let spread = spreads.iter().copied().find(|candidate| contains(value, *candidate))?;
     let repeats = |node: Node| LOOPS.contains(&node.kind()) || (is_function(node) && callback_role(node) == Some(Role::Callback));
-    let in_loop = assignment.ancestors().any(|node| repeats(node) && !contains(node, declaration));
+    let around = assignment.ancestors().find(|node| LOOPS.contains(&node.kind()) || is_function(*node));
+    let in_loop = around.is_some_and(|node| repeats(node) && !contains(node, declaration));
     in_loop.then_some((spread, kind))
 }
 

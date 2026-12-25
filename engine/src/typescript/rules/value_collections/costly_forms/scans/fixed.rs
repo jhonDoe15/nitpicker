@@ -7,12 +7,13 @@ use crate::typescript::rules::repeated_work::first_def;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
+const FEW_TURNS: f64 = 100.0;
 pub const LOOPS: &[&str] = &["ForOfStatement", "ForInStatement", "ForStatement", "WhileStatement", "DoWhileStatement"];
 
 fn has_literal_bound(node: Node) -> bool {
     let Some(test) = node.node("test").filter(|test| test.is("BinaryExpression")) else { return false };
     matches!(test.text("operator").as_deref(), Some("<" | "<="))
-        && test.node("right").is_some_and(|right| right.is("Literal") && matches!(right.get("value"), Value::Number(..)))
+        && test.node("right").is_some_and(|right| right.is("Literal") && matches!(right.get("value"), Value::Number(number) if number <= FEW_TURNS))
 }
 
 pub fn iterates_fixed_list<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {

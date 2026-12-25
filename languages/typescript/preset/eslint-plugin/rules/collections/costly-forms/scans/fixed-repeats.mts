@@ -13,6 +13,7 @@ import { isShortList } from '../receivers/written/short-lists.mts';
 const { DefinitionType } = TSESLint.Scope;
 
 const BOUNDS = new Set(['<', '<=']);
+const FEW_TURNS = 100;
 
 function hasLiteralBound(loop: TSESTree.ForStatement): boolean {
   const { test } = loop;
@@ -20,7 +21,8 @@ function hasLiteralBound(loop: TSESTree.ForStatement): boolean {
     test?.type === AST_NODE_TYPES.BinaryExpression &&
     BOUNDS.has(test.operator) &&
     test.right.type === AST_NODE_TYPES.Literal &&
-    typeof test.right.value === 'number'
+    typeof test.right.value === 'number' &&
+    test.right.value <= FEW_TURNS
   );
 }
 
