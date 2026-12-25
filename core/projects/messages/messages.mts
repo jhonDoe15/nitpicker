@@ -197,6 +197,15 @@ export function unlistedHint(folders: readonly string[]): string[] {
       ];
 }
 
+export function uncheckedHint(folders: readonly string[]): string[] {
+  return folders.length === 0
+    ? []
+    : [
+        `Java or Kotlin code in ${folders.join(', ')} is not checked: no project of this run builds it. ` +
+          `List the folders of the Gradle builds that compile it in "projects" of ${CONFIG_FILE_NAME}.`,
+      ];
+}
+
 export function submoduleHint(folders: readonly string[]): string[] {
   if (folders.length === 0) {
     return [];

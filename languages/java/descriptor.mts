@@ -38,7 +38,6 @@ import { configuredJavaBuildTool, gradleHeadCone } from './catalog/discovery/hea
 import {
   hasGradleSettings,
   hasJvmSources,
-  holdsBuildSources,
   includedBuilds,
   includedSourceBuilds,
   includesSubprojects,
@@ -95,7 +94,6 @@ export const descriptor = {
     gradleHeadCone,
     hasGradleSettings,
     hasJvmSources,
-    holdsBuildSources,
     includedBuilds,
     includedSourceBuilds,
     includesSubprojects,
