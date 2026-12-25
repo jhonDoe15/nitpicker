@@ -565,6 +565,7 @@
     "primary": ["pmd/LegacyCalendarApi"],
     "secondary": [
       "pmd/AvoidCalendarDateCreation",
+      "pmd/CostlyObjectPerStep",
       "pmd/SimpleDateFormatNeedsLocale",
       "errorprone/DefaultLocale",
       "errorprone/DateFormatConstant",

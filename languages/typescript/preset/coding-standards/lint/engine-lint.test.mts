@@ -190,8 +190,6 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
 });
 
 describe('parseOutcome', () => {
-  const parsedFiles: unknown[] = [];
-
   function configured(config: unknown) {
     return { calculateConfigForFile: (): Promise<unknown> => Promise.resolve(config) };
   }
@@ -225,6 +223,7 @@ describe('parseOutcome', () => {
 
   it('accepts a file the parser reads', async () => {
     const target = written('ok.ts', 'export {};');
+    const parsedFiles: unknown[] = [];
     const language = languageWith((parsedFile) => {
       parsedFiles.push(parsedFile);
       return { ok: true };
@@ -247,6 +246,7 @@ describe('parseOutcome', () => {
 
   it('strips a byte order mark and reports the parser errors as fatal messages', async () => {
     const target = written('broken.ts', '\ufeffexport const = ;');
+    const parsedFiles: unknown[] = [];
     const language = languageWith((parsedFile) => {
       parsedFiles.push(parsedFile);
       return { ok: false, errors: [{ message: 'Unexpected token', line: 1, column: 14 }, {}] };
@@ -276,12 +276,14 @@ describe('parseOutcome', () => {
         ],
       },
     });
-    expect(parsedFiles.at(-1)).toEqual({
-      path: target,
-      physicalPath: target,
-      body: 'export const = ;',
-      rawBody: '\ufeffexport const = ;',
-      bom: true,
-    });
+    expect(parsedFiles).toEqual([
+      {
+        path: target,
+        physicalPath: target,
+        body: 'export const = ;',
+        rawBody: '\ufeffexport const = ;',
+        bom: true,
+      },
+    ]);
   });
 });
