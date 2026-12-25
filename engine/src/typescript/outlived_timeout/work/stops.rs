@@ -113,7 +113,7 @@ impl<'w> World<'w> {
 
     fn has_live_signal(&self, wait: &Wait<'w>, work: &Work<'w>) -> bool {
         let limit = wait.limit.and_then(|limit| self.number(limit));
-        let read = work.body.map(|body| self.outer_names(body)).unwrap_or_default();
+        let read = work.body.map_or_default(|body| self.outer_names(body));
         let read = read.into_iter().filter(|name| self.is_signal(*name));
         let mut handed: Vec<At<'w>> = read.collect();
         let calls: Vec<At<'w>> = match work.body {
@@ -164,11 +164,7 @@ impl<'w> World<'w> {
         for property in &it.properties {
             match property {
                 ObjectPropertyKind::ObjectProperty(it) => {
-                    let name = it
-                        .key
-                        .static_name()
-                        .map(|name| name.display().to_string())
-                        .unwrap_or_default();
+                    let name = it.key.static_name().map_or_default(|name| name.display().to_string());
                     if matches!(
                         name.as_str(),
                         "signal" | "abortSignal" | "cancelToken" | "timeout" | "timeoutMs"

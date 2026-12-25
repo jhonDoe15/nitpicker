@@ -1,6 +1,7 @@
 //! `html-parts.mts` of the ESLint plugin: the texts and values of a template or a `+` chain, whether its text is
 //! HTML markup, and whether a value sits inside a tag or as a whole text run between tags.
-use crate::typescript::rules::patterns::syntax::{callee_name_of, operands_of};
+use crate::typescript::rules::patterns::syntax::operands_of;
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, string_value};
 use crate::typescript::strings::is_space;
@@ -204,6 +205,6 @@ pub fn is_diagnostic_text(node: Node) -> bool {
     if !holder.is("NewExpression") && !holder.is("CallExpression") {
         return false;
     }
-    let name = holder.node("callee").and_then(callee_name_of).unwrap_or_default();
+    let name = holder.node("callee").and_then(callee_name).unwrap_or_default();
     holder.nodes("arguments").contains(&node) && (name.ends_with("Error") || DIAGNOSTIC_CALLS.contains(&name.as_str()))
 }

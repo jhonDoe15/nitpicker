@@ -71,7 +71,7 @@ fn above<'i>(index: &'i TypeIndex, own: &str) -> Option<Above<'i>> {
             });
         };
         let public = info.flags & flag::PUBLIC != 0;
-        if declares_hash(info) || (public && bridges(index, info.superclass.clone(), is_hash)) {
+        if declares_hash(info) || (public && bridges(index, info.superclass.clone(), Method::is_hash_code)) {
             return Some(Above {
                 hash: Hash::Declared(info),
                 ..found
@@ -85,10 +85,6 @@ fn above<'i>(index: &'i TypeIndex, own: &str) -> Option<Above<'i>> {
         next = info.superclass.clone();
     }
     Some(found)
-}
-
-fn is_hash(method: &Method) -> bool {
-    method.name == "hashCode" && method.parameters.is_empty()
 }
 
 fn is_equals(method: &Method) -> bool {
@@ -156,7 +152,7 @@ fn own_hash(context: &Context, shape: &Shape) -> bool {
     let declared = methods(context, shape, "hashCode")
         .iter()
         .any(|(_, parameters)| parameters.is_empty());
-    written || declared || bridged(context, shape, is_hash)
+    written || declared || bridged(context, shape, Method::is_hash_code)
 }
 
 /// An `equals` the class declares: its first line, its place and whether its body is trivial.

@@ -39,7 +39,7 @@ pub(super) fn tested(site: &Site, pattern: &BindingPattern) -> bool {
     };
     let Some(symbol) = id.symbol_id.get() else { return false };
     let mut references = site.semantic.symbol_references(symbol);
-    if references.any(|reference| reference.is_write()) {
+    if references.any(oxc_semantic::Reference::is_write) {
         return false;
     }
     site.semantic

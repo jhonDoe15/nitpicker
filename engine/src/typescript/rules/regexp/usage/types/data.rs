@@ -14,11 +14,11 @@ pub type Thunk<'v> = Rc<dyn Fn(&dyn Typer<'v>) -> Option<Ty<'v>> + 'v>;
 pub type Items<'v> = Rc<dyn Fn(&dyn Typer<'v>) -> Vec<Option<Ty<'v>>> + 'v>;
 pub type Props<'v> = Rc<dyn Fn(&dyn Typer<'v>) -> Vec<(String, Thunk<'v>)> + 'v>;
 
-pub fn fixed<'v>(ty: Option<Ty<'v>>) -> Thunk<'v> {
+pub fn fixed(ty: Option<Ty<'_>>) -> Thunk<'_> {
     Rc::new(move |_| ty.clone())
 }
 
-pub fn of_node<'v>(node: Node<'v>) -> Thunk<'v> {
+pub fn of_node(node: Node<'_>) -> Thunk<'_> {
     Rc::new(move |typer| typer.type_of(node))
 }
 
@@ -60,11 +60,11 @@ pub struct Array<'v> {
     unknown: Cell<Option<usize>>,
 }
 
-pub fn function<'v>(returns: Return<'v>) -> Ty<'v> {
+pub fn function(returns: Return<'_>) -> Ty<'_> {
     Ty::Function(Rc::new(Function { returns, statics: None }))
 }
 
-pub fn array<'v>(items: Items<'v>, tuple: bool) -> Ty<'v> {
+pub fn array(items: Items<'_>, tuple: bool) -> Ty<'_> {
     Ty::Array(Rc::new(Array {
         items,
         tuple,
@@ -74,7 +74,7 @@ pub fn array<'v>(items: Items<'v>, tuple: bool) -> Ty<'v> {
 }
 
 /// One of the arrays the plugin shares, the same instance wherever it is used.
-pub fn tagged<'v>(items: Items<'v>, tag: u8) -> Ty<'v> {
+pub fn tagged(items: Items<'_>, tag: u8) -> Ty<'_> {
     Ty::Array(Rc::new(Array {
         items,
         tuple: false,
@@ -99,7 +99,7 @@ pub fn build<'v>(typer: &dyn Typer<'v>, items: Vec<Option<Ty<'v>>>) -> Option<Ty
 }
 
 /// `TypeCollection.all`: the known items, each instance once.
-fn distinct<'v>(items: Vec<Option<Ty<'v>>>) -> Vec<Ty<'v>> {
+fn distinct(items: Vec<Option<Ty<'_>>>) -> Vec<Ty<'_>> {
     let mut all: Vec<Ty> = Vec::new();
     for item in items.into_iter().flatten() {
         if !all.iter().any(|seen| same(seen, &item)) {
@@ -133,7 +133,7 @@ pub fn equals<'v>(typer: &dyn Typer<'v>, left: &Ty<'v>, right: &Ty<'v>) -> bool 
         return true;
     }
     match (left, right) {
-        (Ty::Name(_), _) | (_, Ty::Name(_)) | (Ty::Function(_), _) => false,
+        (Ty::Name(_) | Ty::Function(_), _) | (_, Ty::Name(_)) => false,
         (Ty::Object(a), Ty::Object(b)) => objects_equal(typer, a, b),
         (Ty::Array(_) | Ty::Set(_) | Ty::Iterable(_), _) => {
             std::mem::discriminant(left) == std::mem::discriminant(right)
@@ -171,15 +171,14 @@ fn objects_equal<'v>(typer: &dyn Typer<'v>, left: &Props<'v>, right: &Props<'v>)
     let theirs = all_properties(typer, right);
     let mut read = 0;
     for (name, value) in all_properties(typer, left) {
-        let found = match theirs[..read].iter().find(|(known, _)| *known == name) {
-            Some((_, other)) => other.clone(),
-            None => {
-                let Some(at) = theirs[read..].iter().position(|(known, _)| *known == name) else {
-                    return false;
-                };
-                read += at + 1;
-                theirs[read - 1].1.clone()
-            }
+        let found = if let Some((_, other)) = theirs[..read].iter().find(|(known, _)| *known == name) {
+            other.clone()
+        } else {
+            let Some(at) = theirs[read..].iter().position(|(known, _)| *known == name) else {
+                return false;
+            };
+            read += at + 1;
+            theirs[read - 1].1.clone()
         };
         if !maybe_equal(typer, &value(typer), &found(typer)) {
             return false;

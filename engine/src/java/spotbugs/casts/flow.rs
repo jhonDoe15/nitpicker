@@ -87,17 +87,14 @@ pub fn checks<'t>(context: &Context, unit: &Unit<'t>) -> Vec<(Node<'t>, Option<F
             apply(context, unit, &mut state, *step, &mut seen);
         }
         for (node, fact) in seen {
-            match found.get_mut(&node.id()) {
-                Some((_, known)) => {
-                    *known = match (known.take(), fact) {
-                        (Some(a), Some(b)) => Some(facts::merge(context, &a, &b)),
-                        _ => None,
-                    }
+            if let Some((_, known)) = found.get_mut(&node.id()) {
+                *known = match (known.take(), fact) {
+                    (Some(a), Some(b)) => Some(facts::merge(context, &a, &b)),
+                    _ => None,
                 }
-                None => {
-                    order.push(node.id());
-                    found.insert(node.id(), (node, fact));
-                }
+            } else {
+                order.push(node.id());
+                found.insert(node.id(), (node, fact));
             }
         }
     }
@@ -119,7 +116,7 @@ fn meet(context: &Context, a: &State, b: &State) -> State {
     met
 }
 
-fn local<'t>(context: &Context, node: Node<'t>) -> Option<String> {
+fn local(context: &Context, node: Node<'_>) -> Option<String> {
     let node = unwrap(node);
     let name = context.text(node);
     (node.kind() == "identifier" && matches!(context.resolver.binding(node, name), Some(Binding::Local(_))))
@@ -145,10 +142,10 @@ fn narrowed(context: &Context, unit: &Unit, state: &State, test: Node) -> (Optio
             }
         }
         "method_invocation" => {
-            if let Some((left, target)) = class_test(context, test) {
-                if !narrow(context, unit, state, &mut yes, left, Some(target), true) {
-                    return (None, no);
-                }
+            if let Some((left, target)) = class_test(context, test)
+                && !narrow(context, unit, state, &mut yes, left, Some(target), true)
+            {
+                return (None, no);
             }
         }
         "binary_expression" => {
@@ -193,8 +190,7 @@ fn class_test<'t>(context: &Context, call: Node<'t>) -> Option<(Node<'t>, Type)>
     let written = literal.named_child(0)?;
     let arguments = call
         .child_by_field_name("arguments")
-        .map(crate::engine::source::named_children)
-        .unwrap_or_default();
+        .map_or_default(crate::engine::source::named_children);
     let [argument] = arguments.as_slice() else { return None };
     Some((*argument, context.resolver.type_node(written)?.erased()))
 }
@@ -219,21 +215,21 @@ fn narrow(
         return false;
     }
     let name = local(context, left).filter(|_| plain);
-    if let (Some(name), Some(target)) = (name, target) {
-        if let Some(fact) = fact.filter(|fact| !facts::subtype(context, &fact.kind, &target)) {
-            let generic = context.resolver.index.generic(&target.name());
-            yes.insert(
-                name,
-                Some(Fact {
-                    arguments: fact.arguments.filter(|_| generic),
-                    exact: false,
-                    callee: None,
-                    to_array: false,
-                    kind: target,
-                    ..fact
-                }),
-            );
-        }
+    if let (Some(name), Some(target)) = (name, target)
+        && let Some(fact) = fact.filter(|fact| !facts::subtype(context, &fact.kind, &target))
+    {
+        let generic = context.resolver.index.generic(&target.name());
+        yes.insert(
+            name,
+            Some(Fact {
+                arguments: fact.arguments.filter(|_| generic),
+                exact: false,
+                callee: None,
+                to_array: false,
+                kind: target,
+                ..fact
+            }),
+        );
     }
     true
 }
@@ -489,10 +485,9 @@ fn field(context: &Context, node: Node) -> Option<Fact> {
         .symbolic()
         .type_of(node)
         .filter(|symbolic| symbolic.erased() == declared.erased())
+        && let Some(own) = facts::declared(context, &symbolic, Origin::Field)
     {
-        if let Some(own) = facts::declared(context, &symbolic, Origin::Field) {
-            fact.arguments = own.arguments;
-        }
+        fact.arguments = own.arguments;
     }
     if fields::field_key(context, node).is_some() {
         let stored = observed::observed(context, node).map(|kind| kind.erased());
@@ -508,16 +503,15 @@ fn field(context: &Context, node: Node) -> Option<Fact> {
 fn call(context: &Context, unit: &Unit, state: &State, node: Node) -> Option<Fact> {
     let found = context.resolver.resolve_call(node)?;
     let method = &found.method;
-    let origin = if method.is_static || method.is_private {
-        Origin::Hidden
-    } else {
+    let origin = if method.is_neither_static_nor_private() {
         Origin::Returned
+    } else {
+        Origin::Hidden
     };
     let callee = compare::called(context, node, &found);
     let arguments = node
         .child_by_field_name("arguments")
-        .map(crate::engine::source::named_children)
-        .unwrap_or_default();
+        .map_or_default(crate::engine::source::named_children);
     let collection = context
         .resolver
         .index

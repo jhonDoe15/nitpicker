@@ -1,5 +1,5 @@
 //! Ports of PMD rules written in Java about loops and their variables.
-mod foreach;
+pub(crate) mod foreach;
 mod reassigning;
 
 use super::Port;

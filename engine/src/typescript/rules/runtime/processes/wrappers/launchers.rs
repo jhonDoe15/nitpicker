@@ -82,8 +82,7 @@ fn runs_script(tokens: &[String]) -> bool {
     let subcommand = tokens.iter().enumerate().find(|(index, token)| {
         let previous = index
             .checked_sub(1)
-            .map(|previous| tokens[previous].as_str())
-            .unwrap_or_default();
+            .map_or_default(|previous| tokens[previous].as_str());
         !(token.starts_with('-') || VALUE_FLAGS.contains(&previous))
     });
     subcommand.is_some_and(|(_, token)| SCRIPT_RUNS.contains(&token.as_str()))

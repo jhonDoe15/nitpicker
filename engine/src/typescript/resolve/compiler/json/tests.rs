@@ -10,8 +10,8 @@ fn values_that_are_not_json_make_the_read_unsure() {
         r#"{"baseUrl": /, "paths": {}}"#,
         r#"{. "baseUrl": "./lib"}"#,
         r#"{"extends": "./base.json"[}"#,
-        r#"{[1]: 2}"#,
-        r#"{baseUrl}"#,
+        r"{[1]: 2}",
+        r"{baseUrl}",
         r#"{1n "baseUrl": "./lib"}"#,
         r#"{b\u0061seUrl: "./lib"}"#,
     ] {

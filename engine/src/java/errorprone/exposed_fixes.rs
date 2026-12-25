@@ -5,7 +5,7 @@ use super::fixes::Fix;
 use super::hierarchy::{annotation_names, declared_method, super_methods};
 use crate::engine::source::{parent, walk};
 use crate::java::helpers::has_modifier;
-use crate::java::types::scope::TYPE_DECLARATIONS;
+use crate::java::types::scope::{FileScope, TYPE_DECLARATIONS};
 use tree_sitter::Node;
 
 const VISIBILITIES: [&str; 3] = ["public", "protected", "private"];
@@ -64,16 +64,16 @@ fn should_reduce(context: &Context, node: Node) -> bool {
 }
 
 fn declaration_of<'t>(context: &Context, root: Node<'t>, class: &str) -> Option<Node<'t>> {
+    declaration_named(root, context.resolver.scope, TYPE_DECLARATIONS, class)
+}
+
+/// The first declaration of one of the kinds that has the class name.
+pub fn declaration_named<'t>(root: Node<'t>, scope: &FileScope, kinds: &[&str], class: &str) -> Option<Node<'t>> {
     let mut found = None;
     walk(root, |part| {
         if found.is_none()
-            && TYPE_DECLARATIONS.contains(&part.kind())
-            && context
-                .resolver
-                .scope
-                .names
-                .get(&part.id())
-                .is_some_and(|name| name == class)
+            && kinds.contains(&part.kind())
+            && scope.names.get(&part.id()).is_some_and(|name| name == class)
         {
             found = Some(part);
         }

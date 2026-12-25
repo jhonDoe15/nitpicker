@@ -1,6 +1,7 @@
 //! The name under which a function is exported, when the rule looks at it.
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 fn is_member(node: Node) -> bool {
     matches!(node.kind(), "MethodDefinition" | "PropertyDefinition")
@@ -11,7 +12,7 @@ fn is_export(node: Node) -> bool {
 }
 
 fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|found| found.name()).map(|name| name.into_owned())
+    node.and_then(|found| found.name()).map(Cow::into_owned)
 }
 
 fn is_public_member(member: Node) -> bool {

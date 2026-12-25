@@ -8,6 +8,7 @@ mod kept;
 mod resolve;
 mod transpile;
 
+use crate::typescript::resolve::side::is_typescript;
 use rayon::prelude::*;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -142,10 +143,7 @@ fn line(path: &str, display: &str, transpile: &transpile::Transpile, resolver: O
 /// Whether the transpile step of dependency-cruiser rewrites the file: TypeScript sources go through the compiler,
 /// JavaScript sources are read as they are.
 fn is_transpiled(path: &str) -> bool {
-    let lower = path.to_ascii_lowercase();
-    [".ts", ".tsx", ".mts", ".cts"]
-        .iter()
-        .any(|ending| lower.ends_with(ending))
+    is_typescript(path)
 }
 
 fn file_entry(path: &str, transpile: &transpile::Transpile) -> Result<(Vec<Value>, Vec<Value>), String> {

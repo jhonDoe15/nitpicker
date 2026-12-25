@@ -179,7 +179,7 @@ impl Hungarian {
             worker = self.unmatched_worker();
         }
         let mut result: Vec<i64> = self.match_job[..self.rows].to_vec();
-        for job in result.iter_mut() {
+        for job in &mut result {
             if *job >= self.columns as i64 {
                 *job = -1;
             }
@@ -251,10 +251,10 @@ impl Hungarian {
             }
         }
         for job in 0..self.dim {
-            if self.parent_worker[job] != -1 {
-                self.label_by_job[job] -= slack;
-            } else {
+            if self.parent_worker[job] == -1 {
                 self.min_slack_value[job] -= slack;
+            } else {
+                self.label_by_job[job] -= slack;
             }
         }
     }

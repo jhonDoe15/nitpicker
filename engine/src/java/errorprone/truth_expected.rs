@@ -6,8 +6,8 @@ use super::consts::constant;
 use super::fixes::Fix;
 use super::positions::{arguments, preferred};
 use super::truth_checks::on_descendant;
-use crate::engine::source::SourceFile;
-use crate::engine::source::Up;
+use crate::engine::source::{SourceFile, Up};
+use crate::java::helpers::receivers;
 use crate::java::types::expr::Binding;
 use crate::java::types::scope::{FileScope, Resolver};
 use tree_sitter::Node;
@@ -21,20 +21,6 @@ const SUBJECT_TERMINATORS: [&str; 5] = [
     "isNotSameAs",
     "containsExactlyElementsIn",
 ];
-
-/// What `ASTHelpers.streamReceivers` walks: each receiver of a call chain.
-fn receivers<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    let mut found = Vec::new();
-    let mut current = call;
-    while matches!(current.kind(), "method_invocation" | "field_access") {
-        let Some(next) = current.child_by_field_name("object") else {
-            break;
-        };
-        found.push(next);
-        current = next;
-    }
-    found
-}
 
 /// `getRootIdentifier`: the identifier a chain of calls and field reads starts from.
 fn root_identifier(node: Node) -> Option<Node> {

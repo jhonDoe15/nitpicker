@@ -20,7 +20,7 @@ struct Pair<'t> {
     own_places: HashMap<usize, usize>,
 }
 
-fn all_of<'t>(root: Theirs<'t>) -> Vec<Theirs<'t>> {
+fn all_of(root: Theirs<'_>) -> Vec<Theirs<'_>> {
     let mut found = Vec::new();
     let mut cursor = root.walk();
     loop {
@@ -139,7 +139,7 @@ impl<'t> Pair<'t> {
             self.same(index.checked_sub(1).map(|before| below[before]), own.prev_sibling(), at);
             self.same(below.get(index + 1).copied(), own.next_sibling(), at);
         }
-        let named: Vec<Theirs> = below.into_iter().filter(|child| child.is_named()).collect();
+        let named: Vec<Theirs> = below.into_iter().filter(|node| node.is_named()).collect();
         for (index, child) in named.iter().enumerate().take(CHILDREN) {
             let own = our.named_child(index as u32).expect("a named child");
             self.same(Some(*child), Some(own), at);

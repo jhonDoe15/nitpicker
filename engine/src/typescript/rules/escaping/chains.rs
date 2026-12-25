@@ -7,7 +7,7 @@ use crate::typescript::rules::urls::values::string_units;
 
 const REPLACERS: [&str; 2] = ["replace", "replaceAll"];
 const BACKSLASH: u16 = b'\\' as u16;
-const QUOTED: [u8; 5] = [b'"', b'\'', b'`', b'{', b'}'];
+const QUOTED: [u8; 5] = *b"\"'`{}";
 
 enum Matcher {
     Pattern(Option<JsRegex>),
@@ -155,7 +155,5 @@ pub fn is_escape_sequence(step: &Replacement) -> bool {
     plain
         && step.source_length >= 2
         && !step.test_ascii(b"\\\\")
-        && [b'"', b'\'', b'n', b't']
-            .iter()
-            .any(|letter| step.test_ascii(&[b'\\', *letter]))
+        && b"\"'nt".iter().any(|letter| step.test_ascii(&[b'\\', *letter]))
 }

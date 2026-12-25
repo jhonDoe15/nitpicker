@@ -15,7 +15,7 @@ fn lombok_annotations<'t>(context: &Context, holder: Node<'t>, name: &str) -> Ve
     if !context.resolver.index.lombok {
         return Vec::new();
     }
-    let annotations = modifiers(holder).map(children).unwrap_or_default();
+    let annotations = modifiers(holder).map_or_default(children);
     annotations
         .into_iter()
         .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation") && named(context, *part, &[name]))
@@ -97,10 +97,11 @@ pub fn inside_sneaky(context: &Context, node: Node) -> bool {
     let mut previous = node;
     let mut current = parent(node);
     while let Some(at) = current {
-        if let Some(owner) = body_owner(at) {
-            if sneaky_wrapped(at).contains(&previous) && !sneaky_throws(context, owner).is_empty() {
-                return true;
-            }
+        if let Some(owner) = body_owner(at)
+            && sneaky_wrapped(at).contains(&previous)
+            && !sneaky_throws(context, owner).is_empty()
+        {
+            return true;
         }
         previous = at;
         current = parent(at);
@@ -119,8 +120,7 @@ pub fn cleanup_method(context: &Context, declaration: Node) -> Option<String> {
     let annotation = lombok_annotations(context, declaration, CLEANUP).into_iter().next()?;
     let arguments = annotation
         .child_by_field_name("arguments")
-        .map(|list| context.text(list))
-        .unwrap_or_default();
+        .map_or_default(|list| context.text(list));
     Some(arguments.split('"').nth(1).unwrap_or("close").to_string())
 }
 

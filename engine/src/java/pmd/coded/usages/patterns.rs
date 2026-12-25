@@ -26,15 +26,14 @@ impl Walk<'_, '_, '_, '_> {
     /// PMD's `bindersOfExpr`: the pattern variables an expression introduces when it is true and when it is false.
     pub fn binders(&self, expression: u32) -> Bindings {
         let ctx = self.ctx;
-        let operand = |at: usize| ctx.nth(expression, at).map(|kid| self.binders(kid)).unwrap_or_default();
+        let operand = |at: usize| ctx.nth(expression, at).map_or_default(|kid| self.binders(kid));
         match ctx.name(expression) {
             "UnaryExpression" if ctx.text(expression, "Operator") == "!" => operand(0).negated(),
             "InfixExpression" => match ctx.text(expression, "Operator").as_str() {
                 "instanceof" => ctx
                     .nth(expression, 1)
                     .filter(|right| ctx.is(*right, "PatternExpression"))
-                    .map(|right| self.binders(right))
-                    .unwrap_or_default(),
+                    .map_or_default(|right| self.binders(right)),
                 "&&" => Bindings {
                     when_true: [operand(0).when_true, operand(1).when_true].concat(),
                     when_false: Vec::new(),
@@ -45,10 +44,7 @@ impl Walk<'_, '_, '_, '_> {
                 },
                 _ => Bindings::default(),
             },
-            "PatternExpression" => ctx
-                .nth(expression, 0)
-                .map(|pattern| self.pattern(pattern))
-                .unwrap_or_default(),
+            "PatternExpression" => ctx.nth(expression, 0).map_or_default(|pattern| self.pattern(pattern)),
             _ => Bindings::default(),
         }
     }
@@ -65,15 +61,12 @@ impl Walk<'_, '_, '_, '_> {
                 when_false: Vec::new(),
             },
             "RecordPattern" => Bindings {
-                when_true: ctx
-                    .kid(pattern, "PatternList")
-                    .map(|list| {
-                        ctx.kids(list)
-                            .iter()
-                            .flat_map(|kid| self.pattern(*kid).when_true)
-                            .collect()
-                    })
-                    .unwrap_or_default(),
+                when_true: ctx.kid(pattern, "PatternList").map_or_default(|list| {
+                    ctx.kids(list)
+                        .iter()
+                        .flat_map(|kid| self.pattern(*kid).when_true)
+                        .collect()
+                }),
                 when_false: Vec::new(),
             },
             _ => Bindings::default(),
@@ -120,7 +113,7 @@ impl Walk<'_, '_, '_, '_> {
         let first = ctx.nth(parent, 0);
         match ctx.name(parent) {
             "InfixExpression" if place == 1 => {
-                let left = first.map(|left| self.binders(left)).unwrap_or_default();
+                let left = first.map_or_default(|left| self.binders(left));
                 match ctx.text(parent, "Operator").as_str() {
                     "&&" => !left.when_true.is_empty(),
                     "||" => !left.when_false.is_empty(),
@@ -172,12 +165,9 @@ impl Walk<'_, '_, '_, '_> {
         let ctx = self.ctx;
         let kids = ctx.kids(statement).to_vec();
         match ctx.name(statement) {
-            "LabeledStatement" => kids.first().map(|inner| self.statement(*inner)).unwrap_or_default(),
+            "LabeledStatement" => kids.first().map_or_default(|inner| self.statement(*inner)),
             "IfStatement" => {
-                let bindings = kids
-                    .first()
-                    .map(|condition| self.binders(*condition))
-                    .unwrap_or_default();
+                let bindings = kids.first().map_or_default(|condition| self.binders(*condition));
                 kids.first().into_iter().for_each(|condition| self.node(*condition));
                 if let Some(&then) = kids.get(1) {
                     self.scoped(|walk| {
@@ -205,10 +195,7 @@ impl Walk<'_, '_, '_, '_> {
                 }
             }
             "WhileStatement" => {
-                let bindings = kids
-                    .first()
-                    .map(|condition| self.binders(*condition))
-                    .unwrap_or_default();
+                let bindings = kids.first().map_or_default(|condition| self.binders(*condition));
                 kids.first().into_iter().for_each(|condition| self.node(*condition));
                 if let Some(&body) = kids.get(1) {
                     self.scoped(|walk| {

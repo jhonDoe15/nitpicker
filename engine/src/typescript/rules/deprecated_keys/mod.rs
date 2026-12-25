@@ -27,7 +27,7 @@ struct Candidate<'v> {
     handle: String,
 }
 
-fn key_of<'v>(property: Node<'v>) -> Option<(Node<'v>, Cow<'v, str>)> {
+fn key_of(property: Node<'_>) -> Option<(Node<'_>, Cow<'_, str>)> {
     let key = property.node("key").filter(|_| property.is("Property"))?;
     let is_name = key.is("Identifier") && !property.flag("computed");
     let name = if is_name {

@@ -6,6 +6,7 @@ use crate::typescript::rules::queries::js_patterns::member_name;
 use crate::typescript::rules::security_values::{static_key, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use fields::{Bound, FIELD_METHODS, is_field, root_of};
+use std::borrow::Cow;
 
 const MEMBERSHIP_METHODS: [&str; 2] = ["includes", "has"];
 const SIDE_EFFECTS: [&str; 2] = ["delete", "typeof"];
@@ -147,7 +148,7 @@ impl<'s> Work<'s, '_> {
 
 fn bind_pattern(pattern: Node, bound: &mut Bound) -> bool {
     if pattern.is("Identifier") {
-        bound.elements.extend(pattern.name().map(|name| name.into_owned()));
+        bound.elements.extend(pattern.name().map(Cow::into_owned));
         return true;
     }
     if !pattern.is("ObjectPattern") {
@@ -161,7 +162,7 @@ fn bind_pattern(pattern: Node, bound: &mut Bound) -> bool {
         let (Some(_), Some(value)) = (key, value) else {
             return false;
         };
-        bound.destructured.extend(value.name().map(|name| name.into_owned()));
+        bound.destructured.extend(value.name().map(Cow::into_owned));
         true
     })
 }

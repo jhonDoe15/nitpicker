@@ -11,6 +11,7 @@ use crate::typescript::rules::io_loops::batch::orm::columns::Scalar;
 use crate::typescript::rules::io_loops::batch::text::spliced;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::types::tables::type_flags;
+use std::borrow::Cow;
 
 pub struct Site<'s, 'v> {
     pub call: Node<'v>,
@@ -80,8 +81,7 @@ pub fn key_of(property: Node) -> String {
     property
         .node("key")
         .and_then(|key| key.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+        .map_or_default(Cow::into_owned)
 }
 
 fn properties_of(object: Node) -> Option<Vec<Node>> {

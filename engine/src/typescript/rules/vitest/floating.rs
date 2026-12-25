@@ -6,6 +6,7 @@ use super::jest_calls::is_function_expression;
 use super::{Found, Place};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::{accessor, is_named};
+use std::borrow::Cow;
 
 pub const RULE: &str = "jest/valid-expect-in-promise";
 
@@ -119,7 +120,7 @@ fn chain_calls(call: Node) -> Vec<Node> {
 
 /// `isValueAwaitedOrReturned`: a statement after the value's name awaits or returns it before it is reassigned.
 fn awaited_or_returned<'v>(identifier: Node<'v>, body: &[Node<'v>], calls: &mut Calls<'_, '_, 'v>) -> bool {
-    let name = identifier.name().map(|name| name.into_owned()).unwrap_or_default();
+    let name = identifier.name().map_or_default(Cow::into_owned);
     for statement in body.iter().filter(|statement| statement.start() > identifier.start()) {
         if statement.is("ReturnStatement") {
             return uses_value(*statement, &name);
@@ -184,8 +185,7 @@ fn block_body_up(node: Node) -> Vec<Node> {
     std::iter::once(node)
         .chain(node.ancestors())
         .find(|at| at.is("BlockStatement"))
-        .map(|block| block.nodes("body"))
-        .unwrap_or_default()
+        .map_or_default(|block| block.nodes("body"))
 }
 
 /// `isDirectlyWithinTestCaseCall`: the nearest enclosing function is the callback of a test.

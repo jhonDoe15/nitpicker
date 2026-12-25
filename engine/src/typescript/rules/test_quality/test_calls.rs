@@ -1,8 +1,11 @@
 //! `test-calls.mts`: suite and case calls of the test runners, and the function a case runs, with the runner
 //! binding followed through `const` extensions such as `const test = base.extend(...)`.
+use crate::typescript::rules::fan_out::resolve::is_const;
 use crate::typescript::rules::security_values::{defs, is_function_node};
+pub use crate::typescript::rules::support::nodes::chain_of;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const SUITE_NAMES: &[&str] = &["describe", "suite", "context"];
 const CASE_NAMES: &[&str] = &["it", "test", "specify", "xit", "fit", "xtest"];
@@ -59,15 +62,6 @@ fn link_of(current: Node) -> Option<Node> {
     }
 }
 
-/// `chainOf(start, next)`.
-pub fn chain_of<'v>(start: Option<Node<'v>>, next: impl Fn(Node<'v>) -> Option<Node<'v>>) -> Vec<Node<'v>> {
-    let mut nodes: Vec<Node> = start.into_iter().collect();
-    while let Some(following) = nodes.last().and_then(|last| next(*last)) {
-        nodes.push(following);
-    }
-    nodes
-}
-
 fn links(callee: Node) -> Vec<Node> {
     chain_of(Some(callee), link_of)
 }
@@ -77,7 +71,7 @@ fn root_identifier(callee: Node) -> Option<Node> {
 }
 
 fn name(node: Node) -> String {
-    node.name().map(|name| name.into_owned()).unwrap_or_default()
+    node.name().map_or_default(Cow::into_owned)
 }
 
 fn member_names(callee: Node) -> Vec<Option<String>> {
@@ -90,7 +84,7 @@ fn member_names(callee: Node) -> Vec<Option<String>> {
             } else {
                 link.node("property")
                     .and_then(|property| property.name())
-                    .map(|name| name.into_owned())
+                    .map(Cow::into_owned)
             }
         })
         .collect();
@@ -103,7 +97,7 @@ fn shape(node: Node) -> Option<Shape> {
         return None;
     }
     let callee = node.node("callee")?;
-    let root = root_identifier(callee).map(name).unwrap_or_default();
+    let root = root_identifier(callee).map_or_default(name);
     let names = member_names(callee);
     let playwright_suite =
         CASE_NAMES.contains(&root.as_str()) && names.first().cloned().flatten().as_deref() == Some("describe");
@@ -148,16 +142,6 @@ fn is_test_source(definition: &Def) -> bool {
         DefKind::Variable => is_require_of_test_module(definition.node.node("init")),
         _ => false,
     }
-}
-
-fn is_const(definition: &Def) -> bool {
-    definition.kind == DefKind::Variable
-        && definition
-            .node
-            .parent()
-            .and_then(|declaration| declaration.text("kind"))
-            .as_deref()
-            == Some("const")
 }
 
 fn extended_from<'v>(definition: &Def<'v>) -> Option<Node<'v>> {

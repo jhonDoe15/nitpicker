@@ -5,6 +5,7 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::{NodeTable, ROOT, parse_handle};
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::kind;
+use std::borrow::Cow;
 use std::rc::Rc;
 
 #[derive(Clone)]
@@ -71,10 +72,7 @@ impl At {
     }
 
     pub fn text(&self) -> String {
-        self.table
-            .text(self.index)
-            .map(|text| text.into_owned())
-            .unwrap_or_default()
+        self.table.text(self.index).map_or_default(Cow::into_owned)
     }
 
     pub fn handle(&self) -> String {

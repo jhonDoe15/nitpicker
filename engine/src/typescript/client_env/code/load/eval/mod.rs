@@ -59,9 +59,10 @@ impl<'m, 'b> Eval<'m, 'b> {
         let is_public = self.app.bundler == Bundler::Next && self.app.is_public(name);
         let missing = self.app.is_left_out(name, env.source)
             || is_public && (env.is_emptied || computed && !self.app.settings.provides(name, env.source));
-        match missing {
-            true => Val::of(State::Undefined).because(&[self.cause(name, env.source, at)]),
-            false => Val::unknown(),
+        if missing {
+            Val::of(State::Undefined).because(&[self.cause(name, env.source, at)])
+        } else {
+            Val::unknown()
         }
     }
 

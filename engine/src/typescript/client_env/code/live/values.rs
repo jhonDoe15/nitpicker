@@ -7,7 +7,7 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression, ObjectExpression, ObjectPropertyKind};
 use oxc_span::{GetSpan, Span};
 
-impl<'m, 'b> Live<'m, 'b> {
+impl<'b> Live<'_, 'b> {
     fn object(&mut self, object: &'b ObjectExpression<'b>, want: &Want) {
         let Some(wanted) = want.members.first() else {
             return self.regions.push((object.span, true));
@@ -130,11 +130,7 @@ impl<'m, 'b> Live<'m, 'b> {
                     let first = call.arguments.first().and_then(Argument::as_expression);
                     match member.property.name.as_str() {
                         "omit" => {
-                            let own = own
-                                .iter()
-                                .cloned()
-                                .chain(first.map(keys_of).unwrap_or_default())
-                                .collect();
+                            let own = own.iter().cloned().chain(first.map_or_default(keys_of)).collect();
                             let asked = Some(Asked {
                                 handed: Handed::Schema(own),
                                 ..asked.clone()
@@ -142,7 +138,7 @@ impl<'m, 'b> Live<'m, 'b> {
                             return self.schema(&member.object, &Want { asked, ..want.clone() });
                         }
                         "pick" => {
-                            let names = first.map(keys_of).unwrap_or_default();
+                            let names = first.map_or_default(keys_of);
                             return self.report_environment(names, own, &asked.file, asked.place);
                         }
                         _ => self.schema(&member.object, want),

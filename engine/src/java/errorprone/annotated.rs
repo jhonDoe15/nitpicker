@@ -82,12 +82,9 @@ pub fn annotation_position(context: &Context, node: Node) {
                 parent(node)
                     .and_then(parent)
                     .and_then(|record| record.child_by_field_name("parameters"))
-                    .map(parameters_of)
-                    .unwrap_or_default()
+                    .map_or_default(parameters_of)
             } else {
-                node.child_by_field_name("parameters")
-                    .map(parameters_of)
-                    .unwrap_or_default()
+                node.child_by_field_name("parameters").map_or_default(parameters_of)
             };
             let body = node.child_by_field_name("body");
             let end = match parameters.first() {
@@ -167,7 +164,7 @@ fn first_member(body: Node) -> Option<usize> {
 
 fn variable(context: &Context, node: Node) {
     let kind = node.kind();
-    let owner = parent(node).map(|owner| owner.kind()).unwrap_or_default();
+    let owner = parent(node).map_or_default(|owner| owner.kind());
     let declared = match kind {
         "field_declaration" | "constant_declaration" => "FIELD",
         "local_variable_declaration" | "resource" | "enhanced_for_statement" => "LOCAL_VARIABLE",
@@ -260,9 +257,7 @@ fn handle_with(
     lombok_val: Option<Node>,
 ) {
     // A method's annotations written after its type parameters are children of the declaration, not of its modifiers.
-    let mut annotations = crate::java::helpers::modifiers(declaration)
-        .map(annotations_in)
-        .unwrap_or_default();
+    let mut annotations = crate::java::helpers::modifiers(declaration).map_or_default(annotations_in);
     annotations.extend(annotations_in(declaration));
     annotations.extend(lombok_val);
     check(
@@ -301,7 +296,7 @@ fn pattern(context: &Context, node: Node) {
     let Some(inner) = children(written)
         .into_iter()
         .filter(|part| part.is_named() && !annotations.contains(part))
-        .last()
+        .next_back()
     else {
         return;
     };
@@ -480,7 +475,7 @@ fn orphaned<'f>(found: &[Token<'f>], name: Option<&str>) -> Option<(usize, &'f s
 }
 
 /// Whether javac attaches a doc comment to the declaration: one among the comments before its first token.
-fn documented(context: &Context, declaration: Node) -> bool {
+pub fn documented(context: &Context, declaration: Node) -> bool {
     let mut current = declaration.prev_sibling();
     while let Some(at) = current.filter(|at| matches!(at.kind(), "block_comment" | "line_comment")) {
         if context.text(at).starts_with("/**") {

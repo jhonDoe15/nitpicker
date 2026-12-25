@@ -4,6 +4,7 @@ use crate::typescript::rules::secrets::words::words_of;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 pub const SEPARATOR: &str = "__";
@@ -55,12 +56,11 @@ pub fn is_auth_name(name: Option<&str>) -> bool {
 
 fn guards_only_throttling(name: Option<&str>, call: Option<Node>) -> bool {
     let guards: Vec<String> = call
-        .map(|call| call.nodes("arguments"))
-        .unwrap_or_default()
+        .map_or_default(|call| call.nodes("arguments"))
         .into_iter()
         .map(|argument| {
             if argument.is("Identifier") {
-                argument.name().map(|name| name.into_owned()).unwrap_or_default()
+                argument.name().map_or_default(Cow::into_owned)
             } else {
                 String::new()
             }
@@ -70,7 +70,7 @@ fn guards_only_throttling(name: Option<&str>, call: Option<Node>) -> bool {
 }
 
 fn is_public_name(name: Option<&str>) -> bool {
-    let words = name.map(words_of).unwrap_or_default();
+    let words = name.map_or_default(words_of);
     let bypass = words.iter().any(|word| BYPASS_WORDS.contains(&word.as_str())) && is_auth_name(name);
     bypass || words.iter().any(|word| PUBLIC_WORDS.contains(&word.as_str()))
 }
@@ -82,7 +82,7 @@ pub fn key_name(property: Node) -> Option<String> {
     }
     let key = property.node("key")?;
     if key.is("Identifier") {
-        key.name().map(|name| name.into_owned())
+        key.name().map(Cow::into_owned)
     } else {
         string_value(Some(key))
     }
@@ -91,14 +91,14 @@ pub fn key_name(property: Node) -> Option<String> {
 /// `calleeNameOf`: a name, or the property a member reads by name.
 pub fn callee_name_of(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     (callee.is("MemberExpression") && !callee.flag("computed"))
         .then(|| {
             callee
                 .node("property")
                 .and_then(|property| property.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         })
         .flatten()
 }
@@ -115,7 +115,7 @@ pub fn decorator_info(decorator: Node) -> DecoratorInfo {
     let options = call
         .and_then(|call| call.list("arguments").first().copied().flatten())
         .filter(|first| first.is("ObjectExpression"));
-    let properties = options.map(|options| options.nodes("properties")).unwrap_or_default();
+    let properties = options.map_or_default(|options| options.nodes("properties"));
     let mut keys: Vec<String> = properties.iter().filter_map(|property| key_name(*property)).collect();
     keys.sort_by(|left, right| left.encode_utf16().cmp(right.encode_utf16()));
     let disabled = properties.iter().any(|property| {

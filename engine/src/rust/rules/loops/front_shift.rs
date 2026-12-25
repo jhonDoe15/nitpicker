@@ -82,7 +82,7 @@ fn moves_on(view: &View, pass: u32, call: u32, on: u32, variable: u32) -> bool {
         taken || !names_it(source) || (on != variable && source == call)
     };
     let body = view.field(pass, "body");
-    let statements = body.map(|body| view.children(body)).unwrap_or_default();
+    let statements = body.map_or_default(|body| view.children(body));
     let shift = statements
         .iter()
         .position(|statement| view.below(*statement).contains(&call))

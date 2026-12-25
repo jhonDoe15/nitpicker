@@ -3,6 +3,7 @@ mod cover;
 mod props;
 mod uses;
 
+use crate::typescript::server_actions::scan::called;
 pub use cover::is_cover;
 
 use crate::typescript::row_fetches::find::{Body, Callable, Module};
@@ -69,11 +70,7 @@ pub fn is_look(name: &str) -> bool {
 }
 
 pub fn callee_name<'b>(call: &'b CallExpression) -> Option<&'b str> {
-    match call.callee.get_inner_expression() {
-        Expression::Identifier(identifier) => Some(identifier.name.as_str()),
-        Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),
-        _ => None,
-    }
+    called(&call.callee)
 }
 
 pub fn hook_call<'b>(declarator: &'b VariableDeclarator<'b>, hook: &str) -> Option<&'b CallExpression<'b>> {

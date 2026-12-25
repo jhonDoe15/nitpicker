@@ -130,7 +130,7 @@ impl Called {
     }
 
     pub fn shown(&self) -> String {
-        match self.sql.as_deref().and_then(|sql| stores::first_word(sql)) {
+        match self.sql.as_deref().and_then(stores::first_word) {
             Some(verb) => format!("the `{verb}`"),
             None if self.on.is_empty() => format!("`{}`", self.name),
             None if self.on.contains("::") || self.on.starts_with(char::is_uppercase) => {

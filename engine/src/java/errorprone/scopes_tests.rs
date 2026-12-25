@@ -34,7 +34,7 @@ fn builds(uses: usize) -> usize {
     BUILT.with(|built| built.set(0));
     ErrorProne::check_selected(&parsed, project, None, &mut found);
     let _ = std::fs::remove_dir_all(&root);
-    BUILT.with(|built| built.get())
+    BUILT.with(std::cell::Cell::get)
 }
 
 #[test]

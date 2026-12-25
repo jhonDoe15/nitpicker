@@ -89,7 +89,7 @@ fn replacement(context: &Context, from: usize, to: usize, strings: &[String]) ->
     let root = context.file.tree.root_node();
     if let Some(inside) = root.descendant_for_byte_range(from, to) {
         walk(inside, |part| {
-            has_comment |= part.kind().ends_with("comment") && part.start_byte() >= from && part.end_byte() <= to
+            has_comment |= part.kind().ends_with("comment") && part.start_byte() >= from && part.end_byte() <= to;
         });
     }
     if has_comment || strings.iter().any(|string| string.contains(DELIMITER)) {
@@ -229,8 +229,7 @@ fn report_call(context: &Context, call: Node, strings: &[String]) {
 fn method_form(context: &Context, call: Node) {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let given = arguments(call);
     match name {
         "join"
@@ -288,9 +287,10 @@ fn method_form(context: &Context, call: Node) {
                 else {
                     return;
                 };
-                strings.insert(0, text);
+                strings.push(text);
                 current = receiver;
             }
+            strings.reverse();
             let Some(creation) = current
                 .child_by_field_name("object")
                 .filter(|object| object.kind() == "object_creation_expression")
@@ -338,8 +338,7 @@ pub fn string_concat_to_text_block(context: &Context, node: Node) {
         "method_invocation" => {
             let name = node
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             if matches!(name, "join" | "toString" | "forSourceLines") {
                 method_form(context, node);
             }

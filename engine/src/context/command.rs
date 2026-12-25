@@ -18,8 +18,7 @@ fn declared_package(text: &str) -> String {
     text.lines()
         .map(str::trim)
         .find_map(|line| line.strip_prefix("package "))
-        .map(|rest| rest.split(';').next().unwrap_or(rest).split_whitespace().collect())
-        .unwrap_or_default()
+        .map_or_default(|rest| rest.split(';').next().unwrap_or(rest).split_whitespace().collect())
 }
 
 pub fn inside(relative: &str) -> bool {

@@ -5,6 +5,7 @@ use crate::typescript::rules::security_values::{
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const ITERATING: [&str; 6] = ["map", "forEach", "flatMap", "reduce", "every", "some"];
@@ -60,7 +61,7 @@ fn compiled_name(call: Node) -> Option<String> {
         .filter(|last| last.is("MemberExpression"))?;
     let name = member_name(last)?;
     if name == "default" {
-        last.node("object")?.name().map(|name| name.into_owned())
+        last.node("object")?.name().map(Cow::into_owned)
     } else {
         Some(name)
     }
@@ -91,12 +92,8 @@ pub fn is_limit(limit: Option<Node>) -> bool {
         return false;
     };
     let named = |name: Option<String>| has(&NO_LIMITS, name);
-    let nothing = named(
-        target
-            .name()
-            .map(|name| name.into_owned())
-            .filter(|_| target.is("Identifier")),
-    ) || (target.is("Literal") && target.text("raw").as_deref() == Some("null"));
+    let nothing = named(target.name().map(Cow::into_owned).filter(|_| target.is("Identifier")))
+        || (target.is("Literal") && target.text("raw").as_deref() == Some("null"));
     !nothing
         && !target
             .descendants()
@@ -116,7 +113,7 @@ pub fn is_limited_loader<'s>(scopes: &Scopes<'_, 's>, batch: Node<'s>) -> bool {
     let options = resolve_constant(scopes, arguments.get(1).copied())
         .map(unwrapped)
         .filter(|options| options.is("ObjectExpression"));
-    let properties = options.map(|options| options.nodes("properties")).unwrap_or_default();
+    let properties = options.map_or_default(|options| options.nodes("properties"));
     properties.into_iter().any(|property| {
         property.is("Property")
             && static_key(property).as_deref() == Some("maxBatchSize")
@@ -161,7 +158,7 @@ fn decorator_name(decorator: Node) -> String {
         if callee.is("MemberExpression") {
             member_name(callee)
         } else {
-            callee.name().map(|name| name.into_owned())
+            callee.name().map(Cow::into_owned)
         }
     });
     name.unwrap_or_default()

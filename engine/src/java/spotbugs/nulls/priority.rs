@@ -68,7 +68,7 @@ pub fn caught(unit: &Unit, node: Node) -> bool {
         let mut calls = false;
         if let Some(clause) = clause {
             crate::engine::source::walk(clause, |part| {
-                calls |= matches!(part.kind(), "method_invocation" | "object_creation_expression")
+                calls |= matches!(part.kind(), "method_invocation" | "object_creation_expression");
             });
         }
         calls
@@ -140,7 +140,7 @@ fn catches(unit: &Unit, clause: Node, wanted: &[&str]) -> bool {
     let mut found = false;
     crate::engine::source::walk(clause, |part| {
         if part.kind() == "catch_type" {
-            for name in children(part).into_iter().filter(|name| name.is_named()) {
+            for name in children(part).into_iter().filter(Node::is_named) {
                 let text = unit.finder.context.text(name);
                 found |= wanted.contains(&text.rsplit('.').next().unwrap_or_default());
             }

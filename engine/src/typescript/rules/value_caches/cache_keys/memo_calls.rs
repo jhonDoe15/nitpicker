@@ -3,21 +3,10 @@ use super::scope_names::within_function;
 use super::writes::write_exprs;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};
 use crate::typescript::rules::security_values::variable_of;
+pub use crate::typescript::rules::support::nodes::member_root;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use oxc_semantic::SymbolId;
-
-/// `memberRoot`: the object under the plain member reads of a node.
-pub fn member_root(start: Node) -> Node {
-    let mut current = start;
-    while current.is("MemberExpression") {
-        match current.node("object") {
-            Some(object) => current = object,
-            None => break,
-        }
-    }
-    current
-}
 
 fn reads_outer_cache(scopes: &Scopes, function: Node, symbol: SymbolId) -> bool {
     write_exprs(scopes, symbol).into_iter().any(|written| {

@@ -16,6 +16,7 @@ use crate::typescript::rules::support::view::Node;
 pub use climb::is_loop;
 pub use flow::{Exit, Flow, Jump, Met};
 use state::{Stage, State, settled};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 pub struct Run<'r, 'a, 's> {
@@ -256,7 +257,7 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
                 let label = statement
                     .node("label")
                     .and_then(|label| label.name())
-                    .map(|name| name.into_owned());
+                    .map(Cow::into_owned);
                 let breaks = statement.is("BreakStatement");
                 let jumps = states
                     .into_iter()

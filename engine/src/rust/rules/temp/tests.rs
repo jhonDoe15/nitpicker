@@ -1,7 +1,7 @@
 use super::shared_path::SharedTempPath;
 use crate::rust::rules::lines;
 
-const SHARED: &str = r##"use std::path::Path;
+const SHARED: &str = r#"use std::path::Path;
 fn shipped() -> std::path::PathBuf {
     Path::new("rules").join("all.json")
 }
@@ -35,9 +35,9 @@ fn third() {
 async fn fourth() {
     folder();
 }
-"##;
+"#;
 
-const APART: &str = r##"use std::sync::atomic::{AtomicUsize, Ordering};
+const APART: &str = r#"use std::sync::atomic::{AtomicUsize, Ordering};
 static RUNS: AtomicUsize = AtomicUsize::new(0);
 fn counted(rule: &str) {
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
@@ -165,7 +165,7 @@ fn alone() {
     by_case("three");
     by_case("three");
 }
-"##;
+"#;
 
 #[test]
 fn a_temp_path_two_tests_share_is_reported() {

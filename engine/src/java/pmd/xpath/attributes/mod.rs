@@ -71,12 +71,13 @@ pub fn may_reach_unrecorded(query: &Expr) -> bool {
 
 fn anywhere(attribute: &str, focus: &Nodes) -> Result<(), String> {
     let missed = |node: &str| listed_as_unrecorded(node, attribute);
-    match named(focus).map_or_else(
+    if named(focus).map_or_else(
         || table().nodes.keys().any(|node| missed(node)),
         |nodes| nodes.iter().any(|node| missed(node)),
     ) {
-        true => Err(String::new()),
-        false => Ok(()),
+        Err(String::new())
+    } else {
+        Ok(())
     }
 }
 

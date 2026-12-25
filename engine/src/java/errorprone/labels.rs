@@ -22,10 +22,10 @@ pub fn unused_label(context: &Context, root: Node) {
         }
     });
     walk(root, |node| {
-        if matches!(node.tag(), "break_statement" | "continue_statement") {
-            if let Some(label) = code_children(node).into_iter().find(|part| part.kind() == "identifier") {
-                labels.remove(context.text(label));
-            }
+        if matches!(node.tag(), "break_statement" | "continue_statement")
+            && let Some(label) = code_children(node).into_iter().find(|part| part.kind() == "identifier")
+        {
+            labels.remove(context.text(label));
         }
     });
     for name in order {

@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::unwrapped;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 pub const SPACE: &str = r"[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]";
@@ -52,13 +53,13 @@ pub fn leaf_names_of(node: Node) -> Vec<String> {
 pub fn last_name_of(node: Node) -> Option<String> {
     let value = unwrapped(node);
     if value.is("Identifier") {
-        return value.name().map(|name| name.into_owned());
+        return value.name().map(Cow::into_owned);
     }
     if value.is("MemberExpression") && !value.flag("computed") {
         return value
             .node("property")
             .and_then(|property| property.name())
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
     }
     None
 }

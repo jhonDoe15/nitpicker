@@ -35,13 +35,13 @@ pub fn converts(from: &Option<Type>, to: &Option<Type>) -> bool {
     (boxed(from) && primitive(to)) || (primitive(from) && boxed(to))
 }
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     pub fn type_of(&self, node: Node<'a>) -> Option<Type> {
         let node = unwrap(node);
-        if node.kind() == "identifier" {
-            if let Some(Binding::Local(kind)) = self.context.resolver.binding(node, self.context.text(node)) {
-                return kind;
-            }
+        if node.kind() == "identifier"
+            && let Some(Binding::Local(kind)) = self.context.resolver.binding(node, self.context.text(node))
+        {
+            return kind;
         }
         self.context.resolver.type_of(node)
     }
@@ -90,7 +90,7 @@ impl<'c, 'a> Walk<'c, 'a> {
         let kind = |name: &str| {
             node.child_by_field_name(name)
                 .and_then(|part| self.type_of(part))
-                .map(|kind| kind.unboxed_or_same())
+                .map(crate::java::types::model::Type::unboxed_or_same)
         };
         let (Some(Type::Primitive(one)), Some(Type::Primitive(two))) = (kind("left"), kind("right")) else {
             return (left, right);
@@ -135,8 +135,8 @@ impl<'c, 'a> Walk<'c, 'a> {
             None => {
                 let mut literal = false;
                 walk(node.child_by_field_name("body").unwrap_or(node), |part| {
-                    literal |=
-                        part.kind() == "string_literal" && part.up().is_some_and(|label| label.kind() == "switch_label")
+                    literal |= part.kind() == "string_literal"
+                        && part.up().is_some_and(|label| label.kind() == "switch_label");
                 });
                 literal
             }
@@ -231,10 +231,7 @@ impl<'c, 'a> Walk<'c, 'a> {
     pub fn invocation(&mut self, node: Node<'a>, state: &mut State) -> Val {
         let object = node.child_by_field_name("object");
         let receiver = object.map(|object| self.expression(object, state));
-        let arguments: Vec<Node> = node
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let arguments: Vec<Node> = node.child_by_field_name("arguments").map_or_default(named_children);
         let values: Vec<Val> = arguments
             .iter()
             .map(|argument| self.expression(*argument, state))
@@ -242,10 +239,11 @@ impl<'c, 'a> Walk<'c, 'a> {
         let name = node
             .child_by_field_name("name")
             .map_or("", |name| self.context.text(name));
-        if let (Some(receiver), [argument]) = (receiver.clone(), &values[..]) {
-            if COMPARED.contains(&name) && object.is_none_or(|object| object.kind() != "super") {
-                self.site(node, receiver, argument.clone(), state);
-            }
+        if let (Some(receiver), [argument]) = (receiver.clone(), &values[..])
+            && COMPARED.contains(&name)
+            && object.is_none_or(|object| object.kind() != "super")
+        {
+            self.site(node, receiver, argument.clone(), state);
         }
         self.invoked(vec![node]);
         let boxes = |part: Node<'a>| boxed(&self.type_of(part));

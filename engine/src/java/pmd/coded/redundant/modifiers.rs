@@ -58,14 +58,11 @@ fn node_name(ctx: &Ctx, node: u32) -> String {
     match ctx.name(node) {
         "MethodDeclaration" => ctx.text(node, "Name"),
         "ConstructorDeclaration" => signature(ctx, node),
-        "FieldDeclaration" => first_variable(ctx, node)
-            .map(|id| ctx.text(id, "Name"))
-            .unwrap_or_default(),
+        "FieldDeclaration" => first_variable(ctx, node).map_or_default(|id| ctx.text(id, "Name")),
         "Resource" => ctx
             .kid(node, "LocalVariableDeclaration")
             .and_then(|declaration| first_variable(ctx, declaration))
-            .map(|id| ctx.text(id, "Name"))
-            .unwrap_or_default(),
+            .map_or_default(|id| ctx.text(id, "Name")),
         _ => ctx.text(node, "SimpleName"),
     }
 }

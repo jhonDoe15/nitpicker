@@ -2,6 +2,7 @@
 use super::super::guard::{fill, leaves, text_of};
 use super::forms::{Bound, Kind, bound_of, chain, is_checked, is_paired, reads};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::redirects::statements_after;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
@@ -27,21 +28,6 @@ impl Env<'_> {
         );
         self.findings.push((found.bound.start(), found.bound.end(), message));
     }
-}
-
-fn following<'v>(node: Node<'v>) -> Vec<Node<'v>> {
-    let Some(parent) = node
-        .parent()
-        .filter(|parent| parent.is("BlockStatement") || parent.is("Program"))
-    else {
-        return Vec::new();
-    };
-    let body = parent.nodes("body");
-    let at = body
-        .iter()
-        .position(|statement| *statement == node)
-        .map_or(0, |at| at + 1);
-    body[at..].to_vec()
 }
 
 fn disjunction<'v>(env: &mut Env, test: Node<'v>, after: &[Node<'v>]) {
@@ -110,7 +96,7 @@ pub fn check(context: &mut Context) {
                     continue;
                 };
                 let guards = node.node("alternate").is_none() && leaves(consequent);
-                let after = if guards { following(node) } else { Vec::new() };
+                let after = if guards { statements_after(node) } else { Vec::new() };
                 disjunction(&mut env, test, &after);
                 conjunction(&mut env, test, &[consequent]);
             }

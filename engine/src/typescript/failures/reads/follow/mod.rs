@@ -205,10 +205,6 @@ impl<'r, 'b> Run<'r, 'b> {
                 .map_or_else(Value::unknown, |other| value.joined(other));
         }
     }
-
-    fn is_missing_own(value: &Value) -> bool {
-        value.own && value.is_missing()
-    }
 }
 
 impl<'b> Known<'b> for Run<'_, 'b> {

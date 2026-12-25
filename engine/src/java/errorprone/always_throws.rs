@@ -162,7 +162,7 @@ fn bucket(hash: i32, entries: usize) -> usize {
 
 /// Reports repeated keys in the order of Error Prone's `HashMultiset`: by hash bucket, then insertion. Keys that stand
 /// for symbols hash by identity, so they come last in insertion order.
-fn repeated<'t>(context: &Context, call: Node, keys: &[Node<'t>]) -> bool {
+fn repeated(context: &Context, call: Node, keys: &[Node<'_>]) -> bool {
     let constants = Constants::new(context);
     let mut counted: Vec<(Key, usize)> = Vec::new();
     for node in keys {

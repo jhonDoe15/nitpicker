@@ -34,7 +34,7 @@ pub struct Check<'a, 'v> {
     found: Vec<(u32, u32, String)>,
 }
 
-impl<'a, 'v> Check<'a, 'v> {
+impl<'v> Check<'_, 'v> {
     fn refused(&self) -> bool {
         self.types.borrow().refused.is_some()
     }
@@ -75,8 +75,7 @@ impl<'a, 'v> Check<'a, 'v> {
         } else {
             (DUAL_WRITE, first)
         };
-        let describe =
-            |site: &Site, tag: &str| describe_path(get(&site.effects, tag).map(Vec::as_slice).unwrap_or_default());
+        let describe = |site: &Site, tag: &str| describe_path(get(&site.effects, tag).map_or_default(Vec::as_slice));
         let text = interpolate(
             template,
             &[

@@ -260,7 +260,7 @@ fn found_in(
         })
         .collect();
     let mut handed = BTreeSet::new();
-    for hand_back in report["handBacks"].as_array().map(Vec::as_slice).unwrap_or_default() {
+    for hand_back in report["handBacks"].as_array().map_or_default(Vec::as_slice) {
         for rule in hand_back["rules"].as_array().expect("rules") {
             handed.insert((
                 relative(text(hand_back, "file")),

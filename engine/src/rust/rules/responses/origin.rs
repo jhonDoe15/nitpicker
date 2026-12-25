@@ -105,10 +105,7 @@ fn answered_elsewhere(view: &View, holder: u32) -> bool {
     if view.kind(holder) != "match_arm" {
         return false;
     }
-    let arms = view
-        .parent(holder)
-        .map(|block| view.children(block))
-        .unwrap_or_default();
+    let arms = view.parent(holder).map_or_default(|block| view.children(block));
     arms.iter().filter(|arm| pattern(view, **arm).starts_with("Ok")).count() > 1
 }
 

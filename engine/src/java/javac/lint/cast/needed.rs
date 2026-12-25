@@ -82,7 +82,7 @@ fn joined(resolver: &Resolver, value: Node, target: &Type) -> Joined {
 }
 
 /// The values a `?:` or `switch` chooses from; none for another expression.
-fn inner<'t>(value: Node<'t>) -> Vec<Node<'t>> {
+fn inner(value: Node<'_>) -> Vec<Node<'_>> {
     match value.kind() {
         "ternary_expression" => ["consequence", "alternative"]
             .iter()

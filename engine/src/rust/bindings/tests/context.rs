@@ -2,7 +2,7 @@ use super::{file, node};
 use crate::rust::bindings::LoopContext;
 use crate::rust::rules::support::View;
 
-const BODIES: &str = r#"
+const BODIES: &str = r"
 async fn outer(items: Vec<u8>) {
     let returned = async move { nested().await; };
     items.iter().for_each(|item| inline(item));
@@ -10,7 +10,7 @@ async fn outer(items: Vec<u8>) {
     fn helper() { in_helper(); }
     own().await;
 }
-"#;
+";
 
 #[test]
 fn each_node_belongs_to_its_innermost_function_closure_or_async_block() {
@@ -30,7 +30,7 @@ fn each_node_belongs_to_its_innermost_function_closure_or_async_block() {
     assert!(facts.body(0).is_none());
 }
 
-const LOOPS: &str = r#"
+const LOOPS: &str = r"
 fn loops(items: Vec<u8>) -> Result<(), E> {
     for item in items.iter() {
         if item.done() {
@@ -58,7 +58,7 @@ fn loops(items: Vec<u8>) -> Result<(), E> {
     after();
     Ok(())
 }
-"#;
+";
 
 #[test]
 fn loop_context_names_the_innermost_loop_and_whether_the_branch_leaves_it() {

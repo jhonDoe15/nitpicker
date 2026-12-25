@@ -3,7 +3,7 @@ mod failing_values;
 mod function_reads;
 mod hits;
 mod kept_maps;
-mod makers;
+pub(crate) mod makers;
 mod owners;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::runtime::lifecycles::scopes::{is_function, source_of};

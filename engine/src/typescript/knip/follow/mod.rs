@@ -2,7 +2,7 @@
 //! (`storeConfigFilePath` of `WorkspaceWorker.runPlugins`): each `config` input goes through `handleInput`, and a
 //! file inside the workspace is kept for its plugin, either joining the plugin's own patterns when the plugin has not
 //! run yet or read in the second pass that follows the plugins. A run with `--dir` as knip's only workspace.
-pub(super) mod handle;
+pub(crate) mod handle;
 mod ignored;
 
 #[cfg(test)]

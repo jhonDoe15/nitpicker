@@ -6,6 +6,7 @@ use crate::typescript::rules::support::declared::{
     Answers, Declared, Module, declaration_of, exported_constants, imported_from, value_at,
 };
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
@@ -72,7 +73,7 @@ pub fn table_name(node: Option<Node>) -> Option<String> {
     if target.is("MemberExpression") {
         member_name(target)
     } else {
-        target.name().map(|name| name.into_owned())
+        target.name().map(Cow::into_owned)
     }
 }
 
@@ -148,7 +149,7 @@ fn listed_tables<Answer>(module: Module, value: Node, read: fn(Module, Node) -> 
 fn object_tables<Answer>(module: Module, object: Node, read: fn(Module, Node) -> Answer) -> Tables<Answer> {
     let mut tables = Tables::default();
     value_at(module, object, &mut |place, value| {
-        tables = listed_tables(place, value, read)
+        tables = listed_tables(place, value, read);
     });
     tables
 }

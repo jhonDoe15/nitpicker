@@ -18,6 +18,7 @@ mod tests;
 use super::super::{Context, compare, folds, names, place, statements};
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::flow::cfg::{self, Exit, unwrap};
+use crate::java::helpers::calls_this_first;
 use crate::java::types::expr::Binding;
 use std::collections::{HashMap, HashSet};
 use tests::{read_call, tested};
@@ -215,7 +216,7 @@ impl<'t> Walk<'_, '_, 't> {
                 let constant = parent(node).is_some_and(|declaration| context.text(declaration).starts_with("final"));
                 match node.child_by_field_name("value").map(|value| self.value(value)) {
                     Some(Value::Number { value, .. }) => {
-                        self.store(name, Value::Number { value, fixed: constant }, state)
+                        self.store(name, Value::Number { value, fixed: constant }, state);
                     }
                     Some(value) => self.store(name, value, state),
                     None => {
@@ -236,8 +237,7 @@ impl<'t> Walk<'_, '_, 't> {
     fn cast(&mut self, node: Node<'t>, state: &mut State) -> Value {
         let kind = node
             .child_by_field_name("type")
-            .map(|kind| self.context.text(kind))
-            .unwrap_or_default();
+            .map_or_default(|kind| self.context.text(kind));
         let inner = node
             .child_by_field_name("value")
             .map_or(Value::Other, |value| self.value(value));
@@ -379,23 +379,9 @@ fn report<'a>(context: &Context<'a>, label: String, hit: Option<Hit<'a>>) {
     );
 }
 
-fn delegates(constructor: Node) -> bool {
-    let first = constructor.child_by_field_name("body").and_then(|body| {
-        named_children(body)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-    });
-    first.is_some_and(|first| {
-        first.kind() == "explicit_constructor_invocation"
-            && first
-                .child_by_field_name("constructor")
-                .is_some_and(|called| called.kind() == "this")
-    })
-}
-
 /// The code a member adds to the constructors (`fixed` false) or to the static initializer: an initializer block,
 /// or the value of each field it declares.
-fn pieces<'a>(member: Node<'a>, fixed: bool) -> Vec<Node<'a>> {
+fn pieces(member: Node<'_>, fixed: bool) -> Vec<Node<'_>> {
     match member.kind() {
         "block" if !fixed => vec![member],
         "static_initializer" if fixed => children(member)
@@ -451,7 +437,7 @@ fn constructors<'a>(context: &Context<'a>, class: Node<'a>) {
         };
         let own_code =
             constructor.and_then(|constructor| constructor.child_by_field_name("body").map(|body| (constructor, body)));
-        let before = constructor.is_none_or(|constructor| !delegates(constructor));
+        let before = constructor.is_none_or(|constructor| !calls_this_first(constructor));
         let first = before
             .then_some(&initializers)
             .into_iter()

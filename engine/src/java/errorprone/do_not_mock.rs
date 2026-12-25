@@ -80,7 +80,7 @@ fn forbidden(context: &Context, mocked: &Type, auto_value: bool) -> Option<Strin
             return Some(format!("{base}; {current} is annotated as @{short}: {reason}."));
         }
         for full in &info.class_annotations {
-            if let Some(reason) = index.get(full).and_then(|meta| reason_of(meta)) {
+            if let Some(reason) = index.get(full).and_then(&reason_of) {
                 return Some(format!(
                     "{base}; {current} is annotated as @{full} (which is annotated as @{short}): {reason}."
                 ));
@@ -99,7 +99,7 @@ fn inner_creation(context: &Context, creation: Node) -> Option<Type> {
     let outer = children(creation)
         .into_iter()
         .take_while(|part| part.kind() != "new")
-        .find(|part| part.is_named())?;
+        .find(Node::is_named)?;
     let outer = context.resolver.type_of(outer)?;
     let written = context.text(kind).to_string();
     let index = context.resolver.index;

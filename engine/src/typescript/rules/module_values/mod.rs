@@ -7,6 +7,7 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::module_bindings;
 use crate::typescript::rules::urls::values::string_value;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 const DEPTHS: usize = 8;
@@ -87,7 +88,7 @@ fn add_declarator(declarator: Node, bindings: &mut Bindings) {
     }
     let Some(id) = declarator.node("id") else { return };
     if id.is("Identifier") {
-        bindings.namespaces.extend(id.name().map(|name| name.into_owned()));
+        bindings.namespaces.extend(id.name().map(Cow::into_owned));
     }
     if !id.is("ObjectPattern") {
         return;
@@ -120,12 +121,9 @@ pub fn bindings_of(program: Node, modules: &'static [&'static str]) -> Bindings 
     }
     for statement in program.nodes("body") {
         if includes(modules, import_equals_module(statement)) {
-            bindings.namespaces.extend(
-                statement
-                    .node("id")
-                    .and_then(|id| id.name())
-                    .map(|name| name.into_owned()),
-            );
+            bindings
+                .namespaces
+                .extend(statement.node("id").and_then(|id| id.name()).map(Cow::into_owned));
         }
         if statement.is("VariableDeclaration") {
             for declarator in statement.nodes("declarations") {
@@ -146,9 +144,7 @@ fn is_type_only<'s>(scopes: &Scopes<'_, 's>, statement: Node<'s>) -> bool {
     };
     let only_types = |specifier: &Node<'s>| {
         let local = specifier.node("local").and_then(|local| scopes.declared_named(local));
-        let references = local
-            .map(|local| scopes.references_with_types(local))
-            .unwrap_or_default();
+        let references = local.map_or_default(|local| scopes.references_with_types(local));
         specifier.text("importKind").as_deref() == Some("type")
             || (!references.is_empty() && references.iter().all(|reference| reference.as_type))
     };
@@ -225,7 +221,7 @@ fn imported_callee_name(callee: Node, bindings: &Bindings) -> Option<String> {
         && !callee.flag("computed")
         && bindings.namespaces.contains(object.name()?.as_ref());
     if namespaced {
-        property.name().map(|name| name.into_owned())
+        property.name().map(Cow::into_owned)
     } else {
         None
     }

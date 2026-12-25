@@ -24,7 +24,7 @@ fn is_effect(name: &str) -> bool {
         )
 }
 
-impl<'b> Uses<'_, 'b> {
+impl Uses<'_, '_> {
     /// A piece of code, or a variable or function of the component that it names, holds what is looked for.
     fn reaches(&self, region: Span, wanted: &dyn Fn(Span) -> bool) -> bool {
         let mut seen = BTreeSet::new();

@@ -1,7 +1,8 @@
 //! `filter-sites.mts`: the values that go into a LIKE, `contains`, `startsWith` or regex filter, and the name of
 //! the filter, in Prisma, Mongo-style, Sequelize, Knex, Drizzle, TypeORM and SQL tagged templates.
 use crate::typescript::rules::escaping::is_js_word;
-use crate::typescript::rules::patterns::syntax::callee_name_of;
+use crate::typescript::rules::support::nodes::callee_name;
+
 use crate::typescript::rules::security_values::static_key;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, string_value};
@@ -59,7 +60,7 @@ fn prisma_call_above(node: Node) -> bool {
         let Some(holder) = current.parent() else { return false };
         where_seen = where_seen || key_of(holder).as_deref() == Some("where");
         if holder.is("CallExpression") {
-            let name = holder.node("callee").and_then(callee_name_of);
+            let name = holder.node("callee").and_then(callee_name);
             return where_seen && name.is_some_and(|name| PRISMA_METHODS.contains(&name.as_str()));
         }
         current = holder;
@@ -111,7 +112,7 @@ fn is_like_operand(text: &str) -> bool {
 
 /// `templateSites`: the placeholders of a SQL tagged template that follow `LIKE`.
 pub fn template_sites(node: Node) -> Vec<Site> {
-    let tag = node.node("tag").and_then(callee_name_of).unwrap_or_default();
+    let tag = node.node("tag").and_then(callee_name).unwrap_or_default();
     let Some(quasi) = node.node("quasi").filter(|_| SQL_TAGS.contains(&tag.as_str())) else {
         return Vec::new();
     };
@@ -133,7 +134,7 @@ pub fn call_sites<'v>(node: Node<'v>) -> Vec<Site<'v>> {
     let Some(callee) = node.node("callee") else {
         return Vec::new();
     };
-    let name = callee_name_of(callee).unwrap_or_default();
+    let name = callee_name(callee).unwrap_or_default();
     let arguments = node.nodes("arguments");
     let (first, second, third) = (
         arguments.first().copied(),

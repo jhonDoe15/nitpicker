@@ -3,6 +3,7 @@
 //! request threads of its own, which would each make them again.
 use super::dispatch::Dispatch;
 use super::{CHECKS, Check, FILE_CHECKS, ONLY_WHEN_SELECTED, skipped_on};
+use std::sync::PoisonError;
 use std::sync::{Arc, Mutex};
 
 const KEPT: usize = 4;
@@ -19,7 +20,7 @@ static PLANS: Mutex<Vec<Arc<Plan>>> = Mutex::new(Vec::new());
 
 /// The plan used longest ago is dropped first.
 pub fn of(selected: Option<&[String]>, test_only: bool) -> Arc<Plan> {
-    let mut plans = PLANS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut plans = PLANS.lock().unwrap_or_else(PoisonError::into_inner);
     let known = plans
         .iter()
         .position(|plan| plan.test_only == test_only && plan.selected.as_deref() == selected);

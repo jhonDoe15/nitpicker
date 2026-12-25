@@ -39,7 +39,7 @@ pub fn brackets<'t>(groups: &[Node<'t>], primitive: bool) -> Vec<Layer<'t>> {
                     let at = annotations
                         .first()
                         .filter(|_| !primitive)
-                        .map_or(part.start_byte(), |first| first.start_byte());
+                        .map_or(part.start_byte(), Node::start_byte);
                     found.push((at, part.start_byte(), std::mem::take(&mut annotations)));
                 }
                 _ => {}
@@ -58,7 +58,7 @@ pub fn is_primitive(node: Option<Node>) -> bool {
     })
 }
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     pub fn is_type(&self, node: Node) -> bool {
         TYPES.contains(&node.kind())
     }
@@ -154,7 +154,7 @@ impl<'c, 't> Build<'c, 't> {
                 Some(generic),
             );
             self.annotated(annotations, found.first().copied(), me, level + 1);
-            for argument in arguments.map(code_children).unwrap_or_default() {
+            for argument in arguments.map_or_default(code_children) {
                 self.ty(argument, level + 1);
             }
             return;
@@ -173,7 +173,7 @@ impl<'c, 't> Build<'c, 't> {
         let at = if is_primitive(base) {
             base.map(|base| base.start_byte())
         } else {
-            annotations.first().map(|first| first.start_byte())
+            annotations.first().map(Node::start_byte)
         };
         self.push(level, "ANNOTATED_TYPE", at, me);
         for annotation in annotations {
@@ -204,7 +204,7 @@ impl<'c, 't> Build<'c, 't> {
         match written.kind() {
             "type_identifier" | "identifier" => self.push(level, "IDENTIFIER", at, me),
             "integral_type" | "floating_point_type" | "boolean_type" | "void_type" => {
-                self.push(level, "PRIMITIVE_TYPE", at, me)
+                self.push(level, "PRIMITIVE_TYPE", at, me);
             }
             "array_type" => self.typed(written, &[], None, level),
             "scoped_type_identifier" | "scoped_identifier" | "field_access" => {
@@ -238,7 +238,7 @@ impl<'c, 't> Build<'c, 't> {
                 if let Some(clazz) = found.first() {
                     self.ty(*clazz, level + 1);
                 }
-                for argument in arguments.map(code_children).unwrap_or_default() {
+                for argument in arguments.map_or_default(code_children) {
                     self.ty(argument, level + 1);
                 }
             }
@@ -346,7 +346,7 @@ impl<'c, 't> Build<'c, 't> {
                 self.expr(expression, level + 1);
             }
         }
-        for item in value.map(code_children).unwrap_or_default() {
+        for item in value.map_or_default(code_children) {
             self.expr(item, level + 1);
         }
         for annotation in sized

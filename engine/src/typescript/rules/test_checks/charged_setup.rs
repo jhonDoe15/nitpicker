@@ -8,6 +8,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::root_name;
 use crate::typescript::rules::test_quality::runner_words::runner_word;
 use crate::typescript::rules::test_runtime::per_test::per_test_reports;
+use std::borrow::Cow;
 
 const RULE: &str = "no-first-test-charged-setup";
 const CHEAP_CALL_ROOTS: [&str; 12] = [
@@ -15,7 +16,7 @@ const CHEAP_CALL_ROOTS: [&str; 12] = [
 ];
 
 fn operator(node: Node) -> Option<String> {
-    node.text("operator").map(|operator| operator.into_owned())
+    node.text("operator").map(Cow::into_owned)
 }
 
 /// `moduleVariableKind(...)` is a kind other than `const`: one `var`, `let` or `using` declaration at module level.
@@ -156,7 +157,7 @@ pub fn check(context: &mut Context) {
         };
         names.push((
             (node.start(), node.end()),
-            target.name().map(|name| name.into_owned()).unwrap_or_default(),
+            target.name().map_or_default(Cow::into_owned),
         ));
         true
     });
@@ -165,8 +166,7 @@ pub fn check(context: &mut Context) {
         let name = names
             .iter()
             .find(|(span, _)| *span == (node.start(), node.end()))
-            .map(|(_, name)| name.clone())
-            .unwrap_or_default();
+            .map_or_default(|(_, name)| name.clone());
         let message = format!(
             "\"{name}\" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter. Compute it once in {hook} and let tests read it. An exception fits only when the setup is cheap or the lazy memo is intended."
         );

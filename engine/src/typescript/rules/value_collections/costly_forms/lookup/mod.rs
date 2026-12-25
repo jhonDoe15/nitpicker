@@ -68,9 +68,7 @@ fn reads_of_holder<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> Vec<Node<'v>>
     let symbol = declarator
         .and_then(|declarator| declarator.node("id"))
         .and_then(|id| variable_of(scopes, id));
-    let references = symbol
-        .map(|symbol| eslint_references(scopes, symbol))
-        .unwrap_or_default();
+    let references = symbol.map_or_default(|symbol| eslint_references(scopes, symbol));
     references.into_iter().map(|reference| reference.identifier).collect()
 }
 

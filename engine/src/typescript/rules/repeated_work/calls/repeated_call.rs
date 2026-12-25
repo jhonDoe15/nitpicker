@@ -25,17 +25,17 @@ pub fn check(context: &mut Context) {
                 );
                 found.push((second, message));
             }
-        } else if is_function(node) {
-            if let Some((_, second)) = repeated_recursion(scopes, &tokens, node) {
-                let call = text_of(text, second);
-                let name = second.node("callee").map_or("", |callee| text_of(text, callee));
-                let message = format!(
-                    "`{call}` is called twice with the same arguments in one run of `{name}`, so every level of the recursion doubles the \
+        } else if is_function(node)
+            && let Some((_, second)) = repeated_recursion(scopes, &tokens, node)
+        {
+            let call = text_of(text, second);
+            let name = second.node("callee").map_or("", |callee| text_of(text, callee));
+            let message = format!(
+                "`{call}` is called twice with the same arguments in one run of `{name}`, so every level of the recursion doubles the \
                      work and the cost grows exponentially with depth. Call it once and keep the result, or remember the answers per \
                      argument in a `Map`."
-                );
-                found.push((second, message));
-            }
+            );
+            found.push((second, message));
         }
     }
     for (node, message) in found {

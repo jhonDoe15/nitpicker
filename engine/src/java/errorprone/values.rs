@@ -33,8 +33,7 @@ pub fn enum_ordinal(context: &Context, node: Node) {
         "method_invocation" => {
             let name = node
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             if name != "ordinal"
                 || node
                     .child_by_field_name("arguments")
@@ -160,8 +159,7 @@ pub fn object_equals_for_primitives(context: &Context, node: Node) {
     }
     let name = node
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let known = match name {
         "equals" => context.resolver.matches_sig(node, "java.util.Objects#equals(_,_)"),
         "equal" => context
@@ -174,8 +172,7 @@ pub fn object_equals_for_primitives(context: &Context, node: Node) {
     }
     let arguments = node
         .child_by_field_name("arguments")
-        .map(crate::engine::source::named_children)
-        .unwrap_or_default();
+        .map_or_default(crate::engine::source::named_children);
     let kinds: Vec<Option<Type>> = arguments
         .iter()
         .filter(|part| !part.kind().ends_with("comment"))
@@ -234,8 +231,7 @@ pub fn unnecessary_parentheses(context: &Context, node: Node) {
         if context.text(node).ends_with("()") {
             let name = node
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let fix = Fix::replace(node.start_byte(), node.end_byte(), format!("@{name}"));
             context.report_fixed("UnnecessaryParentheses", node, node.start_byte(), PARENTHESES, &[fix]);
         }
@@ -331,11 +327,7 @@ pub fn unused_exception(context: &Context, node: Node) {
         .flat_map(crate::engine::source::named_children)
         .collect();
     if let [kind] = kinds.as_slice() {
-        let exact = context
-            .resolver
-            .type_node(*kind)
-            .map(|kind| kind.name())
-            .unwrap_or_default();
+        let exact = context.resolver.type_node(*kind).map_or_default(|kind| kind.name());
         if matches!(
             exact.as_str(),
             "java.lang.InterruptedException" | "java.io.InterruptedIOException"
@@ -348,7 +340,7 @@ pub fn unused_exception(context: &Context, node: Node) {
     };
     let mut used = false;
     crate::engine::source::walk(body, |part| {
-        used |= part.kind() == "identifier" && context.text(part) == name && value_name(part)
+        used |= part.kind() == "identifier" && context.text(part) == name && value_name(part);
     });
     if used || !throws_outside_try(body) {
         return;
@@ -463,10 +455,7 @@ fn fixed_use(context: &Context, node: Node, name: &str) -> Option<bool> {
         ),
         "method_invocation" => {
             let selected = node.child_by_field_name("object").map(|_| false);
-            let arguments = node
-                .child_by_field_name("arguments")
-                .map(named_children)
-                .unwrap_or_default();
+            let arguments = node.child_by_field_name("arguments").map_or_default(named_children);
             let arguments: Vec<Node> = arguments
                 .into_iter()
                 .filter(|part| !part.kind().ends_with("comment"))

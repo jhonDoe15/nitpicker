@@ -5,6 +5,7 @@ use super::fixes::Fix;
 use super::hierarchy::{declared_method, formals, super_methods};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children};
+use crate::java::errorprone::annotated::documented;
 use crate::java::types::model::target;
 use tree_sitter::Node;
 
@@ -45,8 +46,7 @@ pub fn redundant_override(context: &Context, node: Node) {
     let parameters = formals(node);
     let arguments: Vec<Node> = call
         .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .collect();
@@ -153,21 +153,10 @@ fn declaration_annotations(context: &Context, names: &[String], element: &str) -
     out
 }
 
-fn documented(context: &Context, method: Node) -> bool {
-    let mut current = method.prev_sibling();
-    while let Some(at) = current.filter(|at| matches!(at.kind(), "block_comment" | "line_comment")) {
-        if context.text(at).starts_with("/**") {
-            return true;
-        }
-        current = at.prev_sibling();
-    }
-    false
-}
-
 fn body_has_comment(body: Node) -> bool {
     let mut found = false;
     crate::engine::source::walk(body, |part| {
-        found |= matches!(part.kind(), "block_comment" | "line_comment")
+        found |= matches!(part.kind(), "block_comment" | "line_comment");
     });
     found
 }

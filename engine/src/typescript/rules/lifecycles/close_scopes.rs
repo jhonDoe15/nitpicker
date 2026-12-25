@@ -45,7 +45,7 @@ pub fn is_close_name(name: Option<&str>) -> bool {
     name.is_some_and(|name| CLOSE_NAMES.contains(&name))
 }
 
-fn container_of(function: Node) -> Option<Node> {
+pub fn container_of(function: Node) -> Option<Node> {
     let parent = function.parent()?;
     if matches!(parent.kind(), "MethodDefinition" | "PropertyDefinition") {
         return parent.parent();

@@ -60,7 +60,7 @@ impl Comments<'_> {
         }
         let word_start = trimmed.trim_end_matches(is_identifier).len();
         let word = &trimmed[word_start..];
-        let joined = trimmed[..word_start].ends_with(|character: char| character == '.' || character == '#');
+        let joined = trimmed[..word_start].ends_with(['.', '#']);
         if matches!(word, "const" | "let" | "var") && !joined {
             return Some(Before::Keyword(word_start as u32));
         }

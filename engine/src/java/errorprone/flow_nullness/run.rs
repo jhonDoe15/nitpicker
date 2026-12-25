@@ -113,12 +113,12 @@ impl<'t> Flow<'_, 't> {
         if boolean {
             let (mut holds, mut fails) = (store.clone(), store.clone());
             let (when_true, when_false) = calls::conditional(&call);
-            if let Some(argument) = local(0) {
-                if let Ok(Some(name)) = paths::trackable(context, argument) {
-                    for (side, value) in [(&mut holds, when_true), (&mut fails, when_false)] {
-                        if let Some(value) = value {
-                            self.set(side, name.clone(), Value::sure(value));
-                        }
+            if let Some(argument) = local(0)
+                && let Ok(Some(name)) = paths::trackable(context, argument)
+            {
+                for (side, value) in [(&mut holds, when_true), (&mut fails, when_false)] {
+                    if let Some(value) = value {
+                        self.set(side, name.clone(), Value::sure(value));
                     }
                 }
             }
@@ -156,10 +156,8 @@ impl<'t> Flow<'_, 't> {
     /// What a call gives without type annotations on its result, which javac before 22 does not read from class files.
     fn undeclared(&self, node: Node, call: &crate::java::types::expr::Call, arguments: usize, binary: bool) -> Value {
         let context = self.context;
-        if binary {
-            if let Some(declared) = calls::from_names(call.method.detail.annotations.iter().map(String::as_str)) {
-                return Value::sure(declared);
-            }
+        if binary && let Some(declared) = calls::from_names(call.method.detail.annotations.iter().map(String::as_str)) {
+            return Value::sure(declared);
         }
         if calls::auto_value_accessor(context, node, call, arguments) {
             return Value::sure(Nullness::NonNull);
@@ -422,7 +420,7 @@ fn body(unit: Node) -> Option<(Node, Option<Node>)> {
 /// `initialStore`: each parameter as its annotations declare it; the others read as the default, nullable.
 fn start<'t>(flow: &mut Flow<'_, 't>, parameters: Option<Node<'t>>) -> Store {
     let mut store = Store::new();
-    for parameter in parameters.map(named_children).unwrap_or_default() {
+    for parameter in parameters.map_or_default(named_children) {
         if !matches!(parameter.kind(), "formal_parameter" | "spread_parameter") {
             continue;
         }
@@ -506,10 +504,7 @@ fn statement(switch: Node) -> bool {
 }
 
 fn labels(switch: Node) -> Vec<Node> {
-    let cases: Vec<Node> = switch
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let cases: Vec<Node> = switch.child_by_field_name("body").map_or_default(named_children);
     cases
         .iter()
         .flat_map(|case| named_children(*case))

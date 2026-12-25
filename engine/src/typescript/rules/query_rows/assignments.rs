@@ -3,6 +3,7 @@
 use crate::typescript::rules::held_scopes::estree_calls::is_function;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{member_name, unwrapped};
+use std::borrow::Cow;
 
 pub struct Loop<'v> {
     pub node: Node<'v>,
@@ -201,8 +202,7 @@ fn sole_field(callback: Node) -> Option<String> {
     }
     let properties = param
         .filter(|param| param.is("ObjectPattern"))
-        .map(|param| param.nodes("properties"))
-        .unwrap_or_default();
+        .map_or_default(|param| param.nodes("properties"));
     let [only] = properties.as_slice() else { return None };
     let named = only.node("value").filter(|value| value.is("Identifier"))?;
     let value = value.filter(|value| value.is("Identifier"))?;
@@ -212,7 +212,7 @@ fn sole_field(callback: Node) -> Option<String> {
     only.node("key")
         .filter(|key| key.is("Identifier"))
         .and_then(|key| key.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 /// `mappedField`: `rows.map((row) => row.field)` read at `rows`.

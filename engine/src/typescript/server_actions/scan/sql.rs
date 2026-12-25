@@ -24,8 +24,7 @@ pub fn sent(given: &Given, name: &str, sql: &Expression, call: &CallExpression) 
     let filter = text
         .to_ascii_lowercase()
         .rfind("where")
-        .map(|at| &text[at + 5..])
-        .unwrap_or_default();
+        .map_or_default(|at| &text[at + 5..]);
     static BY_ID: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r#"(?i)(\w+)["`]?\s*=\s*(?:\$\d+|\?|:\w+|@\w+)"#).expect("pattern"));
     let names: Vec<String> = BY_ID.captures_iter(filter).map(|found| found[1].to_string()).collect();

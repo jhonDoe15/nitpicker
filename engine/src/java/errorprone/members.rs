@@ -11,7 +11,7 @@ use tree_sitter::Node;
 pub const BODIES: &[&str] = &["class_body", "interface_body", "enum_body", "annotation_type_body"];
 
 /// One entry per member as javac lists them: a field declaration with two names is two members.
-pub fn members<'t>(body: Node<'t>) -> Vec<Node<'t>> {
+pub fn members(body: Node<'_>) -> Vec<Node<'_>> {
     let mut list = Vec::new();
     for child in named_children(body) {
         match child.kind() {
@@ -44,8 +44,7 @@ fn method_key<'f>(context: &'f Context, method: Node) -> &'f str {
     if method.kind() == "method_declaration" || method.kind() == "annotation_type_element_declaration" {
         method
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default()
+            .map_or_default(|name| context.text(name))
     } else {
         "<init>"
     }
@@ -172,10 +171,7 @@ pub fn missing_override(context: &Context, node: Node) {
         .and_then(crate::engine::source::parent)
         .filter(|owner| owner.kind() == "record_declaration");
     if let Some(record) = record {
-        let components = record
-            .child_by_field_name("parameters")
-            .map(named_children)
-            .unwrap_or_default();
+        let components = record.child_by_field_name("parameters").map_or_default(named_children);
         let component = components.iter().any(|part| {
             part.child_by_field_name("name")
                 .is_some_and(|own| context.text(own) == context.text(name))
@@ -273,8 +269,7 @@ pub fn private_constructor_for_utility_class(context: &Context, node: Node) {
     if let Some(keyword) = children(node).into_iter().find(|part| part.kind() == "class") {
         let name = node
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         let constructor = Fix::new().insert(node.end_byte() - 1, format!("\n\nprivate {name}() {{}}\n"));
         let fix = add_modifiers(constructor, node, &["final"]);
         context.report_fixed(
@@ -308,12 +303,11 @@ pub(super) fn printed_type(context: &Context, node: Node) -> String {
         "array_type" => {
             let element = node
                 .child_by_field_name("element")
-                .map(|element| printed_type(context, element))
-                .unwrap_or_default();
-            let dimensions = node
-                .child_by_field_name("dimensions")
-                .map(|part| super::type_use::tree_dimensions(context, part))
-                .unwrap_or_else(|| vec![Vec::new()]);
+                .map_or_default(|element| printed_type(context, element));
+            let dimensions = node.child_by_field_name("dimensions").map_or_else(
+                || vec![Vec::new()],
+                |part| super::type_use::tree_dimensions(context, part),
+            );
             format!(
                 "{element}{}",
                 dimensions
@@ -394,16 +388,14 @@ fn parameters_of(context: &Context, method: Node) -> Vec<Parameter> {
     };
     holder
         .and_then(|holder| holder.child_by_field_name("parameters"))
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter_map(|part| match part.kind() {
             "formal_parameter" | "record_component" => {
                 let name = part.child_by_field_name("name")?;
                 let extra = part
                     .child_by_field_name("dimensions")
-                    .map(|dimensions| super::type_use::tree_dimensions(context, dimensions))
-                    .unwrap_or_default();
+                    .map_or_default(|dimensions| super::type_use::tree_dimensions(context, dimensions));
                 let brackets: String = extra
                     .iter()
                     .map(|annotations| super::type_use::tree_brackets(annotations))
@@ -895,7 +887,7 @@ pub fn effectively_private(context: &Context, node: Node) {
                     node,
                     name.start_byte(),
                     EFFECTIVELY_PRIVATE,
-                    &[fix.clone()],
+                    std::slice::from_ref(&fix),
                 );
             }
         }

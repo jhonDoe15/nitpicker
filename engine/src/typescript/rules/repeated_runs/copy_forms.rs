@@ -1,12 +1,13 @@
 //! `copy-forms.mts`: the forms that copy a whole value, and whether the copy is kept past the pass that made it.
 use super::{called_member, is_function, member_name};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const COPYING_CALLS: &[&str] = &["Array.from", "structuredClone", "Buffer.from"];
 const COPYING_CONSTRUCTORS: &[&str] = &["Map", "Set"];
 const STORING_METHODS: &[&str] = &["push", "unshift", "set", "add"];
 
-fn sole_spread<'v>(elements: Vec<Option<Node<'v>>>) -> Option<Node<'v>> {
+fn sole_spread(elements: Vec<Option<Node<'_>>>) -> Option<Node<'_>> {
     match elements.as_slice() {
         [Some(first)] if first.is("SpreadElement") => first.node("argument"),
         _ => None,
@@ -15,7 +16,7 @@ fn sole_spread<'v>(elements: Vec<Option<Node<'v>>>) -> Option<Node<'v>> {
 
 fn dotted_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     let object = callee.node("object").filter(|object| object.is("Identifier"))?;
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;

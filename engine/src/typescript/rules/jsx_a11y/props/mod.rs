@@ -145,20 +145,20 @@ pub fn element_type(opening: Node) -> Result<String, Unsure> {
 
 /// `getPropValue`: `undefined` when there is no prop, `true` for an attribute written without a value.
 pub fn prop_value(prop: Option<Prop>) -> Got {
+    value_read_by(prop, extract::value, false)
+}
+
+fn value_read_by(prop: Option<Prop>, read: fn(Node) -> Got, literal: bool) -> Got {
     match prop {
         None => Ok(V::Undefined),
-        Some(Prop::Attribute(attribute)) => attribute.node("value").map_or(Ok(V::Bool(true)), extract::value),
-        Some(Prop::Spread(property)) => spread_value(property, false),
+        Some(Prop::Attribute(attribute)) => attribute.node("value").map_or(Ok(V::Bool(true)), read),
+        Some(Prop::Spread(property)) => spread_value(property, literal),
     }
 }
 
 /// `getLiteralPropValue`.
 pub fn literal_prop_value(prop: Option<Prop>) -> Got {
-    match prop {
-        None => Ok(V::Undefined),
-        Some(Prop::Attribute(attribute)) => attribute.node("value").map_or(Ok(V::Bool(true)), literal_value),
-        Some(Prop::Spread(property)) => spread_value(property, true),
-    }
+    value_read_by(prop, literal_value, true)
 }
 
 /// The value of a property turned attribute: a literal as the attribute's value, anything else in a container.

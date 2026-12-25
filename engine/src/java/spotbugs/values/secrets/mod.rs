@@ -141,7 +141,7 @@ fn report_fields(context: &Context, own: &str, class: Node, marked: &[(String, S
     };
     let members = place::members(body);
     let first = super::super::lombok::compiled(context, own)
-        .and_then(|compiled| compiled.first_line())
+        .and_then(crate::java::types::compiled::CompiledClass::first_line)
         .or_else(|| super::super::classes::lines::class_first(context, own, class, &members));
     let Some(first) = first else { return };
     let (pattern, message) = if named.iter().any(|(_, _, kind)| *kind == Kind::Chars) {

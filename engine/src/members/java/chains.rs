@@ -170,7 +170,7 @@ impl Place<'_, '_> {
     fn found(&self, test: Test, subject: Node, at: Node, form: Form) -> Switch {
         let source = self.source;
         let over = match over(source, subject, 0) {
-            Over::Unknown => test.owner.clone().map(Over::Type).unwrap_or_default(),
+            Over::Unknown => test.owner.clone().map_or_default(Over::Type),
             known => known,
         };
         Switch {
@@ -210,8 +210,7 @@ fn narrowed(source: &Source, mut node: Node, subject: &str) -> bool {
 
 fn following(source: &Source, node: Node) -> String {
     node.next_named_sibling()
-        .map(|next| source.of(next).to_string())
-        .unwrap_or_default()
+        .map_or_default(|next| source.of(next).to_string())
 }
 
 /// The decisions in one list of statements.
@@ -239,8 +238,7 @@ fn statements(place: &Place, list: &[Node], found: &mut Vec<Switch>) {
         let mut one = place.found(test, subject, at, form);
         one.fallback = chain
             .otherwise
-            .map(|otherwise| source.of(otherwise).to_string())
-            .unwrap_or_default();
+            .map_or_default(|otherwise| source.of(otherwise).to_string());
         one.after = following(source, *node);
         found.push(one);
     }

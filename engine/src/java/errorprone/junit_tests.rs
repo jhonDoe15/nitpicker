@@ -4,10 +4,11 @@ use super::fix_helpers::{add_modifiers, qualify_type, remove_modifiers};
 use super::fixes::Fix;
 use super::guice::{annotations, has_annotation};
 use super::hierarchy::formals;
-use super::junit_init::{TEST, has_junit_annotation, is_junit4_test_class, members, runner_annotation, value_argument};
+use super::junit_init::{TEST, has_junit_annotation, is_junit4_test_class, runner_annotation, value_argument};
 use super::nodes::name_position;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{named_children, walk};
+use crate::java::helpers::class_members;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -123,11 +124,12 @@ pub fn junit4_test_not_run(context: &Context, class: Node) {
         return;
     };
     let mut suspicious: Vec<(Node, (String, Vec<String>))> = Vec::new();
-    for member in members(class) {
-        if possible_test_method(context, member) && !context.suppressed("JUnit4TestNotRun", member) {
-            if let Some(key) = signature(context, member) {
-                suspicious.push((member, key));
-            }
+    for member in class_members(class) {
+        if possible_test_method(context, member)
+            && !context.suppressed("JUnit4TestNotRun", member)
+            && let Some(key) = signature(context, member)
+        {
+            suspicious.push((member, key));
         }
     }
     if suspicious.is_empty() {
@@ -235,7 +237,7 @@ pub fn junit4_tests_not_run_within_enclosed(context: &Context, root: Node) {
         let run_with = annotations(context, class)
             .into_iter()
             .find(|(_, name)| name.rsplit('.').next() == Some("RunWith"));
-        for member in members(class)
+        for member in class_members(class)
             .into_iter()
             .filter(|member| is_test_case(context, *member))
         {

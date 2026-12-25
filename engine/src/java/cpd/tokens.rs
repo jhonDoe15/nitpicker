@@ -43,11 +43,15 @@ fn image(text: &[u16], token: &Token) -> String {
 }
 
 fn is_operator(text: &[u16], token: &Token, operator: &str) -> bool {
-    token.kind == Kind::Operator && text[token.start..token.end].iter().copied().eq(operator.encode_utf16())
+    token.kind == Kind::Operator && is_written(text, token, operator)
 }
 
 fn is_keyword(text: &[u16], token: &Token, word: &str) -> bool {
-    token.kind == Kind::Keyword && text[token.start..token.end].iter().copied().eq(word.encode_utf16())
+    token.kind == Kind::Keyword && is_written(text, token, word)
+}
+
+fn is_written(text: &[u16], token: &Token, wanted: &str) -> bool {
+    text[token.start..token.end].iter().copied().eq(wanted.encode_utf16())
 }
 
 /// The file text with each `.class` overwritten by `const` and spaces, as `CpdReport.lexable` does; when its lexer
@@ -263,21 +267,21 @@ impl Filter {
         lines: &Lines,
         out: &mut FileTokens,
     ) {
-        if is_operator(text, token, "(") {
-            if let Some((_, name)) = self.detector.types.last() {
-                let Some(name) = name else {
+        if is_operator(text, token, "(")
+            && let Some((_, name)) = self.detector.types.last()
+        {
+            let Some(name) = name else {
+                self.failed = true;
+                return;
+            };
+            if self.detector.last_identifier.as_ref() == Some(name) {
+                if out.entries.is_empty() {
                     self.failed = true;
                     return;
-                };
-                if self.detector.last_identifier.as_ref() == Some(name) {
-                    if out.entries.is_empty() {
-                        self.failed = true;
-                        return;
-                    }
-                    let asked = out.ask(name.clone());
-                    if let Some(last) = out.entries.last_mut() {
-                        last.image = asked;
-                    }
+                }
+                let asked = out.ask(name.clone());
+                if let Some(last) = out.entries.last_mut() {
+                    last.image = asked;
                 }
             }
         }

@@ -51,16 +51,15 @@ fn value_before<'a>(context: &Context<'a>, nodes: &[Node<'a>], local: Node<'a>) 
                     }
                 }
             }
-            "assignment_expression" => {
+            "assignment_expression"
                 if node
                     .child_by_field_name("left")
-                    .is_some_and(|left| left.kind() == "identifier" && context.text(left) == name)
-                {
-                    let plain = node
-                        .child_by_field_name("operator")
-                        .is_some_and(|operator| context.text(operator) == "=");
-                    note(node.start_byte(), node.child_by_field_name("right").filter(|_| plain));
-                }
+                    .is_some_and(|left| left.kind() == "identifier" && context.text(left) == name) =>
+            {
+                let plain = node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| context.text(operator) == "=");
+                note(node.start_byte(), node.child_by_field_name("right").filter(|_| plain));
             }
             _ => {}
         }

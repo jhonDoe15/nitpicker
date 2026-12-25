@@ -4,6 +4,7 @@ use crate::typescript::rules::repeated_work::calls::is_fs_call;
 use crate::typescript::rules::repeated_work::{is_global, plain};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const FS_READS: &[&str] = &[
     "readFile",
@@ -83,7 +84,7 @@ fn is_global_name(scopes: &Scopes, node: Node) -> bool {
 
 fn name_of(callee: Node) -> String {
     let name = if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         member_name(callee)
     };
@@ -98,7 +99,7 @@ pub fn is_fs_read(scopes: &Scopes, callee: Node) -> bool {
 fn global_call_name(scopes: &Scopes, callee: Node) -> Option<String> {
     if callee.is("Identifier") {
         return if is_global_name(scopes, callee) {
-            callee.name().map(|name| name.into_owned())
+            callee.name().map(Cow::into_owned)
         } else {
             None
         };

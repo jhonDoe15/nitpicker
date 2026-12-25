@@ -38,7 +38,7 @@ pub fn collect_files(roots: &[PathBuf], language: &dyn Language) -> Vec<PathBuf>
                 .filter_map(Result::ok)
         })
         .filter(|entry| entry.file_type().is_file())
-        .map(|entry| entry.into_path())
+        .map(walkdir::DirEntry::into_path)
         .filter(|path| {
             path.extension()
                 .and_then(|e| e.to_str())

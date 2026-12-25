@@ -86,10 +86,10 @@ pub fn entry_of_node_or_type(
     type_node: Option<At>,
     kind: impl FnOnce(&mut Cx) -> Found<Option<Rc<Type>>>,
 ) -> Found<Option<usize>> {
-    if let Some(node) = type_node {
-        if let Some(entry) = entry_of_type_node(cx, node)? {
-            return Ok(Some(entry));
-        }
+    if let Some(node) = type_node
+        && let Some(entry) = entry_of_type_node(cx, node)?
+    {
+        return Ok(Some(entry));
     }
     match kind(cx)? {
         Some(kind) => entry_of_type(cx, &kind),
@@ -102,7 +102,7 @@ fn without_generics(text: &str) -> String {
     let mut depth = 0;
     let mut result = String::new();
     for (index, character) in text.chars().enumerate() {
-        let after_equals = index > 0 && units.get(index - 1) == Some(&(b'=' as u16));
+        let after_equals = index > 0 && units.get(index - 1) == Some(&u16::from(b'='));
         if character == '<' {
             depth += 1;
         } else if character == '>' && !after_equals && depth > 0 {
@@ -332,7 +332,7 @@ pub fn own_field_names(cx: &mut Cx, scope: &Scope) -> Found<Vec<String>> {
         if let (true, Some(pattern), Some(owner)) = (is_this_pattern, pattern, owner) {
             for element in t.listed(pattern, "elements") {
                 let key = t.child(element, "propertyName").or_else(|| name_of(t, element));
-                let name = key.map(|key| text(t, key)).unwrap_or_default();
+                let name = key.map_or_default(|key| text(t, key));
                 if cx.registry.entries[owner].field_names.contains(&name) {
                     push_unique(&mut names, name);
                 }
@@ -659,18 +659,17 @@ pub fn read_facts(cx: &mut Cx, scope: &Scope) -> Found<Vec<Value>> {
         let Some((key, kind, field, decided, line)) = read_of(cx, scope, *node)? else {
             continue;
         };
-        let index = match values.iter().position(|known| known.key == key) {
-            Some(index) => index,
-            None => {
-                values.push(ReadValue {
-                    key,
-                    kind,
-                    fields: Vec::new(),
-                    decided: Vec::new(),
-                    line,
-                });
-                values.len() - 1
-            }
+        let index = if let Some(index) = values.iter().position(|known| known.key == key) {
+            index
+        } else {
+            values.push(ReadValue {
+                key,
+                kind,
+                fields: Vec::new(),
+                decided: Vec::new(),
+                line,
+            });
+            values.len() - 1
         };
         if decided {
             push_unique(&mut values[index].decided, field.clone());

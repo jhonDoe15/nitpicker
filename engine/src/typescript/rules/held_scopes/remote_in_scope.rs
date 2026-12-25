@@ -85,7 +85,7 @@ fn check(context: &mut Context, kind: ScopeKind) {
         if skipped {
             continue;
         }
-        let label = call_view(scope.opener).map(|view| view.label).unwrap_or_default();
+        let label = call_view(scope.opener).map_or_default(|view| view.label);
         found.push((
             node.start(),
             node.end(),

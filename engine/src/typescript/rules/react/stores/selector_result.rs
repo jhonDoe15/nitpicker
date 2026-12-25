@@ -34,7 +34,7 @@ fn connect_message(prop: &str, what: &str) -> String {
 }
 
 fn selector_position(hook: StoreHook) -> usize {
-    if hook == StoreHook::ZustandStore { 1 } else { 0 }
+    usize::from(hook == StoreHook::ZustandStore)
 }
 
 pub fn check(context: &mut Context) {

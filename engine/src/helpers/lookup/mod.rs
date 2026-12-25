@@ -58,12 +58,11 @@ fn unify(pattern: &Tree, found: &Tree, names: &[String], bindings: &mut Bindings
                 return false;
             }
             bindings.order.push(hole);
-            return match bindings.holes.get(&hole) {
-                Some(bound) => same_tree(bound, found),
-                None => {
-                    bindings.holes.insert(hole, found.clone());
-                    true
-                }
+            return if let Some(bound) = bindings.holes.get(&hole) {
+                same_tree(bound, found)
+            } else {
+                bindings.holes.insert(hole, found.clone());
+                true
             };
         }
         let Some(other) = found.value.as_deref().filter(|_| found.is_bound()) else {
@@ -146,11 +145,7 @@ fn argument(name: &str, expected: Option<&String>, found: &Tree, types: &HashMap
     Argument {
         fits,
         parameter: name.to_string(),
-        text: found
-            .text
-            .as_ref()
-            .or(found.value.as_ref())
-            .map(|text| text.to_string()),
+        text: found.text.as_ref().or(found.value.as_ref()).map(ToString::to_string),
         kind,
         pure: false,
     }

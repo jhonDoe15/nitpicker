@@ -9,7 +9,7 @@ use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
-fn leaving_try<'s>(assignment: Node<'s>) -> Option<Node<'s>> {
+fn leaving_try(assignment: Node<'_>) -> Option<Node<'_>> {
     let statement = assignment.parent().filter(|parent| parent.is("ExpressionStatement"))?;
     let block = statement
         .parent()

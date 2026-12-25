@@ -25,9 +25,9 @@ fn judged(sources: &[(&str, String)], name: &str) -> (usize, Vec<(String, usize)
     let found = run(name, sources, &SpotBugs::default());
     let lines = found
         .iter()
-        .map(|finding: &Finding| (finding.rule.to_string(), finding.line))
+        .map(|finding: &Finding| (finding.rule.clone(), finding.line))
         .collect();
-    (JUDGED.with(|judged| judged.get()), lines)
+    (JUDGED.with(std::cell::Cell::get), lines)
 }
 
 #[test]
@@ -64,5 +64,5 @@ fn many_methods_of_another_file_are_judged_from_one_parse() {
         "many-methods",
     );
     assert!(methods >= 20, "each method is judged");
-    assert_eq!(PARSES.with(|parses| parses.get()), 1);
+    assert_eq!(PARSES.with(std::cell::Cell::get), 1);
 }

@@ -96,7 +96,7 @@ fn value(scope: &Scope, expression: &Expression, want: &Want, depth: usize) -> O
             Want::Whole => Some(Kind::Array),
             Want::Index(index) => {
                 let before = array.elements.get(..=*index)?;
-                if before.iter().any(|each| each.is_spread()) {
+                if before.iter().any(oxc_ast::ast::ArrayExpressionElement::is_spread) {
                     return None;
                 }
                 value(scope, before.last()?.as_expression()?, &Want::Whole, depth + 1)

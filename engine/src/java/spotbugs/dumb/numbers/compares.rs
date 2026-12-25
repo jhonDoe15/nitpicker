@@ -19,6 +19,7 @@ use super::source::{Source, compared_source, placed};
 use super::values::{nonnegative, operator, primitive, signed_byte, whole};
 use crate::java::spotbugs::taint::lines::after;
 use crate::java::types::expr::unwrap;
+use crate::wording::mirrored_comparison;
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -27,16 +28,6 @@ pub const INT_VALUE: &str = "INT_BAD_COMPARISON_WITH_INT_VALUE";
 pub const SIGNED_BYTE: &str = "INT_BAD_COMPARISON_WITH_SIGNED_BYTE";
 pub const NONNEGATIVE: &str = "INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE";
 pub const PATTERNS: &[&str] = &[VACUOUS, INT_VALUE, SIGNED_BYTE, NONNEGATIVE];
-
-fn flipped(operator: &str) -> &str {
-    match operator {
-        "<" => ">",
-        ">" => "<",
-        "<=" => ">=",
-        ">=" => "<=",
-        other => other,
-    }
-}
 
 /// Whether SpotBugs prints a constant in hexadecimal, as measured: at most three different hexadecimal digits, not a
 /// negative value starting `ff`, and for an `int` 65535 or a size of at least 131071.
@@ -100,7 +91,7 @@ pub fn check<'a>(
     };
     let (value, constant, second, op) = match (whole(context, left), whole(context, right)) {
         (None, Some(constant)) => (left, constant, right, written),
-        (Some(constant), None) => (right, constant, left, flipped(written)),
+        (Some(constant), None) => (right, constant, left, mirrored_comparison(written)),
         _ => return,
     };
     let long = primitive(context, second) == Some("long");
@@ -151,17 +142,17 @@ pub fn check<'a>(
             vec![label.to_string()],
         );
     }
-    if signed_byte(context, value, 0) {
-        if let Some(priority) = byte_priority(op, constant) {
-            let text = int_text(constant);
-            add(
-                SIGNED_BYTE,
-                priority,
-                format!("Bad comparison of signed byte with {text} in {label}"),
-                vec![text, label.to_string()],
-            );
-            return;
-        }
+    if signed_byte(context, value, 0)
+        && let Some(priority) = byte_priority(op, constant)
+    {
+        let text = int_text(constant);
+        add(
+            SIGNED_BYTE,
+            priority,
+            format!("Bad comparison of signed byte with {text} in {label}"),
+            vec![text, label.to_string()],
+        );
+        return;
     }
     if nonnegative(context, value, 0) || narrowed.contains(&node.id()) {
         let zero = constant == 0 && second.id() == right.id() && matches!(op, "<" | ">=");

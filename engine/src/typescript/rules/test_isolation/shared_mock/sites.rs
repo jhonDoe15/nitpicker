@@ -1,7 +1,9 @@
 //! `mock-sites.mts`: where a test file creates, clears and counts the calls of its mocks.
+use crate::typescript::rules::support::nodes::called_on;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::chain_of;
 use crate::typescript::rules::test_runtime::runner_apis::{Apis, member_name};
+use std::borrow::Cow;
 
 const CLEARING_METHODS: [&str; 4] = ["mockClear", "mockReset", "mockRestore", "resetCalls"];
 const COUNT_MATCHERS: [&str; 5] = [
@@ -55,16 +57,9 @@ pub fn runner_call(apis: &Apis, node: Node, lists: Lists) -> bool {
             .is_some_and(|callee| runner_member(apis, callee, lists))
 }
 
-fn called_object(node: Node) -> Option<Node> {
-    let callee = node
-        .node("callee")
-        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
-    callee.node("object")
-}
-
 fn chain_root(node: Node) -> Node {
     let links = chain_of(Some(node), |current| {
-        called_object(current).filter(|object| object.is("CallExpression"))
+        called_on(current).filter(|object| object.is("CallExpression"))
     });
     links.last().copied().unwrap_or(node)
 }
@@ -83,10 +78,7 @@ pub fn mocked_module(apis: &Apis, call: Node) -> Option<(String, Option<&'static
         crate::typescript::rules::support::view::Value::Text(..) => first.text("value")?.into_owned(),
         _ => return None,
     };
-    Some((
-        source,
-        called_object(call).and_then(|object| apis.kind_of_object(object)),
-    ))
+    Some((source, called_on(call).and_then(|object| apis.kind_of_object(object))))
 }
 
 /// A call of one of the runner's methods for every mock, or a call that gets it as an argument (`afterEach(vi.clearAllMocks)`).
@@ -130,7 +122,7 @@ fn unwrap_mocked<'v>(apis: &Apis, wrapped: Node<'v>) -> Node<'v> {
 fn identifier_name(apis: &Apis, node: Option<Node>) -> Option<String> {
     let target = unwrap_mocked(apis, node?);
     if target.is("Identifier") {
-        target.name().map(|name| name.into_owned())
+        target.name().map(Cow::into_owned)
     } else {
         None
     }

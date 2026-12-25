@@ -164,9 +164,9 @@ impl<'f> Reader<'f> {
             let name = node.child_by_field_name("name").filter(|_| kind.starts_with("scoped_"));
             for kid in kids {
                 if Some(kid) == name {
-                    self.raw(kid, words)
+                    self.raw(kid, words);
                 } else {
-                    self.read(kid, bound, words)
+                    self.read(kid, bound, words);
                 }
             }
         }

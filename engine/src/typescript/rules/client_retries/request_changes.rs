@@ -78,7 +78,7 @@ fn code_run_between<'v>(file: &File<'_, '_, 'v>, request: Node<'v>, whole: Node<
 }
 
 fn changes_own_field(values: &[Node], regions: &[Node]) -> bool {
-    let nodes = regions.iter().flat_map(|region| region.descendants());
+    let nodes = regions.iter().flat_map(Node::descendants);
     let changed = nodes
         .filter(|node| node.is("ThisExpression") && is_change(*node))
         .filter_map(|node| node.parent());
@@ -101,8 +101,7 @@ fn code_behind<'v>(file: &File<'_, '_, 'v>, value: Node<'v>) -> Vec<Node<'v>> {
             let owner = node.ancestors().find(|parent| parent.is("ClassBody")).filter(|_| own);
             return owner
                 .zip(member_name(node))
-                .map(|(owner, name)| own_methods(owner, &name))
-                .unwrap_or_default();
+                .map_or_default(|(owner, name)| own_methods(owner, &name));
         }
         let callee = node.node("callee").filter(|_| node.is("CallExpression"));
         let called = callee.and_then(|callee| resolve_function(file, unwrapped(callee)));
@@ -163,7 +162,7 @@ pub fn sends_the_same_request<'v>(file: &File<'_, '_, 'v>, request: Node<'v>, ou
     }
     let switches =
         |node: Node| node.is("CallExpression") && SWITCHES.is_match(&called_name(node)) && !is_last_step(node);
-    let mut sent = read.iter().flat_map(|value| value.descendants());
+    let mut sent = read.iter().flat_map(Node::descendants);
     !(whole.descendants().into_iter().any(switches)
         || sent.any(|node| picks_another(node) || is_upload(node))
         || changes_own_field(&read, &regions))

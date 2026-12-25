@@ -9,6 +9,7 @@ use super::facts::{Body, Declared};
 use crate::typescript::ParsedFile;
 use crate::typescript::lines::LineTable;
 use crate::typescript::rules::support::view::{Node, View};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
@@ -85,7 +86,7 @@ impl Lower<'_> {
         let mut found = HashSet::new();
         for node in owner.descendants() {
             let name = match node.kind() {
-                "Identifier" if self.component => node.text("name").map(|name| name.into_owned()),
+                "Identifier" if self.component => node.text("name").map(Cow::into_owned),
                 "MemberExpression" if !self.component && !node.flag("computed") => {
                     let property = node.node("property");
                     let private = property.is_some_and(|it| it.is("PrivateIdentifier"));

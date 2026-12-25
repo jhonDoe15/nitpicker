@@ -6,7 +6,8 @@ mod tools;
 mod type_roots;
 
 use crate::typescript::rules::handlers::walk::enclosing_function;
-use crate::typescript::rules::patterns::syntax::callee_name_of;
+use crate::typescript::rules::support::nodes::callee_name;
+
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
@@ -32,7 +33,7 @@ pub fn name_of_call(node: Node) -> String {
     if !node.is("CallExpression") {
         return String::new();
     }
-    node.node("callee").and_then(callee_name_of).unwrap_or_default()
+    node.node("callee").and_then(callee_name).unwrap_or_default()
 }
 
 /// `findVariable(context, node, node.name)`: the name looked up along the scopes from the one at the node.

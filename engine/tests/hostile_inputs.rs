@@ -5,6 +5,7 @@ mod hostile;
 use hostile::inputs::{self, FIXED, Language, SCALABLE, UNBALANCED};
 use hostile::runs::{self, SUBCOMMANDS, Subcommand, Workspace};
 use std::sync::Mutex;
+use std::sync::PoisonError;
 use std::time::Duration;
 
 /// Runs one test at a time, so the timings are not disturbed by the other tests of this file.
@@ -41,7 +42,7 @@ fn of(language: Language) -> impl Iterator<Item = &'static Subcommand> {
 }
 
 fn lock() -> std::sync::MutexGuard<'static, ()> {
-    ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[test]

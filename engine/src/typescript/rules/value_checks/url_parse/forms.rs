@@ -1,8 +1,9 @@
 //! The shapes of `new URL(...)` and `decodeURI(...)` calls, and the text that cannot fail to parse.
 use crate::typescript::rules::patterns::syntax::{resolve_constant, string_value};
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unparenthesized_type, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const MAX_PARTS: usize = 100;
 const PARSED_MEMBERS: [&str; 3] = ["href", "url", "origin"];
@@ -26,16 +27,6 @@ pub fn is_url_constructor(node: Node) -> bool {
             && is_named_identifier(node.node("property"), "URL"))
 }
 
-fn without_parens(mut node: Node) -> Node {
-    while node.is("TSParenthesizedType") {
-        match node.node("typeAnnotation") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
 fn is_url_typed(scopes: &Scopes, node: Node) -> bool {
     if !node.is("Identifier") {
         return false;
@@ -53,7 +44,7 @@ fn is_url_typed(scopes: &Scopes, node: Node) -> bool {
     let annotation = holder
         .and_then(|holder| holder.node("typeAnnotation"))
         .and_then(|annotation| annotation.node("typeAnnotation"))
-        .map(without_parens);
+        .map(unparenthesized_type);
     annotation.is_some_and(|annotation| {
         annotation.is("TSTypeReference") && is_named_identifier(annotation.node("typeName"), "URL")
     })
@@ -65,7 +56,7 @@ pub fn global_call_name(node: Node) -> Option<String> {
     }
     let callee = node.node("callee")?;
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     if callee.is("MemberExpression")
         && is_named_identifier(callee.node("object"), "globalThis")
@@ -74,7 +65,7 @@ pub fn global_call_name(node: Node) -> Option<String> {
         return callee
             .node("property")
             .and_then(|property| property.name())
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
     }
     None
 }

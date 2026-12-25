@@ -3,7 +3,7 @@ mod calls;
 mod targets;
 mod uses;
 
-pub use calls::{callee_name, is_leaving_call, throwing_names};
+pub use calls::{is_leaving_call, throwing_names};
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;

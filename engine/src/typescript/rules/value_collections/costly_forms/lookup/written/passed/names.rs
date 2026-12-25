@@ -65,7 +65,7 @@ fn is_private(function: Node) -> bool {
     !holder.is_some_and(|holder| holder.is("ExportNamedDeclaration") || holder.is("ExportDefaultDeclaration"))
 }
 
-fn argument_at<'v>(used: Node<'v>, index: usize) -> Option<Node<'v>> {
+fn argument_at(used: Node<'_>, index: usize) -> Option<Node<'_>> {
     let call = used
         .parent()
         .filter(|call| call.is("CallExpression") && call.node("callee") == Some(used))?;

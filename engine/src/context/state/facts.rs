@@ -70,6 +70,16 @@ pub struct Check {
 }
 
 impl Value {
+    /// The value, or the source text on one line when nothing is known about it.
+    pub fn or_written(self, source: &str) -> Value {
+        match self {
+            Value::Opaque | Value::Present => Value::Source {
+                text: source.split_whitespace().collect::<Vec<_>>().join(" "),
+            },
+            known => known,
+        }
+    }
+
     pub fn mentions(&self, name: &str) -> bool {
         let word = |c: char| !(c.is_alphanumeric() || c == '_' || c == '$' || c == '#');
         match self {

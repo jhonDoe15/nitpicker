@@ -47,9 +47,9 @@ fn sink(context: &Context, node: Node) -> Option<String> {
     let arguments = node.child_by_field_name("arguments")?;
     let listed: Vec<Node> = crate::engine::source::named_children(arguments);
     let first = listed.first()?;
-    if !resolver
+    if resolver
         .type_of(*first)
-        .is_some_and(|kind| kind.name() == "java.lang.String")
+        .is_none_or(|kind| kind.name() != "java.lang.String")
     {
         return None;
     }
@@ -103,10 +103,10 @@ fn folded(context: &Context, node: Node) -> Option<String> {
                 .child_by_field_name("operator")
                 .is_some_and(|operator| context.text(operator) == "+") =>
         {
-            if !context
+            if context
                 .resolver
                 .type_of(node)
-                .is_some_and(|kind| kind.name() == "java.lang.String")
+                .is_none_or(|kind| kind.name() != "java.lang.String")
             {
                 return None;
             }

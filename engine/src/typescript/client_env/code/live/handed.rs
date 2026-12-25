@@ -10,7 +10,7 @@ use oxc_ast::ast::{
 use oxc_semantic::NodeId;
 use oxc_span::GetSpan;
 
-impl<'m, 'b> Live<'m, 'b> {
+impl<'b> Live<'_, 'b> {
     /// The public variables that the settings around `id`, or a constant they name, have as keys, without reading each
     /// of them literally.
     fn wanted_keys(&self, id: NodeId) -> Vec<String> {
@@ -21,7 +21,9 @@ impl<'m, 'b> Live<'m, 'b> {
             .find(|above| matches!(above.kind(), AstKind::CallExpression(_)));
         let around = call.map_or(self.module.span(id), |call| call.kind().span());
         let named = self.module.within(around).filter_map(|(_, kind)| match kind {
-            AstKind::IdentifierReference(identifier) => self.module.initializer(identifier).map(|init| init.span()),
+            AstKind::IdentifierReference(identifier) => {
+                self.module.initializer(identifier).map(oxc_span::GetSpan::span)
+            }
             _ => None,
         });
         let parts = std::iter::once(around).chain(named);

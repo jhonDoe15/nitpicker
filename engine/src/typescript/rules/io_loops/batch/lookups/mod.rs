@@ -4,6 +4,7 @@ mod finders;
 pub mod plan;
 
 pub(super) use finders::{extends_client, has_no_middleware};
+use std::borrow::Cow;
 
 use super::imports::ImportEdit;
 use super::loops::effects::is_always_reached;
@@ -82,9 +83,7 @@ impl<'v> Ask<'_, '_, 'v> {
             .value_type
             .as_ref()
             .filter(|_| is_typescript_file(self.context.file.path));
-        let generic = typed
-            .map(|value| format!("<{}, {value}>", scalar_name(lookup.key_type)))
-            .unwrap_or_default();
+        let generic = typed.map_or_default(|value| format!("<{}, {value}>", scalar_name(lookup.key_type)));
         lines.extend([
             format!("const {map} = new Map{generic}();"),
             format!("for (let {index} = 0; {index} < {list}.length; {index} += {CHUNK}) {{"),
@@ -118,13 +117,11 @@ impl<'v> Ask<'_, '_, 'v> {
             .node("id")
             .filter(|id| id.is("Identifier"))
             .and_then(|id| id.name())
-            .map(|name| name.into_owned())
-            .unwrap_or_default();
+            .map_or_default(Cow::into_owned);
         let mut column = lookup.key_name.chars();
         let column = column
             .next()
-            .map(|first| first.to_uppercase().chain(column).collect::<String>())
-            .unwrap_or_default();
+            .map_or_default(|first| first.to_uppercase().chain(column).collect::<String>());
         let picked = self.free_names(
             found.hoist_before,
             [

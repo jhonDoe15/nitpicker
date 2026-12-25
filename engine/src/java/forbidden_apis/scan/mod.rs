@@ -72,7 +72,7 @@ impl<'a> Scan<'a> {
 
     pub(super) fn matches_suppress(&self, internal: &str) -> bool {
         let wanted = binary(internal);
-        self.suppress.iter().any(|name| *name == wanted)
+        self.suppress.contains(&wanted)
     }
 
     pub(super) fn report(
@@ -100,7 +100,7 @@ impl<'a> Scan<'a> {
             .iter()
             .chain(&class.invisible_annotations)
             .map(|annotation| &annotation.desc);
-        for desc in listed.map(|desc| desc.to_string()) {
+        for desc in listed.map(ToString::to_string) {
             if deprecated && desc == DEPRECATED {
                 continue;
             }
@@ -108,7 +108,7 @@ impl<'a> Scan<'a> {
             let found = self.checker.annotation(&desc);
             self.report(found, "annotation on class declaration".into(), -1, None);
         }
-        for desc in self.extras.class.iter() {
+        for desc in &self.extras.class {
             let found = self.checker.annotation(desc);
             self.report(found, "type annotation on class declaration".into(), -1, None);
         }

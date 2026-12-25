@@ -3,9 +3,10 @@ use super::Context;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::hierarchy::annotation_names;
-use super::junit_init::{is_junit4_test_class_of_any_kind, members};
+use super::junit_init::is_junit4_test_class_of_any_kind;
 use super::symbol_key::{SymbolKey, declared_key, reference_key};
 use crate::engine::source::{named_children, parent, walk};
+use crate::java::helpers::class_members;
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::javac::locals::is_use;
 use crate::java::types::model::Type;
@@ -39,7 +40,7 @@ pub fn rule_not_run(context: &Context, root: Node) {
         if context.suppressed("RuleNotRun", class) || !is_junit4_test_class_of_any_kind(context, class) {
             continue;
         }
-        for field in members(class)
+        for field in class_members(class)
             .into_iter()
             .filter(|member| member.kind() == "field_declaration")
         {

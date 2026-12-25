@@ -18,11 +18,9 @@ const ARITHMETIC: &str = "Math";
 const LENGTH: &str = "length";
 const SIZES: [&str; 3] = [LENGTH, "size", "count"];
 
-fn declared<'v>(declaration: Option<Node<'v>>) -> Vec<Node<'v>> {
+fn declared(declaration: Option<Node<'_>>) -> Vec<Node<'_>> {
     let declaration = declaration.filter(|declaration| declaration.is("VariableDeclaration"));
-    let declarators = declaration
-        .map(|declaration| declaration.nodes("declarations"))
-        .unwrap_or_default();
+    let declarators = declaration.map_or_default(|declaration| declaration.nodes("declarations"));
     declarators
         .into_iter()
         .filter_map(|declarator| declarator.node("id"))
@@ -76,9 +74,7 @@ fn is_read_of(node: Node, name: &str) -> bool {
 
 fn stepped_names(nodes: &[Node], bindings: &[Binding]) -> Vec<String> {
     let names_of = |node: &Node| {
-        let names = written_target(*node)
-            .map(|target| target_names(Some(target)))
-            .unwrap_or_default();
+        let names = written_target(*node).map_or_default(|target| target_names(Some(target)));
         let steps = !node.is("AssignmentExpression") || node.text("operator").as_deref() != Some("=");
         let reads_itself = |name: &String| takes_picked(&[*node], bindings, &|each| is_read_of(each, name));
         names

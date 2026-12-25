@@ -295,15 +295,12 @@ fn use_of(file: &SourceFile, scope: &FileScope, index: &TypeIndex, reference: No
         facts.unknown.insert(key);
         return;
     }
-    let method = up
-        .child_by_field_name("name")
-        .map(|name| file.text_of(name))
-        .unwrap_or_default();
+    let method = up.child_by_field_name("name").map_or_default(|name| file.text_of(name));
     let arguments = arguments_of(up);
-    if let ("set", [value]) = (method, arguments.as_slice()) {
-        if let Some(setter) = passing_setter(file, scope, index, up, *value).filter(|setter| setter.0 == key.0) {
-            facts.setters.insert(setter, key.clone());
-        }
+    if let ("set", [value]) = (method, arguments.as_slice())
+        && let Some(setter) = passing_setter(file, scope, index, up, *value).filter(|setter| setter.0 == key.0)
+    {
+        facts.setters.insert(setter, key.clone());
     }
     match (method, arguments.as_slice()) {
         ("remove", []) => {

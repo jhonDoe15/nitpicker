@@ -3,6 +3,7 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_runtime::production_runtime::first_token;
+use std::borrow::Cow;
 
 const RULE: &str = "integration-test-uses-approved-harness";
 const DEFAULT_APPROVED_FUNCTIONS: [&str; 1] = ["startApp"];
@@ -13,7 +14,7 @@ fn approved(context: &Context, key: &str, fallback: &[&str]) -> Vec<String> {
         .setting(&format!("{RULE}.{key}"))
         .and_then(|json| serde_json::from_str(json).ok())
         .flatten();
-    given.unwrap_or_else(|| fallback.iter().map(|name| name.to_string()).collect())
+    given.unwrap_or_else(|| fallback.iter().map(ToString::to_string).collect())
 }
 
 fn imported_name(specifier: Node) -> Option<String> {
@@ -23,7 +24,7 @@ fn imported_name(specifier: Node) -> Option<String> {
     } else {
         imported.text("value")
     };
-    name.map(|name| name.into_owned())
+    name.map(Cow::into_owned)
 }
 
 fn is_named_in(node: Option<Node>, names: &[String]) -> bool {

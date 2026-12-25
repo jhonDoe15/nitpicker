@@ -4,7 +4,7 @@ use crate::typescript::rules::fan_out::resolve::{Env, is_function_node, member_n
 use crate::typescript::rules::lookups::fixed::Fixed;
 use crate::typescript::rules::runtime::walk::walk;
 use crate::typescript::rules::support::declared::{Declared, Module, annotation_of, constant_value, declaration_of};
-use crate::typescript::rules::support::nodes::unparenthesized_type;
+use crate::typescript::rules::support::nodes::{member_root, unparenthesized_type};
 use crate::typescript::rules::support::view::{Node, Value};
 
 const SAME_OR_FEWER: [&str; 6] = ["filter", "map", "sort", "toSorted", "reverse", "toReversed"];
@@ -121,14 +121,6 @@ struct List<'a, 'v> {
     root: Node<'v>,
 }
 
-fn root_of(node: Node) -> Node {
-    let mut root = node;
-    while let Some(object) = root.node("object").filter(|_| root.is("MemberExpression")) {
-        root = object;
-    }
-    root
-}
-
 fn declaration_name<'v>(env: &Env<'_, '_, 'v>, node: Node<'v>) -> Option<Node<'v>> {
     Some(node)
         .filter(|node| node.is("Identifier"))
@@ -191,7 +183,8 @@ fn limits<'v>(env: &Env<'_, '_, 'v>, module: Module, test: Node<'v>, list: &List
     let of_list = size.is("MemberExpression")
         && member_name(size).as_deref() == Some("length")
         && size.node("object").is_some_and(|object| {
-            env.text(object) == list.text && declaration_name(env, root_of(object)) == declaration_name(env, list.root)
+            env.text(object) == list.text
+                && declaration_name(env, member_root(object)) == declaration_name(env, list.root)
         });
     test.is("BinaryExpression")
         && [">", ">=", "<", "<="].contains(&operator.as_ref())
@@ -251,7 +244,7 @@ pub fn is_checked_size<'v>(env: &Env<'_, '_, 'v>, module: Module, collection: No
     let node = list_of(collection);
     let list = List {
         text: env.text(node),
-        root: root_of(node),
+        root: member_root(node),
     };
     let before = earlier(at);
     let is_check = |node: &Node<'v>| {

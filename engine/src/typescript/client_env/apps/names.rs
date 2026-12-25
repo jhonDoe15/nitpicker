@@ -82,9 +82,10 @@ impl App {
             .iter()
             .find_map(|prefix| name.strip_prefix(prefix))
             .unwrap_or(name);
-        match self.is_public(name) {
-            true => name.to_string(),
-            false => format!("{}{bare}", self.prefix()),
+        if self.is_public(name) {
+            name.to_string()
+        } else {
+            format!("{}{bare}", self.prefix())
         }
     }
 }

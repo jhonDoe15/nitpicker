@@ -3,6 +3,7 @@ use super::trees::{decorator_name, decorators, has_version_option, options_have_
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -40,7 +41,7 @@ fn form_of(table: &NodeTable) -> Option<Form> {
         .filter(|statement| table.kind(*statement) == kind::IMPORT_DECLARATION)
         .filter_map(|statement| table.child(statement, "moduleSpecifier"))
         .filter(|specifier| table.kind(*specifier) == kind::STRING_LITERAL)
-        .filter_map(|specifier| table.text(specifier).map(|text| text.into_owned()))
+        .filter_map(|specifier| table.text(specifier).map(Cow::into_owned))
         .collect();
     FAMILIES
         .iter()
@@ -152,7 +153,7 @@ impl Types {
         let form = form_of(&table)?;
         let name = table
             .child(index, "name")
-            .and_then(|name| table.text(name).map(|text| text.into_owned()))?;
+            .and_then(|name| table.text(name).map(Cow::into_owned))?;
         (self.entity_mapping(&class, form, &name)? == Mapping::Unversioned).then_some(Entity { name, form })
     }
 }

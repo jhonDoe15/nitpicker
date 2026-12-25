@@ -13,8 +13,7 @@ use tree_sitter::Node;
 
 fn annotations(declaration: Node) -> Vec<Node> {
     modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
         .collect()
@@ -23,8 +22,7 @@ fn annotations(declaration: Node) -> Vec<Node> {
 fn parameters(declaration: Node) -> Vec<Node> {
     declaration
         .child_by_field_name("parameters")
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .collect()

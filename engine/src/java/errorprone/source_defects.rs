@@ -67,7 +67,7 @@ fn is_literal(node: Node) -> bool {
 }
 
 /// `LoopConditionVisitor`: the local variables of a condition made only of them, literals and operators.
-fn condition_variables<'t>(context: &Context, expression: Node<'t>, found: &mut Vec<(usize, String)>) -> bool {
+fn condition_variables(context: &Context, expression: Node<'_>, found: &mut Vec<(usize, String)>) -> bool {
     match expression.kind() {
         "identifier" => {
             let name = context.text(expression);

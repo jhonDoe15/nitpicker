@@ -173,7 +173,7 @@ pub(super) fn literal_text<'a>(expression: Option<&'a Expression<'a>>) -> Option
 
 fn template_text<'a>(template: &'a TemplateLiteral<'a>) -> Option<Option<&'a str>> {
     match (template.quasis.as_slice(), template.expressions.as_slice()) {
-        ([only], []) => Some(only.value.cooked.map(|cooked| cooked.as_str()).unwrap_or(Some(""))),
+        ([only], []) => Some(only.value.cooked.map_or(Some(""), oxc_str::JSStr::as_str)),
         _ => None,
     }
 }

@@ -87,15 +87,14 @@ fn run(context: &mut Context, kind: &Observer) {
             if !is_new(node, kind.class) {
                 continue;
             }
-            match enclosing_target(node) {
-                Some(id) => observers.push((id, node, phase)),
-                None => {
-                    let message = format!(
-                        "{} '{}' instance created in component or custom hook must be assigned to a variable for proper cleanup.",
-                        kind.article, kind.class
-                    );
-                    context.report_range(kind.rule, node.start(), Some(node.end()), message);
-                }
+            if let Some(id) = enclosing_target(node) {
+                observers.push((id, node, phase))
+            } else {
+                let message = format!(
+                    "{} '{}' instance created in component or custom hook must be assigned to a variable for proper cleanup.",
+                    kind.article, kind.class
+                );
+                context.report_range(kind.rule, node.start(), Some(node.end()), message);
             }
             continue;
         }

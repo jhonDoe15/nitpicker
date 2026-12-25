@@ -7,6 +7,7 @@ use super::fields::shapes::{initializer, is_property_assignment, object_entries}
 use super::text_sources;
 use super::tree::{T, Tree, is_pa, key_name, lookup, member_text, string_like};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const PARSE_METHODS: [&str; 5] = ["parse", "safeParse", "parseAsync", "safeParseAsync", "spa"];
 const QUERY_STRING: &str = "query string";
@@ -89,7 +90,7 @@ pub fn callee_name(tree: &Tree, call: Node) -> Option<String> {
         return member_text(callee);
     }
     if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         None
     }

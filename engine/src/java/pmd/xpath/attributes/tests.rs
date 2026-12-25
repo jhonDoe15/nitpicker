@@ -93,7 +93,7 @@ fn source(path: &std::path::Path) -> Option<SourceFile> {
     let names = crate::java::grammar::names::escaped(&text, &tree);
     Some(SourceFile {
         path: path.to_string_lossy().into_owned(),
-        text: text.into(),
+        text,
         tree,
         names,
         lone_returns: Vec::new(),

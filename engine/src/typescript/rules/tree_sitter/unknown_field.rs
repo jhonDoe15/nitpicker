@@ -99,9 +99,7 @@ pub(crate) fn directory_of(path: &str) -> String {
     } else {
         format!(
             "{}/{path}",
-            std::env::current_dir()
-                .map(|dir| dir.display().to_string())
-                .unwrap_or_default()
+            std::env::current_dir().map_or_default(|dir| dir.display().to_string())
         )
     };
     let resolved = normalized(&absolute);
@@ -115,11 +113,11 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let (mut sources, mut literals, mut lookups, mut uses) = (Vec::new(), Vec::new(), Vec::new(), false);
     for node in view.nodes() {
-        if node.is("ImportDeclaration") || node.is("ImportExpression") || node.is("CallExpression") {
-            if let Some(source) = source_of(node) {
-                uses |= is_tree_sitter_binding(&source);
-                sources.push(source);
-            }
+        if (node.is("ImportDeclaration") || node.is("ImportExpression") || node.is("CallExpression"))
+            && let Some(source) = source_of(node)
+        {
+            uses |= is_tree_sitter_binding(&source);
+            sources.push(source);
         }
         if (node.is("Literal") || node.is("TemplateElement"))
             && let Some(text) = string_text(node)

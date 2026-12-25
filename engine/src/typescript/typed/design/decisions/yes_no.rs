@@ -8,10 +8,10 @@ const NEVER_HERE: [&str; 3] = ["never", "unreachable", "exhaustive"];
 /// marks the case as impossible (`assertNever`) says nothing about it.
 pub fn selects(t: T, clause: u32) -> bool {
     let mut statements = t.listed(clause, "statements");
-    if let [block] = statements[..] {
-        if t.kind(block) == K::BLOCK {
-            statements = t.listed(block, "statements");
-        }
+    if let [block] = statements[..]
+        && t.kind(block) == K::BLOCK
+    {
+        statements = t.listed(block, "statements");
     }
     let [only] = statements[..] else {
         return !statements.is_empty();

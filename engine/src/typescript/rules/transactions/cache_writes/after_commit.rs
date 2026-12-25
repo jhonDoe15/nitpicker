@@ -2,6 +2,7 @@
 //! `on('commit', ...)`) within the transaction body.
 use crate::typescript::rules::security_values::{is_function_node, is_text};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const HOOKS: [&str; 2] = ["afterCommit", "onCommit"];
 const EVENT_METHODS: [&str; 2] = ["on", "once"];
@@ -13,8 +14,7 @@ fn is_hook_call(call: Node) -> bool {
     let method = callee
         .node("property")
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default();
+        .map_or_default(Cow::into_owned);
     let event = call
         .nodes("arguments")
         .first()

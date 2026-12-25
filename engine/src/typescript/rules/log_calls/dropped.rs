@@ -19,12 +19,9 @@ fn placeholder_count(text: &str) -> usize {
             continue;
         }
         let mut lookahead = chars.clone();
-        match lookahead.next() {
-            Some(next @ ('s' | 'd' | 'i' | 'f' | 'j' | 'o' | 'O' | '%')) => {
-                count += usize::from(next != '%');
-                chars = lookahead;
-            }
-            _ => {}
+        if let Some(next @ ('s' | 'd' | 'i' | 'f' | 'j' | 'o' | 'O' | '%')) = lookahead.next() {
+            count += usize::from(next != '%');
+            chars = lookahead;
         }
     }
     count

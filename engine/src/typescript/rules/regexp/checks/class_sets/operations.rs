@@ -20,18 +20,12 @@ fn is_negate(run: &Run, id: Id) -> bool {
 fn not(run: &mut Run, id: Id) -> String {
     let raw = run.raw(id);
     let mut characters = raw.chars();
-    let first = characters.next().map(String::from).unwrap_or_default();
+    let first = characters.next().map_or_default(String::from);
     let second = characters.next();
     let rest: String = characters.collect();
     match run.pattern.node(id).kind {
         Kind::CharacterClass | Kind::ExpressionCharacterClass => first + &rest,
-        _ => {
-            first
-                + &second
-                    .map(|second| second.to_lowercase().to_string())
-                    .unwrap_or_default()
-                + &rest
-        }
+        _ => first + &second.map_or_default(|second| second.to_lowercase().to_string()) + &rest,
     }
 }
 
@@ -40,10 +34,11 @@ fn operands(run: &Run, expression: Id) -> Vec<Id> {
     let mut found = Vec::new();
     let mut operand = expression;
     while run.pattern.node(operand).kind == Kind::ClassIntersection {
-        found.insert(0, run.pattern.children(operand)[1]);
+        found.push(run.pattern.children(operand)[1]);
         operand = run.pattern.children(operand)[0];
     }
-    found.insert(0, operand);
+    found.push(operand);
+    found.reverse();
     found
 }
 
@@ -56,10 +51,8 @@ pub fn check(run: &mut Run) {
             Kind::CharacterClass => {
                 conjunction(run, id);
             }
-            Kind::ExpressionCharacterClass => {
-                if !disjunction(run, id) && !subtraction(run, id) {
-                    expressions(run, id);
-                }
+            Kind::ExpressionCharacterClass if !disjunction(run, id) && !subtraction(run, id) => {
+                expressions(run, id);
             }
             _ => {}
         }

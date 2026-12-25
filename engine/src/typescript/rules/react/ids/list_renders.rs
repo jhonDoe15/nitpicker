@@ -1,6 +1,7 @@
 //! `ids/list-renders.mts`: which elements are rendered once per item, and under which name a component is exported.
 use crate::typescript::rules::react::{is_function, name_of, string_of};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const LIST_METHODS: [&str; 2] = ["map", "flatMap"];
 const EQUALITY_OPERATORS: [&str; 4] = ["==", "===", "!=", "!=="];
@@ -18,7 +19,7 @@ pub fn literal_text(node: Option<Node>) -> Option<String> {
         let Value::Node(index) = quasi.get("value") else {
             return None;
         };
-        return quasi.view.at(index).text("cooked").map(|text| text.into_owned());
+        return quasi.view.at(index).text("cooked").map(Cow::into_owned);
     }
     string_of(node)
 }

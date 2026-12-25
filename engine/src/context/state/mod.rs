@@ -168,7 +168,7 @@ fn usage(reason: &str) -> ! {
     engine::stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
 }
 
-fn listed_in(file: &str) -> Vec<String> {
+pub fn listed_in(file: &str) -> Vec<String> {
     let text = crate::cli::args::read(file);
     text.lines()
         .filter(|line| !line.trim().is_empty())

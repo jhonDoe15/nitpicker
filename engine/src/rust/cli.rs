@@ -56,26 +56,25 @@ fn given(command: &'static str, rest: &[String], flags: &[&str]) -> Given {
             _ => roots.push(PathBuf::from(arguments.positional(argument))),
         }
     }
-    let files = match list {
-        Some(list) => args::lines(&list)
+    let files = if let Some(list) = list {
+        args::lines(&list)
             .into_iter()
             .map(|line| match line.split_once('\t') {
                 Some((path, shown)) => (path.to_string(), shown.to_string()),
                 None => (line.clone(), line),
             })
-            .collect(),
-        None => {
-            if roots.is_empty() {
-                args::fail(&format!("{command}: needs --files or a folder"));
-            }
-            if let Some(missing) = roots.iter().find(|root| !root.exists()) {
-                args::fail(&format!("{} does not exist", missing.display()));
-            }
-            walk(&roots)
-                .into_iter()
-                .map(|path| (path.display().to_string(), path.display().to_string()))
-                .collect()
+            .collect()
+    } else {
+        if roots.is_empty() {
+            args::fail(&format!("{command}: needs --files or a folder"));
         }
+        if let Some(missing) = roots.iter().find(|root| !root.exists()) {
+            args::fail(&format!("{} does not exist", missing.display()));
+        }
+        walk(&roots)
+            .into_iter()
+            .map(|path| (path.display().to_string(), path.display().to_string()))
+            .collect()
     };
     Given { files, out, rest: left }
 }

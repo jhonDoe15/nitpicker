@@ -6,6 +6,7 @@ pub mod derived_state;
 pub mod event_handling;
 pub mod resources;
 
+pub use crate::typescript::rules::support::nodes::called_by;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -60,13 +61,6 @@ fn hoisted(scopes: &Scopes, identifier: Node) -> Option<SymbolId> {
         .and_then(|function| function.node("body"))
         .map_or(0, |body| body.start());
     scopes.variable_by_name(&identifier.name()?, start)
-}
-
-/// `identifier.parent` is a call of it.
-pub fn called_by(identifier: Node) -> Option<Node> {
-    identifier
-        .parent()
-        .filter(|parent| parent.is("CallExpression") && parent.node("callee") == Some(identifier))
 }
 
 const MEASURES: [&str; 12] = [

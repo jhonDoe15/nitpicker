@@ -21,7 +21,7 @@ pub struct Access<'a> {
     pub qualifying: String,
 }
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     /// The instance field a name or a field access stands for, with where its object comes from.
     pub fn field(&self, node: Node<'a>) -> Option<Access<'a>> {
         let context = self.context;
@@ -166,7 +166,7 @@ impl Walk<'_, '_> {
 fn stripped(node: Node) -> Node {
     let node = crate::java::types::expr::unwrap(node);
     match node.kind() {
-        "cast_expression" => node.child_by_field_name("value").map(stripped).unwrap_or(node),
+        "cast_expression" => node.child_by_field_name("value").map_or(node, stripped),
         _ => node,
     }
 }

@@ -37,7 +37,7 @@ fn uses(context: &Context, class: &str, name: &str) -> u8 {
         .unwrap_or_default()
 }
 
-fn body_kind<'t>(field: Node<'t>) -> &'t str {
+fn body_kind(field: Node<'_>) -> &str {
     parent(field).map_or("", |body| body.kind())
 }
 
@@ -88,7 +88,7 @@ fn assigned_once(context: &Context, field: Node, class_body: Node, name: &str) -
     let mentions = |node: Node| -> usize {
         let mut count = 0;
         crate::engine::source::walk(node, |part| {
-            count += usize::from(super::fix_compiles_writes::refers(context, part, name))
+            count += usize::from(super::fix_compiles_writes::refers(context, part, name));
         });
         count
     };

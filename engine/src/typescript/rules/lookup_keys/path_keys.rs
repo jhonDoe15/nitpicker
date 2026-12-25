@@ -1,10 +1,11 @@
 //! `path-keys.mts`: a key that adds one step to the path kept in a property (`` `${owner.key}.${field}` `` kept as
 //! `key` again) in a collection whose keys the file splits on the same delimiter.
 use crate::typescript::rules::security_values::{defs, is_text, resolve_constant, variable_of};
-use crate::typescript::rules::support::nodes::name_of;
+use crate::typescript::rules::support::nodes::{function_binding, name_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 const EXTENSION_TEXTS: usize = 3;
 
@@ -21,7 +22,7 @@ fn cooked(quasi: Node) -> Option<String> {
     let Value::Node(value) = quasi.get("value") else {
         return None;
     };
-    quasi.view.at(value).text("cooked").map(|text| text.into_owned())
+    quasi.view.at(value).text("cooked").map(Cow::into_owned)
 }
 
 fn text_of_part(part: Node) -> Option<Node> {
@@ -112,19 +113,8 @@ fn iterated_collection(iterated: Node) -> Option<Node> {
     }
 }
 
-fn bound_function_name(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    function
-        .parent()
-        .filter(|parent| parent.is("VariableDeclarator"))?
-        .node("id")
-        .filter(|id| id.is("Identifier"))
-}
-
 /// The variable itself and, for a parameter of a function of this file, the variables its calls give for it.
-fn given_variables<'s>(scopes: &Scopes<'_, 's>, variable: SymbolId) -> Vec<SymbolId> {
+fn given_variables(scopes: &Scopes<'_, '_>, variable: SymbolId) -> Vec<SymbolId> {
     let mut given = vec![variable];
     let Some(definition) = scopes
         .defs(variable)
@@ -142,7 +132,7 @@ fn given_variables<'s>(scopes: &Scopes<'_, 's>, variable: SymbolId) -> Vec<Symbo
     else {
         return given;
     };
-    let Some(function) = bound_function_name(definition.node).and_then(|name| variable_of(scopes, name)) else {
+    let Some(function) = function_binding(definition.node).and_then(|name| variable_of(scopes, name)) else {
         return given;
     };
     for reference in scopes.references(function) {
@@ -189,8 +179,7 @@ fn is_split_key<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, collection: Node<'s
     let definitions = callee
         .node("object")
         .filter(|object| object.is("Identifier"))
-        .map(|object| defs(scopes, object))
-        .unwrap_or_default();
+        .map_or_default(|object| defs(scopes, object));
     let [definition] = definitions.as_slice() else {
         return false;
     };

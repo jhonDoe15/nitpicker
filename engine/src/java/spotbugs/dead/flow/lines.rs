@@ -66,7 +66,7 @@ fn followed(context: &Context, statement: Node, body: Node, line: usize) -> bool
     let mut node = statement;
     while node.id() != body.id() {
         let Some(holder) = parent(node) else { return false };
-        let mut after = std::iter::successors(node.next_named_sibling(), |next| next.next_named_sibling());
+        let mut after = std::iter::successors(node.next_named_sibling(), Node::next_named_sibling);
         if after.any(|next| code(next) && elsewhere(next)) {
             return true;
         }

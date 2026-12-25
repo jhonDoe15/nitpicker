@@ -191,8 +191,7 @@ fn private_methods(file: &SourceFile, item: Node) -> Vec<String> {
     let private = |named: &str| {
         let traits = |node: &Node| node.kind() == "trait_item" && public(file, *node) != Some(Visibility::Public);
         let mut siblings = crate::engine::source::parent(item)
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter();
         siblings.any(|node| {
             traits(&node)

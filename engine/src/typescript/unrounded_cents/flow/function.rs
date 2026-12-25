@@ -8,7 +8,7 @@ use oxc_span::{GetSpan, Span};
 
 const COLLECTING: [&str; 4] = ["map", "flatMap", "reduce", "from"];
 
-impl<'b> Flow<'_, 'b> {
+impl Flow<'_, '_> {
     pub fn returned(&self, walk: &mut Walk, id: NodeId, here: Span) {
         if let Some(function) = self.nodes.function(id) {
             self.gives(walk, function, here);
@@ -95,8 +95,7 @@ impl<'b> Flow<'_, 'b> {
         let (name, symbol) = self.name_of(function);
         let kept = name.as_deref().is_some_and(names::says_cents);
         let calls: Vec<NodeId> = symbol
-            .map(|symbol| self.nodes.uses(symbol).collect::<Vec<_>>())
-            .unwrap_or_default()
+            .map_or_default(|symbol| self.nodes.uses(symbol).collect::<Vec<_>>())
             .into_iter()
             .filter_map(|used| {
                 let (call, above) = self.nodes.above(used);

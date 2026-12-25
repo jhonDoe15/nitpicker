@@ -155,7 +155,7 @@ pub fn is_orm_call(scope: &QueryScope, call: Node, methods: &[&str]) -> bool {
     let Some(callee) = call.node("callee") else {
         return false;
     };
-    let names = callee.node("object").map(receiver_names).unwrap_or_default();
+    let names = callee.node("object").map_or_default(receiver_names);
     let prisma = names.iter().any(|name| PRISMA_NAME.is_match(name));
     let textual = string_value(call.nodes("arguments").into_iter().next().map(unwrapped)).is_some();
     let method = member_name(callee).is_some_and(|name| methods.contains(&name.as_str()));

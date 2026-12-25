@@ -70,8 +70,7 @@ fn placeholders(written: &str) -> impl Iterator<Item = (&str, &str)> {
 fn annotation_name<'f>(file: &'f SourceFile, node: Node) -> &'f str {
     let name = node
         .child_by_field_name("name")
-        .map(|name| file.text_of(name))
-        .unwrap_or_default();
+        .map_or_default(|name| file.text_of(name));
     name.rsplit('.').next().unwrap_or(name)
 }
 
@@ -113,10 +112,7 @@ fn call(file: &SourceFile, node: Node, environments: &HashSet<&str>, conditional
     let Some(namespace) = namespace(file, node, environments) else {
         return;
     };
-    let given = node
-        .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default();
+    let given = node.child_by_field_name("arguments").map_or_default(named_children);
     let (Some(first), Some(last)) = (given.first(), given.last()) else {
         return;
     };
@@ -138,7 +134,7 @@ fn call(file: &SourceFile, node: Node, environments: &HashSet<&str>, conditional
     }
 }
 
-fn spring_types<'f>(file: &'f SourceFile) -> HashSet<String> {
+fn spring_types(file: &SourceFile) -> HashSet<String> {
     let imports = named_children(file.tree.root_node())
         .into_iter()
         .filter(|node| node.kind() == "import_declaration");
@@ -159,13 +155,13 @@ fn spring_types<'f>(file: &'f SourceFile) -> HashSet<String> {
             ENVIRONMENTS
                 .iter()
                 .filter(|name| imported == "*" || imported == **name)
-                .map(|it| it.to_string()),
+                .map(ToString::to_string),
         );
     }
     types
 }
 
-fn environment_names<'f>(file: &'f SourceFile) -> HashSet<&'f str> {
+fn environment_names(file: &SourceFile) -> HashSet<&str> {
     let types = spring_types(file);
     let (mut spring, mut other) = (HashSet::new(), HashSet::new());
     let mut pending = vec![file.tree.root_node()];

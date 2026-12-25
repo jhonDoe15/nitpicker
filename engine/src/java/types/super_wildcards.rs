@@ -620,7 +620,7 @@ fn written_lower_is_safe(
     let lower = crate::engine::source::named_children(wildcard)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
-        .last();
+        .next_back();
     let Some(Type::Class(lower, arguments)) = lower.and_then(|lower| resolver.generic_type_node(lower)) else {
         return false;
     };
@@ -774,7 +774,7 @@ mod tests {
     fn parameter(name: &str, bounds: &[&str]) -> TypeParameter {
         TypeParameter {
             name: name.to_string(),
-            bounds: bounds.iter().map(|bound| bound.to_string()).collect(),
+            bounds: bounds.iter().map(ToString::to_string).collect(),
         }
     }
 
@@ -785,7 +785,7 @@ mod tests {
                 (
                     declared,
                     parameters,
-                    ancestors.iter().map(|name| name.to_string()).collect(),
+                    ancestors.iter().map(ToString::to_string).collect(),
                 ),
             );
             self

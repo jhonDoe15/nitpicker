@@ -95,7 +95,7 @@ pub fn check(context: &mut Context) {
     let comments = &file.program.comments;
     let mut starts: Option<HashMap<u32, u32>> = None;
     let mut reports: Vec<(u32, u32, String, Option<Edit>)> = Vec::new();
-    for comment in comments.iter() {
+    for comment in comments {
         let span = comment.content_span();
         let value = file.slice(span.start, span.end);
         let (start, end) = (comment.span.start, comment.span.end);
@@ -154,7 +154,7 @@ pub fn check(context: &mut Context) {
         ) {
             Some(doc_text::Problem::Restating(name)) => reports.push(report("restatingDocComment", Some(&name))),
             Some(doc_text::Problem::Long { lines, limit }) => {
-                reports.push(report("longDocComment", Some(&format!("{lines}/{limit}"))))
+                reports.push(report("longDocComment", Some(&format!("{lines}/{limit}"))));
             }
             None => {}
         }

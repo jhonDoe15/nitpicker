@@ -140,8 +140,7 @@ impl<'a> Context<'a> {
         let mut match_type = "";
         for argument in annotation
             .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
         {
             let pair = argument.kind() == "element_value_pair";
             let key = argument

@@ -187,10 +187,7 @@ pub fn mockito_usage(context: &Context, node: Node) {
             return;
         };
         let select = &context.file.text[node.start_byte()..name.end_byte()];
-        let mode = args
-            .get(1)
-            .map(|mode| format!(", {}", context.text(*mode)))
-            .unwrap_or_default();
+        let mode = args.get(1).map_or_default(|mode| format!(", {}", context.text(*mode)));
         let call = &context.text(mock)[context.text(receiver).len()..];
         fixes.push(Fix::replace(
             node.start_byte(),

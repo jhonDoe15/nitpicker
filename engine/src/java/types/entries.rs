@@ -10,6 +10,7 @@ use super::super::super_wildcards::Placed;
 use super::{Archived, Origin};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
@@ -168,7 +169,7 @@ pub(super) fn listed(path: &Path, kind: Kind, jdk: bool, list: impl FnOnce() -> 
         return Arc::new(list());
     };
     let key = key(path, kind);
-    let lock = || store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let lock = || store.lock().unwrap_or_else(PoisonError::into_inner);
     {
         let mut kept = lock();
         kept.clock += 1;
@@ -195,7 +196,7 @@ pub(super) fn listed(path: &Path, kind: Kind, jdk: bool, list: impl FnOnce() -> 
 /// The store's totals: entries listed, listings reused, entries dropped, entries kept now.
 pub fn totals() -> (usize, usize, usize, usize) {
     let Some(store) = STORE.get() else { return (0, 0, 0, 0) };
-    let store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let store = store.lock().unwrap_or_else(PoisonError::into_inner);
     (store.listed, store.reused, store.dropped, store.kept.len())
 }
 
@@ -211,7 +212,7 @@ fn held(listed: &Archived) -> u64 {
 /// About how many bytes the kept entries hold, the JDK's included.
 pub fn bytes_held() -> u64 {
     let Some(store) = STORE.get() else { return 0 };
-    let store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let store = store.lock().unwrap_or_else(PoisonError::into_inner);
     store.kept.values().map(|kept| held(&kept.listed)).sum()
 }
 
@@ -220,7 +221,7 @@ pub fn bytes_held() -> u64 {
 /// still holds a dropped listing keeps it until it ends.
 pub fn evict(named: &HashSet<PathBuf>, free: u64) -> (usize, u64) {
     let Some(store) = STORE.get() else { return (0, 0) };
-    let mut store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut store = store.lock().unwrap_or_else(PoisonError::into_inner);
     let mut candidates: Vec<(u64, Key, u64)> = store
         .kept
         .iter()

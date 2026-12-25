@@ -1,6 +1,7 @@
 //! `moduleBindings` and `importedCalleeName` for the modules whose `*Sync` calls do observable work.
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 const SYNC_MODULES: [&str; 11] = [
@@ -24,7 +25,7 @@ pub struct Bindings {
 }
 
 fn text(node: Node, key: &str) -> Option<String> {
-    node.text(key).map(|text| text.into_owned())
+    node.text(key).map(Cow::into_owned)
 }
 
 fn imported_name(specifier: Node) -> Option<String> {
@@ -80,10 +81,10 @@ fn is_require_of(init: Option<Node>) -> bool {
 }
 
 fn add_require(pattern: Node, bindings: &mut Bindings) {
-    if pattern.is("Identifier") {
-        if let Some(name) = text(pattern, "name") {
-            bindings.namespaces.insert(name);
-        }
+    if pattern.is("Identifier")
+        && let Some(name) = text(pattern, "name")
+    {
+        bindings.namespaces.insert(name);
     }
     if !pattern.is("ObjectPattern") {
         return;
@@ -131,7 +132,7 @@ pub fn imported_callee_name(callee: Node, bindings: &Bindings) -> Option<String>
         let object = callee.node("object").filter(|object| object.is("Identifier"))?;
         let property = callee.node("property").filter(|property| property.is("Identifier"))?;
         if bindings.namespaces.contains(object.name()?.as_ref()) {
-            return property.name().map(|name| name.into_owned());
+            return property.name().map(Cow::into_owned);
         }
     }
     None

@@ -177,12 +177,12 @@ fn empty_block(body: Node) -> bool {
 }
 
 /// If `resource` is the last resource of a try-with-resources with an empty body, returns that body.
-fn empty_try_resource<'a>(resource: Node<'a>) -> Option<Node<'a>> {
+fn empty_try_resource(resource: Node<'_>) -> Option<Node<'_>> {
     let spec = parent(resource).filter(|above| above.kind() == "resource_specification")?;
     let last = named_children(spec)
         .into_iter()
         .filter(|part| part.kind() == "resource")
-        .last()?;
+        .next_back()?;
     if last.id() != resource.id() {
         return None;
     }
@@ -498,7 +498,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             locks,
             catching: false,
         };
-        for parameter in parameters.map(children).unwrap_or_default() {
+        for parameter in parameters.map_or_default(children) {
             let name = parameter.child_by_field_name("name").or_else(|| {
                 children(parameter)
                     .into_iter()
@@ -771,7 +771,7 @@ impl<'c, 'a> Unit<'c, 'a> {
     fn reads_any(&self, node: Node<'a>, wanted: &HashSet<usize>) -> bool {
         let mut found = false;
         crate::engine::source::walk(node, |part| {
-            found |= self.reads.get(&part.id()).is_some_and(|path| wanted.contains(path))
+            found |= self.reads.get(&part.id()).is_some_and(|path| wanted.contains(path));
         });
         found
     }
@@ -780,25 +780,24 @@ impl<'c, 'a> Unit<'c, 'a> {
     /// paths tested for null, and what is stored from `null`, a possibly null result or such a path); for the
     /// dereferences of a body's parameters, the parameters and what is stored from them.
     fn wanted(&self, mode: Mode) -> HashSet<usize> {
-        let mut wanted: HashSet<usize> = match mode {
-            Mode::Dereferences => self.parameters.iter().copied().collect(),
-            _ => {
-                let mut start: HashSet<usize> = (0..self.finder.all.len())
-                    .filter(|path| self.finder.all[*path].checked || self.finder.all[*path].null_constant)
-                    .collect();
-                start.extend(self.tests.iter().flatten().map(|test| test.path));
-                start.extend(
-                    self.effects
-                        .iter()
-                        .flatten()
-                        .flatten()
-                        .filter_map(|effect| match effect {
-                            Effect::MayBeNull(path) => Some(*path),
-                            _ => None,
-                        }),
-                );
-                start
-            }
+        let mut wanted: HashSet<usize> = if mode == Mode::Dereferences {
+            self.parameters.iter().copied().collect()
+        } else {
+            let mut start: HashSet<usize> = (0..self.finder.all.len())
+                .filter(|path| self.finder.all[*path].checked || self.finder.all[*path].null_constant)
+                .collect();
+            start.extend(self.tests.iter().flatten().map(|test| test.path));
+            start.extend(
+                self.effects
+                    .iter()
+                    .flatten()
+                    .flatten()
+                    .filter_map(|effect| match effect {
+                        Effect::MayBeNull(path) => Some(*path),
+                        _ => None,
+                    }),
+            );
+            start
         };
         let nulls = mode != Mode::Dereferences;
         let mut grown = true;
@@ -814,7 +813,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 let mut hit = sources.iter().any(|source| wanted.contains(source));
                 if let Some(from) = from.filter(|_| nulls && !hit) {
                     crate::engine::source::walk(from, |node| {
-                        hit |= node.kind() == "null_literal" || self.nullable_calls.contains_key(&node.id())
+                        hit |= node.kind() == "null_literal" || self.nullable_calls.contains_key(&node.id());
                     });
                 }
                 if hit {
@@ -1014,7 +1013,7 @@ impl<'c, 'a> Unit<'c, 'a> {
         let mut reaching: HashSet<usize> = heads
             .iter()
             .filter(|head| head.kind() == "method_invocation")
-            .map(|head| head.id())
+            .map(Node::id)
             .collect();
         crate::engine::source::walk(self.body, |node| {
             let sides =
@@ -1136,10 +1135,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 if fixed || call.as_ref().is_some_and(|call| forget::boxes(context, call, &listed)) {
                     found.push(Effect::Invalidate(Forget::Statics));
                 }
-                let stored = call
-                    .as_ref()
-                    .map(|call| forget::stores(context, call))
-                    .unwrap_or_default();
+                let stored = call.as_ref().map_or_default(|call| forget::stores(context, call));
                 if !stored.is_empty() {
                     found.push(Effect::Invalidate(Forget::Stores(stored)));
                 }
@@ -1229,10 +1225,10 @@ impl<'c, 'a> Unit<'c, 'a> {
                         .filter(|_| step.kind() != "enhanced_for_statement");
                     found.push(self.assign(to, from));
                     self.note_made(shared, to, from);
-                    if step.kind() == "resource" {
-                        if let Some(body) = empty_try_resource(step) {
-                            self.resource_checks.insert(step.id(), (to, body));
-                        }
+                    if step.kind() == "resource"
+                        && let Some(body) = empty_try_resource(step)
+                    {
+                        self.resource_checks.insert(step.id(), (to, body));
                     }
                 }
             }

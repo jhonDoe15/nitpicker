@@ -40,7 +40,7 @@ fn is_json_parse_argument(node: Node) -> bool {
         })
 }
 
-fn read_uses<'v>(env: Env<'_, '_, 'v>, id: Node<'v>) -> Vec<Node<'v>> {
+pub fn read_uses<'v>(env: Env<'_, '_, 'v>, id: Node<'v>) -> Vec<Node<'v>> {
     let Some(name) = id.name() else { return Vec::new() };
     let reads = references_of(env, id, &name)
         .into_iter()

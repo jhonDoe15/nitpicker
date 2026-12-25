@@ -224,24 +224,24 @@ impl<'f, 'a> FlowInterpreter<'f, 'a> {
         let returned = descriptor::size(descriptor::returns(&call.desc));
         let taint = flow::taint_of(values, 0);
         self.feed_lambdas(at, values, &flow::data_of(values));
-        if &*call.bootstrap.member.owner == LAMBDA_FACTORY {
-            if let Some(Const::Handle(target)) = call.arguments.get(1) {
-                let made = format!("{LAMBDA}{at}");
-                let bound = target.tag == H_INVOKEVIRTUAL || target.tag == H_INVOKEINTERFACE;
-                let member = &target.member;
-                if self.flows.is_project_class(&member.owner) {
-                    self.flow.lambda(
-                        made.clone(),
-                        Call::new(&member.owner, &member.name, &member.desc, bound),
-                        values,
-                    );
-                    return Flow::new(returned, taint, one(made));
-                }
-                if bound && !values.is_empty() && self.flows.library.is_mutator(&member.owner, &member.name) {
-                    self.bound_receivers.insert(made.clone(), values[0].alias().clone());
-                    self.bound_names.insert(made.clone(), member.name.to_string());
-                    return Flow::new(returned, taint, one(made));
-                }
+        if &*call.bootstrap.member.owner == LAMBDA_FACTORY
+            && let Some(Const::Handle(target)) = call.arguments.get(1)
+        {
+            let made = format!("{LAMBDA}{at}");
+            let bound = target.tag == H_INVOKEVIRTUAL || target.tag == H_INVOKEINTERFACE;
+            let member = &target.member;
+            if self.flows.is_project_class(&member.owner) {
+                self.flow.lambda(
+                    made.clone(),
+                    Call::new(&member.owner, &member.name, &member.desc, bound),
+                    values,
+                );
+                return Flow::new(returned, taint, one(made));
+            }
+            if bound && !values.is_empty() && self.flows.library.is_mutator(&member.owner, &member.name) {
+                self.bound_receivers.insert(made.clone(), values[0].alias().clone());
+                self.bound_names.insert(made.clone(), member.name.to_string());
+                return Flow::new(returned, taint, one(made));
             }
         }
         Flow::tainted(returned, taint)

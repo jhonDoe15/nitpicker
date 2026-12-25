@@ -2,13 +2,15 @@
 //! the call that makes it or the values written to it, five steps deep. Run without type information.
 use super::parts::{fragment_of, is_markup};
 use crate::typescript::rules::http_values::origins::counted_write;
-use crate::typescript::rules::patterns::syntax::{callee_name_of, operands_of};
+use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::security_values::leaves::{assigned_writes, declared_writes};
 use crate::typescript::rules::security_values::{defs, resolve_constant, unwrapped, variable_of};
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const NUMBER_CALLS: [&str; 5] = ["Number", "parseInt", "parseFloat", "toFixed", "toPrecision"];
@@ -31,8 +33,8 @@ enum Verdict<'s> {
     Next(Vec<Node<'s>>),
 }
 
-fn callee_name(call: Node) -> String {
-    call.node("callee").and_then(callee_name_of).unwrap_or_default()
+fn called(call: Node) -> String {
+    call.node("callee").and_then(callee_name).unwrap_or_default()
 }
 
 fn is_markup_fragment(node: Node) -> bool {
@@ -45,12 +47,12 @@ fn member_callee(call: Node) -> Option<Node> {
 
 fn is_mapped_join(call: Node) -> bool {
     let receiver = member_callee(call).and_then(|callee| callee.node("object"));
-    callee_name(call) == "join"
-        && receiver.is_some_and(|receiver| receiver.is("CallExpression") && callee_name(receiver) == "map")
+    called(call) == "join"
+        && receiver.is_some_and(|receiver| receiver.is("CallExpression") && called(receiver) == "map")
 }
 
 fn is_entity_replace(call: Node) -> bool {
-    ["replace", "replaceAll"].contains(&callee_name(call).as_str())
+    ["replace", "replaceAll"].contains(&called(call).as_str())
         && call
             .nodes("arguments")
             .into_iter()
@@ -66,7 +68,7 @@ fn root_names(node: Node) -> Vec<String> {
         at += 1;
         match current.kind() {
             "CallExpression" => {
-                names.push(callee_name(current));
+                names.push(called(current));
                 pending.extend(current.node("callee"));
             }
             "AwaitExpression" => pending.extend(current.node("argument")),
@@ -81,18 +83,15 @@ fn owner_name(call: Node) -> String {
     let object = member_callee(call)
         .and_then(|callee| callee.node("object"))
         .filter(|object| object.is("Identifier"));
-    object
-        .and_then(|object| object.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+    object.and_then(|object| object.name()).map_or_default(Cow::into_owned)
 }
 
 fn is_safe_join(call: Node) -> bool {
-    member_callee(call).is_some() && callee_name(call) == "join" && SAFE_NAME.is_match(&owner_name(call))
+    member_callee(call).is_some() && called(call) == "join" && SAFE_NAME.is_match(&owner_name(call))
 }
 
 fn safe_call(call: Node) -> bool {
-    let name = callee_name(call);
+    let name = called(call);
     let owner = owner_name(call);
     root_names(call).iter().any(|root| SAFE_CALL.is_match(root))
         || SAFE_CALL.is_match(&owner)
@@ -151,11 +150,7 @@ fn chain_names(node: Node) -> Vec<String> {
         let property = member
             .node("property")
             .filter(|property| !member.flag("computed") && property.is("Identifier"));
-        names.extend(
-            property
-                .and_then(|property| property.name())
-                .map(|name| name.into_owned()),
-        );
+        names.extend(property.and_then(|property| property.name()).map(Cow::into_owned));
         current = member.node("object");
     }
     names

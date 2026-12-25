@@ -123,9 +123,7 @@ pub fn check(context: &mut Context) {
         }
     }
     for (node, condition, text) in found {
-        let conditions = condition
-            .map(|kind| vec![(kind.to_string(), String::new())])
-            .unwrap_or_default();
+        let conditions = condition.map_or_default(|kind| vec![(kind.to_string(), String::new())]);
         context.report_when(RULE, node.start(), Some(node.end()), text, conditions);
     }
 }

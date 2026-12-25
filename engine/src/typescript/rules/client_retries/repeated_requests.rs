@@ -1,6 +1,7 @@
 //! Whether an attempt does nothing that can fail except send its request.
 use super::built_clients::called_name;
 use super::outer_retries::OuterRetry;
+use crate::typescript::rules::support::nodes::identifier_text;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{member_name, unwrapped};
 
@@ -75,12 +76,6 @@ fn waits_for_more(request: Node, node: Node) -> bool {
         return !node.node("argument").is_some_and(|argument| argument.contains(request));
     }
     node.is("CallExpression") && called_name(node) == "timeout" && request.contains(node)
-}
-
-fn identifier_text(node: Option<Node>) -> Option<String> {
-    node.filter(|node| node.is("Identifier"))
-        .and_then(|node| node.name())
-        .map(|name| name.into_owned())
 }
 
 fn is_command_of(request: Node, node: Node) -> bool {

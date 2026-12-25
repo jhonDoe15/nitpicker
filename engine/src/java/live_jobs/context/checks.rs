@@ -9,10 +9,8 @@ use tree_sitter::Node;
 const DESCRIBES: [&str; 3] = ["as", "describedAs", "withFailMessage"];
 
 static UNTAKEN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(concat!(
-        r"^(?:PENDING|READY|NEW|OPEN|QUEUED|WAITING|CREATED|SCHEDULED|UNSENT|UNPUBLISHED|UNPROCESSED|RETRYING)$",
-    ))
-    .expect("pattern")
+    Regex::new("^(?:PENDING|READY|NEW|OPEN|QUEUED|WAITING|CREATED|SCHEDULED|UNSENT|UNPUBLISHED|UNPROCESSED|RETRYING)$")
+        .expect("pattern")
 });
 static FINISHED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
@@ -42,7 +40,7 @@ pub struct Check<'t, 'f> {
 }
 
 fn arguments(call: Node) -> Vec<Node> {
-    call.field("arguments").map(named_children).unwrap_or_default()
+    call.field("arguments").map_or_default(named_children)
 }
 
 fn count(file: &SourceFile, value: Node) -> Option<u64> {

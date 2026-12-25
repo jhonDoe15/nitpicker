@@ -74,8 +74,7 @@ pub fn clauses(context: &Context, class: Node) {
                     let types = children(list)
                         .into_iter()
                         .find(|part| part.kind() == "type_list")
-                        .map(named_children)
-                        .unwrap_or_default();
+                        .map_or_default(named_children);
                     written_types.extend(types.into_iter().filter(|part| !part.kind().ends_with("comment")));
                 }
             }
@@ -284,12 +283,10 @@ pub fn reference(context: &Context, node: Node) {
     let index = context.resolver.index;
     let name = children(node)
         .last()
-        .map(|last| context.text(*last).to_string())
-        .unwrap_or_default();
+        .map_or_default(|last| context.text(*last).to_string());
     let first = children(node)
         .first()
-        .map(|first| context.text(*first).to_string())
-        .unwrap_or_default();
+        .map_or_default(|first| context.text(*first).to_string());
     if index.immutable_uses().contains(&name)
         || name == "new"
             && index.immutable_uses().contains(

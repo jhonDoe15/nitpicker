@@ -5,7 +5,7 @@ use super::{Term, is_statement};
 
 const MAX_PASSES: usize = 100;
 
-fn child_context(node: &Term, index: usize, boolean_context: bool) -> bool {
+pub fn child_context(node: &Term, index: usize, boolean_context: bool) -> bool {
     match node.kind {
         "if" => index == 0,
         "unary" => node.value() == Some("!"),

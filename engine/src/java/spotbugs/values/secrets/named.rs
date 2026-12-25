@@ -161,7 +161,7 @@ fn declares_parameter(context: &Context, body: Node, name: &str) -> bool {
     let listed = body.child_by_field_name("parameters");
     if let Some(listed) = listed {
         walk(listed, |part| {
-            found |= part.kind() == "identifier" && context.text(part) == name
+            found |= part.kind() == "identifier" && context.text(part) == name;
         });
     }
     found
@@ -211,7 +211,7 @@ fn derived(context: &Context, node: Node, depth: usize) -> Option<String> {
     let given = arguments(node);
     let listed: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
     let on = returns::made_on(context, &call);
-    if let Some(row) = jdk::row(&context.resolver.index, &on, &call.method.name, &listed.join(",")) {
+    if let Some(row) = jdk::row(context.resolver.index, &on, &call.method.name, &listed.join(",")) {
         if row.result.level != Level::Safe || row.result.params.count_ones() != 1 {
             return None;
         }
@@ -260,11 +260,8 @@ fn derived(context: &Context, node: Node, depth: usize) -> Option<String> {
     same(each, true)
 }
 
-fn parameter_names<'t>(context: &Context, method: Node<'t>) -> Vec<String> {
-    let listed = method
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+fn parameter_names(context: &Context, method: Node<'_>) -> Vec<String> {
+    let listed = method.child_by_field_name("parameters").map_or_default(named_children);
     listed
         .into_iter()
         .filter(|part| part.kind().ends_with("parameter"))

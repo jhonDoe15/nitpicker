@@ -152,7 +152,7 @@ pub fn get_class_on_enum(context: &Context, call: Node) {
     let Some(resolved) = context.resolver.resolve_call(call) else {
         return;
     };
-    if resolved.method.is_static || !resolved.method.parameters.is_empty() {
+    if !resolved.method.takes_only_receiver() {
         return;
     }
     let Some(object) = call.child_by_field_name("object") else {
@@ -235,15 +235,14 @@ pub fn collector_should_not_use_state(context: &Context, call: Node) {
     let mut stateful = false;
     for part in crate::engine::source::children(call) {
         crate::engine::source::walk(part, |inner| {
-            if inner.kind() == "object_creation_expression" {
-                if let Some(body) = crate::engine::source::children(inner)
+            if inner.kind() == "object_creation_expression"
+                && let Some(body) = crate::engine::source::children(inner)
                     .into_iter()
                     .find(|part| part.kind() == "class_body")
-                {
-                    stateful |= super::members::members(body).into_iter().any(|member| {
-                        member.kind() == "field_declaration" && !crate::java::helpers::has_modifier(member, "final")
-                    });
-                }
+            {
+                stateful |= super::members::members(body).into_iter().any(|member| {
+                    member.kind() == "field_declaration" && !crate::java::helpers::has_modifier(member, "final")
+                });
             }
         });
     }

@@ -8,6 +8,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::invariance::is_plain_path;
 use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name};
 use crate::typescript::rules::repeated_work::{plain, text_of};
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
@@ -44,22 +45,12 @@ fn callback_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> 
         })
 }
 
-pub fn callee_name_of(callee: Node) -> Option<String> {
-    if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
-    }
-    let property = callee
-        .node("property")
-        .filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))?;
-    property.name().map(|name| name.into_owned())
-}
-
 fn zip_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> Option<Node<'s>> {
     let arguments = call.list("arguments");
     let (Some(Some(first)), Some(Some(second))) = (arguments.first().copied(), arguments.get(1).copied()) else {
         return None;
     };
-    if callee_name_of(call.node("callee")?).as_deref() != Some("zip") {
+    if callee_name(call.node("callee")?).as_deref() != Some("zip") {
         return None;
     }
     uneven_side(scopes, text, [first, second], &[], call)

@@ -1,8 +1,9 @@
 //! `sql-sinks.mts`: the call a text goes to, a raw-SQL method, a query builder clause or a query call, read from
 //! where the text is written or from the reads of the variable that holds it.
-use crate::typescript::rules::queries::chains::assigned_target;
-use crate::typescript::rules::security_values::leaves::leaf_values;
+
+use crate::typescript::rules::queries::sql_sinks::{callee_name, owner_name};
 use crate::typescript::rules::security_values::{member_name, resolve_constant, unwrapped, variable_of};
+use crate::typescript::rules::support::nodes::assignment_target;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -66,35 +67,6 @@ fn folded(name: &str) -> String {
 
 fn has(names: &[&str], name: &Option<String>) -> bool {
     name.as_deref().is_some_and(|name| names.contains(&name))
-}
-
-fn callee_name<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> Option<String> {
-    let target = unwrapped(callee);
-    if target.is("MemberExpression") {
-        return member_name(target);
-    }
-    if !target.is("Identifier") {
-        return None;
-    }
-    match leaf_values(scopes, Some(target))
-        .into_iter()
-        .find(|leaf| leaf.is("MemberExpression"))
-    {
-        Some(alias) => member_name(alias),
-        None => target.name().map(|name| name.into_owned()),
-    }
-}
-
-fn owner_name(callee: Node) -> Option<String> {
-    let owner = unwrapped(callee.node("object")?);
-    if owner.is("Identifier") {
-        return owner.name().map(|name| name.into_owned());
-    }
-    if owner.is("MemberExpression") {
-        member_name(owner)
-    } else {
-        None
-    }
 }
 
 fn builder_step<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<'s>> {
@@ -180,8 +152,8 @@ fn consuming_sink<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Sink> {
 }
 
 /// `variableSink`: the sink a read of the variable gives its value to, a sink other than a plain query first.
-pub fn variable_sink<'s>(scopes: &Scopes<'_, 's>, variable: Option<SymbolId>) -> Option<Sink> {
-    let references = variable.map(|variable| scopes.references(variable)).unwrap_or_default();
+pub fn variable_sink(scopes: &Scopes<'_, '_>, variable: Option<SymbolId>) -> Option<Sink> {
+    let references = variable.map_or_default(|variable| scopes.references(variable));
     let sinks: Vec<Sink> = references
         .into_iter()
         .filter(|reference| reference.read)
@@ -196,7 +168,7 @@ pub fn variable_sink<'s>(scopes: &Scopes<'_, 's>, variable: Option<SymbolId>) ->
 
 /// `sinkFor`: the sink of the text where it is written, or of the variable it is assigned to.
 pub fn sink_for<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Sink> {
-    let target = assigned_target(node).filter(|target| target.is("Identifier"));
+    let target = assignment_target(node).filter(|target| target.is("Identifier"));
     consuming_sink(scopes, node)
         .or_else(|| variable_sink(scopes, target.and_then(|target| variable_of(scopes, target))))
 }

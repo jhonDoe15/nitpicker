@@ -55,7 +55,7 @@ pub fn read(data: &[u8]) -> Option<(String, Vec<Method>)> {
             access: (method.access & 0xffff) as u16,
             name: method.name.to_string(),
             descriptor: method.desc.to_string(),
-            events: method.code.as_ref().map(events).unwrap_or_default(),
+            events: method.code.as_ref().map_or_default(events),
         })
         .collect();
     Some((dotted(&class.name), methods))

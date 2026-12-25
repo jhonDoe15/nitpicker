@@ -89,10 +89,13 @@ impl Resolver {
         }
         if let Description::Parsed(Some(main)) = self.description(dir) {
             let own = dir.join(DESCRIPTION);
-            if tried != Some(own.as_path()) && !main.is_empty() && main != "." && main != "./" {
-                if let Some(found) = self.main(dir, &main, &own, depth)? {
-                    return Ok(Some(found));
-                }
+            if tried != Some(own.as_path())
+                && !main.is_empty()
+                && main != "."
+                && main != "./"
+                && let Some(found) = self.main(dir, &main, &own, depth)?
+            {
+                return Ok(Some(found));
             }
         }
         self.as_file(&dir.join("index"))

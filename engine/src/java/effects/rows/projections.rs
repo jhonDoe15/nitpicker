@@ -157,15 +157,15 @@ impl Projections<'_> {
 
     fn getter(&self, flow: &MethodFlow, uses: &Uses, index: usize) -> Option<String> {
         let users = uses.of(index);
-        if let [user] = users[..] {
-            if flow.call(user).is_some_and(|stream| &*stream.name == "stream") {
-                let next = uses.of(user);
-                return if let [map] = next[..] {
-                    self.mapped(flow, map)
-                } else {
-                    None
-                };
-            }
+        if let [user] = users[..]
+            && flow.call(user).is_some_and(|stream| &*stream.name == "stream")
+        {
+            let next = uses.of(user);
+            return if let [map] = next[..] {
+                self.mapped(flow, map)
+            } else {
+                None
+            };
         }
         let mut iterator = None;
         for user in users {
@@ -180,7 +180,7 @@ impl Projections<'_> {
     }
 
     fn mapped(&self, flow: &MethodFlow, map: usize) -> Option<String> {
-        if !flow.call(map).is_some_and(|call| &*call.name == "map") {
+        if flow.call(map).is_none_or(|call| &*call.name != "map") {
             return None;
         }
         for lambda in self.program.lambdas(flow).iter() {
@@ -202,7 +202,7 @@ impl Projections<'_> {
 
     fn looped(&self, flow: &MethodFlow, uses: &Uses, iterator: usize) -> Option<String> {
         for next in uses.of(iterator) {
-            if !flow.call(next).is_some_and(|call| &*call.name == "next") {
+            if flow.call(next).is_none_or(|call| &*call.name != "next") {
                 continue;
             }
             if let Some(found) = self.program.loops(flow).iter().find(|found| found.contains(next)) {

@@ -2,7 +2,7 @@ use super::*;
 use crate::typescript::typed::serve::serve;
 
 fn args(text: &[&str]) -> Vec<String> {
-    text.iter().map(|arg| arg.to_string()).collect()
+    text.iter().map(ToString::to_string).collect()
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn sends_each_distinct_settings_list_once() {
     let listed = |path: &str, settings: &[&str]| Listed {
         path: path.into(),
         display: path.into(),
-        settings: settings.iter().map(|text| text.to_string()).collect(),
+        settings: settings.iter().map(ToString::to_string).collect(),
     };
     let files = [
         listed("a.ts", &["r.k=1"]),

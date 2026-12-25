@@ -1,5 +1,16 @@
 //! Small questions about ESTree view nodes that many rules ask: names, wrappers and parenthesized types.
 use super::view::{Node, Value};
+use std::borrow::Cow;
+
+mod names;
+mod places;
+mod shapes;
+mod values;
+
+pub use names::*;
+pub use places::*;
+pub use shapes::*;
+pub use values::*;
 
 pub const ASSERTIONS: &[&str] = &[
     "TSAsExpression",
@@ -65,7 +76,7 @@ pub fn is_identifier_in(node: Option<Node>, names: &[&str]) -> bool {
 
 /// The name of a node that may be missing.
 pub fn name_of(node: Option<Node>) -> Option<String> {
-    node?.name().map(|name| name.into_owned())
+    node?.name().map(Cow::into_owned)
 }
 
 /// Whether the node is a function with a body of its own.
@@ -83,8 +94,7 @@ pub fn enclosing_function(node: Node) -> Option<Node> {
 
 /// Whether the node is the callee of a call.
 pub fn is_called(node: Node) -> bool {
-    node.parent()
-        .is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node))
+    fills(node, "CallExpression", "callee")
 }
 
 /// The next call of a chain: `a().b()` around `a()`.
@@ -100,7 +110,7 @@ pub fn chained_call(call: Node) -> Option<Node> {
 /// The text of a string literal.
 pub fn literal_text(node: Option<Node>) -> Option<String> {
     let node = node.filter(|node| node.is("Literal") && matches!(node.get("value"), Value::Text(..)))?;
-    node.text("value").map(|value| value.into_owned())
+    node.text("value").map(Cow::into_owned)
 }
 
 /// Whether the name is `use` followed by a capital letter.
@@ -131,7 +141,7 @@ pub fn literal_string(node: Node) -> Option<String> {
         return None;
     }
     match node.get("value") {
-        value @ Value::Text(..) => node.view.text(value).map(|text| text.into_owned()),
+        value @ Value::Text(..) => node.view.text(value).map(Cow::into_owned),
         _ => None,
     }
 }

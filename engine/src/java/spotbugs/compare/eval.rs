@@ -14,7 +14,7 @@ const STATEMENTS: &[&str] = &[
     "throw_statement",
 ];
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     pub fn kind_of(&self, node: Node) -> Option<Type> {
         self.context.resolver.type_of(node)
     }
@@ -239,10 +239,9 @@ impl<'c, 'a> Walk<'c, 'a> {
             if let Some(object) = left
                 .child_by_field_name("object")
                 .filter(|object| !matches!(object.kind(), "this" | "super"))
+                && !matches!(context.resolver.receiver(object), Some(Receiver::Static(_)))
             {
-                if !matches!(context.resolver.receiver(object), Some(Receiver::Static(_))) {
-                    self.eval(object);
-                }
+                self.eval(object);
             }
         } else if left.kind() == "array_access" {
             for part in named_children(left) {
@@ -324,8 +323,7 @@ impl<'c, 'a> Walk<'c, 'a> {
     fn binary(&mut self, node: Node<'a>) -> Value {
         let operator = node
             .child_by_field_name("operator")
-            .map(|operator| operator.kind())
-            .unwrap_or_default();
+            .map_or_default(|operator| operator.kind());
         let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
             return self.plain(None);
         };

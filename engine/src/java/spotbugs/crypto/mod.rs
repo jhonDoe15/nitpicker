@@ -195,7 +195,7 @@ pub fn crypto<'a>(context: &Context<'a>, declared: &[Node<'a>], fields: &Fields)
                 .into_iter()
                 .find(|part| part.kind() == "class_body")
         });
-        let members = body.map(place::members).unwrap_or_default();
+        let members = body.map_or_default(place::members);
         for method in &methods {
             calls(context, &own, method, fields);
         }

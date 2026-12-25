@@ -102,7 +102,7 @@ const UNITS: &[&str] = &[
     "FieldDeclaration",
 ];
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     pub(super) fn has_modifier(&self, id: u32, word: &str) -> bool {
         self.kids_named(id, "ModifierList").first().is_some_and(|list| {
             matches!(self.tree.attribute(self.file, *list, "EffectiveModifiers"), Some(Value::List(all)) if all.iter().any(|one| &**one == word))
@@ -290,12 +290,11 @@ impl<'a, 't> Machine<'a, 't> {
                 return None;
             }
             match self.name(up) {
-                "SynchronizedStatement" if self.first_kid(up) != Some(at) => match self.block_monitor(up) {
-                    Some(monitor) => {
+                "SynchronizedStatement" if self.first_kid(up) != Some(at) => {
+                    if let Some(monitor) = self.block_monitor(up) {
                         monitors.insert(monitor);
                     }
-                    None => {}
-                },
+                }
                 name if UNITS.contains(&name) => {
                     monitors.extend(self.method_monitor(up));
                     return Some((up, monitors));

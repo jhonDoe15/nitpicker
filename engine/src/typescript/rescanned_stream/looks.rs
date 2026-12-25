@@ -86,7 +86,7 @@ struct Reading<'s, 'b> {
     seen: HashSet<NodeId>,
 }
 
-impl<'b> Reading<'_, 'b> {
+impl Reading<'_, '_> {
     fn read(&mut self, region: Span, depth: usize) {
         let sources = self.sources;
         for (id, kind) in sources.nodes.within(region) {
@@ -131,7 +131,7 @@ impl<'b> Reading<'_, 'b> {
 }
 
 impl Looks {
-    pub fn of<'b>(sources: &Sources<'b>, lengths: &Lengths, add: &Add) -> Looks {
+    pub fn of(sources: &Sources<'_>, lengths: &Lengths, add: &Add) -> Looks {
         let mut reading = Reading {
             sources,
             add,

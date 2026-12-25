@@ -10,6 +10,7 @@ use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
 use crate::typescript::rules::security_values::{
     call_name, is_function_node, member_name, static_key, string_value, unwrapped,
 };
+use crate::typescript::rules::support::nodes::is_assignment_left;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::whole_rows::boolean_uses::is_boolean_use;
@@ -74,7 +75,7 @@ fn identifier_uses<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, held: Held
     )
 }
 
-fn joined<'s>(parts: Vec<Uses<'s>>) -> Uses<'s> {
+fn joined(parts: Vec<Uses<'_>>) -> Uses<'_> {
     if parts.is_empty() {
         return None;
     }
@@ -260,9 +261,7 @@ fn is_presence_test(node: Node) -> bool {
 }
 
 fn is_written(member: Node) -> bool {
-    member.parent().is_some_and(|parent| {
-        parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(member))
-    })
+    member.parent().is_some_and(|parent| parent.is("UpdateExpression")) || is_assignment_left(member)
 }
 
 fn member_uses<'s>(member: Node<'s>, site: Node<'s>, held: Held<'s>) -> Uses<'s> {

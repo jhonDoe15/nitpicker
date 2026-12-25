@@ -28,9 +28,7 @@ pub fn visibility(file: &SourceFile, item: Node) -> Visibility {
     let written = named_children(item)
         .into_iter()
         .find(|child| child.kind() == "visibility_modifier");
-    let text: String = written
-        .map(|node| file.text_of(node).split_whitespace().collect())
-        .unwrap_or_default();
+    let text: String = written.map_or_default(|node| file.text_of(node).split_whitespace().collect());
     match text.as_str() {
         "" | "pub(self)" => Visibility::Hidden,
         "pub" => Visibility::Exported,

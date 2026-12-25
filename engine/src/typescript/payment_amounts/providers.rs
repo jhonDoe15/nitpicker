@@ -123,7 +123,7 @@ fn stripe<'a>(call: &Call<'_, 'a>) -> Option<Found<'a>> {
 }
 
 fn paypal<'a>(call: &Call<'_, 'a>) -> Option<Found<'a>> {
-    let method = call.segments.last().map(String::as_str).unwrap_or_default();
+    let method = call.segments.last().map_or_default(String::as_str);
     let (from, name) = source(call);
     if method == "requestBody" && name.contains("OrdersCreateRequest") {
         return found(call, "PayPal", 0, &[&["purchase_units", "amount", "value"]]);

@@ -8,7 +8,7 @@ fn write(path: &Path, bytes: usize) {
 fn estimated(families: &[&[&str]]) -> u64 {
     let mut counted = Counted::default();
     for family in families {
-        counted.arguments(&family.iter().map(|argument| argument.to_string()).collect::<Vec<_>>());
+        counted.arguments(&family.iter().map(ToString::to_string).collect::<Vec<_>>());
     }
     counted.total().source_bytes
 }

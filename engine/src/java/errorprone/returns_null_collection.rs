@@ -16,10 +16,10 @@ const COLLECTIONS: [&str; 4] = [
 
 pub fn returns_null_collection(context: &Context, node: Node) {
     if node.tag() != "return_statement"
-        || !named_children(node)
+        || named_children(node)
             .into_iter()
             .find(|value| !value.tag().ends_with("comment"))
-            .is_some_and(|value| value.tag() == "null_literal")
+            .is_none_or(|value| value.tag() != "null_literal")
     {
         return;
     }

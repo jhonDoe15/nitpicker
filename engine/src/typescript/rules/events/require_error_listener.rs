@@ -8,7 +8,7 @@ use super::names::Env;
 use super::names::resolve::{member_name, resolve_constant, resolve_function, unwrapped};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::string_value;
-use crate::typescript::rules::support::nodes::{is_function, name_of};
+use crate::typescript::rules::support::nodes::{fills, is_function, name_of};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 
@@ -50,10 +50,7 @@ fn has_other_this(node: Node, root: Node) -> bool {
 }
 
 fn is_this_alias(node: Node) -> bool {
-    node.is("ThisExpression")
-        && node
-            .parent()
-            .is_some_and(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(node))
+    node.is("ThisExpression") && fills(node, "VariableDeclarator", "init")
 }
 
 fn field_references<'v>(class_body: Node<'v>, key: &str, written: Option<Node<'v>>) -> Vec<Node<'v>> {
@@ -73,7 +70,7 @@ fn field_references<'v>(class_body: Node<'v>, key: &str, written: Option<Node<'v
     found
 }
 
-fn variable_references<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>, written: Option<Node<'v>>) -> Option<Vec<Node<'v>>> {
+fn variable_references<'v>(env: &Env<'_, 'v>, node: Node<'v>, written: Option<Node<'v>>) -> Option<Vec<Node<'v>>> {
     let symbol = env.scopes.variable_named(node)?;
     let declared: Vec<Node> = env
         .scopes
@@ -91,14 +88,14 @@ fn variable_references<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>, written: Optio
     )
 }
 
-fn listener_function<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
+fn listener_function<'v>(env: &Env<'_, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
     match node {
         Some(node) if is_function(node) => Some(node),
         other => resolve_function(env, other),
     }
 }
 
-fn is_server_receiver<'a, 'v>(env: &Env<'a, 'v>, receiver: Node<'v>) -> bool {
+fn is_server_receiver<'v>(env: &Env<'_, 'v>, receiver: Node<'v>) -> bool {
     let target = unwrapped(receiver);
     if !target.is("Identifier") {
         return is_server_creation(env, Some(target));
@@ -113,7 +110,7 @@ fn is_server_receiver<'a, 'v>(env: &Env<'a, 'v>, receiver: Node<'v>) -> bool {
     definition.is_some_and(|definition| is_server_creation(env, definition.node.node("init")))
 }
 
-fn connection_listener<'a, 'v>(env: &Env<'a, 'v>, call: Node<'v>) -> Option<Node<'v>> {
+fn connection_listener<'v>(env: &Env<'_, 'v>, call: Node<'v>) -> Option<Node<'v>> {
     let arguments = call.nodes("arguments");
     if is_server_creation(env, Some(call)) {
         return arguments
@@ -140,7 +137,7 @@ fn report_unhandled(found: &mut Vec<Found>, env: &Env, node: Node, name: &str, r
     }
 }
 
-fn check_variable<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Node<'v>, identifier: Node<'v>) {
+fn check_variable<'v>(found: &mut Vec<Found>, env: &Env<'_, 'v>, node: Node<'v>, identifier: Node<'v>) {
     if let Some(references) = variable_references(env, identifier, Some(identifier)) {
         report_unhandled(
             found,
@@ -152,13 +149,7 @@ fn check_variable<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Node<
     }
 }
 
-fn check_field<'a, 'v>(
-    found: &mut Vec<Found>,
-    env: &Env<'a, 'v>,
-    node: Node<'v>,
-    key: &str,
-    written: Option<Node<'v>>,
-) {
+fn check_field<'v>(found: &mut Vec<Found>, env: &Env<'_, 'v>, node: Node<'v>, key: &str, written: Option<Node<'v>>) {
     if let Some(class_body) = node.ancestors().find(|ancestor| ancestor.is("ClassBody")) {
         report_unhandled(
             found,
@@ -170,7 +161,7 @@ fn check_field<'a, 'v>(
     }
 }
 
-fn check_connection<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Node<'v>) {
+fn check_connection<'v>(found: &mut Vec<Found>, env: &Env<'_, 'v>, node: Node<'v>) {
     let Some(listener) = connection_listener(env, node) else {
         return;
     };
@@ -189,7 +180,7 @@ fn check_connection<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Nod
     }
 }
 
-fn check_assignment<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Node<'v>) {
+fn check_assignment<'v>(found: &mut Vec<Found>, env: &Env<'_, 'v>, node: Node<'v>) {
     let operator = node.text("operator");
     let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else {
         return;
@@ -204,7 +195,7 @@ fn check_assignment<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Nod
     }
 }
 
-fn check_declarator<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Node<'v>) {
+fn check_declarator<'v>(found: &mut Vec<Found>, env: &Env<'_, 'v>, node: Node<'v>) {
     let (Some(id), Some(init)) = (node.node("id"), node.node("init")) else {
         return;
     };
@@ -217,7 +208,7 @@ fn check_declarator<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Nod
     }
 }
 
-fn check_property<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Node<'v>) {
+fn check_property<'v>(found: &mut Vec<Found>, env: &Env<'_, 'v>, node: Node<'v>) {
     let (Some(key), Some(value)) = (
         node.node("key").and_then(|key| key_name(key, node.flag("computed"))),
         node.node("value"),

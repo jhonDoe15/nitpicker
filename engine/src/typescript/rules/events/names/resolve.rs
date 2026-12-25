@@ -1,27 +1,16 @@
 //! `constant-resolution.mts`, `security-values.mts` and the node views of the ESLint plugin, on the ESTree view.
 use super::Env;
-use crate::typescript::rules::patterns::syntax::string_value;
-use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, is_function, name_of, unwrap};
+use crate::typescript::rules::patterns::syntax::{constant_initializer, string_value};
+use crate::typescript::rules::support::nodes::{ASSERTIONS, TYPE_WRAPPERS, is_function, name_of, unwrap};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
-
-const MAX_RESOLVE_DEPTH: usize = 8;
 
 /// `unwrapped` of `security-values.mts`.
 pub fn unwrapped(node: Node) -> Node {
     unwrap(node, TYPE_WRAPPERS)
 }
-fn unwrap_types(mut node: Node) -> Node {
-    while matches!(
-        node.kind(),
-        "TSAsExpression" | "TSSatisfiesExpression" | "TSNonNullExpression" | "TSTypeAssertion"
-    ) {
-        match node.node("expression") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+fn unwrap_types(node: Node) -> Node {
+    unwrap(node, ASSERTIONS)
 }
 
 pub fn is_call(node: Node) -> bool {
@@ -65,11 +54,11 @@ pub fn static_key(property: Node) -> Option<String> {
 }
 
 /// `resolveConstant`: follows `const` identifiers to their initializers, looking through type assertions.
-pub fn resolve_constant<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
+pub fn resolve_constant<'v>(env: &Env<'_, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
     let mut chain = vec![unwrap_types(node?)];
     let mut index = 0;
     while index < chain.len() {
-        if let Some(next) = constant_initializer(env, chain[index], index) {
+        if let Some(next) = constant_initializer(env.scopes, chain[index], index) {
             chain.push(unwrap_types(next));
         }
         index += 1;
@@ -77,23 +66,8 @@ pub fn resolve_constant<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> Op
     chain.last().copied()
 }
 
-fn constant_initializer<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>, depth: usize) -> Option<Node<'v>> {
-    if !node.is("Identifier") || depth > MAX_RESOLVE_DEPTH {
-        return None;
-    }
-    let definitions = env.scopes.defs(env.scopes.variable_named(node)?);
-    let [definition] = definitions.as_slice() else {
-        return None;
-    };
-    let declaration = definition.node.parent()?;
-    let constant = definition.kind == DefKind::Variable
-        && declaration.text("kind").as_deref() == Some("const")
-        && definition.node.node("id").is_some_and(|id| id.is("Identifier"));
-    if constant { definition.node.node("init") } else { None }
-}
-
 /// `resolveFunction`: the function an identifier names, declared once as a function or a `const` function.
-pub fn resolve_function<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
+pub fn resolve_function<'v>(env: &Env<'_, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
     let node = node.filter(|node| node.is("Identifier"))?;
     let definitions = env.scopes.defs(env.scopes.variable_named(node)?);
     let [definition] = definitions.as_slice() else {

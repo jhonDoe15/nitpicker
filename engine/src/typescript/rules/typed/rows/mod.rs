@@ -42,7 +42,7 @@ impl Types {
             self.refuse("no type for loaded rows");
             return None;
         };
-        self.entity_number_index(&rows)
+        self.number_index_type(&rows)
             .filter(|element| element.flags & LOOSE_TYPES == 0)
     }
 
@@ -70,8 +70,7 @@ impl Types {
         };
         let declarations = self
             .property(&element, name)
-            .map(|symbol| symbol.declarations.clone())
-            .unwrap_or_default();
+            .map_or_default(|symbol| symbol.declarations.clone());
         !declarations.is_empty() && declarations.iter().all(|declaration| self.is_column(declaration))
     }
 

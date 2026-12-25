@@ -70,7 +70,7 @@ impl Summaries {
                 let found = self.cut_sites(program, &callee, &body.key, &memo.1, depth);
                 let own = std::mem::replace(&mut *self.trace.borrow_mut(), outer);
                 let sum = found?;
-                let seen: Rc<[Seen]> = own.map(Trace::flat).unwrap_or_default();
+                let seen: Rc<[Seen]> = own.map_or_default(Trace::flat);
                 self.pruned.borrow_mut().insert(memo, (sum.clone(), seen.clone()));
                 (sum, seen)
             }

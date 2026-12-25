@@ -121,8 +121,7 @@ fn parameter_rule(context: &Context, format: Node, name: Node, arguments: &[Node
 fn written_type(context: &Context, declaration: Node, name: Option<Node>) -> String {
     let written = declaration
         .child_by_field_name("type")
-        .map(|kind| context.text(kind))
-        .unwrap_or_default();
+        .map_or_default(|kind| context.text(kind));
     if written != "var" {
         return written.to_string();
     }
@@ -133,16 +132,14 @@ fn written_type(context: &Context, declaration: Node, name: Option<Node>) -> Str
     value
         .or(name)
         .and_then(|node| context.resolver.type_of(node))
-        .map(|found| super::compat::qualified(&found))
-        .unwrap_or_else(|| written.to_string())
+        .map_or_else(|| written.to_string(), |found| super::compat::qualified(&found))
 }
 
 /// An annotation as javac prints it: a lone unnamed argument is the element `value`.
 fn annotation_text(context: &Context, annotation: Node) -> String {
     let arguments = annotation
         .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default();
+        .map_or_default(named_children);
     let (Some(name), [only]) = (annotation.child_by_field_name("name"), arguments.as_slice()) else {
         return super::javac_print::annotation_printed(context.file, annotation);
     };
@@ -154,9 +151,7 @@ fn annotation_text(context: &Context, annotation: Node) -> String {
 
 /// A declaration as javac prints it: each annotation on a line of its own, then the flags, the type and the name.
 fn declaration_text(context: &Context, declaration: Node, declarator: Node) -> String {
-    let parts = crate::java::helpers::modifiers(declaration)
-        .map(children)
-        .unwrap_or_default();
+    let parts = crate::java::helpers::modifiers(declaration).map_or_default(children);
     let annotations: String = parts
         .iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
@@ -170,8 +165,7 @@ fn declaration_text(context: &Context, declaration: Node, declarator: Node) -> S
     let written = written_type(context, declaration, declarator.child_by_field_name("name"));
     let name = declarator
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let mut text = annotations;
     text.extend(modifiers.iter().map(|keyword| format!("{keyword} ")));
     text.push_str(&format!("{written} {name}"));
@@ -240,8 +234,7 @@ fn strict(context: &Context, format: Node, arguments: &[Node]) -> Option<String>
         "identifier" => context.text(format),
         "field_access" => format
             .child_by_field_name("field")
-            .map(|field| context.text(field))
-            .unwrap_or_default(),
+            .map_or_default(|field| context.text(field)),
         _ => "",
     };
     let binding = (!name.is_empty())
@@ -388,7 +381,7 @@ fn pattern_binding<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option
             "type_pattern" => named_children(node)
                 .into_iter()
                 .filter(|part| !part.kind().ends_with("comment"))
-                .last()
+                .next_back()
                 .filter(|part| part.kind() == "identifier"),
             _ => None,
         };
@@ -409,10 +402,7 @@ fn record_component<'t>(context: &Context, usage: Node<'t>, name: &str) -> Optio
             "compact_constructor_declaration" => compact = Some(node),
             "class_body" => {
                 let record = parent(node).filter(|holder| holder.kind() == "record_declaration")?;
-                let components = record
-                    .child_by_field_name("parameters")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let components = record.child_by_field_name("parameters").map_or_default(named_children);
                 let component = components.into_iter().find(|part| {
                     part.child_by_field_name("name")
                         .is_some_and(|written| context.text(written) == name)
@@ -537,7 +527,7 @@ pub fn format_string_annotation(context: &Context, node: Node) {
             }
         }
         "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
-            declaration(context, node)
+            declaration(context, node);
         }
         _ => {}
     }

@@ -62,46 +62,44 @@ pub fn of(inputs: &Inputs, first: &Setter, second: &Setter, asked: [&Term; 2]) -
         &asked[1].shown,
     );
     let when = format!("when both `{from}` and `{to}` are given");
-    match (&first.half, &second.half) {
-        (
-            Half::Operator {
-                name: lost,
-                written: one,
-                ..
-            },
-            Half::Operator {
-                name: kept,
-                written: other,
-                ..
-            },
-        ) => {
-            let (a, b) = (condition(inputs, first), condition(inputs, second));
-            if ORDERS.contains(&key) {
-                return format!(
-                    "`{key}` keeps only its last value, so `{lost}` is lost {when} and only `{kept}` counts. Put both \
-                     into one list, in the order that counts."
-                );
-            }
-            let (one, other) = (flat(one), flat(other));
-            let fix = format!(
-                "...(({a} || {b}) && {{ {}: {{ ...({a} && {{ {one} }}), ...({b} && {{ {other} }}) }} }})",
-                first.written_key,
+    if let (
+        Half::Operator {
+            name: lost,
+            written: one,
+            ..
+        },
+        Half::Operator {
+            name: kept,
+            written: other,
+            ..
+        },
+    ) = (&first.half, &second.half)
+    {
+        let (a, b) = (condition(inputs, first), condition(inputs, second));
+        if ORDERS.contains(&key) {
+            return format!(
+                "`{key}` keeps only its last value, so `{lost}` is lost {when} and only `{kept}` counts. Put both \
+                 into one list, in the order that counts."
             );
-            format!(
-                "`{key}` keeps only its last value, so `{lost}` is lost {when} and only `{kept}` counts. Put both into \
-                 one value: `{fix}`."
-            )
         }
-        _ => {
-            let list = match key {
-                "AND" | "OR" => "AND",
-                "$nor" => "$nor",
-                _ => "$and",
-            };
-            format!(
-                "`{key}` keeps only its last value, so the first list is lost {when} and only the second counts. Put \
-                 both into one `{list}` list, so that both count."
-            )
-        }
+        let (one, other) = (flat(one), flat(other));
+        let fix = format!(
+            "...(({a} || {b}) && {{ {}: {{ ...({a} && {{ {one} }}), ...({b} && {{ {other} }}) }} }})",
+            first.written_key,
+        );
+        format!(
+            "`{key}` keeps only its last value, so `{lost}` is lost {when} and only `{kept}` counts. Put both into \
+             one value: `{fix}`."
+        )
+    } else {
+        let list = match key {
+            "AND" | "OR" => "AND",
+            "$nor" => "$nor",
+            _ => "$and",
+        };
+        format!(
+            "`{key}` keeps only its last value, so the first list is lost {when} and only the second counts. Put \
+             both into one `{list}` list, so that both count."
+        )
     }
 }

@@ -46,9 +46,10 @@ fn rows(root: &PathBuf, sources: &[&str]) -> Vec<String> {
         .map(|source| format!("{}\t{source}\n", root.join("src").join(source).display()))
         .collect();
     std::fs::write(root.join("files.tsv"), files).expect("list");
-    let output = match sources[0].ends_with(".java") {
-        true => engine(root, &["src", "--custom-rules", "rule.yaml", "--rules", "custom/p"]),
-        false => engine(
+    let output = if sources[0].ends_with(".java") {
+        engine(root, &["src", "--custom-rules", "rule.yaml", "--rules", "custom/p"])
+    } else {
+        engine(
             root,
             &[
                 "typescript-lint",
@@ -59,7 +60,7 @@ fn rows(root: &PathBuf, sources: &[&str]) -> Vec<String> {
                 "--files",
                 "files.tsv",
             ],
-        ),
+        )
     };
     assert_eq!(
         output.status.code(),

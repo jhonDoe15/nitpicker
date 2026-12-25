@@ -14,12 +14,12 @@ pub enum SourceField {
 }
 
 /// `importedName`: the module member a node stands for.
-pub fn imported_name<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>, modules: Modules) -> Option<String> {
+pub fn imported_name<'v>(env: &Env<'_, 'v>, node: Node<'v>, modules: Modules) -> Option<String> {
     imported_function(env, unwrapped(node), &env.bindings(modules))
 }
 
 /// `calledName`: the module member a call or `new` calls.
-pub fn called_name<'a, 'v>(env: &Env<'a, 'v>, call: Node<'v>, modules: Modules) -> Option<String> {
+pub fn called_name<'v>(env: &Env<'_, 'v>, call: Node<'v>, modules: Modules) -> Option<String> {
     let callee = unwrapped(call.node("callee")?);
     let bindings = env.bindings(modules);
     if call.is("NewExpression") && is_module_value(env, Some(callee), &bindings) {
@@ -28,7 +28,7 @@ pub fn called_name<'a, 'v>(env: &Env<'a, 'v>, call: Node<'v>, modules: Modules) 
     imported_function(env, callee, &bindings)
 }
 
-fn source_of<'a, 'v>(env: &Env<'a, 'v>, call: Node<'v>, field: SourceField) -> bool {
+fn source_of<'v>(env: &Env<'_, 'v>, call: Node<'v>, field: SourceField) -> bool {
     EMITTER_SOURCES.iter().any(|entry| {
         let names = match field {
             SourceField::Factories => entry.factories,
@@ -43,7 +43,7 @@ fn is_member_call(call: Node) -> bool {
     call.is("CallExpression") && call.node("callee").is_some_and(|callee| callee.is("MemberExpression"))
 }
 
-pub fn listens_for_errors<'a, 'v>(env: &Env<'a, 'v>, call: Node<'v>) -> bool {
+pub fn listens_for_errors<'v>(env: &Env<'_, 'v>, call: Node<'v>) -> bool {
     let event = string_value(resolve_constant(env, call.nodes("arguments").first().copied()));
     let callee = call.node("callee").and_then(member_name);
     is_listen_method(callee.as_deref()) && event.as_deref() == Some("error")
@@ -75,7 +75,7 @@ fn branches_of(node: Node) -> Vec<Option<Node>> {
     }
 }
 
-fn is_unheard_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
+fn is_unheard_creation<'v>(env: &Env<'_, 'v>, node: Node<'v>) -> bool {
     let chain = chained_calls(node);
     let (root, calls) = chain
         .split_last()
@@ -86,14 +86,14 @@ fn is_unheard_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
     !heard && root.is_some_and(|root| is_direct_creation(env, root))
 }
 
-pub fn is_emitter_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
+pub fn is_emitter_creation<'v>(env: &Env<'_, 'v>, node: Node<'v>) -> bool {
     branches_of(node)
         .into_iter()
         .flatten()
         .any(|branch| is_unheard_creation(env, branch))
 }
 
-fn is_direct_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
+fn is_direct_creation<'v>(env: &Env<'_, 'v>, node: Node<'v>) -> bool {
     let target = unwrapped(node);
     match target.kind() {
         "CallExpression" => source_of(env, target, SourceField::Factories),
@@ -102,7 +102,7 @@ fn is_direct_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
     }
 }
 
-pub fn is_server_creation<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> bool {
+pub fn is_server_creation<'v>(env: &Env<'_, 'v>, node: Option<Node<'v>>) -> bool {
     node.map(unwrapped)
         .is_some_and(|target| is_call(target) && source_of(env, target, SourceField::Servers))
 }

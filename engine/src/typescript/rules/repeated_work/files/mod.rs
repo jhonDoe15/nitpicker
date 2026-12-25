@@ -10,6 +10,7 @@ use crate::typescript::rules::repeated_work::exits::pure_work::is_fs_read;
 use crate::typescript::rules::repeated_work::{is_global, plain};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const READS: &[&str] = &["readFile", "readFileSync", "readJson", "readJsonSync"];
 
@@ -45,7 +46,7 @@ pub fn is_input_read(scopes: &Scopes, node: Option<Node>) -> bool {
             continue;
         }
         let name = if callee.is("Identifier") {
-            callee.name().map(|name| name.into_owned())
+            callee.name().map(Cow::into_owned)
         } else {
             member_name(callee)
         };

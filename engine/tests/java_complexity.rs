@@ -125,7 +125,7 @@ fn rule_part(rule: &str, pattern: &str) -> Option<String> {
 
 fn found(rule: &str, group: &str, cases: &BTreeMap<String, String>) -> Lines {
     let project = Project::new(group, cases);
-    let Some(query) = rule_part(rule, r#">.*?<!\[CDATA\[(.*?)\]\]>"#) else {
+    let Some(query) = rule_part(rule, r">.*?<!\[CDATA\[(.*?)\]\]>") else {
         return project.lines(std::iter::empty());
     };
     let rules = serde_json::json!([{

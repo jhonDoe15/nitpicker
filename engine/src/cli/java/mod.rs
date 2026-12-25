@@ -29,7 +29,7 @@ pub fn call_argument(arguments: &mut Args, argument: &str, call: &mut Call) -> b
         "--test-only" => options.test_only = true,
         "--encoding" => {
             options.encoding =
-                engine::encoding::named(&arguments.value("--encoding")).unwrap_or_else(|problem| args::fail(&problem))
+                engine::encoding::named(&arguments.value("--encoding")).unwrap_or_else(|problem| args::fail(&problem));
         }
         _ if java::settings::argument(arguments, argument, options) => {}
         _ => return false,
@@ -127,14 +127,13 @@ pub fn selected(
 
 /// The files of a call: its `--files` list, else the Java files under its roots.
 pub fn files_of(call: &Call) -> Vec<PathBuf> {
-    match &call.file_list {
-        Some(list) => args::read(list).lines().map(PathBuf::from).collect(),
-        None => {
-            if let Some(missing) = call.roots.iter().find(|root| !root.exists()) {
-                args::fail(&format!("{} does not exist", missing.display()));
-            }
-            engine::runner::collect_files(&call.roots, &java::Java)
+    if let Some(list) = &call.file_list {
+        args::read(list).lines().map(PathBuf::from).collect()
+    } else {
+        if let Some(missing) = call.roots.iter().find(|root| !root.exists()) {
+            args::fail(&format!("{} does not exist", missing.display()));
         }
+        engine::runner::collect_files(&call.roots, &java::Java)
     }
 }
 
@@ -172,7 +171,7 @@ pub fn write_report(
         result.functions.len(),
         result.duplicates.len(),
         listed.as_secs_f64() * 1e3,
-        (analyzed - listed).as_secs_f64() * 1e3,
+        analyzed.saturating_sub(listed).as_secs_f64() * 1e3,
         started.elapsed().as_secs_f64() * 1e3
     );
     (result.files, result.findings.len())

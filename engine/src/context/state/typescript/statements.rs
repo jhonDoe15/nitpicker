@@ -1,11 +1,12 @@
 use super::{Lower, ordered};
 use crate::context::state::facts::{Body, Step};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 fn bound(node: Node, out: &mut Vec<String>) {
     match node.kind() {
-        "Identifier" => out.extend(node.text("name").map(|name| name.into_owned())),
+        "Identifier" => out.extend(node.text("name").map(Cow::into_owned)),
         "Property" => node.node("value").into_iter().for_each(|value| bound(value, out)),
         "AssignmentPattern" => node.node("left").into_iter().for_each(|left| bound(left, out)),
         "TSParameterProperty" => node.node("parameter").into_iter().for_each(|it| bound(it, out)),
@@ -84,7 +85,7 @@ impl Lower<'_> {
             let id = declarator.node("id");
             let init = declarator.node("init");
             let function = init.filter(|it| it.kind().ends_with("FunctionExpression"));
-            let name = id.and_then(|it| it.text("name")).map(|it| it.into_owned());
+            let name = id.and_then(|it| it.text("name")).map(Cow::into_owned);
             match (function, init) {
                 (Some(function), _) => self.later(function, name),
                 (None, Some(init)) => self.expression(init, out),
@@ -201,10 +202,7 @@ impl Lower<'_> {
             }
             "VariableDeclaration" => self.declaration(node, out),
             "FunctionDeclaration" => {
-                let name = node
-                    .node("id")
-                    .and_then(|id| id.text("name"))
-                    .map(|name| name.into_owned());
+                let name = node.node("id").and_then(|id| id.text("name")).map(Cow::into_owned);
                 self.later(node, name);
             }
             "IfStatement" => self.conditional(node, out),

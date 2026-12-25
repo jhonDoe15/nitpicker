@@ -56,10 +56,10 @@ impl<'b> Run<'_, 'b> {
             if base.is_cut {
                 return base;
             }
-            if base.own && base.is_missing() {
+            if base.is_missing_own() {
                 return self.of_nothing(call, name);
             }
-            if base.own && base.is_list() {
+            if base.is_own_list() {
                 return self.of_list(call, object, name);
             }
             if name == "catch" || name == "finally" || (name == "then" && base.own) {
@@ -143,7 +143,7 @@ impl<'b> Run<'_, 'b> {
                     Value::unknown()
                 }
             }
-            ("Object", _) if Self::is_missing_own(&first) => {
+            ("Object", _) if first.is_missing_own() => {
                 self.has_thrown = true;
                 Value::unknown()
             }

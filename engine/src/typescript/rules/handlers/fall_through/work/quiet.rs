@@ -6,6 +6,7 @@ use crate::typescript::rules::handlers::walk::named_member;
 use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const LOGGERS: [&str; 6] = ["console", "logger", "log", "winston", "debug", "logging"];
 const METRICS: [&str; 3] = ["inc", "dec", "observe"];
@@ -78,7 +79,7 @@ fn objects(callee: Node) -> Vec<String> {
         .map(bare);
     while let Some(node) = link {
         let name = if node.is("Identifier") {
-            node.name().map(|name| name.into_owned())
+            node.name().map(Cow::into_owned)
         } else {
             named_member(node)
         };
@@ -93,10 +94,7 @@ fn objects(callee: Node) -> Vec<String> {
 }
 
 fn is_logging(callee: Node) -> bool {
-    let bare_name = callee
-        .name()
-        .filter(|_| callee.is("Identifier"))
-        .map(|name| name.into_owned());
+    let bare_name = callee.name().filter(|_| callee.is("Identifier")).map(Cow::into_owned);
     bare_name
         .into_iter()
         .chain(objects(callee))

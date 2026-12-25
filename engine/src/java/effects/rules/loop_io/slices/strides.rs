@@ -26,13 +26,12 @@ impl Repeat<'_> {
             let Some(step) = self.step(slot) else {
                 return false;
             };
-            match flow.insn(step).map(|insn| &insn.operand) {
-                Some(Operand::Iinc { by, .. }) => *by > 1,
-                _ => {
-                    let added = self.stored(step).and_then(|sum| self.added(sum, slot));
-                    added.is_some_and(|added| added.0 > 1 || added.1.is_some_and(wide))
-                        || self.moves_to_end(step, slot, width)
-                }
+            if let Some(Operand::Iinc { by, .. }) = flow.insn(step).map(|insn| &insn.operand) {
+                *by > 1
+            } else {
+                let added = self.stored(step).and_then(|sum| self.added(sum, slot));
+                added.is_some_and(|added| added.0 > 1 || added.1.is_some_and(wide))
+                    || self.moves_to_end(step, slot, width)
             }
         })
     }

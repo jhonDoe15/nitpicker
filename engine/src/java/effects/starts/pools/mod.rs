@@ -100,10 +100,7 @@ impl Pools {
         }
         let at = *at as usize;
         if flow.is(at, GETFIELD) || flow.is(at, GETSTATIC) {
-            return flow
-                .field(at)
-                .map(|found| field::pool(self, program, found))
-                .unwrap_or_default();
+            return flow.field(at).map_or_default(|found| field::pool(self, program, found));
         }
         let bean = flow
             .call(at)

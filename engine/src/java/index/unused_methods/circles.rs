@@ -63,17 +63,14 @@ fn finished_last_first<'a>(count: usize, skipped: &[bool], next: impl Fn(usize) 
         }
         let mut open = vec![(start, 0)];
         while let Some((method, at)) = open.last_mut() {
-            match next(*method).get(*at) {
-                Some(after) => {
-                    *at += 1;
-                    if !std::mem::replace(&mut seen[*after], true) {
-                        open.push((*after, 0));
-                    }
+            if let Some(after) = next(*method).get(*at) {
+                *at += 1;
+                if !std::mem::replace(&mut seen[*after], true) {
+                    open.push((*after, 0));
                 }
-                None => {
-                    finished.push(*method);
-                    open.pop();
-                }
+            } else {
+                finished.push(*method);
+                open.pop();
             }
         }
     }

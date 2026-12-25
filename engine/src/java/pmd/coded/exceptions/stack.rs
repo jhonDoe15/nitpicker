@@ -169,16 +169,13 @@ impl Walk<'_, '_, '_, '_> {
 
     fn init_cause_inside(&mut self, params: &[u32], anonymous: u32) -> bool {
         let ctx = self.ctx;
-        let members: Vec<u32> = ctx
-            .kid(anonymous, "ClassBody")
-            .map(|body| {
-                ctx.kids(body)
-                    .iter()
-                    .copied()
-                    .filter(|member| matches!(ctx.name(*member), "FieldDeclaration" | "Initializer"))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let members: Vec<u32> = ctx.kid(anonymous, "ClassBody").map_or_default(|body| {
+            ctx.kids(body)
+                .iter()
+                .copied()
+                .filter(|member| matches!(ctx.name(*member), "FieldDeclaration" | "Initializer"))
+                .collect()
+        });
         let calls: Vec<u32> = members
             .into_iter()
             .flat_map(|member| ctx.descendants(member))
