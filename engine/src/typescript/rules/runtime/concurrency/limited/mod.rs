@@ -61,7 +61,7 @@ impl<'a, 'v> Limited<'_, '_, 'a, 'v> {
                 || config::is_config_value(self.env, target)
                 || viewed_object(target).is_some_and(|object| self.is_closed_parameter(object))
                 || short::is_tuple(self.env, self.module(), target)
-                || short::is_imported_constant(self.module(), target);
+                || short::is_imported_list(self.module(), target);
             if known { Step::Done(true) } else { with_default(target) }
         })
     }

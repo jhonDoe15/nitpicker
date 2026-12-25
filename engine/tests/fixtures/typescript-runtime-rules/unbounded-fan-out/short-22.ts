@@ -1,4 +1,4 @@
 export async function upload(parts: string[], options: Options) {
-  if (others.length > 16) return;
+  if (parts.length > 16 && strict) return;
   await Promise.all(parts.map((part) => fetch(part)));
 }

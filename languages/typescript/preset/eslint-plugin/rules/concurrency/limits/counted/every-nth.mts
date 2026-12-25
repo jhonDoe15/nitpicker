@@ -14,7 +14,9 @@ function counts(node: TSESTree.Node, name: string): boolean {
   return (
     node.type === AST_NODE_TYPES.AssignmentExpression &&
     node.operator === '+=' &&
-    isIdentifierNamed(node.left, name)
+    isIdentifierNamed(node.left, name) &&
+    node.right.type === AST_NODE_TYPES.Literal &&
+    node.right.value === 1
   );
 }
 

@@ -77,7 +77,8 @@ fn counts(node: Node, name: &str) -> bool {
     if node.is("UpdateExpression") {
         return operator.as_deref() == Some("++") && is_list(node.node("argument"), name);
     }
-    node.is("AssignmentExpression") && operator.as_deref() == Some("+=") && is_list(node.node("left"), name)
+    let by_one = node.node("right").is_some_and(|right| right.is("Literal") && right.get("value") == Value::Number(1.0));
+    node.is("AssignmentExpression") && operator.as_deref() == Some("+=") && is_list(node.node("left"), name) && by_one
 }
 
 /// A number that grows by one each round: a counter of the loop, or the length of the list.

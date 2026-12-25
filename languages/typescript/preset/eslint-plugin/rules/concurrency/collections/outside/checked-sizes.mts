@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { isFunctionNode } from '../../../analysis/constant-resolution.mts';
+import { findVariable, isFunctionNode } from '../../../analysis/constant-resolution.mts';
 import { memberName, type Context } from '../../../security/security-values.mts';
 import { ancestorsOf, depthFirst, nodeChildren } from '../../../typed/node-views.mts';
 import { skipped } from '../../io-origin.mts';
@@ -15,6 +15,7 @@ const SAME_OR_FEWER = new Set<string | undefined>([
 ]);
 const GROWS = new Set<string | undefined>(['push', 'unshift', 'splice']);
 type TextOf = (node: TSESTree.Node) => string;
+type List = { readonly text: string; readonly root: TSESTree.Node };
 
 function listOf(collection: TSESTree.Node): TSESTree.Node {
   let node = skipped(collection);
@@ -35,7 +36,21 @@ function exits(node: TSESTree.Statement): boolean {
   );
 }
 
-function comparesLength(context: Context, test: TSESTree.Node, list: string): boolean {
+function rootOf(node: TSESTree.Node): TSESTree.Node {
+  let root = node;
+  while (root.type === AST_NODE_TYPES.MemberExpression) {
+    root = root.object;
+  }
+  return root;
+}
+
+function declarationName(context: Context, node: TSESTree.Node): TSESTree.Node | undefined {
+  return node.type === AST_NODE_TYPES.Identifier
+    ? findVariable(context, node, node.name)?.defs[0]?.name
+    : undefined;
+}
+
+function comparesLength(context: Context, test: TSESTree.Node, list: List): boolean {
   if (test.type !== AST_NODE_TYPES.BinaryExpression) {
     return false;
   }
@@ -45,13 +60,14 @@ function comparesLength(context: Context, test: TSESTree.Node, list: string): bo
     ['>', '>=', '<', '<='].includes(operator) &&
     size.type === AST_NODE_TYPES.MemberExpression &&
     memberName(size) === 'length' &&
-    context.sourceCode.getText(size.object) === list &&
+    context.sourceCode.getText(size.object) === list.text &&
+    declarationName(context, rootOf(size.object)) === declarationName(context, list.root) &&
     countOf(context, most) &&
     !isSmall(most)
   );
 }
 
-function limits(context: Context, test: TSESTree.Node, list: string): boolean {
+function limits(context: Context, test: TSESTree.Node, list: List): boolean {
   if (test.type === AST_NODE_TYPES.LogicalExpression) {
     const { left, operator, right } = test;
     return operator === '||' && [left, right].some((side) => limits(context, side, list));
@@ -63,15 +79,25 @@ function isSmall(most: TSESTree.Node): boolean {
   return most.type === AST_NODE_TYPES.Literal && (most.value === 0 || most.value === 1);
 }
 
-function writes(node: TSESTree.Node, list: string, textOf: TextOf): boolean {
+function replaces(target: TSESTree.Node, list: List, textOf: TextOf): boolean {
+  if (target.type === AST_NODE_TYPES.MemberExpression) {
+    return textOf(target) === list.text;
+  }
+  const root = textOf(list.root);
+  return [...depthFirst(target, nodeChildren)].some(
+    (part) => part.type === AST_NODE_TYPES.Identifier && part.name === root,
+  );
+}
+
+function writes(node: TSESTree.Node, list: List, textOf: TextOf): boolean {
   if (node.type === AST_NODE_TYPES.AssignmentExpression) {
-    return textOf(node.left) === list;
+    return replaces(node.left, list, textOf);
   }
   return (
     node.type === AST_NODE_TYPES.CallExpression &&
     node.callee.type === AST_NODE_TYPES.MemberExpression &&
     GROWS.has(memberName(node.callee)) &&
-    textOf(node.callee.object) === list
+    textOf(node.callee.object) === list.text
   );
 }
 
@@ -99,7 +125,8 @@ export function isCheckedSize(
   at: TSESTree.Node,
 ): boolean {
   const textOf: TextOf = (node) => context.sourceCode.getText(node);
-  const list = textOf(listOf(collection));
+  const node = listOf(collection);
+  const list: List = { text: textOf(node), root: rootOf(node) };
   const before = earlier(at);
   const check = before.findLastIndex(
     (node) =>

@@ -32,13 +32,7 @@ function batched(size: string): string {
 }
 
 function collected(body: readonly string[], head = 'for (const url of urls)'): string {
-  return [
-    'let pending = [];',
-    `${head} {`,
-    ...body,
-    '}',
-    'await Promise.all(pending);',
-  ].join('\n');
+  return ['let pending = [];', `${head} {`, ...body, '}', 'await Promise.all(pending);'].join('\n');
 }
 
 const PUSH = 'pending.push(fetch(url));';
@@ -80,9 +74,20 @@ const REPORTED_ONCE = [
   upload('if (parts.length > 16) return;\n  parts = others;'),
   upload('const check = () => { if (parts.length > 16) return; };'),
   batched('ids.size'),
+  [
+    'export async function upload(parts: string[], groups: string[][]) {',
+    '  if (parts.length > 16) return;',
+    '  for (const parts of groups) {',
+    '    await Promise.all(parts.map((part) => fetch(part)));',
+    '  }',
+    '}',
+  ].join('\n'),
+  upload('if (parts.length > 16) return;\n  ({ parts } = await load());'),
+  upload('if (options.items.length > 16) return;\n  options = await load();', 'options.items'),
 ];
 
 const REPORTED_TWICE = [
+  collected(['count += url.size;', PUSH, `if (count % 8 === 0) { ${FLUSH} }`]),
   collected([PUSH, `if (urls.length % 8 === 7) { ${FLUSH} }`]),
   collected([PUSH, 'if (done) continue;', WAIT, EMPTY]),
   collected([PUSH_AT, `if ((i - 1) % 8 === 0) { ${FLUSH} }`], INDEXED),
@@ -99,6 +104,10 @@ const REGIONS = [
   'export enum Region { Eu, Us }',
   'export const found = await list();',
   'export const grown: string[] = [];',
+  'let registry = {};',
+  'export const keys = Object.keys(registry);',
+  'let extra: string[] = [];',
+  "export const spread = ['a', ...extra];",
 ].join('\n');
 
 const ROOT = mkdtempSync(path.join(tmpdir(), 'nitpicker-short-lists-'));
@@ -131,5 +140,7 @@ tester.run('unbounded-fan-out imported lists', rule, {
   invalid: [
     imported("import { found } from './regions';", 'found'),
     imported("import { grown } from './regions';", 'grown'),
+    imported("import { keys } from './regions';", 'keys'),
+    imported("import { spread } from './regions';", 'spread'),
   ].map((code) => ({ code, filename: IMPORTING, errors: [unbounded] })),
 });

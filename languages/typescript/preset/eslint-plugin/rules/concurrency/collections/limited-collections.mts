@@ -9,7 +9,7 @@ import { isConfigValue } from './config-values.mts';
 import { isFixedCollection } from './fixed-collections.mts';
 import { isPageOfRows } from './page-sizes.mts';
 import { isCheckedSize } from './outside/checked-sizes.mts';
-import { isImportedConstant } from './outside/imported-constants.mts';
+import { isImportedList } from './outside/imported-constants.mts';
 import { isTuple } from './outside/tuple-types.mts';
 import { isPartOfList } from './part-variables.mts';
 
@@ -75,7 +75,7 @@ export function isLimitedCollection(
         isConfigValue(context, target) ||
         isClosedParameter(context, viewedObject(target)) ||
         isTuple(context, target) ||
-        isImportedConstant(context, target) ||
+        isImportedList(context, target) ||
         withDefault(target),
     )
   );

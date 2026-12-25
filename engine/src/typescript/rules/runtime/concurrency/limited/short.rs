@@ -11,18 +11,24 @@ const SAME_OR_FEWER: [&str; 6] = ["filter", "map", "sort", "toSorted", "reverse"
 const GROWS: [&str; 3] = ["push", "unshift", "splice"];
 const MAX_STEPS: usize = 6;
 
-pub fn is_imported_constant(module: Module, target: Node) -> bool {
+fn is_written_list(value: Node) -> bool {
+    let value = skipped(value);
+    if value.is("ArrayExpression") {
+        let elements = value.list("elements");
+        return !elements.is_empty() && elements.iter().all(|element| element.is_some_and(|element| !element.is("SpreadElement")));
+    }
+    let properties = value.nodes("properties");
+    value.is("ObjectExpression") && !properties.is_empty() && properties.iter().all(|property| property.is("Property"))
+}
+
+pub fn is_imported_list(module: Module, target: Node) -> bool {
     if !target.is("Identifier") && !target.is("MemberExpression") {
         return false;
     }
     let mut fixed = false;
     declaration_of(module, target, &mut |declared| {
         let Declared::Here(place, definition) = declared else { return };
-        if !place.imported {
-            return;
-        }
-        let env = Env { scopes: place.scopes, source: "" };
-        fixed = definition.node.is("TSEnumDeclaration") || constant_value(definition).is_some_and(|value| Fixed { env: &env }.is_fixed(value));
+        fixed = place.imported && (definition.node.is("TSEnumDeclaration") || constant_value(definition).is_some_and(is_written_list));
     });
     fixed
 }
@@ -76,7 +82,25 @@ fn is_small(most: Node) -> bool {
     most.is("Literal") && matches!(most.get("value"), Value::Number(value) if value == 0.0 || value == 1.0)
 }
 
-fn limits<'v>(env: &Env<'_, '_, 'v>, test: Node<'v>, list: &str) -> bool {
+/// The list a size check is about: its text, and the name it starts from.
+struct List<'a, 'v> {
+    text: &'a str,
+    root: Node<'v>,
+}
+
+fn root_of(node: Node) -> Node {
+    let mut root = node;
+    while let Some(object) = root.node("object").filter(|_| root.is("MemberExpression")) {
+        root = object;
+    }
+    root
+}
+
+fn declaration_name<'v>(env: &Env<'_, '_, 'v>, node: Node<'v>) -> Option<Node<'v>> {
+    Some(node).filter(|node| node.is("Identifier")).and_then(|node| env.first_def(node)).map(|definition| definition.name)
+}
+
+fn limits<'v>(env: &Env<'_, '_, 'v>, test: Node<'v>, list: &List<'_, 'v>) -> bool {
     let (Some(left), Some(right), Some(operator)) = (test.node("left"), test.node("right"), test.text("operator")) else { return false };
     if test.is("LogicalExpression") {
         return operator == "||" && (limits(env, left, list) || limits(env, right, list));
@@ -84,17 +108,25 @@ fn limits<'v>(env: &Env<'_, '_, 'v>, test: Node<'v>, list: &str) -> bool {
     let (size, most) = if operator.starts_with('>') { (left, right) } else { (right, left) };
     let of_list = size.is("MemberExpression")
         && member_name(size).as_deref() == Some("length")
-        && size.node("object").is_some_and(|object| env.text(object) == list);
+        && size.node("object").is_some_and(|object| env.text(object) == list.text && declaration_name(env, root_of(object)) == declaration_name(env, list.root));
     test.is("BinaryExpression") && [">", ">=", "<", "<="].contains(&operator.as_ref()) && of_list && Fixed { env }.count_of(Some(most)) && !is_small(most)
 }
 
-fn writes(env: &Env, node: Node, list: &str) -> bool {
+fn replaces(env: &Env, target: Node, list: &List) -> bool {
+    if target.is("MemberExpression") {
+        return env.text(target) == list.text;
+    }
+    let root = env.text(list.root);
+    walk(target, |_| false).into_iter().any(|part| part.is("Identifier") && part.name().as_deref() == Some(root))
+}
+
+fn writes(env: &Env, node: Node, list: &List) -> bool {
     if node.is("AssignmentExpression") {
-        return node.node("left").is_some_and(|left| env.text(left) == list);
+        return node.node("left").is_some_and(|left| replaces(env, left, list));
     }
     let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"));
     callee.is_some_and(|callee| {
-        member_name(callee).is_some_and(|name| GROWS.contains(&name.as_str())) && callee.node("object").is_some_and(|object| env.text(object) == list)
+        member_name(callee).is_some_and(|name| GROWS.contains(&name.as_str())) && callee.node("object").is_some_and(|object| env.text(object) == list.text)
     })
 }
 
@@ -115,12 +147,13 @@ fn earlier(at: Node) -> Vec<Node> {
 }
 
 pub fn is_checked_size<'v>(env: &Env<'_, '_, 'v>, collection: Node<'v>, at: Node<'v>) -> bool {
-    let list = env.text(list_of(collection));
+    let node = list_of(collection);
+    let list = List { text: env.text(node), root: root_of(node) };
     let before = earlier(at);
     let is_check = |node: &Node<'v>| {
         let parts = node.node("test").zip(node.node("consequent")).filter(|_| node.is("IfStatement"));
-        parts.is_some_and(|(test, consequent)| exits(consequent) && limits(env, test, list))
+        parts.is_some_and(|(test, consequent)| exits(consequent) && limits(env, test, &list))
     };
     let Some(check) = before.iter().rposition(is_check) else { return false };
-    !before[check + 1..].iter().any(|node| walk(*node, |_| false).into_iter().any(|part| writes(env, part, list)))
+    !before[check + 1..].iter().any(|node| walk(*node, |_| false).into_iter().any(|part| writes(env, part, &list)))
 }
