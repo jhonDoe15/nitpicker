@@ -175,6 +175,11 @@ object`. Instance methods are left to the duplicates check, as class methods are
   one plain call (`this.shop = requireNonNull(shop)`), or pass values on to `super` or `this`
   (`bodies/field-stores.mts`): final fields can only be set there. Two constructors of one class are
   reported, since one can call the other.
+  Two files with tests or benchmarks that sit among the main sources are not compared with each other
+  (`languages/java/adapters/reuse/units/test-code.mts`): a file counts as one when it imports JMH, or when it
+  imports a test library (JUnit, TestNG, Hamcrest, AssertJ, Mockito, Kotest) in a module named for tests or
+  benchmarks, such as `testsuite` or `shop-test-support`. A helper there that uses no test library is still
+  compared.
 - **`shared-used-by-one-feature`.** The same facts feed the feature rule: a source file under a
   folder that `layout.sharedRoots` matches (default `**/shared`, such as
   `src/main/java/com/acme/shared`) that only the files of one feature use, directly or through
