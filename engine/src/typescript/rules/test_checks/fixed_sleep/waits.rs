@@ -14,11 +14,11 @@ static FIND_QUERY: LazyLock<Regex> = LazyLock::new(|| Regex::new("^find(?:All)?B
 static RENDER_CALL: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(?:render|within$)").expect("render call"));
 
 /// `isTickFlush`: no delay, or the literal `0`, only lets the callbacks already scheduled run.
-fn is_tick_flush(delay: Option<Node>) -> bool {
+pub fn is_tick_flush(delay: Option<Node>) -> bool {
     delay.is_none_or(|delay| delay.is("Literal") && delay.get("value") == Value::Number(0.0))
 }
 
-fn is_set_timeout(callee: Node) -> bool {
+pub fn is_set_timeout(callee: Node) -> bool {
     if callee.is("Identifier") {
         return callee.name().as_deref() == Some(SET_TIMEOUT);
     }

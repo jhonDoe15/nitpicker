@@ -83,7 +83,9 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
 - Layout: `core/`, `shared/`, `languages/<language>/` and `engine/`, as
   [CONTRIBUTING.md](CONTRIBUTING.md#repository-layout) describes.
 - Source files carry no comments. Formats and protocols that names cannot express go in
-  [docs/internals.md](docs/internals.md).
+  [docs/internals.md](docs/internals.md), an index of one file per area and language. The notes for a new
+  rule go in the file of the code that runs it, such as `docs/internals/engine/<language>.md` for a rule of the Rust
+  engine or `docs/internals/presets/<language>.md` for a rule of a preset's own tools; the index says where else.
 - Size limits, which the self-gate enforces in the code and test folders: 300 lines per source
   file, 500 per test file, 120 characters per line and 6 files per folder. Put new code in a new
   file or subfolder instead of growing a full one.
