@@ -42,7 +42,9 @@ function docCommentsIn(absolute: string): unknown {
   return path.extname(absolute) === '.kt' ? kotlinDocComments(text) : javaDocComments(text);
 }
 
-export function readDocCommentFindings(request: DocCommentRequest): unknown {
+export function readDocCommentFindings(
+  request: DocCommentRequest,
+): ReturnType<typeof sharedFactFindings> {
   const { projectRoot, kotlin } = request;
   const docComments = mainSourceFiles(request).flatMap((absolute) => {
     const file = path.relative(projectRoot, absolute).replaceAll('\\', '/');

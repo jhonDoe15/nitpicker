@@ -1,3 +1,4 @@
+import type { ExecuteFixCommand } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
 import { fixerError, fixSpawn } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
 import { formatNotes } from '../../../../core/fix/tool-steps/fix-notes.mts';
 import {
@@ -5,7 +6,14 @@ import {
   type RewriteOptions,
 } from '../../../../core/fix/tool-steps/format-rewrite.mts';
 import { toolPrecedenceOf } from '../../../../core/fix/tool-steps/tool-precedence.mts';
-import type { FixFile, FixStep, FixWriter } from '../../../../core/fix/typed/fix-types.mts';
+import type { FixFile, FixStep, FixWriter, Tools } from '../../../../core/fix/typed/fix-types.mts';
+import type { NitpickerConfig } from '../../../../shared/values/config-types.mts';
+import type { JavaPolicy } from '../../adapters/typed/java-values.mts';
+import {
+  type Conventions,
+  textConventions,
+} from '../../adapters/kotlin/style/kotlin-style-files.mts';
+import type { KotlinTools } from '../../adapters/kotlin/typed/kotlin-tool-types.mts';
 import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
 import { kotlinStyleFile, resolveKotlinTools } from '../../adapters/kotlin/kotlin-tools.mts';
 import {
@@ -14,10 +22,9 @@ import {
   javaStyle,
   javaStyleVoted,
 } from '../../adapters/style/java-style.mts';
-import { readPinnedTools } from '../../catalog/java-build.mts';
+import { type PinnedTools, readPinnedTools } from '../../catalog/java-build.mts';
 import { formatterJava } from '../../maven/jdk/maven-jdk.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { type Classpaths, resolveToolClasspaths } from '../tools/tool-classpath.mts';
 import type { FormatterPlan } from './formatter-run.mts';
@@ -27,13 +34,13 @@ import { kotlinFormat, kotlinFormatterPlan } from './kotlin-format.mts';
 export type FormatSettings = {
   readonly projectRoot: string;
   readonly repositoryRoot: string;
-  readonly headPolicy: unknown;
-  readonly config: unknown;
+  readonly headPolicy: JavaPolicy & { readonly tools?: Tools };
+  readonly config: NitpickerConfig;
   readonly writer: FixWriter;
   readonly allFiles: boolean;
   readonly selectedRules: readonly string[];
   readonly environment?: Environment | undefined;
-  readonly executeFixCommand: unknown;
+  readonly executeFixCommand: ExecuteFixCommand;
 };
 type FormatStep = {
   readonly files: readonly FixFile[];
@@ -50,7 +57,6 @@ type Planned = FixStep & { readonly step: FormatStep | undefined };
 
 const JAVA_FILE = /\.java$/u;
 const KOTLIN_FILE = /\.kt$/u;
-const CONVENTIONS = 'conventions';
 const FORMATTER = 'formatter';
 const KTFMT_RULE = 'ktfmt/format';
 const NO_JAVA_FORMATTER =
@@ -63,18 +69,18 @@ const NO_KOTLIN_FORMATTER =
 function javaStep(
   settings: FormatSettings,
   files: readonly FixFile[],
-  pinned: unknown,
+  pinned: PinnedTools,
 ): FormatStep | string {
   const { headPolicy, executeFixCommand } = settings;
-  const conventions = fieldOf(headPolicy, CONVENTIONS);
-  const style = textOf(javaStyle(conventions));
+  const { conventions } = headPolicy;
+  const style = javaStyle(conventions);
   const version = javaFormatterSettings(conventions).version;
   const plan = javaFormatterPlan(style, pinned, version);
   if (plan === undefined) {
     return style === 'spring' ? BUILD_JAVA_FORMATTER : NO_JAVA_FORMATTER;
   }
   const refuted: { notes?: () => readonly string[] } = {};
-  const voted = settings.allFiles && javaStyleVoted(fieldOf(headPolicy, 'votedConventions'));
+  const voted = settings.allFiles && javaStyleVoted(headPolicy['votedConventions']);
   return {
     files,
     plan,
@@ -85,9 +91,9 @@ function javaStep(
         style,
         flags: javaFormatterFlags(conventions),
         classpath: classpaths['java-format'],
-        java: callUntyped(formatterJava, {
+        java: formatterJava({
           tool: plan.label,
-          spawn: callUntyped(fixSpawn, { operation: 'java-probe', executeFixCommand }),
+          spawn: fixSpawn({ operation: 'java-probe', executeFixCommand }),
           environment: { ...settings.environment },
         }),
         executeFixCommand,
@@ -102,27 +108,31 @@ function javaStep(
   };
 }
 
-function kotlinTools(settings: FormatSettings): unknown {
+function conventionsOf({ headPolicy }: FormatSettings): Conventions {
+  return textConventions(headPolicy.conventions);
+}
+
+function kotlinTools(settings: FormatSettings): KotlinTools {
   const { projectRoot, headPolicy, config } = settings;
-  const kotlin = fieldOf(config, 'kotlin');
-  return callUntyped(resolveKotlinTools, projectRoot, {
-    formatter: fieldOf(fieldOf(headPolicy, 'kotlin'), FORMATTER) ?? fieldOf(kotlin, FORMATTER),
-    detektConfig: fieldOf(kotlin, 'detektConfig'),
-    conventions: fieldOf(headPolicy, CONVENTIONS) ?? {},
+  return resolveKotlinTools(projectRoot, {
+    formatter: optionalText(
+      fieldOf(headPolicy['kotlin'], FORMATTER) ?? fieldOf(config.kotlin, FORMATTER),
+    ),
+    detektConfig: config.kotlin?.detektConfig,
+    conventions: conventionsOf(settings),
     policyRoot: projectRoot,
-    toolPrecedence: callUntyped(toolPrecedenceOf, fieldOf(headPolicy, 'tools')),
+    toolPrecedence: toolPrecedenceOf(headPolicy.tools),
   });
 }
 
 function namesJavaFormatter({ headPolicy, selectedRules }: FormatSettings): boolean {
-  const style = textOf(javaStyle(fieldOf(headPolicy, CONVENTIONS)));
-  const tool = textOf(fieldOf(fieldOf(JAVA_FORMATTERS, style), 'tool'));
-  return selectedRules.includes(`${tool}/format`);
+  const formatter = JAVA_FORMATTERS[javaStyle(headPolicy.conventions)];
+  return formatter !== undefined && selectedRules.includes(`${formatter.tool}/format`);
 }
 
 function runsKtfmtOrFails(settings: FormatSettings): boolean {
   try {
-    return fieldOf(kotlinTools(settings), FORMATTER) === 'ktfmt';
+    return kotlinTools(settings).formatter === 'ktfmt';
   } catch {
     return true;
   }
@@ -150,13 +160,12 @@ export function namedFormatterFiles(
 function kotlinStep(
   settings: FormatSettings,
   files: readonly FixFile[],
-  pinned: unknown,
+  pinned: PinnedTools,
 ): FormatStep | string {
   const tools = kotlinTools(settings);
-  const formatter = fieldOf(tools, FORMATTER);
+  const { formatter } = tools;
   const plan = kotlinFormatterPlan(formatter, pinned);
-  const conventions = fieldOf(settings.headPolicy, CONVENTIONS) ?? {};
-  const style = callUntyped(kotlinStyleFile, tools, conventions);
+  const style = kotlinStyleFile(tools, conventionsOf(settings));
   if (plan === undefined) {
     return NO_KOTLIN_FORMATTER;
   }
@@ -169,7 +178,7 @@ function kotlinStep(
         formatter,
         tools,
         style,
-        classpath: classpaths[textOf(formatter)],
+        classpath: classpaths[formatter],
         executeFixCommand: settings.executeFixCommand,
       }),
   };
@@ -231,7 +240,7 @@ function classpathsFor(settings: FormatSettings, active: readonly FormatStep[]):
     ? {}
     : resolveToolClasspaths({
         projectRoot: settings.projectRoot,
-        buildTool: optionalText(fieldOf(fieldOf(settings.config, 'java'), 'buildTool')),
+        buildTool: optionalText(fieldOf(settings.config.java, 'buildTool')),
         environment: settings.environment,
         executeFixCommand: settings.executeFixCommand,
         tools: Object.fromEntries(active.flatMap(({ plan }) => Object.entries(plan.tools))),

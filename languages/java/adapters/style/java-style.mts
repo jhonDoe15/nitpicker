@@ -66,8 +66,8 @@ export function javaStyleProperties({
   javaStyle,
   conventions,
 }: {
-  javaStyle: unknown;
-  conventions: unknown;
+  javaStyle?: unknown;
+  conventions?: unknown;
 }): string[] {
   const { version } = javaFormatterSettings(conventions);
   const flags = javaStyle === 'none' ? [] : javaFormatterFlags(conventions);

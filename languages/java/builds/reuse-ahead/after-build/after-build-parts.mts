@@ -5,11 +5,11 @@ import {
 import type { DesignModule } from '../../../adapters/design/producer/design-facts.mts';
 import { runKotlinDuplicates } from '../../../adapters/kotlin/kotlin-duplicates.mts';
 import { runJavaDuplicates } from '../../../adapters/metrics/java-duplicates.mts';
-import { findingsFrom } from '../../../adapters/reporting/test-coverage/coverage-findings.mts';
 import { readSpringConfigFindings } from '../../../adapters/spring/java-spring.mts';
+import type { SpringConfigOptions } from '../../../adapters/spring/typed/spring-types.mts';
 import type { JavaRunOptions } from '../../../adapters/typed/java-run-options.mts';
-import { callUntyped, type JavaPolicy } from '../../../adapters/typed/java-values.mts';
-import { classUseFindings } from '../../typed/project-wide-views.mts';
+import { type JavaPolicy } from '../../../adapters/typed/java-values.mts';
+import { classUseFindings, type ReportProject } from '../../typed/project-wide-views.mts';
 
 export type Surroundings = Pick<JavaRunOptions, 'environment' | 'spawn'>;
 type Located = { readonly projectRoot: string };
@@ -21,9 +21,9 @@ export type AfterBuildInputs = {
     readonly reportBase: string;
   };
   readonly 'maven-design': Policed & { readonly moduleDirs: readonly string[] };
-  readonly spring: Located & { readonly options: Readonly<Record<string, unknown>> };
+  readonly spring: Located & { readonly options: SpringConfigOptions };
   readonly 'class-uses': Located & {
-    readonly projects: readonly unknown[];
+    readonly projects: readonly ReportProject[];
     readonly unseenModules: boolean;
   };
 };
@@ -40,7 +40,7 @@ function writeDuplicates(
     analyzeGeneratedSources: policy?.analyzeGeneratedSources === true,
     environment,
   };
-  callUntyped(runJavaDuplicates, projectRoot, duplicates);
+  runJavaDuplicates(projectRoot, duplicates);
   if (policy?.preset === 'kotlin') {
     runKotlinDuplicates(projectRoot, duplicates);
   }
@@ -63,8 +63,6 @@ export const AFTER_BUILD_PARTS: {
     }),
   'maven-design': ({ projectRoot, policy, moduleDirs }, surroundings) =>
     mavenDesignFindings(projectRoot, moduleDirs, { ...surroundings, policy }),
-  spring: ({ projectRoot, options }) =>
-    findingsFrom(readSpringConfigFindings, projectRoot, options),
-  'class-uses': ({ projectRoot, ...options }) =>
-    callUntyped(classUseFindings, projectRoot, options),
+  spring: ({ projectRoot, options }) => readSpringConfigFindings(projectRoot, options),
+  'class-uses': ({ projectRoot, ...options }) => classUseFindings(projectRoot, options),
 };

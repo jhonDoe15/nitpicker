@@ -1,3 +1,4 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE } from '../../catalog/rules/review-rule-names.mts';
 import path from 'node:path';
 import { lazy } from '../../../../shared/rules/finding-parts.mts';
@@ -41,8 +42,8 @@ type MemberFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
-  readonly message: string;
-  readonly location?: { readonly line: number; readonly column?: number } | undefined;
+  readonly message?: string | undefined;
+  readonly location?: { readonly line?: number; readonly column?: number } | undefined;
 };
 type Filter = <Finding extends MemberFinding>(finding: Finding, model: Model) => Finding[];
 const KINDS: readonly MemberKind[] = ['toString', 'equals'];
@@ -133,7 +134,7 @@ function cycleFinding<Finding extends MemberFinding>(finding: Finding, model: Mo
     return [];
   }
   const members = closing.kinds.map((kind) => MEMBERS[kind]);
-  const message = finding.message
+  const message = textOf(finding.message)
     .replace(GENERIC_MEMBERS, () => `The generated ${members.map(({ label }) => label).join(', ')}`)
     .replace(GENERIC_CYCLE, () => `the cycle ${closing.text}`)
     .replace(GENERIC_EXCLUDE, () => members.map(({ allowed }) => allowed).join(' and '));
@@ -164,7 +165,12 @@ function superFinding<Finding extends MemberFinding>(finding: Finding, model: Mo
   const declaring = parent === undefined ? undefined : fieldDeclaringClass(parent, project);
   return declaring === undefined
     ? []
-    : [{ ...finding, message: finding.message.replace(GENERIC_SUPERCLASS, () => declaring.name) }];
+    : [
+        {
+          ...finding,
+          message: textOf(finding.message).replace(GENERIC_SUPERCLASS, () => declaring.name),
+        },
+      ];
 }
 
 const FILTERS: Record<string, Filter> = {

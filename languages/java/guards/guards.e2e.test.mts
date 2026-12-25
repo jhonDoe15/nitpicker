@@ -1,3 +1,5 @@
+import type { ModuleReport } from '../builds/typed/java-manifest.mts';
+import type { JavaFinding } from '../adapters/typed/java-values.mts';
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
@@ -30,7 +32,7 @@ import { readCouplingFindings } from '../adapters/metrics/java-coupling.mts';
 import { readErrorProneFindings } from '../adapters/errorprone/java-errorprone.mts';
 import { readLintFindings } from './javac-lint.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { callUntyped } from '../adapters/typed/java-values.mts';
 import { errorProneInputs } from './test-support/errorprone-inputs.mts';
 
@@ -158,38 +160,29 @@ function reportBaseOf(root: string): string {
 
 function guardFindings(root: string): GuardRow[] {
   const reportBase = reportBaseOf(root);
-  const reported = readReportModules(reportBase, 'java');
-  const modules = listOf(fieldOf(reported, 'modules'));
-  const manifest = fieldOf(reported, 'manifest');
-  const applied = callUntyped(
-    applyRuleMessages,
-    [
-      ...modules.flatMap((module) => moduleGuardFindings(root, module)),
-      ...listOf(
-        callUntyped(readDuplicateFindings, reportBase, {
-          projectRoot: root,
-          skip: coveredByCpd(modules, root),
-        }),
-      ),
-    ],
-    { testRoots: fieldOf(manifest, 'testSourceRoots') },
-  );
-  return listOf(applied).map(rowOf);
+  const { modules } = readReportModules(reportBase, 'java');
+  const applied = applyRuleMessages([
+    ...modules.flatMap((module) => moduleGuardFindings(root, module)),
+    ...readDuplicateFindings(reportBase, {
+      projectRoot: root,
+      skip: coveredByCpd(modules, root),
+    }),
+  ]);
+  return applied.map(rowOf);
 }
 
-function moduleGuardFindings(projectRoot: string, module: unknown): unknown[] {
-  const manifest = fieldOf(module, 'manifest');
-  const reportRoot = textOf(fieldOf(module, 'reportRoot'));
+function moduleGuardFindings(projectRoot: string, module: ModuleReport): JavaFinding[] {
+  const { manifest, reportRoot } = module;
   const context = {
     projectRoot,
     reportRoot,
     roots: [projectRoot],
     manifest,
-    sourceRoots: textsOf(fieldOf(manifest, 'sourceRoots')),
-    module: { moduleDir: fieldOf(module, 'dir') },
+    sourceRoots: manifest.sourceRoots ?? [],
+    module: { moduleDir: module.dir },
     locate: sourceLocator(projectRoot, [
-      ...textsOf(fieldOf(manifest, 'sourceRoots')),
-      ...textsOf(fieldOf(manifest, 'testSourceRoots')),
+      ...(manifest.sourceRoots ?? []),
+      ...(manifest.testSourceRoots ?? []),
     ]),
     mainCheckstyle: readMainCheckstyle(projectRoot, module, 'java'),
   };

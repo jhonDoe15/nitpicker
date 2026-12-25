@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { KOTLIN_LISTED_RULES } from '../../../catalog/kotlin/rules/kotlin-rule-list.mts';
 import { DETEKT_RULE } from '../../../catalog/kotlin/kotlin-exceptions.mts';
 import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
@@ -18,26 +19,33 @@ function exceptionRuleOf(finding: RuleFinding): string {
   return LISTED_RULES.has(printed) ? printed : finding.rule;
 }
 
-function liftable(finding: RuleFinding): finding is RuleFinding & { readonly path: string } {
+function liftable<Found extends RuleFinding>(
+  finding: Found,
+): finding is Found & { readonly path: string } {
   return (
     finding.classification === 'enforceable' &&
     typeof finding.path === 'string' &&
     isKotlinFindingRule(exceptionRuleOf(finding)) &&
-    !hasExceptionRoute(finding.message)
+    !hasExceptionRoute(textOf(finding.message))
   );
 }
 
-export function withKotlinRuleMessage(finding: RuleFinding): RuleFinding {
+export function withKotlinRuleMessage<Found extends RuleFinding>(finding: Found): Found {
   const shaped = withAllowedForm(finding);
   if (!liftable(shaped)) {
     return shaped;
   }
   return {
     ...shaped,
-    message: appendSentence(shaped.message, exceptionHint(exceptionRuleOf(shaped), shaped.path)),
+    message: appendSentence(
+      textOf(shaped.message),
+      exceptionHint(exceptionRuleOf(shaped), shaped.path),
+    ),
   };
 }
 
-export function applyKotlinRuleMessages(findings: readonly RuleFinding[]): RuleFinding[] {
-  return findings.map(withKotlinRuleMessage);
+export function applyKotlinRuleMessages<Found extends RuleFinding>(
+  findings: readonly Found[],
+): Found[] {
+  return findings.map((finding) => withKotlinRuleMessage(finding));
 }

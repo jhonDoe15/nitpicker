@@ -1,33 +1,20 @@
+import { reviewRuleFindings } from './typed/source-rules.mts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { JavaFinding } from '../adapters/typed/java-values.mts';
 import {
-  copiedConstantFindings,
-  copyPastedTestFindings,
-  springContextFindings,
-  hierarchyFindings,
   jdepsEdges,
-  fixedDelayFindings,
-  maxValueFindings,
-  stringCallFindings,
-  valueCheckFindings,
-  minedFindings,
-  nullableReturnFindings,
-  mutatingMethodFindings,
-  nullFallThroughFindings,
-  selfRecursionFindings,
-  roundTripFindings,
   classUsesOf,
   type Cycles,
   type CouplingRun,
   type Declared,
-  type ModuleReport,
   type ProjectClasses,
   type WideRun,
   type JdeEdge,
   type KotlinNodes,
   type ReportProject,
 } from './typed/project-wide-views.mts';
+import type { ProjectReport } from './typed/java-manifest.mts';
 import { readCouplingFindings } from '../adapters/metrics/java-coupling.mts';
 import { readFeatureGraph } from '../adapters/features/feature-findings.mts';
 import { readJavaFileLimitFindings } from '../adapters/metrics/java-structure.mts';
@@ -209,7 +196,7 @@ function couplingFindings(
 }
 
 export function reportModuleProjects(
-  modules: readonly ModuleReport[],
+  modules: readonly ProjectReport[],
   rootKey: string,
 ): ReportProject[] {
   return modules.map((module) => ({
@@ -222,28 +209,6 @@ export function reportModuleProjects(
     kotlinExcludedFiles: module.manifest.kotlinExcludedFiles ?? [],
     resourceRoots: module.manifest.resourceRoots ?? [],
   }));
-}
-
-export function reviewRuleFindings(
-  projectRoot: string,
-  options: Pick<WideRun, 'projects' | 'kotlin' | 'policy'>,
-): JavaFinding[] {
-  return [
-    ...roundTripFindings(projectRoot, options),
-    ...copiedConstantFindings(projectRoot, options),
-    ...copyPastedTestFindings(projectRoot, options),
-    ...springContextFindings(projectRoot, options),
-    ...maxValueFindings(projectRoot, options),
-    ...stringCallFindings(projectRoot, options),
-    ...valueCheckFindings(projectRoot, options),
-    ...minedFindings(projectRoot, options),
-    ...nullFallThroughFindings(projectRoot, options),
-    ...nullableReturnFindings(projectRoot, options),
-    ...selfRecursionFindings(projectRoot, options),
-    ...fixedDelayFindings(projectRoot, options),
-    ...mutatingMethodFindings(projectRoot, options),
-    ...hierarchyFindings(projectRoot, options),
-  ];
 }
 
 export function projectWideReport(

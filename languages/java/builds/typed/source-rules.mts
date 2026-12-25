@@ -1,0 +1,46 @@
+import type { JavaFinding } from '../../adapters/typed/java-values.mts';
+import type { WideRun } from './project-wide-views.mts';
+import { readRoundTripFindings } from '../../adapters/review-rules/round-trips/round-trips.mts';
+import { readCopiedConstantFindings } from '../../adapters/review-rules/copied-constants/copied-constants.mts';
+import { readCopyPastedTestFindings } from '../../adapters/review-rules/copy-pasted-tests/copy-pasted-tests.mts';
+import { readSpringContextFindings } from '../../adapters/review-rules/spring-contexts/spring-contexts.mts';
+import { readMaxValueFindings } from '../../adapters/review-rules/max-value-sums/max-value-sums.mts';
+import { readStringCallFindings } from '../../adapters/review-rules/string-calls/string-calls.mts';
+import { readValueCheckFindings } from '../../adapters/review-rules/value-checks/value-checks.mts';
+import { readMinedFindings } from '../../adapters/review-rules/mined/mined-rules.mts';
+import { readNullFallThroughFindings } from '../../adapters/review-rules/null-fall-through/null-fall-through.mts';
+import { readNullableReturnFindings } from '../../adapters/review-rules/nullable-returns/nullable-returns.mts';
+import { readSelfRecursionFindings } from '../../adapters/review-rules/self-recursion/self-recursion.mts';
+import { readFixedDelayFindings } from '../../adapters/review-rules/fixed-delays/fixed-delays.mts';
+import { readMutatingMethodFindings } from '../../adapters/review-rules/mutating-methods/mutating-methods.mts';
+import { delegateSkipsDefaultIn } from '../../adapters/review-rules/delegate-defaults/delegate-skips-default.mts';
+import { hiddenInheritedFieldsIn } from '../../adapters/review-rules/hidden-fields/hidden-inherited-field.mts';
+import { mainSourceTypes } from '../../adapters/review-rules/type-declarations/declarations.mts';
+
+type SourceRules = (projectRoot: string, options: WideSources) => readonly JavaFinding[];
+export type WideSources = Pick<WideRun, 'projects' | 'kotlin' | 'policy'>;
+
+const SOURCE_RULES: readonly SourceRules[] = [
+  readRoundTripFindings,
+  readCopiedConstantFindings,
+  readCopyPastedTestFindings,
+  readSpringContextFindings,
+  readMaxValueFindings,
+  readStringCallFindings,
+  readValueCheckFindings,
+  readMinedFindings,
+  readNullFallThroughFindings,
+  readNullableReturnFindings,
+  readSelfRecursionFindings,
+  readFixedDelayFindings,
+  readMutatingMethodFindings,
+];
+
+export function reviewRuleFindings(projectRoot: string, options: WideSources): JavaFinding[] {
+  const parsed = mainSourceTypes(projectRoot, options);
+  return [
+    ...SOURCE_RULES.flatMap((read) => read(projectRoot, options)),
+    ...delegateSkipsDefaultIn(parsed),
+    ...hiddenInheritedFieldsIn(parsed),
+  ];
+}

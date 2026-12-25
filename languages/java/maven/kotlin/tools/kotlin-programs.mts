@@ -2,12 +2,11 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { javaCommand } from '../../maven-command.mts';
 import { runJava } from '../../programs/java-command.mts';
-import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
+import { GRADLE_DIRECTORY, type PinnedTools } from '../../../catalog/java-build.mts';
 import { kotlinFiles, lintedRoots } from './kotlin-files.mts';
 import { relativeRoots } from '../../paths/module-paths.mts';
-import { type JavaSpawn, callUntyped } from '../../../adapters/typed/java-values.mts';
+import { type JavaSpawn } from '../../../adapters/typed/java-values.mts';
 import { succeeded } from '../../../adapters/design/producer/design-program.mts';
-import type { KotlinPinned } from './kotlin-dependencies.mts';
 import { type KotlinModule, type ToolClasspaths, resolvedTool } from '../../typed/kotlin-types.mts';
 
 const PSI_DIRECTORY = path.join(GRADLE_DIRECTORY, 'kotlin-psi');
@@ -42,22 +41,25 @@ function psiSources(): string[] {
     .sort();
 }
 
-function compilerOptions(pinned: Pick<KotlinPinned, 'kotlinCompiler'>): string[] {
-  return ['-Djava.awt.headless=true', `-Dnitpicker.kotlinCompiler=${pinned.kotlinCompiler}`];
+function compilerOptions(pinned: PinnedTools): string[] {
+  return [
+    '-Djava.awt.headless=true',
+    `-Dnitpicker.kotlinCompiler=${String(pinned['kotlinCompiler'])}`,
+  ];
 }
 
 type PsiRun = {
   readonly classes: string;
   readonly tools: ToolClasspaths;
   readonly spawn: JavaSpawn | undefined;
-  readonly timeoutMs: unknown;
+  readonly timeoutMs: number | undefined;
 };
 
 function compilePsi({ classes, tools, spawn, timeoutMs }: PsiRun): void {
   const marker = path.join(classes, COMPILED_MARKER);
   if (!existsSync(marker)) {
     mkdirSync(classes, { recursive: true });
-    callUntyped(runJava, {
+    runJava({
       java: javaCommand('javac'),
       tool: 'javac',
       classpath: tools['kotlin-compiler'],
@@ -82,7 +84,7 @@ export function runKotlinPsi({
 }: PsiRun & {
   readonly module: KotlinModule;
   readonly reportDir: string;
-  readonly pinned: KotlinPinned;
+  readonly pinned: PinnedTools;
 }): void {
   const metrics = path.join(reportDir, 'kotlin-metrics.json');
   const facts = path.join(reportDir, 'kotlin-facts.json');
@@ -92,7 +94,7 @@ export function runKotlinPsi({
     return;
   }
   compilePsi({ classes, tools, spawn, timeoutMs });
-  callUntyped(runJava, {
+  runJava({
     tool: 'KotlinPsi',
     classpath: [...resolvedTool(tools, 'kotlin-compiler'), classes],
     mainClass: PSI_MAIN_CLASS,

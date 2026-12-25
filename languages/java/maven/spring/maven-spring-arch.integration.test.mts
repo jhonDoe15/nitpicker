@@ -65,7 +65,9 @@ describe('springArchTask', () => {
       springArchTask({
         module,
         reportDir,
-        archRules: false,
+        springArch: false,
+        classpaths: { mainCompile: [], testCompile: [] },
+        springRoles: undefined,
         environment: { NITPICKER_ENGINE: 'off' },
       }),
     );
@@ -81,7 +83,9 @@ describe('springArchTask', () => {
       springArchTask({
         module,
         reportDir,
-        archRules: true,
+        springArch: true,
+        classpaths: { mainCompile: [], testCompile: [] },
+        springRoles: undefined,
         environment: { JAVA_HOME: jdkWithModules(), NITPICKER_ENGINE: 'off' },
       }),
     );
@@ -106,7 +110,8 @@ describe('springArchTask', () => {
       springArchTask({
         module: scope.module,
         reportDir: scope.reportDir,
-        archRules: true,
+        springArch: true,
+        classpaths: { mainCompile: [], testCompile: [] },
         springRoles: 'roles.txt',
         timeoutMs: 20_000,
         environment: { JAVA_HOME: jdkWithModules(), NITPICKER_ENGINE: engine },

@@ -12,7 +12,7 @@ import {
 } from '../../../builds/effects/gradle-effects.mts';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { startMavenEffects } from '../../../maven/effects/maven-effects-engine.mts';
-import { mavenModuleOf } from '../../../maven/typed/maven-values.mts';
+import { mavenModule } from '../../../maven/test-support/maven-module.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const engineOn = findEngine(process.env) !== undefined;
@@ -168,7 +168,7 @@ function answers(directory: string | undefined): number {
 function mavenRun(project: string, mode: 'off' | 'on') {
   const classes = (module: string) => path.join(project, module, 'build/classes/java/main');
   const analyzed = MODULES.map((module) => ({
-    module: mavenModuleOf({
+    module: mavenModule({
       basedir: path.join(project, module),
       outputDirectory: classes(module),
     }),

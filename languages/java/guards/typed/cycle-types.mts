@@ -1,11 +1,8 @@
+import type { ExplainedCycle } from '../../../../shared/graph/explained-cycles.mts';
+
 export type CycleEdge = { readonly source: string; readonly target: string };
 
 export type FileEdge = CycleEdge & { readonly files: string };
-
-type ExplainedCycle = {
-  readonly features: readonly string[];
-  readonly edges: readonly { readonly from: string; readonly to: string }[];
-};
 
 export type CycleFeatures = {
   readonly explainedCycles: readonly ExplainedCycle[];

@@ -1,3 +1,4 @@
+import { fieldsOf, textOf } from '../../../../../shared/values/readers.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import type { EditorconfigEntry } from './editorconfig-mirror.mts';
 import path from 'node:path';
@@ -11,6 +12,15 @@ import {
 
 type LayerFlags = { nitpickerFirst: boolean; always: boolean };
 export type Conventions = Readonly<Record<string, string | undefined>>;
+
+export function textConventions(conventions: unknown): Conventions {
+  return Object.fromEntries(
+    Object.entries(fieldsOf(conventions)).map(([id, choice]) => [
+      id,
+      choice === undefined ? undefined : textOf(choice),
+    ]),
+  );
+}
 
 const EDITORCONFIG = '.editorconfig';
 const KOTLIN_SECTION = '[*.{kt,kts}]';

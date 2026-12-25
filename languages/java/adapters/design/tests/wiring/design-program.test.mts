@@ -1,4 +1,4 @@
-import type { SpawnSyncReturns } from 'node:child_process';
+import type { SpawnResult } from '../../../typed/java-values.mts';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -25,11 +25,8 @@ function spawned(fields: {
   stdout?: string;
   stderr?: string;
   error?: Error;
-}): SpawnSyncReturns<string> {
+}): SpawnResult {
   return {
-    pid: 0,
-    output: [],
-    signal: null,
     status: fields.status ?? null,
     stdout: fields.stdout ?? '',
     stderr: fields.stderr ?? '',
@@ -53,9 +50,9 @@ function sources() {
   return [source];
 }
 
-function fakeSpawn(run: () => SpawnSyncReturns<string>) {
+function fakeSpawn(run: () => SpawnResult) {
   const launches: Launch[] = [];
-  function spawn(command: string, args: readonly string[]): SpawnSyncReturns<string> {
+  function spawn(command: string, args: readonly string[]): SpawnResult {
     if (args[0] === '-version') {
       return VERSION;
     }

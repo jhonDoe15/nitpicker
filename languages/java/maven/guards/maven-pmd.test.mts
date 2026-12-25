@@ -79,6 +79,7 @@ function pmd(
   }
   const testSourceRoots = testDirectories.map(([directory]) => path.join(basedir, directory));
   runPmd({
+    reactor: false,
     module: {
       basedir,
       sourceRoots: [main],
@@ -186,7 +187,7 @@ describe.skipIf(process.platform === 'win32')('runPmd rulesets', () => {
     const root = workspace();
     const run = pmd(root, {
       tests: TEST_DIRECTORY,
-      pmdConfig: { nitpicker: true, project: '/custom/pmd.xml' },
+      pmdConfig: { nitpicker: true, project: '/custom/pmd.xml', projectWins: true },
       spring: true,
     });
 
@@ -362,6 +363,7 @@ function cpd(run: { report: string; stderr: string; ending: string; configs?: un
     },
     reportDir,
     tools: { pmd: ['/tools/pmd.jar'] },
+    pinned: {},
     configs: run.configs,
   });
   const tokens = readFileSync(path.join(root, 'arguments'), 'utf8').split('\n');
@@ -426,6 +428,8 @@ describe.skipIf(process.platform === 'win32')('runCpd', () => {
         module: { basedir, sourceRoots: [source], testSourceRoots: [] },
         reportDir: basedir,
         tools: { pmd: ['/tools/pmd.jar'] },
+        pinned: {},
+        configs: {},
         environment: { NITPICKER_ENGINE: ENGINE },
       });
 
@@ -460,6 +464,8 @@ describe.skipIf(process.platform === 'win32')('runCpd', () => {
       module: { basedir, sourceRoots: [path.join(basedir, 'src/main/java')], testSourceRoots: [] },
       reportDir: basedir,
       tools: { pmd: ['/tools/pmd.jar'] },
+      pinned: {},
+      configs: {},
     });
 
     expect(reportFiles(basedir)).toEqual([

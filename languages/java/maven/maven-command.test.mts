@@ -1,4 +1,4 @@
-import type { SpawnSyncReturns } from 'node:child_process';
+import type { SpawnResult } from '../adapters/typed/java-values.mts';
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -172,8 +172,6 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
   it('passes on a spawn error that is neither a missing program nor a timeout', () => {
     const denied = Object.assign(new Error('spawn denied'), { code: 'EACCES' });
     const spawn = () => ({
-      pid: 0,
-      output: [],
       stdout: '',
       stderr: '',
       status: null,
@@ -189,9 +187,7 @@ describe.skipIf(process.platform === 'win32')('Maven failures', () => {
   });
 
   it('names the signal when Maven or a Java tool is killed after printing output', () => {
-    const killed = (stdout: string) => (): SpawnSyncReturns<string> => ({
-      pid: 0,
-      output: [],
+    const killed = (stdout: string) => (): SpawnResult => ({
       stdout,
       stderr: '',
       status: null,

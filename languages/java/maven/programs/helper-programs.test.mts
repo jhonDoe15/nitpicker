@@ -1,3 +1,4 @@
+import type { SpawnResult } from '../../adapters/typed/java-values.mts';
 import {
   existsSync,
   mkdirSync,
@@ -8,7 +9,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import type { SpawnSyncReturns } from 'node:child_process';
 import path from 'node:path';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,7 +35,7 @@ function tokensOf(argumentFile: string): string[] {
 
 function fakeJdk({ version = '21.0.4', compiles = true } = {}) {
   const compilations: string[][] = [];
-  const spawn = (_command: string, args: readonly string[]): SpawnSyncReturns<string> => {
+  const spawn = (_command: string, args: readonly string[]): SpawnResult => {
     if (args[0] === '-XshowSettings:properties') {
       return spawnResult({
         status: 0,

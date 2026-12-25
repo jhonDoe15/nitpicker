@@ -23,119 +23,119 @@ import {
   sourceFileOf,
   sourceLocator,
 } from '../../source-locator/source-locator.mts';
-import { callUntyped } from '../../typed/java-values.mts';
-import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
+import type { JavaFinding } from '../../typed/java-values.mts';
+import type { ModuleContext } from '../typed/module-context.mts';
 
-export type Findings = readonly unknown[];
-export type ModuleContext = Readonly<Record<string, unknown>> & {
-  projectRoot: string;
-  reportRoot: string;
-  kotlin: boolean;
-  quick: boolean;
-};
+type CoverageContext = Pick<
+  ModuleContext,
+  | 'projectRoot'
+  | 'reportRoot'
+  | 'reactorRoot'
+  | 'sourceRoots'
+  | 'manifest'
+  | 'module'
+  | 'kotlin'
+  | 'quick'
+  | 'jacoco'
+  | 'classLimits'
+  | 'featureLayout'
+> &
+  Partial<Pick<ModuleContext, 'mutationOff'>>;
 
-function inProject(projectRoot: string, file: unknown): boolean {
-  return firstProjectFile(projectRoot, [textOf(file)]) !== undefined;
-}
-
-function findingsIn(report: unknown): Findings {
-  return listOf(fieldOf(report, 'findings'));
-}
-
-export function findingsFrom(read: unknown, ...args: readonly unknown[]): Findings {
-  return listOf(callUntyped(read, ...args));
-}
-
-export function ifTested(jacoco: unknown, build: (report: unknown) => Findings): Findings {
+export function ifTested(
+  jacoco: string | undefined,
+  build: (report: string) => readonly JavaFinding[],
+): readonly JavaFinding[] {
   return jacoco === undefined ? [] : build(jacoco);
 }
 
-function jacocoFindings(context: ModuleContext, jacoco: unknown): Findings {
-  return findingsIn(callUntyped(ingestJacoco, jacoco, { locate: jacocoLocator(context) }));
+function jacocoFindings(context: CoverageContext, jacoco: string): JavaFinding[] {
+  return ingestJacoco(jacoco, { locate: jacocoLocator(context) }).findings;
 }
 
-function declaredPackageReader(context: ModuleContext): (file: string) => string | undefined {
+function declaredPackageReader(context: CoverageContext): (file: string) => string | undefined {
   const { projectRoot } = context;
   const textOfFile = sourceTextReader(projectRoot);
   const locate = jacocoLocator(context);
   return (file) => {
-    const text = inProject(projectRoot, file) ? textOfFile(file) : undefined;
+    const text = firstProjectFile(projectRoot, [file]) !== undefined ? textOfFile(file) : undefined;
     const name = sourcePackage(text);
     if (name === undefined) {
       return undefined;
     }
-    const owner = callUntyped(locate, name.replaceAll('.', '/'), path.posix.basename(file));
+    const owner = locate(name.replaceAll('.', '/'), path.posix.basename(file));
     return owner === file ? name : undefined;
   };
 }
 
-function crapFindings(context: ModuleContext, jacoco: unknown, crapLimit: unknown): Findings {
+function crapFindings(
+  context: CoverageContext,
+  jacoco: string,
+  crapLimit: number | undefined,
+): JavaFinding[] {
   const { reportRoot, projectRoot, reactorRoot } = context;
-  const sources = new Map();
+  const sources = new Map<string, string[]>();
   const file = path.join(reportRoot, 'structure.json');
   const structure = structureEntriesOf(jsonFile(file));
-  const crap = callUntyped(ingestCrap, structure, jacoco, {
-    sourceRoots: context['sourceRoots'],
+  return ingestCrap(structure, jacoco, {
+    sourceRoots: context.sourceRoots,
     packageOf: declaredPackageReader(context),
     limit: crapLimit,
-    sourceText: (entry: unknown) =>
-      inProject(projectRoot, fieldOf(entry, 'file'))
-        ? callUntyped(javaMethodText, sources, { projectRoot, reactorRoot }, entry)
-        : undefined,
-  });
-  return findingsIn(crap);
+    sourceText: (entry) =>
+      firstProjectFile(projectRoot, [entry.file]) === undefined
+        ? undefined
+        : javaMethodText(sources, { projectRoot, reactorRoot }, entry),
+  }).findings;
 }
 
-function jacocoLocator(context: ModuleContext): unknown {
-  return callUntyped(sourceLocator, context.projectRoot, callUntyped(jacocoSourceRoots, context));
+function jacocoLocator(context: CoverageContext): ReturnType<typeof sourceLocator> {
+  return sourceLocator(context.projectRoot, jacocoSourceRoots(context));
 }
 
-function pitFindings(context: ModuleContext): Findings {
+function pitFindings(context: CoverageContext): JavaFinding[] {
   const { reportRoot, projectRoot } = context;
   const pitReport = path.join(reportRoot, 'pit/mutations.xml');
-  if (fieldOf(context['manifest'], 'testsFailed') === true) {
+  if (context.manifest['testsFailed'] === true) {
     return [];
   }
-  const moduleDir = fieldOf(context['module'], 'moduleDir');
-  const failures = findingsFrom(pitFailureFindings, reportRoot, moduleDir);
+  const { moduleDir } = context.module;
+  const failures = pitFailureFindings(reportRoot, moduleDir);
   if (failures.length > 0 || !existsSync(pitReport)) {
     return failures;
   }
   const locate = jacocoLocator(context);
-  const pit = callUntyped(ingestPit, readFileSync(pitReport, 'utf8'), {
-    resolvePath: (className: unknown, sourceFile: unknown) =>
-      callUntyped(sourceFileOf, locate, className, sourceFile),
+  const pit = ingestPit(readFileSync(pitReport, 'utf8'), {
+    resolvePath: (className, sourceFile) => sourceFileOf(locate, className, sourceFile),
     functionAt: functionLocator(context),
     sourceText: sourceTextReader(projectRoot),
     ...(context.kotlin ? { generated: kotlinGeneratedFilter(context) } : {}),
   });
-  return [...findingsIn(pit), ...findingsFrom(pitSkippedFindings, reportRoot, moduleDir)];
+  return [...pit.findings, ...pitSkippedFindings(reportRoot, moduleDir)];
 }
 
-export function branchFindings(context: ModuleContext, jacoco: unknown): Findings {
-  const branches = callUntyped(ingestJacocoBranches, jacoco, {
+export function branchFindings(context: CoverageContext, jacoco: string): JavaFinding[] {
+  return ingestJacocoBranches(jacoco, {
     functions: structureFunctions(context),
     units: declarationUnits,
     locate: jacocoLocator(context),
     sourceText: sourceTextReader(context.projectRoot),
-  });
-  return findingsIn(branches);
+  }).findings;
 }
 
 export function coverageFindings(
-  context: ModuleContext,
+  context: CoverageContext,
   {
     crapLimit,
     structureSkipped,
-  }: { readonly crapLimit: unknown; readonly structureSkipped: boolean },
-): Findings {
+  }: { readonly crapLimit: number | undefined; readonly structureSkipped: boolean },
+): JavaFinding[] {
   return [
-    ...ifTested(context['jacoco'], (report) => jacocoFindings(context, report)),
-    ...findingsFrom(archunitFindings, context),
-    ...findingsFrom(springArchFindings, context),
+    ...ifTested(context.jacoco, (report) => jacocoFindings(context, report)),
+    ...archunitFindings(context),
+    ...springArchFindings(context),
     ...(structureSkipped
       ? []
-      : ifTested(context['jacoco'], (report) => crapFindings(context, report, crapLimit))),
-    ...(context.quick || context['mutationOff'] === true ? [] : pitFindings(context)),
+      : ifTested(context.jacoco, (report) => crapFindings(context, report, crapLimit))),
+    ...(context.quick || context.mutationOff ? [] : pitFindings(context)),
   ];
 }

@@ -85,7 +85,7 @@ export function readRoundTripFindings(
   }: {
     projects: readonly TripProject[];
     kotlin: boolean;
-    policy?: { readonly exclude?: readonly string[] };
+    policy?: { readonly exclude?: readonly string[] | undefined };
   },
 ): ReviewFinding[] {
   const options: TripOptions = { projects, kotlin, exclude: policy.exclude ?? [], test: false };
