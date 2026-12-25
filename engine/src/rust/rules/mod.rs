@@ -1,8 +1,7 @@
 //! The built-in Rust rules: forms of the shared design rules rules from bugs fixed in the engine, and rules on
 //! code the language has a simpler form for.
 pub mod crates;
-#[cfg(test)]
-mod failures;
+pub mod failures;
 pub mod flags;
 pub mod honesty;
 pub mod http;
@@ -56,6 +55,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(honesty::assertion::TestWithoutAssertion),
         Box::new(honesty::sleep::SleepBeforeAssertion),
         Box::new(sql::UncommittedTransaction),
+        Box::new(failures::in_transaction::IgnoredFailureInTransaction::default()),
         Box::new(sql::formatted::FormattedQuery),
         Box::new(http::axum_paths::AxumPathSyntax),
         Box::new(memory::UnboundedInputAllocation),

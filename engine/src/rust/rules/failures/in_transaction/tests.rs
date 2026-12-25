@@ -119,3 +119,13 @@ async fn record(tx: &mut Transaction<'_, Postgres>, id: i64) {
     );
     assert_eq!(told("tx-message-helper", "", text), [(8, 13, expected)]);
 }
+
+#[test]
+fn further_ways_to_open_a_transaction_and_to_drop_a_failure_are_read() {
+    check(rule, "tx-more", include_str!("cases/reported/more.txt"));
+}
+
+#[test]
+fn further_ways_to_keep_a_failure_are_silent() {
+    check_silent(rule, "tx-more-silent", include_str!("cases/silent/more.txt"));
+}

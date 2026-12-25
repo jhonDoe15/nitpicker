@@ -61,5 +61,59 @@
     "otherwise": "from 12 they run for gateways too",
     "source": "gateways run on 8.4, 9.4, 10.4, 11.2, 12.0.0 and 12.7; socket-module.js of 11.2.0 and 12.0.0",
     "rules": ["structure/skipped-request-validation"]
+  },
+  "sqlx/failed-transaction-commits": {
+    "ecosystem": "cargo",
+    "library": "sqlx",
+    "versions": ">=0.6.0 <0.10.0",
+    "behaviour": "on PostgreSQL, a commit after a failed statement gives no error and keeps nothing",
+    "otherwise": "not checked",
+    "source": "run on 0.6.3, 0.7.0, 0.7.4, 0.8.0, 0.8.6 and 0.9.1 with PostgreSQL 16",
+    "rules": ["rust-rules/no-ignored-failure-in-transaction"]
+  },
+  "tokio-postgres/failed-transaction-commits": {
+    "ecosystem": "cargo",
+    "library": "tokio-postgres",
+    "versions": ">=0.5.0 <0.8.0",
+    "behaviour": "on PostgreSQL, a commit after a failed statement gives no error and keeps nothing",
+    "otherwise": "not checked",
+    "source": "run on 0.5.5, 0.6.0, 0.7.0, 0.7.10 and 0.7.19 with PostgreSQL 16",
+    "rules": ["rust-rules/no-ignored-failure-in-transaction"]
+  },
+  "postgres/failed-transaction-commits": {
+    "ecosystem": "cargo",
+    "library": "postgres",
+    "versions": ">=0.19.0 <0.20.0",
+    "behaviour": "on PostgreSQL, a commit after a failed statement gives no error and keeps nothing",
+    "otherwise": "not checked",
+    "source": "run on 0.19.0 and 0.19.15 with PostgreSQL 16",
+    "rules": ["rust-rules/no-ignored-failure-in-transaction"]
+  },
+  "sea-orm/failed-transaction-commits": {
+    "ecosystem": "cargo",
+    "library": "sea-orm",
+    "versions": ">=0.12.0 <3.0.0",
+    "behaviour": "on PostgreSQL, a commit after a failed statement gives no error and keeps nothing",
+    "otherwise": "not checked",
+    "source": "run on 0.12.15, 1.1.20 and 2.0.4 with PostgreSQL 16",
+    "rules": ["rust-rules/no-ignored-failure-in-transaction"]
+  },
+  "diesel/failed-transaction-commits": {
+    "ecosystem": "cargo",
+    "library": "diesel",
+    "versions": ">=2.0.0 <3.0.0",
+    "behaviour": "on PostgreSQL, a commit after a failed statement gives no error and keeps nothing",
+    "otherwise": "not checked",
+    "source": "run on 2.0.4, 2.2.12 and 2.4.1 with PostgreSQL 16",
+    "rules": ["rust-rules/no-ignored-failure-in-transaction"]
+  },
+  "diesel-async/failed-transaction-commits": {
+    "ecosystem": "cargo",
+    "library": "diesel-async",
+    "versions": ">=0.7.0 <0.11.0",
+    "behaviour": "on PostgreSQL, a commit after a failed statement gives no error and keeps nothing",
+    "otherwise": "not checked",
+    "source": "run on 0.7.4 and 0.10.1 with PostgreSQL 16",
+    "rules": ["rust-rules/no-ignored-failure-in-transaction"]
   }
 }
