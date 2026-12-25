@@ -221,15 +221,12 @@ function waitsForFreeHost(job: Job, outcome: Outcome): boolean {
 }
 
 async function converseBefore(job: Job, deadline: number): Promise<Outcome> {
-  const polls = Array.from({ length: Math.max(0, Math.ceil((deadline - Date.now()) / POLL_MS)) });
-  return await polls.reduce<Promise<Outcome>>(async (pending) => {
-    const outcome = await pending;
-    if (!waitsForFreeHost(job, outcome) || Date.now() >= deadline) {
-      return outcome;
-    }
-    await sleep(POLL_MS);
-    return await converse(job);
-  }, converse(job));
+  const outcome = await converse(job);
+  if (!waitsForFreeHost(job, outcome) || Date.now() >= deadline) {
+    return outcome;
+  }
+  await sleep(POLL_MS);
+  return await converseBefore(job, deadline);
 }
 
 export async function converseWhenFree(job: Job): Promise<Outcome> {
