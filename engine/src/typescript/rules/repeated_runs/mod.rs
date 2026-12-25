@@ -75,6 +75,12 @@ fn maps_one_value(member: Node, method: &str) -> bool {
     matches!(method, "flatMap" | "map") && object.is_some_and(|name| SINGLE_VALUES.contains(&name.as_ref()))
 }
 
+/// `runsOnOneValue`: a function that such a step runs in place.
+pub fn runs_on_one_value(function: Node) -> bool {
+    let member = outer_of(function).parent().filter(|call| call.is("CallExpression")).and_then(called_member);
+    member.is_some_and(|member| member_name(member).is_some_and(|name| maps_one_value(member, &name)))
+}
+
 /// `callbackRole`, without the recursion role.
 pub fn callback_role(function: Node) -> Option<Role> {
     let outer = outer_of(function);
