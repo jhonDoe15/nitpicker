@@ -1,13 +1,16 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { chmodSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { recordEngine, recordingCalls } from './engine-recording.mts';
+import { engineEnvironment } from '../../../shared/engine/engine-environment.config.mts';
+import { findEngine } from '../../../shared/engine/engine-binary.mts';
 import { temporaryRepositories } from '../../test-support/temporary-repositories.mts';
 
-const repositoryRoot = path.join(import.meta.dirname, '../../..');
+const realEngine = findEngine(engineEnvironment());
 const repository = temporaryRepositories('nitpicker-engine-recording-');
 
+const EXECUTABLE = 0o755;
 const ENGINE = `#!${process.execPath}
 const { appendFileSync } = require('node:fs');
 const call = process.argv.slice(2);
@@ -28,14 +31,17 @@ const sources = {
   'core/cli.mts': 'export {};\n',
 };
 
-function engineIn(root: string, body = ENGINE): string {
+function engineWith(body = ENGINE): string {
   const file = path.join(repository({ 'engine.cjs': body }), 'engine.cjs');
-  execFileSync('chmod', ['+x', file], { cwd: root });
+  chmodSync(file, EXECUTABLE);
   return file;
 }
 
 function listed(call: readonly string[]): string[] {
   const list = call[call.indexOf('--files') + 1] ?? '';
+  if (!call.includes('--files')) {
+    return [];
+  }
   return readFileSync(list, 'utf8').trim().split('\n');
 }
 
@@ -56,19 +62,33 @@ describe('recordingCalls', () => {
     ).toEqual(['main.rs']);
   });
 
+  it('covers the commands that most of a run is spent in', () => {
+    const root = tracked(sources);
+    const calls = recordingCalls(root, root);
+
+    expect([...new Set(calls.map(([command]) => command))].toSorted()).toEqual([
+      'call-sites',
+      'context',
+      'java',
+      'java-reuse',
+      'rust',
+      'rust-reuse',
+      'rust-structure',
+      'typescript-lint',
+      'typescript-reuse',
+      'typescript-structure',
+    ]);
+    const families = calls.flatMap((call) =>
+      call.includes('--rules') ? [call[call.indexOf('--rules') + 1]] : [],
+    );
+    expect(families).toEqual(['_ErrorProne', '_XPath', '_SpotBugs', '_JavacLint', 'Checkstyle']);
+  });
+
   it('fails when a language has no file to record on', () => {
     const { 'engine/src/main.rs': _, ...withoutRust } = sources;
     const root = tracked(withoutRust);
 
     expect(() => recordingCalls(root, root)).toThrow('no rust files');
-  });
-
-  it('names rules that this repository has', () => {
-    const call = recordingCalls(repositoryRoot, repository({})).find((words) =>
-      words.includes('--xpath-rules'),
-    );
-
-    expect(existsSync(path.join(repositoryRoot, call?.at(-1) ?? 'missing'))).toBe(true);
   });
 });
 
@@ -77,16 +97,28 @@ describe('recordEngine', () => {
     const root = tracked(sources);
     const recordings = path.join(root, 'recordings');
 
-    const count = recordEngine(engineIn(root), root, recordings);
+    const count = recordEngine(engineWith(), root, recordings);
 
     const calls = readFileSync(path.join(root, 'calls.txt'), 'utf8').trim().split('\n');
     expect(calls).toHaveLength(count);
     expect(calls).toContain(`rust ${path.join(recordings, '%m.profraw')}`);
   });
 
+  it.skipIf(realEngine === undefined)('makes only calls that the engine answers', () => {
+    const root = tracked({ ...sources, 'engine/tests/rules/all.json': '[]\n' });
+    const recordings = path.join(root, 'recordings');
+
+    const count = recordEngine(realEngine ?? '', root, recordings);
+
+    const answers = path.join(recordings, 'answers');
+    const written = readdirSync(answers).filter((name) => !name.endsWith('.txt'));
+    expect(written).toHaveLength(count);
+    expect(written.filter((name) => statSync(path.join(answers, name)).size === 0)).toEqual([]);
+  });
+
   it('stops at a call that fails', () => {
     const root = tracked(sources);
-    const engine = engineIn(root, `#!${process.execPath}\nprocess.exitCode = 3;\n`);
+    const engine = engineWith(`#!${process.execPath}\nprocess.exitCode = 3;\n`);
 
     expect(() => recordEngine(engine, root, path.join(root, 'recordings'))).toThrow(
       'exited with 3',

@@ -12,9 +12,10 @@ type Source = {
 type Call = readonly [command: string, ...rest: string[]];
 
 const GIT_TIMEOUT_MS = 60_000;
-const CALL_TIMEOUT_MS = 1_800_000;
+const CALL_TIMEOUT_MS = 900_000;
 const FIXTURE = /(?:^|\/)fixtures\//u;
 const JAVA_FIXTURES = 'engine/tests/fixtures';
+const RUST_SOURCES = 'engine/src';
 const XPATH_RULES = 'engine/tests/rules/all.json';
 const JAVA_FAMILIES = [
   ['--rules', '_ErrorProne'],
@@ -35,7 +36,7 @@ function sources(root: string): Record<'java' | 'typescript' | 'rust', Source> {
   return {
     java: { folder: JAVA_FIXTURES, files: tracked(root, `${JAVA_FIXTURES}/*.java`), every: 3 },
     typescript: { folder: '.', files: typescript, every: 8 },
-    rust: { folder: 'engine/src', files: tracked(root, 'engine/src/*.rs'), every: 2 },
+    rust: { folder: RUST_SOURCES, files: tracked(root, `${RUST_SOURCES}/*.rs`), every: 2 },
   };
 }
 
@@ -62,12 +63,15 @@ export function recordingCalls(root: string, lists: string): Call[] {
     ...JAVA_FAMILIES.map((family): Call => ['java', ...javaLists.files, ...family]),
     ['java-reuse', ...javaLists.files],
     ['context', ...javaLists.facts],
+    ['call-sites', ...javaLists.facts],
     ['typescript-lint', ...typescriptLists.files],
     ['typescript-reuse', ...typescriptLists.files],
     ['typescript-structure', ...typescriptLists.files],
     ['context', ...typescriptLists.facts],
     ['call-sites', ...typescriptLists.facts],
     ['rust', ...rustLists.files, '--depth', '--imports'],
+    ['rust-structure', RUST_SOURCES],
+    ['rust-reuse', RUST_SOURCES],
     ['context', ...rustLists.facts],
     ['call-sites', ...rustLists.facts],
   ];
@@ -76,18 +80,21 @@ export function recordingCalls(root: string, lists: string): Call[] {
 export function recordEngine(engine: string, root: string, recordings: string): number {
   const answers = path.join(recordings, 'answers');
   mkdirSync(answers, { recursive: true });
-  const calls = recordingCalls(root, answers);
-  for (const [at, call] of calls.entries()) {
-    const { status, error } = spawnSync(
-      engine,
-      [...call, '--out', path.join(answers, `${String(at)}.json`)],
-      {
-        cwd: root,
-        env: { ...process.env, LLVM_PROFILE_FILE: path.join(recordings, '%m.profraw') },
-        stdio: ['ignore', 'ignore', 'inherit'],
-        timeout: CALL_TIMEOUT_MS,
-      },
-    );
+  const calls = [
+    ...recordingCalls(root, answers).map((call, at) => [
+      ...call,
+      '--out',
+      path.join(answers, `${String(at)}.json`),
+    ]),
+    ['cpd', JAVA_FIXTURES, '--report', path.join(answers, 'cpd.xml')],
+  ];
+  for (const call of calls) {
+    const { status, error } = spawnSync(engine, call, {
+      cwd: root,
+      env: { ...process.env, LLVM_PROFILE_FILE: path.join(recordings, '%m.profraw') },
+      stdio: ['ignore', 'ignore', 'inherit'],
+      timeout: CALL_TIMEOUT_MS,
+    });
     if (error !== undefined) {
       throw error;
     }

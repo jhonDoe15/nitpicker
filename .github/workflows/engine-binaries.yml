@@ -71,8 +71,10 @@ jobs:
           build "-Cprofile-generate=$WORKSPACE/$RECORDINGS"
           node scripts/release/engine-recording/cli.mts "$BINARY" "$RECORDINGS"
           profdata="$(cd engine && rustc --print target-libdir)/../bin/llvm-profdata"
-          "$profdata" merge -o "$RECORDINGS/engine.profdata" "$RECORDINGS"/*.profraw
+          "$profdata" merge --sparse -o "$RECORDINGS/engine.profdata" "$RECORDINGS"/*.profraw
           "$profdata" show --all-functions "$RECORDINGS/engine.profdata" > "$RECORDINGS/functions.txt"
+          ran=$(sed -n 's/^Total functions: //p' "$RECORDINGS/functions.txt")
+          [ "$ran" -gt 20000 ] || { echo "::error::only $ran functions ran in the recording"; exit 1; }
           build "-Cprofile-use=$WORKSPACE/$RECORDINGS/engine.profdata"
           mkdir -p "engine/bin/$NAME"
           cp "$BINARY" "engine/bin/$NAME/"
@@ -92,17 +94,19 @@ jobs:
           if [ "$NAME" = linux-x64 ]; then [ -n "$(field memcpy 3)" ] || missing memcpy; fi
       # The compiler ignores a recording whose function names differ, as after a change of target or profile, and does
       # not say so. The names of the engine's functions carry a hash of both.
-      - name: Check that the recording is of the same functions
+      - name: Check that the Linux binary was compiled with a recording of the same functions
         if: runner.os == 'Linux'
         env:
           BINARY: engine/bin/${{ matrix.name }}/nitpicker-engine
           FUNCTIONS: engine/target/recordings/functions.txt
         run: |
           set -euo pipefail
-          crate() { grep -oE 'Cs[0-9A-Za-z]+_16nitpicker_engine' | sort -u; }
-          recorded=$(crate < "$FUNCTIONS")
-          built=$(nm "$BINARY" | crate)
-          [ "$recorded" = "$built" ] || { echo "::error::recorded $recorded, built $built"; exit 1; }
+          crate() { grep -oE 'Cs[0-9A-Za-z]+_16nitpicker_engine' "$1" | sort -u || true; }
+          nm "$BINARY" > "$RUNNER_TEMP/symbols.txt"
+          recorded=$(crate "$FUNCTIONS")
+          built=$(crate "$RUNNER_TEMP/symbols.txt")
+          { [ -n "$built" ] && [ "$recorded" = "$built" ]; } || { echo "::error::recorded '$recorded', built '$built'"; exit 1; }
+          if grep -q __llvm_profile "$RUNNER_TEMP/symbols.txt"; then echo "::error::the binary still records"; exit 1; fi
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: engine-${{ matrix.name }}

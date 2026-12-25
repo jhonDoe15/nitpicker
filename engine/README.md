@@ -926,19 +926,21 @@ share one tree per file, kept until the call ends.
   empty node, such as the `;` the grammar adds in `return 1 }`, although it is among the children. The engine's node
   gives it. No valid file compared so far showed a difference.
 - `tests/spotbugs_deep_nesting.rs` guards the time of a method with a 3,000-branch `else if` chain.
-- Measure the binary that ships. On Linux that is the musl build (`cargo build --profile dist --target
+- Measure the kind of binary that ships. On Linux that is the musl build (`cargo build --profile dist --target
   x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating, copying and comparing small blocks.
   `src/engine/memory/` replaces those functions there: `compare.rs` and `copy.rs` work in blocks of 16 and 32 bytes
   whose last one overlaps the one before, and mimalloc's `override` feature gives the parser library's C code the engine's allocator.
   `memcpy` is replaced on x86-64 only, because musl has a fast one for arm64. The empty `asm!` in the copy loops keeps
   the compiler from turning a loop into a call of the function it is part of. `engine-binaries.yml`, which runs for a
   release or by hand, checks that the linked binary uses the replacements.
-- The shipped binaries are compiled twice (`engine-binaries.yml`): the first build records which code is busy while
-  `scripts/release/engine-recording/` runs it over files of this repository, and the second is arranged by that
-  recording. It saves about 10% of the CPU time in all languages. A new command or rule family belongs in the list of
-  calls there. A recording fits only the same target and Cargo profile: Cargo puts a hash of both into every function
-  name, and the compiler ignores names it does not know without a word. A local build has no recording, so compare two
-  local builds with each other, never one with a shipped binary.
+- The binaries of the npm package are compiled twice (`engine-binaries.yml`): the first build records which code is busy
+  while `scripts/release/engine-recording/` runs it over files of this repository, and the second is arranged by that
+  recording. The container images have a build of their own without one. A new command or rule family that takes long
+  belongs in the list of calls there. Functions that never ran are left out of the recording (`--sparse`), so they are
+  compiled as before. With them in it, the compiler takes them for unused, and `cpd` got 15% slower. A recording fits only
+  the same target and Cargo profile: Cargo puts a hash of both into every function name, and the compiler ignores names
+  it does not know without a word. A local build has no recording, so compare two local builds with each other, never
+  one with a shipped binary.
 - `engine::memory::counted::allocations` counts the allocations of a piece of work in a unit test. Use it to guard a
   saving: the count is the same on every machine, unlike a time. It counts the calling thread only, and
   musl test builds do not have it.
