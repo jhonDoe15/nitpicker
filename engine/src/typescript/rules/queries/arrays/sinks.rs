@@ -1,5 +1,6 @@
 //! `arrays/array-sinks.mts`: the runtime array a query call expands into one bound parameter per element, as an
 //! `in` list or as the rows of a multi-row insert.
+use super::sources::written_lists::{named_lists, placeholder_list};
 use crate::typescript::rules::queries::chains::{chain_steps, query_chain, step_names};
 use crate::typescript::rules::queries::libraries::{Library, QueryScope};
 use crate::typescript::rules::security_values::{member_name, string_value, unwrapped};
@@ -92,11 +93,18 @@ fn insert_sink<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>) -> Option<Nod
     if repository { call.nodes("arguments").last().copied() } else { None }
 }
 
-/// `arraySink`: the array a query call expands, and how.
-pub fn array_sink<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>) -> Option<(SinkKind, Node<'s>)> {
-    if let Some(array) = operator_sink(scope, call).or_else(|| builder_sink(scope, call)).or_else(|| function_sink(scope, call)) {
-        return Some((SinkKind::In, array));
+/// `arraySinks`: the arrays a query call expands, and how.
+pub fn array_sinks<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>) -> Vec<(SinkKind, Node<'s>)> {
+    let expanded = operator_sink(scope, call)
+        .or_else(|| builder_sink(scope, call))
+        .or_else(|| function_sink(scope, call))
+        .or_else(|| placeholder_list(scope.module.scopes, call));
+    if let Some(array) = expanded {
+        return vec![(SinkKind::In, array)];
     }
     let rows = if scope.libraries.is_empty() { None } else { insert_sink(scope, call) };
-    rows.map(|array| (SinkKind::Insert, array))
+    match rows {
+        Some(array) => vec![(SinkKind::Insert, array)],
+        None => named_lists(call).into_iter().map(|array| (SinkKind::In, array)).collect(),
+    }
 }

@@ -88,13 +88,20 @@ function checkShape(node: CheckedNode, children: readonly TreeNode[]): void {
   checkBinding(node);
 }
 
+function wordingOf({ value, text, item }: CheckedNode): TreeFields {
+  return {
+    ...(value === undefined ? {} : { value }),
+    ...(text === undefined ? {} : { text }),
+    ...(item === undefined ? {} : { item }),
+  };
+}
+
 function copyOf(node: CheckedNode, children: readonly TreeNode[]): TreeNode {
   checkShape(node, children);
   return {
     kind: node.kind,
     children,
-    ...(node.value === undefined ? {} : { value: node.value }),
-    ...(node.text === undefined ? {} : { text: node.text }),
+    ...wordingOf(node),
     ...(node.binding === undefined ? {} : { binding: node.binding }),
     ...(node.literal === undefined ? {} : { literal: node.literal }),
     ...(node.commutes === undefined ? {} : { commutes: node.commutes }),

@@ -49,7 +49,7 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
   'near-duplicate': [
     'Two functions proved to be copies from their syntax trees: the same apart from renamed locals, apart from up to four values or types, sharing a run of statements, or the same logic written another way.',
     'A copy keeps a second place to fix every bug and grows apart from the first; agents copy a function and change one literal more often than they extract one.',
-    'Extract one function, with the differing values as parameters, and call it from both places. Where the copies differ in a type that cannot be passed as a value (a TypeScript or Python annotation, or any type in Rust, Java, Kotlin or Go), use a type parameter or a shared trait or supertype. Java and Kotlin overloads that differ only in primitive, boxed or generic types, and Go functions that differ only in the number type, are a type-specialized family and are not reported.',
+    'Extract one function, with the differing values as parameters, and call it from both places; a differing value that reads a variable of the copy is passed as a function. Where the copies differ in a type that cannot be passed as a value (a TypeScript or Python annotation, or any type in Rust, Java, Kotlin or Go), use a type parameter or a shared trait or supertype. Java and Kotlin overloads that differ only in primitive, boxed or generic types, and Go functions that differ only in the number type, are a type-specialized family and are not reported.',
   ],
   'decided-condition': [
     'A condition that the guards before it in the same function already decide: always true (a redundant check) or always false (dead code).',

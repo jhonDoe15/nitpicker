@@ -1,5 +1,10 @@
 import { rule } from '../../rules/concurrency/unbounded-fan-out.mts';
-import { cleanupAfterAll, dependencyProjects, kept, typedProject } from './typed-project.mts';
+import {
+  cleanupAfterAll,
+  dependencyProjects,
+  kept,
+  typedProject,
+} from './test-support/typed-project.mts';
 
 const IMPORT = "import pMap from 'p-map';\n";
 const { esm, missing, devOnly, commonjs, oldCommonjs } = dependencyProjects('p-map', {

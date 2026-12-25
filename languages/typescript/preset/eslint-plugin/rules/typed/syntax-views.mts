@@ -291,3 +291,10 @@ export function firstDeclarator(
 ): TSESTree.VariableDeclarator | undefined {
   return init?.type === AST_NODE_TYPES.VariableDeclaration ? init.declarations[0] : undefined;
 }
+
+/** Whether `node` is written as `undefined` or `null`. */
+export function isNothing(node: TSESTree.Node): boolean {
+  return (
+    nameOf(node) === 'undefined' || (node.type === AST_NODE_TYPES.Literal && node.value === null)
+  );
+}

@@ -4,19 +4,13 @@ import { nameOf } from '../../typed/node-views.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
-const SIZE_KEEPING = new Set<string | undefined>([
-  'map',
-  'filter',
-  'flatMap',
-  'toSorted',
-  'toReversed',
-  'sort',
-  'reverse',
-]);
+const VALUE_KEEPING = ['filter', 'toSorted', 'toReversed', 'sort', 'reverse', 'slice'];
+const SIZE_KEEPING = ['map', 'flatMap', 'filter', 'toSorted', 'toReversed', 'sort', 'reverse'];
 
-function keptSource(node: TSESTree.CallExpression): MaybeNode {
+function keptSource(node: TSESTree.CallExpression, methods: readonly string[]): MaybeNode {
   const callee = unwrapped(node.callee);
-  return callee.type === AST_NODE_TYPES.MemberExpression && SIZE_KEEPING.has(memberName(callee))
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    methods.includes(memberName(callee) ?? '')
     ? unwrapped(callee.object)
     : undefined;
 }
@@ -50,9 +44,17 @@ function setSource(node: MaybeNode): MaybeNode {
   return set === undefined ? undefined : unwrapped(set.arguments[0]);
 }
 
-export function sameSizeSource(node: MaybeNode): MaybeNode {
+function sourceKeptBy(methods: readonly string[], node: MaybeNode): MaybeNode {
   if (node?.type === AST_NODE_TYPES.CallExpression) {
-    return keptSource(node) ?? copiedSource(node);
+    return keptSource(node, methods) ?? copiedSource(node);
   }
   return spreadSource(node) ?? setSource(node);
+}
+
+export function sameSizeSource(node: MaybeNode): MaybeNode {
+  return sourceKeptBy(SIZE_KEEPING, node);
+}
+
+export function sameValuesSource(node: MaybeNode): MaybeNode {
+  return sourceKeptBy(VALUE_KEEPING, node);
 }
