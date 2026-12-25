@@ -67,8 +67,8 @@ pub fn found(rule: &dyn FileRule, group: &str, case: &Case) -> Vec<Finding> {
         let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
         assert!(!tree.root_node().has_error(), "{}: {path} does not parse", case.name);
         let path = root.join(path).to_string_lossy().into_owned();
-        let (names, lone_returns, above) = Default::default();
-        rule.check(&SourceFile { path, text: text.clone(), tree, names, lone_returns, above }, &mut found);
+        let (names, lone_returns, above, patterns) = Default::default();
+        rule.check(&SourceFile { path, text: text.clone(), tree, names, lone_returns, above, patterns }, &mut found);
     }
     let project: Box<crate::engine::Project> = Box::new(());
     rule.finish(project.as_ref(), &mut found);
