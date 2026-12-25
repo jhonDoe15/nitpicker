@@ -159,16 +159,28 @@ pub fn js_order(left: &str, right: &str) -> Ordering {
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
-pub fn key(term: &Term) -> String {
-    let head = match term.value() {
-        None => term.kind.to_string(),
-        Some(value) => format!("{}:{}", term.kind, json_text(value)),
-    };
-    if term.children.is_empty() {
-        return head;
+fn push_key(term: &Term, text: &mut String) {
+    if !term.children.is_empty() {
+        text.push('(');
     }
-    let children: Vec<String> = term.children.iter().map(key).collect();
-    format!("({head} {})", children.join(" "))
+    text.push_str(term.kind);
+    if let Some(value) = term.value() {
+        text.push(':');
+        text.push_str(&json_text(value));
+    }
+    for child in &term.children {
+        text.push(' ');
+        push_key(child, text);
+    }
+    if !term.children.is_empty() {
+        text.push(')');
+    }
+}
+
+pub fn key(term: &Term) -> String {
+    let mut text = String::new();
+    push_key(term, &mut text);
+    text
 }
 
 pub fn is_boolean_valued(term: &Term) -> bool {

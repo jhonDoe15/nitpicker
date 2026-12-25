@@ -1601,7 +1601,11 @@ A product of two unknowns is only known through rules the search adds when the n
 below, and, for a whole factor, that the product is that many times the other factor.
 
 "true" and "false" are proofs. A step budget ends a search that grows too far, and the answer is then "open",
-as when Z3 runs out of its resource limit.
+as when Z3 runs out of its resource limit. Steps do not say how long a question is, so its size has a limit of its
+own (`solver/work.rs`): the parts of the formula looked at and the terms of the sums handled count against
+200,000,000 for each question, over its whole answer. That is far above what any recorded question needs (its proofs
+stay under 2,000,000), and it ends a condition of several hundred comparisons after seconds, as "open". It is a count and
+not a clock, so an answer is the same on every machine.
 
 ### Fixed-width numbers (`formula/vectors/`)
 
