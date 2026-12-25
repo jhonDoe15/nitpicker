@@ -13,7 +13,8 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
 
 - `src/engine/`: language-neutral part (file walk, parallel run, findings, token duplicates). `engine::Options`
   holds what every language reads (encoding, test-only, the request); a language's own settings sit in
-  `Options::language`, parsed and read back by that language (Java's in `src/java/settings.rs`).
+  `Options::language`, parsed and read back by that language (Java's in `src/java/settings.rs`). `tree/` is the
+  syntax tree of the Java and Rust checks (see "Speed rules for engine code").
 - `src/near/`: the near-duplicate search, and the units every language hands it (`src/near/units/`, see
   "Near-duplicate units").
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
@@ -928,11 +929,13 @@ requests so far.
 
 ## Speed rules for engine code
 
-- Ask `engine::source::parent(node)`, never `node.parent()`, in code that runs per node. tree-sitter finds a
-  parent by walking down from the root, so a walk up a tree of depth d costs d squared; the parent table that
-  `ParentTable::of` builds per file answers in constant time. A method with a 3,000-branch `else if` chain
-  took 10 s for one SpotBugs pattern before the statement patterns followed this rule;
-  `tests/spotbugs_deep_nesting.rs` guards the time.
+- `use tree_sitter::Node` names the engine's own node (`src/engine/tree/`), not the parser library's. Right after
+  parsing, a file's tree is read into one list of nodes, parents before children, and the library's tree is dropped,
+  because every step in it is a search. The types keep the library's method names. `parent`, `next_sibling`, `kind`
+  and the byte and row positions are lookups; `child(n)`, `named_child(n)` and `child_count` step over the children
+  before, so walk `children` instead of asking for child after child by number. The library is the crate
+  `tree_sitter_library`, which only that folder uses.
+- `tests/spotbugs_deep_nesting.rs` guards the time of a method with a 3,000-branch `else if` chain.
 
 ## Context facts for XPath rules
 

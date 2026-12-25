@@ -19,6 +19,9 @@ mod solver;
 mod stated;
 mod typescript;
 
+extern crate self as tree_sitter;
+pub use engine::tree::{Language, Node, Parser, Tree};
+
 /// The allocator of musl, which the packaged Linux binaries link, is many times slower when threads allocate at
 /// once; this one is not.
 #[cfg(target_env = "musl")]
