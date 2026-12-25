@@ -215,6 +215,7 @@ const FAMILY_STEPS: Readonly<
     environment: step('actions/setup-java@v6.1.0', {
       distribution: 'temurin',
       'java-version': JAVA_VERSION,
+      'verify-signature': true,
     }),
     install: [],
   }),

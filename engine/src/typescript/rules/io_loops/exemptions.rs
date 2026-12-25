@@ -1,111 +1,13 @@
-//! `chunked-loops.mts`, `concurrent-batches.mts` and `unexecuted-calls.mts`: a call that takes a whole chunk of
-//! the items, a callback or a pushed promise that runs concurrently under `Promise.all`, and a query builder that
-//! is only built, not run, in the loop.
-use crate::typescript::rules::collections::loops::Site;
-use crate::typescript::rules::effects::tags::words_of;
+//! `concurrent-batches.mts` and `unexecuted-calls.mts`: a callback or a pushed promise that runs concurrently under
+//! `Promise.all`, and a query builder that is only built, not run, in the loop.
 use crate::typescript::rules::held_scopes::estree_calls::call_view;
 use crate::typescript::rules::loop_repeats::chains::{Execution, execution_of, inner_calls, is_combinator_call, outer_calls};
-use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, name_of, never, pattern_identifiers};
+use crate::typescript::rules::loop_repeats::names::{name_of, never};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::typed::types::Types;
 use oxc_semantic::SymbolId;
-use std::cell::RefCell;
 
-const CHUNK_WORDS: [&str; 6] = ["chunk", "chunks", "chunked", "batch", "batches", "batched"];
-const SLICES: [&str; 3] = ["slice", "splice", "subarray"];
 const FRAGMENT_BUILDERS: [&str; 3] = ["raw", "createQueryBuilder", "createQueryRunner"];
-
-fn is_chunk_source(node: Node) -> bool {
-    let target = if node.is("AwaitExpression") { node.node("argument") } else { Some(node) };
-    let Some(target) = target else { return false };
-    if target.is("CallExpression") {
-        return words_of(&callee_name(target.node("callee"))).iter().any(|word| CHUNK_WORDS.contains(&word.as_str()));
-    }
-    let name = if target.is("Identifier") { name_of(Some(target)).unwrap_or_default() } else { callee_name(Some(target)) };
-    words_of(&name).last().is_some_and(|word| CHUNK_WORDS.contains(&word.as_str()))
-}
-
-fn is_slice(init: Option<Node>) -> bool {
-    init.is_some_and(|init| init.is("CallExpression") && SLICES.contains(&callee_name(init.node("callee")).as_str()))
-}
-
-fn variables_of(scopes: &Scopes, pattern: Option<Node>) -> Vec<SymbolId> {
-    pattern_identifiers(pattern).into_iter().filter_map(|identifier| scopes.variable_named(identifier)).collect()
-}
-
-/// `hasArrayType(node, false) === 'yes'` for an identifier; `None` when the compiler refused.
-fn is_typed_chunk(types: &RefCell<Types>, node: Option<Node>) -> Option<bool> {
-    let Some(node) = node.filter(|node| node.is("Identifier")) else { return Some(false) };
-    let mut types = types.borrow_mut();
-    let Some(members) = types.non_nullable_members(node.start(), node.end()) else {
-        types.refuse("the compiler gives no type for a loop item");
-        return None;
-    };
-    Some(members.iter().all(|member| types.is_array_type(member)))
-}
-
-fn for_of_chunks(types: &RefCell<Types>, scopes: &Scopes, lp: Node) -> Option<Vec<SymbolId>> {
-    let Some(left) = lp.node("left") else { return Some(Vec::new()) };
-    let declares = left.is("VariableDeclaration");
-    let item = if declares { left.nodes("declarations").first().and_then(|first| first.node("id")) } else { Some(left) };
-    if !(lp.node("right").is_some_and(is_chunk_source) || is_typed_chunk(types, item)?) {
-        return Some(Vec::new());
-    }
-    if declares {
-        return Some(variables_of(scopes, item));
-    }
-    let outer = left.name().filter(|_| left.is("Identifier")).and_then(|name| scopes.variable_by_name(&name, left.start()));
-    Some(outer.into_iter().collect())
-}
-
-/// `iteratedBy`: what the callback's call iterates, the first argument for `Array.from(items, callback)`.
-fn iterated_by(callback: Node) -> Option<Node> {
-    let call = callback.parent().filter(|call| call.is("CallExpression"))?;
-    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
-    let object = callee.node("object")?;
-    let maps_from = callee_name(Some(callee)) == "from" && name_of(Some(object)).as_deref() == Some("Array");
-    if maps_from { call.nodes("arguments").first().copied() } else { Some(object) }
-}
-
-fn callback_chunks(types: &RefCell<Types>, scopes: &Scopes, callback: Node) -> Option<Vec<SymbolId>> {
-    let Some(param) = callback.list("params").first().copied().flatten() else { return Some(Vec::new()) };
-    let is_chunk = iterated_by(callback).is_some_and(is_chunk_source) || is_typed_chunk(types, Some(param))?;
-    Some(if is_chunk { variables_of(scopes, Some(param)) } else { Vec::new() })
-}
-
-fn sliced_chunks(scopes: &Scopes, lp: Node) -> Vec<SymbolId> {
-    let statements = lp.node("body").filter(|body| body.is("BlockStatement")).map(|body| body.nodes("body")).unwrap_or_default();
-    let declarators = statements.into_iter().filter(|statement| statement.is("VariableDeclaration")).flat_map(|statement| statement.nodes("declarations"));
-    declarators.filter(|declarator| is_slice(declarator.node("init"))).flat_map(|declarator| variables_of(scopes, declarator.node("id"))).collect()
-}
-
-fn chunk_variables(types: &RefCell<Types>, scopes: &Scopes, found: &Site) -> Option<Vec<SymbolId>> {
-    match found {
-        Site::Callback(callback) => callback_chunks(types, scopes, *callback),
-        Site::Loop(lp) => {
-            let mut iterated = if lp.is("ForOfStatement") { for_of_chunks(types, scopes, *lp)? } else { Vec::new() };
-            iterated.extend(sliced_chunks(scopes, *lp));
-            Some(iterated)
-        }
-    }
-}
-
-fn slices_inline(arguments: &[Node]) -> bool {
-    arguments.iter().any(|argument| descendants(*argument, never).into_iter().any(|node| is_slice(Some(node)) || (node.is("CallExpression") && is_chunk_source(node))))
-}
-
-/// `passesChunk`; `None` when the compiler refused.
-pub fn passes_chunk(types: &RefCell<Types>, scopes: &Scopes, call: Node, found: &Site) -> Option<bool> {
-    let arguments = if call.is("CallExpression") { call.nodes("arguments") } else { call.node("quasi").into_iter().collect() };
-    if slices_inline(&arguments) {
-        return Some(true);
-    }
-    let variables = chunk_variables(types, scopes, found)?;
-    Some(variables.into_iter().any(|variable| {
-        scopes.references(variable).into_iter().any(|reference| arguments.iter().any(|argument| argument.contains(reference.identifier)))
-    }))
-}
 
 fn is_combinator_argument(node: Node) -> bool {
     let parent = node.parent();

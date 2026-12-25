@@ -106,6 +106,7 @@ describe('the versions a Python project states', () => {
   it('come from Pipfile.lock, and an unreadable one says nothing', () => {
     const lock = { _meta: { requires: {} }, default: { torch: { version: '==2.5.1' } } };
     expect(declaredFor({ 'Pipfile.lock': JSON.stringify(lock) })).toBe('holds');
+    expect(declaredFor({ 'Pipfile.lock': `\uFEFF${JSON.stringify(lock)}` })).toBe('holds');
     expect(declaredFor({ 'Pipfile.lock': '{"default": {"torch"' })).toBe('unknown');
     expect(declaredFor({ 'Pipfile.lock': '{"default": {"torch": {"path": "."}}}' })).toBe(
       'unknown',

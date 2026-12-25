@@ -81,9 +81,10 @@ CMD ["--help"]
 # Gradle for projects without a wrapper. A project's own mvnw and gradlew win when it has them.
 # The JVM takes user.home from the passwd entry (/root for root, $HOME only for a uid without one),
 # so the Gradle and Maven caches are pointed at $HOME explicitly, where a volume can keep them.
-FROM eclipse-temurin:21.0.12_8-jdk-noble AS jdk
-FROM maven:3.9.16-eclipse-temurin-21-noble AS maven
-FROM gradle:8.14.3-jdk21-noble AS gradle
+# The images are pinned by digest, so a tag that is pushed again cannot change the JDK.
+FROM eclipse-temurin:21.0.12_8-jdk-noble@sha256:4d271cd5e0624598cf563342f47281b09cb364bc13acbbd7251f49f83470018d AS jdk
+FROM maven:3.9.16-eclipse-temurin-21-noble@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS maven
+FROM gradle:8.14.3-jdk21-noble@sha256:21bd311ed01360c189b8870c6b6e988199ff10f72d445d02fb39d3cff9da91d7 AS gradle
 
 FROM scratch AS jvm-files
 COPY --from=jdk /opt/java/openjdk /opt/java/openjdk

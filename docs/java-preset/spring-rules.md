@@ -480,8 +480,13 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   method that a `@Bean(initMethod = ...)` in the same file names, a lambda such code runs before it returns
   (`forEach`, `computeIfAbsent`), or a private helper (also through `this::register`) that only those call;
   a lambda set-up code hands to an executor is not set-up; so are writes inside
-  `synchronized` blocks or methods and in methods that take a `Lock`, and beans with
-  `@RequestScope`, `@SessionScope` or a `@Scope` other than `singleton`. A write through a local
+  `synchronized` blocks or methods and in methods that take a `Lock`. Both rules leave a bean that
+  is not shared alone: `@RequestScope`, `@SessionScope`, `@StepScope`, `@JobScope` or a `@Scope` that names
+  anything but `singleton`, a project's own scope included. `@Scope` with only a `proxyMode`,
+  `SCOPE_SINGLETON`, the `application` scope
+  and `@ApplicationScope` still mean one shared bean, and `SpringImmutableBeans` still
+  reports the `static` fields of any bean. The engine knows a constant means
+  singleton only by the name `SCOPE_SINGLETON`, and counts any other constant as another scope. A write through a local
   variable or parameter that shadows the field's name is not a write to the field. The allowed form is a
   collection filled in the constructor and kept as `Map.copyOf`/`List.copyOf`, a
   `ConcurrentHashMap`, or a cache. `SpringHttpClientPerCall` accepts a client built in a field

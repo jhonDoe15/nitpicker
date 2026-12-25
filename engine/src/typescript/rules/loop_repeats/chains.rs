@@ -5,6 +5,7 @@ use super::names::{is_function, name_of};
 use crate::typescript::rules::effects::flow::is_terminal_method;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use oxc_semantic::SymbolId;
 
 const PROMISE_STEPS: [&str; 6] = ["then", "catch", "finally", "run", "all", "execute"];
 const COMBINATORS: [&str; 4] = ["all", "allSettled", "any", "race"];
@@ -70,6 +71,34 @@ pub fn outer_calls(call: Node) -> Vec<Node> {
 pub fn chain_arguments(call: Node) -> Vec<Node> {
     let calls = std::iter::once(call).chain(inner_calls(call)).chain(outer_calls(call));
     calls.filter(|each| each.is("CallExpression")).flat_map(|each| each.nodes("arguments")).collect()
+}
+
+fn previous_link(node: Node) -> Option<Node> {
+    match node.kind() {
+        "TaggedTemplateExpression" => node.node("tag"),
+        "CallExpression" => node.node("callee"),
+        "MemberExpression" => node.node("object"),
+        "TSTypeAssertion" => node.node("expression"),
+        kind if WRAPPERS.contains(&kind) => node.node("expression"),
+        _ => None,
+    }
+}
+
+/// `chainStart`: what the first call of the chain is made on.
+pub fn chain_start(call: Node) -> Node {
+    std::iter::successors(Some(call), |link| previous_link(*link)).last().unwrap_or(call)
+}
+
+/// `inputsSoFar`: what the call and the earlier steps of its chain take.
+pub fn inputs_so_far(call: Node) -> Vec<Node> {
+    let links = std::iter::successors(Some(call), |link| previous_link(*link));
+    links
+        .flat_map(|link| match link.kind() {
+            "TaggedTemplateExpression" => link.node("quasi").into_iter().collect(),
+            "CallExpression" => link.nodes("arguments"),
+            _ => Vec::new(),
+        })
+        .collect()
 }
 
 fn is_executing_step(link: Node) -> bool {
@@ -152,15 +181,17 @@ fn direct_execution(node: Node) -> Execution {
     if !is_collected(top) && is_discarded_argument(top) { Execution::Unexecuted } else { Execution::Unknown }
 }
 
-fn is_run_later(scopes: &Scopes, top: Node) -> bool {
-    let Some(parent) = top.parent() else { return false };
-    let variable = if parent.is("VariableDeclarator") {
-        parent.node("id").filter(|id| id.is("Identifier")).and_then(|id| scopes.variable_named(id))
-    } else {
-        let target = parent.node("left").filter(|left| parent.is("AssignmentExpression") && left.is("Identifier"));
-        target.and_then(|target| scopes.variable_by_name(&target.name()?, target.start()))
-    };
-    let Some(variable) = variable else { return false };
+/// `storedIn`: the variable the chain's value is declared as or assigned to.
+pub fn stored_in(scopes: &Scopes, call: Node) -> Option<SymbolId> {
+    let target = assignment_target(chain_top(call)).filter(|target| target.is("Identifier"))?;
+    if target.parent().is_some_and(|parent| parent.is("VariableDeclarator")) {
+        return scopes.variable_named(target);
+    }
+    scopes.variable_by_name(&target.name()?, target.start())
+}
+
+fn is_run_later(scopes: &Scopes, call: Node) -> bool {
+    let Some(variable) = stored_in(scopes, call) else { return false };
     scopes.references(variable).into_iter().any(|reference| !reference.write && direct_execution(reference.identifier) == Execution::Executed)
 }
 
@@ -170,5 +201,5 @@ pub fn execution_of(scopes: &Scopes, call: Node) -> Execution {
     if direct != Execution::Variable {
         return direct;
     }
-    if is_run_later(scopes, chain_top(call)) { Execution::Executed } else { Execution::Unexecuted }
+    if is_run_later(scopes, call) { Execution::Executed } else { Execution::Unexecuted }
 }

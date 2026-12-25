@@ -162,5 +162,13 @@
   "5f76665c86dc": {
     "verdict": "true",
     "reason": "No file names a pipe or calls class-validator, and every import that sets the application up is NestJS's own or a file of the project."
+  },
+  "817fb7cab519": {
+    "verdict": "true",
+    "reason": "The body is typed `Partial<CreateNaturalPersonDataDto>`, which compiles to `Object`, so the application's `ValidationPipe` skips it and none of the rules of the class run."
+  },
+  "59ec89986d4d": {
+    "verdict": "true",
+    "reason": "The body is typed `CreateIntegration | UpdateIntegration`, which compiles to `Object`, so the application's `ValidationPipe` skips it and the rules of neither class run."
   }
 }

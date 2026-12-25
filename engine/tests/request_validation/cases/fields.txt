@@ -1,0 +1,142 @@
+=== common
+--- src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module';
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen(3000);
+}
+bootstrap();
+--- src/app.module.ts
+import { Module } from '@nestjs/common';
+import { OrdersController } from './orders.controller';
+@Module({ controllers: [OrdersController] })
+export class AppModule {}
+--- src/line.ts
+import { IsInt } from 'class-validator';
+export class Line {
+  @IsInt() amount: number;
+}
+--- src/orders.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { Order } from './order';
+@Controller('orders')
+export class OrdersController {
+  @Post() create(@Body() order: Order) {}
+}
+=== a_field_left_out_and_written_again_loses_its_decorators
+--- src/order.ts
+import { IsArray, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+import { OmitType } from '@nestjs/mapped-types';
+import { Line } from './line';
+class Base {
+  @ValidateNested({ each: true }) @Type(() => Line) lines: Line[];
+}
+export class Order extends OmitType(Base, ['lines'] as const) {
+  @IsArray() again: Line[];
+  @IsArray() lines?: Line[];
+}
+!!! src/order.ts @ again: Line | unnested again Line list
+!!! src/order.ts @ lines?: Line | unnested lines Line list
+=== mapped_types_inside_mapped_types_keep_a_missing_decorator
+--- src/order.ts
+import { IsArray, IsString } from 'class-validator';
+import { IntersectionType, PartialType, PickType } from '@nestjs/swagger';
+import { Line } from './line';
+class Named {
+  @IsString() name: string;
+}
+class Listed {
+  @IsArray() lines: Line[];
+}
+export class Order extends PartialType(IntersectionType(Named, PickType(Listed, ['lines'] as const))) {}
+!!! src/order.ts @ lines: Line | unnested lines Line list
+=== a_class_that_extends_another_takes_its_missing_decorator_over
+--- src/base.ts
+import { IsArray } from 'class-validator';
+import { Line } from './line';
+export abstract class Base {
+  @IsArray() lines: Line[];
+}
+--- src/order.ts
+import { Base } from './base';
+export class Order extends Base {}
+!!! src/base.ts @ lines: Line | unnested lines Line list
+=== mapped_types_keep_both_decorators
+--- src/order.ts
+import { IsString, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IntersectionType, OmitType, PartialType, PickType } from '@nestjs/swagger';
+import { Line } from './line';
+class Named {
+  @IsString() name: string;
+}
+class Listed {
+  @ValidateNested({ each: true }) @Type(() => Line) lines: Line[];
+  @IsString() note: string;
+}
+class Short extends PickType(Listed, ['lines'] as const) {}
+export class Order extends PartialType(IntersectionType(Named, OmitType(Listed, ['note'] as const))) {
+  @ValidateNested() @Type(() => Short) short: Short;
+  lines: Line[];
+}
+=== a_union_with_a_discriminator_picks_the_class
+--- src/order.ts
+import { Equals, IsInt, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+abstract class Payment { kind: string }
+class Card extends Payment { @Equals('card') kind: 'card'; @IsInt() number: number }
+class Cash extends Payment { @Equals('cash') kind: 'cash'; @IsInt() change: number }
+const kinds = { property: 'kind', subTypes: [{ value: Card, name: 'card' }, { value: Cash, name: 'cash' }] };
+export class Order {
+  @ValidateNested()
+  @Type(() => Payment, { discriminator: kinds, keepDiscriminatorProperty: true })
+  payment: Card | Cash;
+  @ValidateNested({ each: true })
+  @Type(() => Object, { discriminator: kinds, keepDiscriminatorProperty: true })
+  payments: (Card | Cash)[];
+}
+=== maps_sets_records_and_tuples_are_not_read
+--- src/order.ts
+import { IsArray, IsObject, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+import { Line } from './line';
+export class Order {
+  @ValidateNested({ each: true }) @Type(() => Line) byName: Map<string, Line>;
+  @ValidateNested({ each: true }) @Type(() => Line) once: Set<Line>;
+  @IsObject() record: Record<string, Line>;
+  @IsObject() indexed: { [name: string]: Line };
+  @IsArray() tuple: [Line, Line];
+  @IsArray() grid: Line[][];
+}
+=== a_field_of_several_classes_or_a_built_type_is_unclear
+--- src/order.ts
+import { IsInt, IsObject, IsOptional, IsString } from 'class-validator';
+import { Line } from './line';
+export class Extra {
+  @IsString() text: string;
+}
+export class Order {
+  @IsObject() either: Line | Extra;
+  @IsOptional() name: string | Line;
+  @IsObject() part: Partial<Line>;
+  @IsObject() both: Line & Extra;
+}
+=== a_nested_object_that_is_let_through_on_purpose_is_left_alone
+--- src/free.ts
+import { Allow, IsOptional } from 'class-validator';
+export class Free {
+  @Allow() anything: unknown;
+  @IsOptional() note?: string;
+}
+--- src/order.ts
+import { Allow, IsObject } from 'class-validator';
+import { Free } from './free';
+import { Line } from './line';
+export class Order {
+  @Allow() passed: Line;
+  @IsObject() free: Free;
+}
