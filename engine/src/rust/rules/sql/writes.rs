@@ -30,13 +30,13 @@ const VERBS: &[&str] =
 
 pub fn writes(view: &View, call: u32, statement: Option<u32>) -> bool {
     let method = callee(view, call).unwrap_or_default();
-    match statement.and_then(|node| sql(view, node)) {
+    match statement.and_then(|node| literal_of(view, node)) {
         Some(text) => changes(&text),
         None => CHANGES.contains(&method) && !statement.is_some_and(|node| unseen(view, node)),
     }
 }
 
-fn sql(view: &View, node: u32) -> Option<String> {
+pub fn literal_of(view: &View, node: u32) -> Option<String> {
     let mut links = chain(view, node);
     let base = *links.last()?;
     if view.kind(base) == "identifier" {
@@ -70,23 +70,34 @@ fn unseen(view: &View, node: u32) -> bool {
     })
 }
 
-fn literal(view: &View, link: u32) -> Option<String> {
-    let candidates: Vec<u32> = match view.kind(link) {
-        "string_literal" | "raw_string_literal" => vec![link],
-        "call_expression" => arguments(view, link),
+fn is_text(view: &View, node: u32) -> bool {
+    matches!(view.kind(node), "string_literal" | "raw_string_literal")
+}
+
+fn text_in(view: &View, link: u32) -> Option<u32> {
+    match view.kind(link) {
+        "string_literal" | "raw_string_literal" => Some(link),
         "macro_invocation" => {
             let name = view.field(link, "macro").map_or("", |name| view.text(name));
-            if name.contains("file") {
-                return None;
-            }
-            view.below(link).collect()
+            view.below(link).find(|node| !name.contains("file") && is_text(view, *node))
         }
-        _ => return None,
+        _ => None,
+    }
+}
+
+fn literal(view: &View, link: u32) -> Option<String> {
+    let found = if view.kind(link) == "call_expression" {
+        let given = arguments(view, link);
+        let borrowed = |node: &u32| match view.kind(*node) {
+            "reference_expression" => view.children(*node).last().copied(),
+            _ => Some(*node),
+        };
+        let written = given.iter().copied().find(|node| is_text(view, *node));
+        written.or_else(|| given.iter().filter_map(borrowed).find_map(|node| text_in(view, node)))
+    } else {
+        text_in(view, link)
     };
-    let found =
-        candidates.into_iter().find(|node| matches!(view.kind(*node), "string_literal" | "raw_string_literal"))?;
-    let text = view.text(found);
-    Some(text.trim_start_matches(['r', '#']).trim_start_matches('"').to_string())
+    found.map(|node| view.text(node).trim_start_matches(['r', '#']).trim_start_matches('"').to_string())
 }
 
 fn changes(sql: &str) -> bool {

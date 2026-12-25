@@ -154,6 +154,7 @@ fn statements_that_lock_or_are_not_in_sight_are_not_writes() {
         "sqlx::query(queries::LOCK)",
         "sqlx::query_file!(\"queries/a.sql\")",
         "sqlx::query(\"WITH a AS (SELECT 1 FOR UPDATE) SELECT 1\")",
+        "sqlx::query(&format!(\"SET LOCAL app.shop = {shop}\"))",
     ] {
         let body = format!(
             "async fn f(pool: &PgPool) -> Result<()> {{\n    let mut tx = pool.begin().await?;\n    \
@@ -161,4 +162,11 @@ fn statements_that_lock_or_are_not_in_sight_are_not_writes() {
         );
         assert_eq!(found(&body), [0usize; 0], "{statement}");
     }
+}
+
+#[test]
+fn a_statement_built_from_no_text_in_sight_counts_as_a_write() {
+    let body = "async fn f(pool: &PgPool) -> Result<()> {\n    let mut tx = pool.begin().await?;\n    \
+                sqlx::query(&statement!(orders)).execute(&mut *tx).await?;\n    Ok(())\n}\n";
+    assert_eq!(found(body), [2]);
 }
