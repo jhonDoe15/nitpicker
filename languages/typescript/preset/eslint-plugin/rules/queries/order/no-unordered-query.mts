@@ -58,7 +58,9 @@ function selectsOneValue(context: Context, selection: TSESTree.Node): boolean {
 }
 
 function isConstantSelection(context: Context, steps: Step[]): boolean {
-  const hasSeveralRows = steps.some(({ name }) => name !== undefined && SEVERAL_ROWS_STEP.test(name));
+  const hasSeveralRows = steps.some(
+    ({ name }) => name !== undefined && SEVERAL_ROWS_STEP.test(name),
+  );
   const selections = steps.filter(
     (step) => SELECTION_STEPS.has(step.name) || COUNT_STEPS.has(step.name),
   );
