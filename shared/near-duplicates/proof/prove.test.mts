@@ -186,6 +186,7 @@ describe('the arithmetic and the counterexamples of a proof', () => {
 
   it('proves nothing and shows no values without an engine', () => {
     vi.stubEnv('NITPICKER_ENGINE', 'off');
+    vi.stubEnv('NITPICKER_SOLVER_ENGINE', 'on');
     const { value, runNotes } = withEngineNoticesSync(() =>
       proofOf(guarded('a > 10'), guarded('!(a <= 10)')),
     );

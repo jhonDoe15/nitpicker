@@ -69,15 +69,6 @@ describe('engineAnswers', () => {
   it('starts no engine when nothing is asked', () => {
     expect(engineAnswers([], engineAt(MISSING, REQUIRED))).toEqual([]);
   });
-
-  it('has no answer for a line that holds none, or that the engine did not write', () => {
-    expect(engineAnswers(questionsOf('stub'), engineAt(stubEngine(['true', 7, 'open'])))).toEqual([
-      'true',
-      undefined,
-      'open',
-      undefined,
-    ]);
-  });
 });
 
 describe('engineAnswers without a working engine', () => {
@@ -109,6 +100,29 @@ describe('engineAnswers without a working engine', () => {
       ],
     ]);
   });
+
+  it.each([
+    ['none', [], 0],
+    ['some', ['true', 'open'], 2],
+    ['a number for one', ['true', 7, 'open', 'false'], 3],
+    ['more', ['true', 'open', 'false', 'true', 'open'], 5],
+  ])(
+    'reports an engine that answers %s of the questions as a tool error',
+    (_label, results, count) => {
+      const environment = engineAt(stubEngine(results));
+      const { value, failures } = withEngineNoticesSync(() =>
+        engineAnswers(questionsOf('partial'), environment),
+      );
+      const said = `logic-decide ended with status 0: it answered ${String(count)} of 4 questions`;
+
+      expect(value).toEqual(nothing);
+      expect(failures).toHaveLength(1);
+      expect(failures[0]?.message).toContain(said);
+      expect(() => engineAnswers(questionsOf('partial'), { ...environment, ...REQUIRED })).toThrow(
+        `it answered ${String(count)} of 4 questions`,
+      );
+    },
+  );
 
   it('throws when the engine is required', () => {
     expect(() => engineAnswers(questionsOf('required'), engineAt(MISSING, REQUIRED))).toThrow(

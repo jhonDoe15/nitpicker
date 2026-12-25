@@ -25,11 +25,17 @@ const checkOptional = requiredSwitchCheck(SOLVER_SWITCH);
 
 const parseLine: (text: string) => { readonly result?: unknown } = JSON.parse;
 
+function textAnswers(file: string): string[] {
+  return [...readEngineLinesSync(file, parseLine)]
+    .map(({ result }) => result)
+    .filter((result) => typeof result === 'string');
+}
+
 function answersOf(
   questions: readonly DecisionQuestion[],
   binary: string,
   environment: Environment,
-): (string | undefined)[] {
+): string[] {
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-solver-'));
   try {
     const input = path.join(folder, 'questions.jsonl');
@@ -39,14 +45,17 @@ function answersOf(
       binary,
       timeoutMs: TIME_LIMIT_MS,
     });
-    if (end.status !== 0) {
-      checkOptional(environment, `${COMMAND} ended with ${String(end.status)}: ${end.stderr}`);
-      noteFailedEngine(SOLVER_STEP, COMMAND, end);
-      return [];
+    const answers = end.status === 0 ? textAnswers(out) : undefined;
+    if (answers?.length === questions.length) {
+      return answers;
     }
-    return [...readEngineLinesSync(out, parseLine)].map(({ result }) =>
-      typeof result === 'string' ? result : undefined,
-    );
+    const stderr =
+      answers === undefined
+        ? end.stderr
+        : `it answered ${String(answers.length)} of ${String(questions.length)} questions`;
+    checkOptional(environment, `${COMMAND} ended with ${String(end.status)}: ${stderr}`);
+    noteFailedEngine(SOLVER_STEP, COMMAND, { status: end.status, stderr });
+    return [];
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -55,7 +64,7 @@ function answersOf(
 /**
  * What the engine's solver answers to each question, in order: a verdict, or for an `explain` question a
  * counterexample or `none`, and `open` for one it cannot settle. An answer is `undefined` when no engine is
- * found or it fails, which the run then says in a notice (and which is an error when
+ * found or it fails, also by answering only some of the questions, which the run then says in a notice (and which is an error when
  * `NITPICKER_SOLVER_ENGINE` is `required`).
  */
 export function engineAnswers(
