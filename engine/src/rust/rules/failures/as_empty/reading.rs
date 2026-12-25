@@ -7,11 +7,17 @@ use super::walk::{Calls, Outcome, Site, Start, Walk};
 use crate::rust::rules::support::{View, callee, outer_function, receiver};
 use crate::rust::rules::failures::in_transaction::is_test_code;
 use crate::wording::verbs::Act;
+use crate::wording::words;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-const MOST_STEPS: usize = 2_000_000;
+const MOST_STEPS: usize = 400_000;
+const MOST_NODES: usize = 50_000;
 const WALKS: &[&str] = &["iter", "into_iter", "iter_mut", "drain", "values", "keys", "filter"];
+const WORKING: &[&str] = &[
+    "process", "sync", "synchronize", "run", "handle", "apply", "refresh", "import", "perform", "execute", "attempt",
+    "poll", "backfill", "reconcile", "crawl", "ingest", "deliver", "migrate", "rebuild", "replay",
+];
 const PASSES_FAILURE: &[&str] = &["map_err", "context", "with_context", "wrap_err", "wrap_err_with", "change_context"];
 
 struct Function<'a, 'f> {
@@ -39,7 +45,8 @@ fn is_a_closure_answer(view: &View, call: u32) -> bool {
     while let Some(outer) = view.parent(at) {
         match view.kind(outer) {
             "closure_expression" => {
-                return view.field(outer, "body") == Some(at) && (is_given_to_map(view, outer) || is_awaited(view, outer));
+                let is_run = is_given_to_map(view, outer) || is_awaited(view, outer);
+                return is_run && view.field(outer, "body") == Some(at);
             }
             "block" if super::calls::fate::is_tail(view, at) => at = outer,
             _ => return false,
@@ -92,7 +99,7 @@ fn unwrapped(view: &View, node: u32) -> Option<u32> {
 
 impl Function<'_, '_> {
     fn handed_by(&self, outcome: &Outcome) -> Option<Key> {
-        let is_kept = !outcome.hands_on || outcome.is_kept;
+        let is_kept = !outcome.hands_on || outcome.is_kept || tells_it_was_not_done(self.view, self.node);
         if is_kept { None } else { key_of(self.view, self.node) }
     }
 
@@ -133,6 +140,13 @@ impl Function<'_, '_> {
     }
 }
 
+fn tells_it_was_not_done(view: &View, function: u32) -> bool {
+    let text = |field: &str| view.field(function, field).map_or("", |node| view.text(node));
+    let gives: String = text("return_type").split_whitespace().collect();
+    let first = words(text("name")).into_iter().next().unwrap_or_default();
+    (gives == "bool" || gives.contains("Result<bool")) && WORKING.contains(&first.as_str())
+}
+
 fn hands_on(view: &View, function: u32) -> bool {
     let gives: String = view.field(function, "return_type").map_or("", |ty| view.text(ty)).split_whitespace().collect();
     !gives.is_empty() && !gives.contains("Result<()") && !gives.contains("Response")
@@ -146,7 +160,7 @@ pub fn facts(view: &View) -> Facts {
             continue;
         }
         facts.declared.extend(declaration_of(view, node));
-        if view.field(node, "body").is_none() || steps > MOST_STEPS {
+        if view.field(node, "body").is_none() || steps > MOST_STEPS || view.below(node).count() > MOST_NODES {
             continue;
         }
         let known = known_calls(view, node);
@@ -156,7 +170,9 @@ pub fn facts(view: &View) -> Facts {
         }
         let function = Function { view, node, calls: Calls { view, known } };
         let mut sites: Vec<(u32, Rc<Called>)> = function.calls.inside(node);
-        sites.retain(|(site, one)| gives_its_answer_here(view, *site, one) && outer_function(view, *site) == Some(node));
+        sites.retain(|(site, one)| {
+            gives_its_answer_here(view, *site, one) && outer_function(view, *site) == Some(node)
+        });
         for (site, called) in sites {
             if called.reads_a_store(view) {
                 facts.drops.extend(function.drop(site, &called, &mut steps));

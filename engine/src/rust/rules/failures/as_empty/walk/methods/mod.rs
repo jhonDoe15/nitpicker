@@ -16,7 +16,9 @@ pub const LOGS: &[&str] = &[
     "trace", "debug", "info", "warn", "error", "log", "event", "println", "eprintln", "print", "eprint", "dbg", "span",
     "debug_span", "info_span", "warn_span", "error_span", "crit", "notice",
 ];
-const LOG_WORDS: &[&str] = &["log", "warn", "warning", "error", "debug", "info", "trace", "capture", "report", "eprintln"];
+const LOG_WORDS: &[&str] = &[
+    "log", "warn", "warning", "error", "debug", "info", "trace", "capture", "report", "eprintln",
+];
 const CHECKS: &[&str] = &["ensure", "assert", "debug_assert"];
 const WRAPS: &[&str] = &["Json", "Box", "Arc", "Rc", "Some", "Ok", "Cow"];
 const TOGETHER: &[&str] = &["try_join_all", "join_all", "iter", "from_iter", "from", "into", "take", "replace", "swap"];
@@ -25,7 +27,8 @@ const LEAVES: &[&str] = &["exit", "abort", "resume_unwind", "panic_any"];
 fn is_silent_log(view: &View, call: u32, name: &str) -> bool {
     let first = words(name).into_iter().next().unwrap_or_default();
     let on = receiver(view, call).map_or("", |on| view.text(on));
-    let is_logger = words(on).last().is_some_and(|word| ["log", "logger", "sentry", "tracing"].contains(&word.as_str()));
+    let last = on.rsplit(|letter: char| !letter.is_ascii_alphabetic()).next().unwrap_or_default().to_ascii_lowercase();
+    let is_logger = ["log", "logger", "sentry", "tracing"].iter().any(|name| last == *name);
     LOG_WORDS.contains(&first.as_str()) || is_logger
 }
 
@@ -73,7 +76,8 @@ impl Walk<'_, '_> {
         }
         let [value] = values.as_slice() else { return OTHER };
         let head = path.split("::").next().unwrap_or_default();
-        let is_wrapper = name == "Ok" || name != "Some" && (WRAPS.contains(&name) || WRAPS.contains(&head) && name == "new");
+        let wraps = WRAPS.contains(&name) || WRAPS.contains(&head) && name == "new";
+        let is_wrapper = name == "Ok" || name != "Some" && wraps;
         let is_together = TOGETHER.contains(&name) && value.is(What::Empty);
         if is_wrapper || is_together || value.is(What::Built) { *value } else { OTHER }
     }

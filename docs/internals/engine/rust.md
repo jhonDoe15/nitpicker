@@ -27,6 +27,43 @@ in a project function whose only work is that query and that gets the item.
 
 HTTP requests are not reported: a batch endpoint does not show in the code.
 
+## Failed reads that look like nothing found, Rust (`engine/src/rust/rules/failures/as_empty/`)
+
+`failed-read-as-empty` is the Rust half of the [TypeScript rule](typescript.md) of the same name, and both take their
+verbs and things from `engine/src/wording/`. It starts at each awaited call that reads by its name, or query, whose
+failure is dropped, and goes through the function as it runs when that read has failed (`walk/`). Each value is worth
+something there: `Failed` (the `Result` itself), `Reason` (its error), `Empty`, `Full`, `Built` on an empty one, or
+nothing known. A branch that such a value decides is taken, any other one is followed both ways, and the walk ends as
+handled where the failure is passed on, asked for its kind, given to a call that is no log, or put into an answer.
+`harms/` then judges what ran on each path:
+
+- **Skipped** (`skipped.rs`, `claims.rs`): a removal did not run, and later code removes something else, marks
+  something as done, makes the thing anew, or answers with success.
+- **Again** (`again.rs`): something is made only because nothing was found, and names or tables say that it is what
+  was looked for.
+- **Replaced**: the stored value is written with one built on the empty value, or with a new random one.
+
+A function that hands the empty value on is a helper. `facts/join.rs` finds its calls in every file of the run, for up
+to two helpers in a row, and only when the name and number of parameters fit one function. Each file is reduced to
+`Facts` before that, so no syntax tree is kept.
+
+It stays silent for:
+
+- a failure that is told apart: an arm or `if let` that names one kind of error and answers differently, a flag
+  such as `failed = true` that later code reads, or a `bool` from a function named after work (`process_page`);
+- a read that can't fail: the function it names is in the run and holds no `?`, `.await` or query;
+- a second row that the store refuses: `ON CONFLICT`, an upsert, a caught duplicate, a lookup by primary key, or a
+  unique key over the columns that were asked for (`facts/unique.rs`). The keys come from `CREATE TABLE`,
+  `CREATE UNIQUE INDEX` and `ALTER TABLE` in the `.sql` files and the strings of the `.rs` files below the outermost
+  folder with a `Cargo.toml`, which are read only when there is something to report. Partial indexes don't count,
+  and neither do keys that a SeaORM migration builds in Rust;
+- things that exist once by name (buckets, tables, Kubernetes objects, key-value stores), limits and quotas, caches,
+  what is `expired` or `old`, files, locks, bodies of requests and schema versions;
+- skipped work that later code makes up for with a second look or a removal by condition.
+
+A walk stops after 40,000 steps and a file after 400,000, and both then report nothing more. A function of more than
+50,000 syntax nodes (about 5,000 lines) is not read.
+
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 
 What a Rust call leaves running when it returns, read from the sources and the crate model. A rule asks

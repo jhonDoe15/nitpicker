@@ -9,13 +9,14 @@ const STAYS_FAILED: &[&str] = &[
     "err_into", "map_ok", "instrument", "and", "transpose", "to_owned", "timeout",
 ];
 const STAYS_EMPTY: &[&str] = &[
-    "iter", "into_iter", "iter_mut", "drain", "map", "filter", "filter_map", "flat_map", "flatten", "cloned", "copied",
-    "clone", "collect", "as_ref", "as_mut", "as_deref", "as_deref_mut", "as_slice", "to_vec", "to_owned", "take",
-    "skip", "rev", "enumerate", "chunks", "keys", "values", "values_mut", "into_values", "into_keys", "and_then",
-    "unwrap_or_default", "first", "last", "get", "find", "next", "nth", "pop", "max", "min", "max_by_key",
-    "min_by_key", "find_map", "is_some", "any", "contains", "contains_key", "is_some_and", "ok", "len", "count", "sum",
-    "transpose", "zip", "into_boxed_slice", "sorted", "buffer_unordered", "buffered", "try_collect", "inspect", "chunks_exact",
-    "as_bool", "as_array", "as_object", "into_inner", "peekable", "then", "then_some", "get_mut", "is_ok",
+    "iter", "into_iter", "iter_mut", "drain", "map", "filter", "filter_map", "flat_map", "flatten", "cloned",
+    "copied", "clone", "collect", "as_ref", "as_mut", "as_deref", "as_deref_mut", "as_slice", "to_vec", "to_owned",
+    "take", "skip", "rev", "enumerate", "chunks", "keys", "values", "values_mut", "into_values", "into_keys",
+    "and_then", "unwrap_or_default", "first", "last", "get", "find", "next", "nth", "pop", "max", "min",
+    "max_by_key", "min_by_key", "find_map", "is_some", "any", "contains", "contains_key", "is_some_and", "ok",
+    "len", "count", "sum", "transpose", "zip", "into_boxed_slice", "sorted", "buffer_unordered", "buffered",
+    "try_collect", "inspect", "chunks_exact", "as_bool", "as_array", "as_object", "into_inner", "peekable", "then",
+    "then_some", "get_mut", "is_ok",
 ];
 const PER_ITEM: &[&str] = &[
     "map", "filter_map", "flat_map", "for_each", "try_for_each", "for_each_concurrent", "try_for_each_concurrent",

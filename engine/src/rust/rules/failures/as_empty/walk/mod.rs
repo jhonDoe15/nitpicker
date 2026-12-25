@@ -1,5 +1,7 @@
 mod branches;
+mod loops;
 mod methods;
+mod names;
 pub mod state;
 mod steps;
 pub mod values;
@@ -38,7 +40,10 @@ impl Calls<'_, '_> {
             all if all.clone().count() < self.known.len() => {
                 all.filter_map(|node| Some((node, self.at(node)?))).collect()
             }
-            all => self.known.iter().filter(|(node, _)| all.contains(node)).map(|(at, one)| (*at, one.clone())).collect(),
+            all => {
+                let own = self.known.iter().filter(|(node, _)| all.contains(node));
+                own.map(|(at, one)| (*at, one.clone())).collect()
+            }
         };
         found.sort_by_key(|(node, _)| *node);
         found

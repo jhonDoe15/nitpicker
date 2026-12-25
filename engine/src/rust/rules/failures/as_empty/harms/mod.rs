@@ -70,7 +70,8 @@ impl Judge<'_, '_> {
     }
 
     fn wrong(&self, called: &Called, start: u32, harm: Harm) -> Wrong {
-        Wrong { shown: called.shown(), line: self.line(start), harm, target: self.key(called), table: called.table.clone() }
+        let table = called.table.clone();
+        Wrong { shown: called.shown(), line: self.line(start), harm, target: self.key(called), table }
     }
 
     fn replaces(&self, ran: &Ran) -> bool {

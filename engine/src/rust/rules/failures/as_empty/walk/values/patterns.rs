@@ -26,6 +26,29 @@ fn holds_any(view: &View, pattern: u32) -> bool {
     }
 }
 
+pub fn names_one_failure(view: &View, pattern: u32) -> bool {
+    head(view.text(pattern)) == "Err" && fits(view, pattern, Value::due(What::Failed)) == Fits::No
+}
+
+pub fn is_of_an_option(view: &View, pattern: u32) -> bool {
+    ["Some", "None"].contains(&head(view.text(pattern)))
+}
+
+pub fn excludes(view: &View, pattern: u32, parts: &[Value]) -> bool {
+    match view.kind(pattern) {
+        "match_pattern" => view.children(pattern).first().is_some_and(|own| excludes(view, *own, parts)),
+        "or_pattern" => {
+            let each = view.children(pattern);
+            !each.is_empty() && each.iter().all(|one| excludes(view, *one, parts))
+        }
+        "tuple_pattern" if view.children(pattern).len() == parts.len() => {
+            let mut each = view.children(pattern).iter().zip(parts);
+            each.any(|(own, value)| value.due && fits(view, *own, *value) == Fits::No)
+        }
+        _ => false,
+    }
+}
+
 fn of_failure(view: &View, pattern: u32) -> Fits {
     match head(view.text(pattern)) {
         "Err" => {
@@ -98,6 +121,7 @@ pub fn given(view: &View, pattern: u32, value: Value) -> Vec<(String, Value)> {
     let part = match value.what {
         What::Failed if text.contains("Err") => Value { what: What::Reason, ..value },
         What::Failed if holds_any(view, pattern) || view.kind(pattern) == "match_pattern" => value,
+        What::Reason if holds_any(view, pattern) => value,
         What::Empty | What::Built if !text.contains("Some(") => value,
         What::Full if holds_any(view, pattern) => value,
         _ => OTHER,

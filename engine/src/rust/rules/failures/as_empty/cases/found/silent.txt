@@ -190,3 +190,162 @@ pub async fn list_subscribers(db: &Database) -> Vec<Subscriber> {
 mod a;
 mod admin;
 mod search;
+== one kind of failure is told apart from the others
+async fn is_gone(federation: &Federation, url: &str) -> bool {
+    match federation.fetch_object(url).await {
+        Ok(object) => object.is_tombstone(),
+        Err(FetchError::Status(404 | 410)) => true,
+        Err(_) => false,
+    }
+}
+pub async fn remove_if_gone(state: &State, url: &str) -> Result<(), Error> {
+    if is_gone(&state.federation, url).await {
+        state.db.delete_account(url).await?;
+    }
+    Ok(())
+}
+== only one kind of failure leads to the removal
+pub async fn delete_relayed(state: &State, url: &str) -> Result<(), Error> {
+    if let Err(FetchError::Gone) = state.linker.fetch_post(url).await {
+        state.posts.delete_post(url).await?;
+    }
+    Ok(())
+}
+== the failure is stored with the record of the run
+pub async fn sync(store: &Store, runs: &Runs, id: &str) -> Result<Outcome, Error> {
+    let config = match store.fetch_config(id).await {
+        Ok(config) => config,
+        Err(error) => {
+            let text = error.to_string();
+            runs.insert_config(Run { id, status: "error", error: Some(&text) }).await?;
+            return Ok(Outcome::Failed);
+        }
+    };
+    runs.insert_config(Run { id, status: "ok", error: None }).await?;
+    Ok(Outcome::Done(config))
+}
+== a flag notes the failure and stops the removal
+pub async fn index_user(state: &State, user: &str) -> Result<(), Error> {
+    let mut failed = false;
+    let mut next = Some(0);
+    let mut seen = Vec::new();
+    while let Some(page) = next.take() {
+        match state.remote.fetch_page(page).await {
+            Ok(found) => {
+                next = found.next;
+                seen.push(found.id);
+            }
+            Err(error) => {
+                debug!("page skipped: {error}");
+                failed = true;
+                break;
+            }
+        }
+    }
+    if !failed {
+        state.db.delete_missing(user, &seen).await?;
+    }
+    Ok(())
+}
+== the helper answers that its work was not done
+async fn process_followers(state: &State, url: &str, seen: &mut Vec<i64>) -> Result<bool, Error> {
+    let Ok(page) = state.federation.fetch_followers(url).await else {
+        return Ok(false);
+    };
+    seen.extend(page.ids);
+    Ok(true)
+}
+pub async fn sync_followers(state: &State, url: &str) -> Result<(), Error> {
+    let mut seen = Vec::new();
+    if process_followers(state, url, &mut seen).await? {
+        state.db.delete_followers_except(&seen).await?;
+    }
+    Ok(())
+}
+== an unreadable person is left out, and the drafts are for the others
+pub async fn propose(records: &Records, drafts: &Drafts, ids: Vec<i64>) -> Result<(), Error> {
+    let mut people = Vec::new();
+    for id in ids {
+        let Ok(record) = records.read_contact(id).await else {
+            continue;
+        };
+        people.push(record);
+    }
+    for person in propose_links(&people) {
+        drafts.create_contact(person).await?;
+    }
+    Ok(())
+}
+== the page of a post is shown when its tombstone cannot be read
+pub async fn show(state: &State, id: &str) -> Response {
+    let gone = sqlx::query("SELECT deleted FROM objects WHERE id = $1").bind(id).fetch_optional(&state.db).await.ok();
+    if gone.flatten().is_some() {
+        return StatusCode::GONE.into_response();
+    }
+    answer(post_object(state, id).await)
+}
+== a client that cannot be read is registered anew
+async fn reusable_client(secrets: &Secrets, server: &str) -> Option<Client> {
+    secrets.get_client(server).await.ok().flatten()
+}
+pub async fn client_for(secrets: &Secrets, clients: &Clients, server: &str) -> Result<Client, Error> {
+    if let Some(client) = reusable_client(secrets, server).await {
+        return Ok(client);
+    }
+    clients.register_client(server).await
+}
+== an upload is begun, and its end decides about the object
+pub async fn put(storage: &Storage, key: &str) -> Result<(), Error> {
+    if matches!(storage.get_object(key).await, Ok(Some(_))) {
+        return Err(Error::Taken);
+    }
+    storage.create_multipart(key).await
+}
+== the read gives an option, and the store is a cache in a constant
+pub async fn thumbnail(url: &str) -> Result<Picture, Error> {
+    if let Some(hit) = PICTURES.get_thumbnail(url).await {
+        return Ok(hit);
+    }
+    create_thumbnail(url).await
+}
+pub async fn preview(url: &str) -> Result<Picture, Error> {
+    let found = PICTURE_CACHE.get_preview(url).await;
+    if found.is_ok() {
+        return found;
+    }
+    create_preview(url).await
+}
+== without the stored state no arm asks for a change
+pub async fn idle(presences: &Presences, user: &str) -> Result<(), Error> {
+    let mut state = State::Offline;
+    let mut last = None;
+    if let Ok(presence) = presences.get_presence(user).await {
+        state = presence.state;
+        last = presence.last;
+    }
+    let next = match (&state, last) {
+        | (State::Online, Some(ago)) if ago > IDLE => Some(State::Away),
+        | (State::Away, Some(ago)) if ago > GONE => Some(State::Offline),
+        | _ => None,
+    };
+    if let Some(next) = next {
+        presences.set_presence(user, &next, last).await?;
+    }
+    Ok(())
+}
+== the row is looked up by its primary key under another name
+pub async fn seed(pool: &PgPool, shop: Uuid) -> Result<(), Error> {
+    let exists = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM shops WHERE id = $1)").bind(shop).fetch_one(pool).await;
+    if !exists.unwrap_or(false) {
+        sqlx::query("INSERT INTO shops (id, name) VALUES ($1, $2)").bind(shop).bind("Test").execute(pool).await?;
+    }
+    Ok(())
+}
+== the token is kept in a cache, and a new one takes its place
+pub async fn verify(state: &State, me: Uuid) -> Result<StatusCode, Error> {
+    if let Ok(token) = EmailToken::get(&state.cache_pool, me).await {
+        token.delete(&state.cache_pool).await?;
+    }
+    EmailToken::create(&state.cache_pool, me).await?;
+    Ok(StatusCode::OK)
+}

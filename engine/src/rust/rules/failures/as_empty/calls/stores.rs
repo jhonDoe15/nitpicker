@@ -16,7 +16,10 @@ pub enum Store {
 
 const RUSQLITE: &[&str] = &["execute", "query_row", "query_row_and_then", "query_map", "query_one", "exists"];
 const SEA_ORM: &[&str] =
-    &["one", "all", "count", "exec", "exec_with_returning", "exec_without_returning", "insert", "update", "delete", "save"];
+    &[
+    "one", "all", "count", "exec", "exec_with_returning", "exec_without_returning", "insert", "update", "delete",
+    "save",
+];
 const DIESEL_WRITES: &[(&str, Act)] = &[
     ("insert_into", Act::Make),
     ("insert_or_ignore_into", Act::Make),

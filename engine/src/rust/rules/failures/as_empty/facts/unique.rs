@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 const MOST_FILES: usize = 2_000;
 const DEEPEST: usize = 8;
+const STATEMENTS: &[&str] = &["CREATE TABLE", "CREATE UNIQUE INDEX", "create table", "create unique index"];
 const NOT_OURS: &[&str] = &["target", "node_modules", "vendor"];
 const NOT_COLUMNS: &[&str] = &["constraint", "unique", "primary", "foreign", "check", "key", "index", "exclude"];
 
@@ -49,7 +50,8 @@ fn key_in(part: &str) -> Option<Vec<String>> {
 
 fn after<'a>(text: &'a str, start: &str) -> Option<&'a str> {
     let rest = text.strip_prefix(start)?.trim_start();
-    Some(["if not exists ", "if exists ", "only "].iter().fold(rest, |rest, word| rest.strip_prefix(word).unwrap_or(rest)))
+    let signs = ["if not exists ", "if exists ", "only "];
+    Some(signs.iter().fold(rest, |rest, word| rest.strip_prefix(word).unwrap_or(rest)))
 }
 
 fn learn(source: &str, known: &mut Keys) {
@@ -57,7 +59,8 @@ fn learn(source: &str, known: &mut Keys) {
     let text = lines.flat_map(str::split_whitespace).collect::<Vec<_>>().join(" ").to_ascii_lowercase();
     for statement in text.split(';').map(str::trim) {
         let (table, keys) = if let Some(rest) = after(statement, "create table ") {
-            let body = rest.split_once('(').map_or("", |(_, body)| body.rsplit_once(')').map_or(body, |(body, _)| body));
+            let body = rest.split_once('(').map_or("", |(_, body)| body);
+            let body = body.rsplit_once(')').map_or(body, |(body, _)| body);
             (name_of(rest), parts(body).into_iter().filter_map(key_in).collect())
         } else if let Some(rest) = after(statement, "create unique index ").filter(|rest| !rest.contains(" where ")) {
             let Some((_, on)) = format!(" {rest}").split_once(" on ").map(|(_, on)| ((), on.to_string())) else {
@@ -74,20 +77,37 @@ fn learn(source: &str, known: &mut Keys) {
     }
 }
 
+fn statements(source: &str) -> Vec<String> {
+    let source = source.replace("\\\n", " ");
+    let starts = STATEMENTS.iter().flat_map(|sign| source.match_indices(sign)).map(|(at, _)| at);
+    let of = |at: usize| {
+        let rest = &source[at..];
+        let ends = ["\"#", "\",", "\")", "\";", "\"\n"].iter().filter_map(|end| rest.find(end));
+        rest[..ends.min().unwrap_or(rest.len())].to_string()
+    };
+    starts.map(of).collect()
+}
+
 fn root_of(file: &str) -> Option<&Path> {
     Path::new(file).ancestors().skip(1).filter(|folder| folder.join("Cargo.toml").is_file()).last()
 }
 
 fn keys_below(root: &Path) -> Keys {
+    let root = if root.as_os_str().is_empty() { Path::new(".") } else { root };
     let is_ours = |entry: &walkdir::DirEntry| {
         let name = entry.file_name().to_string_lossy();
         entry.depth() == 0 || !name.starts_with('.') && !NOT_OURS.contains(&name.as_ref())
     };
     let entries = walkdir::WalkDir::new(root).max_depth(DEEPEST).into_iter().filter_entry(is_ours);
-    let files = entries.filter_map(Result::ok).filter(|entry| entry.path().extension().is_some_and(|end| end == "sql"));
+    let paths: Vec<PathBuf> = entries.filter_map(Result::ok).map(walkdir::DirEntry::into_path).collect();
+    let ending = |wanted: &'static str| {
+        paths.iter().filter(move |path| path.extension().is_some_and(|end| end == wanted)).take(MOST_FILES)
+    };
+    let read = |path: &PathBuf| std::fs::read_to_string(path).unwrap_or_default();
     let mut known = Keys::new();
-    for file in files.take(MOST_FILES) {
-        learn(&std::fs::read_to_string(file.path()).unwrap_or_default(), &mut known);
+    ending("sql").for_each(|path| learn(&read(path), &mut known));
+    for path in ending("rs") {
+        statements(&read(path)).iter().for_each(|statement| learn(statement, &mut known));
     }
     known
 }
@@ -117,12 +137,14 @@ pub fn asked(name: &str, given: &[String], sql: Option<&str>) -> HashSet<String>
     let sql = sql.map(str::to_ascii_lowercase);
     let condition = sql.as_deref().and_then(|sql| sql.split_once("where ")).map_or("", |(_, condition)| condition);
     let texts = given.iter().map(String::as_str).chain([name, condition]);
-    texts.flat_map(|text| text.split(|letter: char| !letter.is_alphanumeric() && letter != '_')).flat_map(words).collect()
+    let names = texts.flat_map(|text| text.split(|letter: char| !letter.is_alphanumeric() && letter != '_'));
+    names.flat_map(words).collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Keys, asked, learn, made_tables};
+    use super::{Keys, asked, keys_below, learn, made_tables, root_of, statements};
+    use std::path::Path;
 
     #[test]
     fn unique_keys_are_read_from_tables_indexes_and_later_changes() {
@@ -140,6 +162,22 @@ mod tests {
         assert_eq!(known["labels"], [key(&["name"])]);
         assert_eq!(known["teams"], [key(&["slug"])]);
         assert!(!known.contains_key("tickets"));
+    }
+
+    #[test]
+    fn unique_keys_are_read_from_statements_in_rust_code() {
+        let mut known = Keys::new();
+        let source = "db.execute(\"CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, \\\n role TEXT);\");\n\
+                      const B: &str = r#\"CREATE TABLE \"teams\" (id TEXT, slug TEXT UNIQUE)\"#;";
+        statements(source).iter().for_each(|statement| learn(statement, &mut known));
+        assert_eq!(known["users"], [["name"]]);
+        assert_eq!(known["teams"], [["slug"]]);
+    }
+
+    #[test]
+    fn unique_keys_are_found_for_a_file_named_from_the_project_folder() {
+        assert_eq!(root_of("src/lib.rs"), Some(Path::new("")));
+        assert!(!keys_below(Path::new("")).is_empty());
     }
 
     #[test]

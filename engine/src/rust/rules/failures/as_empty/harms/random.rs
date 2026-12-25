@@ -2,7 +2,9 @@ use super::Judge;
 use crate::rust::rules::support::{callee, declaration};
 use crate::wording::words;
 
-const MAKERS: &[&str] = &["new_v4", "now_v7", "new_v7", "nanoid", "thread_rng", "random", "ulid", "cuid", "try_fill_bytes"];
+const MAKERS: &[&str] = &[
+    "new_v4", "now_v7", "new_v7", "nanoid", "thread_rng", "random", "ulid", "cuid", "try_fill_bytes",
+];
 const MADE: &[&str] = &["secret", "key", "keys", "token", "salt", "password", "uuid", "code", "keypair", "seed"];
 
 fn is_maker(name: &str, on: &str) -> bool {

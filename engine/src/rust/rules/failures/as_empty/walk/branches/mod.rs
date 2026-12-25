@@ -1,5 +1,7 @@
+mod matches;
+
 use super::state::{Event, State};
-use super::values::patterns::{fits, given};
+use super::values::patterns::{fits, given, is_of_an_option, names_one_failure};
 use super::values::{Fits, OTHER, Value, What};
 use super::{Walk, methods};
 use crate::rust::rules::failures::as_empty::calls::fate::{Fate, is_tail, macro_name};
@@ -45,7 +47,10 @@ impl Walk<'_, '_> {
     }
 
     pub fn branch(&mut self, node: u32, is_answer: bool) -> Value {
-        if self.view.kind(node) == "if_expression" { self.of_if(node, is_answer) } else { self.of_match(node, is_answer) }
+        match self.view.kind(node) {
+            "if_expression" => self.of_if(node, is_answer),
+            _ => self.of_match(node, is_answer),
+        }
     }
 
     pub fn always_exits(&self, branch: u32) -> bool {
@@ -83,7 +88,7 @@ impl Walk<'_, '_> {
         for (node, called) in self.calls.inside(region) {
             let is_removal = called.act == Some(Act::Remove) && called.changes_a_store();
             if is_removal && super::super::calls::fate::fate(self.view, node) == Fate::Passed {
-                self.state.events.push(Event::Skipped { start: self.start_of(node), called });
+                self.state.events.push(Event::Skipped { called });
             }
         }
     }
@@ -150,6 +155,10 @@ impl Walk<'_, '_> {
                 }
                 let found = fits(view, pattern, value);
                 if value.is(What::Failed) {
+                    if names_one_failure(view, pattern) || is_of_an_option(view, pattern) {
+                        self.keeps();
+                        return OTHER;
+                    }
                     self.drops(pattern, true);
                 }
                 given(view, pattern, value).into_iter().for_each(|(name, value)| self.state.bind(name, value));
@@ -201,56 +210,5 @@ impl Walk<'_, '_> {
         };
         self.state.leave(depth);
         value
-    }
-
-    fn of_match(&mut self, node: u32, is_answer: bool) -> Value {
-        let view = self.view;
-        let value = view.field(node, "value").map_or(OTHER, |value| self.eval(value));
-        if self.state.is_over {
-            return OTHER;
-        }
-        if value.is(What::Reason) || value.is(What::Raised) {
-            self.keeps();
-            return OTHER;
-        }
-        let arms = view.field(node, "body").map(|body| view.children(body).to_vec()).unwrap_or_default();
-        let (mut sides, mut left, mut is_settled) = (Vec::new(), Vec::new(), false);
-        for arm in arms {
-            let Some(pattern) = view.field(arm, "pattern") else { continue };
-            let names = given(view, pattern, value);
-            let is_asked = view.field(pattern, "condition").is_some_and(|guard| {
-                let reason = |(name, held): &(String, Value)| {
-                    matches!(held.what, What::Reason | What::Failed)
-                        && crate::rust::rules::support::reads(view, guard, name)
-                };
-                names.iter().any(reason)
-            });
-            if is_asked && value.due {
-                self.keeps();
-                return OTHER;
-            }
-            let found = if is_settled { Fits::No } else { fits(view, pattern, value) };
-            if found == Fits::No {
-                left.extend(view.field(arm, "value"));
-                continue;
-            }
-            is_settled |= found == Fits::Yes && value.due;
-            let text = view.text(pattern);
-            if value.is(What::Failed) && (text.contains("Err") || text == "_") {
-                self.drops(arm, true);
-            }
-            let because = if value.due { Some(node) } else { self.state.because };
-            sides.push((view.field(arm, "value"), because, names));
-        }
-        if sides.is_empty() {
-            self.state.is_over = true;
-            return OTHER;
-        }
-        left.iter().for_each(|side| self.skips(*side));
-        let answer = self.fork(sides, is_answer);
-        if value.due && left.iter().any(|side| self.always_exits(*side)) {
-            self.state.because = Some(node);
-        }
-        answer
     }
 }

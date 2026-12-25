@@ -84,7 +84,8 @@ impl Called {
         let given = links.flat_map(|link| arguments(view, link)).map(|given| bare(view.text(given))).collect();
         let table = sql.as_deref().and_then(stores::table_of).or_else(|| stores::model_table(view, value));
         let named = things(&name).pop().or_else(|| stores::made_model(view, call)).or_else(|| thing_of_holder(&on));
-        let thing = sql.as_deref().and_then(things::table).or_else(|| table.clone().filter(|_| sql.is_none())).or(named);
+        let of_model = || table.clone().filter(|_| sql.is_none());
+        let thing = sql.as_deref().and_then(things::table).or_else(of_model).or(named);
         Some(Called { call: value, act, name, on, sql, store, table, thing, given })
     }
 

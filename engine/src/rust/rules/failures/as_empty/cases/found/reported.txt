@@ -70,3 +70,29 @@ pub async fn trust(state: &State, id: String) -> Result<(), Error> {
     save_trusted(&state.db, &trusted).await?;
     Ok(())
 }
+== both failures give the same answer, so none is told apart
+async fn find_account(store: &Store, id: i64) -> Option<Account> {
+    match store.get_account(id).await {
+        Ok(account) => Some(account),
+        Err(StoreError::NotFound) => None,
+        Err(error) => { //~
+            error!("cannot read the account: {error}");
+            None
+        }
+    }
+}
+pub async fn close(store: &Store, id: i64) -> Result<(), Error> {
+    if let Some(account) = find_account(store, id).await {
+        store.delete_account(&account).await?;
+    }
+    Ok(())
+}
+== an address in a loop returns before the insert after it
+pub async fn add(store: &Store, names: &[String]) -> Result<(), Error> {
+    for name in names {
+        if store.find_label(name).await.is_ok() { //~
+            return Err(Error::Taken);
+        }
+    }
+    store.create_label(names).await
+}

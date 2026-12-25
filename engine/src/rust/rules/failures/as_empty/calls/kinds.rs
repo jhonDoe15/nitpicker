@@ -3,7 +3,7 @@ use crate::rust::rules::support::{View, arguments, callee};
 use crate::wording::verbs::Act;
 use crate::wording::{has_word, words};
 
-const COPIES: &[&str] = &["cache", "caches", "cached", "redis", "memo", "memcached", "kv"];
+const COPIES: &[&str] = &["cache", "caches", "cached", "redis", "memo", "memcached", "kv", "reusable", "reuse"];
 const FILES: &[&str] =
     &["fs", "file", "files", "dir", "directory", "path", "stdin", "stdout", "stderr", "env", "folder", "disk"];
 const BODIES: &[&str] = &["request", "req", "response", "resp", "res", "headers", "params", "multipart", "body"];
@@ -13,8 +13,9 @@ const CHANNELS: &[&str] =
 const CLOSING: &[&str] = &["close", "stop", "terminate", "kill", "destroy", "complete", "finish", "cancel"];
 const HANDLES: &[&str] = &[
     "agent", "browser", "child", "client", "conn", "connection", "consumer", "context", "cursor", "db", "driver",
-    "guard", "handle", "listener", "pool", "process", "producer", "progress", "proxy", "reader", "recorder", "scheduler",
-    "socket", "span", "spinner", "stream", "task", "timer", "token", "tunnel", "watcher", "worker", "writer", "ws",
+    "guard", "handle", "listener", "pool", "process", "producer", "progress", "proxy", "reader", "recorder",
+    "scheduler", "socket", "span", "spinner", "stream", "task", "timer", "token", "tunnel", "watcher", "worker",
+    "writer", "ws",
 ];
 const OUTDATED: &[&str] = &[
     "expired", "stale", "orphan", "orphans", "orphaned", "unused", "outdated", "obsolete", "expires", "expiry", "old",
@@ -36,7 +37,13 @@ fn is_one_of(word: &str, known: &[&str]) -> bool {
 
 impl Called {
     pub fn is_cache(&self) -> bool {
-        has_word(&self.on, COPIES) || has_word(&self.name, COPIES)
+        let is_constant = self.on.chars().all(|letter| !letter.is_ascii_lowercase());
+        let on = if is_constant { self.on.to_ascii_lowercase() } else { self.on.clone() };
+        let is_given = |given: &String| {
+            let last = given.rsplit(['.', ':']).next().unwrap_or(given);
+            !given.contains(['"', '(', '{']) && has_word(last, COPIES)
+        };
+        has_word(&on, COPIES) || has_word(&self.name, COPIES) || self.given.iter().any(is_given)
     }
 
     pub fn is_about_a_schema(&self) -> bool {

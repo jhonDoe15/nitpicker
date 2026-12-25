@@ -8,7 +8,7 @@ use std::rc::Rc;
 pub enum Event {
     Ran(Rc<Ran>),
     Read(Rc<Called>),
-    Skipped { called: Rc<Called>, start: usize },
+    Skipped { called: Rc<Called> },
     Claimed { node: u32, because: Option<u32> },
 }
 
@@ -54,6 +54,9 @@ impl State {
     pub fn set(&mut self, name: &str, value: Value) {
         match self.names.iter_mut().rev().find(|(known, _)| known == name) {
             Some((_, held)) => *held = value,
+            None if value == OTHER => {
+                self.outer.remove(name);
+            }
             None => {
                 self.outer.insert(name.to_string(), value);
             }
@@ -85,7 +88,8 @@ impl State {
         let names = names.map(|((name, one), (_, two))| (name.clone(), one.merged(*two))).collect();
         let keys = self.outer.keys().chain(other.outer.keys());
         let held = |state: &State, key: &String| state.outer.get(key).copied().unwrap_or(OTHER);
-        let outer = keys.map(|key| (key.clone(), held(&self, key).merged(held(&other, key)))).collect();
+        let merged = keys.map(|key| (key.clone(), held(&self, key).merged(held(&other, key))));
+        let outer = merged.filter(|(_, value)| *value != OTHER).collect();
         let events = self.events.iter().chain(&other.events[from..]).cloned().collect();
         State { names, outer, events, ..self }
     }
