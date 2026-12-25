@@ -1,0 +1,280 @@
+## concat outside a loop
+    String name(User user) {
+        String text = "user ";
+        text = text.concat(user.name());
+        return text;
+    }
+## the text starts again for every element
+    void names(List<User> users) {
+        for (User user : users) {
+            String text = user.id();
+            text = text.concat(user.name());
+            use(text);
+        }
+    }
+## the variable gets a new text, not a longer one
+    void names(List<User> users) {
+        String last = "";
+        for (User user : users) {
+            use(last);
+            last = String.format("%s %s", user.id(), user.name());
+        }
+    }
+## the loop ends after the text is added
+    String first(List<User> users) {
+        String text = "first: ";
+        for (User user : users) {
+            if (user.active()) {
+                text = text.concat(user.name());
+                break;
+            }
+        }
+        return text;
+    }
+## numbers added up by reduce
+    int total(List<Integer> amounts) {
+        return amounts.stream().reduce(0, (left, right) -> left + right);
+    }
+## the longest text chosen by reduce
+    String longest(List<User> users) {
+        return users.stream().map(User::name).reduce("", (left, right) -> left.length() < right.length() ? right : left);
+    }
+## numbers in an array, added to in a lambda
+    int total(List<Integer> amounts) {
+        int[] total = {0};
+        amounts.forEach(amount -> total[0] += amount);
+        return total[0];
+    }
+## each element of an array gets one ending
+    void close(String[] lines) {
+        for (int at = 0; at < lines.length; at++) {
+            lines[at] += ";";
+        }
+    }
+## one text put at the front after the loop
+    String names(List<User> users) {
+        StringBuilder text = new StringBuilder();
+        for (User user : users) {
+            text.append(user.name());
+        }
+        return text.insert(0, "names: ").toString();
+    }
+## a list filled from the front
+    List<String> path(List<User> users) {
+        List<String> path = new ArrayList<>();
+        for (User user : users) {
+            path.add(0, user.name());
+        }
+        return path;
+    }
+## the builder starts again for every element
+    void names(List<User> users) {
+        for (User user : users) {
+            StringBuilder text = new StringBuilder(user.name());
+            text.insert(0, "- ");
+            use(text);
+        }
+    }
+## a few fixed texts reduced
+    String greeting() {
+        return Stream.of("Hello", ", ", "world").reduce("", String::concat);
+    }
+## concat of another class
+    List<User> all(List<List<User>> groups) {
+        Stream<User> all = Stream.empty();
+        for (List<User> group : groups) {
+            all = Stream.concat(all, group.stream());
+        }
+        return all.toList();
+    }
+## each piece put at the front of a builder
+    String path(User start, Map<String, User> parents) {
+        StringBuilder path = new StringBuilder();
+        for (User user = start; user != null; user = parents.get(user.id())) {
+            path.insert(0, user.name());
+        }
+        return path.toString();
+    }
+## join out of definition
+    String f(List<String> xs) {
+        String text = "";
+        for (String x : xs) {
+            text = String.join("", text, x);
+        }
+        return text;
+    }
+## last by reduce
+    String f(List<String> xs) {
+        return xs.stream().reduce("", (a, b) -> b);
+    }
+## other concat
+    String f(List<String> xs, String other) {
+        String text = "";
+        for (String x : xs) {
+            text = other.concat(x);
+        }
+        return text;
+    }
+## long counts
+    long f(List<String> xs) {
+        long[] counts = {0};
+        xs.forEach(x -> counts[0] += 1);
+        return counts[0];
+    }
+## callback once, Optional
+    String f(Optional<User> user) {
+        String[] text = {"user "};
+        user.ifPresent(u -> text[0] += u.name());
+        return text[0];
+    }
+## callback registered
+    void f(List<Runnable> later) {
+        String[] text = {""};
+        later.add(() -> text[0] += "x");
+    }
+## callback field in a loop, not a step
+    String text = "";
+    void f(List<User> users, Map<String, Runnable> actions) {
+        for (User u : users) {
+            actions.put(u.id(), () -> { this.text = this.text.concat(u.name()); });
+        }
+    }
+## free name found by trying
+    String f(Set<String> taken, String name) {
+        while (taken.contains(name)) {
+            name = name.concat("_");
+        }
+        return name;
+    }
+## free name with format
+    String f(Set<String> taken, String name) {
+        int n = 1;
+        while (!taken.add(name)) {
+            name = String.format("%s_%d", name, n++);
+        }
+        return name;
+    }
+## flushed when long
+    void f(List<String> xs) {
+        String text = "";
+        for (String x : xs) {
+            text = text.concat(x);
+            if (text.length() > 80) {
+                use(text);
+                text = "";
+            }
+        }
+    }
+## replaced by another text through a call
+    void f(List<String> xs) {
+        String text = "";
+        for (String x : xs) {
+            text = text.concat(x);
+            use(text);
+            text = text.substring(text.length() - 1);
+        }
+    }
+## array sized by constant
+    String f(String text) {
+        for (int i = 0; i < 4; i++) {
+            text = text.concat("0");
+        }
+        return text;
+    }
+## last char kept
+    String f(List<String> xs) {
+        String last = "";
+        for (String x : xs) {
+            last = String.format("%.1s%s", last, x.charAt(0));
+        }
+        return last;
+    }
+## enum values stream
+    enum Kind { A, B }
+    String f() {
+        return Arrays.stream(Kind.values()).map(Kind::name).reduce("", String::concat);
+    }
+## value printed in anonymous class
+    String text = "";
+    void f(List<User> users, List<Runnable> actions) {
+        for (User u : users) {
+            actions.add(new Runnable() {
+                public void run() { text = text.concat(u.name()); }
+            });
+        }
+    }
+## constant list from field
+    static final List<String> PARTS = List.of("a", "b");
+    String f() {
+        String text = "";
+        for (String p : PARTS) {
+            text = text.concat(p);
+        }
+        return text;
+    }
+## reduce of a Flux-like own type
+    interface Box { String reduce(String s, java.util.function.BinaryOperator<String> f); }
+    String f(Box box) {
+        return box.reduce("", (a, b) -> a + b);
+    }
+## retries with a longer name
+    String f(java.io.File dir, String name) {
+        java.io.File file = new java.io.File(dir, name);
+        while (file.exists()) {
+            name = name.concat("_");
+            file = new java.io.File(dir, name);
+        }
+        return name;
+    }
+## submitted task adds to an array
+    void f(java.util.concurrent.ExecutorService ex, String x) {
+        String[] out = {""};
+        ex.submit(() -> { out[0] += x; });
+    }
+## value in an outer list per element
+    void f(List<User> users) {
+        for (User u : users) {
+            String[] cells = {u.id(), u.name()};
+            cells[0] += "!";
+            use(cells);
+        }
+    }
+## free name, test inside
+    String f(Set<String> taken, String name) {
+        while (true) {
+            if (!taken.contains(name)) {
+                return name;
+            }
+            name = name.concat("_");
+        }
+    }
+## constant list in an instance field, Set.of
+    static final Set<String> P = Set.of("a", "b");
+    String f() {
+        String text = "";
+        for (String p : P) {
+            text = p.concat(text);
+        }
+        return text;
+    }
+## state loop, append in a branch before the state ends
+    static final int END = 9;
+    String f(List<String> xs) {
+        String text = "";
+        int state = 0;
+        while (state != END) {
+            switch (state) {
+                case 0:
+                    if (xs.isEmpty()) {
+                        text = text.concat("none");
+                    } else {
+                        text = text.concat("some");
+                    }
+                    state = END;
+                    break;
+                default:
+                    state = 0;
+            }
+        }
+        return text;
+    }

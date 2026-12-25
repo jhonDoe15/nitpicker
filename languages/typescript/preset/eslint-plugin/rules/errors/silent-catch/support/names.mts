@@ -50,7 +50,7 @@ function patternParts(node: TSESTree.Node): readonly TSESTree.Node[] {
 
 export function patternNames(pattern: TSESTree.Node | undefined): string[] {
   const names: string[] = [];
-  const pending = pattern === undefined ? [] : [pattern];
+  const pending = [pattern].filter((each) => each !== undefined);
   for (const node of pending) {
     if (node.type === AST_NODE_TYPES.Identifier) {
       names.push(node.name);
