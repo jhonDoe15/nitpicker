@@ -3,7 +3,7 @@
 const { Schema, model } = require('mongoose');
 const product = new Schema({
   name: { type: String, required: true },
-  fee: { type: Number, required: true },
+  fee: { type: Number, required: true, min: 0 },
   visible: { type: Boolean, required: true },
 });
 module.exports = model('Product', product);
@@ -18,10 +18,10 @@ exports.update = async (req, res) => {
 };
 === IsNotEmpty refuses empty text only
 --- src/update-room.dto.ts
-import { IsBoolean, IsNotEmpty, IsNumber, IsString } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsNumber, IsString, Min } from 'class-validator';
 export class UpdateRoomDto {
   @IsNotEmpty() @IsString() description: string;
-  @IsNotEmpty() @IsNumber() fee: number;
+  @IsNotEmpty() @IsNumber() @Min(0) fee: number;
   @IsNotEmpty() @IsBoolean() heated: boolean;
 }
 --- src/rooms.service.ts
@@ -84,6 +84,7 @@ export const update = (id: string, dto: UpdatePersonDto) =>
 import _ from 'lodash';
 import { prisma } from './prisma';
 type Settings = { theme?: string; volume?: number };
+export const isMuted = (settings: Settings) => settings.volume === 0;
 export async function save(id: string, settings: Settings) {
   await prisma.settings.update({ where: { id }, data: «_.pickBy(settings)» });
   await prisma.settings.update({ where: { id }, data: «_.pickBy(settings, Boolean)» });

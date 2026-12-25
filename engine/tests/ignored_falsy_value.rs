@@ -19,6 +19,7 @@ cases!(every_kind_of_caller_and_schema_is_known, "reported/callers");
 cases!(a_default_that_replaces_a_given_value_is_reported, "reported/defaults");
 cases!(a_given_value_that_is_refused_or_not_searched_for_is_reported, "reported/refused");
 cases!(what_a_schema_allows_decides_over_the_name, "reported/schemas");
+cases!(a_sign_that_zero_is_a_value_is_followed, "reported/zero");
 
 cases!(a_value_that_is_tested_for_being_given_is_silent, "silent/handled");
 cases!(a_field_where_zero_or_empty_makes_no_sense_is_silent, "silent/meaningless");
@@ -135,7 +136,8 @@ fn a_test_with_two_exclamation_marks_is_answered_for_the_value() {
 #[test]
 fn a_filter_over_all_fields_names_the_field_that_is_lost() {
     let text = "import pickBy from 'lodash/pickBy';\nimport { prisma } from './prisma';\ntype Changes = { theme?: \
-                string; volume?: number };\nexport const save = (id: string, changes: Changes) =>\n  \
+                string; volume?: number };\nexport const muted = (changes: \
+                Changes) => changes.volume === 0;\nexport const save = (id: string, changes: Changes) =>\n  \
                 prisma.settings.update({ where: { id }, data: pickBy(changes) });\n";
     let expected = "`pickBy(changes)` drops a given `0` in `volume`, so the old value stays. Drop only the fields \
                     that are `undefined`.";

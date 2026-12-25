@@ -31,7 +31,7 @@ import { protectedProcedure, router } from './trpc';
 const input = z.object({
   id: z.string(),
   label: z.string().optional(),
-  weight: z.number().optional(),
+  weight: z.number().min(0).optional(),
   pinned: z.boolean().optional(),
 });
 export const notes = router({
@@ -65,6 +65,7 @@ export const resolvers = {
 import { db } from './db';
 export async function updateGoal(id: string, change: { target?: number; reached?: boolean }) {
   const goal = await db.goal.findUniqueOrThrow({ where: { id } });
+  if (change.target === 0) await db.reminder.deleteMany({ where: { goal: id } });
   await db.goal.update({
     where: { id },
     data: { target: «change.target || goal.target», reached: «change.reached || goal.reached» },
@@ -73,7 +74,7 @@ export async function updateGoal(id: string, change: { target?: number; reached?
 === Koa and Fastify
 --- src/lamp.model.js
 import { Schema, model } from 'mongoose';
-export const Lamp = model('Lamp', new Schema({ room: String, brightness: Number, on: Boolean }));
+export const Lamp = model('Lamp', new Schema({ room: String, brightness: { type: Number, min: 0 }, on: Boolean }));
 --- src/koa.js
 import Router from '@koa/router';
 import { Lamp } from './lamp.model.js';
@@ -97,7 +98,7 @@ export async function routes(app: FastifyInstance) {
 === a schema in the project says what the field is
 --- src/course.model.js
 const { Schema, model } = require('mongoose');
-const course = new Schema({ title: String, seats: { type: Number, default: 20 }, online: Boolean });
+const course = new Schema({ title: String, seats: { type: Number, default: 20, min: 0 }, online: Boolean });
 module.exports = model('Course', course);
 --- src/courses.js
 const Course = require('./course.model');

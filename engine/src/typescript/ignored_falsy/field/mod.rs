@@ -148,7 +148,7 @@ impl Fields {
     }
 }
 
-pub fn empty(name: &str, declared: &[Decl], usage: Use) -> Option<Empty> {
+pub fn empty(name: &str, declared: &[Decl], usage: Use, shown: impl Fn() -> bool) -> Option<Empty> {
     let kind = declared.iter().find_map(|decl| decl.kind);
     let allows = declared.iter().any(|decl| decl.allows_zero);
     let refuses_zero = declared.iter().any(|decl| decl.refuses_zero);
@@ -168,7 +168,8 @@ pub fn empty(name: &str, declared: &[Decl], usage: Use) -> Option<Empty> {
         _ if allows => true,
         Use::Refusal => names::is_required_amount(name),
         _ if names::is_never_zero(name) => false,
-        _ => kind.is_some() || names::is_amount(name),
+        _ if names::is_amount(name) => true,
+        _ => kind.is_some() && (declared.iter().any(|decl| decl.shows_zero) || shown()),
     };
     (numeric && !(usage == Use::Refusal && names::is_place(name) && !allows)).then_some(Empty::Zero)
 }

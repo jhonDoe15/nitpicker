@@ -36,6 +36,18 @@ fn number(expression: Option<&Expression>) -> Option<f64> {
     }
 }
 
+fn explains_zero(expression: &Expression) -> bool {
+    let Expression::StringLiteral(text) = expression else { return false };
+    let text = text.value.as_str().unwrap_or_default();
+    ["0=", "0 =", "0:", "0 means"].iter().any(|sign| {
+        text.match_indices(sign).any(|(at, _)| !text[..at].ends_with(|before: char| before.is_ascii_digit()))
+    })
+}
+
+pub fn is_zero(expression: &Expression) -> bool {
+    number(Some(expression)) == Some(0.0)
+}
+
 pub fn schema_fields(object: &ObjectExpression) -> Shape {
     let found = object.properties.iter().filter_map(|property| match property {
         ObjectPropertyKind::ObjectProperty(property) => {
@@ -79,6 +91,7 @@ fn mongoose_field(decl: &mut Decl, object: &ObjectExpression) {
                     decl.kind = Some(mongoose_type(&name.name));
                 }
             }
+            Some("comment" | "description") => decl.shows_zero |= explains_zero(value),
             Some(name @ ("min" | "minlength" | "minLength")) => limit(decl, name, number(first(value))),
             Some("required") if matches!(first(value), Some(Expression::BooleanLiteral(found)) if found.value) => {
                 decl.refuses_empty = true;
@@ -86,7 +99,10 @@ fn mongoose_field(decl: &mut Decl, object: &ObjectExpression) {
             Some("default") => {
                 decl.default = match value {
                     Expression::BooleanLiteral(found) => Some(found.value.to_string()),
-                    Expression::NumericLiteral(found) => Some(found.value.to_string()),
+                    Expression::NumericLiteral(found) => {
+                        decl.shows_zero |= found.value == 0.0;
+                        Some(found.value.to_string())
+                    }
                     Expression::StringLiteral(found) => found.value.as_str().map(String::from),
                     _ => None,
                 }
@@ -104,6 +120,9 @@ fn zod_field(decl: &mut Decl, expression: &Expression) {
         "boolean" => decl.kind = Some(Type::Flag),
         "number" | "int" => decl.kind = decl.kind.or(Some(Type::Number)),
         "string" => decl.kind = Some(Type::Text),
+        "default" => {
+            decl.shows_zero |= call.arguments.first().and_then(Argument::as_expression).is_some_and(is_zero);
+        }
         "array" | "object" | "date" | "enum" | "union" | "record" => decl.kind = Some(Type::Other),
         _ => limit(decl, name, number(call.arguments.first().and_then(Argument::as_expression))),
     }
@@ -114,6 +133,12 @@ pub fn decorated(decl: &mut Decl, decorators: &[Decorator]) {
     for decorator in decorators {
         let Expression::CallExpression(call) = &decorator.expression else { continue };
         let Expression::Identifier(name) = &call.callee else { continue };
-        limit(decl, &name.name, number(call.arguments.first().and_then(Argument::as_expression)));
+        let first = call.arguments.first().and_then(Argument::as_expression);
+        limit(decl, &name.name, number(first));
+        if let Some(Expression::ObjectExpression(options)) = first {
+            let mut stated = Decl::default();
+            mongoose_field(&mut stated, options);
+            decl.shows_zero |= stated.shows_zero;
+        }
     }
 }

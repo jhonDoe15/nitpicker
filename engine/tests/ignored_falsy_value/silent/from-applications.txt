@@ -50,3 +50,22 @@ export class Options {
     return this.prisma.option.findMany({ orderBy: [{ ...(priceOrder && { price: priceOrder }) }] });
   }
 }
+
+=== a type of number alone does not show that zero can be meant
+--- src/halls.service.ts
+import type { Repository } from 'typeorm';
+import type { Hall } from './hall.entity';
+type HallInput = { rows?: number; slotMinutes?: number; difficulty?: number; created_at?: number };
+export class HallsService {
+  constructor(private readonly halls: Repository<Hall>) {}
+  async update(id: string, dto: HallInput) {
+    const hall = await this.halls.findOneByOrFail({ id });
+    hall.rows = dto.rows || 10;
+    if (dto.slotMinutes) hall.slotMinutes = dto.slotMinutes;
+    hall.createdAt = dto.created_at || 1730000000;
+    return this.halls.save(hall);
+  }
+  find(dto: HallInput) {
+    return this.halls.find({ where: { ...(dto.difficulty && { difficulty: dto.difficulty }) } });
+  }
+}

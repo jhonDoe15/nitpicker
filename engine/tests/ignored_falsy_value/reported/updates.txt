@@ -70,6 +70,7 @@ export const updateProduct = (id: string, changes: Changes) =>
 import pickBy from 'lodash/pickBy';
 import { prisma } from './prisma';
 type Settings = { theme?: string; volume?: number; darkMode?: boolean };
+export const isMuted = (settings: Settings) => settings.volume === 0;
 export const save = (id: string, settings: Settings) =>
   prisma.settings.update({ where: { id }, data: «pickBy(settings)» });
 export const saveAll = (id: string, settings: Settings) =>

@@ -1,5 +1,5 @@
 use super::built;
-use super::limits::{decorated, schema_fields};
+use super::limits::{is_zero, decorated, schema_fields};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
@@ -22,6 +22,7 @@ pub struct Decl {
     pub refuses_zero: bool,
     pub refuses_empty: bool,
     pub allows_zero: bool,
+    pub shows_zero: bool,
     pub default: Option<String>,
 }
 
@@ -58,6 +59,7 @@ impl Shapes {
                             let annotation = property.type_annotation.as_ref().map(|found| &found.type_annotation);
                             let mut decl = self.typed(annotation);
                             decorated(&mut decl, &property.decorators);
+                            decl.shows_zero |= property.value.as_ref().is_some_and(is_zero);
                             Some((key_name(&property.key)?, decl))
                         }
                         _ => None,
@@ -129,7 +131,10 @@ impl Shapes {
             },
             _ => Type::Other,
         });
-        Decl { kind, ..Decl::default() }
+        let shows_zero = matches!(annotation, Some(TSType::TSTypeReference(found))
+            if matches!(&found.type_name, oxc_ast::ast::TSTypeName::IdentifierReference(name)
+                if self.enums.get(name.name.as_str()) == Some(&Type::Number)));
+        Decl { kind, shows_zero, ..Decl::default() }
     }
 
     fn value(&mut self, name: &str, init: &Expression) {

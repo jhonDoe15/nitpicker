@@ -55,7 +55,7 @@ pub fn call<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, call: &'
     let mut names: Vec<&String> = shape.keys().collect();
     names.sort();
     let lost = names.into_iter().find_map(|name| {
-        let found = empty(name, std::slice::from_ref(&shape[name]), Use::Change)?;
+        let found = empty(name, std::slice::from_ref(&shape[name]), Use::Change, || context.is_shown_as_zero(&[name]))?;
         (found != Empty::Text).then_some((name, found))
     });
     if let Some((name, found)) = lost {

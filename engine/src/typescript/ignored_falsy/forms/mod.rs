@@ -2,6 +2,7 @@ mod dropped;
 mod guard;
 mod or;
 mod refused;
+mod zero;
 
 use super::Context;
 use super::field::built::UNREAD;
@@ -73,7 +74,7 @@ impl<'b> Context<'_, 'b> {
         .flatten()
         .cloned()
         .collect();
-        let empty = empty(field, &declared, usage)?;
+        let empty = empty(field, &declared, usage, || self.is_shown_as_zero(&[field, value.name]))?;
         let shapes = [value.origin.shape.as_ref(), target];
         let unread = shapes.into_iter().flatten().any(|shape| shape.contains_key(UNREAD));
         if unread && declared.is_empty() {
