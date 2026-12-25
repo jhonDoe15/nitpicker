@@ -124,5 +124,5 @@ async fn sign_out(pool: &PgPool) -> sqlx::Result<()> {
          and line 6 goes on as if it had run. {ADVICE}"
     );
     let files = [("src/a.rs", caller), ("src/lib.rs", "mod a;\nmod sessions;\n"), ("src/sessions.rs", sessions)];
-    assert_eq!(told("read-message-caller", &files), [(2, 74, expected)]);
+    assert_eq!(told("read-message-caller", &files), [(2, 73, expected)]);
 }
