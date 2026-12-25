@@ -139,6 +139,14 @@ function passedParameters({ parameters }: TypeScript.SignatureDeclaration): numb
   return parameters.filter(({ name }) => !(ts.isIdentifier(name) && name.text === 'this')).length;
 }
 
+function fixedMark(
+  parameters: number,
+  widest: readonly FunctionLike[],
+  fixes: (node: FunctionLike) => boolean,
+): { fixedByType?: true } {
+  return parameters > 0 && widest.every(fixes) ? { fixedByType: true } : {};
+}
+
 export function analyzeSource(source: string, filename: string): SourceAnalysis {
   const sourceFile = parseSource(source, filename);
   const { names } = functionUnits(sourceFile);
@@ -156,7 +164,7 @@ export function analyzeSource(source: string, filename: string): SourceAnalysis 
         function: names.get(node),
         ...location(sourceFile, node),
         parameters,
-        ...(parameters > 0 && widest.every(fixes) ? { fixedByType: true as const } : {}),
+        ...fixedMark(parameters, widest, fixes),
         ...judgedMetrics(
           node,
           chain.reduce((_outer, link) => link, node),

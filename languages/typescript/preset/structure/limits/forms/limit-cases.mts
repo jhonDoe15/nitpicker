@@ -57,7 +57,7 @@ export function reportedLines(
       file,
       findings
         .filter((finding) => finding.path === `src/${file}`)
-        .toSorted((left, right) => (left.location?.line ?? 0) - (right.location?.line ?? 0))
+        .toSorted((left, right) => Number(left.location?.line) - Number(right.location?.line))
         .map(({ location, message }) => {
           const figure = FIGURE.exec(message)?.groups?.['figure'];
           return `line ${String(location?.line)}: ${String(figure)}`;

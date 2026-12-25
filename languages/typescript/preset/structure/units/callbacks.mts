@@ -55,25 +55,29 @@ function localTypeNames(sourceFile: TypeScript.SourceFile): Set<string> {
   return names;
 }
 
-function namesOf(sourceFile: TypeScript.SourceFile): Names {
-  const nextFunctions = new Set<string>();
-  const expressNamespaces = new Set<string>();
-  for (const { name, namedBindings } of expressImports([...sourceFile.statements])) {
-    if (name !== undefined) {
-      expressNamespaces.add(name.text);
-    }
-    if (namedBindings !== undefined && ts.isNamespaceImport(namedBindings)) {
-      expressNamespaces.add(namedBindings.name.text);
-    }
-    if (namedBindings !== undefined && ts.isNamedImports(namedBindings)) {
-      for (const { propertyName, name: local } of namedBindings.elements) {
-        if ((propertyName ?? local).text === 'NextFunction') {
-          nextFunctions.add(local.text);
-        }
-      }
-    }
+function namespaceNames({ name, namedBindings }: TypeScript.ImportClause): string[] {
+  const whole = name === undefined ? [] : [name.text];
+  return namedBindings !== undefined && ts.isNamespaceImport(namedBindings)
+    ? [...whole, namedBindings.name.text]
+    : whole;
+}
+
+function nextFunctionNames({ namedBindings }: TypeScript.ImportClause): string[] {
+  if (namedBindings === undefined || !ts.isNamedImports(namedBindings)) {
+    return [];
   }
-  return { localTypes: localTypeNames(sourceFile), nextFunctions, expressNamespaces };
+  return namedBindings.elements
+    .filter(({ propertyName, name }) => (propertyName ?? name).text === 'NextFunction')
+    .map(({ name }) => name.text);
+}
+
+function namesOf(sourceFile: TypeScript.SourceFile): Names {
+  const clauses = expressImports([...sourceFile.statements]);
+  return {
+    localTypes: localTypeNames(sourceFile),
+    nextFunctions: new Set(clauses.flatMap(nextFunctionNames)),
+    expressNamespaces: new Set(clauses.flatMap(namespaceNames)),
+  };
 }
 
 function isNextFunction(written: TypeScript.TypeNode, names: Names): boolean {
@@ -90,20 +94,28 @@ function isNextFunction(written: TypeScript.TypeNode, names: Names): boolean {
   );
 }
 
-function changeable(written: TypeScript.TypeNode, names: Names): boolean {
-  if (ts.isFunctionTypeNode(written) || ts.isConstructorTypeNode(written)) {
-    return true;
-  }
+function writtenParts(written: TypeScript.TypeNode): readonly TypeScript.TypeNode[] {
   if (ts.isParenthesizedTypeNode(written)) {
-    return changeable(written.type, names);
+    return [written.type];
   }
-  if (ts.isUnionTypeNode(written) || ts.isIntersectionTypeNode(written)) {
-    return written.types.some((member) => changeable(member, names));
-  }
+  return ts.isUnionTypeNode(written) || ts.isIntersectionTypeNode(written) ? written.types : [];
+}
+
+function declaredHere(written: TypeScript.TypeNode, names: Names): boolean {
   if (ts.isTypeReferenceNode(written)) {
     return ts.isIdentifier(written.typeName) && names.localTypes.has(written.typeName.text);
   }
-  return ts.isTypeLiteralNode(written);
+  return (
+    ts.isFunctionTypeNode(written) ||
+    ts.isConstructorTypeNode(written) ||
+    ts.isTypeLiteralNode(written)
+  );
+}
+
+function changeable(written: TypeScript.TypeNode, names: Names): boolean {
+  return (
+    declaredHere(written, names) || writtenParts(written).some((part) => changeable(part, names))
+  );
 }
 
 function leftToSurroundings({ parameters }: FunctionLike): boolean {
@@ -119,6 +131,16 @@ function passed(
   return parameters.filter(({ name }) => !(ts.isIdentifier(name) && name.text === 'this'));
 }
 
+function isWrapper(node: TypeScript.Node): boolean {
+  return [
+    ts.SyntaxKind.ParenthesizedExpression,
+    ts.SyntaxKind.AsExpression,
+    ts.SyntaxKind.SatisfiesExpression,
+    ts.SyntaxKind.NonNullExpression,
+    ts.SyntaxKind.TypeAssertionExpression,
+  ].includes(node.kind);
+}
+
 function outermost(node: TypeScript.Node): {
   top: TypeScript.Node;
   checked: TypeScript.TypeNode[];
@@ -126,14 +148,7 @@ function outermost(node: TypeScript.Node): {
   const checked: TypeScript.TypeNode[] = [];
   let top = node;
   let parent = parentOf(top);
-  while (
-    parent !== undefined &&
-    (ts.isParenthesizedExpression(parent) ||
-      ts.isAsExpression(parent) ||
-      ts.isSatisfiesExpression(parent) ||
-      ts.isNonNullExpression(parent) ||
-      ts.isTypeAssertionExpression(parent))
-  ) {
+  while (parent !== undefined && isWrapper(parent)) {
     if (ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent)) {
       checked.push(parent.type);
     }
@@ -156,6 +171,23 @@ function isJsxValue(node: TypeScript.Node): boolean {
   );
 }
 
+function handedOver(parent: TypeScript.Node, top: TypeScript.Node): boolean {
+  if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) {
+    return parent.expression !== top;
+  }
+  return isJsxValue(parent) || (ts.isPropertyAssignment(parent) && parent.initializer === top);
+}
+
+function holds(
+  parent: TypeScript.Node,
+  top: TypeScript.Node,
+): parent is TypeScript.VariableDeclaration | TypeScript.PropertyDeclaration {
+  return (
+    (ts.isVariableDeclaration(parent) || ts.isPropertyDeclaration(parent)) &&
+    parent.initializer === top
+  );
+}
+
 function surroundingsOf(node: FunctionLike): Surroundings | undefined {
   if (isMethodOfObject(node)) {
     return { declared: undefined, checked: [] };
@@ -164,23 +196,11 @@ function surroundingsOf(node: FunctionLike): Surroundings | undefined {
     return undefined;
   }
   const { top, checked } = outermost(node);
-  const parent = parentOf(top);
-  if (parent === undefined) {
-    return undefined;
-  }
-  if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) {
-    return parent.expression === top ? undefined : { declared: undefined, checked };
-  }
-  if (isJsxValue(parent) || (ts.isPropertyAssignment(parent) && parent.initializer === top)) {
-    return { declared: undefined, checked };
-  }
-  if (
-    (ts.isVariableDeclaration(parent) || ts.isPropertyDeclaration(parent)) &&
-    parent.initializer === top
-  ) {
+  const parent = top.parent;
+  if (holds(parent, top)) {
     return { declared: parent.type, checked };
   }
-  return undefined;
+  return handedOver(parent, top) ? { declared: undefined, checked } : undefined;
 }
 
 function isArgumentOf(node: FunctionLike, methods: ReadonlySet<string>): boolean {
