@@ -10,6 +10,7 @@ import {
   type LanguageId,
   type PresetId,
 } from '../../shared/languages/presets.mts';
+import type { SpanCommand } from '../../shared/engine/spans/function-spans.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import type { PresetRule } from '../fix/typed/fix-types.mts';
 import type { LanguageDescriptor } from './language-entry.mts';
@@ -55,6 +56,10 @@ export function isBroadRule(tool: string, rule: string): boolean {
 /** The lint tools that the languages run besides the ones core names. */
 export function languageLintTools(): string[] {
   return LIST.flatMap(({ lintTools }) => lintTools ?? []);
+}
+
+export function languageSpanCommands(): SpanCommand[] {
+  return LIST.flatMap(({ spanCommands }) => spanCommands ?? []);
 }
 
 /** The rules each language's selected fixers fix. */

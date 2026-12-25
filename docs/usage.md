@@ -604,40 +604,48 @@ NITPICKER_TEST_RESULTS=test-results npx nitpicker --analyzer coverage --analyzer
 
 ### Console summary
 
-A comparison run prints a short summary. New violations are grouped by rule, the most important
-first. Rules that detect one specific defect or design problem come first, by their
-[label](#labels): `bug`, `security`, `performance`, `reliability`, `maintainability`,
-`simplification`, `tests`. Broad pattern rules follow in the same label order: rules that flag a
-risky form wherever it appears (`CheckReturnValue`, `NullAway`, truthiness checks, default time
-zones and locales) and the generic repetition and size limits (clones, repeated string literals,
-file, function and class size). `style` comes last. `nitpicker explain <rule>` says `Order: a broad
-pattern rule` for those. Inside each group the order is the one to fix them in: format, type check,
-lint, structure, then tests, coverage, CRAP and mutation. Each rule prints its advice once, then one
-line per place (`path:line:col` and only the part of the message that differs between findings),
-then once the `exceptions` entry that accepts it, with `<path>` (or `<function>`) where the findings
-of the rule differ; a line then names its own function, for example `(function price)`. A count per
-area follows the headline:
+A comparison run prints a short summary, laid out in the order you edit the code. New violations are
+grouped by file, and inside a file by the function they are in, from top to bottom, so one edit can
+settle everything that is said about a function. Each line ends with the rule, for `nitpicker explain
+<rule>`:
+
+- What concerns the code comes first. Findings about its tests (`Tests:`: failed checks of tests, coverage, mutants)
+  and its style (`Style:`) follow under their own line, since changing the code first often settles
+  them.
+- The size, complexity and CRAP findings of one function are joined into one line, because splitting
+  the function helps with all of them.
+- A rule's advice is printed at its first finding. The later ones leave out what was already said.
+- Code outside a function comes directly under the file. nitpicker finds the functions of TypeScript,
+  JavaScript, Java and Rust files; in other languages, and without the engine, findings are listed
+  under their file by line.
+- The `exceptions` entry that accepts a finding is only in `report.txt`, after "If this is intended".
+
+A count per area follows the headline:
 
 ```text
 Quality gate summary
 ✖ 5 new enforceable violations
   by area: lint 4 · coverage 1
-  eslint-lint/nitpicker/no-magic-numbers: Name it with a module-level constant.
-    src/main/pricing.ts:4:20 No magic number: 3.
-    src/main/pricing.ts:5:24 No magic number: 4.
-    If this is intended, add {"rule":"nitpicker/no-magic-numbers","paths":["src/main/pricing.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
-  eslint-lint/@typescript-eslint/no-unsafe-member-access: Have adapters/ parse it into a typed object.
-    src/main/pricing.ts:4:14, 6:23 Unsafe member access .qty on an `any` value.
-    If this is intended, add {"rule":"@typescript-eslint/no-unsafe-member-access","paths":["src/main/pricing.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
-  coverage/changed-branch-coverage: Branch coverage is 0.00%; minimum is 95%. Test it, or remove it if it can't happen.
-    src/main/pricing.ts:4 Not taken: the true arm of the if at 4:5.
-    If this is intended, add {"rule":"changed-branch-coverage","paths":["src/main/pricing.ts"],"function":"price","reason":"..."} to "exceptions" in nitpicker.config.json.
+  src/main/pricing.ts
+    price (lines 3-8)
+      line 4: No magic number: 3. Name it with a module-level constant. [eslint-lint/nitpicker/no-magic-numbers]
+      lines 4, 6: Unsafe member access .qty on an `any` value. Have adapters/ parse it into a typed object. [eslint-lint/@typescript-eslint/no-unsafe-member-access]
+      line 5: No magic number: 4. [eslint-lint/nitpicker/no-magic-numbers]
+      Tests:
+        line 4: Branch coverage is 0.00%; minimum is 95%. Not taken: the true arm of the if at 4:5. Test it, or remove it if it can't happen. [coverage/changed-branch-coverage]
+  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".
 Full diagnostics: reports/quality/diff/report.txt
 ```
 
+The summary keeps to about 8,000 characters, so a tool that cuts off long output usually still shows
+all of it. Many tool errors can make it longer, and in a monorepo the limit applies to each project.
+When the findings need more, the functions with the most findings about the code are printed, a very
+long message is cut short, and one line says how many findings are left out and how to print one
+file's: `npx nitpicker show --path <file>`, which reads the last run again. `nitpicker show` with
+`--path` or `--rule`, and `--details`, have no such limit.
+
 Findings that are allowed because the base already had them ("still over a limit", "existing lint
-findings in edited code") are listed after the violations, at most 10 of each, without their
-exception entries. `--details` prints every finding with its full message instead, the layout
+findings in edited code") are listed after the violations, at most 10 of each. `--details` prints every finding with its full message instead, the layout
 `report.txt`, the JSON reports and SARIF always keep. `--all` takes `--details` too.
 
 ### JSON output
@@ -702,11 +710,11 @@ line; here it is spread out:
 - `status` is `passed` (exit 0), `failed` (exit 1: failing findings or failing tests) or `error`
   (exit 2: a tool error left the run incomplete). `exitCode` is the exit code of the process, 0
   with `--defer-exit`.
-- `findings` lists the failing findings only, in the priority order of the console summary, each
+- `findings` lists the failing findings only, in the [priority order](#reports) of `report.txt`, each
   message on one line. When `exception` carries the entry that accepts a finding, the message leaves
   out the sentence that names it; `exceptionList` is set when the entry goes to `python.exceptions`.
   `line`, `column`, `allowedForm`, `exception` and `helpUri` are left out when the finding has none.
-  Mutants fold as in the console summary: one entry per function for the mutants no test runs and at
+  Mutants fold: one entry per function for the mutants no test runs and at
   most three surviving ones, each folded entry marked `"folded": true`, while `counts.failing`
   counts every mutant.
 - `counts.byArea` counts the failing findings per area, in the order to fix them, and
@@ -735,11 +743,19 @@ the package as `nitpicker/spec/json-output.schema.json`.
 
 A comparison run writes these files to `reports/quality/diff/`:
 
-- `report.txt`: the readable report. It lists the new findings that fail the run first, in the
-  priority order of the console summary, then the report-only ones; a metric finding shows its value
+- `report.txt`: the readable report. It lists the new findings that fail the run first, in
+  priority order, then the report-only ones; a metric finding shows its value
   (and its limit, when it has one), and a metric delta is rounded to the precision of the two
   values. The per-tool table lists the analyzers with any count, then one line counts the ones that
   ran clean.
+  In priority order, rules that detect one specific defect or design problem come first, by their
+  [label](#labels): `bug`, `security`, `performance`, `reliability`, `maintainability`,
+  `simplification`, `tests`. Broad pattern rules follow in the same label order: rules that flag a
+  risky form wherever it appears (`CheckReturnValue`, `NullAway`, truthiness checks, default time
+  zones and locales) and the generic repetition and size limits (clones, repeated string literals,
+  file, function and class size). `style` comes last. `nitpicker explain <rule>` says `Order: a broad
+pattern rule` for those. Inside each group the order is the one to fix them in: format, type check,
+  lint, structure, then tests, coverage, CRAP and mutation.
 - `summary.json`: totals, per-tool counts and the fields below.
 - `new-findings.json`: the new findings, the ones that count against the change.
 - `resolved-findings.json`: findings that were in the base and are gone.
@@ -769,7 +785,7 @@ prints `Project: <path from the current folder>` first, in comparison, `--all` a
 `findings.json` (every finding in the checkout), `tool-errors.json`, `report.junit.xml`,
 `report.sarif` and `codequality.json`. Its `report.txt` has the same layout: enforceable findings
 first, then the descriptive ones with their metric values, and the same per-tool table. The console
-prints the same summary layout as a comparison run: findings grouped by rule, at most ten design
+prints the same summary layout as a comparison run: findings by file and function, at most ten design
 notes, the tool errors, one line for each analyzer with findings and a count of the analyzers that
 ran clean, and the path of `report.txt`, which keeps the full list. The one difference: the `style`
 rules fold into one line after the others, such as `style: 412 findings from 23 rules, folded (list
@@ -794,8 +810,8 @@ silent. To leave files unchecked, list them in `exclude`. Choose another directo
 `--output <dir>`.
 
 The console summary shortens mutation findings: the mutants that no test runs print as one entry
-per function (with their count and lines), and a function prints at most three surviving mutants,
-then how many more there are. The headline still counts every mutant, and the reports above list
+per function (with their count and lines), and so do the surviving mutants, with up to three of the
+changes as examples. A run with three surviving mutants or fewer prints each one. The headline still counts every mutant, and the reports above list
 each one.
 
 Tool errors that read the same once the project root is made relative print as one entry that names
@@ -900,13 +916,15 @@ to add to `exceptions` (`exceptionList` names the config list that takes it: `ex
 `python.exceptions` for the Python rules the top-level list does not take). A rule that states no
 allowed form apart from the problem has no `allowedForm`, and a finding that cannot be accepted
 with an exception (a tool error) has no `exception`. The `reason` in `exception`
-is a placeholder: an entry with it is refused until you replace it with the real reason. The
+is a placeholder: an entry with it is refused until you replace it with the real reason. A failing
+finding inside a function of a TypeScript, JavaScript, Java or Rust file has `enclosingFunction`, when
+the engine runs: the `name`, `startLine` and `endLine` of the outermost function around its line. The
 fields are described in [`spec/findings.schema.json`](../spec/findings.schema.json).
 
 New descriptive findings appear under "Design notes for review (not failing)" in the console.
-The summary shows the first sentence, rule and source location for up to ten notes, rule notes
-before metric notes (which also show the metric and its value); an overflow count points to
-`report.txt` for the rest. These notes never change the exit code. A diff lists only new notes;
+The summary shows the first sentence, rule and source location for up to ten notes; an overflow count
+points to `report.txt` for the rest. Metric values and mutants that need no action (such as those that
+do not compile) are only in the report files. These notes never change the exit code. A diff lists only new notes;
 `--all` lists the notes in the full snapshot. The report files keep every full message.
 
 ## Exit codes
@@ -1136,7 +1154,7 @@ The other commands:
   print the console summary of the last run again, without running any analyzer. It reads the
   reports of the last comparison in `reports/quality/diff/` (or in `--output`), and with `--all`, or
   when there is no comparison report, those of the last `--all` run in `reports/quality/snapshot/`.
-  `--rule` (repeatable), `--path` (a file or folder, relative to the current folder) and `--details`
+  `--rule` (repeatable), `--path` (a file or folder, relative to the current folder or to the project) and `--details`
   filter and expand the summary as they do for a run. The first line names the run it shows (the
   base, the head commit and the time), and one line warns when the working tree changed since that
   run, which `summary.json` records as `generatedAt` and `workingTree`. Exit codes: 0 when the run
