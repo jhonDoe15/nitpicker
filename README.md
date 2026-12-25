@@ -1,9 +1,9 @@
 # nitpicker
 
-**Catches the mistakes in new code that look right when you read them.**
+**One clear way to write each thing, checked on every change.**
 
 nitpicker is a command-line tool. You run it on your own computer after you change some code, and it lists
-the mistakes it found and how to fix each one.
+the mistakes it found and how to fix each one. Many are the kind that look right when you read the code.
 
 It is not an AI. It compares your code with a fixed set of rules.
 
@@ -32,6 +32,24 @@ So you change two characters. `??` uses the standard discount only when no disco
 ```ts
 const discount = customer.discount ?? STANDARD_DISCOUNT;
 ```
+
+## Why it exists
+
+AI assistants write code faster than anyone can read it. Most of it works. But it also brings small mistakes,
+copies of code you already had, and yet another way of doing the same thing. People call that slop.
+
+nitpicker is built to keep it out, with three ideas.
+
+**One way to do each thing.** Take a function that can fail. It can stop with an error, return nothing, or
+return an empty list. Each is fine alone. Mixed together, you have to open every function to see what it does.
+nitpicker picks one way and tells you which, so you already know, and anything odd stands out.
+
+**Rules, not taste.** "I would have written it differently" helps nobody. A rule here has to prevent a real
+problem, and it is the same for everyone, people and AI alike. Where two ways are equally good, such as how far
+to indent, nitpicker follows what your project already does.
+
+**Checked, not promised.** You can ask an assistant to follow your rules, and it can still forget. nitpicker
+checks every change the same way. It can also run your tests, and tell you when changed code has none.
 
 ## Try it
 
@@ -73,15 +91,12 @@ nitpicker is still before version 1.0, so the rules can change from one version 
 
 See [more real examples](docs/examples.md#what-it-catches).
 
-## Why it is strict
-
-Most languages let you write the same thing in five ways. nitpicker picks one and asks everyone to use it,
-people and AI assistants alike. Code that is written the same way everywhere is quicker to read, and a
-mistake stands out.
+## When you disagree with it
 
 Sometimes your code is right and the rule doesn't fit. Then you can
-[allow it and write down why](docs/usage.md#exceptions-for-rules-nitpicker-adds). And if nitpicker complains
-about code that is simply correct, that is our bug:
+[allow it and write down why](docs/usage.md#exceptions-for-rules-nitpicker-adds), so the next reader knows.
+
+And if nitpicker complains about code that is simply correct, that is our bug:
 [please tell us](https://github.com/jhonDoe15/nitpicker/issues).
 
 ## Where to go next
@@ -101,7 +116,13 @@ Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) shows you where to start.
 
 nitpicker is free to use, also at work, under the [MIT License](LICENSE).
 
-## Thanks
+## Where the idea comes from
 
-The idea follows Lauren Tan's public talks on the conventions her team uses when AI assistants write code.
-No code was taken from them.
+nitpicker follows the thinking in Lauren Tan's talk
+[All Code Is Slop (Except Mine)](https://aiengineerguide.com/til/all-code-is-slop-except-mine-by-lauren-tan/).
+It describes Dune, a framework her team built for their own desktop app, with rules that leave an AI assistant
+little room to go wrong. When the assistant keeps making a mistake, the team doesn't write another reminder.
+They add a check that catches it.
+
+nitpicker brings the same idea to ordinary projects, in several languages. It has no connection to that team,
+and contains no code from Dune.
