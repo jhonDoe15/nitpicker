@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { memoized } from '../../values/caching/memoized.mts';
 
 const OPTIONAL_PARTS = /[()[\]|\\]/u;
 const BRACES = /\{[^{}]*\}/gu;
@@ -18,30 +19,19 @@ function segmentLiterals(segment: string): readonly string[] {
 }
 
 function requiredLiterals(pattern: string): readonly string[] {
-  let outside = pattern;
-  while (outside.search(BRACES) !== -1) {
-    outside = outside.replaceAll(BRACES, '*');
-  }
+  const outside = pattern.replaceAll(BRACES, '*');
   const segments = outside.split('/');
   const undecided = OPTIONAL_PARTS.test(outside) || outside.includes('{') || outside.includes('}');
   return undecided || segments.includes(PARENT) ? [] : segments.flatMap(segmentLiterals);
 }
 
-const known = new Map<string, Required>();
-
-function requiredBy(pattern: string): Required {
-  const found = known.get(pattern);
-  if (found !== undefined) {
-    return found;
-  }
+const requiredBy = memoized((pattern: string): Required => {
   const literals = requiredLiterals(pattern);
-  const made = (value: string) => {
+  return (value) => {
     const rooted = `/${value}`.toLowerCase();
     return literals.every((literal) => rooted.includes(literal));
   };
-  known.set(pattern, made);
-  return made;
-}
+});
 
 export function matchesPathGlob(value: string, pattern: string): boolean {
   return requiredBy(pattern)(value) && path.posix.matchesGlob(value, pattern);
