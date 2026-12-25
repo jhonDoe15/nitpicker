@@ -867,7 +867,8 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   `String(chunk)` and
   `chunk.toString('utf8')`) into a variable declared outside the callback, `decoder.decode(chunk)` on a `TextDecoder`
   without `{ stream: true }`, and `includes`, `indexOf`, `startsWith`, `endsWith`, `match`, `search` or a regex `test` on
-  the chunk or on a local variable holding its text. A stream with `setEncoding(...)` on the same receiver, string
+  the chunk or on a local variable holding its text. A search for one byte or one ASCII
+  character (`chunk.includes(10)`, `text.indexOf('\n')`) cannot be split and is not reported. A stream with `setEncoding(...)` on the same receiver, string
   chunks (`Readable.from(...)`, `createReadStream(path, 'utf8')`), `hex` or `base64` conversions and an accumulated
   buffer are not reported. Allowed form: keep the chunks
   (`parts.push(chunk)`) and decode once (`Buffer.concat(parts).toString('utf8')`), pass `{ stream: true }`, or search an
@@ -2265,15 +2266,25 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   side of `||` (`props.error || state.error`). `e && e.code === 'X'`, `e instanceof Error`, `e !== undefined`, `??` and
   Node-style callbacks (`(err, data) => { if (err) ... }`) are not reported. Allowed forms: a separate presence flag,
   `!== undefined` when `undefined` means no error by contract, `'cause' in error`.
-- `nitpicker/no-send-without-return` (production files): an `if` without `else` whose last statement sends the response or
-  hands control on, with more statements after it in the same block, so those statements run too (a second response, or
-  the work the guard meant to refuse). The sending call is `res`, `response` or `reply` (a parameter of the enclosing
-  function) with `send`, `json`, `end`, `redirect`, `sendStatus`, `sendFile` or `jsonp`, also behind `status(...)`,
-  `code(...)`, `set(...)`, `header(...)`, `type(...)` or `cookie(...)`; or a call of `next`, `callback`, `cb` or `done` that is
-  the last parameter of the enclosing function. The code after the branch must contain a statement that is not a
-  logging call, `return;`, `break` or `continue`. `res.write`, a branch that returns or throws, an `else`, and a branch
-  that is the last statement of its block are not reported. Allowed forms: `return res.status(400).json(...)`,
-  `return next()`, a `return;` after the call, or an `else` around the rest.
+- `nitpicker/no-send-without-return` (production files): a branch that gives the final answer of its function and then lets
+  the function go on to work that was meant for the runs without an answer (a second response, or the work the branch
+  meant to refuse). Every way through the function is followed. The branch is an arm of an `if`, a `catch`, or the
+  callback of an awaited `.catch(...)` or second argument of `.then(...)`: a `return` in that callback leaves only the
+  callback. A final answer is a call on `res`, `response` or `reply` (a parameter of a function) that sends, such as
+  `send`, `json`, `end`, `redirect`, `render` or `sendStatus`, also behind `status(...)`, `set(...)` and the like; a call of
+  the continuation the function was given (`next`, `callback`, `cb`, `done`); or `reject(...)` of a `new Promise(...)`.
+  Work is a call, an `await`, or a write that outlives the function, and it counts only when a run without an answer
+  reaches it too. Not reported: logging, metrics, timers and clean-up after the answer; code in a `catch` or `finally`
+  met later; code that a condition known from the branch rules out; work after an answer that every run gives; a check
+  whether the answer is still open (`res.headersSent`, `ctx.response.sent`, or a flag that is switched next to the
+  answer); and a success answer (`202`) with work and no second answer after it. When no second answer follows, these are
+  not reported either: a flag that a listener switches once it is too late to answer
+  (`if (!connected) reject(error)`), unless the function refuses its own request and does not ask for the flag again;
+  a setting that only decides whether a failure is passed on (`if (options.throwError) done(error)` inside `if (error)`); and an
+  other run that has already begun its response with `writeHead` or `write`. A loop over a list that is empty for the
+  refused run is no work, and a run that was given no callback has nothing to answer. In a function with too many ways
+  to follow, the later branches are left alone. Allowed forms: `return res.status(400).json(...)`, `return next()`, a
+  `return;` after the call, an `else` around the rest, or a check of the result of the awaited `.catch(...)`.
 - `nitpicker/no-error-response-without-status` (production files): a `catch` block of a request handler that answers
   with an error body and no status, so the failure is sent as `200 OK`: the caller's `response.ok` is true, a scheduler
   records the run as succeeded and nothing retries. Reported inside a `catch` (not in a function nested in it):

@@ -165,3 +165,49 @@ tester.run('no-chunkwise-stream-text: named handlers and other ways to append', 
     onData('state.out = state.out + chunk;', 'const state = { out: "" };'),
   ].map((code) => ({ ...body(code), errors: [kinds('collected')] })),
 });
+
+const onText = (use: string) =>
+  `child.stdout.on("data", (chunk) => { const text = chunk.toString(); ${use}; });`;
+const onBytes = (use: string) => `socket.on("data", (chunk) => { ${use}; });`;
+
+const ONE_BYTE = [
+  ...[
+    'chunk.includes(10)',
+    'chunk.indexOf(0x0a)',
+    'chunk.indexOf(0xff, 4)',
+    "chunk.includes('\\n')",
+    "chunk.indexOf('\\n', 0, 'utf8')",
+    'chunk.includes(`;`)',
+    "const NEWLINE = '\\n'; chunk.includes(NEWLINE)",
+    'const NEWLINE = 10; chunk.indexOf(NEWLINE)',
+  ].map(onBytes),
+  ...[
+    "text.indexOf('\\n')",
+    "text.includes('\\0')",
+    "text.startsWith('{')",
+    "text.endsWith('\\n')",
+  ].map(onText),
+];
+
+const SPLITTABLE = [
+  ...[
+    "chunk.includes('\\r\\n')",
+    "chunk.includes('é')",
+    "chunk.indexOf('\\n', 0, 'utf16le')",
+    'chunk.includes(READY)',
+  ].map(onBytes),
+  ...[
+    "text.startsWith('OK')",
+    "text.endsWith('\\r\\n')",
+    'text.indexOf(10)',
+    "text.match('.')",
+    "text.search('\\n')",
+    '/\\n/.test(text)',
+    "text.includes('')",
+  ].map(onText),
+];
+
+tester.run('no-chunkwise-stream-text: a separator of one byte cannot be split', rule, {
+  valid: ONE_BYTE.map(body),
+  invalid: SPLITTABLE.map((code) => ({ ...body(code), errors: [kinds('matched')] })),
+});

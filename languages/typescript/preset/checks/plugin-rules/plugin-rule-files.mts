@@ -5,6 +5,7 @@ import { TEXT_PATH_NUMBER_RULE_FILES } from './text-path-number-rule-files.mts';
 import { REPEATED_WORK_RULE_FILES } from './repeated-work-rule-files.mts';
 import { RECURSION_RULE_FILES } from './recursion-rule-files.mts';
 import { IDIOM_RULE_FILES } from './idioms/idiom-rule-files.mts';
+import { HANDLER_RULE_FILES } from './handlers/handler-rule-files.mts';
 import { ERROR_RULE_FILES } from './errors/error-rule-files.mts';
 import { REPOSITORY_RULE_FILES } from './processes/repository-rule-files.mts';
 
@@ -142,8 +143,6 @@ export const PLUGIN_RULE_FILES = [
   `${PLUGIN}/rules/contracts/decorators.mjs`,
   `${PLUGIN}/rules/contracts/infrastructure-types.mjs`,
   `${PLUGIN}/rules/contracts/type-walk.mjs`,
-  `${PLUGIN}/rules/handlers/handler-entity-type.mjs`,
-  `${PLUGIN}/rules/handlers/orm-entities.mjs`,
   `${PLUGIN}/rules/test-runtime/assertions/no-mocking-subject-under-test.mjs`,
   `${PLUGIN}/rules/modules/no-module-level-let.mjs`,
   `${PLUGIN}/rules/modules/no-production-console.mjs`,
@@ -209,10 +208,6 @@ export const PLUGIN_RULE_FILES = [
   `${PLUGIN}/rules/cancellation/disposal/no-use-after-await-when-disposed.mjs`,
   `${PLUGIN}/rules/cancellation/disposal/disposal-flags.mjs`,
   `${PLUGIN}/rules/cancellation/disposal/after-await-uses.mjs`,
-  `${PLUGIN}/rules/handlers/fall-through/no-send-without-return.mjs`,
-  `${PLUGIN}/rules/handlers/fall-through/response-calls.mjs`,
-  `${PLUGIN}/rules/handlers/error-status/no-error-response-without-status.mjs`,
-  `${PLUGIN}/rules/handlers/error-status/error-answers.mjs`,
   `${PLUGIN}/rules/time/utc-dates/no-utc-date-as-local-date.mjs`,
   `${PLUGIN}/rules/time/utc-dates/utc-date-texts.mjs`,
   `${PLUGIN}/rules/time/utc-dates/date-uses.mjs`,
@@ -295,5 +290,6 @@ export const PLUGIN_RULE_FILES = [
   ...RECURSION_RULE_FILES,
   ...IDIOM_RULE_FILES,
   ...ERROR_RULE_FILES,
+  ...HANDLER_RULE_FILES,
   ...REPOSITORY_RULE_FILES,
 ];

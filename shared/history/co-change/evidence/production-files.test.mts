@@ -25,6 +25,10 @@ function moduleOf(file: string, policy: HistoryPolicy = {}) {
 }
 
 describe('moduleResolver', () => {
+  it('counts no file as production when the project is a test root as a whole', () => {
+    expect(moduleOf('regressions/render.ts', { layout: { testRoots: ['.'] } })).toBeUndefined();
+  });
+
   it.each([
     ['src/billing/invoice.ts', 'src/billing'],
     ['src/testing/clock.ts', 'src/testing'],

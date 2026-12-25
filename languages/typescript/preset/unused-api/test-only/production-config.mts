@@ -1,3 +1,4 @@
+import { isInsideRoot } from '../../layout/source-root/root-paths.mts';
 import path from 'node:path';
 import { storyGlobs } from '../../eslint-config/scope-support.mts';
 import { fieldsOf, textsOf } from '../../../../../shared/values/readers.mts';
@@ -33,7 +34,7 @@ const TEST_SUPPORT_GLOBS = [
 ];
 
 function isProductionEntry(pattern: string, layout: ProductionLayout): boolean {
-  const underTestRoot = layout.testRoots.some((root) => pattern.startsWith(`${root}/`));
+  const underTestRoot = layout.testRoots.some((root) => isInsideRoot(pattern, root));
   return !(
     underTestRoot ||
     TEST_RUNNER_CONFIG.test(path.posix.basename(pattern)) ||

@@ -1,0 +1,141 @@
+=== a_language_client_with_a_state_a_log_and_events
+--- src/transport.ts
+import type { Socket } from 'node:net';
+type State = { kind: 'header'; contentLength?: number } | { kind: 'body'; contentLength: number };
+export class Transport {
+  private nextId = 0;
+  private pendingData = Buffer.from('');
+  private state: State = { kind: 'header' };
+  private readonly requests = new Map<number, (value: unknown) => void>();
+  constructor(private readonly socket: Socket) {
+    socket.on('data', (data: Buffer) => {
+      this.processIncoming(data);
+    });
+  }
+  request(method: string, params: unknown) {
+    return new Promise((resolve) => {
+      const id = this.nextId++;
+      this.requests.set(id, resolve);
+      const body = Buffer.from(JSON.stringify({ id, method, params }));
+      const headers = Buffer.from(`Content-Length: ${body.length}\r\n\r\n`);
+      this.socket.write(Buffer.concat([headers, body]));
+    });
+  }
+  private processIncoming(data: Buffer) {
+    this.pendingData = Buffer.concat([this.pendingData, data]); //~ this.pendingData
+    while (this.pendingData.length > 0) {
+      if (this.state.kind === 'header') {
+        const end = this.pendingData.indexOf('\n');
+        if (end < 0) break;
+        const line = this.pendingData.subarray(0, end + 1).toString('utf-8');
+        this.pendingData = this.pendingData.subarray(end + 1);
+        this.processHeader(this.state, line);
+      } else if (this.pendingData.length >= this.state.contentLength) {
+        const body = this.pendingData.subarray(0, this.state.contentLength);
+        this.pendingData = this.pendingData.subarray(this.state.contentLength);
+        this.state = { kind: 'header' };
+        this.processBody(body);
+      } else {
+        break;
+      }
+    }
+  }
+  private processHeader(state: { contentLength?: number }, line: string) {
+    if (line === '\r\n') {
+      this.state = { kind: 'body', contentLength: state.contentLength ?? 0 };
+      return;
+    }
+    const [name, value] = line.split(':');
+    if (name === 'Content-Length') state.contentLength = Number.parseInt(value, 10);
+  }
+  private processBody(buffer: Buffer) {
+    const message = JSON.parse(buffer.toString('utf-8'));
+    this.requests.get(message.id)?.(message.result);
+  }
+}
+--- src/log.ts
+import { spawn } from 'node:child_process';
+export function followLog(file: string, print: (line: string) => void) {
+  const child = spawn('tail', ['-f', file]);
+  let buffer = '';
+  let errors = '';
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk.toString('utf-8');
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) print(line);
+  });
+  child.stderr.on('data', (chunk) => {
+    errors += chunk.toString('utf-8');
+  });
+  child.on('close', () => {
+    if (errors.includes('No such file')) throw new Error(errors.trim());
+  });
+}
+--- src/events.ts
+export async function follow(url: string, dispatch: (event: { type: string }) => void) {
+  const response = await fetch(url, { headers: { accept: 'text/event-stream' } });
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    buffer += next.value;
+    const end = buffer.lastIndexOf('\n\n');
+    if (end === -1) continue;
+    const complete = buffer.slice(0, end);
+    buffer = buffer.slice(end + 2);
+    for (const block of complete.split('\n\n')) dispatch(JSON.parse(block.slice('data: '.length)));
+  }
+}
+=== a_search_server_with_one_reader_for_results_and_one_for_errors
+--- src/search.ts
+import { spawn } from 'node:child_process';
+interface Match { type: string; data: { path: { text: string }; lines: { text: string }; line_number: number } }
+export function search(pattern: string, limit: number, found: (file: string, line: number, text: string) => void) {
+  const process = spawn('rg', ['--json', pattern]);
+  let results = 0;
+  let databuf = '';
+  let errors = '';
+  process.stdout.on('data', (chunk: Buffer) => {
+    if (limit && results >= limit) return;
+    databuf += chunk; //~ databuf
+    while (1) {
+      const eol = databuf.indexOf('\n');
+      if (eol < 0) break;
+      const line = databuf.slice(0, eol);
+      databuf = databuf.slice(eol + 1);
+      const match = JSON.parse(line) as Match;
+      if (match.type !== 'match') continue;
+      results++;
+      found(match.data.path.text, match.data.line_number, match.data.lines.text);
+      if (results === limit) process.kill();
+    }
+  });
+  process.stderr.on('data', (chunk: Buffer) => {
+    errors += chunk;
+    let end: number;
+    while ((end = errors.indexOf('\n')) >= 0) {
+      console.error(errors.slice(0, end));
+      errors = errors.slice(end + 1);
+    }
+  });
+}
+--- src/files.ts
+import { spawn } from 'node:child_process';
+export function listFiles(limit: number) {
+  const child = spawn('rg', ['--files']);
+  const files: string[] = [];
+  let buffer = '';
+  child.stdout.setEncoding('utf8');
+  return new Promise<string[]>((resolve) => {
+    child.stdout.on('data', (chunk: string) => {
+      buffer += chunk;
+      let end: number;
+      while ((end = buffer.indexOf('\n')) >= 0) {
+        files.push(buffer.slice(0, end));
+        buffer = buffer.slice(end + 1);
+        if (files.length >= limit) child.kill();
+      }
+    });
+    child.on('close', () => resolve(files));
+  });
+}

@@ -69,7 +69,7 @@ fn scan<'t>(context: &Context, body: Node<'t>) -> Body<'t> {
 }
 
 /// The stores and compound statements of a body, kept for the next use in it when the body is a node of the file's
-/// tree, whose parent table is live.
+/// tree and the thread has the table of that tree.
 fn body_of<'t>(context: &Context, body: Node<'t>) -> Rc<Body<'t>> {
     if !crate::engine::source::in_table_of(context.file.tree.root_node(), body) {
         return Rc::new(scan(context, body));

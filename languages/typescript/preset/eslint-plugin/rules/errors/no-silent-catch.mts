@@ -1,11 +1,15 @@
-import type { TSESLint } from '@typescript-eslint/utils';
-import { caughtReferences, isUse } from './catch-handling/catch-shapes.mts';
+import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
+import { caughtReferences } from './catch-handling/catch-shapes.mts';
+import { isUsed } from './silent-catch/flow.mts';
+import { patternNames } from './silent-catch/support/names.mts';
+import { onlyParsesText } from './silent-catch/parse.mts';
+import { keepsFailure, recovers, tellsListener } from './silent-catch/recovery.mts';
+import type { SourceCode } from '../typed/node-views.mts';
 import {
   type Assignment,
   isErrorResponse,
   isFailureReturn,
   passesNewError,
-  patternNames,
   recordsOutside,
 } from './catch-handling/handling-shapes.mts';
 import { isBooleanFailureReturn, recordsFailureState } from './catch-handling/failure-signals.mts';
@@ -87,7 +91,17 @@ function scopeVisitors(open: Entry[]): TSESLint.RuleListener {
   };
 }
 
-function handlingVisitors(open: Entry[]): TSESLint.RuleListener {
+function reportsFailure(node: TSESTree.CallExpression): boolean {
+  return (
+    isErrorResponse(node) ||
+    passesNewError(node) ||
+    recordsFailureState(node) ||
+    keepsFailure(node) ||
+    tellsListener(node)
+  );
+}
+
+function handlingVisitors(open: Entry[], sourceCode: SourceCode): TSESLint.RuleListener {
   return {
     CatchClause(node) {
       open.push({
@@ -100,12 +114,17 @@ function handlingVisitors(open: Entry[]): TSESLint.RuleListener {
       markHandled(open);
     },
     ReturnStatement(node) {
-      if (isFailureReturn(node) || isBooleanFailureReturn(node)) {
+      if (isFailureReturn(node) || isBooleanFailureReturn(node) || recovers(sourceCode, node)) {
+        markHandled(open);
+      }
+    },
+    ExpressionStatement(node) {
+      if (recovers(sourceCode, node)) {
         markHandled(open);
       }
     },
     CallExpression(node) {
-      if (isErrorResponse(node) || passesNewError(node) || recordsFailureState(node)) {
+      if (reportsFailure(node)) {
         markHandled(open);
       }
     },
@@ -136,10 +155,11 @@ export const rule: TSESLint.RuleModule<'silent'> = {
     const open: Entry[] = [];
     return {
       ...scopeVisitors(open),
-      ...handlingVisitors(open),
+      ...handlingVisitors(open, sourceCode),
       'CatchClause:exit'(node) {
         const entry = open.pop();
-        const used = caughtReferences(sourceCode, node).some((reference) => isUse(reference, node));
+        const used =
+          onlyParsesText(node) || isUsed(sourceCode, node, caughtReferences(sourceCode, node));
         if (isSilent(entry, used)) {
           context.report({ node, messageId: 'silent' });
         }

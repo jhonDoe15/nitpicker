@@ -1,24 +1,18 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import {
-  findVariable,
-  isFunctionNode,
-  resolveConstant,
-} from '../../analysis/constant-resolution.mts';
+import { findVariable, resolveConstant } from '../../analysis/constant-resolution.mts';
 import { isStartupFunction } from '../../async/async-contexts.mts';
 import { memberName, staticKey, type Context } from '../../security/security-values.mts';
 import { ancestorsOf } from '../../typed/node-views.mts';
 import { constantList } from '../constant-arguments.mts';
 import { enclosingFunction } from '../kinds/per-call.mts';
 import { repeaterOf } from '../repeats/loops.mts';
+import { preOrder } from '../../../../../../../shared/traversal.mts';
 
 export type PerItem = { readonly method: string; readonly formatter: string };
 
+const COMPARISON = 'localeCompare';
 const DATE_METHODS = new Set<string | undefined>(['toLocaleDateString', 'toLocaleTimeString']);
-const LOCALE_METHODS = new Set<string | undefined>([
-  'toLocaleString',
-  'localeCompare',
-  ...DATE_METHODS,
-]);
+const LOCALE_METHODS = new Set<string | undefined>(['toLocaleString', COMPARISON, ...DATE_METHODS]);
 const DATE_OPTIONS = new Set([
   'dateStyle',
   'timeStyle',
@@ -80,7 +74,7 @@ function keysOf(options: TSESTree.ObjectExpression): string[] {
 }
 
 function optionsOf(context: Context, call: TSESTree.CallExpression, method: string) {
-  const options = call.arguments[method === 'localeCompare' ? 2 : 1];
+  const options = call.arguments[method === COMPARISON ? 2 : 1];
   if (options === undefined || options.type === AST_NODE_TYPES.SpreadElement) {
     return undefined;
   }
@@ -93,7 +87,7 @@ function optionsOf(context: Context, call: TSESTree.CallExpression, method: stri
 }
 
 function formatterOf(method: string, options: TSESTree.ObjectExpression): string {
-  if (method === 'localeCompare') {
+  if (method === COMPARISON) {
     return 'Intl.Collator';
   }
   const date = keysOf(options).some((key) => DATE_OPTIONS.has(key));
@@ -109,21 +103,28 @@ function isDeclaredIn(
   return declared !== undefined && ancestorsOf(declared).includes(repeater);
 }
 
-function dependsOnItem(context: Context, locale: TSESTree.Node, repeater: TSESTree.Node): boolean {
-  switch (locale.type) {
-    case AST_NODE_TYPES.Literal:
-      return false;
-    case AST_NODE_TYPES.ArrayExpression:
-      return locale.elements.some(
-        (element) => element === null || dependsOnItem(context, element, repeater),
-      );
-    case AST_NODE_TYPES.MemberExpression:
-      return locale.computed || dependsOnItem(context, locale.object, repeater);
-    case AST_NODE_TYPES.Identifier:
-      return isDeclaredIn(context, locale, repeater);
-    default:
-      return true;
+function partsOf(locale: TSESTree.Node): TSESTree.Node[] {
+  if (locale.type === AST_NODE_TYPES.ArrayExpression) {
+    return locale.elements.filter((element) => element !== null);
   }
+  return locale.type === AST_NODE_TYPES.MemberExpression && !locale.computed ? [locale.object] : [];
+}
+
+function variesItself(context: Context, locale: TSESTree.Node, repeater: TSESTree.Node): boolean {
+  if (locale.type === AST_NODE_TYPES.Literal) {
+    return false;
+  }
+  if (locale.type === AST_NODE_TYPES.ArrayExpression) {
+    return locale.elements.some((element) => element === null);
+  }
+  if (locale.type === AST_NODE_TYPES.MemberExpression) {
+    return locale.computed;
+  }
+  return locale.type !== AST_NODE_TYPES.Identifier || isDeclaredIn(context, locale, repeater);
+}
+
+function dependsOnItem(context: Context, locale: TSESTree.Node, repeater: TSESTree.Node): boolean {
+  return preOrder(locale, partsOf).some((part) => variesItself(context, part, repeater));
 }
 
 function runsAgain(context: Context, entry: TSESTree.Node): boolean {
@@ -161,7 +162,7 @@ export function localePerItem(
     return undefined;
   }
   const options = optionsOf(context, call, method);
-  const locale = call.arguments[method === 'localeCompare' ? 1 : 0];
+  const locale = call.arguments[method === COMPARISON ? 1 : 0];
   if (options === undefined || locale === undefined || !sameForEveryItem(context, call, locale)) {
     return undefined;
   }
