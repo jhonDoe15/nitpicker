@@ -118,6 +118,8 @@ const READ_ALIKE = {
   ].join('\n'),
   'a default callback that returns a literal':
     'export const f = (allow = () => false, { size = () => -1 }) => allow() || size();',
+  'tags in the order of the parameters':
+    '/** @param {object} options @param {string} ref */\nexport function f({ a }, ref) { return [a, ref]; }',
   'a member read from a prototype':
     'export class K { m() { return 1; } }\nexport const f = (k) => K.prototype.m.call(k);',
   'type definitions that name library types': [
@@ -239,6 +241,30 @@ const READ_DIFFERENTLY = {
     COMMENTS,
     '/** @param {...string} names */\nexport function f(names) { return names; }',
   ],
+  'a list of objects defined with properties': [
+    COMMENTS,
+    '/** @typedef {Object[]} D\n * @property {string} a */\n/** @param {D} d */\nexport function f(d) { return d; }',
+  ],
+  'a function with more parameters than its type': [
+    COMMENTS,
+    '/** @type {(a: string) => number} */\nexport const f = (a, b) => a.length + b;',
+  ],
+  'a function with more parameters than its named type': [
+    COMMENTS,
+    '/** @typedef {(a: string) => number} H */\n/** @type {H} */\nexport const f = (a, b) => a.length + b;',
+  ],
+  'a nullable type beside another in a type definition': [
+    COMMENTS,
+    '/** @typedef {?string|number} D */\n/** @param {D} d */\nexport function f(d) { return d; }',
+  ],
+  'tags that do not line up with a destructured parameter': [
+    COMMENTS,
+    '/** @param {string} ref */\nexport function f({ a }, ref) { return [a, ref]; }',
+  ],
+  'a module named as a type': [
+    COMMENTS,
+    "/** @param {import('./model.js')} m */\nexport function f(m) { return m; }",
+  ],
   'a parameter tag without a name': [
     COMMENTS,
     '/** @param {string} */\nexport function f(s) { return s; }',
@@ -322,6 +348,14 @@ const READ_DIFFERENTLY = {
   'a constructor function': [
     FIELDS,
     "import { Cart } from './model.js';\nfunction Store() { this.cart = new Cart(); }\nexport const read = () => new Store().cart.lines();",
+  ],
+  'a constructor function in an object': [
+    FIELDS,
+    'export const shop = { Store: function () { this.parts = []; } };',
+  ],
+  'a field assigned later in the constructor and in a method': [
+    FIELDS,
+    'export class K { constructor(load) { load(() => { this.parts = []; }); } m() { this.parts = 1; } }',
   ],
   'a prototype that is replaced': [
     FIELDS,

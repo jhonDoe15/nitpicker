@@ -1,7 +1,8 @@
 //! How a callable uses its parameters, its owner's fields and the values it reads.
+use super::annotations::effective_type;
 use super::calls::{Scope, accepts_position, is_owner_this, is_value_declaration};
 use super::collaborators::is_asked_collaborator;
-use super::documented::{effective_type, is_script};
+use super::documented::is_script;
 use super::names::may_name_entry;
 use super::syntax::*;
 use super::targets::{symbol_of, target_site};

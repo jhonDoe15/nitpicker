@@ -78,7 +78,7 @@ fn fills_function(t: T, assignment: u32) -> bool {
         K::FUNCTION_DECLARATION => true,
         K::FUNCTION_EXPRESSION => t
             .parent(owner)
-            .is_some_and(|holder| matches!(t.kind(holder), K::VARIABLE_DECLARATION | K::BINARY_EXPRESSION)),
+            .is_none_or(|holder| t.kind(holder) != K::CALL_EXPRESSION || expression(t, holder) == Some(owner)),
         _ => false,
     })
 }
@@ -87,19 +87,34 @@ fn is_in_constructor(t: T, node: u32) -> bool {
     this_owner(t, node).is_some_and(|owner| t.kind(owner) == K::CONSTRUCTOR)
 }
 
+/// The assignments of a class to its members, with the member's name.
+fn assigned_members(t: T, class: u32) -> Vec<(u32, String)> {
+    let inside = (class..t.count()).take_while(|node| t.pos(*node) < t.end(class));
+    let written = inside.filter_map(|node| {
+        let (owner, member) = field_of_class(t, node)?;
+        accessed_name(t, member)
+            .filter(|_| owner == class)
+            .map(|name| (node, name))
+    });
+    written.collect()
+}
+
+/// `load(() => { this.cart = new Cart(); })` in a constructor and `this.cart = undefined` in a method: only the
+/// JavaScript compiler takes the type from the constructor.
+fn assigns_later(t: T, class: u32) -> bool {
+    let assigned = assigned_members(t, class);
+    let is_later = |node: u32| is_in_constructor(t, node) && enclosing_closure(t, node) != this_owner(t, node);
+    let elsewhere = |name: &str| {
+        assigned
+            .iter()
+            .any(|(node, each)| each == name && !is_in_constructor(t, *node))
+    };
+    assigned.iter().any(|(node, name)| is_later(*node) && elsewhere(name))
+}
+
 /// A method that assigns a field the class inherits: a field of its own in TypeScript 7 only.
 fn assigns_inherited(cx: &mut Cx, t: T, file: u32, class: u32) -> Found<bool> {
-    let end = t.end(class);
-    let fields = (class..t.count())
-        .take_while(|node| t.pos(*node) < end)
-        .filter_map(|node| {
-            field_of_class(t, node)
-                .filter(|(owner, _)| *owner == class)
-                .map(|(_, member)| (node, member))
-        });
-    let assigned: Vec<(u32, String)> = fields
-        .filter_map(|(node, member)| accessed_name(t, member).map(|name| (node, name)))
-        .collect();
+    let assigned = assigned_members(t, class);
     let own: HashSet<String> = t
         .listed(class, "members")
         .into_iter()
@@ -157,7 +172,7 @@ pub fn differ(cx: &mut Cx, t: T, file: u32) -> Found<bool> {
                 Some((_, member)) => assigns_nothing(t, node) || has_known_key(cx, t, file, member)?,
                 None => false,
             },
-            kind if is_class_like(kind) => assigns_inherited(cx, t, file, node)?,
+            kind if is_class_like(kind) => assigns_later(t, node) || assigns_inherited(cx, t, file, node)?,
             _ => false,
         };
         if differs {

@@ -2,10 +2,12 @@
 //! call, read and decide on. nitpicker names the files that count and what it knows about the project; the
 //! engine walks the compiler's trees and asks the compiler for symbols and types; nitpicker marks what is
 //! published and turns the facts into findings.
+mod annotations;
 mod calls;
 mod collaborators;
 mod decisions;
 mod documented;
+mod documented_functions;
 mod documented_names;
 mod names;
 mod refusal;

@@ -2,7 +2,10 @@
 //! `@param` or `@type` and a function's return type from `@returns`; TypeScript 7 puts the same types in the
 //! tree as reparsed nodes. Both compilers read nearly every comment alike. A file is left to the Node check
 //! only when it has one of the few forms they read differently, which this module names.
-use super::syntax::{T, expression, heritage_clauses, is_class_like, is_closure, own_text, unwrap};
+use super::documented_functions::{
+    documents_rest, gives_parameters_alike, has_literal_callback, has_optional_function,
+};
+use super::syntax::{T, expression, heritage_clauses, is_class_like, own_text, unwrap};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::kind as K;
 use std::collections::HashSet;
@@ -169,35 +172,6 @@ pub fn function_in_options(t: T, reference: u32) -> Option<u32> {
     })
 }
 
-/// `@param {...string} names` for the parameter `...names`. For any other parameter the JavaScript compiler
-/// makes the type an array.
-fn documents_rest(t: T, variadic: u32) -> bool {
-    let tag = t
-        .parent(variadic)
-        .filter(|outer| t.kind(*outer) == K::JS_DOC_TYPE_EXPRESSION)
-        .and_then(|expression| t.parent(expression));
-    let Some(name) = tag
-        .filter(|tag| t.kind(*tag) == K::JS_DOC_PARAMETER_TAG)
-        .and_then(|tag| t.child(tag, "name"))
-    else {
-        return false;
-    };
-    let Some(host) = tag.and_then(|tag| t.parent(tag)).and_then(|comment| t.parent(comment)) else {
-        return false;
-    };
-    let function = (host..t.count())
-        .take_while(|node| t.pos(*node) < t.end(host))
-        .find(|node| is_closure(t.kind(*node)));
-    let parameters = function
-        .map(|function| t.listed(function, "parameters"))
-        .unwrap_or_default();
-    parameters.into_iter().any(|parameter| {
-        t.child(parameter, "dotDotDotToken").is_some()
-            && t.child(parameter, "name")
-                .is_some_and(|rest| t.node_text(rest) == t.node_text(name))
-    })
-}
-
 /// What a file's comments are read against.
 struct Reading {
     implicit_any: bool,
@@ -214,6 +188,8 @@ impl Reading {
         let alike = match t.kind(node) {
             K::JS_DOC_TYPE_EXPRESSION => is_whole(t, node),
             K::JS_DOC_VARIADIC_TYPE => documents_rest(t, node),
+            K::JS_DOC_NULLABLE_TYPE => !is_unclear_nullable(t, node),
+            K::IMPORT_TYPE => t.child(node, "qualifier").is_some() || t.node_text(node).starts_with("typeof"),
             K::OBJECT_KEYWORD => !self.implicit_any,
             K::TYPE_OPERATOR => !t.node_text(node).starts_with("unique"),
             K::INDEXED_ACCESS_TYPE => !is_member_of_import(t, node),
@@ -226,74 +202,29 @@ impl Reading {
     }
 }
 
-/// `({ notify = () => false } = {}) => ...`: the JavaScript compiler takes the inner default for a function that
-/// returns any boolean, TypeScript 7 for one that returns `false`.
-fn has_literal_callback(t: T, parameter: u32) -> bool {
-    let is_pattern = t
-        .child(parameter, "name")
-        .is_some_and(|name| matches!(t.kind(name), K::OBJECT_BINDING_PATTERN | K::ARRAY_BINDING_PATTERN));
-    if !is_pattern || t.child(parameter, "initializer").is_none() || t.documented_child(parameter, "type").is_some() {
-        return false;
-    }
-    (parameter..t.count())
-        .take_while(|node| t.pos(*node) < t.end(parameter))
-        .any(|node| match t.kind(node) {
-            K::ARROW_FUNCTION => t.child(node, "body").is_some_and(|body| is_literal(t, body)),
-            K::RETURN_STATEMENT => expression(t, node).is_some_and(|value| is_literal(t, value)),
-            _ => false,
-        })
+/// `@typedef {Object[]} Carts` with properties: a list only in the JavaScript compiler.
+fn defines_list(t: T, typedef: u32) -> bool {
+    let text = t
+        .parent(typedef)
+        .map(|comment| t.node_text(comment))
+        .unwrap_or_default();
+    let lists = |tag: &str| {
+        let kind = tag.split_once('{').and_then(|(_, kind)| kind.split_once('}'));
+        kind.is_some_and(|(kind, _)| kind.replace(char::is_whitespace, "").eq_ignore_ascii_case("object[]"))
+    };
+    text.contains("@prop") && text.split("@typedef").skip(1).any(lists)
 }
 
-fn is_literal(t: T, node: u32) -> bool {
-    let value = unwrap(t, node);
-    match t.kind(value) {
-        K::PREFIX_UNARY_EXPRESSION => t.child(value, "operand").is_some_and(|operand| is_literal(t, operand)),
-        kind => matches!(
-            kind,
-            K::TRUE_KEYWORD
-                | K::FALSE_KEYWORD
-                | K::STRING_LITERAL
-                | K::NUMERIC_LITERAL
-                | K::BIG_INT_LITERAL
-                | K::NO_SUBSTITUTION_TEMPLATE_LITERAL
-                | K::TEMPLATE_EXPRESSION
-        ),
-    }
-}
-
-/// `@param {() => void} [options.close]`, an optional function in the options of a parameter that has a
-/// default value: the JavaScript compiler puts the function type in parentheses, which shows in the facts.
-fn has_optional_function(t: T, parameter: u32) -> bool {
-    let made = t.documented_child(parameter, "type").filter(|kind| {
-        is_made_from_tags(t, *kind) && (t.child(parameter, "initializer").is_some() || is_argument(t, parameter))
+/// `?Cart & Named`, or `?Cart | string` inside a type definition: the compilers disagree on what the `?` covers.
+fn is_unclear_nullable(t: T, node: u32) -> bool {
+    let is_defined = std::iter::successors(t.parent(node), |above| t.parent(*above)).any(|above| {
+        matches!(
+            t.kind(above),
+            K::JS_DOC_TYPEDEF_TAG | K::JS_DOC_CALLBACK_TAG | K::JS_DOC_PROPERTY_TAG
+        )
     });
-    let Some(made) = made else { return false };
-    let inside = |node: &u32| std::iter::successors(Some(*node), |above| t.parent(*above)).any(|above| above == made);
-    (made..t.count())
-        .take_while(inside)
-        .filter(|node| t.kind(*node) == K::PROPERTY_SIGNATURE && t.documented_child(*node, "postfixToken").is_some())
-        .any(|property| {
-            t.documented_child(property, "type")
-                .is_some_and(|kind| is_function_type(t, kind))
-        })
-}
-
-fn is_function_type(t: T, kind: u32) -> bool {
-    match t.kind(kind) {
-        K::FUNCTION_TYPE | K::CONSTRUCTOR_TYPE => true,
-        K::PARENTHESIZED_TYPE => t.children(kind).any(|inner| is_function_type(t, inner)),
-        K::TYPE_LITERAL => t
-            .listed(kind, "members")
-            .into_iter()
-            .any(|member| t.kind(member) == K::CALL_SIGNATURE),
-        _ => false,
-    }
-}
-
-fn is_argument(t: T, parameter: u32) -> bool {
-    t.parent(parameter)
-        .and_then(|function| t.parent(function))
-        .is_some_and(|parent| t.kind(parent) == K::CALL_EXPRESSION)
+    let is_joined = |kind: u32| t.kind(kind) == K::INTERSECTION_TYPE || (is_defined && t.kind(kind) == K::UNION_TYPE);
+    t.parent(node).is_some_and(is_joined) || t.children(node).any(is_joined)
 }
 
 /// Whether the two compilers read every type the file declares in documentation comments alike. Where
@@ -307,6 +238,8 @@ pub fn reads_documented_types_alike(t: T, implicit_any: bool) -> bool {
         K::JS_DOC_TYPE_EXPRESSION => {
             t.parent(node).is_none_or(|tag| is_placed_alike(t, tag)) && reading.is_alike(t, node)
         }
+        K::JS_DOC_TYPEDEF_TAG => !defines_list(t, node),
+        K::JS_DOC => gives_parameters_alike(t, node),
         K::PARAMETER => !has_optional_function(t, node) && !has_literal_callback(t, node),
         _ => !is_other_tag(t, node),
     })
@@ -316,46 +249,4 @@ pub fn is_script(path: &str) -> bool {
     [".js", ".jsx", ".mjs", ".cjs"]
         .iter()
         .any(|extension| path.ends_with(extension))
-}
-
-/// Whether TypeScript 7 made the type from a list of tags such as `@param {string} options.name`. The Node
-/// check knows no type for such a parameter.
-fn is_made_from_tags(t: T, kind: u32) -> bool {
-    t.node_text(kind).starts_with('@')
-}
-
-/// The return type inside the function type documented for the variable or default export a function is
-/// the value of, as in `/** @type {(cart: Cart) => string} */ const label = (cart) => cart.name`.
-fn return_type_of_value(t: T, function: u32) -> Option<u32> {
-    let holder = Some(function)
-        .filter(|_| matches!(t.kind(function), K::ARROW_FUNCTION | K::FUNCTION_EXPRESSION))
-        .and_then(|function| t.parent(function));
-    let kind = t.documented_child(
-        holder.filter(|holder| matches!(t.kind(*holder), K::VARIABLE_DECLARATION | K::EXPORT_ASSIGNMENT))?,
-        "type",
-    )?;
-    match t.kind(kind) {
-        K::FUNCTION_TYPE => t.child(kind, "type"),
-        K::TYPE_LITERAL => t
-            .listed(kind, "members")
-            .into_iter()
-            .find(|member| t.kind(*member) == K::CALL_SIGNATURE)
-            .and_then(|signature| t.child(signature, "type")),
-        _ => None,
-    }
-}
-
-/// The annotation the Node check finds for a parameter or a function: the written one, or in a JavaScript
-/// file the one in its `@param`, `@type` or `@returns` tag.
-pub fn written_type(t: T, node: u32, script: bool) -> Option<u32> {
-    let documented = || {
-        t.documented_child(node, "type")
-            .or_else(|| return_type_of_value(t, node))
-    };
-    t.child(node, "type").or_else(|| script.then(documented).flatten())
-}
-
-/// That annotation, when the Node check takes it for a type.
-pub fn effective_type(t: T, node: u32, script: bool) -> Option<u32> {
-    written_type(t, node, script).filter(|kind| !is_made_from_tags(t, *kind))
 }

@@ -1,5 +1,5 @@
 //! Whether a class or a module does more than hold what it calls and declare functions.
-use super::documented::written_type;
+use super::annotations::written_type;
 use super::syntax::*;
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::kind as K;

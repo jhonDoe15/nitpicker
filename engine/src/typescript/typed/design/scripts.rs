@@ -4,7 +4,7 @@ use super::syntax::{
     T, accessed_name, expression, is_access, is_class_like, is_named, is_plain_assignment, is_string_literal_like,
     own_text, unwrap,
 };
-use super::{At, Cx, Found, documented, documented_names, script_fields};
+use super::{At, Cx, Found, documented, documented_functions, documented_names, script_fields};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::kind as K;
 use std::collections::{BTreeSet, HashSet};
@@ -114,7 +114,7 @@ fn differing_comments(cx: &mut Cx, files: &[u32], scripts: &[u32], implicit_any:
                 return Ok(Some(*file));
             }
         }
-        if documented_names::differ(cx, &table, *file)? {
+        if documented_functions::differ(cx, &table, *file)? || documented_names::differ(cx, &table, *file)? {
             return Ok(Some(*file));
         }
     }
