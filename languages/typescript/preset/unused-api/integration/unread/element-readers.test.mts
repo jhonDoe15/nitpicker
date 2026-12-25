@@ -106,6 +106,14 @@ describe('a prop that the component never reads, below a component of a library'
     ).toEqual([]);
   });
 
+  it('is left alone when a constant is the marker', () => {
+    const constant = `${LIBRARY}\nconst EXIT_DELAY = 'b';`;
+
+    expect(
+      unread(app(`return <Presence><Part label="a" tone={EXIT_DELAY} /></Presence>;`, constant)),
+    ).toEqual([]);
+  });
+
   it('is reported when a value is worked out for the component', () => {
     expect(unread(app(`return <Presence><Part ${VALUE} /></Presence>;`, LIBRARY))).toHaveLength(1);
   });

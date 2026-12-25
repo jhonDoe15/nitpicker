@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TargetData } from '../engine/registry-data.mts';
 import type { FileInfo, Reference } from '../typed/context-types.mts';
-import { platformModules, unreadMembers } from './unread-props.mts';
+import { platformVariants, unreadMembers, type Variants } from './unread-props.mts';
 
 const CALL: Reference = {
   kind: 'call',
@@ -17,8 +17,22 @@ const BUTTON: TargetData = {
   refs: [CALL],
 };
 
-function names(target: TargetData, references: readonly Reference[], modules = new Set<string>()) {
-  return unreadMembers(target, { references, modules }).map(({ name }) => name);
+const NO_VARIANTS: Variants = { modules: new Set(), exported: new Set() };
+const FILE: FileInfo = {
+  path: 'ui/Button.tsx',
+  package: undefined,
+  packageDir: undefined,
+  role: 'production',
+  insideProject: true,
+};
+
+function variantsOf(files: Readonly<Record<string, string>>): Variants {
+  const known = new Map(Object.keys(files).map((name) => [name, FILE]));
+  return platformVariants(known, (name) => files[name] ?? '');
+}
+
+function names(target: TargetData, references: readonly Reference[], variants = NO_VARIANTS) {
+  return unreadMembers(target, { references, variants }).map(({ name }) => name);
 }
 
 describe('props that callers pass and the component never reads', () => {
@@ -35,22 +49,24 @@ describe('props that callers pass and the component never reads', () => {
   });
 
   it('are left alone when another platform has its own variant of the module', () => {
-    const file: FileInfo = {
-      path: 'ui/Button.tsx',
-      package: undefined,
-      packageDir: undefined,
-      role: 'production',
-      insideProject: true,
-    };
-    const modules = platformModules(
-      new Map([
-        ['/ui/Button.tsx', file],
-        ['/ui/Button.ios.tsx', file],
-        ['/ui/Link.tsx', file],
-      ]),
-    );
+    const variants = variantsOf({
+      '/ui/Button.tsx': '',
+      '/ui/Button.ios.tsx': '',
+      '/ui/Link.tsx': 'export { Button };',
+    });
 
-    expect([...modules]).toEqual(['/ui/Button']);
-    expect(names(BUTTON, [CALL], new Set(modules))).toEqual([]);
+    expect([...variants.modules]).toEqual(['/ui/Button']);
+    expect([...variants.exported]).toEqual([]);
+    expect(names(BUTTON, [CALL], variants)).toEqual([]);
+  });
+
+  it('are left alone when a module with a variant for another platform exports the component', () => {
+    const variants = variantsOf({
+      '/ui/Layout.tsx': "export { Button as Layout } from './Button';",
+      '/ui/Layout.web.tsx': 'export function Layout() {}',
+    });
+
+    expect(names(BUTTON, [CALL], variants)).toEqual([]);
+    expect(names({ ...BUTTON, name: 'Link' }, [CALL], variants)).toEqual(['tone']);
   });
 });

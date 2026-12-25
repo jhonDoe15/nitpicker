@@ -14,8 +14,8 @@ struct Site {
     around: Vec<String>,
     /// An element that a variable, a list or an object holds, which may end up in any parent.
     held: bool,
-    /// The props whose value is written as a literal, as a marker for a parent is.
-    literals: HashSet<String>,
+    /// The props whose value is written as a literal or as a constant (`EXIT_DELAY`), as a marker for a parent is.
+    fixed: HashSet<String>,
 }
 
 /// The code that reads the props of an element it is given.
@@ -33,27 +33,33 @@ fn is_component_name(name: &str) -> bool {
     name.starts_with(|first: char| first.is_ascii_uppercase())
 }
 
-fn is_literal(table: &NodeTable, attribute: u32) -> bool {
+fn is_constant_name(name: &str) -> bool {
+    name.starts_with(|first: char| first.is_ascii_uppercase())
+        && !name.contains(|found: char| found.is_ascii_lowercase())
+}
+
+fn is_fixed(table: &NodeTable, attribute: u32) -> bool {
     let Some(value) = table.child(attribute, "initializer") else { return true };
     let written = if table.kind(value) == K::JSX_EXPRESSION { table.child(value, "expression") } else { Some(value) };
-    written.is_some_and(|written| {
-        matches!(
-            table.kind(unwrap_expression(table, written)),
+    written.map(|written| unwrap_expression(table, written)).is_some_and(|written| match table.kind(written) {
+        K::IDENTIFIER => is_constant_name(&text(table, written)),
+        kind => matches!(
+            kind,
             K::STRING_LITERAL
                 | K::NUMERIC_LITERAL
                 | K::TRUE_KEYWORD
                 | K::FALSE_KEYWORD
                 | K::NO_SUBSTITUTION_TEMPLATE_LITERAL
-        )
+        ),
     })
 }
 
-fn literals_of(table: &NodeTable, opening: u32) -> HashSet<String> {
+fn fixed_of(table: &NodeTable, opening: u32) -> HashSet<String> {
     let attributes =
         table.child(opening, "attributes").map(|attributes| table.listed(attributes, "properties")).unwrap_or_default();
     let written = attributes
         .into_iter()
-        .filter(|attribute| table.kind(*attribute) == K::JSX_ATTRIBUTE && is_literal(table, *attribute));
+        .filter(|attribute| table.kind(*attribute) == K::JSX_ATTRIBUTE && is_fixed(table, *attribute));
     written
         .filter_map(|attribute| table.child(attribute, "name"))
         .map(|name| table.node_text(name).to_string())
@@ -83,7 +89,7 @@ fn site_of(table: &NodeTable, element: u32) -> Site {
             around.push(name);
         }
     }
-    Site { around, held, literals: literals_of(table, element) }
+    Site { around, held, fixed: fixed_of(table, element) }
 }
 
 /// The components whose code `node` is part of.
@@ -123,7 +129,7 @@ impl Elements {
 
     /// An element made by a call, which any parent may be given.
     pub fn place_made(&mut self, target: usize) {
-        self.sites.entry(target).or_default().push(Site { around: Vec::new(), held: true, literals: HashSet::new() });
+        self.sites.entry(target).or_default().push(Site { around: Vec::new(), held: true, fixed: HashSet::new() });
     }
 
     /// Whether code around the component `target` may read its prop. `known` are the components of the project.
@@ -135,7 +141,7 @@ impl Elements {
                 let parent = site.around.iter().find(|tag| !TRANSPARENT.contains(&tag.as_str()));
                 let by_library = parent.is_some_and(|tag| is_component_name(tag) && !known.contains(tag));
                 (site.held && reads_all)
-                    || (by_library && site.literals.contains(prop))
+                    || (by_library && site.fixed.contains(prop))
                     || site
                         .around
                         .iter()

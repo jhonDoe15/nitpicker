@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import {
   type MemberSite,
@@ -14,7 +15,7 @@ import {
   messageFields,
   occurrenceCounter,
 } from './typed/finding-views.mts';
-import { platformModules, unreadMembers } from './unread/unread-props.mts';
+import { platformVariants, unreadMembers, type Variants } from './unread/unread-props.mts';
 
 type IsExcepted = (rule: string, ...candidates: readonly unknown[]) => boolean;
 type FindingContext = {
@@ -23,7 +24,7 @@ type FindingContext = {
   readonly isExcepted: IsExcepted;
 };
 type State = FindingContext & {
-  readonly modules: ReadonlySet<string>;
+  readonly variants: Variants;
   readonly cloned: readonly Reference[];
   readonly nextOccurrence: (key: string) => number;
 };
@@ -118,7 +119,7 @@ function targetFindings(target: TargetData, context: State): Finding[] {
   const unpassed =
     passed === undefined ? [] : target.members.filter(({ name }) => !passed.has(name));
   const references = target.refs.filter(countsFor(target));
-  const unread = unreadMembers(target, { references, modules: context.modules });
+  const unread = unreadMembers(target, { references, variants: context.variants });
   return [
     ...unpassed.map((member) => ({ member, as: UNPASSED[target.kind] })),
     ...unread.map((member) => ({ member, as: UNREAD })),
@@ -131,7 +132,7 @@ export function registryDataFindings(registry: RegistryData, context: FindingCon
   const state = {
     ...context,
     cloned: registry.cloned,
-    modules: platformModules(context.owned),
+    variants: platformVariants(context.owned, (fileName) => readFileSync(fileName, 'utf8')),
     nextOccurrence: occurrenceCounter(),
   };
   return registry.targets
