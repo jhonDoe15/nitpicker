@@ -4698,10 +4698,11 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
                      or exists($side/self::VariableAccess[@Name = $sizes])))
                  and empty(*[1]/self::NumericLiteral[@Image = ('0', '1')])])
     },
+    $enums := //EnumDeclaration/@SimpleName,
     $few := function($id, $name) {
       exists(($declaredType($id) | $values($id, $name)/self::ConstructorCall/ClassType)/TypeArguments/ClassType
         [pmd-java:typeIsExactly('java.lang.Class') or pmd-java:typeIs('java.lang.Enum')
-         or @SimpleName = //EnumDeclaration/@SimpleName])
+         or @SimpleName = $enums])
     },
     $candidates := (//MethodCall[@MethodName = $searches][ArgumentList/@Size = 1]
                     | //MethodReference[@MethodName = 'contains'])
