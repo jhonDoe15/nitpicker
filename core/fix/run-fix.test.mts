@@ -22,6 +22,7 @@ function repository() {
   );
   fixtureGit(created.root, ['checkout', '-q', '-b', 'topic']);
   writeFiles(created.root, {
+    'package.json': '{ "name": "app", "dependencies": { "left-pad": "1.3.0" } }\n',
     'src/a.ts': 'export const a = 1;\n',
     'src/a.py': 'a  =  1\n',
     'src/main/java/A.java': 'class  A {}\n',
@@ -45,7 +46,9 @@ const BASE_OPTIONS = {
 const TYPESCRIPT_REPLIES = {
   'knip-fix': '',
   'eslint-fix': '[]',
-  'prettier-fix': JSON.stringify({ path: 'src/a.ts', ignored: true }),
+  'prettier-fix': ['package.json', 'src/a.ts']
+    .map((file) => JSON.stringify({ path: file, ignored: true }))
+    .join('\n'),
 };
 
 async function operationsFor(config: unknown, selectedRules: readonly string[] = []) {

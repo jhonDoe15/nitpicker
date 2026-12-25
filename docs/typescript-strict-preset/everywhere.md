@@ -1108,7 +1108,7 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   passes). Run over nitpicker's own sources and several open-source TypeScript and JavaScript
   packages, the rule reported nothing; that measures false positives only, and the classes above
   come from probes written for them.
-- Parity with the other presets ([the matrix](../spec/checks.md#updates-across-a-suspension)): a
+- Parity with the other presets ([the matrix](../../spec/checks.md#updates-across-a-suspension)): a
   saved local is followed, `this` is not, and no lock or semaphore is recognized. The Python rule
   follows `self` and recognizes a proven shared lock and a one-slot semaphore; the Kotlin rule
   recognizes `Mutex.withLock` and a one-permit `Semaphore`.
@@ -1228,7 +1228,8 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`), after a `continue`
   until it is full, or every few rounds of a counter (`if (i % 8 === 7)`); a tuple type without a rest element;
   an array or object literal, or an `enum`, exported by another file of the project; a list whose length
-  is checked first (`if (parts.length > MAX) throw ...`, or `return`); the rows of a
+  is checked first (`if (parts.length > MAX) throw ...`, or `return`), unless `MAX` is a written number
+  above 100; the rows of a
   query with a written `take` or `limit` that is not itself a `count()` of the rows; `Object.keys`, `values` or `entries` of a parameter whose
   written type is an interface or object type without an index signature; and a value read from
   `config`, `configuration`, `configService` or `process.env`. A

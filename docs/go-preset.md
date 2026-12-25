@@ -3,8 +3,7 @@
 The Go preset checks a Go module (`go.mod` at the project root) and fails a change only for the
 problems it adds. It runs `go vet`, a set of linters, the tests and
 [nitpicker's own rules](#own-rules) for errors, concurrency, package state, design and I/O on the commit
-your branch started from and on your change, and compares the two reports. What is done and what is
-still to come is under [Remaining slices](#remaining-slices).
+your branch started from and on your change, and compares the two reports.
 
 Go already settles more than most languages: gofmt fixes the layout, the compiler rejects unused
 imports and variables, and `go vet` ships with the toolchain. A condition must be a `bool`, so
@@ -76,8 +75,7 @@ toolchain (`$(go env GOROOT)/bin/gofmt`) and runs without `-s`, as `go fmt` does
 module's files and measures every function, function literal and type. It also lists each file's
 top-level declarations and the names it uses, which the duplicates, coupling and dead-code checks
 read (see [Facts](#facts)). golangci-lint is not used:
-it is GPL-3.0 licensed, so the preset runs the permissively licensed tools it bundles directly
-(slice GO2).
+it is GPL-3.0 licensed, so the preset runs the permissively licensed tools it bundles directly.
 
 **Lint program.** `languages/go/lint` is a second Go program that loads the module's packages once
 (`golang.org/x/tools/go/packages`, test files included) and runs every linter in
@@ -363,8 +361,7 @@ limit may be edited but must not get worse.
 
 Types: methods are counted per named type across the package's non-test files, and fields per
 struct (each name counts). `class-methods-limit` and `class-fields-limit` apply to structs and
-other named types. Interfaces are not held to the methods limit, as Python's protocols are not;
-their size is a lint question for slice GO2. Go has no inheritance (embedding is composition), so
+other named types. Interfaces are not held to the methods limit, as Python's protocols are not. Go has no inheritance (embedding is composition), so
 `inheritance-depth-limit` does not apply and `thresholds.inheritanceDepth` is a config error.
 
 ## File limits
@@ -817,11 +814,11 @@ standard conflict exception or retry idiom to recognise (ORMs return plain error
 its own retry); and async methods that block the caller or wait on their async twin, a Java and Kotlin
 future shape that Go does not have.
 
-Left to linters, so not rebuilt here (gosec comes with GO2's next part, #976): `%w` and
+Left to linters, so not rebuilt here: `%w` and
 `errors.Is`/`errors.As` (errorlint, SA1032, `deepequalerrors`), contexts in structs and contexts as the first parameter
 (containedctx, revive `context-as-argument`), `defer` in a loop (revive `defer`, SA9001), naked
 returns (revive `bare-return`), mixed receivers (recvcheck) and string-built SQL (gosec). Of the
-guards every preset shares (GO6, #419), unused parameters (revive `unused-parameter`), boolean flag
+guards every preset shares (#419), unused parameters (revive `unused-parameter`), boolean flag
 parameters (revive `flag-parameter`; Go has no keyword-only parameters, so the allowed form is two
 functions or a named type), commented-out code (go-critic `commentedOutCode`, #1003), discarded
 errors (errcheck with `blank`), empty error checks (revive `empty-block`) and `return nil` after an
@@ -1213,18 +1210,6 @@ rules take their scope and allowed form from the table under [Own rules](#own-ru
   data race, a race the merge base already had, and cgo turned off. CI runs them in the `go-e2e`
   workflow.
 
-## Remaining slices
-
-| #   | Slice                                           | Scope                                                                                                                                                                                                                                                             |
-| --- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GO1 | Base (#414)                                     | This document: done.                                                                                                                                                                                                                                              |
-| GO2 | Linters (#415)                                  | Parts 1 to 4 done: staticcheck, errcheck, modernize, the extra `golang.org/x/tools` passes, gosec, revive and the first catalog linters (see [Linters](#linters)). Next: the rest of the permissively licensed `go/analysis` linters (#977), in the same program. |
-| GO3 | One-way rules (#416)                            | Done: errors, concurrency, package state, design, HTTP timeouts and I/O in loops (see [Own rules](#own-rules)).                                                                                                                                                   |
-| GO4 | Coverage, CRAP and mutation (#417)              | Done (this document).                                                                                                                                                                                                                                             |
-| GO5 | Duplicates, coupling, dead code, modules (#418) | Done: see [Facts](#facts) through [Module requirements](#module-requirements).                                                                                                                                                                                    |
-| GO6 | Shared guards and test honesty (#419)           | Done: `duplicate-definition`, `sibling-copy-edit` and `doc-comment-content` (see [Facts](#facts)), `test-console-output` (see [Tests](#tests)), the source guards and the test-honesty rules (see [Own rules](#own-rules)).                                       |
-| GO7 | Race detector (#433)                            | This document: done.                                                                                                                                                                                                                                              |
-
 ## Known limits
 
 - One module per run: the module at the project root. A nested module (its own `go.mod`) and a
@@ -1262,8 +1247,8 @@ rules take their scope and allowed form from the table under [Own rules](#own-ru
 - No rule yet for an environment variable tested only for being set
   (`v, ok := os.LookupEnv("X"); if ok {`), which counts an empty value as set; the other presets
   report it (`nitpicker/no-undefined-only-env-check`, `env-none-only-check`,
-  `pmd/SpringNullOnlyConfigCheck`). It belongs to the one-way rules of GO3 (#416);
-  `os.Getenv("X") != ""` is the allowed form.
+  `pmd/SpringNullOnlyConfigCheck`). The allowed form is
+  `os.Getenv("X") != ""`.
 
 ## Troubleshooting
 

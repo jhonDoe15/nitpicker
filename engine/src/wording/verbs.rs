@@ -1,19 +1,13 @@
-//! What the first word of a name says that a call does.
-use crate::typescript::support::words::words;
+use super::words;
 
-/// What a call does to stored things.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Act {
     Read,
     Remove,
     Make,
-    /// Stores the whole value it is given.
     Store,
-    /// Leaves out what it is not given.
     Patch,
-    /// Any other change of an item.
     Change,
-    /// Marks an item as done.
     Finish,
 }
 
@@ -65,7 +59,6 @@ impl Act {
         }
     }
 
-    /// What an HTTP method does.
     pub fn of_method(method: &str) -> Option<Act> {
         match method.to_ascii_uppercase().as_str() {
             "GET" | "HEAD" => Some(Act::Read),
@@ -77,7 +70,6 @@ impl Act {
         }
     }
 
-    /// What a statement in SQL does.
     pub fn of_sql(text: &str) -> Option<Act> {
         match text.split_whitespace().next()?.to_ascii_uppercase().as_str() {
             "SELECT" => Some(Act::Read),

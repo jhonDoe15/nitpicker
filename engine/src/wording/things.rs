@@ -1,8 +1,5 @@
-//! Which thing a call names: `customer` for `db.customer.create`, `createCustomer` and
-//! `insert({ table: 'customers' })`.
-use crate::typescript::support::words::words;
+use super::words;
 
-/// Words that say how a call works, or that fit anything.
 const NOT_A_THING: &str = " \
     db database prisma drizzle knex supabase mongo client this self service api axios http https fetch request store \
     storage repository repo dao manager model models dal data tx trx transaction handler helper new get find list \
@@ -13,10 +10,9 @@ const NOT_A_THING: &str = " \
     complete finish close existing already current latest last next previous async safe maybe try row rows record \
     records entity entities sent delivered notified done created registered added found command execute exec run raw \
     prepare sql server internal external my own ";
-/// Words after which a name says how, not what.
 const LINKING: &[&str] = &["by", "with", "for", "from", "in", "of", "where", "and", "or", "if", "to", "when", "using"];
 
-fn single(word: &str) -> String {
+pub fn singular(word: &str) -> String {
     if let Some(stem) = word.strip_suffix("ies").filter(|stem| stem.len() > 1) {
         return format!("{stem}y");
     }
@@ -24,24 +20,21 @@ fn single(word: &str) -> String {
     word[..word.len() - usize::from(is_plural)].to_string()
 }
 
-/// The words of a name that stand for a thing, in the order they are written.
 pub fn things(name: &str) -> Vec<String> {
     let words = words(name);
     let said = words.iter().enumerate().take_while(|(at, word)| *at == 0 || !LINKING.contains(&word.as_str()));
     said.map(|(_, word)| word)
         .filter(|word| word.len() > 2 && !NOT_A_THING.contains(&format!(" {word} ")))
-        .map(|word| single(word))
+        .map(|word| singular(word))
         .collect()
 }
 
-/// The call makes or sends a transaction, unlike `createInTransaction`, which works in one.
 pub fn names_transaction(name: &str) -> bool {
     let words = words(name);
     let at = words.iter().position(|word| ["transaction", "tx"].contains(&word.as_str()));
     at.is_some_and(|at| at > 0 && !LINKING.contains(&words[at - 1].as_str()))
 }
 
-/// The table that a statement in SQL reads or changes.
 pub fn table(sql: &str) -> Option<String> {
     let mut words =
         sql.split(|found: char| found.is_whitespace() || "`\"'()".contains(found)).filter(|word| !word.is_empty());
@@ -53,7 +46,6 @@ pub fn table(sql: &str) -> Option<String> {
     None
 }
 
-/// The last named part of a path: `hook` for `/api/v1/hooks/`.
 pub fn of_path(path: &str) -> Option<String> {
     let path = path.split('?').next().unwrap_or_default();
     path.split(['/', ':', ' ']).filter_map(|part| things(part).pop()).next_back()
