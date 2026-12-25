@@ -79,7 +79,7 @@ function takenList(
   if (callee?.type !== AST_NODE_TYPES.MemberExpression || !TAKERS.has(calleeName(callee))) {
     return undefined;
   }
-  const test = 'test' in loop ? loop.test : null;
+  const test = 'test' in loop ? loop.test : undefined;
   return test && readsLength(test, { list: callee.object, keys }) ? callee.object : undefined;
 }
 
