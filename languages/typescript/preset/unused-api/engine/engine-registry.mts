@@ -45,6 +45,7 @@ function memberOf(value: unknown): MemberSite {
     name: String(fieldOf(value, 'name')),
     fileName: String(fieldOf(value, 'fileName')),
     line: Number(fieldOf(value, 'line')),
+    unread: fieldOf(value, 'unread') === true,
   };
 }
 
