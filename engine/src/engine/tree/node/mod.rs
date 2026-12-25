@@ -255,7 +255,6 @@ impl<'t> Node<'t> {
         self.child(index)?.field_name()
     }
 
-    /// The lowest node that spans the bytes, this one when no child does.
     /// The named nodes as nested lists, for debug output.
     pub fn to_sexp(&self) -> String {
         let missing = if self.is_missing() { "MISSING " } else { "" };

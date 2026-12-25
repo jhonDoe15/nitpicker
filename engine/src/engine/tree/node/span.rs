@@ -4,6 +4,7 @@
 use super::Node;
 
 impl<'t> Node<'t> {
+    /// The lowest node that spans the bytes, this one when no child does.
     pub fn descendant_for_byte_range(&self, start: usize, end: usize) -> Option<Node<'t>> {
         self.spanning(start, end, |_| true)
     }
