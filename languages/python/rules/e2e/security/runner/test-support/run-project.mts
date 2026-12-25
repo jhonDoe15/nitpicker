@@ -16,7 +16,7 @@ import type { IngestedFinding } from '../../../../../ingest/typed/ingest-types.m
 import { createToolContext } from '../../../../../adapters/test-support/typed/tool-context.mts';
 import { PROBE_TIMEOUT_MS } from '../../../../../../../shared/processes/deadlines.mts';
 
-const RULES_DIR = path.resolve(import.meta.dirname, '../../../../..');
+const RULES_DIR = path.resolve(import.meta.dirname, '../../../..');
 
 export type RuleRow = {
   readonly rule: string;
