@@ -573,7 +573,11 @@
                         "structure/overwritten-merge",
                         "no-imported-state-change",
                         "skipped-request-validation",
-                        "structure/skipped-request-validation"
+                        "structure/skipped-request-validation",
+                        "unrounded-cents",
+                        "structure/unrounded-cents",
+                        "ignored-falsy-value",
+                        "structure/ignored-falsy-value"
                       ]
                     }
                   }
@@ -1840,7 +1844,9 @@
                     "overwritten-optional-spread",
                     "overwritten-merge",
                     "no-imported-state-change",
-                    "skipped-request-validation"
+                    "skipped-request-validation",
+                    "unrounded-cents",
+                    "ignored-falsy-value"
                   ]
                 }
               }
@@ -2153,7 +2159,9 @@
                     "overwritten-optional-spread",
                     "overwritten-merge",
                     "no-imported-state-change",
-                    "skipped-request-validation"
+                    "skipped-request-validation",
+                    "unrounded-cents",
+                    "ignored-falsy-value"
                   ]
                 }
               }
@@ -2321,7 +2329,11 @@
                           "structure/overwritten-merge",
                           "no-imported-state-change",
                           "skipped-request-validation",
-                          "structure/skipped-request-validation"
+                          "structure/skipped-request-validation",
+                          "unrounded-cents",
+                          "structure/unrounded-cents",
+                          "ignored-falsy-value",
+                          "structure/ignored-falsy-value"
                         ]
                       },
                       "anyOf": [
@@ -2744,7 +2756,11 @@
                           "structure/overwritten-merge",
                           "no-imported-state-change",
                           "skipped-request-validation",
-                          "structure/skipped-request-validation"
+                          "structure/skipped-request-validation",
+                          "unrounded-cents",
+                          "structure/unrounded-cents",
+                          "ignored-falsy-value",
+                          "structure/ignored-falsy-value"
                         ]
                       },
                       "anyOf": [
@@ -4317,7 +4333,11 @@
         "structure/overwritten-merge",
         "no-imported-state-change",
         "skipped-request-validation",
-        "structure/skipped-request-validation"
+        "structure/skipped-request-validation",
+        "unrounded-cents",
+        "structure/unrounded-cents",
+        "ignored-falsy-value",
+        "structure/ignored-falsy-value"
       ]
     }
   }

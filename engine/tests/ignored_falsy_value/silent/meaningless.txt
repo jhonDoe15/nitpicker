@@ -1,0 +1,92 @@
+=== names, addresses and ids are never empty on purpose
+--- src/users.js
+const User = require('./user.model');
+exports.update = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  if (req.body.name) user.name = req.body.name;
+  if (req.body.teamId) user.teamId = req.body.teamId;
+  user.email = req.body.email || user.email;
+  user.role = req.body.role || user.role;
+  if (req.body.password) user.password = await req.hash(req.body.password);
+  res.json(await user.save());
+};
+=== numbers that start at one
+--- src/list.js
+exports.list = async (req, res) => {
+  const { page, limit, pageSize, categoryId } = req.body;
+  const skip = ((page || 1) - 1) * (limit || 20);
+  const where = {};
+  if (categoryId) where.categoryId = categoryId;
+  res.json(await req.db.find(where, { skip, take: limit || pageSize || 20 }));
+};
+export const port = (options) => options.port || 3000;
+export const later = (options) => options.timeout || 5000;
+=== a schema that refuses zero and empty text
+--- src/router.ts
+import { z } from 'zod';
+import { db } from './db';
+import { protectedProcedure, router } from './trpc';
+const input = z.object({
+  id: z.string(),
+  price: z.number().positive().optional(),
+  quantity: z.number().int().min(1).optional(),
+  description: z.string().min(1).optional(),
+});
+export const products = router({
+  update: protectedProcedure.input(input).mutation(async ({ input }) => {
+    const data: Record<string, unknown> = {};
+    if (input.price) data.price = input.price;
+    if (input.quantity) data.quantity = input.quantity;
+    if (input.description) data.description = input.description;
+    return db.product.update({ where: { id: input.id }, data });
+  }),
+});
+=== decorators that refuse zero and empty text
+--- src/update-room.dto.ts
+import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Min } from 'class-validator';
+export class UpdateRoomDto {
+  @IsOptional() @IsInt() @Min(1) seats?: number;
+  @IsOptional() @IsPositive() price?: number;
+  @IsOptional() @IsString() @IsNotEmpty() description?: string;
+}
+--- src/rooms.service.ts
+import type { Repository } from 'typeorm';
+import type { Room } from './room.entity';
+import type { UpdateRoomDto } from './update-room.dto';
+export class RoomsService {
+  constructor(private readonly rooms: Repository<Room>) {}
+  async update(id: string, dto: UpdateRoomDto) {
+    const room = await this.rooms.findOneByOrFail({ id });
+    if (dto.seats) room.seats = dto.seats;
+    if (dto.price) room.price = dto.price;
+    if (dto.description) room.description = dto.description;
+    return this.rooms.save(room);
+  }
+}
+=== a stored field that starts at one or must have text
+--- src/review.model.js
+const { Schema, model } = require('mongoose');
+const review = new Schema({ rating: { type: Number, min: 1, max: 5 }, comment: { type: String, required: true } });
+module.exports = model('Review', review);
+--- src/reviews.js
+const Review = require('./review.model');
+exports.update = async (req, res) => {
+  const review = await Review.findById(req.params.id);
+  if (req.body.rating) review.rating = req.body.rating;
+  if (req.body.comment) review.comment = req.body.comment;
+  res.json(await review.save());
+};
+=== lists, objects, dates and files
+--- src/posts.ts
+import { prisma } from './prisma';
+type Changes = { tags?: string[]; publishedAt?: Date; settings?: { dark: boolean }; layout?: 'wide' | 'narrow' };
+export const update = (id: string, changes: Changes) =>
+  prisma.post.update({
+    where: { id },
+    data: {
+      ...(changes.tags && { tags: changes.tags }),
+      ...(changes.publishedAt && { publishedAt: changes.publishedAt }),
+      ...(changes.settings && { settings: changes.settings }),
+      ...(changes.layout && { layout: changes.layout }),
+    },
+  });
