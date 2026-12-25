@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fixReport, useFixProject } from './test-support/kotlin-fix-views.mts';
-import type { FixRequest, FixResult } from './test-support/kotlin-fix-views.mts';
+import { fixReport, useFixProject } from '../../../../../core/fix/test-support/fix-project.mts';
+import type { FixRun, FixResult } from '../../../../../core/fix/test-support/fix-project.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 
 await loadLanguages(['java']);
@@ -58,7 +58,7 @@ function repository({
 }: {
   build: Readonly<Record<string, string>>;
   formatter: Formatter;
-}): FixRequest {
+}): FixRun {
   return {
     committed: {
       ...build,
@@ -131,7 +131,7 @@ const SOURCE_RECIPES = {
     'package demo\n\nclass Rules {\n    fun validate(count: Int) {\n        require(!(count < 0)) { "negative" }\n        val total = count\n        println(total)\n    }\n}\n',
 };
 
-function sourceRecipeRepository(build: Readonly<Record<string, string>>): FixRequest {
+function sourceRecipeRepository(build: Readonly<Record<string, string>>): FixRun {
   return {
     committed: {
       ...build,

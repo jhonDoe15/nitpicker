@@ -1,4 +1,5 @@
 import type { SpawnSyncOptionsWithStringEncoding, SpawnSyncReturns } from 'node:child_process';
+import type { ExceptionEntry } from '../../../shared/exceptions/finding-exceptions.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 export type Position = Readonly<Record<'line' | 'column', number>>;
 export type CoverBlock = {
@@ -182,7 +183,7 @@ export type Spawn = (
   options: SpawnSyncOptionsWithStringEncoding,
 ) => ProcessResult;
 export type GoPolicy = {
-  readonly exceptions?: readonly unknown[] | undefined;
+  readonly exceptions?: readonly ExceptionEntry[] | undefined;
   readonly fileLimits?:
     { readonly folderDepth?: number; readonly [field: string]: unknown } | undefined;
   readonly crapLimit?: number | undefined;

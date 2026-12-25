@@ -5,7 +5,6 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
-import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
 import { collectImports } from '../analysis/python-coupling.mts';
 import { createToolContext } from '../python-tools.mts';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
@@ -15,25 +14,8 @@ import type {
   JsonNull,
   PythonModule,
 } from '../analysis/typed/python-graph-types.mts';
-import {
-  pythonFeatureAnalysis,
-  pythonImportFacts as untypedFacts,
-} from './python-feature-facts.mts';
+import { pythonFeatureAnalysis, pythonImportFacts } from './python-feature-facts.mts';
 import { cycleFindings } from './python-import-rules.mts';
-
-type Row = Readonly<Record<string, unknown>>;
-type FactOptions = { readonly isGenerated?: (file: string) => boolean };
-
-function pythonImportFacts(
-  report: ImportsReport,
-  options?: FactOptions,
-): { modules: Row[]; imports: Row[] } {
-  const facts: unknown = Reflect.apply(untypedFacts, undefined, [report, options]);
-  return {
-    modules: listOf(fieldOf(facts, 'modules')).map(fieldsOf),
-    imports: listOf(fieldOf(facts, 'imports')).map(fieldsOf),
-  };
-}
 
 const FEATURES = 'src/app/features';
 
@@ -187,7 +169,7 @@ function cycleReport(throughUtil: boolean): ImportsReport {
   };
 }
 
-function packageCycles(report: ImportsReport, policy?: Row) {
+function packageCycles(report: ImportsReport, policy?: Readonly<Record<string, unknown>>) {
   return cycleFindings(report, pythonFeatureAnalysis(report, { policy })).map(
     ({ identity }) => identity,
   );

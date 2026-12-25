@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeRuleFinding } from '../../typed/rule-hint-views.mts';
+import { describeRuleFinding } from '../../rule-hints.mts';
 
 const missed = (error: string, fix: string) =>
   `\`load\` can also raise ${error}, which the \`except\` clause does not list: that failure escapes the handler and crashes the request or task instead of taking the fallback or error path; ${fix}`;

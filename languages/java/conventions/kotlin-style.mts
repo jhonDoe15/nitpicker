@@ -21,7 +21,7 @@ import {
   detektMaxLineLength,
   detektWildcardActive,
   kotlinEditorconfigValues,
-} from './editorconfig-values.mts';
+} from '../catalog/conventions/editorconfig-values.mts';
 import {
   KOTLIN_INDENTATION,
   KOTLIN_LINE_LENGTH,
@@ -118,10 +118,7 @@ function detektChoices(
   const text = file === undefined ? undefined : readInsideRoot(root, file);
   const active = text === undefined ? undefined : detektWildcardActive(text);
   return choicesFrom('your detekt config', {
-    [KOTLIN_WILDCARD_IMPORTS]: choiceOf(
-      DETEKT_WILDCARD_CHOICES,
-      active === undefined ? undefined : String(active),
-    ),
+    [KOTLIN_WILDCARD_IMPORTS]: choiceOf(DETEKT_WILDCARD_CHOICES, active),
     [KOTLIN_LINE_LENGTH]: text === undefined ? undefined : detektMaxLineLength(text),
   });
 }

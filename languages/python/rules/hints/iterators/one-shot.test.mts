@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RULES_TOOL } from '../../rule-hints.mts';
-import { describeRuleFinding, exceptionRoute, withHint } from '../../typed/rule-hint-views.mts';
+import { RULES_TOOL, describeRuleFinding, withHint } from '../../rule-hints.mts';
+import { route } from '../../test-support/hint-samples.mts';
 
 describe('iterator rule messages', () => {
   it('names the iterator and the function that reads it twice', () => {
@@ -20,12 +20,13 @@ describe('iterator rule messages', () => {
       tool: RULES_TOOL,
       rule: 'iterator-read-twice',
       path: 'src/mod.py',
+      identity: 'x',
       message: 'Subject.',
       classification: 'enforceable',
     });
 
     expect(message).toBe(
-      `Subject. Materialize it once (\`items = list(items)\`, \`tuple(...)\`), or split it with \`itertools.tee\`; take a \`Collection\` or \`Sequence\` and convert at the boundary. In a Django \`save\` override, write \`update_fields = kwargs["update_fields"] = list(update_fields)\` before the first test. ${exceptionRoute({ rule: 'iterator-read-twice', path: 'src/mod.py', key: 'python.exceptions' })}`,
+      `Subject. Materialize it once (\`items = list(items)\`, \`tuple(...)\`), or split it with \`itertools.tee\`; take a \`Collection\` or \`Sequence\` and convert at the boundary. In a Django \`save\` override, write \`update_fields = kwargs["update_fields"] = list(update_fields)\` before the first test. ${route('iterator-read-twice', 'src/mod.py')}`,
     );
   });
 });

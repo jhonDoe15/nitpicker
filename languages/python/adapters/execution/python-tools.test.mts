@@ -8,7 +8,7 @@ import {
   RUFF_REPORT,
   runPythonTools,
 } from '../python-tools.mts';
-import { launchEnv, runsOf, testsRanOf } from '../test-support/views/tools-test-views.mts';
+import { runsOf, testsRanOf } from '../test-support/views/tools-test-views.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { spawnFakeToolsAsText } from '../test-support/fake-toolchain.mts';
 import {
@@ -64,7 +64,7 @@ describe('tool context', () => {
       PYTHONPATH: path.join(snapshot, 'src'),
       PYTHONDONTWRITEBYTECODE: '1',
     });
-    expect(fieldOf(launchEnv(context, 'ruff'), 'VIRTUAL_ENV')).toBe(path.join(live, '.venv'));
+    expect(context.launcher.launch('ruff', []).env['VIRTUAL_ENV']).toBe(path.join(live, '.venv'));
     expect(context.project).toEqual({
       formatter: 'black',
       formatterDetected: false,

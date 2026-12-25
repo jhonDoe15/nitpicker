@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { useGitFixtures, writeFiles } from '../../../../../core/fix/test-support/git-fixtures.mts';
+import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { withoutGatedForeignKeys } from './key-gate.mts';
 
 const { temporaryRoot } = useGitFixtures();

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzePythonSnapshot, runPython } from '../python-runner.mts';
 import { runPythonTools } from '../python-tools.mts';
 import { createFakeProjects } from '../test-support/fake-project.mts';
-import { linkSentence } from '../test-support/views/tools-test-views.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 
 const { temporaryRoot } = useGitFixtures();

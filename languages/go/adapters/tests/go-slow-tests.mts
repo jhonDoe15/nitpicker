@@ -4,8 +4,10 @@ import { execute } from '../execution/go-process.mts';
 import { inspectBaseline } from '../structure/go-inspect.mts';
 import { moduleFileText, readGoModule } from '../execution/go-module.mts';
 import { parseTestEvents } from '../test-output/test-events.mts';
-import { slowTestBudget } from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
-import { slowTestFindings } from '../typed/shared-readers.mts';
+import {
+  slowTestBudget,
+  slowTestFindings,
+} from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
 import type {
   FindingRow,
   GoContext,

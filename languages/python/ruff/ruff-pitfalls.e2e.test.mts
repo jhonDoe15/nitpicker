@@ -14,7 +14,8 @@ import {
   readTestFiles,
 } from '../adapters/analysis/python-ast-rules.mts';
 import { ingestRulesReport } from '../ingest/rules-report.mts';
-import { applyRuleHints, exceptionRoute } from '../rules/typed/rule-hint-views.mts';
+import { applyRuleHints } from '../rules/rule-hints.mts';
+import { exceptionRoute } from '../../../shared/exceptions/rule-names.mts';
 
 const readJson: (text: string) => unknown = JSON.parse;
 
@@ -280,7 +281,7 @@ describe.skipIf(!enabled)('the shipped Ruff pitfall selection', () => {
           identity,
           file: relative(folder, file),
           exception: message.endsWith(
-            exceptionRoute({ rule, path: file, key: 'python.exceptions' }),
+            String(exceptionRoute({ rule, path: file, key: 'python.exceptions' })),
           ),
         }));
 
