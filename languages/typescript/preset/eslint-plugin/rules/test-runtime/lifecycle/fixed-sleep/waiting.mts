@@ -82,11 +82,10 @@ export function waited(context: SourceContext, node: TSESTree.Node): boolean {
     if (handedStraightBack(value, value.parent) || returnedToTheRunner(value)) {
       return true;
     }
-    if (step.depth < MAX_DEPTH && !expanded.has(value)) {
-      expanded.add(value);
-      for (const reference of keptReferences(context, value)) {
-        pending.push({ node: reference, depth: step.depth + 1 });
-      }
+    const further = step.depth < MAX_DEPTH && !expanded.has(value);
+    expanded.add(value);
+    for (const reference of further ? keptReferences(context, value) : []) {
+      pending.push({ node: reference, depth: step.depth + 1 });
     }
   }
   return false;
