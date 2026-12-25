@@ -16,7 +16,6 @@ const AREA_WINDOWS: u32 = 3;
 const PRIVATE_PLANE: u32 = 0x10_0000;
 const WINDOWS: u32 = AREA_WINDOWS + 32;
 const FIRST_SURROGATE: u32 = 0xD800;
-const FIRST_LOW_SURROGATE: u32 = 0xDC00;
 const ASTRAL: u32 = 0x1_0000;
 
 /// Where lone surrogate halves of one file are kept.
@@ -111,11 +110,6 @@ impl Halves {
             return Cow::Borrowed(text);
         }
         Cow::Owned(text.chars().map(|character| if self.half(character).is_some() { '\u{fffd}' } else { character }).collect())
-    }
-
-    /// Length in UTF-16 code units.
-    pub fn units(self, character: char) -> usize {
-        if self.half(character).is_some() { 1 } else { character.len_utf16() }
     }
 }
 

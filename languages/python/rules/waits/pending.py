@@ -42,7 +42,7 @@ def loop_owns(target, body, context):
     return any(hands_off(ref, context) for ref in loads_of(names, body))
 
 
-def iterated_owns(parent, ref, context):
+def iterated_owns(parent, context):
     if isinstance(parent, (ast.For, ast.AsyncFor)):
         return loop_owns(parent.target, parent.body, context)
     owner = context.parents.get(id(parent))
@@ -66,7 +66,7 @@ def hands_off(ref, context):
     if isinstance(parent, ast.Call):
         return not is_inert_call(parent, context)
     if is_iterated(parent, ref):
-        return iterated_owns(parent, ref, context)
+        return iterated_owns(parent, context)
     if isinstance(parent, ast.Attribute):
         return parent.attr in OWNING_METHODS
     if isinstance(parent, INERT_PARENTS):

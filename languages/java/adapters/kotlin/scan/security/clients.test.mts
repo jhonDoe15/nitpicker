@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { foundWrappedLines } from '../typed/scan-found.mts';
+import { foundWrappedLines } from '../typed/test-support/scan-found.mts';
 import {
   httpWithoutTimeout as untypedHttpWithoutTimeout,
   unsafeDeserialization as untypedUnsafeDeserialization,

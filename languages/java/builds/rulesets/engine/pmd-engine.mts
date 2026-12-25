@@ -14,7 +14,6 @@ import {
   type EngineLog,
 } from '../../../../../shared/engine/engine-run.mts';
 import {
-  runSteps,
   type EngineStep,
   type EngineSteps,
 } from '../../../../../shared/engine/module/engine-steps.mts';
@@ -268,12 +267,4 @@ export function* pmdSteps(
     withoutEngineReports(plan.reportDir);
     return pmdSafeRulesets(fellBack(plan, hooks.log, [messageOf(error)]), plan.reportDir);
   }
-}
-
-export function pmdRulesetsWithEngine(
-  plan: PmdEnginePlan,
-  environment: Environment,
-  hooks: PmdEngineHooks = {},
-): string[] {
-  return runSteps(pmdSteps(plan, environment, hooks), hooks.run);
 }

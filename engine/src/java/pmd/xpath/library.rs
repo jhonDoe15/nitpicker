@@ -6,12 +6,13 @@ use crate::java::pmd::tree::Value;
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
 use regex::Regex;
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 thread_local! {
-    static REGEXES: RefCell<HashMap<(String, String), Option<Rc<Regex>>>> = RefCell::new(HashMap::new());
+    static REGEXES: RefCell<FxHashMap<String, Vec<(String, Option<Rc<Regex>>)>>> = RefCell::default();
 }
 
 /// Time spent finding types and calls for the rules, over all threads.
@@ -90,11 +91,11 @@ fn translated(pattern: &str, flags: &str) -> String {
 fn regex(pattern: &str, flags: &str) -> Option<Rc<Regex>> {
     REGEXES.with(|cache| {
         let mut cache = cache.borrow_mut();
-        if let Some(known) = cache.get(&(pattern.to_string(), flags.to_string())) {
+        if let Some((_, known)) = cache.get(pattern).and_then(|built| built.iter().find(|(known, _)| known == flags)) {
             return known.clone();
         }
         let built = Regex::new(&translated(pattern, flags)).ok().map(Rc::new);
-        cache.insert((pattern.to_string(), flags.to_string()), built.clone());
+        cache.entry(pattern.to_string()).or_default().push((flags.to_string(), built.clone()));
         built
     })
 }
@@ -125,6 +126,17 @@ fn replacement(written: &str) -> String {
     out
 }
 
+fn no_text() -> Arc<str> {
+    thread_local! {
+        static EMPTY: Arc<str> = Arc::from("");
+    }
+    EMPTY.with(Arc::clone)
+}
+
+fn dotted(name: &str) -> std::borrow::Cow<'_, str> {
+    if name.contains('$') { name.replace('$', ".").into() } else { name.into() }
+}
+
 struct Signature {
     owner: String,
     name: String,
@@ -133,11 +145,14 @@ struct Signature {
 }
 
 thread_local! {
-    static SIGNATURES: RefCell<HashMap<String, Option<Rc<Signature>>>> = RefCell::new(HashMap::new());
+    static SIGNATURES: RefCell<FxHashMap<String, Option<Rc<Signature>>>> = RefCell::default();
 }
 
 fn signature(written: &str) -> Option<Rc<Signature>> {
     SIGNATURES.with(|cache| {
+        if let Some(known) = cache.borrow().get(written) {
+            return known.clone();
+        }
         cache
             .borrow_mut()
             .entry(written.to_string())
@@ -361,12 +376,16 @@ impl<'a, 't> Machine<'a, 't> {
 
     /// The type PMD gives a node of the tree.
     pub fn node_type(&self, id: u32) -> Option<Type> {
+        self.kept_type(id).map(|kind| kind.as_ref().clone())
+    }
+
+    fn kept_type(&self, id: u32) -> Option<Rc<Type>> {
         if let Some(known) = self.types.borrow().get(&id) {
             return known.clone();
         }
         let started = std::time::Instant::now();
         let depth = TYPING.with(|depth| depth.replace(depth.get() + 1));
-        let found = self.find_type(id);
+        let found = self.find_type(id).map(Rc::new);
         TYPING.with(|at| at.set(depth));
         if depth == 0 {
             TYPE_NANOS.fetch_add(started.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
@@ -506,14 +525,15 @@ impl<'a, 't> Machine<'a, 't> {
 
     pub(crate) fn type_is(&self, focus: &Focus, name: &str, exactly: bool) -> bool {
         let Some(Item::Node(id)) = focus.item else { return false };
-        let Some(kind) = self.node_type(*id) else { return false };
-        let dotted = name.replace('$', ".");
-        let name = dotted.as_str();
+        let Some(kind) = self.kept_type(*id) else { return false };
+        let kind = kind.as_ref();
+        let dotted = dotted(name);
+        let name = dotted.as_ref();
         if exactly {
             // A type variable is exactly no class, not even the class it erases to.
             return !matches!(kind, Type::Null | Type::Variable(_) | Type::Wildcard) && kind.erased().name() == name && !self.names_variable(*id);
         }
-        (canonical(&kind) || self.bound_typed(*id)) && self.kind_is(&kind, name)
+        (canonical(kind) || self.bound_typed(*id)) && self.kind_is(kind, name)
     }
 
     /// Whether the node has the type of a type variable, alone or as the element of an array. The engine types such a
@@ -702,17 +722,17 @@ impl<'a, 't> Machine<'a, 't> {
         let text = |at: usize| match arguments.get(at) {
             Some(argument) if argument.len() > 1 => {
                 self.fail(|| format!("a sequence of more than one item as argument {} of {name}()", at + 1));
-                String::new()
+                no_text()
             }
-            Some(argument) => self.string(argument),
-            None => String::new(),
+            Some(argument) => self.words(argument),
+            None => no_text(),
         };
         let subject = |at: usize| match arguments.get(at) {
             Some(_) => text(at),
-            None => self.string(&own()),
+            None => self.words(&own()),
         };
         let pattern = |at: usize, flags: usize| {
-            let (pattern, flags) = (text(at), text(flags));
+            let (pattern, flags) = (text(at), if flags < arguments.len() { text(flags) } else { no_text() });
             let built = self.vetted_regex(&pattern, &flags);
             if built.is_none() {
                 self.unread_regex(&pattern);
@@ -724,9 +744,9 @@ impl<'a, 't> Machine<'a, 't> {
         }
         match (name, arguments.len()) {
             // PMD takes a nested class by its binary name (`Outer$Inner`) or its canonical name (`Outer.Inner`).
-            ("pmd-java:typeIs", 1) => Seq::flag(self.type_is(focus, &text(0).replace('$', "."), false)),
-            ("pmd-java:typeIsExactly", 1) => Seq::flag(self.type_is(focus, &text(0).replace('$', "."), true)),
-            ("pmd-java:matchesSig", 1) => Seq::flag(self.matches_sig(focus, &text(0).replace('$', "."))),
+            ("pmd-java:typeIs", 1) => Seq::flag(self.type_is(focus, &text(0), false)),
+            ("pmd-java:typeIsExactly", 1) => Seq::flag(self.type_is(focus, &text(0), true)),
+            ("pmd-java:matchesSig", 1) => Seq::flag(self.matches_sig(focus, &dotted(&text(0)))),
             ("pmd-java:modifiers", 0) => self.modifiers(focus, "EffectiveModifiers"),
             ("pmd-java:explicitModifiers", 0) => self.modifiers(focus, "ExplicitModifiers"),
             ("pmd-java:hasAnnotation", 1) => Seq::flag(self.has_annotation(focus, &text(0))),
@@ -740,9 +760,9 @@ impl<'a, 't> Machine<'a, 't> {
             ("count", 1) => Seq::whole(arguments[0].len() as i64),
             ("position", 0) => Seq::whole(focus.position as i64),
             ("last", 0) => Seq::whole(focus.size as i64),
-            ("string", 0 | 1) => Seq::owned(subject(0)),
+            ("string", 0 | 1) => Seq::shared(subject(0)),
             ("xs:string", 1) => {
-                if arguments[0].is_empty() { Seq::Empty } else { Seq::owned(text(0)) }
+                if arguments[0].is_empty() { Seq::Empty } else { Seq::shared(text(0)) }
             }
             ("data", 1) => Seq::from(self.atoms(&arguments[0])),
             ("number" | "xs:double" | "xs:decimal" | "xs:float", 0 | 1) => {
@@ -780,18 +800,18 @@ impl<'a, 't> Machine<'a, 't> {
                     None => Seq::Empty,
                 }
             }
-            ("concat", _) => Seq::owned((0..arguments.len()).map(text).collect()),
+            ("concat", _) => Seq::owned((0..arguments.len()).map(text).fold(String::new(), |joined, part| joined + &part)),
             ("string-join", 1 | 2) => {
                 let parts: Vec<String> = self.atoms(&arguments[0]).iter().map(|atom| self.string_of(atom)).collect();
                 Seq::owned(parts.join(&text(1)))
             }
-            ("starts-with", 2) => Seq::flag(text(0).starts_with(&text(1))),
-            ("ends-with", 2) => Seq::flag(text(0).ends_with(&text(1))),
-            ("contains", 2) => Seq::flag(text(0).contains(&text(1))),
-            ("substring-before", 2) => Seq::owned(text(0).split_once(&text(1)).filter(|_| !text(1).is_empty()).map_or(String::new(), |(before, _)| before.to_string())),
+            ("starts-with", 2) => Seq::flag(text(0).starts_with(&*text(1))),
+            ("ends-with", 2) => Seq::flag(text(0).ends_with(&*text(1))),
+            ("contains", 2) => Seq::flag(text(0).contains(&*text(1))),
+            ("substring-before", 2) => Seq::owned(text(0).split_once(&*text(1)).filter(|_| !text(1).is_empty()).map_or(String::new(), |(before, _)| before.to_string())),
             ("substring-after", 2) => {
                 let (whole, cut) = (text(0), text(1));
-                Seq::owned(if cut.is_empty() { whole } else { whole.split_once(&cut).map_or(String::new(), |(_, after)| after.to_string()) })
+                Seq::text(if cut.is_empty() { &whole } else { whole.split_once(&*cut).map_or("", |(_, after)| after) })
             }
             ("substring", 2 | 3) => {
                 let whole = text(0);
@@ -842,7 +862,7 @@ impl<'a, 't> Machine<'a, 't> {
             },
             ("replace", 3 | 4) => match pattern(1, 3) {
                 Some(built) => Seq::owned(built.replace_all(&text(0), replacement(&text(2)).as_str()).into_owned()),
-                None => Seq::owned(text(0)),
+                None => Seq::shared(text(0)),
             },
             ("tokenize", 1) => Seq::from(text(0).split_whitespace().map(Item::text).collect()),
             ("tokenize", 2 | 3) => {

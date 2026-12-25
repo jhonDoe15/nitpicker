@@ -7,7 +7,7 @@ import {
   type Loose,
 } from '../../../spring/test-support/spring-test-facts.mts';
 import { fanOutFindings, fanOutMessage } from '../fan-out.mts';
-import { fixtureProject } from '../fan-out-support.mts';
+import { fixtureProject } from '../test-support/fan-out-support.mts';
 import { isFixed } from '../sites.mts';
 import { ruleViews } from '../../../spring/view/spring-view.mts';
 import type { SourceFile } from '../../../spring/typed/spring-shapes.mts';

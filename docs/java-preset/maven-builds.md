@@ -160,7 +160,7 @@ by field. Per snapshot:
   to a file or a folder, is left out of both (a class directory that is itself a link is read
   through it). A class directory without a descriptor is read in place. Only the
   edges between the module's own classes are read, so coupling is the same. When jdeps fails, the error gives its exit code and its stderr.
-- **Guards.** The [guards](#guards) run on Maven too, outside Maven and per module
+- **Guards.** The [guards](guards.md) run on Maven too, outside Maven and per module
   (`languages/java/maven/guards/`), writing the same reports in `target/nitpicker/`. The javac
   lint pass reads the `maven-compiler-plugin` settings from the effective POM (`release`, `source`,
   `target`, `encoding`, `compilerArgs`, `compilerArgument`, `enablePreview`, the `default-compile`
@@ -204,7 +204,7 @@ by field. Per snapshot:
   looks for one (the `JAVA_HOME_<N>_X64` variables, `~/.m2/toolchains.xml`, SDKMAN, `/usr/lib/jvm`,
   `/Library/Java/JavaVirtualMachines`), and the run stops with that list when there is none.
 - **Kotlin.** A Maven project that applies `kotlin-maven-plugin` runs with the Kotlin preset (see
-  [Maven](kotlin-preset.md#maven)); the java preset on it analyzes the Java sources only.
+  [Maven](../kotlin-preset/maven.md)); the java preset on it analyzes the Java sources only.
 - **Not covered.** A surefire or Failsafe configuration that sets
   `<testFailureIgnore>false</testFailureIgnore>`, or a `jacoco:check` that sets
   `<haltOnFailure>true</haltOnFailure>`, explicitly overrides the command line, so a violated

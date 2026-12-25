@@ -37,7 +37,6 @@ pub struct Timeout {
 
 struct Made {
     source: String,
-    imported: Option<String>,
     name: Option<String>,
 }
 
@@ -72,7 +71,7 @@ fn binding_of<'s>(scope: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Option<Orm
 fn constructed<'s>(scope: &ModuleScope<'_, '_, 's>, callee: Node<'s>) -> Option<Made> {
     let target = unwrapped(callee);
     if target.is("Identifier") {
-        return binding_of(scope, target).map(|binding| Made { name: binding.imported.clone(), source: binding.source, imported: binding.imported });
+        return binding_of(scope, target).map(|binding| Made { name: binding.imported, source: binding.source });
     }
     if !target.is("MemberExpression") {
         return None;
@@ -80,7 +79,7 @@ fn constructed<'s>(scope: &ModuleScope<'_, '_, 's>, callee: Node<'s>) -> Option<
     let object = unwrapped(target.node("object")?);
     let owner_node = if object.is("MemberExpression") && member_name(object).as_deref() == Some("native") { object.node("object")? } else { object };
     let owner = binding_of(scope, owner_node).filter(|owner| owner.imported.as_deref() == Some("*"))?;
-    Some(Made { source: owner.source, imported: owner.imported, name: member_name(target) })
+    Some(Made { source: owner.source, name: member_name(target) })
 }
 
 fn is_aws_client(made: &Made) -> bool {

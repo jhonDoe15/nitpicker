@@ -5,12 +5,12 @@ import { parseAnalyzerReport } from '../../../core/diff/comparison/finding-schem
 import { GREW_MESSAGES, HELD_MESSAGES, MESSAGES, renderMessage } from '../../../shared/policy.mts';
 import { hash } from '../../../shared/rules/finding-parts.mts';
 import { ingestPythonCrap } from './crap.mts';
-import { parseFunctionEntries } from './typed/coverage-types.mts';
 import type { CrapOptions, PythonFunctionEntry } from './typed/coverage-types.mts';
 
 const fixture = (name: string): string =>
   readFileSync(path.resolve(import.meta.dirname, 'fixtures', name), 'utf8');
-const functionEntries = () => parseFunctionEntries(fixture('crap-functions.json'));
+const parseEntries: (text: string) => PythonFunctionEntry[] = JSON.parse;
+const functionEntries = () => parseEntries(fixture('crap-functions.json'));
 const entry = (
   file: string,
   name: string,

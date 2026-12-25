@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -42,7 +42,11 @@ const JAVA_STARTED = engineOn
   ? JAVA_TOOLS.filter((tool) => !ENGINE_TOOLS.includes(tool))
   : JAVA_TOOLS;
 const JAVA_SKIPPED = engineOn ? ENGINE_TOOLS : [];
-const KOTLIN_TOOLS = ['io.gitlab.arturbosch.detekt.cli.Main', 'nitpicker.kotlinpsi.KotlinPsi'];
+const KOTLIN_TOOLS = [
+  'io.gitlab.arturbosch.detekt.cli.Main',
+  'nitpicker.kotlinpsi.KotlinPsi',
+  'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
+];
 const KOTLIN_MODULES = 2;
 const base = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-hosts-'));
 
@@ -55,7 +59,12 @@ function javaProject(): string {
 }
 
 function kotlinProject(): string {
-  return fixtureProject('kotlin-multi-project', path.join(base, 'kotlin'));
+  const root = fixtureProject('kotlin-multi-project', path.join(base, 'kotlin'));
+  appendFileSync(
+    path.join(root, 'lib', 'build.gradle.kts'),
+    '\nkotlin {\n    jvmToolchain(11)\n}\n',
+  );
+  return root;
 }
 
 function analyze(root: string, preset: string, trace: string | undefined): ParityRun {

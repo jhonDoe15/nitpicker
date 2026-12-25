@@ -3,7 +3,7 @@ use super::{Assertions, Context, Made, Parser};
 use crate::typescript::rules::regexp::analysis::chars::{CharSet, element};
 use crate::typescript::rules::regexp::ast::{Id, Kind, Look};
 use crate::typescript::rules::regexp::automata::Fail;
-use crate::typescript::rules::regexp::automata::tree::{Boundary, Concat, Element, Span, boundary, is_potentially_empty};
+use crate::typescript::rules::regexp::automata::tree::{Boundary, Concat, Element, boundary, is_potentially_empty};
 
 impl Parser<'_> {
     pub(super) fn element(&mut self, id: Id, context: &Context) -> Result<Made, Fail> {
@@ -20,18 +20,8 @@ impl Parser<'_> {
     }
 
     fn assertion(&mut self, id: Id, look: Look, context: &Context) -> Result<Made, Fail> {
-        let source = self.span(id);
         match context.assertions {
             Assertions::Throw => Err(Fail::Thrown),
-            Assertions::Disable => disabled(context, source),
-            Assertions::Ignore if context.simplify => Ok(Made::EmptyConcat),
-            Assertions::Ignore => {
-                context.node()?;
-                context.node()?;
-                let alternatives = vec![Concat { elements: Vec::new(), source }];
-                Ok(Made::Node(Element::Alternation { alternatives, source }))
-            }
-            Assertions::Unknown => self.unknown(id, context),
             Assertions::Parse => self.parse_assertion(id, look, context),
         }
     }
@@ -151,16 +141,6 @@ impl Parser<'_> {
         Ok(Made::Node(Element::Unknown { id: raw, source: self.span(id) }))
     }
 }
-
-/// `_createDisabledElement`.
-pub(super) fn disabled(context: &Context, source: Span) -> Result<Made, Fail> {
-    if context.simplify {
-        return Ok(Made::EmptySet);
-    }
-    context.node()?;
-    Ok(Made::Node(Element::Alternation { alternatives: Vec::new(), source }))
-}
-
 
 /// `CharSet#compare`.
 pub fn compare_sets(one: &CharSet, other: &CharSet) -> std::cmp::Ordering {

@@ -49,7 +49,6 @@ fn lookup(context: &Context, class: &str, name: &str, package: &str, methods_see
 }
 
 pub(super) struct StaticImport<'t> {
-    pub(super) owner: String,
     pub(super) name: String,
     pub(super) members: Vec<Member>,
     pub(super) declaration: Node<'t>,
@@ -69,7 +68,7 @@ pub(super) fn static_import<'t>(context: &Context, declaration: Node<'t>) -> Opt
     // A member reached along two paths (an interface both a class and its superclass implement) is one member.
     let mut seen = std::collections::HashSet::new();
     members.retain(|member| seen.insert((member.owner.clone(), member.class)));
-    (!members.is_empty()).then(|| StaticImport { owner, name: name.to_string(), members, declaration })
+    (!members.is_empty()).then(|| StaticImport { name: name.to_string(), members, declaration })
 }
 
 pub fn unnecessary_static_import(context: &Context, node: Node) {

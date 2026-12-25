@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { type ModuleDescription, reactorModules } from '../typed/module-description.mts';
+import { type ModuleDescription, reactorModules } from './module-description.mts';
 
 export function raw(artifactId: string, parent = ''): string {
   const owner =

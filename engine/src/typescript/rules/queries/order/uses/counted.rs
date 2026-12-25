@@ -1,7 +1,7 @@
 //! `counted-rows.mts`: every use of a query's result reads how many rows there are, whether there
 //! is one, or all rows that the filter finds.
 use super::sites::{
-    Cap, Subject, called_name, carrier_call, is_counted_source, is_passed_on, is_wait, is_whole_result, mapping_callback, parallel_pattern, then_call,
+    Cap, Subject, called_name, carrier_call, is_counted_source, is_passed_on, is_settled_list, is_wait, is_whole_result, mapping_callback, parallel_pattern, then_call,
 };
 use super::{first_argument, later_references, named};
 use crate::typescript::rules::queries::chains::{Step, chain_steps, next_step, outermost_call};
@@ -29,6 +29,8 @@ enum Mode {
     Query,
     Rows,
     Row,
+    /// What `Promise.allSettled` gives for the query.
+    Settled,
 }
 
 #[derive(Clone, Copy)]
@@ -139,7 +141,7 @@ fn pending_uses<'s>(scopes: &Scopes<'_, 's>, site: Node<'s>, held: Held<'s>) -> 
     if is_counted_source(scopes, site) {
         return Some(Vec::new());
     }
-    let ready = Held { mode: held.result, ..held };
+    let ready = Held { mode: if is_settled_list(site) { Mode::Settled } else { held.result }, ..held };
     if let Some(run) = runner_call(site) {
         return Some(vec![Held { node: run, mode: Mode::Rows, result: Mode::Rows, rows: None }]);
     }
@@ -174,6 +176,13 @@ fn is_written(member: Node) -> bool {
 fn member_uses<'s>(member: Node<'s>, site: Node<'s>, held: Held<'s>) -> Uses<'s> {
     let name = member_name(member);
     let name = name.as_deref();
+    if held.mode == Mode::Settled {
+        return match name? {
+            "value" => Some(vec![Held { node: member, mode: held.result, ..held }]),
+            "status" | "reason" => Some(Vec::new()),
+            _ => None,
+        };
+    }
     if name.is_some_and(|name| COUNTS.contains(&name)) {
         return (!is_written(member)).then(Vec::new);
     }
@@ -215,14 +224,14 @@ fn held_uses<'s>(scopes: &Scopes<'_, 's>, held: Held<'s>) -> Uses<'s> {
     if held.mode == Mode::Query {
         return pending_uses(scopes, site, held);
     }
-    let member = Some(parent).filter(|parent| held.mode == Mode::Rows && parent.is("MemberExpression") && parent.node("object") == Some(site))?;
+    let member = Some(parent).filter(|parent| matches!(held.mode, Mode::Rows | Mode::Settled) && parent.is("MemberExpression") && parent.node("object") == Some(site))?;
     member_uses(member, site, held)
 }
 
 /// `isWhole`.
 fn is_whole<'s>(scopes: &Scopes<'_, 's>, held: Held<'s>, cap: Option<&Cap>) -> bool {
     let site = outer_of(held.node);
-    let checked = cap.filter(|_| held.mode != Mode::Query);
+    let checked = cap.filter(|_| !matches!(held.mode, Mode::Query | Mode::Settled));
     checked.is_some_and(|cap| is_whole_result(scopes, site, Subject { rows: held.rows.unwrap_or(site), cap }))
 }
 

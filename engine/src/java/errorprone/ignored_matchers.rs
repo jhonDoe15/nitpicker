@@ -40,9 +40,9 @@ fn time_allowed(method: &Method, receiver: &str) -> bool {
         || (!method.is_static && on(["java.time.temporal.ValueRange", "org.threeten.bp.temporal.ValueRange"]) && name == "checkValidValue")
 }
 
-/// Whether the method, called on a value of the type `receiver` and declared in `declaring` (a class of the package
-/// `package`), is one whose result must be used. `file_package` is the package of the file that makes the call.
-pub fn expected(index: &TypeIndex, receiver: &str, declaring: &str, package: &str, method: &Method, file_package: &str) -> bool {
+/// Whether the method, called on a value of the type `receiver` and declared in a class of the package
+/// `package`, is one whose result must be used. `file_package` is the package of the file that makes the call.
+pub fn expected(index: &TypeIndex, receiver: &str, package: &str, method: &Method, file_package: &str) -> bool {
     let name = method.name.as_str();
     let under = |above: &str| index.is_subtype(receiver, above);
     let simple = method.is_static;

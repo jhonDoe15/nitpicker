@@ -42,9 +42,8 @@ fn rank(value: &str) -> u8 {
     }
 }
 
-/// A `@SuppressWarnings` annotation and its string values, by node.
+/// The string values of a `@SuppressWarnings` annotation, by node.
 pub struct Warning {
-    pub annotation: u32,
     pub parts: Vec<(u32, String)>,
 }
 
@@ -131,10 +130,10 @@ impl Suppressions {
         self.used_parts.borrow().contains(&part)
     }
 
-    /// The marked comments that silenced nothing: line and byte offset of each.
-    pub fn unused_comments(&self) -> Vec<(usize, usize)> {
+    /// The marked comments that silenced nothing: the byte offset of each.
+    pub fn unused_comments(&self) -> Vec<usize> {
         let used = self.used_lines.borrow();
-        self.comments.iter().filter(|(line, _)| !used.contains(line)).map(|(line, byte)| (*line, *byte)).collect()
+        self.comments.iter().filter(|(line, _)| !used.contains(line)).map(|(_, byte)| *byte).collect()
     }
 
     pub fn annotated(&self) -> bool {
@@ -191,5 +190,5 @@ pub fn warning(tree: &PmdTree, file: &SourceFile, resolver: &Resolver, annotatio
             }
         }
     }
-    Some(Warning { annotation, parts })
+    Some(Warning { parts })
 }

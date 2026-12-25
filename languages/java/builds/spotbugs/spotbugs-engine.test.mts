@@ -18,7 +18,6 @@ import { flagValue, runSetting } from '../test-support/engine-flags.mts';
 import {
   ON_ENGINE,
   SPOTBUGS_ENGINE_SARIF,
-  spotbugsOnEngine,
   spotbugsPlanOf,
   startSpotbugsOnEngine,
   type SpotbugsEnginePlan,
@@ -31,6 +30,7 @@ import {
 } from './detectors/spotbugs-detectors.mts';
 import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './detectors/spotbugs-dropped.mts';
 import { lombokPlanOf, processorPlanOf } from './test-support/processor-plans.mts';
+import { finishedSpotbugsRun } from './test-support/finished-run.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
@@ -81,12 +81,12 @@ function sarifResults(plan: SpotbugsEnginePlan): readonly unknown[] {
   return listOf(fieldOf(listOf(fieldOf(sarif, 'runs'))[0], 'results'));
 }
 
-describe('spotbugsOnEngine', () => {
+describe('finishedSpotbugsRun', () => {
   it('runs the rebuilt patterns and leaves SpotBugs the rest', () => {
     const plan = planIn();
     const started: Started[] = [];
 
-    const added = spotbugsOnEngine(plan, environment, {
+    const added = finishedSpotbugsRun(plan, environment, {
       run: engineWriting(
         { findings: [finding('EI_EXPOSE_REP', RETURNED), finding('CT_CONSTRUCTOR_THROW', THROWN)] },
         started,
@@ -135,7 +135,7 @@ describe('spotbugsOnEngine', () => {
       const plan = planIn();
       const lines: string[] = [];
 
-      const added = spotbugsOnEngine(plan, environment, {
+      const added = finishedSpotbugsRun(plan, environment, {
         run,
         log: { write: (text: string) => lines.push(text) },
       });
@@ -157,15 +157,15 @@ describe('spotbugsOnEngine', () => {
     const left = spotbugsArgumentsFor(plan.reportDir, ON_ENGINE);
 
     expect(
-      spotbugsOnEngine(plan, { ...environment, NITPICKER_ENGINE: 'off' }, { run }),
+      finishedSpotbugsRun(plan, { ...environment, NITPICKER_ENGINE: 'off' }, { run }),
     ).toStrictEqual(left);
     expect(sarifResults(plan)).toStrictEqual([]);
     expect(noticeIn(plan)).toEqual(skipped(NO_ENGINE_REASON));
     expect(
-      spotbugsOnEngine({ ...plan, javaHome: plan.reportDir }, environment, { run }),
+      finishedSpotbugsRun({ ...plan, javaHome: plan.reportDir }, environment, { run }),
     ).toStrictEqual(left);
     expect(noticeIn(plan)).toEqual(skipped(noJdkReason(plan.reportDir)));
-    expect(spotbugsOnEngine({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
+    expect(finishedSpotbugsRun({ ...plan, sources: [] }, environment, { run })).toStrictEqual([]);
     expect(noticeIn(plan)).toEqual({
       ...skipped('the module has no Java source'),
       ranInstead: true,
@@ -177,7 +177,7 @@ describe('spotbugsOnEngine', () => {
     const plan = planIn();
     const messages: string[] = [];
 
-    const added = spotbugsOnEngine(plan, environment, {
+    const added = finishedSpotbugsRun(plan, environment, {
       log: { write: (text) => messages.push(text) },
     });
 
@@ -195,10 +195,10 @@ describe('spotbugsOnEngine', () => {
     const started: Started[] = [];
     const run = engineWriting({ findings: [] }, started);
 
-    spotbugsOnEngine({ ...plan, release: '8', source: '11' }, environment, { run });
-    spotbugsOnEngine({ ...plan, source: '1.8' }, environment, { run });
-    spotbugsOnEngine({ ...plan, release: UNRESOLVED_RELEASE }, environment, { run });
-    spotbugsOnEngine(plan, environment, { run });
+    finishedSpotbugsRun({ ...plan, release: '8', source: '11' }, environment, { run });
+    finishedSpotbugsRun({ ...plan, source: '1.8' }, environment, { run });
+    finishedSpotbugsRun({ ...plan, release: UNRESOLVED_RELEASE }, environment, { run });
+    finishedSpotbugsRun(plan, environment, { run });
 
     const levels = started.map(({ argumentList }) =>
       argumentList.filter((argument) => /^(--release|--source|8|1\.8)$/u.test(argument)),
@@ -244,8 +244,8 @@ describe('spotbugsOnEngine', () => {
     const started: Started[] = [];
     const run = engineWriting({ findings: [finding('CT_CONSTRUCTOR_THROW', THROWN)] }, started);
 
-    const added = spotbugsOnEngine(lombokPlanIn('1.18.38'), environment, { run });
-    const plain = spotbugsOnEngine(plan, environment, { run });
+    const added = finishedSpotbugsRun(lombokPlanIn('1.18.38'), environment, { run });
+    const plain = finishedSpotbugsRun(plan, environment, { run });
 
     expect(added[0]).toBe('-omitVisitors');
     expect(added[1]?.split(',').includes('ConstructorThrow')).toBe(true);
@@ -268,8 +268,8 @@ describe('spotbugsOnEngine', () => {
     const started: Started[] = [];
     const run = engineWriting({ findings: [] }, started);
 
-    const added = spotbugsOnEngine(lombokPlan, environment, { run });
-    const plain = spotbugsOnEngine({ ...plan, classes }, environment, { run });
+    const added = finishedSpotbugsRun(lombokPlan, environment, { run });
+    const plain = finishedSpotbugsRun({ ...plan, classes }, environment, { run });
 
     const omitted = (argumentList: readonly string[]): string[] =>
       (argumentList[argumentList.indexOf('-omitVisitors') + 1] ?? '').split(',');
@@ -328,7 +328,7 @@ describe('spotbugsOnEngine', () => {
     const started: Started[] = [];
     const messages: string[] = [];
 
-    const left = spotbugsOnEngine(lombokPlanIn(version, extra), environment, {
+    const left = finishedSpotbugsRun(lombokPlanIn(version, extra), environment, {
       run: engineWriting({ findings: [] }, started),
       log: { write: (text) => messages.push(text) },
     });
@@ -342,7 +342,7 @@ describe('spotbugsOnEngine', () => {
     const started: Started[] = [];
     const plan = processorPlanIn();
 
-    const left = spotbugsOnEngine(plan, environment, {
+    const left = finishedSpotbugsRun(plan, environment, {
       run: engineWriting({ findings: [] }, started),
     });
 
@@ -383,7 +383,7 @@ describe('spotbugsOnEngine', () => {
   it('hands every pattern but the deliberate drops back to SpotBugs when a source does not parse', () => {
     const plan = planIn();
 
-    const added = spotbugsOnEngine(plan, environment, {
+    const added = finishedSpotbugsRun(plan, environment, {
       run: engineWriting({ findings: [], syntaxErrorFiles: ['/src/p/A.java'] }),
     });
 
@@ -400,7 +400,7 @@ describe('spotbugsOnEngine', () => {
   it('takes the Lombok version the build names when the processor path has no manifest', () => {
     const started: Started[] = [];
 
-    spotbugsOnEngine(lombokPlanIn(undefined, { lombokVersion: '1.18.38' }), environment, {
+    finishedSpotbugsRun(lombokPlanIn(undefined, { lombokVersion: '1.18.38' }), environment, {
       run: engineWriting({ findings: [] }, started),
     });
 

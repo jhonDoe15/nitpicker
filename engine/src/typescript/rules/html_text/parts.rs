@@ -25,7 +25,6 @@ pub enum Part<'s> {
 
 pub struct Fragment<'s> {
     pub texts: Vec<String>,
-    pub values: Vec<Node<'s>>,
     pub parts: Vec<Part<'s>>,
 }
 
@@ -86,7 +85,7 @@ pub fn fragment_of(node: Node) -> Option<Fragment> {
             parts.push(Part::Text(text.clone()));
             parts.extend(expressions.get(index).copied().map(Part::Value));
         }
-        return Some(Fragment { texts, values: expressions, parts });
+        return Some(Fragment { texts, parts });
     }
     if !node.is("BinaryExpression") || node.text("operator").as_deref() != Some("+") {
         return None;
@@ -94,8 +93,8 @@ pub fn fragment_of(node: Node) -> Option<Fragment> {
     let operands = operands_of(node, "+");
     let parts: Vec<Part> = operands.iter().map(|operand| string_value(Some(*operand)).map_or(Part::Value(*operand), Part::Text)).collect();
     let texts: Vec<String> = parts.iter().filter_map(|part| if let Part::Text(text) = part { Some(text.clone()) } else { None }).collect();
-    let values: Vec<Node> = parts.iter().filter_map(|part| if let Part::Value(value) = part { Some(*value) } else { None }).collect();
-    (!texts.is_empty() && !values.is_empty()).then_some(Fragment { texts, values, parts })
+    let valued = parts.iter().any(|part| matches!(part, Part::Value(_)));
+    (!texts.is_empty() && valued).then_some(Fragment { texts, parts })
 }
 
 /// `isFragmentTop`.

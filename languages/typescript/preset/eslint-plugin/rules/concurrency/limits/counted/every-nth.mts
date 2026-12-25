@@ -21,13 +21,15 @@ function counts(node: TSESTree.Node, name: string): boolean {
 }
 
 function added(node: TSESTree.Node): TSESTree.Node {
+  let first = node;
   const terms = [node];
   for (const term of terms) {
+    first = term;
     if (term.type === AST_NODE_TYPES.BinaryExpression && term.operator === '+') {
       terms.push(term.left);
     }
   }
-  return terms.at(-1) ?? node;
+  return first;
 }
 
 function isCounter(node: TSESTree.Node, { list, statement }: Loop): boolean {

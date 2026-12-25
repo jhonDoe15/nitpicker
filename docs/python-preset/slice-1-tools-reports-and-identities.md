@@ -88,4 +88,4 @@ directory>` or `test-runs/unittest_timings.py <report> discover` (unittest's own
   exits 2 when nothing new failed and no head test failed (failing head tests exit 1), and a snapshot with a tool error is not compared, as for Java; the other analyzer is.
 - **Not included.** Multi-project
   repositories are analyzed one project root at a time. On Windows, CI runs a sample project
-  ([compatibility](compatibility.md)). Mutation testing there needs WSL (see slice 6).
+  ([compatibility](../compatibility.md)). Mutation testing there needs WSL (see slice 6).

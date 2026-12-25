@@ -16,7 +16,7 @@ import {
   requestIdOf,
   submitEffectsModule,
 } from './effects-requests.mts';
-import { EFFECTS_ENGINE_REQUEST, finishGradleEffects } from './gradle-effects.mts';
+import { EFFECTS_ENGINE_REQUEST, startGradleEffects } from './gradle-effects.mts';
 import { requestedOutputs } from './test-support/requested-outputs.mts';
 
 const projectWith = useTempProjects('nitpicker-effects-requests-');
@@ -204,7 +204,7 @@ describe('startGradleEffects with an engine session', () => {
     }
     const started: number[] = [];
 
-    finishGradleEffects(roots, { environment, run: recordingRun(started) });
+    startGradleEffects(roots, { environment, run: recordingRun(started) })();
 
     expect(started).toEqual([]);
     expect(readFileSync(path.join(roots[0] ?? '', 'effects.json'), 'utf8')).toBe(
@@ -219,7 +219,7 @@ describe('startGradleEffects with an engine session', () => {
     answered(roots[0] ?? '');
     const started: number[] = [];
 
-    finishGradleEffects(roots, { environment, run: recordingRun(started) });
+    startGradleEffects(roots, { environment, run: recordingRun(started) })();
 
     expect(started).toEqual([2]);
   });
@@ -230,7 +230,7 @@ describe('startGradleEffects with an engine session', () => {
     answered(roots[0] ?? '');
     const started: number[] = [];
 
-    finishGradleEffects(roots, { environment, run: recordingRun(started) });
+    startGradleEffects(roots, { environment, run: recordingRun(started) })();
 
     expect(started).toEqual([2]);
   });

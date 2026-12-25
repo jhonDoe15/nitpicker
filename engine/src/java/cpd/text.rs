@@ -62,7 +62,6 @@ pub struct Malformed {
 
 struct Piece {
     in_start: usize,
-    in_len: usize,
     out_start: usize,
     out_len: usize,
 }
@@ -112,7 +111,7 @@ pub fn translated(input: &[u16]) -> Result<Translated, Malformed> {
         if pieces.is_empty() || first > copied {
             push(&mut pieces, &mut text, copied, &input[copied..first]);
         }
-        pieces.push(Piece { in_start: first, in_len: off + 4 - first, out_start: text.len(), out_len: 1 });
+        pieces.push(Piece { in_start: first, out_start: text.len(), out_len: 1 });
         text.push(value);
         copied = off + 4;
         at = copied;
@@ -127,7 +126,7 @@ pub fn translated(input: &[u16]) -> Result<Translated, Malformed> {
 }
 
 fn push(pieces: &mut Vec<Piece>, text: &mut Vec<u16>, start: usize, units: &[u16]) {
-    pieces.push(Piece { in_start: start, in_len: units.len(), out_start: text.len(), out_len: units.len() });
+    pieces.push(Piece { in_start: start, out_start: text.len(), out_len: units.len() });
     text.extend_from_slice(units);
 }
 
