@@ -9,6 +9,7 @@ mod documented;
 mod names;
 mod refusal;
 mod script_fields;
+mod scripts;
 mod sites;
 mod syntax;
 mod targets;
@@ -244,9 +245,6 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
     let mut names = HashMap::new();
     for (name, _) in &input.files {
         let file = cx.file(name)?;
-        if documented::is_script(name) && !documented::reads_documented_types_alike(&cx.table(file), input.implicit_any) {
-            return Ok(handed_back(format!("{name} declares types in documentation comments that the two compilers read differently")));
-        }
         if mixes_export_forms(&cx.table(file)) {
             return Ok(handed_back(format!("{name} has `export =` beside other exports, which the two compilers resolve differently")));
         }
@@ -256,9 +254,8 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
         names.insert(file, exported_names);
         files.push(file);
     }
-    let scripts: Vec<(&String, Rc<NodeTable>)> = input.files.iter().zip(&files).filter(|((name, _), _)| documented::is_script(name)).map(|((name, _), file)| (name, cx.table(*file))).collect();
-    if let Some(name) = script_fields::differing_script(&scripts) {
-        return Ok(handed_back(format!("{name} gives a class fields that the two compilers read differently")));
+    if let Some(reason) = scripts::difference(&mut cx, &files, input.implicit_any)? {
+        return Ok(handed_back(reason));
     }
     for file in &files {
         let table = cx.table(*file);

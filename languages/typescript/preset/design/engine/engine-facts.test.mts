@@ -33,6 +33,7 @@ const MODEL = [
   '  /** @returns {string[]} */',
   '  lines() { return this.items; }',
   '}',
+  "export const KEY = 'parts';",
 ].join('\n');
 
 function projectWith(source: string): string {
@@ -106,17 +107,49 @@ const READ_ALIKE = {
   ].join('\n'),
   'parameter tags above a property that is no function':
     'export const props = {\n  /** @param {object} event @param {string} [reason] */\n  onChange: String,\n};',
+  'the result of a function that returns plain data in nested parameter properties': [
+    'function measure(all) { return [{ size: all.length }]; }',
+    '/** @param {object} o @param {ReturnType<measure>} o.sizes */',
+    'export function f({ sizes }) { return sizes.map((one) => one.size); }',
+  ].join('\n'),
+  'members with documented modifiers': [
+    'export class K {',
+    '  /** @private */ parts = [];',
+    '  /** @protected */ add() { this.parts.push(1); }',
+    '  /** @override */ toJSON() { return this.parts; }',
+    '}',
+  ].join('\n'),
+  'fields a constructor assigns over inherited ones': [
+    'class Base { constructor() { this.parts = []; } }',
+    'export class K extends Base { constructor() { super(); this.parts = [1]; this.name = 1; } }',
+  ].join('\n'),
+  'members that only refuse to run':
+    'export class K {\n  go() { throw new Error(`go is not implemented`); }\n  run() { throw new NotImplementedError(); }\n  stop() { throw new Error("stopped"); }\n  end() { throw this.error; }\n}',
   'fields that are only assigned': [
     'export class K {',
-    '  constructor(name) { this.name = name; this.parts = []; /** @type {string} */ this.label; }',
+    '  constructor(name) { this.name = name; this.parts = []; }',
     '  /** @returns {string[]} */',
     "  add() { this['extra'] = {}; this.parts.push('a'); return this.parts; }",
     '}',
   ].join('\n'),
 };
 
+const PLACES = {
+  'a property':
+    'export const all = { /** @type {(x: string) => number} */ size: (x) => x.length };',
+  'a method':
+    'export class K { /** @type {(x: string) => number} */ size(x) { return x.length; } }',
+  'a cast':
+    'export const size = /** @type {(x: string) => number} */ ((x) => x.length);\nexport const one = size("a");',
+  'a returned function':
+    'export function make() { /** @type {(x: string) => number} */\n  return (x) => x.length; }',
+  'an assignment':
+    '/** @type {(x: string) => number} */\nmake.size = (x) => x.length;\nexport function make() {}',
+  'an inline parameter': 'export class K { add(/** @type {string} */ name) { this.name = name; } }',
+};
+
 const COMMENTS = 'declares types in documentation comments';
-const FIELDS = 'gives a class fields';
+const FIELDS = 'gives a class members';
 
 const READ_DIFFERENTLY = {
   'a function type on a function': [
@@ -157,6 +190,58 @@ const READ_DIFFERENTLY = {
     COMMENTS,
     'export const all = [{}].map(/** @param {object} o @param {(() => void)} [o.done] */ ({ done }) => { done?.(); });',
   ],
+  'a constructor function in options with a default': [
+    COMMENTS,
+    '/** @param {object} o @param {new () => object} [o.make] */\nexport function f({ make } = {}) { return make; }',
+  ],
+  'a call signature in options with a default': [
+    COMMENTS,
+    '/** @param {object} o @param {{ (): void }} [o.done] */\nexport function f({ done } = {}) { done?.(); }',
+  ],
+  'an enum tag': [
+    COMMENTS,
+    '/** @enum {string} */\nexport const E = { A: "a" };\n/** @param {E} e */\nexport function f(e) { return e; }',
+  ],
+  'a type with a satisfies tag beside it': [
+    COMMENTS,
+    '/** @type {(x: string) => number} @satisfies {Function} */\nexport const f = (x) => x.length;',
+  ],
+  'a type alias of a library alias': [
+    COMMENTS,
+    '/** @typedef {(Record<string, string>)} H */\n/** @param {H} h */\nexport function f(h) { return h; }',
+  ],
+  'a parameter tag without a name': [
+    COMMENTS,
+    '/** @param {string} */\nexport function f(s) { return s; }',
+  ],
+  'a value named as a type': [
+    COMMENTS,
+    'const sizes = { a: 1 };\n/** @param {sizes} s */\nexport function f(s) { return s; }',
+  ],
+  'the result of a function that returns a project type in nested parameter properties': [
+    COMMENTS,
+    "import { Cart } from './model.js';\nfunction make() { return new Cart(); }\n/** @param {object} o @param {ReturnType<make>} o.cart */\nexport function f({ cart }) { return cart.lines(); }",
+  ],
+  'the result of a function named as a type': [
+    COMMENTS,
+    'function measure() { return { size: 1 }; }\n/** @param {ReturnType<measure>} m */\nexport function f(m) { return m; }',
+  ],
+  'a value of an imported module': [
+    COMMENTS,
+    "/** @param {import('./model.js')['KEY']} k */\nexport function f(k) { return k; }",
+  ],
+  'a tag that names another parent': [
+    COMMENTS,
+    "import { Cart } from './model.js';\n/** @extends {Cart} */\nexport class K extends Missing { m() { return this.items; } }",
+  ],
+  'a default callback that returns a literal': [
+    COMMENTS,
+    'export const f = ({ allow = () => false } = {}) => allow();',
+  ],
+  'a default callback with a block that returns a literal': [
+    COMMENTS,
+    "export function f({ name = function () { return 'a'; } } = {}) { return name(); }",
+  ],
   'a field set through another name for this': [
     FIELDS,
     'export class K { constructor() { const self = this; self.parts = []; } }',
@@ -168,6 +253,26 @@ const READ_DIFFERENTLY = {
   'a field named by a symbol': [
     FIELDS,
     'export class K { constructor() { this[Symbol.iterator] = []; } }',
+  ],
+  'a field named by an imported constant': [
+    FIELDS,
+    "import { KEY } from './model.js';\nexport class K { m() { this[KEY] = []; } }",
+  ],
+  'a method that assigns an inherited field': [
+    FIELDS,
+    'class Base { constructor() { this.parts = 1; } }\nexport class K extends Base { m() { this.parts = []; } }',
+  ],
+  'a class that extends a constructor function': [
+    FIELDS,
+    'const Base = function () { this.parts = []; };\nexport class K extends Base { m() { return this.parts; } }',
+  ],
+  'a field set to nothing': [
+    FIELDS,
+    'export class K { constructor() { this.parts = void 0; } m() { this.parts = []; } }',
+  ],
+  'a field that is only named': [
+    FIELDS,
+    'export class K { constructor(o) { this.o = "a" in o;\n/** @type {string} */ this.name; } }',
   ],
   'a member put on the prototype of a class': [FIELDS, 'export class K {}\nK.prototype.parts = 1;'],
   'a member put on the prototype of a parent': [
@@ -184,6 +289,16 @@ describe.runIf(hasEngine)('scripts that declare types in documentation comments'
     expect(factsWith(root, 'required')).toEqual(withJavascriptOracle(() => factsOf(root)));
   });
 
+  it.each(Object.entries(PLACES))(
+    'gives the Node facts on the engine for a type above %s',
+    (_, source) => {
+      const root = projectWith(source);
+
+      expect(handedBack(root)).toBeUndefined();
+      expect(factsWith(root, 'required')).toEqual(withJavascriptOracle(() => factsOf(root)));
+    },
+  );
+
   it.each(Object.entries(READ_DIFFERENTLY))(
     'hands the design check back to Node for %s',
     (_, [reason, source]) => {
@@ -195,6 +310,19 @@ describe.runIf(hasEngine)('scripts that declare types in documentation comments'
       expect(factsWith(root, 'required')).toEqual(withJavascriptOracle(() => factsOf(root)));
     },
   );
+
+  it.each([
+    'const cart = require("./model.js");\nexport const c = cart;',
+    'function f() {}\nmodule.exports = { f };',
+    'function f() {}\nexports.f = f;',
+  ])('hands a project with documented types and a CommonJS module back to Node: %s', (source) => {
+    const root = projectWith(source);
+
+    expect(String(handedBack(root)).split('/').at(-1)).toBe(
+      'case.js is a CommonJS module in a project that declares types or fields the JavaScript way',
+    );
+    expect(factsWith(root, 'required')).toEqual(withJavascriptOracle(() => factsOf(root)));
+  });
 
   it('hands object back to Node where implicit any is allowed', () => {
     const root = projectWith('/** @param {object} o */\nexport function f(o) { return o; }');

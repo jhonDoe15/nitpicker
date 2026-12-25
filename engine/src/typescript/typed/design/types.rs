@@ -447,7 +447,7 @@ fn property_fields(cx: &mut Cx, index: usize) -> Found<Vec<Value>> {
         let assigned = values.get(&name).cloned().unwrap_or_default();
         let own_values = usize::from(initializer.is_some()) + assigned.len();
         let mutable = own_values > 0 && !is_readonly_type(t, t.child(declared, "type")) && is_mutable_value(t, initializer).eq(&initializer.is_some()) && assigned.iter().all(|value| is_mutable_value(&table, Some(*value)));
-        let private = declared_name_node(t, declared).is_some_and(|name| t.kind(name) == K::PRIVATE_IDENTIFIER) || has_modifier(t, declared, K::PRIVATE_KEYWORD) || has_modifier(t, declared, K::PROTECTED_KEYWORD);
+        let private = declared_name_node(t, declared).is_some_and(|name| t.kind(name) == K::PRIVATE_IDENTIFIER) || t.has_effective_modifier(declared, K::PRIVATE_KEYWORD) || t.has_effective_modifier(declared, K::PROTECTED_KEYWORD);
         fields.push(field(name, mutable, private));
     }
     Ok(fields)

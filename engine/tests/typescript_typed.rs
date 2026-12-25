@@ -144,7 +144,7 @@ fn design_facts_list_implemented_and_extended_types() {
     };
     let input = std::env::temp_dir().join(format!("nitpicker-engine-heritage-{}.json", std::process::id()));
     let files = [file("ports.ts"), file("impl.ts")];
-    let request = serde_json::json!({ "files": files, "anySpecifier": false, "pathPrefixes": [], "published": false });
+    let request = serde_json::json!({ "files": files, "anySpecifier": false, "pathPrefixes": [], "published": false, "implicitAny": false });
     std::fs::write(&input, request.to_string()).expect("input");
     let output = engine(&compiler, &project.join("tsconfig.json"), "design", &["--input", &format!("design={}", input.display())]);
     let _ = std::fs::remove_file(&input);

@@ -537,7 +537,7 @@ fn is_entry(cx: &mut Cx, index: usize) -> Found<bool> {
     };
     // Decorators count where the language allows them: not on a constructor or a signature.
     let decorated = |node: u32| matches!(t.kind(node), K::PROPERTY_DECLARATION | K::METHOD_DECLARATION | K::GET_ACCESSOR | K::SET_ACCESSOR | K::CLASS_DECLARATION | K::CLASS_EXPRESSION) && has_modifier(t, node, K::DECORATOR);
-    if has_modifier(t, member, K::OVERRIDE_KEYWORD) || decorated(member) || site.name.starts_with("[Symbol.") {
+    if t.has_effective_modifier(member, K::OVERRIDE_KEYWORD) || decorated(member) || site.name.starts_with("[Symbol.") {
         return Ok(true);
     }
     let class = site.class_entry.map(|entry| cx.registry.entries[entry].node);

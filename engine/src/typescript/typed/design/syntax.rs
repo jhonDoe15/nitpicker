@@ -254,7 +254,7 @@ pub fn has_modifier(t: T, node: u32, kind: u32) -> bool {
 }
 
 pub fn is_hidden(t: T, member: u32) -> bool {
-    name_of(t, member).is_some_and(|name| t.kind(name) == K::PRIVATE_IDENTIFIER) || has_modifier(t, member, K::PRIVATE_KEYWORD) || has_modifier(t, member, K::PROTECTED_KEYWORD)
+    name_of(t, member).is_some_and(|name| t.kind(name) == K::PRIVATE_IDENTIFIER) || t.has_effective_modifier(member, K::PRIVATE_KEYWORD) || t.has_effective_modifier(member, K::PROTECTED_KEYWORD)
 }
 
 /// Parameters without a leading `this`.
