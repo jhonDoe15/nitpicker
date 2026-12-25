@@ -5,15 +5,12 @@ import {
 } from '../../catalog/rules/review-rule-names.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { exceptionHint as exceptionHintUntyped } from '../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { inModule } from '../../builds/paths/module-path.mts';
-import { projectFilesUnder as projectFilesUnderUntyped } from '../../../../shared/project-files/project-files.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { TEST_DECLARATION } from '../test-runtime/test-markers.mts';
 import { isAbstract } from '../test-runtime/test-sources.mts';
-
-const exceptionHint: (rule: string, file: string) => string = exceptionHintUntyped;
-const projectFilesUnder: (directory: string) => string[] = projectFilesUnderUntyped;
 
 export type UnrunContext = {
   readonly projectRoot: string;

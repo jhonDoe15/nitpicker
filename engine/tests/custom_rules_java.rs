@@ -7,7 +7,7 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/custom-r
 
 fn engine(args: &[&str], xpath_rules: Option<&str>) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(args).current_dir(ROOT).env_remove("NP_XPATH_RULES");
+    command.args(args).current_dir(ROOT);
     if let Some(path) = xpath_rules {
         command.arg("--xpath-rules").arg(path);
     }

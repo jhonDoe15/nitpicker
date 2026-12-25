@@ -4,16 +4,13 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import {
-  relevantFacts as untypedRelevantFacts,
-  solveFacts as untypedSolveFacts,
-} from '../../../../../../shared/logic/sync/solve-facts.mts';
-import {
-  foldTerm as untypedFoldTerm,
-  isComparison as untypedIsComparison,
-  key as untypedKey,
-  not as untypedNot,
-  term as untypedTerm,
-  withRange as untypedWithRange,
+  foldTerm,
+  isComparison,
+  key,
+  not,
+  term,
+  withRange,
+  rangeKey,
 } from '../../../../../../shared/logic/terms.mts';
 import type { SourceCode } from '../typed/node-views.mts';
 import { ts } from '../typed/typescript-views.mts';
@@ -22,7 +19,7 @@ import { toTerm, type Term } from '../analysis/logic/estree-terms.mts';
 import { withPredicateCalls } from './predicate-calls/predicate-calls.mts';
 import { withModels } from './models/value-models.mts';
 import { unsteadyReads, withUnsteadyReads } from './models/property-kinds.mts';
-import { inside, rangeKey } from './syntax.mts';
+import { inside } from './syntax.mts';
 
 export type Fact = {
   readonly term: Term;
@@ -30,19 +27,6 @@ export type Fact = {
   readonly readsMembers: boolean;
   readonly reason: string | undefined;
 };
-type Range = readonly [number, number];
-
-const foldTerm: <Result>(root: Term, combine: (node: Term, results: Result[]) => Result) => Result =
-  untypedFoldTerm;
-const isComparison: (node: Term) => boolean = untypedIsComparison;
-const key: (root: Term) => string = untypedKey;
-const not: (operand: Term) => Term = untypedNot;
-const term: (kind: string, value?: string) => Term = untypedTerm;
-const withRange: (node: Term, range: Range | undefined) => Term = untypedWithRange;
-
-export const relevantFacts: (facts: readonly Fact[], names: ReadonlySet<string>) => Fact[] =
-  untypedRelevantFacts;
-export const solveFacts: (conditions: readonly Term[], query: Term) => string = untypedSolveFacts;
 
 const RELATIONS = new Set(['<', '<=', '>', '>=']);
 const MEMBER_KINDS = new Set(['member', 'index', 'call']);

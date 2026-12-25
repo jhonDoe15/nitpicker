@@ -705,9 +705,15 @@ impl<'a> Resolver<'a> {
                     if !super::super::helpers::has_modifier(statement, "final") {
                         return None;
                     }
-                    let value = self.constant_number(declarator.field("value")?)?;
+                    if let Some(known) = self.numbers.borrow().get(&declarator.id()) {
+                        return *known;
+                    }
+                    self.numbers.borrow_mut().insert(declarator.id(), None);
                     let written = self.file.text_of(statement.field("type")?);
-                    return if self.inferred_local(written) { Some(value) } else { cast(written, value) };
+                    let value = declarator.field("value").and_then(|value| self.constant_number(value));
+                    let value = if self.inferred_local(written) { value } else { value.and_then(|value| cast(written, value)) };
+                    self.numbers.borrow_mut().insert(declarator.id(), value);
+                    return value;
                 }
             }
             scope = crate::engine::source::parent(node);
@@ -1956,6 +1962,8 @@ impl<'a> Resolver<'a> {
                 wait(pattern, &mut pending);
                 continue;
             };
+            // A captured wildcard gives its upper bound, never the bound of a `? super`.
+            let actual = self.plain(actual);
             let pattern = match (pattern, &actual) {
                 (Type::Array(element), kind) if method.varargs && position + 1 == arguments.len() && !matches!(kind, Type::Array(_)) => element,
                 (other, _) => other,

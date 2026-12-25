@@ -1,12 +1,5 @@
 import { isPlainObject } from '../../../../../../shared/values/readers.mts';
-import {
-  compilePsiProgram as untypedCompilePsiProgram,
-  gradleClasspath as untypedGradleClasspath,
-  pinnedKotlinCompiler as untypedPinnedKotlinCompiler,
-  prepareCompiler as untypedPrepareCompiler,
-  runPsiProgram as untypedRunPsiProgram,
-  writeSources as untypedWriteSources,
-} from '../../../test-support/kotlin/kotlin-psi-program.mts';
+import { runPsiProgram as untypedRunPsiProgram } from '../../../test-support/kotlin/kotlin-psi-program.mts';
 
 type Named = {
   readonly id: string;
@@ -36,31 +29,6 @@ export type PsiRun = {
     readonly [field: string]: unknown;
   };
 };
-
-type PrepareInput = {
-  readonly workspace: string;
-  readonly project: string;
-  readonly gradle: string;
-  readonly environment: Readonly<Record<string, string | undefined>>;
-};
-
-export const pinnedKotlinCompiler: () => string | undefined = untypedPinnedKotlinCompiler;
-export const writeSources: (
-  workspace: string,
-  name: string,
-  files: Readonly<Record<string, string>>,
-) => string = untypedWriteSources;
-export const gradleClasspath: (input: {
-  readonly gradle: string;
-  readonly project: string;
-  readonly workspace: string;
-}) => { readonly javaHome: string; readonly classpath: string } = untypedGradleClasspath;
-export const compilePsiProgram: (input: {
-  readonly java: string | undefined;
-  readonly classpath: string;
-  readonly workspace: string;
-}) => string = untypedCompilePsiProgram;
-export const prepareCompiler: (input: PrepareInput) => PsiCompiler = untypedPrepareCompiler;
 function isMetrics(value: unknown): value is PsiRun['metrics'] {
   return isPlainObject(value) && Array.isArray(value['functions']);
 }

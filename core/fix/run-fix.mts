@@ -1,26 +1,17 @@
 import { spawnSyncWithOutputFile } from '../tooling/output-file/output-file.mts';
 import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
-import { dryRun as untypedDryRun } from './dry-run/dry-run.mts';
-import {
-  createJournal as untypedCreateJournal,
-  journalWriter as untypedJournalWriter,
-} from './dry-run/journal.mts';
-import { fixerError as untypedFixerError } from './tool-steps/commands/fix-command.mts';
-import { directWriter as untypedDirectWriter } from './engine/writer.mts';
-import { lowerBaseline as untypedLowerBaseline } from './all-files/lower-baseline.mts';
-import { verifyFixes as untypedVerifyFixes } from './verify/verify-fixes.mts';
+import { dryRun } from './dry-run/dry-run.mts';
+import { createJournal, journalWriter } from './dry-run/journal.mts';
+import { fixerError } from './tool-steps/commands/fix-command.mts';
+import { directWriter } from './engine/writer.mts';
+import { lowerBaseline } from './all-files/lower-baseline.mts';
+import { verifyFixes } from './verify/verify-fixes.mts';
 import { languageFixer } from './language-fixers.mts';
 import { allRecipes } from './recipes/all-recipes.mts';
-import { emptyRuleNotes as untypedEmptyRuleNotes } from './status/rule-notes.mts';
+import { emptyRuleNotes } from './status/rule-notes.mts';
 import { fieldOf, optionalText, textsOf } from '../../shared/values/readers.mts';
 import type { Journal, LeftOutFix } from './dry-run/journal-types.mts';
-import type {
-  DryRunPlan,
-  FixInvocation,
-  FixOutcome,
-  FixSettings,
-  FixWriter,
-} from './typed/fix-types.mts';
+import type { FixInvocation, FixOutcome, FixSettings, FixWriter } from './typed/fix-types.mts';
 
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 
@@ -54,46 +45,6 @@ export type FixOptions = Omit<RunOptions, 'selectedRules'> & {
   readonly selectedRules: readonly string[] | undefined;
 };
 
-const dryRun: (options: {
-  readonly repositoryRoot: string;
-  readonly journal: Journal;
-  readonly run: () => Promise<FixOutcome>;
-}) => Promise<{ readonly result: FixOutcome; readonly recovered: readonly string[] } & DryRunPlan> =
-  untypedDryRun;
-const createJournal: (projectRoot: string) => Journal = untypedCreateJournal;
-const journalWriter: (journal: Journal) => FixWriter = untypedJournalWriter;
-const directWriter: (projectRoot: string) => FixWriter = untypedDirectWriter;
-const fixerError: (tool: string, error: unknown) => unknown = untypedFixerError;
-const verifyFixes: (options: {
-  readonly journal: Journal;
-  readonly analyze: unknown;
-  readonly mode: string;
-  readonly rollback: 'whole-files' | 'bad-fixes';
-}) => Promise<{
-  readonly rolledBack: readonly RolledBack[];
-  readonly leftOut: readonly LeftOutFix[];
-  readonly notes: readonly string[];
-}> = untypedVerifyFixes;
-const lowerBaseline: (options: {
-  readonly projectRoot: string;
-  readonly writer: FixWriter;
-  readonly config: unknown;
-  readonly selectedRules: readonly string[];
-  readonly fixedFindings: readonly string[];
-}) => {
-  readonly notes: readonly string[];
-  readonly changed: readonly string[];
-  readonly errors: readonly string[];
-} = untypedLowerBaseline;
-const emptyRuleNotes: (options: {
-  readonly selectedRules: readonly string[];
-  readonly preset: string | undefined;
-  readonly recipes: unknown;
-  readonly result: FixOutcome;
-}) => readonly string[] = untypedEmptyRuleNotes;
-const spawn: (command: string, args: readonly string[], options: object) => unknown =
-  spawnSyncWithOutputFile;
-
 function presetOf(config: unknown): string | undefined {
   return optionalText(fieldOf(config, 'preset'));
 }
@@ -112,7 +63,11 @@ function spawnEnvironment(
 export function spawnInvocation(
   { command, args, cwd, input, environment, shell, timeout = TOOL_TIMEOUT_MS }: FixInvocation,
   baseEnvironment: NodeJS.ProcessEnv | undefined,
-  spawnProcess: typeof spawn = spawn,
+  spawnProcess: (
+    command: string,
+    args: readonly string[],
+    options: object,
+  ) => unknown = spawnSyncWithOutputFile,
 ): unknown {
   return spawnProcess(command, args, {
     cwd,

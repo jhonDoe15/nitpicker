@@ -4,6 +4,7 @@ pub mod no_implementation_details;
 mod react_names;
 mod wrappers;
 
+use crate::typescript::rules::support::nodes::is_hook_name;
 use super::support::view::Node;
 use super::testing_library::nodes::string_literal;
 
@@ -21,8 +22,4 @@ fn static_name(node: Node) -> Option<String> {
 fn member_name(member: Node) -> Option<String> {
     let property = member.node("property")?;
     if member.flag("computed") { static_name(property) } else { property.name().map(|name| name.into_owned()) }
-}
-
-fn is_hook_name(name: &str) -> bool {
-    name.strip_prefix("use").and_then(|rest| rest.chars().next()).is_some_and(|first| first.is_ascii_uppercase())
 }

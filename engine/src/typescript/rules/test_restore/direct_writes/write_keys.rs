@@ -1,4 +1,5 @@
 //! `write-keys`: the state key a write targets (`process.env`, a global, an overridden built-in) and its message.
+use crate::typescript::rules::support::nodes::is_function;
 use super::state_writes::{COOKIE_KEY, DIRECTORY_KEY, STORAGE_KEYS, cookie_key, is_unshadowed, property_key};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -109,10 +110,6 @@ fn is_file_setup(function: Node) -> bool {
     let statement = call.parent().filter(|statement| statement.is("ExpressionStatement"));
     statement.and_then(|statement| statement.parent()).is_some_and(|program| program.is("Program"))
         && FILE_SETUP_CALLS.contains(&setup_name(call).as_str())
-}
-
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
 }
 
 pub fn runs_per_test(node: Node) -> bool {

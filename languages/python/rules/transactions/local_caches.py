@@ -2,6 +2,7 @@ import ast
 
 from checks.common import walk_statements
 from effect_kinds.tables import WRITE
+from nodes.names import names_in
 from transactions.cache_clients import root_of
 
 DICT_FACTORIES = {"dict", "OrderedDict", "defaultdict", "WeakValueDictionary"}
@@ -39,10 +40,6 @@ def dict_names(context):
         return found
 
     return context.project.memo(("local-caches", context.path), build)
-
-
-def names_in(node):
-    return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
 
 
 def bound_names(target):

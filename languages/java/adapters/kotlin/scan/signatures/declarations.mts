@@ -1,6 +1,7 @@
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
+
 const MODIFIER_WORDS =
   'public|private|protected|internal|override|open|abstract|final|data|sealed|enum|inner|value|suspend|inline|operator|infix|tailrec|external|const|lateinit|actual|expect|annotation|companion';
 const MODIFIER_LINE = new RegExp(

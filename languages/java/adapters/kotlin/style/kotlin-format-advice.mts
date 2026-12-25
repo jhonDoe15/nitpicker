@@ -1,5 +1,5 @@
-import { formatAdvice as untypedFormatAdvice } from '../../../../../shared/messages/format/format-advice.mts';
-import { ignoredConfigNotice as untypedIgnoredConfigNotice } from '../../../../../shared/conventions/tool-precedence.mts';
+import { formatAdvice } from '../../../../../shared/messages/format/format-advice.mts';
+import { ignoredConfigNotice } from '../../../../../shared/conventions/tool-precedence.mts';
 import {
   KOTLIN_INDENTATION,
   KOTLIN_LINE_LENGTH,
@@ -14,9 +14,6 @@ type FormatTools = Partial<
     'formatter' | 'ktfmtStyle' | 'ktfmtMaxWidth' | 'editorconfigFiles' | 'detektIgnored'
   >
 > & { ktfmtEditorconfig: boolean; editorconfigIgnored: boolean };
-
-const formatAdvice: () => string = untypedFormatAdvice;
-const ignoredConfigNotice: (ignored: string, tool: string) => string = untypedIgnoredConfigNotice;
 
 function ktfmtLines(tools: FormatTools): string[] {
   const flags = [

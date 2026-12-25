@@ -3,7 +3,7 @@ import { allOf } from '../../../../../fixes/edits/plans.mts';
 import { hasCommentIn, replacing, type ReportFix } from '../../../../../fixes/support/ranges.mts';
 import { isDeclared } from '../../../../../fixes/support/scope.mts';
 import { arrayItemTypes } from '../../../../support/array-items.mts';
-import { ancestorsOf } from '../../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../../analysis/ancestry/ancestry.mts';
 import type { Context } from '../../../../security/security-values.mts';
 import { methodCallOn, outerOf } from '../../repeated-runs.mts';
 import { enclosingFunction } from '../../../../typed/syntax-views.mts';

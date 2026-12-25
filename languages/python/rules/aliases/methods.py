@@ -1,6 +1,8 @@
 import ast
 
 from aliases.bases import FUNCTION_TYPES, class_methods, inherited_names
+from nodes.functions import body_without_docstring
+from nodes.names import is_dunder, is_name
 
 RULE = "forwarding-method-alias"
 GUARDED = True
@@ -8,28 +10,10 @@ PUBLISHED_NAMES = {"of", "from_"}
 ATTRIBUTE_HOOKS = {"__getattr__", "__getattribute__"}
 
 
-def body_without_docstring(body):
-    first = body[0] if body else None
-    is_docstring = (
-        isinstance(first, ast.Expr)
-        and isinstance(first.value, ast.Constant)
-        and isinstance(first.value.value, str)
-    )
-    return body[1:] if is_docstring else body
-
-
 def same_node(left, right):
     return (left is None) == (right is None) and (
         left is None or ast.dump(left) == ast.dump(right)
     )
-
-
-def is_name(node, name):
-    return isinstance(node, ast.Name) and node.id == name
-
-
-def is_dunder(name):
-    return name.startswith("__") and name.endswith("__")
 
 
 def is_plain_method(fn):

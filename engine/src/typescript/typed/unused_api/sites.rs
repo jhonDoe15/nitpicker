@@ -1,11 +1,13 @@
 //! Where elements of a component are written: a parent that reads the props of its children may read a prop that the
 //! component itself does not.
-use super::placement::{Placement, is_component_name, placement_of};
+use super::placement::{Placement, is_component_name, placements_of};
 use super::reads::Reads;
 use super::syntax::{callee_name, is_wrapper_call, text, unwrap_expression};
+use super::uses::Uses;
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as K;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// Parents that hand their children on and read nothing from them.
 const TRANSPARENT: [&str; 5] = ["Fragment", "Profiler", "Provider", "StrictMode", "Suspense"];
@@ -15,7 +17,7 @@ struct Site {
     around: Vec<String>,
     placement: Placement,
     /// The props whose value is written as a literal or as a constant (`EXIT_DELAY`), as a marker for a parent is.
-    fixed: HashSet<String>,
+    fixed: Rc<HashSet<String>>,
 }
 
 /// The code that reads the props of an element it is given.
@@ -74,18 +76,18 @@ fn fixed_of(table: &NodeTable, opening: u32) -> HashSet<String> {
         .collect()
 }
 
-fn site_of(table: &NodeTable, element: u32) -> Site {
-    let outer = std::iter::successors(table.parent(element), |node| table.parent(*node));
+/// The tags of the elements around `node`, the nearest first, `element` itself left out.
+fn tags_around(table: &NodeTable, node: u32, element: u32) -> Vec<String> {
+    let outer = std::iter::successors(table.parent(node), |node| table.parent(*node));
     let tags = outer.filter_map(|outer| match table.kind(outer) {
-        K::JSX_ELEMENT => table.child(outer, "openingElement").filter(|opening| *opening != element),
+        K::JSX_ELEMENT => table.child(outer, "openingElement"),
         K::JSX_SELF_CLOSING_ELEMENT | K::JSX_OPENING_ELEMENT => Some(outer),
         _ => None,
     });
-    let around = tags
+    tags.filter(|opening| *opening != element)
         .filter_map(|opening| table.child(opening, "tagName"))
         .filter_map(|name| callee_name(table, name))
-        .collect();
-    Site { around, placement: placement_of(table, element), fixed: fixed_of(table, element) }
+        .collect()
 }
 
 /// The components whose code `node` is part of.
@@ -119,8 +121,14 @@ impl Elements {
         self.named.include(reads);
     }
 
-    pub fn place(&mut self, target: usize, table: &NodeTable, element: u32) {
-        self.sites.entry(target).or_default().push(site_of(table, element));
+    pub fn place(&mut self, target: usize, uses: &Uses, element: u32) {
+        let fixed = Rc::new(fixed_of(uses.table, element));
+        let sites = placements_of(uses, element).into_iter().map(|(node, placement)| Site {
+            around: tags_around(uses.table, node, element),
+            placement,
+            fixed: fixed.clone(),
+        });
+        self.sites.entry(target).or_default().extend(sites);
     }
 
     /// An element made by a call, which any parent may be given.
@@ -128,7 +136,7 @@ impl Elements {
         self.sites.entry(target).or_default().push(Site {
             around: Vec::new(),
             placement: Placement::Held,
-            fixed: HashSet::new(),
+            fixed: Rc::default(),
         });
     }
 
@@ -140,8 +148,10 @@ impl Elements {
             || sites.iter().any(|site| {
                 let parent = site.around.iter().find(|tag| !TRANSPARENT.contains(&tag.as_str()));
                 let by_library = site.placement == Placement::Held
-                    || parent.is_some_and(|tag| is_component_name(tag) && !known.contains(tag));
-                (site.placement != Placement::Rendered && reads_all)
+                    || parent.is_some_and(|tag| {
+                        is_component_name(tag) && (site.placement == Placement::Passed || !known.contains(tag))
+                    });
+                (matches!(site.placement, Placement::Returned | Placement::Held) && reads_all)
                     || (by_library && site.fixed.contains(prop))
                     || site
                         .around

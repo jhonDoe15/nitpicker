@@ -13,12 +13,9 @@ type FailingTestStyle = {
   readonly diagnosticsPath: string;
 };
 
-const testsFailedRule: unknown = TESTS_FAILED_RULE;
-const maxShown: number = MAX_SHOWN_FAILING_TESTS;
-
 export function failingHeadTests<T extends ReportEntry>(toolErrors: readonly T[]): T[] {
   return toolErrors.filter(
-    ({ rule, snapshot }) => rule === testsFailedRule && (snapshot ?? 'head') === 'head',
+    ({ rule, snapshot }) => rule === TESTS_FAILED_RULE && (snapshot ?? 'head') === 'head',
   );
 }
 
@@ -44,7 +41,7 @@ function shownEntries(listed: readonly string[]): string[] {
   let entry = 0;
   return listed.filter((line) => {
     entry += ENTRY_LINE.test(line) ? 1 : 0;
-    return entry <= maxShown;
+    return entry <= MAX_SHOWN_FAILING_TESTS;
   });
 }
 
@@ -53,7 +50,7 @@ function cappedEntries(lines: readonly string[], diagnosticsPath: string): strin
   const others = lines.filter((line) => !(isListed(line) || MORE_LINE.test(line)));
   const unlisted = lines.reduce((total, line) => total + Number(MORE_LINE.exec(line)?.[1] ?? 0), 0);
   const entries = listed.filter((line) => ENTRY_LINE.test(line)).length;
-  const hidden = unlisted + Math.max(0, entries - maxShown);
+  const hidden = unlisted + Math.max(0, entries - MAX_SHOWN_FAILING_TESTS);
   const pointer = hidden === 0 ? [] : [`  … and ${String(hidden)} more; see ${diagnosticsPath}`];
   return [...shownEntries(listed), ...pointer, ...others];
 }

@@ -1,0 +1,94 @@
+=== a helper that rounds by the currency of Intl keeps the value
+--- utils/money.ts
+export function formatAmountForStripe(amount: number, currency: string): number {
+  const format = new Intl.NumberFormat(['en-US'], { style: 'currency', currency, currencyDisplay: 'symbol' });
+  const parts = format.formatToParts(amount);
+  let zeroDecimal = true;
+  for (const part of parts) {
+    if (part.type === 'decimal') {
+      zeroDecimal = false;
+    }
+  }
+  return zeroDecimal ? amount : Math.round(amount * 100);
+}
+--- pages/api/checkout.ts
+import { stripe } from '../../lib/stripe';
+import { formatAmountForStripe } from '../../utils/money';
+export default async function handler(req, res) {
+  const { productId, amount } = req.body;
+  await stripe.paymentIntents.create({ amount: «formatAmountForStripe(amount, 'usd')», metadata: { productId } });
+  res.status(204).end();
+}
+=== a check with the global isNaN does not know the price
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { productId, amount } = req.body;
+  if (isNaN(amount) || !isFinite(amount) || Object.keys(req.body).length === 0) {
+    return res.sendStatus(400);
+  }
+  await stripe.paymentIntents.create({ «amount», currency: 'usd', metadata: { productId } });
+  return res.sendStatus(204);
+}
+=== a router mounted beside the route is no gate
+--- server/index.ts
+import express from 'express';
+import { ordersRouter } from './orders';
+import { adminRouter } from './admin';
+import { stripe } from './stripe';
+const app = express();
+app.use('/api/orders', ordersRouter);
+app.use('/api/admin', adminRouter);
+app.post('/api/pay', async (req, res) => {
+  const { productId, price } = req.body;
+  await stripe.paymentIntents.create({ amount: «price», currency: 'usd', metadata: { productId } });
+  res.sendStatus(204);
+});
+=== the request handed whole to a function that pays is named at the route
+--- server/pay.ts
+import { createSession } from './session';
+export async function pay(req, res) {
+  res.json(await createSession(«req»));
+}
+--- server/session.ts
+import { stripe } from './stripe';
+export function createSession(incoming) {
+  const { productId, price } = incoming.body;
+  return stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+}
+=== a service held by an exported instance
+--- src/services/payment.ts
+import { stripe } from '../lib/stripe';
+class PaymentService {
+  async create({ amount, orderId }: { amount: number; orderId: string }) {
+    return stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  }
+}
+export default new PaymentService();
+--- src/controllers/payment.ts
+import paymentService from '../services/payment';
+export const create = async (req, res) => {
+  res.json(await paymentService.create(«req.body»));
+};
+=== a safe action with a readable schema that only wants a number
+--- app/actions.ts
+'use server';
+import { z } from 'zod';
+import { actionClient } from '../lib/safe-action';
+import { stripe } from '../lib/stripe';
+export const buy = actionClient
+  .schema(z.object({ productId: z.string(), price: z.number().positive() }))
+  .action(async ({ parsedInput }) => {
+    await stripe.paymentIntents.create({ amount: «parsedInput.price», currency: 'usd' });
+  });
+=== a body with an empty object or list in its place keeps its names
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const body = req.body || {};
+  const items = Array.isArray(body.items) ? body.items : [];
+  let total = 0;
+  items.forEach((item) => { total += Number(item.unitAmount); });
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd' });
+  res.sendStatus(204);
+}

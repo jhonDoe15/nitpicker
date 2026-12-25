@@ -1,5 +1,5 @@
 import { LOAD_EFFECT_RULE } from '../catalog/rules/review-rule-names.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../shared/paths/glob.mts';
 import { blankLiterals, expressionAt, offsetOf } from '../adapters/review-rules/java-sources.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import type { Fields } from '../../../shared/values/readers.mts';
@@ -7,8 +7,6 @@ import { javaOutline, placeAt } from '../source/frames/java-members.mts';
 import { factsReader, mapResults, factsAt, withEvidence } from './sarif-results.mts';
 import type { Member, OutlineType } from '../source/frames/java-members.mts';
 import { shortened } from '../../../shared/values/text/cut.mts';
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 
 type Facts = { source: string; text: string; types: OutlineType[] };
 

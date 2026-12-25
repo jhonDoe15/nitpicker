@@ -2,7 +2,7 @@ import { textOf } from '../../../../shared/values/readers.mts';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isProfileKey, parseProperties, parseYaml } from './spring-config-parser.mts';
-import { projectFilesUnder } from './typed/shared-views.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import type { Attempt, ConfigEntry, SpringDocument } from './typed/config-types.mts';
 
 const CONFIG_FILE = /^application(?:-(.+))?\.(properties|ya?ml)$/;

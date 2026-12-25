@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { explainedError } from '../../../../../shared/messages/troubleshooting.mts';
 import { featureJdks, featureVersion, installedJdks } from '../../../maven/jdk/jdk-probe.mts';
-import { javaCommand } from '../../../maven/programs/java-command.mts';
+import { javaCommand } from '../../../maven/maven-command.mts';
 import { probeJava } from '../../../maven/programs/probe/java-probe-cache.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../typed/java-values.mts';
 

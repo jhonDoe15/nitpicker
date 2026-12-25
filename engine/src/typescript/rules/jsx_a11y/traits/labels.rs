@@ -1,9 +1,12 @@
 //! What an element holds: `hasAccessibleChild`, `getAccessibleChildText`, `mayHaveAccessibleLabel` and
 //! `mayContainChildComponent`, with `minimatch` for the only patterns the preset gives them.
+use crate::typescript::strings::is_space;
 use super::state::is_hidden;
 use crate::typescript::rules::jsx_a11y::props::extract::text_of;
 use crate::typescript::rules::jsx_a11y::props::value::{Unsure, V};
-use crate::typescript::rules::jsx_a11y::props::{Prop, element_type, get_prop, has_any_prop, literal_prop_value, prop_name, prop_value};
+use crate::typescript::rules::jsx_a11y::props::{
+    Prop, element_type, get_prop, has_any_prop, literal_prop_value, prop_name, prop_value,
+};
 use crate::typescript::rules::support::view::Node;
 
 /// The message components of react-intl and react-i18next, which render translated text. Not in
@@ -11,14 +14,8 @@ use crate::typescript::rules::support::view::Node;
 const MESSAGE_COMPONENTS: [&str; 3] = ["FormattedMessage", "FormattedHTMLMessage", "Trans"];
 const PUNCTUATION: [char; 9] = [',', '.', '?', '¿', '!', '‽', '¡', ';', ':'];
 
-/// `\s` of a JavaScript regular expression, which `trim` removes too.
-pub fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}')
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 pub fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_js_space)
+    text.trim_matches(is_space)
 }
 
 /// `minimatch(name, pattern)` for a plain name or the preset's `[A-Z]*`.
@@ -62,7 +59,7 @@ fn standardized(text: &str) -> String {
     let mut collapsed = String::with_capacity(stripped.len());
     let mut at = 0;
     while at < characters.len() {
-        let run = characters[at..].iter().take_while(|character| is_js_space(**character)).count();
+        let run = characters[at..].iter().take_while(|character| is_space(**character)).count();
         if run > 1 {
             collapsed.push(' ');
             at += run;

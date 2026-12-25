@@ -1,16 +1,11 @@
 import path from 'node:path';
 import { printLine, writeReport } from '../../../../shared/report-output/report-output.mts';
-import { cruise as untypedCruise } from '../dependency-graph/cruise.mts';
-import { existingRoots } from '../dependency-graph/typed/graph-views.mts';
+import { cruise } from '../dependency-graph/cruise.mts';
 import { analyzeTestRuntime, loadModuleSources } from './analyze.mts';
-import { workspaceSourceIn } from './workspace-sources/workspace-sources.mts';
-import { readLayout as untypedReadLayout } from '../head-policy.mts';
-import type { AnalysisLayout, Graph } from './analysis-types.mts';
+import { readLayout } from '../head-policy.mts';
+import { existingRoots } from '../layout.mts';
 
 const output = process.stdout;
-
-const cruise: (paths: readonly string[]) => Graph = untypedCruise;
-const readLayout: () => AnalysisLayout = untypedReadLayout;
 
 const layout = readLayout();
 
@@ -24,7 +19,7 @@ const report = {
     analyzeTestRuntime(graph, {
       layout,
       productionRoots: layout.sourceRoots,
-      isWorkspaceSource: workspaceSourceIn(projectRoot),
+      projectRoot,
       sourceTexts: await loadModuleSources(graph, projectRoot, layout),
     }))()),
 };

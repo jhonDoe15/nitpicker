@@ -1,18 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type Check,
-  type Messaged,
-  type Subjected,
-  lineOf,
-  scanKotlinSource,
-} from '../typed/typed-scan.mts';
-import {
-  mainOperandSlips as untypedMainOperandSlips,
-  testOperandSlips as untypedTestOperandSlips,
-} from './operand-slips.mts';
-
-const mainOperandSlips: Check<Subjected & Messaged> = untypedMainOperandSlips;
-const testOperandSlips: Check<Subjected & Messaged> = untypedTestOperandSlips;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { mainOperandSlips, testOperandSlips } from './operand-slips.mts';
 
 const COPY = 'One side was probably copied: fix the operand that was meant to differ.';
 const IMPOSSIBLE =

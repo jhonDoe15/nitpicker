@@ -1,8 +1,8 @@
 import { LOCK_ORDER_RULE, FIELD_LOCKING_RULE } from '../../catalog/rules/review-rule-names.mts';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ingestSarif } from '../../../../shared/ingest/sarif.mts';
 import {
-  ingest,
   positionAt,
   rulesetMessage,
   sarifResult,
@@ -97,7 +97,7 @@ function result(source: string, [rule, snippet, nth = 0]: Site): SarifResult {
 function findings(source: string, sites: Site[]): Ingested[] {
   const root = project(source);
   const log = { version: '2.1.0', runs: [{ results: sites.map((site) => result(source, site)) }] };
-  return ingest(withLockEvidence(log, { projectRoot: root }), { tool: 'pmd' }).findings;
+  return ingestSarif(withLockEvidence(log, { projectRoot: root }), { tool: 'pmd' }).findings;
 }
 
 const ORDER_SITES: Site[] = [

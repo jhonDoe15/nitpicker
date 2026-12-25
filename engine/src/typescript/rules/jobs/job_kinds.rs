@@ -1,4 +1,5 @@
 //! `jobKind`: whether a function is a scheduled or queue job handler, and which kind.
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::imports::ImportedBinding;
 use std::collections::HashMap;
@@ -16,10 +17,6 @@ const DECORATORS: [(&str, &[&str]); 4] = [
     ("Process", &BULL_MODULES),
 ];
 const PROCESSOR: [(&str, &[&str]); 1] = [("Processor", &BULL_MODULES)];
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
 
 fn decorator_name(decorator: Node) -> Option<String> {
     let expression = decorator.node("expression")?;

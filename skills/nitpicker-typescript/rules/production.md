@@ -54,6 +54,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   (or a `layout.entryPoints` file) names `process.stdout` / `process.stderr` and passes them in;
   `console.*` is a finding everywhere.
 - Parse untrusted input once with zod in `adapters/`; `domain/` takes readonly types it declares.
+- A handler never charges an amount the request sends for something that is bought: read the price from storage or
+  from a constant table by the item's id, or compare the two before the payment is created
+  (`structure/payment-amount-from-request`, report-only).
 - Run programs with `execFile(command, [args])`, never a command string.
 - In an `async` function or a request handler, use the promise APIs (`readFile` from
   `node:fs/promises`, `access` or `stat` instead of `existsSync`, `promisify(execFile)`,

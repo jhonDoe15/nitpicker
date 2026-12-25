@@ -63,7 +63,7 @@ pub struct Active {
     /// Tells the copies of two requests apart.
     id: u64,
     rules: Vec<Rule>,
-    /// Nanoseconds and findings per rule, kept when `NP_CUSTOM_STATS` names a file.
+    /// Nanoseconds and findings per rule, kept when `--debug custom-stats` names a file.
     stats: Option<Vec<(AtomicU64, AtomicU64)>>,
     /// The folders the `files` globs are matched from, as given and resolved; the working folder without any.
     roots: Vec<std::path::PathBuf>,
@@ -265,7 +265,7 @@ pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
     }
 }
 
-/// Writes time and findings per rule to the file `NP_CUSTOM_STATS` names, one tab-separated line per rule.
+/// Writes time and findings per rule to the file `--debug custom-stats` names, one tab-separated line per rule.
 pub fn write_stats(active: Option<&Active>) {
     let (Some(active), Some(path)) = (active, crate::engine::settings::debug_value("custom-stats")) else { return };
     let Some(stats) = &active.stats else { return };

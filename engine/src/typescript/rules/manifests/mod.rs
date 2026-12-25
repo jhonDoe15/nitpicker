@@ -3,9 +3,13 @@ mod fields;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::defs;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
-use fields::{field_name_of, is_empty_list, is_manifest_name, is_manifest_type, is_single_shape_field, is_single_shape_member, leaves_of, name_of, unwrapped};
+use fields::{
+    field_name_of, is_empty_list, is_manifest_name, is_manifest_type, is_single_shape_field, is_single_shape_member,
+    leaves_of, unwrapped,
+};
 use regex::Regex;
 use std::sync::LazyLock;
 

@@ -3,7 +3,8 @@ import ast
 from django_models.graph import project_graph
 from django_models.origin import model_of_class, queryset_model, terminal_call
 from http_values.request_names import is_request_attribute
-from security.resolve.scopes import Where, bindings, enclosing_class
+from nodes.values import is_singleton
+from security.resolve.scopes import Where, bindings
 
 FIRST = {"first", "last"}
 INSTANCE_CALLS = {"get", "first", "last", "earliest", "latest"}
@@ -77,18 +78,14 @@ def chain_calls(node):
         node = node.func.value
 
 
-def is_constant(node, value):
-    return isinstance(node, ast.Constant) and node.value is value
-
-
 def proves_not_null(item, rest, exclude):
     if exclude:
-        return (rest == "" and is_constant(item.value, None)) or (
-            rest == "isnull" and is_constant(item.value, True)
+        return (rest == "" and is_singleton(item.value, None)) or (
+            rest == "isnull" and is_singleton(item.value, True)
         )
     if rest == "isnull":
-        return is_constant(item.value, False)
-    return not (rest == "" and is_constant(item.value, None))
+        return is_singleton(item.value, False)
+    return not (rest == "" and is_singleton(item.value, None))
 
 
 def proven_fields(source, model):

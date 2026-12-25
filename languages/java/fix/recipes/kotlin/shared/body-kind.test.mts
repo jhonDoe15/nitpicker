@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kindOfBody } from './body-kind.mts';
-import { scanKotlinSource } from './kotlin-scan.mts';
+import { scanKotlinSource } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 
 function kindOfLastBody(text: string): string {
   const { code } = scanKotlinSource(text);

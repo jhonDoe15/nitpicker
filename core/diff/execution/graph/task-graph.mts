@@ -55,8 +55,6 @@ type TaskRun = {
 
 type TimedRun = { readonly execute: Executor; readonly signal: AbortSignal | undefined };
 
-const errorText: (error: unknown) => string = describeFailure;
-
 function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
@@ -221,7 +219,7 @@ async function executeTimedTask(
   } catch (error) {
     return {
       name: task.name,
-      error: errorText(error),
+      error: describeFailure(error),
       elapsedMs: Date.now() - startedAt,
     };
   }

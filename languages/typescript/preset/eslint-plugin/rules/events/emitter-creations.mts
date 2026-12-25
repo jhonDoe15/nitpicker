@@ -9,7 +9,7 @@ import {
   type ModuleBindings,
 } from '../security/imported-names.mts';
 import { memberName, typeServices, unwrapped, type Context } from '../security/security-values.mts';
-import { chainOf } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { isType } from '../typed/typescript-views.mts';
 import {
   EMITTER_SOURCES,

@@ -81,7 +81,7 @@ fn value(view: &View, node: u32, steps: usize) -> Option<String> {
             let bindings = view.bindings();
             let binding = bindings.resolve(node)?;
             match &binding.hint {
-                Hint::Guard(..) => None,
+                Hint::Guard => None,
                 _ => held(view, binding, steps),
             }
         }

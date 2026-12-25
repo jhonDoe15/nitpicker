@@ -100,9 +100,6 @@ type SnapshotFixRun = {
   readonly setup: { readonly analyzers: unknown; readonly quick: unknown };
 };
 
-const outputRootOf: (root: string, requested: string | undefined, name: string) => string =
-  outputRootFor;
-
 export async function fixAllFilesIfRequested(
   cli: SnapshotFixCli,
   run: SnapshotFixRun,
@@ -121,7 +118,7 @@ export async function fixAllFilesIfRequested(
       scope: run.scope,
       headPolicy: run.headPolicy,
       analyzers: run.setup.analyzers,
-      outputRoot: outputRootOf(run.currentProjectRoot, cli.options.outputRoot, 'snapshot'),
+      outputRoot: outputRootFor(run.currentProjectRoot, cli.options.outputRoot, 'snapshot'),
     },
     repositoryRoot,
     { baseRef: undefined },

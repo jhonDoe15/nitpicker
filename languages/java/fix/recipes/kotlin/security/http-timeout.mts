@@ -1,14 +1,15 @@
 import {
   chainedCalls,
-  httpWithoutTimeout as untypedHttpWithoutTimeout,
+  httpWithoutTimeout,
 } from '../../../../adapters/kotlin/scan/security/clients.mts';
 import { kindOfBody } from '../shared/body-kind.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { closingIndex, enclosingOpen, openBrackets } from '../shared/kotlin-scan.mts';
-import type { KotlinEdit, KotlinFound, ScannedKotlin } from '../shared/kotlin-scan.mts';
-
-const httpWithoutTimeout: (scanned: ScannedKotlin) => readonly { readonly offset: number }[] =
-  untypedHttpWithoutTimeout;
+import {
+  closingIndex,
+  enclosingOpen,
+  openBrackets,
+} from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import type { KotlinEdit, KotlinFound } from '../shared/kotlin-scan.mts';
 
 const SECONDS = 10;
 const REQUEST_BUILDER = /^HttpRequest\s*\.\s*newBuilder\s*\(/u;

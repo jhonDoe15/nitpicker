@@ -1,6 +1,7 @@
 //! `child-events.mts`: the listeners of a child process and what their handlers do.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::walk::walk;
+use crate::typescript::rules::support::nodes::{is_function, name_of};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{imported_callee_name, ModuleBindings};
 
@@ -24,14 +25,6 @@ pub struct Child<'v> {
 /// The node and everything under it, parents first, in `children` order.
 fn descendants(root: Node) -> Vec<Node> {
     walk(root, |_| false)
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node?.name().map(|name| name.into_owned())
-}
-
-fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
 }
 
 /// `unwrapped` of `stream-sources.mts`: under awaits, optional chains and type assertions.
@@ -81,10 +74,6 @@ pub fn child_of<'v>(env: Env<'_, '_, 'v>, receiver: Node<'v>, bindings: &ModuleB
     }
     let declarator = env.first_def(node)?.node;
     (declarator.is("VariableDeclarator") && is_child_call(declarator.node("init"), bindings)).then(|| Child { node: declarator, text: name_of(Some(node)) })
-}
-
-pub fn enclosing_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function(*ancestor))
 }
 
 fn assigned_names(scope: Node) -> Vec<String> {

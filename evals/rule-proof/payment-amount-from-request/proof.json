@@ -1,0 +1,728 @@
+{
+  "issue": 5923,
+  "language": "typescript",
+  "rules": ["payment-amount-from-request"],
+  "runner": "command",
+  "command": [
+    "payment-amount-from-request",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "gate": ["eslint-lint", "typescript-typecheck", "structure"],
+  "expect": "Reports payments whose amount the buyer sets: taken from the request, for something the request shows is bought, and never set against a price the server knows. No wrong reports.",
+  "cases": [
+    {
+      "name": "alanya-holidays-checkout",
+      "kind": "fix",
+      "repo": "https://github.com/ChilL-Q/alanya-holidays",
+      "commit": "41eef17deaa3f118ae1d824e370d577a3e8e9893",
+      "fixed": "9d123e8ac5eb72a1ce309273cbad97577f025585",
+      "files": [
+        "App.tsx",
+        "api-services",
+        "components",
+        "context",
+        "data",
+        "e2e",
+        "eslint.config.js",
+        "hooks",
+        "index.tsx",
+        "locales",
+        "package.json",
+        "pages",
+        "playwright.config.ts",
+        "routes",
+        "scripts",
+        "supabase",
+        "tsconfig.json",
+        "types",
+        "types.ts",
+        "utils",
+        "vite-env.d.ts",
+        "vite.config.ts",
+        "vitest.config.ts",
+        "vitest.integration.config.ts",
+        "vitest.integration.setup.ts",
+        "vitest.setup.ts"
+      ],
+      "at": [
+        {
+          "file": "supabase/functions/create-checkout-session/index.ts",
+          "lines": [84, 84]
+        }
+      ]
+    },
+    {
+      "name": "hosteed-booking-checkout",
+      "kind": "fix",
+      "repo": "https://github.com/TristanHourtoulle/hosteed",
+      "commit": "3adf409174002dadb9d53d0a81bb06eaf437983e",
+      "fixed": "b72aed56a6ab66267d2cfa198e5e5932b9b3f537",
+      "files": [
+        "eslint.config.mjs",
+        "jest.config.js",
+        "jest.setup.js",
+        "next.config.ts",
+        "package.json",
+        "postcss.config.mjs",
+        "prisma",
+        "scripts",
+        "src",
+        "tsconfig.json"
+      ],
+      "at": [
+        {
+          "file": "src/app/api/create-checkout-session/route.ts",
+          "lines": [13, 13]
+        }
+      ]
+    },
+    {
+      "name": "elijahs-prints-checkout",
+      "kind": "fix",
+      "repo": "https://github.com/JT1614/elijahs-prints",
+      "commit": "e99b71b2082ec02042411a369e16e511397f6a7d",
+      "fixed": "9da944b65f021618296c89f1a28799a90677963a",
+      "files": [
+        "api",
+        "elijahs-3d-prints (7).jsx",
+        "eslint.config.js",
+        "package.json",
+        "src",
+        "vite.config.js"
+      ],
+      "at": [
+        {
+          "file": "api/create-checkout-session.js",
+          "lines": [24, 24]
+        }
+      ]
+    },
+    {
+      "name": "mfg-food-delivery-checkout",
+      "kind": "fix",
+      "repo": "https://github.com/stat3m3nt/mfg-food-delivery",
+      "commit": "d2d8b2abd880774a748dc18c72ec028fa61b58dd",
+      "fixed": "f9e24c2a86c7a8ea6244e605459ab68484a0120d",
+      "files": [
+        "eslint.config.mjs",
+        "next.config.ts",
+        "package.json",
+        "postcss.config.mjs",
+        "src",
+        "studio",
+        "tsconfig.json"
+      ],
+      "at": [
+        {
+          "file": "src/app/api/checkout/route.ts",
+          "lines": [56, 56]
+        }
+      ]
+    },
+    {
+      "name": "muskingum-materials-orders",
+      "kind": "fix",
+      "repo": "https://github.com/jordolang/muskingum-materials",
+      "commit": "bf47ecc1d0b5b3484d8c88f7e68cf87258985078",
+      "fixed": "975118fe5b9a2af6870faf657e184e89c174003c",
+      "files": [
+        "app",
+        "components",
+        "data",
+        "lib",
+        "middleware.ts",
+        "next.config.ts",
+        "package.json",
+        "postcss.config.mjs",
+        "prisma",
+        "sanity",
+        "sanity.cli.ts",
+        "sanity.config.ts",
+        "tailwind.config.ts",
+        "test-order-number.js",
+        "tsconfig.json"
+      ],
+      "at": [
+        {
+          "file": "app/api/orders/checkout/route.ts",
+          "lines": [68, 68]
+        }
+      ]
+    },
+    {
+      "name": "sample-kakon-aiubcse-ecommerce",
+      "kind": "sample",
+      "repo": "https://github.com/kakon-aiubcse/ecommerce",
+      "commit": "03004dd89e5b974161aa91a2f42ccd8e10a96480",
+      "files": ["frontend", "server/app.js"]
+    },
+    {
+      "name": "sample-programminghero1-bistro-boss-server-with-aggregate-part-8",
+      "kind": "sample",
+      "repo": "https://github.com/ProgrammingHero1/bistro-boss-server-with-aggregate-part_8",
+      "commit": "8a1596f377b3f8da1f94c5d05fdd44d95390d9c1",
+      "files": ["index.js", "package.json"]
+    },
+    {
+      "name": "sample-abdulsamiworks-ecommerce-cosmetics",
+      "kind": "sample",
+      "repo": "https://github.com/AbdulSamiWorks/Ecommerce-Cosmetics",
+      "commit": "e535906b1d505777a13b5867450cbee470933602",
+      "files": ["controller", "index.js", "model", "package.json", "routes", "services"]
+    },
+    {
+      "name": "sample-reyco1-nestjs-stripe",
+      "kind": "sample",
+      "repo": "https://github.com/reyco1/nestjs-stripe",
+      "commit": "fd93b5153db7a8b30d2a062aeeea1d33669f0653",
+      "files": ["package.json", "scripts", "src", "tsconfig.json"]
+    },
+    {
+      "name": "sample-yogyatasharma8272-prakriti-seva-digital-waste-management-platform",
+      "kind": "sample",
+      "repo": "https://github.com/YogyataSharma8272/Prakriti-Seva-Digital-Waste-Management-Platform",
+      "commit": "2f6cc2719284f53a4ac27ce91daccc23d410bf90",
+      "files": ["backend", "package.json", "server", "src", "vite.config.ts"]
+    },
+    {
+      "name": "sample-concernet-concernet",
+      "kind": "sample",
+      "repo": "https://github.com/ConCerNet/ConCerNet",
+      "commit": "1d2bb16347d1cdb746563259c34123246adf2e35",
+      "files": [
+        "Servidor/Service",
+        "Servidor/config.js",
+        "Servidor/index.js",
+        "Servidor/models",
+        "Servidor/routes",
+        "concernet"
+      ]
+    },
+    {
+      "name": "sample-johnr29-glamity",
+      "kind": "sample",
+      "repo": "https://github.com/JohnR29/glamity",
+      "commit": "e960e738072f7579d56fb919258599ef8936619d",
+      "files": [
+        "eslint.config.mjs",
+        "next.config.ts",
+        "package.json",
+        "postcss.config.mjs",
+        "src",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "sample-tonyh98-social-media-backend",
+      "kind": "sample",
+      "repo": "https://github.com/TonyH98/social-media-backend",
+      "commit": "12c666e5a1426b9cffd7a3383c8716837cf216cf",
+      "files": ["app.js", "controller", "db", "middleware", "package.json", "queries", "server.js"]
+    },
+    {
+      "name": "sample-rinastoursandtravels-taxi",
+      "kind": "sample",
+      "repo": "https://github.com/rinastoursandtravels/Taxi",
+      "commit": "c3f6861a83afd78bf0bc612791ea7ca75535923f",
+      "files": [
+        "app",
+        "components",
+        "context",
+        "lib",
+        "next-env.d.ts",
+        "next.config.js",
+        "package.json",
+        "postcss.config.js",
+        "scripts",
+        "tailwind.config.js",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "sample-ricoeur-laurent-zombieland",
+      "kind": "sample",
+      "repo": "https://github.com/Ricoeur-Laurent/Zombieland",
+      "commit": "c95bb608906e1e254d0fca1b0a3125431cdeda95",
+      "files": ["back/index.js", "back/src", "back/tests", "front", "package.json", "scripts"]
+    },
+    {
+      "name": "sample-sfbowen4-cozy-threads-backend",
+      "kind": "sample",
+      "repo": "https://github.com/sfbowen4/cozy-threads-backend",
+      "commit": "9572a5bcfd5fb2eee33f14bfadcd3613ed473f48",
+      "files": ["app.js", "package.json"]
+    },
+    {
+      "name": "sample-nicia23016125-fyp-rally-ai",
+      "kind": "sample",
+      "repo": "https://github.com/nicia23016125/fyp-rally-ai",
+      "commit": "eabbd6fc1a20d5479eeb61243a50f5936b6930a5",
+      "files": [
+        "app.js",
+        "charts.js",
+        "controllers",
+        "db.js",
+        "middleware",
+        "package.json",
+        "pricingService.js",
+        "public"
+      ]
+    },
+    {
+      "name": "sample-conq-minator-pals",
+      "kind": "sample",
+      "repo": "https://github.com/conq-minator/Pals",
+      "commit": "8b87d203c8986236a76613a374e264e04f8dd4a2",
+      "files": [
+        "ARB",
+        "GLY",
+        "PULSE",
+        "calls",
+        "defender",
+        "frontend",
+        "package.json",
+        "shared",
+        "tests",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "sample-aminul-islam36-hr-asset-verse-server",
+      "kind": "sample",
+      "repo": "https://github.com/aminul-islam36/HR_Asset_Verse-Server",
+      "commit": "2c1fc6187760ca287e4ab6d5d770a023ef020fe8",
+      "files": ["index.js", "package.json"]
+    },
+    {
+      "name": "sample-clawmarkcards-lang-clawmarkcards-site",
+      "kind": "sample",
+      "repo": "https://github.com/clawmarkcards-lang/clawmarkcards-site",
+      "commit": "745e6c6bee08c6a5b52e6ea175e5196d378f5784",
+      "files": [
+        "admin.js",
+        "api",
+        "auth.js",
+        "firebase-config.js",
+        "index.js",
+        "logout.js",
+        "offer-watch.js",
+        "script.js"
+      ]
+    },
+    {
+      "name": "sample-rohitmajalatti05-food-delivery",
+      "kind": "sample",
+      "repo": "https://github.com/Rohitmajalatti05/Food-Delivery",
+      "commit": "eacd870451cd081261b5f73d2b3df0f7679ae1eb",
+      "files": ["Backend", "admin", "assets", "frontend"]
+    },
+    {
+      "name": "sample-hridesh-srivastava-cradlix",
+      "kind": "sample",
+      "repo": "https://github.com/Hridesh-Srivastava/Cradlix",
+      "commit": "9df74f2a33653210bddc37f1b03bfe0c5598d09d",
+      "files": [
+        "app",
+        "components",
+        "drizzle.config.ts",
+        "hooks",
+        "lib",
+        "middleware.ts",
+        "next.config.mjs",
+        "package.json",
+        "postcss.config.mjs",
+        "scripts",
+        "tsconfig.json",
+        "types"
+      ]
+    },
+    {
+      "name": "sample-engmeorg-engmestripeapi",
+      "kind": "sample",
+      "repo": "https://github.com/EngMeorg/EngMeStripeApi",
+      "commit": "ea7cc6f0dd20a84944d4ded48a46f6b34edb0f96",
+      "files": ["allowedOrigins.js", "api", "corsOptions.js", "package.json", "server.js"]
+    },
+    {
+      "name": "sample-matheuslukas-tcc-barber-gemeos",
+      "kind": "sample",
+      "repo": "https://github.com/MatheusLukas/tcc_barber_gemeos",
+      "commit": "1c59600bd3109e5da6fc329a9569acdc35e2eaca",
+      "files": [
+        "drizzle.config.ts",
+        "next.config.ts",
+        "package.json",
+        "postcss.config.mjs",
+        "src",
+        "tailwind.config.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "sample-87abdul-trend-junction",
+      "kind": "sample",
+      "repo": "https://github.com/87abdul/Trend-Junction",
+      "commit": "61cf48e49bced99218f90ae0c3990ac2d40518e6",
+      "files": ["controller", "index.js", "model", "package.json", "routes", "services"]
+    },
+    {
+      "name": "sample-786shakibghazi-e-commerce-web",
+      "kind": "sample",
+      "repo": "https://github.com/786ShakibGhazi/E-Commerce-Web",
+      "commit": "8687f214fbb3fc9c2e9205a9ceec61d86194a391",
+      "files": ["Backend", "Frontend", "Stripe"]
+    },
+    {
+      "name": "sample-olafkfreund-tshop",
+      "kind": "sample",
+      "repo": "https://github.com/olafkfreund/tshop",
+      "commit": "cfb5ce68f2b3605533ba91632a292b45136a5d4d",
+      "files": [
+        "app",
+        "components",
+        "lib",
+        "middleware.ts",
+        "next.config.complex.js",
+        "next.config.js",
+        "next.config.ts",
+        "package.json",
+        "postcss.config.js",
+        "prisma",
+        "public",
+        "scripts",
+        "sentry.client.config.ts",
+        "sentry.edge.config.ts",
+        "sentry.server.config.ts",
+        "tailwind.config.ts",
+        "tsconfig.json",
+        "types"
+      ]
+    },
+    {
+      "name": "sample-the-pujon-toy-trover-hub-backend1",
+      "kind": "sample",
+      "repo": "https://github.com/the-pujon/toy-trover-hub-backend1",
+      "commit": "607160d06de02fc84136d7483665d06717a9a3c0",
+      "files": ["app.js", "coverage", "index.js", "jest.config.js", "package.json", "src"]
+    },
+    {
+      "name": "sample-hedjert112-cmd-nexus-store",
+      "kind": "sample",
+      "repo": "https://github.com/hedjert112-cmd/nexus-store",
+      "commit": "bc80d90ba0769c879d84207b08313670faa584f4",
+      "files": ["package.json", "server.ts", "src", "tsconfig.json", "vite.config.ts"]
+    },
+    {
+      "name": "sample-tanmayyjais-mvm-backend",
+      "kind": "sample",
+      "repo": "https://github.com/tanmayyjais/mvm-backend",
+      "commit": "671a2e6665d71ae4c4531ac140eaf7bd052a624c",
+      "files": [
+        "Booking.js",
+        "Carousel.js",
+        "EventDetails.js",
+        "ExclusiveBooking.js",
+        "ExclusiveEventDetails.js",
+        "NormalBooking.js",
+        "Notification.js",
+        "UserDetails.js",
+        "app.js",
+        "package.json"
+      ]
+    },
+    {
+      "name": "sample-tahirrmalik-developerhub-intern",
+      "kind": "sample",
+      "repo": "https://github.com/tahirrmalik/DeveloperHub_Intern",
+      "commit": "74c4a058750194ed1984a6b02dffa7ddca89c893",
+      "files": ["admin", "backend", "frontend"]
+    },
+    {
+      "name": "sample-victorsz08-landing-page",
+      "kind": "sample",
+      "repo": "https://github.com/victorsz08/landing-page",
+      "commit": "ab8ca2ff932a15ae762edc0019567cca7b9be20f",
+      "files": [
+        "next-sitemap.config.ts",
+        "next.config.mjs",
+        "package.json",
+        "postcss.config.mjs",
+        "robots.ts",
+        "src",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "sample-hitikp2-spirits-iq",
+      "kind": "sample",
+      "repo": "https://github.com/hitikp2/spirits-iq",
+      "commit": "aa01c95c84da34e8ff2403f3f99e6f4907795bc5",
+      "files": [
+        "next.config.js",
+        "package.json",
+        "postcss.config.js",
+        "prisma",
+        "src",
+        "tailwind.config.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "sample-programminghero1-bistro-boss-server-deployment",
+      "kind": "sample",
+      "repo": "https://github.com/ProgrammingHero1/bistro-boss-server-deployment",
+      "commit": "e5db97f72d4984febe223bbb92d39e35577dcb83",
+      "files": ["index.js", "package.json"]
+    },
+    {
+      "name": "sample-codesystem2022-loschiperos-cuarto-semestre",
+      "kind": "sample",
+      "repo": "https://github.com/CodeSystem2022/LosChiperos_Cuarto-Semestre",
+      "commit": "3998f3dfd901209d67beff0f175a616ec2c428e8",
+      "files": [
+        "JavaScript/Semana 1/E-Commerce/client",
+        "JavaScript/Semana 1/E-Commerce/server/server.js",
+        "JavaScript/Semana 11",
+        "JavaScript/Semana 12",
+        "JavaScript/Semana 2/E-Commerce/client",
+        "JavaScript/Semana 2/E-Commerce/server/server.js",
+        "JavaScript/Semana 3/E-Commerce/client",
+        "JavaScript/Semana 3/E-Commerce/server/server.js",
+        "JavaScript/Semana 4/E-Commerce/client",
+        "JavaScript/Semana 4/E-Commerce/server/server.js",
+        "JavaScript/Semana 5/E-Commerce/client",
+        "JavaScript/Semana 5/E-Commerce/server/server.js",
+        "JavaScript/Semana 6",
+        "JavaScript/Semana 7",
+        "JavaScript/Semana 8",
+        "JavaScript/Semana 9",
+        "Node"
+      ]
+    },
+    {
+      "name": "sample-routier87-normandie-rp-life-semi-wl",
+      "kind": "sample",
+      "repo": "https://github.com/Routier87/Normandie-RP-LIFE-SEMI-WL.",
+      "commit": "a1d21b301beca6a049f051a56b9a2c426275825f",
+      "files": ["script-boutique.js", "script.js", "server.js"]
+    },
+    {
+      "name": "sample-mastasnackcracka-ministore-app",
+      "kind": "sample",
+      "repo": "https://github.com/MastaSnackCracka/ministore-app",
+      "commit": "26ecd210d1d3fdab6a0aa88ff9415a609151be34",
+      "files": [".eslintrc.cjs", "package.json", "server.js", "src", "vite.config.js"]
+    },
+    {
+      "name": "sample-kauamassei-vitalytree",
+      "kind": "sample",
+      "repo": "https://github.com/kauamassei/VitalyTree",
+      "commit": "77159cabd6fe21f80a30e5073974a68ae80e02c6",
+      "files": [
+        "server/chat.js",
+        "server/controllers",
+        "server/index.js",
+        "server/lib",
+        "server/mercadopago.js",
+        "server/services",
+        "vitaly-typescript"
+      ]
+    },
+    {
+      "name": "sample-captain-woof-cazzpay",
+      "kind": "sample",
+      "repo": "https://github.com/captain-woof/cazzpay",
+      "commit": "588f1120a9677dcde4293dbc64d35c74f6ddc8dc",
+      "files": ["client", "contracts", "graph"]
+    },
+    {
+      "name": "sample-army161-awesome-generative-ai-apps",
+      "kind": "sample",
+      "repo": "https://github.com/Army161/awesome-generative-ai-apps",
+      "commit": "c9fa87df47267d278faf36c2243d23f8bf76daab",
+      "files": [
+        "ai_agents",
+        "beauty_fashion",
+        "ecommerce",
+        "home_real_estate",
+        "image_generation",
+        "platforms",
+        "portrait_avatar",
+        "video_generation",
+        "writing_content"
+      ]
+    },
+    {
+      "name": "sample-matthijsvannistelrooij-webshop-template",
+      "kind": "sample",
+      "repo": "https://github.com/MatthijsvanNistelrooij/webshop-template",
+      "commit": "c8c149685f62036e766fccbc990cbe2e3b4a5260",
+      "files": [
+        "app",
+        "components",
+        "constants",
+        "context",
+        "lib",
+        "next.config.mjs",
+        "package.json",
+        "postcss.config.mjs",
+        "public",
+        "sanity",
+        "sanity.cli.ts",
+        "sanity.config.ts",
+        "tailwind.config.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "sample-23012802-siting-c372-code-progress",
+      "kind": "sample",
+      "repo": "https://github.com/23012802-SiTing/C372-code-progress",
+      "commit": "e9824c0750f8c91016d154e7e2e5da5d862952f9",
+      "files": ["app.js", "controllers", "db.js", "middleware", "package.json", "public"]
+    },
+    {
+      "name": "sample-nahunicor-e-commerce",
+      "kind": "sample",
+      "repo": "https://github.com/nahunicoR/E-Commerce",
+      "commit": "3b3247a31896927c360ab227fcbc1d455f0412d9",
+      "files": ["api", "client", "package.json"]
+    },
+    {
+      "name": "sample-nadiamartel-pf-back",
+      "kind": "sample",
+      "repo": "https://github.com/nadiamartel/PF_BACK",
+      "commit": "c7a101db69358445764cb2d9bc2409c8d4557ee4",
+      "files": ["index.js", "package.json", "src", "test"]
+    },
+    {
+      "name": "sample-koala-un-simon-backend",
+      "kind": "sample",
+      "repo": "https://github.com/Koala-UN/simon-backend",
+      "commit": "5d0143d1aa5451cf198b0ffdc7cab8f26d725917",
+      "files": ["api", "jest.config.js", "package.json", "src"]
+    },
+    {
+      "name": "sample-psykat1116-airbnb",
+      "kind": "sample",
+      "repo": "https://github.com/psykat1116/Airbnb",
+      "commit": "341abad5f65ee94a82a63d0c3a8b41d00196f1cc",
+      "files": [
+        "actions",
+        "app",
+        "components",
+        "constant",
+        "hook",
+        "libs",
+        "middleware.ts",
+        "next.config.js",
+        "package.json",
+        "pages",
+        "postcss.config.js",
+        "provider",
+        "tailwind.config.ts",
+        "tsconfig.json",
+        "types"
+      ]
+    },
+    {
+      "name": "sample-letteam22-lets-go",
+      "kind": "sample",
+      "repo": "https://github.com/LetTeam22/lets-GO",
+      "commit": "ef1c15282d55a64378259c25af6944bccd7bb3a0",
+      "files": ["api", "client"]
+    },
+    {
+      "name": "sample-ziiizar-psychoweb",
+      "kind": "sample",
+      "repo": "https://github.com/ziiizar/psychoweb",
+      "commit": "12cd1bea952abfe81bb168c3887aa1dd90eb6755",
+      "files": [
+        "app",
+        "components",
+        "hooks",
+        "lib",
+        "next.config.js",
+        "package.json",
+        "postcss.config.js",
+        "tailwind.config.ts",
+        "tsconfig.json"
+      ]
+    },
+    {
+      "name": "sample-scottolmer-sourdoughsuite",
+      "kind": "sample",
+      "repo": "https://github.com/scottolmer/SourdoughSuite",
+      "commit": "b6010e94482b28f46eedcad1e3eb84cc88b981b3",
+      "files": [
+        "client",
+        "drizzle.config.ts",
+        "mobile-conversion",
+        "package.json",
+        "postcss.config.js",
+        "server",
+        "shared",
+        "tailwind.config.ts",
+        "tsconfig.json",
+        "vite.config.ts"
+      ]
+    },
+    {
+      "name": "sample-pyramidfashionworld-dev-littlesworld",
+      "kind": "sample",
+      "repo": "https://github.com/pyramidfashionworld-dev/littlesworld",
+      "commit": "1f57eb4e4334a0e630019ac3cb4dac98bd48e9a6",
+      "files": [
+        "DATA",
+        "Next.js",
+        "_app.js",
+        "_document.js",
+        "components",
+        "contact.js",
+        "context",
+        "hooks",
+        "layout.js",
+        "lib",
+        "next.config.js",
+        "order.js",
+        "package.json",
+        "pages",
+        "postcss.config.js",
+        "razorpay.js",
+        "send-otp.js",
+        "server.js",
+        "styles",
+        "tailwind.config.cjs",
+        "tailwind.config.js",
+        "tailwind.config.ts",
+        "utils"
+      ]
+    },
+    {
+      "name": "sample-ydv-ankit-techgear-server",
+      "kind": "sample",
+      "repo": "https://github.com/ydv-ankit/techgear-server",
+      "commit": "f89e2dc5f94c9315217a2fcf9cd8df66215132ab",
+      "files": ["package.json", "prisma", "src", "tsconfig.json"]
+    },
+    {
+      "name": "sample-adarsh716-space-cart-ecommerce",
+      "kind": "sample",
+      "repo": "https://github.com/adarsh716/Space-Cart-Ecommerce",
+      "commit": "114dcb7d33136fbfe4db4928499578fab95c9035",
+      "files": ["controller", "index.js", "model", "package.json", "routes", "services"]
+    },
+    {
+      "name": "sample-saloalex-ecommercetym",
+      "kind": "sample",
+      "repo": "https://github.com/SaloAlex/EcommerceTyM",
+      "commit": "ab2e29b82906d7d41e1db6c61f576165d72a7bce",
+      "files": ["client", "eslint.config.js", "server"]
+    }
+  ]
+}

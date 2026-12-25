@@ -4,12 +4,9 @@ import path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { spawnInvocation } from '../../../../core/fix/run-fix.mts';
 import type { FixInvocation } from '../../../../core/fix/typed/fix-types.mts';
-import {
-  directWriter,
-  linkSentence,
-  resolveHeadPolicy,
-  resolveLayoutFor,
-} from '../test-support/fix-test-support.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
+import { resolveHeadPolicy, resolveLayoutFor } from '../test-support/fix-test-support.mts';
+import { directWriter } from '../../../../core/fix/engine/writer.mts';
 import project from './fixtures/project.json' with { type: 'json' };
 import { knipArguments, knipFixStep, type KnipFixSettings } from './knip-fix-step.mts';
 import { knipFixTypes } from './knip-fix-types.mts';

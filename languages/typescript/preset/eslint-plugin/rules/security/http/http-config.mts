@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import {
   findVariable,

@@ -9,7 +9,6 @@ const parseCases: (text: string) => {
   reports: readonly (readonly string[])[];
   allows: readonly string[];
 } = JSON.parse;
-const gaps: (text: string) => readonly { kind: string; form: string }[] = sqlOrderGaps;
 const RULE = 'unordered-query';
 const RULES_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CASES = parseCases(
@@ -45,7 +44,9 @@ describeRules('unordered-query', () => {
       encoding: 'utf8',
       timeout: 60_000,
     });
-    const expected = texts.map((text) => gaps(text).map(({ kind, form }) => `${kind}:${form}`));
+    const expected = texts.map((text) =>
+      sqlOrderGaps(text).map(({ kind, form }) => `${kind}:${form}`),
+    );
     expect(JSON.parse(result.stdout)).toEqual(expected);
   });
 

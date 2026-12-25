@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName, type Context } from '../../../security/security-values.mts';
-import { depthFirst, isIdentifierNamed, nodeChildren } from '../../../typed/node-views.mts';
+import { isIdentifierNamed, nodeChildren } from '../../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../../shared/traversal.mts';
 import { countOf } from '../../collections/fixed-collections.mts';
 
 export type Loop = { readonly list: string; readonly statement: TSESTree.Node };

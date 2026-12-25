@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { projectStyle as conventionStyle } from '../../../../core/conventions/test-support/project-style.mts';
 import { resolveHeadPolicy, withHeadCheckoutFacts } from '../head-policy.mts';
 import {
-  eslintConfigFiles as untypedEslintConfigFiles,
-  eslintProjectFacts as untypedEslintProjectFacts,
-  loadTypeScriptApi as untypedLoadTypeScriptApi,
+  eslintConfigFiles,
+  eslintProjectFacts,
+  loadTypeScriptApi,
   readEslintConfigFile,
 } from './project-config.mts';
 import { contextOf } from './config-paths.mts';
@@ -16,13 +16,6 @@ import { loadAllLanguages, DEFAULT_PRESET } from '../../../../core/languages/lan
 await loadAllLanguages();
 
 type Files = Record<string, string>;
-
-const loadTypeScriptApi: (file: string) => unknown = untypedLoadTypeScriptApi;
-const eslintConfigFiles: (projectRoot: string) => string[] = untypedEslintConfigFiles;
-const eslintProjectFacts: (projectRoot: string) => {
-  projectConfigFile?: string;
-  projectConfigDigest?: string;
-} = untypedEslintProjectFacts;
 
 const { projectWith: project } = useTemporaryProjects('nitpicker-eslint-config-', {
   resolveSymlinks: true,

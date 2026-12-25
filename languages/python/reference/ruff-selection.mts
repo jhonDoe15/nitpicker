@@ -1,12 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { isStableRule } from '../adapters/configuration/python-ruff-config.mts';
 import { RUFF_IGNORE, RUFF_SELECT } from '../catalog/rules/python-rule-ids.mts';
-import { paragraphsOf as untypedParagraphsOf } from '../../../shared/reference/build/text.mts';
+import { paragraphsOf } from '../../../shared/reference/build/text.mts';
 import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import { parseRuffRules } from './typed/ruff-rule-views.mts';
 import type { RuffRule, RuffSnapshot } from './typed/ruff-rule-views.mts';
-
-const paragraphsOf: (text: string) => string[] = untypedParagraphsOf;
 
 const CODE = /^([A-Z]+)(\d*)$/u;
 const MAXIMUM_OUTPUT = 64 * 1024 * 1024;

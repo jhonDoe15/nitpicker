@@ -1,7 +1,8 @@
 //! `no-scan-per-call-over-fixed-collection`: a function that scans an unchanging collection for its parameter and runs
 //! from a loop or many call sites.
+use crate::typescript::rules::support::nodes::name_of;
 use super::call_sites::called_repeatedly;
-use super::fixed_sources::{fixed_source, name_of};
+use super::fixed_sources::fixed_source;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::invariance::innermost_repeat;
 use crate::typescript::rules::repeated_runs::is_function;

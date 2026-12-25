@@ -1,14 +1,11 @@
 //! Whether an object is built on every call of its function, or kept. Ported from `reuse/reusable-object-per-call.mts`.
+use crate::typescript::rules::support::nodes::{is_called, is_function};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
 const ONCE_HOSTS: [&str; 5] = ["useMemo", "useState", "once", "memoize", "lazy"];
 const KEEPING_OPERATORS: [&str; 2] = ["??=", "||="];
-
-fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration")
-}
 
 pub fn variable_of(scopes: &Scopes, identifier: Node) -> Option<SymbolId> {
     scopes.declared_named(identifier)
@@ -75,12 +72,8 @@ fn kept(scopes: &Scopes, node: Node, function: Node) -> bool {
     false
 }
 
-fn is_iife(function: Node) -> bool {
-    function.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(function))
-}
-
 pub fn enclosing_function(node: Node) -> Option<Node> {
-    let place = node.ancestors().find(|ancestor| matches!(ancestor.kind(), "PropertyDefinition" | "StaticBlock") || (is_function(*ancestor) && !is_iife(*ancestor)))?;
+    let place = node.ancestors().find(|ancestor| matches!(ancestor.kind(), "PropertyDefinition" | "StaticBlock") || (is_function(*ancestor) && !is_called(*ancestor)))?;
     is_function(place).then_some(place)
 }
 
@@ -101,4 +94,3 @@ pub fn member_of(node: Node) -> Option<Node> {
         && parent.node("property").is_some_and(|property| property.is("Identifier"));
     plain.then_some(parent)
 }
-

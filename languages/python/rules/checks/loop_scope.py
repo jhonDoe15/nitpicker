@@ -4,7 +4,7 @@ COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 
 
-def ancestors(node, parents):
+def chain_from(node, parents):
     chain = [node]
     while id(chain[-1]) in parents:
         chain.append(parents[id(chain[-1])])
@@ -25,7 +25,7 @@ def is_evaluated_once(comprehension, chain, index):
 
 
 def enclosing_loop(node, parents):
-    chain = ancestors(node, parents)
+    chain = chain_from(node, parents)
     for index in range(1, len(chain)):
         child, parent = chain[index - 1], chain[index]
         if isinstance(parent, FUNCTIONS):

@@ -1,5 +1,8 @@
 //! `request-bindings.mts`: request text bound to a name, and the assignments that trim it again.
-use super::super::request_inputs::bindings::{decorator_call, decorators_of, element_name, is_from_package, parameter_name};
+use crate::typescript::strings::is_space;
+use super::super::request_inputs::bindings::{
+    decorator_call, decorators_of, element_name, is_from_package, parameter_name,
+};
 use super::super::request_inputs::calls::{is_request, transport_source, unwrapped};
 use super::super::request_inputs::nest::{parameter_type, transport_of};
 use super::super::request_inputs::order::is_assignment_pattern;
@@ -127,7 +130,7 @@ fn trims(text: &str) -> bool {
             return false;
         }
         let after = after.trim_start_matches(word);
-        after.trim_start_matches(crate::typescript::rules::html_text::parts::is_js_space).starts_with('(')
+        after.trim_start_matches(is_space).starts_with('(')
     })
 }
 

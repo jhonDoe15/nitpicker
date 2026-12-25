@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { firstFileIn as untypedFirstFileIn } from '../../../../../../shared/filesystem.mts';
+import { firstFileIn } from '../../../../../../shared/filesystem.mts';
 import { behaviourBesideDeclaration } from '../../../dependency-versions/library-behaviour.mts';
 import { nearestManifest, type Manifest } from '../dependencies/package-manifest.mts';
 import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
@@ -11,9 +11,6 @@ export type LoadStrategy = 'joined' | 'never-joined' | 'not-joined' | typeof VER
 type Driver = 'mongodb' | 'sql' | 'several' | typeof UNKNOWN;
 
 type ReadManifest = Extract<Manifest, { kind: 'manifest' }>;
-
-const firstFileIn: (root: string, names: readonly string[]) => string | undefined =
-  untypedFirstFileIn;
 
 const MONGO_DRIVER = '@mikro-orm/mongodb';
 const SQL_DRIVERS = [

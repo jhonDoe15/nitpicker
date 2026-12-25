@@ -6,12 +6,12 @@ import { containedPath } from './contained-path.mts';
 import { installInvocation, isBerry } from './commands.mts';
 import { lockfilesOf } from './detect.mts';
 import type { ManagerAtRoot } from './commands.mts';
-import { TROUBLESHOOTING_ANCHORS } from '../../../../../shared/messages/troubleshooting.mts';
 import {
+  TROUBLESHOOTING_ANCHORS,
   explainedError,
   troubleshootingError,
   withTroubleshooting,
-} from '../typed/outside-views.mts';
+} from '../../../../../shared/messages/troubleshooting.mts';
 
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 const INSTALL_TIMEOUT_MINUTES = 4;

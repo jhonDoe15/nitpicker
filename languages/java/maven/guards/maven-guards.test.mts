@@ -11,13 +11,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
-import { argumentFileToken as untypedArgumentFileToken } from '../../builds/javac/javac-options.mts';
+import { argumentFileToken } from '../../builds/javac/javac-options.mts';
 import { processorTool } from '../errorprone/maven-errorprone.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { lintPlan, runGuards } from './maven-guards.mts';
 
-const argumentFileToken: (token: string) => string = untypedArgumentFileToken;
 const roots: string[] = [];
 const TOOLS = { forbiddenapis: ['/tools/forbiddenapis.jar', '/tools/asm.jar'] };
 

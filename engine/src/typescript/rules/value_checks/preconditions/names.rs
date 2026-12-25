@@ -1,10 +1,7 @@
 //! `normalized` and `headWord` of the shared name matching, and the words a message is split into.
+use crate::typescript::strings::is_space;
 
 const WORD_SEPARATORS: [char; 2] = ['_', '-'];
-
-pub fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | '\u{feff}') || (character.is_whitespace() && character != '\u{85}')
-}
 
 /// Letters and digits only, lower case; the two characters that fold to ASCII letters under `/iu` stay.
 pub fn normalized(name: &str) -> String {
@@ -20,7 +17,7 @@ fn breaks_before(units: &[char], at: usize) -> bool {
 }
 
 fn is_separator(character: char) -> bool {
-    WORD_SEPARATORS.contains(&character) || is_js_space(character)
+    WORD_SEPARATORS.contains(&character) || is_space(character)
 }
 
 pub fn head_word(name: &str) -> String {

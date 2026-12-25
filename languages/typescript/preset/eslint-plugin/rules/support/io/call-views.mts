@@ -15,9 +15,6 @@ import {
   type Step,
 } from './views/call-shapes.mts';
 
-export type { CallArgument, CallView } from './views/call-shapes.mts';
-export { tsCallee, tsCallView, type TsCall } from './views/ts-call-views.mts';
-
 const OWNER_OFFSET = 2;
 
 export function ownerName(view: Pick<CallView, 'names'>): string | undefined {

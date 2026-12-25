@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
-import { exceptionHint as untypedExceptionHint } from '../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { jvmReuseFacts } from './jvm-reuse-facts.mts';
 import {
   createReuseProjects,
@@ -30,8 +30,6 @@ const CLEAN = `  private static String clean(String value) {
 function rows(findings: JavaFinding[]): [string, string, string][] {
   return findings.map(({ rule, path: file, identity = '' }) => [rule, file, identity]);
 }
-
-const hintFor: (rule: string, file: string) => string = untypedExceptionHint;
 
 type Options = Partial<Parameters<typeof readJvmReuse>[1]>;
 
@@ -68,7 +66,7 @@ describe('duplicate-definition on Java and Kotlin', () => {
       message: [
         `Invoices.clean is also defined with the same code in ${JAVA_ROOT}/shop/orders/Orders.java.`,
         'Move it to one module and import it.',
-        hintFor('duplicate-definition', invoices),
+        exceptionHint('duplicate-definition', invoices),
       ].join(' '),
       allowedForm: 'Move it to one module and import it.',
     });
@@ -239,7 +237,7 @@ describe('exported-name-collision on Java and Kotlin', () => {
         `Money is also exported by ${JAVA_ROOT}/shop/money/Money.java;`,
         `${JAVA_ROOT}/shop/orders/Orders.java imports both.`,
         'Rename one, or use both by their fully qualified names.',
-        hintFor('exported-name-collision', `${JAVA_ROOT}/shop/billing/Money.java`),
+        exceptionHint('exported-name-collision', `${JAVA_ROOT}/shop/billing/Money.java`),
       ].join(' '),
     );
   });
@@ -273,7 +271,7 @@ describe('exported-name-collision on Java and Kotlin', () => {
       [
         `Money is also exported by ${JAVA_ROOT}/shop/money/Money.java;`,
         `${KOTLIN_ROOT}/shop/use/Use.kt imports both. Rename one, or alias both imports.`,
-        hintFor('exported-name-collision', `${JAVA_ROOT}/shop/billing/Money.java`),
+        exceptionHint('exported-name-collision', `${JAVA_ROOT}/shop/billing/Money.java`),
       ].join(' '),
     );
   });
@@ -398,7 +396,7 @@ describe('near-duplicate on Java and Kotlin', () => {
       [
         `OrderClient.send(Request,int) is a copy of InvoiceClient.send(Request,int) (${invoices}:4)`,
         'apart from 1 value ("retry.%s" / "again.%s"). Extract one function that takes the differing',
-        `values as parameters, and call it from both places. ${hintFor('near-duplicate', orders)}`,
+        `values as parameters, and call it from both places. ${exceptionHint('near-duplicate', orders)}`,
       ].join(' '),
     );
   });

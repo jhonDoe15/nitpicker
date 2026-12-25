@@ -10,7 +10,8 @@ import {
   type Context,
 } from '../../security/security-values.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
-import { ancestorsOf, isNode, nameOf, type FunctionNode } from '../../typed/node-views.mts';
+import { isNode, nameOf, type FunctionNode } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { chainSteps } from '../query-chains.mts';
 import { grownParts, type Parts } from './grown-lists.mts';
 import { copiedSource, sameSizeSource } from './same-size.mts';

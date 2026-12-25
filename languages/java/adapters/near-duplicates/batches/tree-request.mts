@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Parser, type Node } from 'web-tree-sitter';
 import { pathInside } from '../../../../../shared/filesystem.mts';
-import { fileRequest as untypedFileRequest } from '../../../../../shared/near-duplicates/trees-request.mts';
+import { fileRequest } from '../../../../../shared/near-duplicates/trees-request.mts';
 import { fieldsOf, isText } from '../../../../../shared/values/readers.mts';
 import { loadGrammar } from '../../../../../core/tooling/tree-sitter/grammar/load-grammar.mts';
 import { kotlinUnits } from '../kotlin/units.mts';
@@ -18,7 +18,6 @@ type TreesRequest = {
   readonly texts: Readonly<Record<string, string>> | undefined;
   readonly mode: string;
 };
-const fileRequest: (value: unknown) => { root: string; files: string[] } = untypedFileRequest;
 
 const GRAMMARS = {
   java: javaUnits,

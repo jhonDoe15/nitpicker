@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
-import { declarationsOf, parentOf } from '../typed/typescript-views.mts';
+import { declarationsOf } from '../typed/typescript-views.mts';
+import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
 
 export type ContainerApi = {
   readonly library: string;

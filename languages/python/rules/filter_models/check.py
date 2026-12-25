@@ -6,7 +6,8 @@ from django_declarations.known import is_closed, opaque_names, parent_models
 from django_models.graph import project_graph
 from django_models.lookups import forward_target, resolver
 from django_models.origin import queryset_model
-from orm.models import class_assignments, constant, keyword
+from nodes.values import constant_value, keyword_value
+from orm.models import class_assignments
 
 RULE = "filter-model-mismatch"
 MODEL_FILTERS = {"ModelChoiceFilter", "ModelMultipleChoiceFilter"}
@@ -35,7 +36,7 @@ def related_model(model, text, tools):
 
 
 def relation_paths(name, call):
-    given = constant(keyword(call, "field_name"))
+    given = constant_value(keyword_value(call, "field_name"))
     if isinstance(given, str):
         return [given]
     return [name, name.removesuffix(ID_SUFFIX)]
@@ -58,7 +59,7 @@ def mismatch(model, name, call, target, tools):
 
 
 def missing_key(name, call, target, graph):
-    key = constant(keyword(call, "to_field_name"))
+    key = constant_value(keyword_value(call, "to_field_name"))
     if not isinstance(key, str) or key == "pk" or not is_closed(target, graph):
         return None
     if key in target.fields or key in opaque_names(target, graph):
@@ -67,7 +68,7 @@ def missing_key(name, call, target, graph):
 
 
 def filter_findings(name, call, model, context, tools):
-    queryset = keyword(call, "queryset")
+    queryset = keyword_value(call, "queryset")
     target = queryset_model(queryset, context) if queryset is not None else None
     if target is None:
         return []

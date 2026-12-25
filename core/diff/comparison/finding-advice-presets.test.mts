@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { routedEslintFields } from '../../../languages/typescript/adapters/hints/eslint-hints.mts';
 import { applyRuleHints } from '../../../languages/python/rules/rule-hints.mts';
 import { withRuleMessage as withRuleMessageJs } from '../../../languages/java/messages/rule-messages.mts';
-import { ingestErrorProne as ingestErrorProneJs } from '../../../languages/java/ingest/errorprone/errorprone.mts';
+import { ingestErrorProne } from '../../../languages/java/ingest/errorprone/errorprone.mts';
 import { withKotlinRuleMessage as withKotlinRuleMessageJs } from '../../../languages/java/adapters/kotlin/rules/kotlin-messages.mts';
 import { messagesFor, ratchetedFinding } from '../../../shared/rules/file-limits.mts';
-import { exceptionHint as exceptionHintJs } from '../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { fieldOf, fieldsOf, textOf } from '../../../shared/values/readers.mts';
 import { schemaAccepts } from './test-support/findings-schema-check.mts';
-import { type ParsedFinding, parseFinding } from './test-support/parsed-findings.mts';
+import type { ParsedFinding } from './test-support/parsed-findings.mts';
+import { parseFinding } from './finding-schema.mts';
 
 type Fields = Readonly<Record<string, unknown>>;
 type Builder = (path: string) => Fields;
@@ -21,9 +22,6 @@ function withRuleMessage(finding: Fields): Fields {
 function withKotlinRuleMessage(finding: Fields): Fields {
   return fieldsOf(Reflect.apply(withKotlinRuleMessageJs, undefined, [finding]));
 }
-const ingestErrorProne: (text: string) => { readonly findings: readonly Fields[] } =
-  ingestErrorProneJs;
-const exceptionHint: (rule: string, path: string) => string = exceptionHintJs;
 
 const identified = (finding: Fields, path = 'src/a') => ({
   tool: 'x',

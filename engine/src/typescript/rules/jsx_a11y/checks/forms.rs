@@ -1,10 +1,11 @@
 //! The rules on form controls: `autocomplete-valid` (the axe-core check it runs, written from its behaviour),
 //! `label-has-associated-control` and `control-has-associated-label`, with the preset's options.
+use crate::typescript::strings::is_space;
 use super::Tag;
 use crate::typescript::rules::jsx_a11y::props::value::{Unsure, V};
 use crate::typescript::rules::jsx_a11y::props::{get_prop, has_prop, literal_prop_value, prop_value};
 use crate::typescript::rules::jsx_a11y::traits::elements::is_interactive_element;
-use crate::typescript::rules::jsx_a11y::traits::labels::{is_js_space, js_trim, matches_pattern, may_contain, may_have_label};
+use crate::typescript::rules::jsx_a11y::traits::labels::{js_trim, matches_pattern, may_contain, may_have_label};
 use crate::typescript::rules::jsx_a11y::traits::roles::is_interactive_role;
 use crate::typescript::rules::jsx_a11y::traits::state::is_hidden;
 use crate::typescript::rules::jsx_a11y::{Checked, Run};
@@ -60,7 +61,7 @@ fn valid_autocomplete(value: &str) -> Option<bool> {
     if value.is_empty() || STATE_TERMS.contains(&value) {
         return Some(true);
     }
-    let mut terms: Vec<&str> = value.split(is_js_space).filter(|term| !term.is_empty()).collect();
+    let mut terms: Vec<&str> = value.split(is_space).filter(|term| !term.is_empty()).collect();
     if terms.last() == Some(&"webauthn") {
         terms.pop();
         if terms.is_empty() {

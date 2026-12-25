@@ -1,6 +1,7 @@
 import { kindOfBody } from '../shared/body-kind.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { closingIndex, enclosingOpen, escapeRegExp } from '../shared/kotlin-scan.mts';
+import { closingIndex, enclosingOpen } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { captured } from '../shared/captured.mts';
 
 const LOCAL_VAR = /(?<![\w.`])var([ \t]+)([A-Za-z_]\w*)[ \t]*(?::[^=\n]+)?=(?!=)/gu;

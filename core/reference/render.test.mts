@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PAGES as UNTYPED_PAGES } from '../../shared/reference/pages.mts';
+import { PAGES } from '../../shared/reference/pages.mts';
 import { renderReference } from './render.mts';
 
-const PAGES: readonly { readonly id: string; readonly summary: string; readonly guide: string }[] =
-  UNTYPED_PAGES;
 const [PAGE, OTHER] = PAGES;
 const NOTES = { credits: {}, exceptions: {} };
 

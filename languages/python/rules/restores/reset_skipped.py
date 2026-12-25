@@ -2,6 +2,7 @@ import ast
 
 from checks.common import finding, last_name, own_nodes
 from lifecycles.scopes import FUNCTIONS, blocks_of, is_fixture
+from nodes.functions import is_generator
 from restores.pairs import add_statement, index_of, new_index, scope_of, undo_match
 
 RULE = "reset-skipped-on-failure"
@@ -91,12 +92,6 @@ def has_call(statements):
     )
 
 
-def has_yield_node(function):
-    return any(
-        isinstance(node, (ast.Yield, ast.YieldFrom)) for node in own_nodes(function)
-    )
-
-
 def sequence_findings(context, function):
     found = []
     scope = scope_of(function, True)
@@ -121,6 +116,6 @@ def check(context):
         if is_context_manager(function):
             if not is_lifespan(context, function):
                 found.extend(manager_findings(context, function))
-        elif not is_fixture(function) and not has_yield_node(function):
+        elif not is_fixture(function) and not is_generator(function):
             found.extend(sequence_findings(context, function))
     return found

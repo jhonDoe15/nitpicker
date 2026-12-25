@@ -28,13 +28,3 @@ def expression_of(field):
         return ast.parse(source, mode="eval").body
     except SyntaxError:
         return None
-
-
-def names_in(expression):
-    return {node.id for node in ast.walk(expression) if isinstance(node, ast.Name)}
-
-
-def literal_text(node):
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    return None

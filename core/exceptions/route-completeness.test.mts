@@ -3,15 +3,15 @@ import path from 'node:path';
 import { textsOf } from '../../shared/values/readers.mts';
 import { describe, expect, it } from 'vitest';
 import {
-  CATALOG_TOOLS as UNTYPED_CATALOG_TOOLS,
-  readCatalog as untypedReadCatalog,
+  CATALOG_TOOLS,
+  readCatalog,
   withRuleMessage as untypedWithRuleMessage,
 } from '../../languages/java/messages/rule-messages.mts';
 import {
-  RULE_HINTS as UNTYPED_RULE_HINTS,
+  RULE_HINTS,
   withHint as untypedWithHint,
 } from '../../languages/python/rules/rule-hints.mts';
-import { hasExceptionRoute as untypedHasRoute } from '../../shared/messages/exception-sentence.mts';
+import { hasExceptionRoute } from '../../shared/messages/exception-sentence.mts';
 import { routeProblems } from './test-support/route-check.mts';
 
 type Finding = {
@@ -23,16 +23,9 @@ type Finding = {
   classification: string;
 };
 type Told = { message: string; allowedForm?: string };
-type Hint = { tool: string; rules?: unknown; prefix?: unknown; exception?: unknown };
-
-const CATALOG_TOOLS: readonly string[] = UNTYPED_CATALOG_TOOLS;
-const readCatalog: (tool: string) => Record<string, { mayBeIntended?: boolean; fix?: unknown }> =
-  untypedReadCatalog;
 const withRuleMessage: (finding: Finding, options: { preset: string }) => Told =
   untypedWithRuleMessage;
-const RULE_HINTS: readonly Hint[] = UNTYPED_RULE_HINTS;
 const withHint: (finding: Finding) => Told = untypedWithHint;
-const hasRoute: (message: string) => boolean = untypedHasRoute;
 
 const GRADLE_ROOT = path.join(import.meta.dirname, '../../languages/java/gradle');
 const JAVA_FILE = 'src/main/java/shop/Cart.java';
@@ -63,7 +56,7 @@ function catalogRules() {
     Object.entries(readCatalog(tool)).map(([rule, entry]) => ({
       tool,
       rule,
-      liftable: entry.mayBeIntended !== false,
+      liftable: entry.mayBeIntended,
     })),
   );
 }
@@ -86,7 +79,7 @@ describe('every liftable Java and Kotlin finding ends with a route its preset ac
         ? routeProblems(base, message, preset).map(
             (problem) => `${preset} ${tool}/${rule}: ${problem}`,
           )
-        : hasRoute(message)
+        : hasExceptionRoute(message)
           ? [`${preset} ${tool}/${rule}: a rule that cannot be intended has a route`]
           : [];
     });
@@ -158,7 +151,7 @@ describe('every Python rule with a hint ends with a route the Python preset acce
       const { message } = withHint(base);
       return routed
         ? routeProblems(base, message, 'python').map((problem) => `${tool}/${rule}: ${problem}`)
-        : hasRoute(message)
+        : hasExceptionRoute(message)
           ? [`${tool}/${rule}: a rule with no exception has a route`]
           : [];
     });

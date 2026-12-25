@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../../rules/security/security-values.mts';
-import { ancestorsOf, chainOf, type SourceCode } from '../../../rules/typed/node-views.mts';
+import type { SourceCode } from '../../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../../rules/analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { soleReturnedValue, type Callback } from '../../../rules/typed/syntax-views.mts';
 import { hasCommentIn } from '../../support/ranges.mts';
 import type { TextEdit } from '../../edits/text.mts';

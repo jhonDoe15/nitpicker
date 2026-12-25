@@ -1,3 +1,4 @@
+use crate::java::visibility::imports;
 use super::helpers::annotation_names;
 use crate::engine::source::{SourceFile, Up, children};
 use tree_sitter::Node;
@@ -37,22 +38,6 @@ pub fn all_bound(file: &SourceFile, parameters: &[Node]) -> bool {
     parameters.iter().all(|parameter| {
         annotation_names(file, *parameter).iter().any(|written| is_binding(written, &imports))
     })
-}
-
-fn imports(file: &SourceFile) -> Vec<String> {
-    children(file.tree.root_node())
-        .into_iter()
-        .filter(|node| node.kind() == "import_declaration")
-        .map(|node| {
-            let star = children(node).iter().any(|child| child.kind() == "asterisk");
-            let name = children(node)
-                .into_iter()
-                .find(|child| matches!(child.kind(), "scoped_identifier" | "identifier"))
-                .map(|child| file.text_of(child).to_string())
-                .unwrap_or_default();
-            if star { format!("{name}.*") } else { name }
-        })
-        .collect()
 }
 
 fn is_binding(written: &str, imports: &[String]) -> bool {

@@ -161,7 +161,7 @@ describe('runHygieneCli', () => {
     expect(run(['--check', 'nope', '--project-root', '/'], {})).toEqual({
       status: 2,
       stdout: '',
-      stderr: `Hygiene check failed: Unknown hygiene check: nope. ${String(linkSentence('analyzerCrashed'))}\n`,
+      stderr: `Hygiene check failed: Unknown hygiene check: nope. ${linkSentence('analyzerCrashed')}\n`,
     });
   });
 });

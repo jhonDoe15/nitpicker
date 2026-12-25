@@ -9,12 +9,6 @@ import { detectTestRunner } from '../adapters/execution/python-test-runner.mts';
 import type { InitProject } from '../../../core/init/init-types.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 
-const environmentIn: (projectRoot: string) => { readonly kind: unknown } = detectEnvironment;
-const hintsIn: (projectRoot: string) => string = readProjectHints;
-const runnerIn: (projectRoot: string) => unknown = detectTestRunner;
-const typeCheckersIn: (projectRoot: string) => readonly string[] = detectTypeCheckers;
-const formatterIn: (projectRoot: string) => unknown = detectFormatter;
-
 const DEFAULT_TYPE_CHECKER = 'mypy';
 const POETRY_TABLE = /^\s*\[tool\.poetry[\].]/mu;
 const UV_TABLE = /^\s*\[tool\.uv[\].]/mu;
@@ -28,7 +22,7 @@ const PIP = 'pip';
 const PIP_ENVIRONMENTS: ReadonlySet<unknown> = new Set(['path', 'venv']);
 
 function projectTool(projectRoot: string, hints: string): string {
-  const environment = environmentIn(projectRoot).kind;
+  const environment = detectEnvironment(projectRoot).kind;
   if (!PIP_ENVIRONMENTS.has(environment)) {
     return textOf(environment);
   }
@@ -38,10 +32,10 @@ function projectTool(projectRoot: string, hints: string): string {
 }
 
 export function describePythonProject(projectRoot: string): InitProject {
-  const hints = hintsIn(projectRoot);
+  const hints = readProjectHints(projectRoot);
   const tool = projectTool(projectRoot, hints);
-  const testRunner = textOf(runnerIn(projectRoot));
-  const typeChecker = typeCheckersIn(projectRoot)[0] ?? DEFAULT_TYPE_CHECKER;
+  const testRunner = textOf(detectTestRunner(projectRoot));
+  const typeChecker = detectTypeCheckers(projectRoot)[0] ?? DEFAULT_TYPE_CHECKER;
   return {
     preset: 'python',
     family: 'python',
@@ -49,6 +43,6 @@ export function describePythonProject(projectRoot: string): InitProject {
     testRunner,
     typeChecker,
     notes: [],
-    summary: ['Python', tool, testRunner, typeChecker, formatterIn(projectRoot)].join(', '),
+    summary: ['Python', tool, testRunner, typeChecker, detectFormatter(projectRoot)].join(', '),
   };
 }

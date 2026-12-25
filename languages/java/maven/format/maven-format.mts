@@ -3,11 +3,8 @@ import path from 'node:path';
 import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
 import { skipWithoutJdk, sourceLevel, toolJava } from '../jdk/maven-jdk.mts';
 import { FORMAT_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
-import {
-  FORMAT_ERRORS,
-  FORMAT_FILES,
-  unreadFormatLines,
-} from '../../adapters/reporting/format-findings.mts';
+import { FORMAT_ERRORS, unreadFormatLines } from '../../adapters/reporting/format-findings.mts';
+import { FORMAT_FILES } from '../../adapters/reporting/skips/refuted-formatter.mts';
 import { runJava } from '../programs/java-command.mts';
 import { JAVAC_EXPORTS, javaFiles } from '../maven-lint.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';

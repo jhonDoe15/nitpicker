@@ -9,13 +9,10 @@ import {
   lazySource,
   workingTreeSource,
 } from './sources.mts';
-import {
-  builtInExcludedGlobs,
-  conventionChoices,
-  globMatcher,
-  ignoredChoiceNote,
-  isValidChoice,
-} from './typed/convention-views.mts';
+import { builtInExcludedGlobs } from './typed/convention-views.mts';
+import { conventionChoices } from '../../shared/conventions/detect.mts';
+import { globMatcher } from '../../shared/paths/glob.mts';
+import { ignoredChoiceNote, isValidChoice } from '../../shared/conventions/settings.mts';
 import { conventionsReport } from './typed/conventions-report.mts';
 import { detect, layoutFilter } from './typed/measured-conventions.mts';
 import { fieldOf, isPlainObject, textsOf } from '../../shared/values/readers.mts';

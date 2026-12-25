@@ -168,7 +168,7 @@ pub fn nullness(context: &Context, expression: Node) -> Answer {
     }
 }
 
-/// With `NP_EP_NULLNESS` naming a file, appends the engine's answer for every expression of the file, in the shape the
+/// With `--debug nullness=<file>`, appends the engine's answer for every expression of the file, in the shape the
 /// parity probe writes Error Prone's: path, line, start byte, end byte, node kind, answer.
 pub fn dump(context: &Context, root: Node) {
     let Some(out) = crate::engine::settings::debug_value("nullness") else { return };

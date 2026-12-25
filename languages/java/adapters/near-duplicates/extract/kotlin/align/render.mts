@@ -1,6 +1,13 @@
 import type { Node } from 'web-tree-sitter';
 import type { Edit, NamedValueHole, ValueHole } from '../../../extract-types.mts';
-import { helperNameFor, indentOf, nameHoles, withReplacements } from '../../../jvm-views.mts';
+import {
+  helperNameFor,
+  nameHoles,
+} from '../../../../../../../shared/fix/recipes/extract/names.mts';
+import {
+  indentOf,
+  withReplacements,
+} from '../../../../../../../shared/fix/recipes/extract/text.mts';
 import { codeParts, droppedComments, present } from '../../syntax.mts';
 import { parameterNodes } from '../syntax.mts';
 

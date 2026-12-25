@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DUPLICATES_REPORT } from '../../../../core/tooling/jscpd/run-jscpd.mts';
-import { execute, failure, probeVersion } from './processes/python-process.mts';
+import { execute, failure, probeVersion, probe } from './processes/python-process.mts';
 import type {
   ProcessContext,
   SpawnFunction,
@@ -21,12 +21,7 @@ import {
   setEnvironment,
   temporaryRoot,
 } from './test-support/python-tools-project.mts';
-import {
-  jscpdVersion,
-  linkSentence,
-  probe,
-  runsOf,
-} from '../test-support/views/tools-test-views.mts';
+import { jscpdVersion, linkSentence, runsOf } from '../test-support/views/tools-test-views.mts';
 
 afterEach(restoreTemporaryState);
 

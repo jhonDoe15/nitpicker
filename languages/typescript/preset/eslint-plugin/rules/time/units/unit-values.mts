@@ -1,14 +1,13 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { constantNumber, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { calleeText, propertyName, unwrap } from './unit-nodes.mts';
+import { convertedUnit, type Unit } from './unit-views.mts';
 import {
-  convertedUnit,
   isEpochName,
   unitOfCallName,
   unitOfName,
-  type Unit,
-} from './unit-views.mts';
-import { foldTree } from '../../typed/node-views.mts';
+} from '../../../../../../../shared/naming/time-units/unit-names.mts';
+import { foldTree } from '../../../../../../../shared/traversal.mts';
 import { constDefinition } from '../../analysis/constants/const-definitions.mts';
 
 export type UnitValue = { readonly unit: Unit; readonly epoch: boolean };

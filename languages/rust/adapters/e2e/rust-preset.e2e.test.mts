@@ -5,9 +5,9 @@ import {
   gate,
   newFindings,
   removeWorkspace,
-  rustRepository,
+  committedRepository,
   toolErrors,
-} from './test-support/rust-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import {
   CRATE_FILES,
   MISTYPED,
@@ -41,7 +41,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
 
   beforeAll(() => {
     workspace = createWorkspace();
-    crate = rustRepository(workspace, CRATE_FILES);
+    crate = committedRepository(workspace, CRATE_FILES);
     commitBranch(crate, 'green', {
       'src/lib.rs': 'pub mod lookup;\npub mod price;\n',
       'src/lookup.rs': TESTED_LOOKUP,
@@ -55,7 +55,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
       'src/lib.rs': 'pub mod label;\npub mod price;\n',
       'src/label.rs': MISTYPED,
     });
-    members = rustRepository(workspace, WORKSPACE_FILES);
+    members = committedRepository(workspace, WORKSPACE_FILES);
     commitBranch(members, 'printing', {
       'crates/core/src/lib.rs': `${WORKSPACE_FILES['crates/core/src/lib.rs'] ?? ''}pub mod greet;\n`,
       'crates/core/src/greet.rs': PRINTING_MODULE,

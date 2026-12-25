@@ -39,7 +39,7 @@ fn folded(context: &Context, node: Node, depth: usize) -> Option<String> {
         "binary_expression" if depth < DEPTH && node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "+") && string(context, node) => {
             let left = folded(context, node.child_by_field_name("left")?, depth + 1)?;
             let right = folded(context, node.child_by_field_name("right")?, depth + 1)?;
-            Some(left + &right)
+            crate::java::types::constant::joined(&left, &right)
         }
         _ => None,
     }

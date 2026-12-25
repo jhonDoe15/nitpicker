@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { followedChain } from '../../analysis/globals/value-chain.mts';
-import { nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 
 const MAX_ALIASES = 8;

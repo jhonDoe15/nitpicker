@@ -1,6 +1,6 @@
 import { Linter, type Rule } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { type ReportFilter, withReportFilter } from '../../typed/rule-views.mts';
+import { type ReportFilter, withReportFilter } from '../../rule-hints.mts';
 import {
   dropCodeSamples,
   dropTagIgnoringCalls,

@@ -3,10 +3,8 @@ import path from 'node:path';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { parseJson, readTextFile } from './file-reads.mts';
 import { projectFilesUnder } from '../../../../../../../shared/project-files/project-files.mts';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../../../shared/filesystem.mts';
+import { ancestorDirectories } from '../../../../../../../shared/filesystem.mts';
 import { SCRIPT_FILE } from '../../../../../../../shared/patterns/file-patterns.mts';
-
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 
 type Manifest = Readonly<Record<string, unknown>>;
 
@@ -17,8 +15,6 @@ function isManifest(value: unknown): value is Manifest {
 const SKIPPED_FOLDERS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next']);
 const MAX_FILES = 4000;
 const MAX_BYTES = 1_000_000;
-
-const scanFiles: (root: string, options: object) => string[] = projectFilesUnder;
 const roots = new Map<string, { readonly root: string | undefined }>();
 const sources = new Map<string, readonly string[]>();
 const verdicts = new Map<string, boolean>();
@@ -54,7 +50,7 @@ function scanRoot(filename: string): string | undefined {
 
 function projectFiles(root: string): readonly string[] {
   return cachedValue(sources, root, () =>
-    scanFiles(root, {
+    projectFilesUnder(root, {
       skipDirectory: (_absolute: string, entry: { name: string }) =>
         SKIPPED_FOLDERS.has(entry.name),
     })

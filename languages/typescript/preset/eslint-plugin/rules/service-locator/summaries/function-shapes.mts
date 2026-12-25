@@ -1,6 +1,5 @@
 import type TypeScript from 'typescript';
-import { syntaxChildren as untypedSyntaxChildren } from '../../../../syntax/children.mts';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
@@ -17,8 +16,6 @@ type ReferenceExpression = TypeScript.Identifier | TypeScript.PropertyAccessExpr
 type FunctionLiteral =
   TypeScript.ArrowFunction | TypeScript.FunctionExpression | TypeScript.ClassExpression;
 type AliasSearch = { readonly symbol: TypeScript.Symbol | undefined; readonly depth: number };
-
-export const syntaxChildren: (node: TypeScript.Node) => TypeScript.Node[] = untypedSyntaxChildren;
 
 const ALIAS_DEPTH = 5;
 const FUNCTION_METHODS = new Set(['call', 'apply', 'bind']);

@@ -2,7 +2,8 @@ import ast
 
 from checks.common import dotted_name
 from django_declarations.classes import derives_from
-from orm.models import class_assignments, constant, keyword
+from nodes.values import constant_value, keyword_value
+from orm.models import class_assignments
 from security.resolve.scopes import definition, where_of
 
 NOT_MODEL_VALUES = {
@@ -38,7 +39,7 @@ def serializer_fields(cls, context):
 
 
 def flag(call, name):
-    return constant(keyword(call, name))
+    return constant_value(keyword_value(call, name))
 
 
 def source_text(name, call):

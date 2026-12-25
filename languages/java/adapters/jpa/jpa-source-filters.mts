@@ -1,12 +1,10 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilesUnder as filesUnder } from '../../../../shared/project-files/project-files.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import type { JpaFilterOptions, SarifLog, SarifResult, SourceIndex } from './jpa-types.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
-import { escapeRegExp } from '../typed/regex-escape.mts';
-
-const projectFilesUnder: (root: string) => string[] = filesUnder;
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 
 const EXPOSURE_RULES = ['EI_EXPOSE_REP', 'EI_EXPOSE_REP2'];
 const MAX_ANCESTORS = 12;

@@ -1,4 +1,4 @@
-import { configError as untypedConfigError } from '../../../shared/config.mts';
+import { configError } from '../../../shared/config.mts';
 import { precedenceLayers } from '../../../shared/conventions/tool-precedence.mts';
 import type { ConventionSource } from '../../../core/conventions/typed/convention-types.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -50,8 +50,6 @@ type Contradiction = {
   entry: DetectedEntry;
 };
 type StyleSource = { config: NitpickerConfig; source: ConventionSource };
-
-const configError: (message: string, anchor: undefined) => Error = untypedConfigError;
 
 const FORMATTER_NAMES: Record<string, string> = {
   google: 'google-java-format',

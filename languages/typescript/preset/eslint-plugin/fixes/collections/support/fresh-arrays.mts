@@ -3,7 +3,7 @@ import type TypeScript from 'typescript';
 import { typeServices, unwrapped, type Context } from '../../../rules/security/security-values.mts';
 import { arrayItemTypes, unionMembers } from '../../../rules/support/array-items.mts';
 import { hasArrayType } from '../../../rules/support/checked-types.mts';
-import { chainOf } from '../../../rules/typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { ts } from '../../../rules/typed/typescript-views.mts';
 import { isGlobalName } from './globals.mts';
 

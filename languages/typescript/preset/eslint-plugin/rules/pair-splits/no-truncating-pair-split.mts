@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { splitCallOf, constantText, type SplitCall } from '../text-splits/split-calls.mts';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
 
 const SEPARATORS = new Set([':', '=']);

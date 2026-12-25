@@ -5,7 +5,8 @@ import {
   isCompositionRootFile,
   type CompositionRootOptions,
 } from '../boundaries/composition/composition-root-files.mts';
-import { chainOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { bare, destructuredKey, envSubject, isEnvObject } from './env-reads.mts';
 

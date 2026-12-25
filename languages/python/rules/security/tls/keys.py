@@ -1,9 +1,9 @@
 import ast
 import re
 
-from checks.common import dotted_name
-from security.resolve.booleans import bound_values, can_be_false, can_be_true, keyword
-from security.resolve.calls import text_of
+from checks.common import dotted_name, string_value
+from nodes.values import keyword_value
+from security.resolve.booleans import bound_values, can_be_false, can_be_true
 
 HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
 HTTP_METHODS |= {"request", "send", "stream", "ws_connect", "Client", "AsyncClient"}
@@ -68,7 +68,7 @@ def is_cert_none(node, where, key=None, depth=0):
         return any(
             is_cert_none(n, where, key, depth + 1) for n in (node.body, node.orelse)
         )
-    if text_of(node) in CERT_NONE_TEXT:
+    if string_value(node) in CERT_NONE_TEXT:
         return True
     if (
         key in INTEGER_KEYS
@@ -87,7 +87,7 @@ def is_cert_none(node, where, key=None, depth=0):
 def server_call(node, where):
     name = dotted_name(node.func, where.context.aliases) or ""
     markers = {dotted_name(n, where.context.aliases) for n in ast.walk(node)}
-    side = keyword(node, "server_side")
+    side = keyword_value(node, "server_side")
     return (
         name.startswith(SERVER_CALLS)
         or bool(SERVER_MARKERS & markers)
@@ -112,7 +112,7 @@ def disables(name, value, where):
     if name in FALSE_DISABLES:
         return can_be_false(value, where)
     if name == "ssl_cert_reqs" and isinstance(value, ast.Constant):
-        return value.value is None or text_of(value) in CERT_NONE_TEXT
+        return value.value is None or string_value(value) in CERT_NONE_TEXT
     if name in CERT_KEYS:
         return is_cert_none(value, where, name)
     return False
@@ -123,7 +123,7 @@ def environment_value(key, value):
         return environment_value(key, value.body) or environment_value(
             key, value.orelse
         )
-    return text_of(value) in ENVIRONMENT.get(text_of(key), set())
+    return string_value(value) in ENVIRONMENT.get(string_value(key), set())
 
 
 def http_call(name, function):

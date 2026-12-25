@@ -1,6 +1,7 @@
 //! `file-calls.mts`: existence checks and file reads of the `fs` family, and whether a checked path comes from
 //! configuration or an iteration, where a directory of that name can turn up.
 use crate::typescript::rules::security_values::{defs, resolve_constant};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, string_value};
@@ -30,11 +31,6 @@ pub fn unwrap_of<'v>(node: Node<'v>, kinds: &[&str]) -> Node<'v> {
         }
     }
     current
-}
-
-/// `nameOf`: the `name` of an identifier-like node.
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn is_in(names: &[&str], name: Option<String>) -> bool {

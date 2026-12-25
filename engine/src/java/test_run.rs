@@ -14,6 +14,7 @@ pub fn run(name: &str, sources: &[(&str, String)], rule: &dyn FileRule) -> Vec<F
     }
     let outlines: Vec<_> = paths.iter().filter_map(|path| project_outline(parse(path, &Java)?, &Java)).collect();
     let project = Java.project(&outlines, &Options::default(), true);
+    rule.prepare(&*project);
     let mut found = Vec::new();
     for path in &paths {
         rule.check_in(&parse(path, &Java).expect("parsed"), &*project, &mut found);

@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { chainEnd } from '../../../lifecycles/scope/close-scopes.mts';
-import { depthFirst, isNode, objectChildren } from '../../../typed/node-views.mts';
+import { isNode } from '../../../typed/node-views.mts';
+import { depthFirst, objectChildren } from '../../../../../../../../shared/traversal.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../../../typed/syntax-views.mts';
 
 const LOG_WORD = /^(?:sys)?log(?:s|ger|gers|ging)?$/u;

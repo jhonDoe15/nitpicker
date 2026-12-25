@@ -10,12 +10,13 @@ pub mod helpers;
 pub mod scan;
 
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 use built::{helper_note, Built};
 use facts::{deciding_fact, reason_or_default, relevant_facts, verdict_of, Fact};
 use flow::sites::CoercionSite;
 use flow::Check;
-use scan::{is_function, outside_functions, Scan};
+use scan::{outside_functions, Scan};
 use std::collections::HashSet;
 
 const RULE: &str = "no-decided-condition";

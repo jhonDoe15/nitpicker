@@ -7,7 +7,8 @@ import {
 } from '../analysis/constant-resolution.mts';
 import { importedCalleeName, type ModuleBindings } from '../analysis/subprocess-calls.mts';
 import { memberName } from '../analysis/test-code-analysis.mts';
-import { ancestorsOf, chainOf, variableNamed } from '../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 
 const END_EVENTS = new Set(['exit', 'close']);
 const LISTENERS = new Set(['on', 'once', 'addListener', 'prependListener', 'prependOnceListener']);

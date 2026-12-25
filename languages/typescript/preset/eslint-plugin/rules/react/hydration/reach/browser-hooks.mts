@@ -1,19 +1,17 @@
 import type TypeScript from 'typescript';
-import { resolveModuleSpecifier as untypedResolve } from '../../../../../modules/module-resolution.mts';
+import { resolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
 import { appendAll } from '../../../../../../../../shared/lists/lists.mts';
 import { cachedValue } from '../../../../../../../../shared/values/caching/cached-value.mts';
 import { ts, withoutParentheses } from '../../../typed/typescript-views.mts';
 import { moduleFactsOf, type ModuleFacts } from '../../module-values/module-facts.mts';
 import { readTextFile } from '../../support/file-reads.mts';
-import { readStamped, scriptKindOf, type StampedCache } from '../../support/typed-sources.mts';
+import type { StampedCache } from '../../support/typed-sources.mts';
+import { readStamped } from '../../../../../modules/stamped-file-cache.mts';
+import { scriptKindOf } from '../../../../../modules/module-sources.mts';
 
-type Resolution = { readonly kind: string; readonly path?: string };
 type Parsed = { readonly facts: ModuleFacts; readonly source: TypeScript.SourceFile };
 type Lookup = { readonly parsed: Parsed; readonly name: string; readonly exported: boolean };
 type HookBody = TypeScript.FunctionLikeDeclaration;
-
-const resolveModuleSpecifier: (written: string, containingFile: string) => Resolution =
-  untypedResolve;
 
 export const BROWSER_GLOBALS: ReadonlySet<string> = new Set([
   'window',

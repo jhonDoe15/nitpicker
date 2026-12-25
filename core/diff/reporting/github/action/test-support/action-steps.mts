@@ -7,8 +7,6 @@ import type { Environment } from '../../../../../../shared/processes/environment
 import { fieldOf, textOf } from '../../../../../../shared/values/readers.mts';
 import { checkoutModulePath } from '../../../../../../shared/paths/checkout-module.mts';
 
-const checkoutPath: (modulePath: string) => string = checkoutModulePath;
-
 const repositoryRoot = path.join(import.meta.dirname, '../../../../../..');
 
 const EXECUTABLE_MODE = 0o755;
@@ -130,7 +128,7 @@ export function executeStep({ step, root, cwd, environment, searchPath }: StepRe
       GITHUB_OUTPUT: outputFile,
       GITHUB_WORKSPACE: root,
       FAKE_LOG: log,
-      NITPICKER_CLI: checkoutPath(path.join(repositoryRoot, 'core/cli.mjs')),
+      NITPICKER_CLI: checkoutModulePath(path.join(repositoryRoot, 'core/cli.mjs')),
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
       ...environment,

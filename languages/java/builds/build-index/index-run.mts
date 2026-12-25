@@ -2,10 +2,15 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import path from 'node:path';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
-import { runEngineSync, type EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
+import {
+  engineLaunch,
+  type EngineEnvironment,
+  type EngineHandle,
+  type EngineLaunch,
+} from '../../../../shared/engine/engine-run.mts';
 import { sessionsTurnedOff } from '../../../../shared/engine/module/session/build-sessions.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
-import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
+import { once } from '../../../../shared/values/caching/memoized.mts';
 import { messageOf } from '../../../../shared/values/readers.mts';
 
 export const INDEX_REPORT = 'build-index.json';
@@ -57,39 +62,54 @@ function writeInbox(folder: string, { planned, modules, report }: BuildIndex): v
   writeFileSync(path.join(folder, 'finish'), `${JSON.stringify(plan)}\n`);
 }
 
-export function warnOnFailure(index: () => void): void {
+export type IndexJoin = () => void;
+
+function orWarning<Value>(step: () => Value): Value | undefined {
   try {
-    index();
+    return step();
   } catch (error) {
     process.emitWarning(`the build index was not written: ${messageOf(error)}`);
+    return undefined;
   }
 }
 
-export type Runner = typeof runEngineSync;
+export function startedOrWarned(start: () => IndexJoin): IndexJoin {
+  const join = orWarning(start);
+  return once(() => {
+    orWarning(() => join?.());
+  });
+}
 
-export function indexBuild(
+function joined(folder: string, wait: EngineHandle): IndexJoin {
+  return () => {
+    try {
+      const run = wait();
+      if (run.status !== 0) {
+        process.emitWarning(`the build index was not written: ${run.stderr.trim()}`);
+      }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  };
+}
+
+export function startIndexBuild(
   build: BuildIndex,
   environment: EngineEnvironment,
-  engine: Runner = runEngineSync,
-): void {
+  launch: EngineLaunch = engineLaunch({}, 'detached'),
+): IndexJoin {
   rmSync(build.report, { force: true });
   const binary = findEngine(environment);
   if (binary === undefined || sessionsTurnedOff(environment) || build.modules.length === 0) {
-    return;
+    return () => undefined;
   }
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-build-index-'));
   try {
     mkdirSync(path.dirname(build.report), { recursive: true });
     writeInbox(folder, build);
-    const run = engine(['session', '--inbox', folder], {
-      binary,
-      environment,
-      timeoutMs: TOOL_RUN_CEILING_MS,
-    });
-    if (run.status !== 0) {
-      process.emitWarning(`the build index was not written: ${run.stderr.trim()}`);
-    }
-  } finally {
+    return joined(folder, launch(['session', '--inbox', folder], { binary, environment }));
+  } catch (error) {
     rmSync(folder, { recursive: true, force: true });
+    throw error;
   }
 }

@@ -13,13 +13,8 @@ import {
 import path from 'node:path';
 import { errorCode } from '../typed/error-text.mts';
 import { messageOf } from '../../../shared/values/readers.mts';
-import {
-  restoreIndex,
-  type FileState,
-  type FixedState,
-  type Journal,
-  type Original,
-} from './journal-types.mts';
+import type { FileState, FixedState, Journal, Original } from './journal-types.mts';
+import { restoreIndex } from '../engine/edits/untrack.mts';
 
 export const MODE_MASK = 0o7777;
 const SUFFIX_BYTES = 6;

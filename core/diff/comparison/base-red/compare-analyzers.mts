@@ -71,28 +71,13 @@ type ComparedContext = NamedContext & {
   readonly unknownFailures: readonly Finding[] | undefined;
 };
 
-const plainText: (text: string) => string = withoutAnsi;
-const redBaseOf: (request: {
-  readonly names: readonly string[];
-  readonly baseRun: ComparisonRun;
-  readonly headRun: ComparisonRun;
-}) => RedBase = redBaseAnalyzers;
-const failuresOf: (request: {
-  readonly name: string;
-  readonly baseRun: ComparisonRun;
-  readonly headRun: ComparisonRun;
-  readonly redBase: RedBase;
-}) => readonly Finding[] | undefined = baseFailuresOf;
-const noteOf: (name: string, finding: Finding) => ReportEntry = baseNoteOf;
-const testsUnmeasuredRules: readonly unknown[] = TESTS_UNMEASURED_RULES;
-
 export function compareAnalyzers(context: ComparisonRequest): {
   readonly outcomes: AnalyzerOutcome[];
   readonly notes: ReportEntry[];
 } {
   const { analyzers, baseRun, headRun, toolErrors } = context;
   const names = analyzers.map((analyzer, index) => nameOf(analyzer, index));
-  const redBase = redBaseOf({ names, baseRun, headRun });
+  const redBase = redBaseAnalyzers({ names, baseRun, headRun });
   const notes: ReportEntry[] = [];
   const outcomes = analyzers.map((analyzer, index) =>
     compareAnalyzer({ ...context, analyzer, index, toolErrors, notes, redBase }),
@@ -108,8 +93,8 @@ export function compareAnalyzers(context: ComparisonRequest): {
 }
 
 function withoutConsequenceNotes(notes: ReportEntry[]): ReportEntry[] {
-  return notes.some(({ rule }) => testsUnmeasuredRules.includes(rule))
-    ? notes.filter(({ rule }) => testsUnmeasuredRules.includes(rule))
+  return notes.some(({ rule }) => TESTS_UNMEASURED_RULES.includes(rule))
+    ? notes.filter(({ rule }) => TESTS_UNMEASURED_RULES.includes(rule))
     : notes;
 }
 
@@ -119,7 +104,7 @@ function baseFindingsOf({ name, baseRun, toolErrors, notes, redBase }: NamedCont
   if (failures === undefined) {
     return withoutEmittedToolErrors(findings, 'base', toolErrors);
   }
-  const failureNotes = failures.map((failure) => noteOf(name, failure));
+  const failureNotes = failures.map((failure) => baseNoteOf(name, failure));
   appendAll(notes, failureNotes);
   return withoutEmittedToolErrors(
     findings.filter((finding) => !failures.includes(finding)),
@@ -138,7 +123,7 @@ function compareAnalyzer(context: AnalyzerContext): AnalyzerOutcome {
   const skipped = skippedToolsOf(toolErrors);
   const baseFindings = withoutTools(baseEmitted, skipped);
   const headFindings = withoutTools(headEmitted, skipped);
-  const unknownFailures = failuresOf({ ...context, name });
+  const unknownFailures = baseFailuresOf({ ...context, name });
   const comparable = isComparable(name, {
     stopped,
     baseReport: baseRun.reports.get(name),
@@ -203,7 +188,7 @@ function compareOrReportError(context: ComparedContext): FindingComparison {
     toolErrors.push({
       tool: name,
       snapshot: 'comparison',
-      message: plainText(messageOf(error)),
+      message: withoutAnsi(messageOf(error)),
     });
     return emptyComparison();
   }

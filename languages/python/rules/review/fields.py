@@ -1,11 +1,10 @@
 import ast
 
-from checks.common import dotted_name
+from checks.common import dotted_name, last_name
 from review.common import (
     FUNCTION_TYPES,
     defaulted_parameters,
     finding,
-    last_segment,
     parsed_annotation,
     parts_of,
     same_node,
@@ -68,7 +67,7 @@ def element_of(annotation):
     annotation = unwrapped(annotation)
     if (
         not isinstance(annotation, ast.Subscript)
-        or last_segment(annotation.value) not in COLLECTIONS
+        or last_name(annotation.value) not in COLLECTIONS
     ):
         return None
     parts = parts_of(annotation)
@@ -131,7 +130,7 @@ def decorator_target(decorator, aliases):
 
 
 def record_kind(context, node, depth=0):
-    bases = {last_segment(base) for base in node.bases}
+    bases = {last_name(base) for base in node.bases}
     if TYPED_DICT in bases:
         return TYPED_DICT
     qualified = qualified_kind(context, node)
@@ -165,7 +164,7 @@ def is_total_false(node):
 def has_default(value):
     if (
         not isinstance(value, ast.Call)
-        or last_segment(value.func) not in FIELD_FACTORIES
+        or last_name(value.func) not in FIELD_FACTORIES
     ):
         return not (isinstance(value, ast.Constant) and value.value is Ellipsis)
     keywords = {keyword.arg: keyword.value for keyword in value.keywords}
@@ -183,7 +182,7 @@ def attrs_field(statement):
         len(statement.targets) == 1
         and isinstance(statement.targets[0], ast.Name)
         and isinstance(value, ast.Call)
-        and last_segment(value.func) in ATTRS_FIELDS
+        and last_name(value.func) in ATTRS_FIELDS
     ):
         return None
     if not has_default(value):
@@ -208,7 +207,7 @@ def optional_fields(node, kind):
         annotation = statement.annotation
         parsed = parsed_annotation(annotation)
         wrapper = (
-            last_segment(parsed.value) if isinstance(parsed, ast.Subscript) else None
+            last_name(parsed.value) if isinstance(parsed, ast.Subscript) else None
         )
         if wrapper == "ClassVar":
             continue

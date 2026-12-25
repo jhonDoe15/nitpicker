@@ -1,6 +1,6 @@
 import { standingOf, type Source, type SpanEdit } from '../source/java-source.mts';
 import { closing } from '../source/java-text.mts';
-import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 
 export type Call = {

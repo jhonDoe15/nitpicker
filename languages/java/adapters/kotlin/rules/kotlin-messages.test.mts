@@ -3,8 +3,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateKotlinOptions } from '../../../catalog/kotlin/kotlin-exceptions.mts';
-import { applyKotlinRuleMessages, exceptionHint } from './test-support/kotlin-finding-views.mts';
-import type { RuleFinding } from './test-support/kotlin-finding-views.mts';
+import { applyKotlinRuleMessages } from './kotlin-messages.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import type { RuleFinding } from './kotlin-rules.mts';
 
 const file = 'src/main/kotlin/demo/A.kt';
 const finding = (

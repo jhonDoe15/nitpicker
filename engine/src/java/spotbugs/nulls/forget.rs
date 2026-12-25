@@ -1,5 +1,5 @@
 //! Which fields a step makes SpotBugs forget, as measured on 4.9.8. Only fields that some code of the run stores into
-//! outside constructors and initializers are forgotten (`values::conditions::calls::rewritten`), and a forgotten
+//! outside constructors and initializers are forgotten (`stored_anywhere`), and a forgotten
 //! field holds a value nothing is known about: a null that reaches the same place by another way is still a null on
 //! some path there.
 //! - A call that returns nothing, an instance call of a library method that returns a value (but `toString`,
@@ -167,7 +167,7 @@ impl Unit<'_, '_> {
     /// The paths a step forgets, with the paths reached through them.
     pub fn forgotten(&self, forget: &Forget) -> (Vec<usize>, Vec<usize>) {
         let context = self.finder.context;
-        let rewritten = super::super::values::conditions::calls::rewritten(context);
+        let rewritten = &super::super::stored_anywhere::stores(context.project, context.elsewhere).rewritten;
         let paths = &self.finder.all;
         let changed = |path: usize| {
             let path = &paths[path];

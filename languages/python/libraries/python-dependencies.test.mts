@@ -3,8 +3,8 @@ import {
   isDevelopmentGroup,
   normalizeRequirementName,
   requirementName,
+  readPythonDependencies,
 } from './python-dependencies.mts';
-import { readPythonDependencies } from './typed/dependency-views.mts';
 import { insideProject, readProjectFile } from './project-files.mts';
 import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mts';

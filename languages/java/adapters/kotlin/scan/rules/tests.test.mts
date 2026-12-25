@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, scanKotlinSource } from '../typed/typed-scan.mts';
+import { scanKotlinSource } from '../kotlin-source.mts';
 import { foundRuleSubjectLines as found } from '../typed/test-support/scan-found.mts';
-import {
-  testClassesWithoutTests as untypedTestClassesWithoutTests,
-  testHelpersInSource as untypedTestHelpersInSource,
-} from './tests.mts';
-
-const testClassesWithoutTests: Check<Subjected> = untypedTestClassesWithoutTests;
-const testHelpersInSource: Check<Subjected> = untypedTestHelpersInSource;
+import { testClassesWithoutTests, testHelpersInSource } from './tests.mts';
 
 const IMPORT = 'import org.junit.jupiter.api.Test\n\n';
 

@@ -10,11 +10,6 @@ const GROUP_CLOSER = /^\s*[)\]}]/;
 const INNER_SKIP = /[([{,]\s*$|^\s*#/;
 const TRIPLE_QUOTE = /"""|'''/g;
 
-const joinLengths: (
-  lines: string[],
-  groups: { opener: RegExp; closer: RegExp; skip: RegExp },
-) => number[] = groupJoinLengths;
-
 export function lineLength(text: string): string | undefined {
   const raw = text.split(/\r?\n/);
   if (raw.some((line) => line.startsWith('\t'))) {
@@ -23,7 +18,7 @@ export function lineLength(text: string): string | undefined {
   const lines = withoutMultilineStrings(raw, TRIPLE_QUOTE, '#');
   const lengths = lines.filter((line) => !UNBREAKABLE_LINE.test(line)).map((line) => line.length);
   const longest = lengths.reduce((most, length) => Math.max(most, length), 0);
-  const joins = joinLengths(lines, {
+  const joins = groupJoinLengths(lines, {
     opener: GROUP_OPENER,
     closer: GROUP_CLOSER,
     skip: INNER_SKIP,

@@ -1,25 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { escapeRegExp } from '../../../../shared/paths/glob.mts';
-import {
-  qualifiedName as qualifiedNameUntyped,
-  sourceOfType as sourceOfTypeUntyped,
-} from './integration-tests.mts';
+import { qualifiedName, sourceOfType } from './integration-tests.mts';
 import type { Locate } from './typed/locate-type.mts';
 import { testMethod } from './test-methods.mts';
 
-type SourceFile = { readonly relative: string; readonly file: string };
 export type InheritedMethod = {
   readonly source: string;
   readonly className: string;
   readonly method: { readonly line: number; readonly text: string };
 };
-
-const qualifiedName: (text: string, name: string) => string = qualifiedNameUntyped;
-const sourceOfType: (
-  locate: Locate,
-  projectRoot: string,
-  qualified: string,
-) => SourceFile | undefined = sourceOfTypeUntyped;
 
 const MAX_LEVELS = 10;
 

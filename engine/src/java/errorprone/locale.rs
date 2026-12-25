@@ -44,7 +44,7 @@ fn constant(context: &Context, expression: Node) -> Option<String> {
     match expression.kind() {
         "binary_expression" if expression.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "+") => {
             let left = constant(context, expression.child_by_field_name("left")?)?;
-            Some(left + &constant(context, expression.child_by_field_name("right")?)?)
+            crate::java::types::constant::joined(&left, &constant(context, expression.child_by_field_name("right")?)?)
         }
         "identifier" => {
             let name = context.text(expression);

@@ -12,6 +12,7 @@ mod sites;
 mod syntax;
 mod taken;
 mod targets;
+mod uses;
 
 use crate::typescript::typed::sources::is_declaration_file;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};

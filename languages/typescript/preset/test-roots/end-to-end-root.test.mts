@@ -3,14 +3,8 @@ import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { productionRuntimeRule } from './test-support/runtime-rule.mts';
-import { END_TO_END_ROOT, resolveLayout as untypedResolveLayout } from '../layout.mts';
+import { END_TO_END_ROOT, resolveLayout } from '../layout.mts';
 import { analyzeTestRuntime } from '../test-runtime/analyze.mts';
-
-const resolveLayout: (layout?: { testRoots: string[] }) => {
-  isEndToEndTest(file: string): boolean;
-  readonly endToEndGlobs: readonly string[];
-  readonly executedTestRoots: readonly string[];
-} = untypedResolveLayout;
 
 const projectFile = (file: string) => path.join(process.cwd(), file);
 const playwrightSpec = "import { test } from '@playwright/test'; test('login', async () => {});";

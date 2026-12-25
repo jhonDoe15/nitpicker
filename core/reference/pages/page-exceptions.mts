@@ -1,7 +1,6 @@
 import { joinedWords } from '../../../shared/reference/entry.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
-const wordsJoined: (words: readonly string[]) => string = joinedWords;
 const javaTools: readonly string[] = DESCRIPTORS.java.settings.tools;
 const javaExceptionRules: readonly string[] = DESCRIPTORS.java.settings.exceptionRules;
 const kotlinExceptionRules: readonly string[] = DESCRIPTORS.java.kotlin.exceptionRules;
@@ -19,7 +18,7 @@ const JAVA_PAGES = [
 const KOTLIN_PAGES = ['kotlin-detekt', 'kotlin-nitpicker'];
 
 function codes(names: readonly string[]): string {
-  return wordsJoined(names.map((name) => `\`${name}\``));
+  return joinedWords(names.map((name) => `\`${name}\``));
 }
 
 function javaText(): string {

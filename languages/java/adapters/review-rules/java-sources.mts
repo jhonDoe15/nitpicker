@@ -12,17 +12,6 @@ import type {
 import { ownFilesOf } from '../../builds/paths/module-path.mts';
 import { isFile } from '../../../../shared/filesystem.mts';
 
-type DirectoryEntry = { readonly name: string };
-
-const listFiles: (
-  root: string,
-  options: {
-    readonly includeIgnored: boolean;
-    readonly skipDirectory: (directory: string, entry: DirectoryEntry) => boolean;
-  },
-) => string[] = projectFilesUnder;
-const matcherOf: (glob: string) => { test: (file: string) => boolean } = globMatcher;
-
 const JAVA_EXTENSION = '.java';
 export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
   '.git',
@@ -121,7 +110,7 @@ export function sourceFilesUnder(
   options: SourceListing = { skipped: undefined, includeIgnored: false },
 ): string[] {
   const { skipped = SKIPPED_DIRECTORIES, ...listing } = options;
-  return listFiles(root, {
+  return projectFilesUnder(root, {
     ...listing,
     skipDirectory: (_, entry) => skipped.has(entry.name),
   })
@@ -211,7 +200,7 @@ export function testFilesUnder(
   roots: readonly string[],
   { extensions, exclude }: { extensions: readonly string[]; exclude: readonly string[] },
 ): string[] {
-  const excluded = exclude.map((glob) => matcherOf(glob));
+  const excluded = exclude.map((glob) => globMatcher(glob));
   const files = [...new Set(roots)]
     .flatMap((root) => sourceFilesUnder(pathInside(projectRoot, root), extensions))
     .map((full) => path.relative(projectRoot, full).replaceAll('\\', '/'));
@@ -224,7 +213,7 @@ function projectSources<Project extends SourceProject>(
 ): [string, Project][] {
   const extensions = kotlin ? [JAVA_EXTENSION, '.kt'] : [JAVA_EXTENSION];
   const excluded = new Set(project.kotlinExcludedFiles ?? []);
-  const others = sourceRootsOf(project, { kotlin, test: !test });
+  const ownFiles = ownFilesOf(projectRoot, sourceRootsOf(project, { kotlin, test: !test }));
   return [...new Set(sourceRootsOf(project, { kotlin, test }))]
     .flatMap((root) =>
       sourceFilesUnder(pathInside(projectRoot, root), extensions, {
@@ -232,7 +221,7 @@ function projectSources<Project extends SourceProject>(
         includeIgnored: false,
       })
         .map((full) => path.relative(projectRoot, full).replaceAll('\\', '/'))
-        .filter(ownFilesOf(projectRoot, root, others)),
+        .filter(ownFiles(root)),
     )
     .filter((file) => !excluded.has(file))
     .map((file): [string, Project] => [file, project]);
@@ -252,7 +241,7 @@ export function projectSourceFiles<Project extends SourceProject>(
     test: boolean;
   },
 ): Map<string, Project> {
-  const excluded = exclude.map((glob) => matcherOf(glob));
+  const excluded = exclude.map((glob) => globMatcher(glob));
   const found = projects
     .flatMap((project) => projectSources(projectRoot, { project, kotlin, test }))
     .filter(([file]) => !excluded.some((matcher) => matcher.test(file)));

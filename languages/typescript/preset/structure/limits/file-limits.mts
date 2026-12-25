@@ -1,6 +1,7 @@
 import type { SizedFile } from '../typed/structure-types.mts';
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
-import { collectFileLimitFindings, readHeadPolicy, readLayout } from '../typed/rule-views.mts';
+import { collectFileLimitFindings } from '../../../../../shared/rules/file-limits.mts';
+import { readHeadPolicy, readLayout } from '../../head-policy.mts';
 import { typescriptFolderDepthFindings } from './folder-depth.mts';
 
 export function typescriptFileLimitFindings(

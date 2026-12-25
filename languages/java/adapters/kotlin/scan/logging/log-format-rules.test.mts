@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { logFormatArguments as untypedLogFormatArguments } from './log-format-rules.mts';
-
-const logFormatArguments: Check<Ruled> = untypedLogFormatArguments;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { logFormatArguments } from './log-format-rules.mts';
 
 const JBOSS = 'import org.jboss.logging.Logger\n';
 const JUL = 'import java.util.logging.Level\nimport java.util.logging.Logger\n';

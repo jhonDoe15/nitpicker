@@ -5,7 +5,8 @@ import type { Context } from '../../security/security-values.mts';
 import { unwrapped } from '../../secrets/secret-nodes.mts';
 import { isCachePackage } from '../../support/io/packages/packages.mts';
 import { rootNode } from '../../support/orm/chains.mts';
-import { ancestorsOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 
 export type CacheKind = 'client' | 'local';
 

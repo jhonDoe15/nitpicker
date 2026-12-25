@@ -1,29 +1,16 @@
 import path from 'node:path';
 import { cruise as runDependencyCruiser, type ICruiseResult } from 'dependency-cruiser';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
-import { readLayout as untypedReadLayout } from '../../head-policy.mts';
-import { linkPolicyFile as untypedLinkPolicyFile } from '../../../../../core/tooling/policy-links.mts';
+import { readLayout } from '../../head-policy.mts';
+import { linkPolicyFile } from '../../../../../core/tooling/policy-links.mts';
 import { EXCLUDED_PATH_PATTERN } from '../../layout.mts';
 import {
   POLICY_TYPESCRIPT_CONFIG,
   TYPESCRIPT_CONFIG_ENVIRONMENT,
-  dependencyGraphTsconfig as untypedDependencyGraphTsconfig,
+  dependencyGraphTsconfig,
 } from '../cruise.mts';
-import type { Layout } from '../../../adapters/typed/head-policy.mts';
 
 const ts = typescriptApi();
-
-const readLayout: () => Layout & { readonly excludePattern?: string | undefined } =
-  untypedReadLayout;
-
-const linkPolicyFile: (
-  source: string,
-  target: string,
-  transform: (text: string, targetPath: string) => string,
-) => { readonly targetPath: string; readonly remove: () => void } = untypedLinkPolicyFile;
-
-const dependencyGraphTsconfig: (layout: Layout) => (text: string, targetPath: string) => string =
-  untypedDependencyGraphTsconfig;
 
 const projectRoot = path.resolve(import.meta.dirname, '../../../../..');
 

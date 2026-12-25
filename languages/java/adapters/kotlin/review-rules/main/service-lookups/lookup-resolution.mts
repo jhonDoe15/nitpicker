@@ -1,9 +1,7 @@
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { Hierarchy, LookupFact, LookupScope } from './lookup-types.mts';
 import { KOIN_COMPONENTS, producedType } from './lookup-apis.mts';
-import { smallest as untypedSmallest } from '../../../../../../../shared/lists/items.mjs';
-
-const smallest: (values: number[]) => number = untypedSmallest;
+import { smallest } from '../../../../../../../shared/lists/items.mjs';
 
 const GENERIC_ARGUMENTS = /<.*$/u;
 const LAST_SEGMENT = /\.([^.]+)$/u;

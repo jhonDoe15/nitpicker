@@ -1,0 +1,117 @@
+=== helpers that call each other, two routes
+--- server/charge.ts
+import { stripe } from './stripe';
+export function charge(id, total) {
+  return stripe.paymentIntents.create({ amount: total, currency: 'usd', metadata: { productId: id } });
+}
+--- server/orders.ts
+import { charge } from './charge';
+export function place(id, total, parts) {
+  if (parts > 1) return placeInParts(id, total, parts);
+  return charge(id, total);
+}
+export function placeInParts(id, total, parts) {
+  return place(id, total / parts, 1);
+}
+--- server/routes.ts
+import { place, placeInParts } from './orders';
+export async function whole(req, res) {
+  await place(req.body.productId, «req.body.total», 1);
+  res.sendStatus(204);
+}
+export async function parts(req, res) {
+  await placeInParts(req.body.productId, «req.body.total», 3);
+  res.sendStatus(204);
+}
+=== a body parsed only when it is text
+--- server/pay.ts
+import { stripe } from './stripe';
+export default async function handler(req, res) {
+  let body = req.body;
+  if (typeof body === 'string') body = JSON.parse(body);
+  await stripe.paymentIntents.create({ amount: «body.product.price», currency: 'eur', metadata: { product: body.productId } });
+  res.sendStatus(204);
+}
+=== a crypto wallet address among the metadata
+--- server/pay.ts
+import { stripe } from './stripe';
+export default async function handler(req, res) {
+  const { total, productId, buyerWallet } = req.body;
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd', metadata: { productId, buyerWallet: buyerWallet || '' } });
+  res.sendStatus(204);
+}
+=== Hono context values set by the server's own middleware
+--- server/pay.ts
+import { Hono } from 'hono';
+import { stripe } from './stripe';
+import { storage } from './storage';
+const app = new Hono();
+app.use('*', async (c, next) => {
+  c.set('storage', storage);
+  await next();
+});
+app.post('/pay', async (c) => {
+  const db = c.get('storage');
+  const { email } = await c.req.json();
+  const items = await db.getCartItems(c.get('sessionId'));
+  const total = items.reduce((sum, item) => sum + item.product.price, 0);
+  await stripe.paymentIntents.create({ amount: Math.round(total * 100), currency: 'usd', metadata: { email } });
+  return c.json({ ok: true });
+});
+=== c.get of the cart total in a session store
+--- server/pay.ts
+import { Hono } from 'hono';
+import { stripe } from './stripe';
+const app = new Hono();
+app.post('/pay', async (c) => {
+  const { productId } = await c.req.json();
+  const cart = c.get('cart');
+  await stripe.paymentIntents.create({ amount: cart.total, currency: 'usd', metadata: { productId } });
+  return c.json({ ok: true });
+});
+=== count times a constant with another word
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { plan, properties, email } = req.body;
+  let amount;
+  if (plan === 'monthly') amount = properties * 400;
+  else if (plan === 'yearly') amount = properties * 4000;
+  else return res.status(400).end();
+  await stripe.paymentIntents.create({ amount, currency: 'eur', metadata: { plan, properties: properties.toString() } });
+  res.sendStatus(204);
+}
+=== an object built on the server with an empty object as a default
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const product = await db.product.findUnique({ where: { id: req.body.productId } });
+  const built = { note: req.body.note, cents: product.price };
+  const { cents } = built ?? {};
+  await stripe.paymentIntents.create({ amount: cents, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== a business id named bid
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { total, productId, bid } = req.body;
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd', metadata: { productId, bid } });
+  res.sendStatus(204);
+}
+=== search params and form data stay request data
+--- app/api/pay/route.ts
+import { stripe } from './stripe';
+export async function GET(request) {
+  const { searchParams } = new URL(request.url);
+  const price = searchParams.get('price');
+  await stripe.paymentIntents.create({ amount: «Number(price)», currency: 'usd' });
+  return new Response();
+}
+export async function POST(request) {
+  const form = await request.formData();
+  const price = form.get('price');
+  await stripe.paymentIntents.create({ amount: «Number(price)», currency: 'usd' });
+  return new Response();
+}

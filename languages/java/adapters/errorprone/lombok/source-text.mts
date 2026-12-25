@@ -17,7 +17,10 @@ function decoderFor(encoding: string): { decoder: TextDecoder; unsupported?: str
   }
 }
 
-function sourceEncodings(reportRoot: string): Map<string, string> {
+type Encodings = ReadonlyMap<string, string>;
+export type SourceLists = Map<string, Encodings>;
+
+function sourceEncodings(reportRoot: string): Encodings {
   const work = path.join(reportRoot, 'errorprone');
   const argumentFiles = existsSync(work)
     ? readdirSync(work).filter((name) => name.endsWith('.args'))
@@ -45,7 +48,7 @@ export function compiledSources(reportRoot: string): string[] {
   return [...sourceEncodings(reportRoot).keys()];
 }
 
-function readerOf(encodings: ReadonlyMap<string, string>): (file: unknown) => string {
+function readerOf(encodings: Encodings): (file: unknown) => string {
   const decoders = new Map<string, TextDecoder>();
   return (file: unknown) => {
     if (typeof file !== 'string' || !existsSync(file)) {
@@ -62,12 +65,21 @@ export function sourceReader(reportRoot: string): (file: unknown) => string {
   return readerOf(sourceEncodings(reportRoot));
 }
 
-export function projectSources(reportRoots: readonly string[]): {
+function listedIn(lists: SourceLists, reportRoot: string): Encodings {
+  const listed = lists.get(reportRoot) ?? sourceEncodings(reportRoot);
+  lists.set(reportRoot, listed);
+  return listed;
+}
+
+export function projectSources(
+  reportRoots: readonly string[],
+  lists: SourceLists = new Map(),
+): {
   readonly sources: string[];
   readonly readSource: (file: string) => string;
   readonly keyOf: (file: string) => string;
 } {
-  const encodings = new Map(reportRoots.toReversed().flatMap((root) => [...sourceEncodings(root)]));
+  const encodings = new Map(reportRoots.toReversed().flatMap((root) => [...listedIn(lists, root)]));
   return {
     sources: [...encodings.keys()],
     readSource: readerOf(encodings),

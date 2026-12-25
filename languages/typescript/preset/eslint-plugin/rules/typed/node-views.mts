@@ -1,19 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  ancestorsOf as untypedAncestorsOf,
-  constantInitializer as untypedConstantInitializer,
-  contains as untypedContains,
-  outermostWrapper as untypedOutermostWrapper,
-  scopeChain as untypedScopeChain,
-  variableNamed as untypedVariableNamed,
-} from '../analysis/ancestry/ancestry.mts';
+import { variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
-import {
-  chainOf as untypedChainOf,
-  depthFirst as untypedDepthFirst,
-  foldTree as untypedFoldTree,
-  objectChildren as untypedObjectChildren,
-} from '../../../../../../shared/traversal.mts';
+import { chainOf, depthFirst, objectChildren } from '../../../../../../shared/traversal.mts';
 
 export type Ranged = { readonly range: readonly [number, number] };
 
@@ -29,51 +17,6 @@ export function stringSourceBinding(
     : undefined;
 }
 export type VisitorKeys = SourceCode['visitorKeys'];
-
-export type FoldSteps<Item, Context, Result> = {
-  readonly expand: (node: Item, context: Context) => readonly (readonly [Item, Context])[];
-  readonly combine: (node: Item, context: Context, results: Result[]) => Result;
-};
-
-export const chainOf: <Item>(
-  start: Item | undefined,
-  next: (current: Item) => Item | undefined,
-) => Item[] = untypedChainOf;
-
-export const depthFirst: <Item>(
-  root: Item,
-  children: (item: Item) => readonly Item[],
-) => Iterable<Item> = untypedDepthFirst;
-
-export const foldTree: <Item, Context, Result>(
-  root: Item,
-  context: Context,
-  steps: FoldSteps<Item, Context, Result>,
-) => Result = untypedFoldTree;
-
-export const objectChildren: (node: unknown) => object[] = untypedObjectChildren;
-
-export const ancestorsOf: (node: TSESTree.Node) => TSESTree.Node[] = untypedAncestorsOf;
-
-export const contains: (outer: Ranged, inner: Ranged) => boolean = untypedContains;
-
-export const outermostWrapper: (
-  node: TSESTree.Node,
-  wrapperTypes: ReadonlySet<string>,
-) => TSESTree.Node = untypedOutermostWrapper;
-
-export const scopeChain: (scope: TSESLint.Scope.Scope) => TSESLint.Scope.Scope[] =
-  untypedScopeChain;
-
-export const variableNamed: (
-  sourceCode: SourceCode,
-  identifier: TSESTree.Identifier | TSESTree.JSXIdentifier,
-) => TSESLint.Scope.Variable | undefined = untypedVariableNamed;
-
-export const constantInitializer: (
-  sourceCode: SourceCode,
-  identifier: TSESTree.Identifier,
-) => TSESTree.Expression | undefined = untypedConstantInitializer;
 
 export function isNode(value: unknown): value is TSESTree.Node {
   return (

@@ -11,7 +11,8 @@ import type {
   Shape,
   ShapedPlan,
 } from '../../extract-types.mts';
-import { nameHoles, withLineEndingOf } from '../../jvm-views.mts';
+import { nameHoles } from '../../../../../../shared/fix/recipes/extract/names.mts';
+import { withLineEndingOf } from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { analysedPair, indentUnit, movedComments, shapedPlan } from '../java-extract.mts';
 import { nameCollisions, present } from '../syntax.mts';
 import { NO_SHAPE, bodyEdit, extrasFor, helperText } from '../render.mts';

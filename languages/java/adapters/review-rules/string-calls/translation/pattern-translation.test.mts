@@ -1,17 +1,11 @@
 import { PATTERN_TRANSLATION_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import {
-  type LocatedFinding,
-  type ReadFindings,
-  ruleLineRunners,
-} from '../../test-support/scratch-scanner.mts';
-import { readStringCallFindings as untypedRead } from '../string-calls.mts';
-
-const read: ReadFindings<LocatedFinding> = untypedRead;
+import { ruleLineRunners } from '../../test-support/scratch-scanner.mts';
+import { readStringCallFindings } from '../string-calls.mts';
 
 const { java, kotlin } = ruleLineRunners({
   prefix: 'nitpicker-jvm-translation-',
-  read,
+  read: readStringCallFindings,
   rule: PATTERN_TRANSLATION_RULE,
   className: 'Globs',
   javaImports: 'import java.util.regex.Pattern;\n',

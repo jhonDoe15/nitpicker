@@ -12,7 +12,8 @@ import {
   withPromisified,
   type ModuleBindings,
 } from '../analysis/subprocess-calls.mts';
-import { isPlainString, variableNamed, type SourceCode } from '../typed/node-views.mts';
+import { isPlainString, type SourceCode } from '../typed/node-views.mts';
+import { variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type Node = TSESTree.Node;

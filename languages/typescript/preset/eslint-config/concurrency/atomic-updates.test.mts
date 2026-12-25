@@ -4,7 +4,8 @@ import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { routedEslintFields } from '../../../adapters/hints/test-support/hint-input.mts';
 import { defaultResolvedLayout, resolveLayout } from '../../layout.mts';
-import { applyJavascriptDialect, applyRuleExceptions } from '../typed/policy-views.mts';
+import { applyJavascriptDialect } from '../../../../javascript/preset/eslint-dialect.mts';
+import { applyRuleExceptions } from '../exceptions.mts';
 import { atomicUpdateConfigFor } from './atomic-updates.mts';
 
 const rule = 'nitpicker/require-atomic-updates';

@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { plainExpression, returnedExpressions } from '../module-values/fresh-values.mts';
 import { freshStored, isEmptyLiteral } from './fallbacks.mts';
 import { functionOf } from './named-functions.mts';

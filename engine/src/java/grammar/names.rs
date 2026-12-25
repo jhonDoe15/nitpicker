@@ -1,4 +1,4 @@
-use super::code::code_bytes;
+use super::code::Code;
 use crate::engine::source::{walk, Names};
 
 /// The identifiers written with Unicode escapes, with the names javac reads for them (`\u00e9` is `é`).
@@ -29,9 +29,9 @@ const RESERVED: &[&str] = &[
 /// The grammar takes no Unicode escape in an identifier. In code, the backslash of each escape in a name becomes a
 /// `_`, which keeps one identifier; the rules read the name `escaped` gives. A name that reads as a keyword (contextual
 /// ones too), or an escape of a character that is not part of a name, is left, and the file stays broken.
-pub(super) fn mask_escaped_names(text: &str, bytes: &mut Option<Vec<u8>>) {
+pub(super) fn mask_escaped_names(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
     let raw = text.as_bytes();
-    let code = code_bytes(text);
+    let code = code.bytes();
     let mut at = 0;
     while at < raw.len() {
         if !code[at] || !(raw[at] == b'\\' || part(raw[at])) || (at > 0 && code[at - 1] && part(raw[at - 1])) {
@@ -98,9 +98,9 @@ fn escape(bytes: &[u8]) -> Option<(char, usize)> {
 /// The grammar rejects a Unicode escape with more than one `u` (`\uuuu0041`) inside a string. Its backslash becomes
 /// a `_`, which leaves plain text of the same length; the literal checks read the real text. An escape that
 /// decodes to a quote, a backslash or a line break is left, so the file stays broken as before.
-pub(super) fn mask_multi_u_escapes_in_strings(text: &str, bytes: &mut Option<Vec<u8>>) {
+pub(super) fn mask_multi_u_escapes_in_strings(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
     let raw = text.as_bytes();
-    let code = code_bytes(text);
+    let code = code.bytes();
     let mut backslashes = 0usize;
     for at in 0..raw.len() {
         let slash = raw[at] == b'\\';

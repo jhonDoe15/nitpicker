@@ -1,5 +1,8 @@
 import type { Node } from 'web-tree-sitter';
-import { listOf, statementsOf } from '../jvm-views.mts';
+import {
+  listOf,
+  statementsOf,
+} from '../../../../../shared/near-duplicates/tree-sitter/shape-views.mts';
 import type { BaseContext, Converter, PlacedNode, ShapeNode } from '../jvm-types.mts';
 import {
   NONE,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findNearDuplicates, nearDuplicateFindings } from './test-support/engine-views.mts';
+import { findNearDuplicates } from '../../../../shared/near-duplicates/engine.mts';
+import { nearDuplicateFindings } from '../../../../shared/rules/near-duplicates/near-duplicates.mts';
 import type { Refusal } from './test-support/engine-views.mts';
 import { useRuleViews } from './test-support/rule-views.mts';
 

@@ -13,9 +13,12 @@ import type {
   ProjectFix,
   ProjectRecipe,
 } from '../typed/project-types.mts';
-import { existingRoots, pathBelowRoot } from '../typed/preset-views.mts';
-import { declined, verifyEdits } from '../typed/project-views.mts';
-import { fullLayoutOf, loadPackages } from '../typed/reuse-views.mts';
+import { declined } from '../edits/text-edits.mts';
+import { verifyEdits } from '../edits/verify-edits.mts';
+import { fullLayoutOf } from '../typed/reuse-views.mts';
+import { existingRoots } from '../../../preset/layout.mts';
+import { pathBelowRoot } from '../../../preset/layout/source-root/root-paths.mts';
+import { loadPackages } from '../../../preset/unused-api/workspace/packages.mts';
 import type { FullLayout } from '../typed/reuse-views.mts';
 import { repointImport } from './repoint-import.mts';
 import {

@@ -3,7 +3,7 @@ import {
   LOOP_TYPES,
   plainAssignmentStatement,
 } from '../../../rules/collections/spreads/spread-shapes.mts';
-import { ancestorsOf, contains } from '../../../rules/typed/node-views.mts';
+import { ancestorsOf, contains } from '../../../rules/analysis/ancestry/ancestry.mts';
 
 type Variable = TSESLint.Scope.Variable;
 type Reference = TSESLint.Scope.Reference;

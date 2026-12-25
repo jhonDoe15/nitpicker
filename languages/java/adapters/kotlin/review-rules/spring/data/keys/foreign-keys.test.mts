@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  findingFactory,
-  klass,
-  parameter,
-  sourceFile,
-  springFindings,
-  type Loose,
-} from '../../test-support/spring-test-facts.mts';
+import { findingFactory } from '../../../finding/review-finding.mts';
+import { klass, parameter, type Loose } from '../../../test-support/loose-facts.mts';
+import { sourceFile, springFindings } from '../../test-support/spring-test-facts.mts';
 import { FOREIGN_KEY_RULES } from './foreign-keys.mts';
 
 const JPA = { path: 'jakarta.persistence', all: true };

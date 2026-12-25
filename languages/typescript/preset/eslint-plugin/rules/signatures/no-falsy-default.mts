@@ -5,7 +5,8 @@ import { suggestible } from '../../fixes/support/descriptors.mts';
 import { nullishDefaultFix } from '../../fixes/code/nullish-default-fix.mts';
 import { partsOf } from '../analysis/narrowing/type-parts.mts';
 import { typedScopeOf, type TypedScope } from '../promises/cannot-reject.mts';
-import { ancestorsOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../analysis/ancestry/ancestry.mts';
 import {
   isComputedMember,
   isIntentionalMemberDefault,

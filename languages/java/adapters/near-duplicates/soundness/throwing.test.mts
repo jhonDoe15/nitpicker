@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { shorterConditionFindings } from '../test-support/engine-views.mts';
+import { shorterConditionFindings } from '../../../../../shared/rules/shorter/shorter-conditions.mts';
 import {
   KOTLIN_FILE,
   decidedRunner,

@@ -5,7 +5,7 @@ import type {
   OccurrenceHole,
   TypeSources,
 } from '../../../extract-types.mts';
-import { indentOf } from '../../../jvm-views.mts';
+import { indentOf } from '../../../../../../../shared/fix/recipes/extract/text.mts';
 import { descendants, field, parentOf, present, required, roleOf } from '../../syntax.mts';
 import { importsOf, qualified } from '../arg-types.mts';
 import { isSingleConstructor } from './constructors.mts';

@@ -8,6 +8,8 @@ from checks.common import (
     root_name,
     type_text,
 )
+from nodes.names import names_in
+from nodes.values import unwrap_await
 
 PARSE_CALLS = {
     "json.loads",
@@ -28,10 +30,6 @@ OPAQUE_TYPES = {"Any", "object"}
 PASSES = 3
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 PATTERNS = (ast.MatchClass, ast.MatchMapping)
-
-
-def unwrap(node):
-    return node.value if isinstance(node, ast.Await) else node
 
 
 def annotation_is_opaque(annotation):
@@ -68,7 +66,7 @@ def opaque_parameters(function):
 
 
 def parse_call(node, aliases):
-    node = unwrap(node)
+    node = unwrap_await(node)
     if not isinstance(node, ast.Call):
         return False
     if dotted_name(node.func, aliases) in PARSE_CALLS:
@@ -112,7 +110,7 @@ def returns_opaque(function, context, found):
 
 
 def is_source(node, context, functions):
-    node = unwrap(node)
+    node = unwrap_await(node)
     if parse_call(node, context.aliases):
         return True
     if not isinstance(node, ast.Call):
@@ -120,10 +118,6 @@ def is_source(node, context, functions):
     name = dotted_name(node.func, context.aliases) or ""
     located = context.project.locate(name) if "." in name else None
     return (located if located else (context.path, name)) in functions
-
-
-def target_names(target):
-    return {n.id for n in ast.walk(target) if isinstance(n, ast.Name)}
 
 
 def is_untrusted(node, names, context, functions):
@@ -148,12 +142,12 @@ def scope_names(scope, context, functions, inherited):
                 pairs = [(node.target, node.iter)]
             for target, value in pairs:
                 if is_untrusted(value, names, context, functions):
-                    names |= target_names(target)
+                    names |= names_in(target)
     return names
 
 
 def subject_name(node, context):
-    node = unwrap(node)
+    node = unwrap_await(node)
     if isinstance(node, ast.Call) and isinstance(node.func, (ast.Name, ast.Attribute)):
         if isinstance(node.func, ast.Name) or parse_call(node, context.aliases):
             return f"{type_text(node.func)}()"

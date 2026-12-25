@@ -16,7 +16,7 @@ export type FixLayout = {
   readonly isExcluded: (name: string) => boolean;
 };
 
-export type FixHeadPolicy = {
+type FixHeadPolicy = {
   readonly react?: { readonly enabled?: true; readonly [field: string]: unknown };
   readonly conventions?: Readonly<Record<string, unknown>>;
   readonly conventionPins?: Readonly<Record<string, unknown>>;

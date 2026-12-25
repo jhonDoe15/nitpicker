@@ -1,6 +1,4 @@
-import { escapeRegExp as escapedText } from '../../../../../../shared/paths/glob.mts';
-
-const escapeRegExp: (value: string) => string = escapedText;
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 
 const KEY_FIELDS = [
   'mutatedClass',

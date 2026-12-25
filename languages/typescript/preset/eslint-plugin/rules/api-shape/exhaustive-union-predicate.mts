@@ -8,7 +8,9 @@ import type TypeScript from 'typescript';
 import { hasTypeInformation } from '../promises/cannot-reject.mts';
 import { isProjectFile } from '../analysis/mutation/caller-objects.mts';
 import { logicalOperands } from '../analysis/static-shapes.mts';
-import { ancestorsOf, chainOf, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { declarationsOf } from '../typed/typescript-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import {

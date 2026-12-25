@@ -1,13 +1,9 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { resolveConstant, stringValue } from '../../analysis/constant-resolution.mts';
 import { syntaxChildren } from '../../decided/syntax.mts';
-import {
-  ancestorsOf,
-  chainOf,
-  depthFirst,
-  nameOf,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
+import { chainOf, depthFirst } from '../../../../../../../shared/traversal.mts';
 import {
   ASSERTION_FORMS,
   NULLISH_WRAPPERS,

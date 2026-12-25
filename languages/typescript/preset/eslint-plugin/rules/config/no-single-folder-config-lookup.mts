@@ -4,13 +4,8 @@ import {
   stringValue,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import {
-  chainOf,
-  depthFirst,
-  functionBinding,
-  nameOf,
-  nodeChildren,
-} from '../typed/node-views.mts';
+import { functionBinding, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../shared/traversal.mts';
 import { enclosingFunction } from '../typed/syntax-views.mts';
 import { searchesParents, walksUp } from './walk-up-searches.mts';
 

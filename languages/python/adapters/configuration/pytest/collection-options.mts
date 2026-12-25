@@ -6,7 +6,7 @@ import type {
   TestFileOptions,
   TestFileSettings,
 } from '../typed/config-types.mts';
-import { escapeRegExp as untypedEscape } from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { readPythonDependencies } from '../../../libraries/python-dependencies.mts';
 import { readPytestConfig } from './pytest-config.mts';
 import { TOP_LEVEL_TEST_DIRECTORIES } from '../../../catalog/python-project.mts';
@@ -18,8 +18,6 @@ const DJANGO_DISTRIBUTIONS = new Set(['django', 'pytest-django', 'djangorestfram
 const DJANGO_ENTRY = 'manage.py';
 const BROAD_PROBES = ['a.py', 'service.py', 'models.py'];
 const VALUE_FLAGS = ['--deselect', '--ignore', '--ignore-glob'];
-
-const escapeRegExp: (value: string) => string = untypedEscape;
 
 export function matchesGlob(name: string, pattern: string): boolean {
   const source = escapeRegExp(pattern)

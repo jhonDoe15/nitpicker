@@ -90,6 +90,13 @@
   ],
   "computedImports": [
     {
+      "file": "languages/java/builds/reuse-ahead/reuse-ahead.integration.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(process.argv[1])"],
+      "loads": ["languages/java/builds/reuse-ahead/reuse-ahead.mts"],
+      "reason": "A script held in a string literal; the test runs it in a process of its own and passes it this one module."
+    },
+    {
       "file": "languages/typescript/preset/eslint-plugin/rules/lifecycles/memo/keyed/keyed-rejections.test.mts",
       "kind": "not-a-call",
       "calls": ["import(name)"],
@@ -329,7 +336,7 @@
       "file": "languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mts",
       "kind": "repo-files",
       "calls": [
-        "import(`${pathToFileURL(policyModulePath(path.join(options.policyRoot, relativePath))).href}${suffix}` )"
+        "import(`${pathToFileURL(checkoutModulePath(path.join(options.policyRoot, relativePath))).href}${suffix}` )"
       ],
       "loads": ["languages/typescript/preset/**", "!**/*.test.*"],
       "reason": "Loads a policy module by repository path (preset analyzers, the Stryker config) under the policy root, which is this repository's tree or a snapshot of it."
@@ -369,8 +376,8 @@
       "file": "languages/typescript/fix/project/dead-files/dead-file-guard.mts",
       "kind": "repo-files",
       "calls": [
-        "require(modulePath('../edits/declines.mjs'))",
-        "require(modulePath('../model/project-model.mjs'))"
+        "require(fileURLToPath(checkoutModuleUrl(new URL('../edits/declines.mjs', import.meta.url))))",
+        "require(fileURLToPath(checkoutModuleUrl(new URL('../model/project-model.mjs', import.meta.url))), )"
       ],
       "loads": [
         "languages/typescript/fix/project/model/project-model.m?s",
@@ -394,7 +401,7 @@
     {
       "file": "languages/typescript/fix/project/lazy-recipe.mts",
       "kind": "repo-files",
-      "calls": ["require(modulePath(module))"],
+      "calls": ["require(fileURLToPath(checkoutModuleUrl(new URL(module, import.meta.url))), )"],
       "loads": ["languages/typescript/fix/project/**", "!**/*.test.*"],
       "reason": "Loads a recipe module named relative to this module by project-recipes.mts."
     },
