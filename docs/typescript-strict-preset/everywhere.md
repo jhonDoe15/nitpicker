@@ -136,9 +136,12 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `init*`, `register*`, `define*`, `setup*`, `configure*`, `install*` or `on*Init` functions, or with a literal key,
   and a `WeakMap` or `WeakSet`. So are collections whose written key type (`Map<Key, ...>`, `Set<Key>`,
   `Record<Key, ...>`) allows only a few keys: a union of literals, an enum, `boolean`, `keyof` an object type without
-  an index signature, or a name for one of these, also imported from another file of the project (not from a
-  package); and a class or function as key (`Function`, a constructor type, `typeof X`, or a type named `Type`,
-  `Constructor`, `Class`, `EntityTarget` or `EntityClass`). Static fields are not checked. Module-level
+  an index signature, the elements of an `as const` list, a field of a type (`Event['kind']`) or a template
+  (`` `${Size}-${Color}` ``) made of these, or a name for one of these, also imported from another file of the
+  project (not from a package). A constant with a written type has the keys and elements of that type. So are those
+  with a class or function as key: `Function`, a constructor type, `typeof X` where `X` is a class or a function, or
+  a type that no file of the project declares and that is named `Type`, `Constructor`, `Class`, `EntityTarget` or
+  `EntityClass`. Static fields are not checked. Module-level
   bindings are not checked, also in files where the module state rule is off, because a module has no close
   function to compare with, and collections that `nitpicker/settle-pending-on-close` owns are skipped. An access
   through `const { m } = this` or `this['m']` counts like `this.m`. And callbacks passed to a call (`forEach`, `on`)

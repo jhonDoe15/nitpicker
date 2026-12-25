@@ -194,8 +194,13 @@ pub fn declaration_of(module: Module, node: Node, read: Reader) {
     }
 }
 
+/// `annotationOf`: the type written behind a name or a pattern.
+pub fn annotation_of(name: Node) -> Option<Node> {
+    name.node("typeAnnotation").and_then(|stated| stated.node("typeAnnotation"))
+}
+
 /// `constantValue`: what a `const` name is set to.
-fn constant_value<'s>(definition: &Def<'s>) -> Option<Node<'s>> {
+pub fn constant_value<'s>(definition: &Def<'s>) -> Option<Node<'s>> {
     let constant = definition.node.parent().and_then(|list| list.text("kind")).as_deref() == Some("const");
     let named = definition.node.node("id").is_some_and(|id| id.is("Identifier"));
     definition.node.node("init").filter(|_| definition.kind == DefKind::Variable && constant && named)
@@ -206,22 +211,22 @@ impl<'s> Declared<'_, '_, '_, 's> {
     fn value(&self) -> Option<Node<'s>> {
         match self {
             Declared::Default(_, value) => Some(*value),
-            Declared::Here(_, definition) => {
-                let stated = definition.name.node("typeAnnotation").and_then(|stated| stated.node("typeAnnotation"));
-                stated.or_else(|| constant_value(definition))
-            }
+            Declared::Here(_, definition) => annotation_of(definition.name).or_else(|| constant_value(definition)),
             _ => None,
         }
     }
 
-    /// `functionAt`.
-    fn function(&self) -> Option<Node<'s>> {
-        let called = match self {
+    /// `functionAt`: what a called name stands for.
+    pub fn called(&self) -> Option<Node<'s>> {
+        match self {
             Declared::Default(_, value) => Some(*value),
             Declared::Here(_, definition) if definition.kind == DefKind::FunctionName => Some(definition.node),
             Declared::Here(_, definition) => constant_value(definition),
             _ => None,
-        };
-        called.filter(|called| is_function_node(*called))
+        }
+    }
+
+    fn function(&self) -> Option<Node<'s>> {
+        self.called().filter(|called| is_function_node(*called))
     }
 }

@@ -1,6 +1,12 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { hasFixedValues } from '../../analysis/imported/closed/closed-types.mts';
-import { declarationAt, type Place } from '../../analysis/imported/source-modules.mts';
+import {
+  annotationOf,
+  constantValue,
+  declarationAt,
+  type Declaration,
+  type Place,
+} from '../../analysis/imported/source-modules.mts';
 import { everyStep, type Step } from '../../analysis/steps/every-step.mts';
 import { nameOf, type FileContext } from '../../typed/node-views.mts';
 import { unwrapExpression } from '../scope/close-scopes.mts';
@@ -18,34 +24,73 @@ const CLASS_TYPE_NAMES = new Set<string | undefined>([
   'EntityTarget',
   'EntityClass',
 ]);
-const CLASS_TYPES = new Set<string>(['TSConstructorType', 'TSTypeQuery']);
+const CLASS_VALUES = new Set<string | undefined>([
+  'ClassDeclaration',
+  'ClassExpression',
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+  'Literal',
+]);
 
 function lastName(name: TSESTree.EntityName): string | undefined {
   return nameOf(name.type === AST_NODE_TYPES.TSQualifiedName ? name.right : name);
 }
 
+function makesObjects(members: readonly TSESTree.TypeElement[]): boolean {
+  return members.some(({ type }) => type === AST_NODE_TYPES.TSConstructSignatureDeclaration);
+}
+
+function isClassInterface(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.TSInterfaceDeclaration &&
+    (makesObjects(node.body.body) ||
+      node.extends.some(({ expression }) => nameOf(expression) === 'Function'))
+  );
+}
+
 function referenceStep({ module, node }: Place, name: TSESTree.EntityName): Step<Place> {
-  if (CLASS_TYPE_NAMES.has(lastName(name)) || hasFixedValues(module, node)) {
+  if (hasFixedValues(module, node)) {
     return true;
   }
   const declaration = declarationAt(module, name);
-  const declared = declaration?.definition.node;
-  return (
-    declaration !== undefined &&
-    declared?.type === AST_NODE_TYPES.TSTypeAliasDeclaration && [
-      { module: declaration.module, node: declared.typeAnnotation },
-    ]
-  );
+  if (declaration === undefined) {
+    return CLASS_TYPE_NAMES.has(lastName(name));
+  }
+  const declared = declaration.definition.node;
+  return declared.type === AST_NODE_TYPES.TSTypeAliasDeclaration
+    ? [{ module: declaration.module, node: declared.typeAnnotation }]
+    : isClassInterface(declared);
+}
+
+function valueStep({ module, definition }: Declaration): Step<Place> {
+  const stated = annotationOf(definition.name);
+  if (stated !== undefined) {
+    return [{ module, node: stated }];
+  }
+  const value = constantValue({ module, definition });
+  return CLASS_VALUES.has((value ?? definition.node).type);
+}
+
+function queryStep({ module }: Place, name: TSESTree.Node): Step<Place> {
+  const declaration = declarationAt(module, name);
+  return declaration === undefined || valueStep(declaration);
 }
 
 function keyStep(place: Place): Step<Place> {
   const { module, node } = place;
-  if (node.type === AST_NODE_TYPES.TSUnionType) {
-    return node.types.map((part) => ({ module, node: part }));
+  switch (node.type) {
+    case AST_NODE_TYPES.TSUnionType:
+      return node.types.map((part) => ({ module, node: part }));
+    case AST_NODE_TYPES.TSTypeReference:
+      return referenceStep(place, node.typeName);
+    case AST_NODE_TYPES.TSTypeQuery:
+      return queryStep(place, node.exprName);
+    case AST_NODE_TYPES.TSTypeLiteral:
+      return makesObjects(node.members);
+    default:
+      return node.type === AST_NODE_TYPES.TSConstructorType || hasFixedValues(module, node);
   }
-  return node.type === AST_NODE_TYPES.TSTypeReference
-    ? referenceStep(place, node.typeName)
-    : CLASS_TYPES.has(node.type) || hasFixedValues(module, node);
 }
 
 function constructedKey(value: WrittenValue): TSESTree.TypeNode | undefined {

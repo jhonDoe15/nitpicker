@@ -1,12 +1,17 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { stringValue } from '../../constant-resolution.mts';
 import { everyStep, type Step } from '../../steps/every-step.mts';
 import { nameOf, type FileContext } from '../../../typed/node-views.mts';
-import { constantValue, declarationAt, type Declaration, type Place } from '../source-modules.mts';
+import { declarationAt, type Declaration, type Place } from '../source-modules.mts';
+import { elementType, writtenConstant } from './written-constants.mts';
 
 const FIELDS = 'fields';
 const VALUES = 'values';
 
-type Goal = Place & { readonly wanted: typeof FIELDS | typeof VALUES };
+type Goal = Place & {
+  readonly wanted: typeof FIELDS | typeof VALUES;
+  readonly field?: string | undefined;
+};
 
 const { DefinitionType } = TSESLint.Scope;
 const MAX_STEPS = 12;
@@ -50,11 +55,26 @@ function namedStep(goal: Goal, name: TSESTree.Node): Step<Goal> {
   return declaration !== undefined && declaredStep(goal, declaration);
 }
 
+function isWhole({ wanted, field }: Goal): boolean {
+  return wanted === FIELDS && field === undefined;
+}
+
+function argumentStep(
+  goal: Goal,
+  name: string | undefined,
+  argument: TSESTree.TypeNode,
+): Step<Goal> {
+  if (name === 'Record' && isWhole(goal)) {
+    return [{ ...goal, node: argument, wanted: VALUES }];
+  }
+  const kept = goal.wanted === FIELDS ? SAME_FIELDS : SAME_VALUES;
+  return kept.has(name) && [{ ...goal, node: argument }];
+}
+
 function referenceStep(goal: Goal, node: TSESTree.TSTypeReference): Step<Goal> {
   const argument = node.typeArguments?.params[0];
-  const kept = goal.wanted === FIELDS ? SAME_FIELDS : SAME_VALUES;
   if (argument !== undefined) {
-    return kept.has(nameOf(node.typeName)) && [{ ...goal, node: argument }];
+    return argumentStep(goal, nameOf(node.typeName), argument);
   }
   const { typeName } = node;
   return typeName.type === AST_NODE_TYPES.TSQualifiedName
@@ -67,39 +87,51 @@ function isEnumMember(module: FileContext, name: TSESTree.TSQualifiedName): bool
   return found?.definition.type === DefinitionType.TSEnumName;
 }
 
-function writtenConstant(
-  goal: Goal,
-  type: TSESTree.TypeNode | undefined,
-): TSESTree.Expression | undefined {
-  const found =
-    type?.type === AST_NODE_TYPES.TSTypeQuery
-      ? declarationAt(goal.module, type.exprName)
-      : undefined;
-  const value = found && constantValue(found);
-  return value?.type === AST_NODE_TYPES.TSAsExpression ||
-    value?.type === AST_NODE_TYPES.TSSatisfiesExpression
-    ? value.expression
-    : value;
+function keysOfConstant(goal: Goal, owner: TSESTree.TypeNode): Step<Goal> {
+  const constant = writtenConstant(goal, owner);
+  if (constant?.value?.type === AST_NODE_TYPES.ObjectExpression) {
+    return constant.value.properties.every(({ type }) => type === AST_NODE_TYPES.Property);
+  }
+  return (
+    constant?.stated !== undefined && [
+      { module: constant.module, node: constant.stated, wanted: FIELDS },
+    ]
+  );
 }
 
 function keysStep(goal: Goal, node: TSESTree.TSTypeOperator): Step<Goal> {
-  if (node.operator !== 'keyof' || node.typeAnnotation === undefined) {
+  const { typeAnnotation: owner } = node;
+  if (node.operator !== 'keyof' || owner === undefined) {
     return false;
   }
-  const constant = writtenConstant(goal, node.typeAnnotation);
-  if (constant?.type === AST_NODE_TYPES.ObjectExpression) {
-    return constant.properties.every((property) => property.type === AST_NODE_TYPES.Property);
-  }
-  return [{ ...goal, wanted: FIELDS, node: node.typeAnnotation }];
+  return owner.type === AST_NODE_TYPES.TSTypeQuery
+    ? keysOfConstant(goal, owner)
+    : [{ ...goal, node: owner, wanted: FIELDS }];
 }
 
-function elementStep(goal: Goal, node: TSESTree.TSIndexedAccessType): boolean {
-  const constant = writtenConstant(goal, node.objectType);
+function elementStep(goal: Goal, owner: TSESTree.TypeNode): Step<Goal> {
+  const constant = writtenConstant(goal, owner);
+  if (constant?.isConst === true) {
+    return (
+      constant.value?.type === AST_NODE_TYPES.ArrayExpression &&
+      constant.value.elements.every((element) => element?.type === AST_NODE_TYPES.Literal)
+    );
+  }
+  const element = elementType(constant?.stated);
   return (
-    node.indexType.type === AST_NODE_TYPES.TSNumberKeyword &&
-    constant?.type === AST_NODE_TYPES.ArrayExpression &&
-    constant.elements.every((element) => element?.type === AST_NODE_TYPES.Literal)
+    constant !== undefined &&
+    element !== undefined && [{ module: constant.module, node: element, wanted: VALUES }]
   );
+}
+
+function accessStep(goal: Goal, node: TSESTree.TSIndexedAccessType): Step<Goal> {
+  const { indexType, objectType } = node;
+  if (indexType.type === AST_NODE_TYPES.TSNumberKeyword) {
+    return elementStep(goal, objectType);
+  }
+  const field =
+    indexType.type === AST_NODE_TYPES.TSLiteralType ? stringValue(indexType.literal) : undefined;
+  return field !== undefined && [{ ...goal, node: objectType, wanted: FIELDS, field }];
 }
 
 function valuesStep(goal: Goal): Step<Goal> {
@@ -107,15 +139,38 @@ function valuesStep(goal: Goal): Step<Goal> {
   if (node.type === AST_NODE_TYPES.TSTypeOperator) {
     return keysStep(goal, node);
   }
+  if (node.type === AST_NODE_TYPES.TSTemplateLiteralType) {
+    return node.types.map((part) => ({ ...goal, node: part }));
+  }
   return node.type === AST_NODE_TYPES.TSIndexedAccessType
-    ? elementStep(goal, node)
+    ? accessStep(goal, node)
     : CLOSED_VALUES.has(node.type);
+}
+
+function fieldType(
+  member: TSESTree.TypeElement,
+  field: string | undefined,
+): TSESTree.TypeNode | undefined {
+  return member.type === AST_NODE_TYPES.TSPropertySignature &&
+    (nameOf(member.key) ?? stringValue(member.key)) === field
+    ? member.typeAnnotation?.typeAnnotation
+    : undefined;
+}
+
+function membersStep(goal: Goal, members: readonly TSESTree.TypeElement[]): Step<Goal> {
+  const { module, field } = goal;
+  if (field === undefined) {
+    return members.length > 0 && withoutIndex(members);
+  }
+  const types = members.map((member) => fieldType(member, field));
+  const type = types.find((each) => each !== undefined);
+  return type !== undefined && [{ module, node: type, wanted: VALUES }];
 }
 
 function fieldsStep(goal: Goal): Step<Goal> {
   const { node } = goal;
   if (node.type === AST_NODE_TYPES.TSInterfaceDeclaration) {
-    return interfaceStep(goal, node);
+    return goal.field === undefined ? interfaceStep(goal, node) : membersStep(goal, node.body.body);
   }
   if (node.type === AST_NODE_TYPES.TSInterfaceHeritage) {
     return node.typeArguments === undefined && namedStep(goal, node.expression);
@@ -123,11 +178,7 @@ function fieldsStep(goal: Goal): Step<Goal> {
   if (node.type === AST_NODE_TYPES.TSIntersectionType) {
     return node.types.map((part) => ({ ...goal, node: part }));
   }
-  return (
-    node.type === AST_NODE_TYPES.TSTypeLiteral &&
-    node.members.length > 0 &&
-    withoutIndex(node.members)
-  );
+  return node.type === AST_NODE_TYPES.TSTypeLiteral && membersStep(goal, node.members);
 }
 
 function stepOf(goal: Goal): Step<Goal> {
