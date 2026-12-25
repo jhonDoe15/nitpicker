@@ -1,5 +1,6 @@
 //! Where a file sits: its package, the crate whose module tree reaches it, and its module path in that crate. Finding
-//! it compares the path with every crate of the package and may search their module trees, so a file's `Cache` keeps it.
+//! it compares the path with every crate of the package and may search their module trees, so a file's `Cache` keeps
+//! it.
 use crate::rust::crates::{Package, normal};
 use std::path::Path;
 use std::sync::Arc;

@@ -367,7 +367,7 @@ fn a_lone_name_in_a_block_of_macro_arguments_reads_the_blocks_items() {
 
 #[test]
 fn the_types_of_a_file_with_thousands_of_items_are_read_in_time() {
-    const ITEMS: usize = 5_000;
+    const ITEMS: usize = 20_000;
     let structs: String = (0..ITEMS)
         .map(|at| format!("pub struct S{at} {{ pub a: u32 }}\n"))
         .collect();

@@ -1,6 +1,7 @@
 //! The lowest node that spans a range of bytes. The nodes of a file stand in the order of their first bytes, so the
 //! last node that starts at or before the range is found by halving, and the answer is that node or one around it. That
-//! keeps a question in a file of thousands of items as cheap as in a small one.
+//! keeps a question in a file of thousands of items as cheap as in a small one. A range without bytes is still searched
+//! level by level.
 use super::Node;
 
 impl<'t> Node<'t> {
