@@ -1,0 +1,122 @@
+=== a_side_effect_import_runs_its_statements
+--- lib/monitor.ts
+import * as Sentry from '@sentry/nextjs';
+Sentry.init({ dsn: process.env.SENTRY_DSN }); //~ SENTRY_DSN
+--- app/view.tsx
+'use client';
+import '../lib/monitor';
+export const View = () => <p>a</p>;
+=== a_side_effect_import_that_does_without_the_value_is_fine
+--- lib/monitor.ts
+import * as Sentry from '@sentry/nextjs';
+if (typeof window === 'undefined') Sentry.init({ dsn: process.env.SENTRY_DSN });
+if (process.env.TRACE_KEY) Sentry.setTag('trace', process.env.TRACE_KEY);
+const unused = { secret: process.env.SECRET_KEY };
+--- app/view.tsx
+'use client';
+import '../lib/monitor';
+export const View = () => <p>a</p>;
+=== an_unused_import_in_typescript_never_loads
+--- lib/a.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>a</p>;
+=== the_words_of_the_directive_in_a_text_are_no_directive
+--- lib/server.ts
+// Callers use client.query() below.
+import { url } from './env';
+export const run = () => client.query(url);
+--- lib/env.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL');
+export const url = process.env.DATABASE_URL;
+--- app/view.tsx
+'use client';
+export const View = () => <p>a</p>;
+=== a_wrapped_server_function_of_a_page_stays_on_the_server
+--- lib/db.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL');
+export const rows = () => [1];
+--- lib/auth.ts
+export const withAuth = (run) => run;
+--- pages/index.tsx
+import { rows } from '../lib/db';
+import { withAuth } from '../lib/auth';
+export const getServerSideProps = withAuth(async () => ({ props: { rows: rows() } }));
+export default function Page({ rows: list }) { return <p>{list}</p>; }
+=== a_server_function_exported_by_name_stays_on_the_server
+--- lib/db.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL');
+export const rows = () => [1];
+--- pages/index.tsx
+import { rows } from '../lib/db';
+async function getStaticProps() { return { props: { rows: rows() } }; }
+export { getStaticProps };
+export default function Page({ rows: list }) { return <p>{list}</p>; }
+=== the_environment_handed_to_a_setting_that_only_the_server_uses_is_fine
+--- env.ts
+const pick = (from: Record<string, string | undefined>) => ({ model: from.MODEL_NAME, key: from.MODEL_KEY });
+const models = pick(process.env);
+export const serverSettings = { models };
+export const settings = { api: process.env.NEXT_PUBLIC_API };
+--- app/view.tsx
+'use client';
+import { settings } from '../env';
+export const View = () => <a href={settings.api}>a</a>;
+=== a_name_that_a_type_mentions_is_no_use_of_the_import
+--- lib/db.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL');
+export const load = async () => [1];
+--- pages/index.tsx
+import { load } from '../lib/db';
+type Props = { rows: Awaited<ReturnType<typeof load>> };
+export const getServerSideProps = async () => ({ props: { rows: await load() } });
+export default function Page({ rows }: Props) { return <p>{rows}</p>; }
+=== an_unused_import_that_the_compiler_keeps_loads_its_module
+--- tsconfig.json
+{ "compilerOptions": { "verbatimModuleSyntax": true } }
+--- lib/a.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL'); //~ DATABASE_URL
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>a</p>;
+=== an_unused_import_of_a_javascript_file_loads_its_module
+--- lib/a.js
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL'); //~ DATABASE_URL
+export const size = 20;
+--- app/view.jsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>a</p>;
+=== a_side_effect_import_runs_what_its_statements_call
+--- lib/start.ts
+const key = process.env.TRACE_KEY; //~ TRACE_KEY
+const unused = process.env.UNUSED_KEY;
+export const offered = () => process.env.OFFERED_KEY;
+function start() { send(process.env.START_URL, key); } //~ START_URL
+start();
+--- lib/index.ts
+import './start';
+--- app/view.tsx
+'use client';
+import '../lib/index';
+export const View = () => <p>a</p>;
+=== a_side_effect_import_that_only_the_server_makes_is_fine
+--- lib/start.ts
+send(process.env.START_URL);
+--- lib/dropped/package.json
+{ "name": "dropped", "sideEffects": false }
+--- lib/dropped/start.ts
+send(process.env.OTHER_URL);
+--- lib/db.ts
+import './start';
+export const rows = () => [1];
+--- pages/index.tsx
+import '../lib/dropped/start';
+import { rows } from '../lib/db';
+export const getStaticProps = async () => ({ props: { rows: rows() } });
+export default function Page({ rows }) { return <p>{rows}</p>; }

@@ -90,6 +90,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           distribution: temurin
+          verify-signature: true
           java-version: |
             25
             21

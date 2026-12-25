@@ -94,9 +94,12 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       # Maven comes with the runner image on all three systems.
+      # setup-java looks for `aarch64` and misses the Temurin that the macOS image stores under `arm64`, so it asks
+      # Adoptium's download API, which is offline since 2026-12-24 (#6345). Microsoft's build of Java 21 is signed too.
       - uses: actions/setup-java@v6.1.0
         with:
-          distribution: temurin
+          distribution: ${{ runner.os == 'macOS' && 'microsoft' || 'temurin' }}
+          verify-signature: true
           java-version: 21
           cache: maven
           cache-dependency-path: languages/java/maven/fixtures/**/pom.xml
@@ -299,6 +302,7 @@ jobs:
       - uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
+          verify-signature: true
           java-version: |
             21
             17

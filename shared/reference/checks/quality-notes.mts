@@ -7,7 +7,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     undefined,
   ],
   'undefined-client-env': [
-    'A read of an environment variable, in code that the browser runs, that the bundler leaves undefined: a name without the public prefix, or in Next.js a public name that is destructured, looked up by a computed name or taken from `process.env` as a whole.',
+    'A read of an environment variable, in code that the browser runs, that the bundler leaves undefined: a name without the public prefix, or in Next.js a public name that is not spelled out as `process.env.NEXT_PUBLIC_NAME`.',
     'The build passes and the server renders the right value; only the browser gets `undefined`, often through a shared module that a client component imports.',
     'Read a private value on the server and pass on what the browser needs. Spell a public one out as `process.env.NEXT_PUBLIC_NAME`, or give the name the public prefix when its value may be public.',
   ],
@@ -20,6 +20,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A component that copies a prop into `useState`, rendered without a `key` where its parent can hand it another value while it stays on screen, such as an edit form beside a list of records.',
     'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',
     'Give the component a `key` that changes with the record, such as its id, or read the prop instead of a copy.',
+  ],
+  'no-imported-state-change': [
+    'A function that changes an object, array or class that another module exports, such as `settings.verbose = true` or `languages.sort()` on an imported list.',
+    'Every module that uses the value now depends on who ran first, and nothing in the module that owns it shows that others change it.',
+    'Let the owning module change it through a function it exports, or work on a copy.',
   ],
   'lossy-json-type': [
     'A value read with `.json()` or `JSON.parse` that is given a type with a `Date`, `Map` or `Set` in it.',

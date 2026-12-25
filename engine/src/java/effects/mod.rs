@@ -49,6 +49,7 @@ mod jdk;
 mod jobs;
 mod jpa;
 pub mod kinds;
+mod lost_update;
 mod memo;
 mod races;
 mod reactive;

@@ -28,6 +28,7 @@ const DESCRIPTOR_CALLS: &[&str] = &[
 const CRYPTO_SYNC_CALLS: &[&str] =
     &["pbkdf2Sync", "scryptSync", "hkdfSync", "generateKeySync", "generateKeyPairSync", "generatePrimeSync", "checkPrimeSync"];
 const SUBPROCESS_SYNC_CALLS: &[&str] = &["execSync", "execFileSync", "spawnSync"];
+const BCRYPT_SYNC_CALLS: &[&str] = &["hashSync", "compareSync", "genSaltSync"];
 const EXECA_SYNC_CALLS: &[&str] = &["execaSync", "execaCommandSync"];
 const SUBPROCESS_CAVEAT: &str = "The result becomes `{ stdout, stderr }` strings instead of a Buffer and a failure rejects with a different error shape, so check what the code does with both";
 
@@ -88,7 +89,7 @@ fn subprocess_alternative(name: &str) -> String {
     format!("`await promisify(execFile)(file, args)` with `execFile` {imports}, which runs the file without a shell. {SUBPROCESS_CAVEAT}")
 }
 
-pub static FAMILIES: [Family; 6] = [
+pub static FAMILIES: [Family; 8] = [
     Family { modules: FS_MODULES, matches: ends_with_sync, alternative: fs_alternative },
     Family { modules: FS_EXTRA_MODULES, matches: ends_with_sync, alternative: fs_extra_alternative },
     Family { modules: CHILD_PROCESS_MODULES, matches: |name| SUBPROCESS_SYNC_CALLS.contains(&name), alternative: subprocess_alternative },
@@ -97,6 +98,16 @@ pub static FAMILIES: [Family; 6] = [
         modules: ZLIB_MODULES,
         matches: ends_with_sync,
         alternative: |name| format!("{}, or the stream `pipeline` API", promisified(name)),
+    },
+    Family {
+        modules: &["bcrypt"],
+        matches: |name| BCRYPT_SYNC_CALLS.contains(&name),
+        alternative: |name| format!("`await {}()` from \"bcrypt\"", async_name(name)),
+    },
+    Family {
+        modules: &["bcryptjs"],
+        matches: |name| BCRYPT_SYNC_CALLS.contains(&name),
+        alternative: |name| format!("`await {}()` from \"bcryptjs\"", async_name(name)),
     },
     Family {
         modules: EXECA_MODULES,

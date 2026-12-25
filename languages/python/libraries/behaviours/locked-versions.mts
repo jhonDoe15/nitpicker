@@ -1,15 +1,12 @@
 import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { fieldOf, fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
+import { firstCaptures } from '../../../../shared/values/text/captures.mts';
 import { normalizeRequirementName } from '../dependencies/requirement-names.mts';
 import { readProjectFile } from '../project-files.mts';
 
 const PACKAGE_LOCKS = ['uv.lock', 'poetry.lock', 'pdm.lock', 'pylock.toml'];
 const REQUIREMENTS = 'requirements.txt';
 const PIPFILE_LOCK = 'Pipfile.lock';
-
-function captured(text: string, pattern: RegExp): string[] {
-  return [...text.matchAll(pattern)].map(([, version]) => String(version));
-}
 
 function packageEntry(library: string): RegExp {
   return new RegExp(
@@ -40,11 +37,11 @@ function pipfileVersions(text: string, library: string): string[] {
 
 export function lockedVersions(projectRoot: string, library: string): string[] {
   const locks = PACKAGE_LOCKS.flatMap((file) =>
-    captured(readProjectFile(projectRoot, file) ?? '', packageEntry(library)),
+    firstCaptures(readProjectFile(projectRoot, file) ?? '', packageEntry(library)),
   );
   return [
     ...locks,
-    ...captured(readProjectFile(projectRoot, REQUIREMENTS) ?? '', exactPin(library)),
+    ...firstCaptures(readProjectFile(projectRoot, REQUIREMENTS) ?? '', exactPin(library)),
     ...pipfileVersions(readProjectFile(projectRoot, PIPFILE_LOCK) ?? '', library),
   ];
 }

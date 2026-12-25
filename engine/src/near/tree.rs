@@ -13,6 +13,7 @@ pub struct Node {
     pub children: Vec<Tree>,
     pub value: Option<Text>,
     pub text: Option<Text>,
+    pub item: Option<Text>,
     pub binding: Option<Text>,
     pub literal: Option<Text>,
     pub commutes: Option<bool>,
@@ -29,6 +30,8 @@ pub struct RawNode {
     value: Option<String>,
     #[serde(default, deserialize_with = "strict")]
     text: Option<String>,
+    #[serde(default, deserialize_with = "strict")]
+    item: Option<String>,
     #[serde(default, deserialize_with = "strict")]
     binding: Option<String>,
     #[serde(default, deserialize_with = "strict")]
@@ -82,6 +85,7 @@ pub fn from_unit(node: &TreeNode) -> Tree {
         children: Vec::new(),
         value: node.value.clone(),
         text: node.text.clone(),
+        item: node.item.clone(),
         binding: node.binding.map(String::from),
         literal: node.literal.map(String::from),
         commutes: None,
@@ -122,6 +126,7 @@ fn assemble(raw: RawNode, children: Vec<Tree>) -> Tree {
         children,
         value: text(raw.value),
         text: text(raw.text),
+        item: text(raw.item),
         binding: text(raw.binding),
         literal: text(raw.literal),
         commutes: raw.commutes,
@@ -190,6 +195,7 @@ pub fn same_tree(left: &Tree, right: &Tree) -> bool {
     Arc::ptr_eq(left, right)
         || (left.kind == right.kind
             && left.value == right.value
+            && left.item == right.item
             && left.binding == right.binding
             && left.literal == right.literal
             && left.commutes == right.commutes
@@ -224,7 +230,7 @@ pub fn write_json(out: &mut String, node: &Node) {
     }
     out.push(']');
     for (name, field) in
-        [("value", &node.value), ("text", &node.text), ("binding", &node.binding), ("literal", &node.literal)]
+        [("value", &node.value), ("text", &node.text), ("item", &node.item), ("binding", &node.binding), ("literal", &node.literal)]
     {
         if let Some(field) = field {
             write!(out, ",\"{name}\":").expect("write");

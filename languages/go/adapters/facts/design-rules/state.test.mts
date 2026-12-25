@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODULE, designRows, fn, owner } from './support.mts';
+import { MODULE, designRows, fn, owner } from './test-support/support.mts';
 import type { DesignCallable } from '../../go-types.mts';
 
 type Fields = { readonly [field: string]: unknown };
