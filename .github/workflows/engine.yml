@@ -82,6 +82,7 @@ jobs:
       - uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
+          verify-signature: true
           java-version: |
             17
             25

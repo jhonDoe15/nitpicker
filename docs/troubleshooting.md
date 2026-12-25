@@ -245,7 +245,8 @@ test suite that waits on the network, or a project larger than the budget allows
 produce valid JSON`, `<analyzer> exceeded the analyzer output limit`, `<analyzer> emitted a finding for
 unexpected tool <tool>`, `Hygiene check failed: ...` or `History check failed: ...`, `<analyzer> reported a finding
 that nitpicker cannot check, left out of the result; its other findings are kept`, or an `internal-error`
-tool error of the `java` (or `kotlin`) analyzer: `Internal error in the java analyzer: ...`.
+tool error of the `java` (or `kotlin`) analyzer: `Internal error in the java analyzer: ...`, or
+`Internal error in the kotlin analyzer, so its <checks> checks did not run: ...`.
 
 **Cause.** Analyzers run as child processes that report findings as JSON. This message means the
 process died, was killed (an out-of-memory kill shows as `SIGKILL`), printed something that is not a
@@ -253,7 +254,10 @@ findings report, or printed too much. For a custom analyzer from the `analyzers`
 usually the command itself: a non-zero exit, text on stdout besides the JSON, or findings that do not
 match the finding schema (`tool` must equal the entry's `name`). An `internal-error` of the Java or
 Kotlin analyzer means the build ran but nitpicker's own code failed on it, often while reading a tool
-report the build left empty or cut off.
+report the build left empty or cut off. When one group of Kotlin checks fails like this, a run over the
+whole project (`--all`) still lists the findings of the other checks. A comparison with a base compares
+no Kotlin findings until the error is gone. Either way the run has a tool error. A crash outside these groups, such as while
+the build's reports are read, still replaces every Kotlin finding with one internal error.
 
 An analyzer's findings report may be up to 384 MB (its error output 128 MB). The Java and Kotlin
 analyzers stay under it on their own: when a very large module produces more than 256 MB, they leave out the
@@ -1122,7 +1126,7 @@ it), add a `jdkHome` entry in `~/.m2/toolchains.xml`, or install it with SDKMAN 
 
 **Symptom.** A Maven or Gradle run with several modules prints `nitpicker: Java tools run in separate JVMs per module (tool hosting is off: ...)`, or a Java tool reports something a run on one module does not, or `java` processes named `nitpicker.host.ToolHost` stay after a crashed run.
 
-**Cause.** Maven runs with two or more modules, and Gradle runs with three or more projects, keep one resident JVM per tool (see [Shared tool JVMs on Maven](internals.md#shared-tool-jvms-on-maven)). The first line is only a notice: the run went on with a JVM per tool and module, which is slower, not different. A tool whose static state leaks between modules, or a sandbox that blocks Unix sockets, can make the hosted result differ.
+**Cause.** Maven runs with two or more modules, and Gradle runs with three or more projects, keep one resident JVM per tool (see [Shared tool JVMs on Maven](internals/presets/java.md#shared-tool-jvms-on-maven)). The first line is only a notice: the run went on with a JVM per tool and module, which is slower, not different. A tool whose static state leaks between modules, or a sandbox that blocks Unix sockets, can make the hosted result differ.
 
 **Fix.** Set `NITPICKER_NO_TOOL_HOSTS=1` to turn hosting off; the results are those of a separate JVM per tool and module. Set `NITPICKER_TOOL_HOSTS_TRACE=<file>` to see which jobs ran hosted. Report a difference with the trace and the tool's name. A host exits by itself when the run that started it is gone; if one remains, kill it by its process id.
 

@@ -6,10 +6,15 @@ import {
   TYPE_WRAPPERS,
   unwrapOf,
   type FunctionNode,
+  isEmptyList,
 } from '../../typed/syntax-views.mts';
+import { propBranches } from '../derived-values/fallbacks.mts';
+import { freshValue } from '../module-values/fresh-values.mts';
 import { functionLabel } from '../support/component-names.mts';
+import { drawnItems } from '../../../../../../../shared/traversal.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
-export type UnstableKind = 'object' | 'array' | 'function' | 'element';
+export type UnstableKind = 'object' | 'array' | 'emptyArray' | 'function' | 'element';
 
 const { DefinitionType } = TSESLint.Scope;
 const FUNCTION = 'function';
@@ -77,34 +82,84 @@ function isBindCall(node: TSESTree.Node): boolean {
   );
 }
 
-function writtenKind(node: TSESTree.Node): UnstableKind | undefined {
-  const plain = unwrapOf(node, TYPE_WRAPPERS);
-  return isBindCall(plain) ? FUNCTION : kindsByType[plain.type];
+function writtenKind(plain: TSESTree.Node): UnstableKind | undefined {
+  if (isBindCall(plain)) {
+    return FUNCTION;
+  }
+  if (plain.type === AST_NODE_TYPES.CallExpression) {
+    return callKind(plain);
+  }
+  return kindsByType[plain.type];
 }
 
-function definedKind(
-  variable: TSESLint.Scope.Variable,
-  renderFunctions: readonly FunctionNode[],
-): UnstableKind | undefined {
+function callKind(call: TSESTree.CallExpression): UnstableKind | undefined {
+  const what = freshValue(call);
+  if (what === undefined) {
+    return undefined;
+  }
+  return what.startsWith('the new object') ? 'object' : 'array';
+}
+
+type Search = {
+  readonly sourceCode: SourceCode;
+  readonly renderFunctions: readonly FunctionNode[];
+  readonly seen: Set<TSESLint.Scope.Variable>;
+};
+
+type Branch = { readonly node: TSESTree.Node; readonly alternative: boolean };
+type Read = { readonly kind?: UnstableKind | undefined; readonly value?: TSESTree.Node };
+
+function branchesOf(search: Search, value: TSESTree.Node): Branch[] {
+  const nodes = propBranches(search.sourceCode, value);
+  return nodes.map((node) => ({ node, alternative: nodes.length > 1 }));
+}
+
+function constInit(definition: TSESLint.Scope.Definition): TSESTree.Node | undefined {
+  const isPlainConst =
+    definition.type === DefinitionType.Variable &&
+    definition.parent.kind === 'const' &&
+    definition.node.id.type === AST_NODE_TYPES.Identifier;
+  return isPlainConst ? (definition.node.init ?? undefined) : undefined;
+}
+
+function readName(search: Search, name: TSESTree.Identifier): Read {
+  const variable = variableNamed(search.sourceCode, name);
+  if (variable === undefined || search.seen.has(variable)) {
+    return {};
+  }
+  search.seen.add(variable);
   const [definition, ...others] = variable.defs;
   const owner = variable.scope.variableScope.block;
   if (
     definition === undefined ||
     others.length > 0 ||
-    !renderFunctions.some((fn) => fn === owner)
+    !search.renderFunctions.some((fn) => fn === owner)
   ) {
-    return undefined;
+    return {};
   }
-  return definition.type === DefinitionType.FunctionName ? FUNCTION : constKind(definition);
+  if (definition.type === DefinitionType.FunctionName) {
+    return { kind: FUNCTION };
+  }
+  const value = constInit(definition);
+  return value === undefined ? {} : { value };
 }
 
-function constKind(definition: TSESLint.Scope.Definition): UnstableKind | undefined {
-  const isPlainConst =
-    definition.type === DefinitionType.Variable &&
-    definition.parent.kind === 'const' &&
-    definition.node.id.type === AST_NODE_TYPES.Identifier;
-  const init = isPlainConst ? definition.node.init : undefined;
-  return init === undefined || init === null ? undefined : writtenKind(init);
+function valueKind(search: Search, value: TSESTree.Node): UnstableKind | undefined {
+  const kinds: UnstableKind[] = [];
+  const pending = branchesOf(search, value).toReversed();
+  for (const { node, alternative } of drawnItems(() => pending.pop())) {
+    const read: Read =
+      node.type === AST_NODE_TYPES.Identifier
+        ? readName(search, node)
+        : { kind: writtenKind(node) };
+    if (read.value !== undefined) {
+      appendAll(pending, branchesOf(search, read.value).toReversed());
+    }
+    if (read.kind !== undefined) {
+      kinds.push(alternative && isEmptyList(node) ? 'emptyArray' : read.kind);
+    }
+  }
+  return kinds.find((kind) => kind !== 'emptyArray') ?? kinds.at(0);
 }
 
 export function unstableKindOf(
@@ -112,10 +167,5 @@ export function unstableKindOf(
   value: TSESTree.Node,
   renderFunctions: readonly FunctionNode[],
 ): UnstableKind | undefined {
-  const plain = unwrapOf(value, TYPE_WRAPPERS);
-  if (plain.type !== AST_NODE_TYPES.Identifier) {
-    return writtenKind(plain);
-  }
-  const variable = variableNamed(sourceCode, plain);
-  return variable === undefined ? undefined : definedKind(variable, renderFunctions);
+  return valueKind({ sourceCode, renderFunctions, seen: new Set() }, value);
 }

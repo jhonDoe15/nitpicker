@@ -1,6 +1,8 @@
 //! What one scope (a file, an inline module or a block) brings into being: the items it defines, the names its
 //! `use` and `extern crate` declarations bind, with the path each stands for as written, and its glob imports.
 //! Use trees are read from their text, so groups, `self`, aliases, `_` and leading `::` take one small parser.
+mod tables;
+
 use crate::engine::source::{SourceFile, named_children};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -31,6 +33,8 @@ pub struct Scope {
     pub used: Vec<Used>,
     /// Whether the scope holds what may declare names that are not read: a macro call or a foreign block.
     pub open: bool,
+    /// The modules the scope's `table!` calls declare.
+    pub tables: HashSet<String>,
 }
 
 pub struct Used {
@@ -45,9 +49,13 @@ pub fn of(file: &SourceFile, holder: Node) -> Scope {
         match item.kind() {
             "use_declaration" => uses(&tokens(file.text_of(item)), &mut scope),
             "extern_crate_declaration" => extern_crate(&tokens(file.text_of(item)), &mut scope),
-            "macro_invocation" | "foreign_mod_item" => scope.open = true,
+            "macro_invocation" | "foreign_mod_item" => {
+                scope.open = true;
+                scope.tables.extend(tables::declared(file.text_of(item)));
+            }
             "expression_statement" if item.named_child(0).is_some_and(|inner| inner.kind() == "macro_invocation") => {
-                scope.open = true
+                scope.open = true;
+                scope.tables.extend(tables::declared(file.text_of(item)));
             }
             kind if ITEMS.contains(&kind) => {
                 if let Some(name) = item.child_by_field_name("name") {

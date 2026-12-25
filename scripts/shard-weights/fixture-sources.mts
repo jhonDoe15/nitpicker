@@ -4,7 +4,8 @@ export const EXCLUDED_FROM_SELF_FIXTURE = new RegExp(
     '/fixtures(/|$)',
     '/(?:cli|installed|pack-contents|tool-resolution|aggregate-shards)\\.test\\.mts$',
     '/(?:run-snapshot|analyzer-scheduler|check)\\.test\\.mts$',
-    '/(?:coding-standards-inventory|defaults-in-place|architecture-rules)\\.test\\.mts$',
+    '/entry-points-process\\.integration\\.test\\.mts$',
+    '/(?:coding-standards-inventory\\.integration|defaults-in-place|architecture-rules)\\.test\\.mts$',
     '-policy\\.test\\.mts$',
   ].join('|'),
 );

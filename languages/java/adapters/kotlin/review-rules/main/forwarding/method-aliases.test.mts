@@ -13,7 +13,7 @@ import type { ClassFact, FunctionFact, RuleFinding } from '../../test-support/fa
 import { routed, routeOf, run, summary } from '../../test-support/facts.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import { argument, file, fn, klass, parameter } from '../../test-support/loose-facts.mts';
-import { forward, params } from './forwarding-support.mts';
+import { forward, params } from './test-support/forwarding-support.mts';
 import { methodAliasFindings } from './method-aliases.mts';
 
 const { temporaryRoot } = useGitFixtures();

@@ -36,7 +36,7 @@ fn expressions<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
 fn source_file(source: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(source, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(source, &tree);
-    SourceFile { path: "Shop.java".to_string(), text: source.to_string(), tree, names, lone_returns: Vec::new() }
+    SourceFile { path: "Shop.java".to_string(), text: source.to_string(), tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() }
 }
 
 /// A `Map.ofEntries` table of `count` entries whose values are lambdas with parameters written without types.

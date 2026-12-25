@@ -75,7 +75,7 @@ plain JavaScript.
   `shared/lists/items.mjs`, stay JavaScript.
 - `npm pack` also copies nitpicker's own TypeScript compilers into `compilers/`
   (`scripts/typescript/ship-compilers.mjs`). See "Shipped compilers" in
-  [docs/internals.md](docs/internals.md).
+  [docs/internals/presets/typescript.md](docs/internals/presets/typescript.md).
 
 ## Adding a language
 
@@ -259,7 +259,15 @@ requests start fewer CI runs, and every change still passes the same checks.
   runs `scripts/release/fixed-on-integration/cli.mts` on every push. On
   `integration` it gives each open issue that a merged pull request names with a closing keyword
   the `status: fixed-on-integration` label and a ``Fixed on `integration` by #<PR>.`` comment. On
-  `main` it closes the labelled issues whose fixing pull requests are now on `main`. Without
+  `main` it closes the labelled issues whose fixing pull requests are now on `main`: their merge
+  commit is there, or, where the history was rewritten, a merge of their branch or a commit with
+  their title and number. A run writes at most 400 times, a second apart, and stops at a rate
+  limit; the next run does the rest, so on `main` the workflow also runs every hour. What `label`
+  leaves open waits for the next push to `integration`. An issue stays open while a pull request
+  that is not on `main` yet also names it. It reads
+  commits from the clone and everything else from GitHub in whole lists. Only a pull request that
+  the clone can't answer (not a merge commit of its head, or a commit no longer in the history)
+  costs a call of its own. A run by hand needs a full clone and an up-to-date `origin/main`. Without
   `--apply` the script only prints what it would do. Name every issue a fix covers with its own
   keyword, and label by hand any that a merged pull request fixed without naming. Batches and picks
   skip labelled issues.

@@ -37,6 +37,7 @@ use super::domain;
 use super::dual_writes;
 use super::empty_lists;
 use super::entity_versions;
+use super::equal_forms;
 use super::forwarding;
 use super::handlers;
 use super::io_loops;
@@ -94,6 +95,8 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-falsy-default", defaults::no_falsy_default::check),
     ("no-forwarding-method-alias", forwarding::no_forwarding_method_alias::check),
     ("no-forwarding-wrapper", forwarding::no_forwarding_wrapper::check),
+    (equal_forms::FULL_LIST, equal_forms::no_full_list_for_early_answer),
+    (equal_forms::KEY_LIST, equal_forms::no_key_list_lookup),
     ("no-in-presence-check", presence_rules::no_in_presence_check::check),
     ("no-local-time-zone", time_zones::no_local_time_zone::check),
     ("no-loaded-rows-saved-back", saved_rows::no_loaded_rows_saved_back::check),
@@ -136,6 +139,10 @@ pub const TYPED: &[(&str, Rule)] =
 
 /// The typed rules that also answer without types, every type unknown, on a file outside the TypeScript project.
 pub const TYPES_IF_AVAILABLE: [&str; 2] = ["simpler-boolean-logic", "shorter-boolean-logic"];
+
+/// The parts of untyped rules that need types: they add findings where the compiler answers, and a file it does not
+/// answer for keeps the findings of the untyped part.
+pub const TYPED_PARTS: &[(&str, Rule)] = &[("unbounded-fan-out", runtime::concurrency::unbounded_fan_out::check_other_files)];
 
 /// Probes of engine facts, and rows that only another tool's caller reads: they run only when `--rules` names them.
 pub const PROBES: &[(&str, Rule)] = &[(super::starts::RULE, super::starts::check), (super::deprecated_keys::RULE, super::deprecated_keys::check)];

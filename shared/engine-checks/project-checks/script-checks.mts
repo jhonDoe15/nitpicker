@@ -33,9 +33,57 @@ const CHECKS = [
     reads: TYPESCRIPT_FILE,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.failedReadAsEmpty,
+    label: 'the check for failed reads that look like nothing found',
+    unchecked: 'Failed reads that later code takes for nothing found',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.rescannedStreamText,
+    label: 'the check for messages that are read again for every chunk',
+    unchecked: 'Streamed messages that are searched or copied again for every chunk',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.unchangedSearchInLoop,
+    label: 'the check for graph searches that a loop repeats',
+    unchecked: 'Searches of a graph or tree that a loop repeats',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.overwrittenOptionalSpread,
+    label: 'the check for optional values that replace each other',
+    unchecked: 'Optional values that replace each other',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.overwrittenMerge,
+    label: 'the check for merged values that a spread replaces',
+    unchecked: 'Merged values that a spread replaces',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.importedStateChange,
+    label: 'the check for changes to what another module exports',
+    unchecked: "Changes to other modules' objects",
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.skippedRequestValidation,
     label: 'the check for validation rules that never run',
     unchecked: 'Validation rules on request classes that never run',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.unroundedCents,
+    label: 'the check for prices turned into cents without rounding',
+    unchecked: 'Prices turned into cents without rounding',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.ignoredFalsyValue,
+    label: 'the check for given values that are ignored as missing',
+    unchecked: 'Given values that are ignored as missing',
     reads: SCRIPTS,
   },
 ];

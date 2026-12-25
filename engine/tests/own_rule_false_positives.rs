@@ -154,15 +154,41 @@ fn a_loop_that_works_in_batches_is_not_per_item() {
     assert_eq!(lines_of("IoCallInLoop", "chunk-loops"), [120, 128, 134, 142, 149, 156]);
 }
 
+/// The lines of a fixture that end in `// loud`.
+fn marked_lines(file: &str) -> Vec<u64> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/own-rule-fp").join(file);
+    let text = std::fs::read_to_string(path).expect("fixture");
+    text.lines().zip(1..).filter(|(line, _)| line.ends_with("// loud")).map(|(_, number)| number).collect()
+}
+
 /// The part may also be copied, streamed, assigned, put into a map or a parameter object, or added row by row to a
 /// batch. Its size, one of its items, a slice of one, slices per item of an outer loop and a batch per order still are
 /// calls per item.
 #[test]
 fn a_value_made_of_a_part_is_a_part_but_an_item_of_it_is_not() {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/own-rule-fp/chunk-loop-edges/p");
-    let text = std::fs::read_to_string(source.join("ChunkLoopEdges.java")).expect("fixture");
-    let marked = text.lines().zip(1..).filter(|(line, _)| line.ends_with("// loud")).map(|(_, number)| number);
-    assert_eq!(lines_of("IoCallInLoop", "chunk-loop-edges"), marked.collect::<Vec<u64>>());
+    assert_eq!(lines_of("IoCallInLoop", "chunk-loop-edges"), marked_lines("chunk-loop-edges/p/ChunkLoopEdges.java"));
+}
+
+/// A `subList` whose start is worked out anew from the item of the pass doesn't move along the list, so the query
+/// runs per item. A start that comes from the counter, or from a list of starts, does move.
+#[test]
+fn a_start_worked_out_from_the_item_makes_no_part() {
+    assert_eq!(lines_of("IoCallInLoop", "slice-starts"), marked_lines("slice-starts/p/SliceStarts.java"));
+}
+
+/// A built request can take no limit any more, so one kept in a variable is as open as one built in the call. A wait
+/// with a limit on the answer, and a client whose requests all have a limit, are fine.
+#[test]
+fn an_http_wait_is_limited_on_the_request_or_on_the_answer() {
+    let requests = ["Quotes.java:18", "Quotes.java:23", "Quotes.java:27", "Quotes.java:33"];
+    let clients = ["Clients.java:34", "Clients.java:41", "Clients.java:46", "Clients.java:54"];
+    assert_eq!(locations_of("HttpWithoutTimeout", "http-limits"), [clients, requests].concat());
+}
+
+/// `timeout` in the chain limits the wait of `block`, unless a later step starts more remote work.
+#[test]
+fn a_blocking_wait_is_limited_by_a_timeout_in_the_chain() {
+    assert_eq!(lines_of("ReactorBlockWithoutTimeout", "block-limits"), [36, 40, 44, 51, 55]);
 }
 
 /// A value after a manual backslash escape (`"\\" + separator`) is escaped and is not reported; a separator from a

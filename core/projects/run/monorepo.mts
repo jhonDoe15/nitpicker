@@ -20,6 +20,7 @@ import {
 } from '../messages/messages.mts';
 import {
   comparisonOf,
+  warnOfBasePlan,
   selectedPaths,
   selectionOf,
   submodulePaths,
@@ -29,6 +30,7 @@ import { enclosingPlan, requestsProjects, singleMode } from './single-mode.mts';
 import { clearReports, extrasOf, type RunContext } from './execution/project-rows.mts';
 import { runRowsWithSharedBase } from './execution/shared-base.mts';
 import type { ExitCode } from '../../cli-context.mts';
+import { runProjectsEnvironment } from '../../../shared/processes/run-projects/run-projects.mts';
 import { withRunLanguages } from '../../languages/language-table.mts';
 import { withRunWorkingTree } from '../../diff/reporting/run-stamp/run-digest.mts';
 import type {
@@ -119,15 +121,29 @@ function execute(planned: Planned, cli: MonorepoCli, runProject: RunProject): Ex
   return withRunLanguages(presets, () => executeLoaded(planned, cli, runProject));
 }
 
+function withRunProjects(cli: MonorepoCli, rows: readonly ProjectRow[]): MonorepoCli {
+  const folders = rows
+    .filter(({ selection }) => selection.selected)
+    .map(({ project }) => project.absolute);
+  return { ...cli, environment: { ...cli.environment, ...runProjectsEnvironment(folders) } };
+}
+
 function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProject): ExitCode {
   const { plan } = planned;
   const startedAt = Date.now();
   const prepared = prepare(plan, cli);
   const { outputRoot, analyzers, comparison, outside, rows } = prepared;
+  warnOfBasePlan(comparison, cli.stderr);
   const notices = noticesOf(plan, prepared, cli);
   cli.stdout.write(renderPlan({ plan, rows, outside, details: cli.options.details }));
   const finish = finisher(planned, prepared, { cli, notices, startedAt });
-  const context = { cli, runProject, outputRoot, comparison, analyzers };
+  const context = {
+    cli: withRunProjects(cli, rows),
+    runProject,
+    outputRoot,
+    comparison,
+    analyzers,
+  };
   const results = withRunWorkingTree(
     { root: plan.root, outputRoot },
     plan.projects.map(({ absolute }) => absolute),
@@ -163,6 +179,7 @@ function runMember(
 ): ExitCode {
   const { member } = planned;
   const comparison = comparisonOf(planned.plan, cli);
+  warnOfBasePlan(comparison, cli.stderr);
   const extras = extrasOf(member, { comparison, analyzers: new Map() });
   return runProject(cli.options, extras.cli);
 }

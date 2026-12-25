@@ -171,6 +171,11 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `Collectors.toMap` before a loop instead of `stream().filter(x -> x.getKey().equals(key)).findFirst()`
   in it (`pmd/LinearLookupInLoop`), and `min(comparator)`/`max(comparator)` instead of
   `sorted(...).findFirst()` (`pmd/SortForExtreme`).
+- Text built in a loop goes into one `StringBuilder` or `Collectors.joining()`, not `text = text.concat(x)`,
+  `String.format("%s%s", text, x)` or `reduce("", String::concat)`
+  (`pmd/TextCopiedPerStep`).
+- A `NumberFormat`, `SimpleDateFormat` or XML factory with the same arguments for every element is built
+  once before the loop, not inside it (`pmd/CostlyObjectPerStep`).
 - Skip a collection step whose result is thrown away: `anyMatch(...)` instead of
   `filter(...).findFirst().isPresent()` or `filter(...).count() > 0`, and `size()` or `isEmpty()` on
   the source instead of on a `toList()` or `new ArrayList<>(source)` copy
@@ -315,6 +320,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - A worklist that can add several items per turn keeps a `Set` of the items already expanded
   (`if (!expanded.add(item)) continue;`): a depth limit alone does not bound the number of paths
   (`pmd/DepthOnlyWorklist`).
+- A queue that a loop works off and fills is not searched with `contains` or `remove(x)`: keep a `HashSet` beside it,
+  or offer a new entry and skip outdated ones when they are polled. This is a hint (`pmd/QueueSearchedInLoop`).
 - A worklist pass whose transfer can remove facts keeps the last output per edge and recomputes each input from them,
   instead of `input.get(next).addAll(out)` (`pmd/ShrinkingWorklistJoin`).
 - A public method or constructor does not wait a constant it cannot override

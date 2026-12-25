@@ -132,6 +132,117 @@ describe('declaration-only clone windows', () => {
   });
 });
 
+const VERBS = ['let', 'run', 'also', 'apply', 'with', 'use', 'repeat', 'fold', 'map', 'filter'];
+const LIST: Range = [3, 14];
+
+function wordList(name: string, words: readonly string[], factory = 'Set.of'): string {
+  const rows = words.map(
+    (word, index) => `      "${word}"${index < words.length - 1 ? ',' : ');'}`,
+  );
+  return [
+    `class ${name} {`,
+    '  private int calls;',
+    `  private static final Set<String> ${name.toUpperCase()} =`,
+    `    ${factory}(`,
+    ...rows,
+    `  boolean known(String word) { return ${name.toUpperCase()}.contains(word); }`,
+    '}',
+    '',
+  ].join('\n');
+}
+
+function edited(changes: Readonly<Record<string, string>>): string[] {
+  return VERBS.map((verb) => changes[verb] ?? verb);
+}
+
+describe('windows that hold one long list of literals', () => {
+  it.each(['Set.of', 'List.of', 'Arrays.asList', 'ImmutableSet.of', 'Stream.of'])(
+    'drops two %s lists that hold different strings',
+    (factory) => {
+      const inline = wordList('Inline', VERBS, factory);
+      const colors = wordList('Colors', [...RED, ...BLUE].slice(0, VERBS.length), factory);
+      expect(isNoise([inline, LIST], [colors, LIST])).toBe(true);
+    },
+  );
+
+  it('drops two lists that share many strings but answer different questions', () => {
+    const plain = [
+      'let',
+      'also',
+      'takeIf',
+      'repeat',
+      'map',
+      'onEach',
+      'filter',
+      'any',
+      'run',
+      'all',
+    ];
+    const inline = [wordList('Inline', VERBS), LIST] as const;
+    expect(isNoise(inline, [wordList('Plain', plain), LIST])).toBe(true);
+  });
+
+  it('drops the rows alone, when the window starts below the call', () => {
+    const rows: Range = [5, 14];
+    const colors = wordList('Colors', [...RED, ...BLUE].slice(0, VERBS.length));
+    expect(isNoise([wordList('Inline', VERBS), rows], [colors, rows])).toBe(true);
+  });
+
+  it('drops two lists of different numbers', () => {
+    const numbers = (name: string, step: number) =>
+      wordList(name, VERBS).replaceAll(/"\w+"/g, (word) => String(word.length * step));
+    expect(isNoise([numbers('Ports', 7), LIST], [numbers('Codes', 11), LIST])).toBe(true);
+  });
+
+  it('drops different lists passed to a call inside a method', () => {
+    const call = (words: readonly string[]) =>
+      [
+        'class Setup {',
+        '  void fill() {',
+        '    client.allow(',
+        ...words.map((word, index) => `        "${word}"${index < words.length - 1 ? ',' : ');'}`),
+        '  }',
+        '}',
+        '',
+      ].join('\n');
+    const rows: Range = [4, 13];
+    const colors = [...RED, ...BLUE].slice(0, VERBS.length);
+    expect(isNoise([call(VERBS), rows], [call(colors), rows])).toBe(true);
+    expect(isNoise([call(VERBS), rows], [call(VERBS), rows])).toBe(false);
+  });
+
+  it('keeps two lists with the same strings in the same order', () => {
+    const left = wordList('Inline', VERBS);
+    expect(isNoise([left, LIST], [wordList('Plain', VERBS), LIST])).toBe(false);
+  });
+
+  it('keeps a copied list in which one string was changed', () => {
+    const changed = wordList('Plain', edited({ apply: 'takeIf' }));
+    expect(isNoise([wordList('Inline', VERBS), LIST], [changed, LIST])).toBe(false);
+  });
+
+  it('keeps copied statements that follow two different lists', () => {
+    const withLogic = (name: string, words: readonly string[]) =>
+      wordList(name, words).replace(
+        / {2}boolean known.*\n/,
+        [
+          `  int score(String word) {`,
+          `    int sum = ${name.toUpperCase()}.size();`,
+          '    for (char letter : word.toCharArray()) {',
+          '      sum = sum * 31 + letter;',
+          '    }',
+          '    return Math.abs(sum) % 97;',
+          '  }',
+          '',
+        ].join('\n'),
+      );
+    const colors = [...RED, ...BLUE].slice(0, VERBS.length);
+    const all: Range = [3, 21];
+    const left = [withLogic('Inline', VERBS), all] as const;
+    expect(isNoise(left, [withLogic('Colors', colors), all])).toBe(false);
+  });
+});
+
 function forwarding(body: (name: string) => string): string {
   const methods = ['delete', 'get', 'put'].flatMap((name) => [
     '  @Override',

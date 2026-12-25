@@ -105,6 +105,7 @@ jobs:
       - uses: actions/setup-java@v6.1.0
         with:
           distribution: temurin
+          verify-signature: true
           java-version: 21
         if: env.SHARD_RUNS == 'true'
       # The Gradle dependency cache restores on every run and is saved only from a green run on main: Gradle

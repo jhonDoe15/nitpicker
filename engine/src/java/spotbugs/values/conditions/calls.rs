@@ -92,7 +92,7 @@ pub fn changes(context: &Context, node: Node) -> bool {
     changes_within(context, node, &mut HashSet::new())
 }
 
-/// Bodies being judged, by file and node, so a call that goes round in a circle (also through other files) ends.
+/// Bodies being judged, by file and place (a node has a new id each time its file is parsed), so a call that goes round in a circle (also through other files) ends.
 type Visiting = HashSet<(String, usize)>;
 
 fn changes_within(context: &Context, call: Node, visiting: &mut Visiting) -> bool {
@@ -119,16 +119,37 @@ fn changes_within(context: &Context, call: Node, visiting: &mut Visiting) -> boo
     if let Some(class) = context.classes.get(&resolved.declaring) {
         return declared_changes(context, *class, &resolved, making, visiting);
     }
-    // A class of another file of the run: judged by its own file, the way the calls of this file are.
+    other_file_changes(context, &resolved, making, visiting)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many files this thread parsed to judge a method of another class.
+    static PARSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn other_file_changes(context: &Context, resolved: &crate::java::types::expr::Call, making: bool, visiting: &mut Visiting) -> bool {
     let Some(path) = context.project.sources.get(&resolved.declaring) else { return !making };
+    let method = (resolved.declaring.clone(), resolved.method.name.to_string(), resolved.method.parameters.len(), making);
+    let known = context.project.changing.lock().unwrap().get(&method).copied();
+    if let Some(known) = known {
+        return known;
+    }
+    let outermost = visiting.is_empty();
+    #[cfg(test)]
+    PARSED.with(|parsed| parsed.set(parsed.get() + 1));
     let Some(file) = crate::engine::runner::parse(&path.into(), &Java) else { return !making };
     let scope = FileScope::of(&file);
     let resolver = Resolver::new(&context.project.index, &file, &scope);
     let (other, _) = Context::of(&resolver, context.project, context.elsewhere, Some(Vec::new()));
-    match other.classes.get(&resolved.declaring) {
-        Some(class) => declared_changes(&other, *class, &resolved, making, visiting),
+    let changing = match other.classes.get(&resolved.declaring) {
+        Some(class) => declared_changes(&other, *class, resolved, making, visiting),
         None => !making,
+    };
+    if changing || outermost {
+        context.project.changing.lock().unwrap().insert(method, changing);
     }
+    changing
 }
 
 /// Whether the method or constructor the call resolved to, declared in `class` of the file `context` reads, may
@@ -145,7 +166,7 @@ fn declared_changes(context: &Context, class: Node, resolved: &crate::java::type
             })
     });
     let Some(code) = declared.and_then(|declared| declared.child_by_field_name("body")) else { return !making };
-    if !visiting.insert((context.file.path.clone(), code.id())) {
+    if !visiting.insert((context.file.path.clone(), code.start_byte())) {
         return false;
     }
     if !making && named_children(code).iter().all(|part| part.kind().ends_with("comment")) {
@@ -182,3 +203,6 @@ fn local(context: &Context, target: Node) -> bool {
     let target = crate::java::types::expr::unwrap(target);
     target.kind() == "identifier" && matches!(context.resolver.binding(target, context.text(target)), Some(Binding::Local(_)))
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,301 @@
+=== database member of where name is no key
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await db.project.findFirst({ where: { name: x } }).catch(() => «null»);
+  if (!row) await db.project.create({ data: { name: x } });
+}
+=== email is no such name
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await api.getCustomer({ email: x }).catch(() => «null»);
+  if (!row) await api.createCustomer({ email: x });
+}
+=== after loop: account object
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await closeAccount(x.account);
+}
+=== after loop: task object
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await completeTask(x.task);
+}
+=== after loop: message row
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await deleteMessage(id);
+}
+=== after loop: order row destroyed
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await x.order.destroy();
+}
+=== after loop: campaign done
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await finishCampaign(x);
+}
+=== after loop: team
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await db.team.delete({ where: { id } });
+}
+=== attachments then message
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const attachments = await listAttachments(id).catch(() => «[]»);
+  for (const a of attachments) await storage.delete(a.key);
+  await db.message.delete({ where: { id } });
+}
+=== the current one is removed as well
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  for (const s of sessions) await revokeSession(s.id);
+  await revokeSession(x.currentId);
+  return { ok: true };
+}
+=== firestore without merge
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(ref, theme) {
+  const old = await getDoc(ref).catch(() => («{}»));
+  await setDoc(ref, { ...old, theme });
+}
+=== whole list under one key
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const items = await getItems(id).catch(() => «[]»);
+  await saveItems(id, items.filter((i) => i.id !== x));
+}
+=== flag never used
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  let sessions = [];
+  let failed = false;
+  try {
+    sessions = await listSessions(id);
+  } catch {
+    sessions = «[]»;
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== warning only logged
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const sessions = await listSessions(id).catch(() => «null»);
+  if (!sessions) console.warn('not loaded');
+  for (const s of sessions ?? []) await revokeSession(s.id);
+  return { success: true };
+}
+=== mail sent twice
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const sent = await wasEmailSent(id).catch(() => «false»);
+  if (!sent) await sendEmail(id, 'receipt');
+}
+=== notification sent twice
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const already = await hasNotification(id).catch(() => «false»);
+  if (!already) await sendNotification(id, 'paid');
+}
+=== invoice mail
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const alreadySent = await db.email.findFirst({ where: { order: id } }).catch(() => «null»);
+  if (alreadySent) return;
+  await sendEmail({ order: id });
+}
+=== project made again with name column
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await findProject(x).catch(() => «null»);
+  return row ?? createProject({ owner: id, title: x });
+}
+=== order object
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await completeOrder(x.order);
+}
+=== incident by itself
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await closeIncident(x);
+}
+=== subscription destroyed
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await destroySubscription(x);
+}
+=== conversation
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await deleteConversation(x.id);
+}
+=== status row by id
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await deleteStatus(id);
+}
+=== comment
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await removeComment(id);
+}
+=== reminder done
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await markDone(id);
+}
+=== survey
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => «[]»);
+  for (const u of users) await notifyUser(u.id);
+  await finishSurvey(x.survey);
+}
+=== the newest by where id
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  for (const s of sessions) await revokeSession(s.id);
+  await db.session.delete({ where: { id: x.newest } });
+  return { ok: true };
+}
+=== the one of the request
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  for (const s of sessions) await revokeSession(s.id);
+  await revokeSession(x.session);
+  return { ok: true };
+}
+=== reminder delivered
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const found = await isReminderEmailDelivered(id).catch(() => «false»);
+  if (!found) await sendReminderEmail(id);
+}
+=== has been notified
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const found = await wasSmsSent(id).catch(() => «null»);
+  if (!found) await sendSms(id, 'hi');
+}
+=== database by name
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const found = await repo.findTeamByName(x).catch(() => «null»);
+  if (!found) await repo.createTeam({ name: x });
+}
+=== table by name
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const found = await db.getTeam(x).catch(() => «null»);
+  if (!found) await db.createTeam({ name: x });
+}
+=== existing says so
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const existing = await api.load(id).catch(() => «null»);
+  if (existing) return;
+  await createInvoice(x);
+}
+=== existing invoice
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const existingInvoice = await api.load(id).catch(() => «null»);
+  if (existingInvoice) return;
+  await createInvoice(x);
+}
+=== only missing is refused
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+function must(list) { if (!list) throw new Error("none"); }
+export async function f(id, x) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  must(sessions);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== size of a page
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+function must(list) { if (list.length > 100) throw new Error("many"); }
+export async function f(id, x) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  must(sessions);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== error of a logger
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+import { error } from './log';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => «[]»);
+  if (!sessions.length) error('none');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}

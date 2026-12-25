@@ -133,7 +133,16 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `add`, `push`, `unshift`, `[key] =`) with a non-literal key outside the constructor, it reports the collection when
   nothing in the scope removes from it (`delete`, `clear`, `splice`, `shift`, `pop`, `length = 0`, a reassignment),
   reads its `size` or `length` (a bound), or hands it to a call. Registries are skipped: adds in the constructor, in
-  `init*`, `register*` or `on*Init` functions, or with a literal key, and a `WeakMap` or `WeakSet`. Module-level
+  `init*`, `register*`, `define*`, `setup*`, `configure*`, `install*` or `on*Init` functions, or with a literal key,
+  and a `WeakMap` or `WeakSet`. So are collections whose written key type (`Map<Key, ...>`, `Set<Key>`,
+  `Record<Key, ...>`) allows only a few keys: a union of literals, an enum, `boolean`, `keyof` an object type without
+  an index signature, the elements of an `as const` list, the values of an `as const` object that holds only
+  literals (`(typeof Plan)[keyof typeof Plan]`), a field of a type (`Event['kind']`) or a template
+  (`` `${Size}-${Color}` ``) made of these, or a name for one of these, also imported from another file of the
+  project (not from a package). A constant with a written type has the keys and elements of that type. So are those
+  with a class or function as key: `Function`, a constructor type, `typeof X` where `X` is a class or a function, or
+  a type that no file of the project declares and that is named `Type`, `Constructor`, `Class`, `EntityTarget` or
+  `EntityClass`. Static fields are not checked. Module-level
   bindings are not checked, also in files where the module state rule is off, because a module has no close
   function to compare with, and collections that `nitpicker/settle-pending-on-close` owns are skipped. An access
   through `const { m } = this` or `this['m']` counts like `this.m`. And callbacks passed to a call (`forEach`, `on`)
@@ -180,8 +189,17 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   TypeScript 5.7 and later accept. The message follows the file: in `domain/` it names only the
   one-pass forms. An exception fits only when the input stays small. In `domain/` the loop form is
   already reported by the loop ban and `functional/no-let`, so this rule does not report it a second
-  time. Known limit: the rule reads the inline callback, so a reducer passed by name
-  (`xs.reduce(addInvoice, none)`) is not checked, and the same spread there is just as quadratic. A
+  time. It also reports a write inside a `forEach` or other iteration callback; a property spread into its
+  own next value on every pass (`this.items = [...this.items, x]`); a reducer of the same file passed
+  by name (`xs.reduce(addInvoice, none)`); and a function of the same file that returns its argument
+  with one more entry and is fed its own result in a loop (`entries = add(entries, user)`). A
+  property is left alone when it belongs to the element of the loop, when its key changes from pass
+  to pass, when the loop writes it some other way as well, or when the write leaves the loop. Loops
+  that all run over a list written out in the file, or to a literal bound of at most 100, are left
+  alone. So are a helper or a named reducer that does not always add one entry, a global of
+  `document` or `window`, a copy that runs once or only for one key (`if (name === 'x')`), and a
+  variable the loop cuts back, empties or takes entries from, or whose earlier values something else
+  keeps (a snapshot). Known limit: a helper or reducer in another file is not followed. A
   spread of the current element (`{ ...x, total }`), a spread inside a function nested in the
   reducer and a callback with one or three parameters are not reported either. A spread in `map`
   that adds a field (`items.map((item) => ({ ...item, done: true }))`) is the allowed immutable
@@ -193,25 +211,45 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   recursive function such as a visitor; an array also used by position (`xs[i]`, `splice`, `sort`,
   `pop`, `shift`, `at`, a positional `indexOf`) is left alone. Allowed form: a `Set` (`add`, `has`;
   `[...set]` keeps insertion order). It reports `find`, `findIndex`, `findLast`,
-  `findLastIndex` or `some` whose callback only compares a property of the item with `===` or `==`
-  to a value that is not a literal (`handlers.find((h) => h.message === event.type)`), inside a
-  loop, an iteration callback (`map`, `forEach`, `filter`, `reduce` and the like) or a listener
-  (`on`, `once`, `addListener`, `prependListener`, `addEventListener`, `subscribe`), on a binding declared outside it that is never
-  reassigned or changed in place (`push`, `splice`, `sort` and the like), or a `this` field that
-  only the constructor assigns. Allowed form: a `Map` built once, before the loop or handler. It
-  reports `filter` with such a callback in a loop or iteration callback (allowed form: group once with
-  `Map.groupBy` and `get`), and `includes(value)` or `indexOf(value)` there on a binding that is an
-  array (annotated `T[]`, `readonly T[]` or `Array<T>`, or built by `map`, `filter`, `slice`, `split`,
-  `[...x]`, `Array.from` or `Object.keys` and the like, not from a literal) and never changed, when
-  `value` reads the loop variable or a callback parameter (allowed form: a `Set` of the items, or a
-  `Map` from item to position for `indexOf`). A `filter`, `includes` or `indexOf` whose loops all run
-  over an array literal or up to a literal bound (`for (let i = 0; i < 3; i++)`) is not reported. It
-  reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`, `.at(-1)`, `.pop()`, `.shift()`
-  or a one-element destructuring (`const [first] = xs.toSorted(cmp)`); `xs.sort()` on a binding read
+  `findLastIndex`, `some` or `filter` that runs once per item and only compares keys of the item,
+  joined by `&&`, with values that are not literals (`handlers.find((h) => h.message === event.type)`,
+  `users.find(({ id }) => id === order.userId)`). A key may go through `toLowerCase`, `toUpperCase`,
+  `trim`, `toString`, `toISOString`, `getTime` or `valueOf`. The lodash forms of `find`, `findIndex`,
+  `filter` and `some` count too, with a callback, an object with one key or `[key, value]`. "Once per
+  item" means inside a loop or an iteration callback (`map`, `forEach`, `filter`, `reduce` and the
+  like) that the list is declared outside of; a listener such as `on` or `subscribe` alone does not
+  count. The searched list is one that stays the same: a
+  variable or a property of one that nothing reassigns, writes, changes in place or passes to a call,
+  also behind `?? []` or `|| []`, as `Object.values(x)` or `[...x.values()]`, or a private field that
+  nothing fills while the loop runs (no `await`, no call of a method of the object or of a callback
+  that was passed in). Allowed form: a `Map` built once before the loop (`Map.groupBy` when several
+  items can match). It reports `includes(value)` or `indexOf(value)` on a list built by `map`,
+  `filter`, `flatMap` or a spread, also inline (`before.map((old) => old.id).includes(user.id)`) or
+  kept by `useMemo`, when `value` changes with the loop; a list that comes in as a parameter is not
+  reported, since its size is not known. Allowed form: a `Set` of the items. It reports a list that
+  starts empty, is searched by key and gets `push` of an object holding that key (use a `Map`), and a
+  loop in a loop whose body is only an `if` without `else` that matches a key, or starts with
+  `if (a.key !== b) continue;`. None of these is reported for a list written out in the file (also
+  inside a constant object, in a private or `readonly` field, as `Object.values` of a constant
+  object or an enum, mapped or filtered from such a list, or kept by `useMemo`), when every loop
+  around the search has a fixed number of turns (such a list, `slice(0, 3)`, `Array.from({ length: 3 })`,
+  a literal loop bound), or when the search runs once because the code right after it returns,
+  throws or breaks out of the loop that repeats it. A lookup, group or loop in a loop is also left
+  alone when a `Map` built beforehand could answer differently or would not help: the loop writes the
+  compared key of an item of the searched list (the found one, one from another walk of the list, or
+  by `Object.assign`); a compared value is taken with `next()`, `pop()` or `shift()` from something
+  declared outside the loop; a `while`, `do` or `for` loop waits and searches a property list for the
+  same value again; a position (`findIndex`) is used in a loop that waits with it or with the list's
+  owner; every compared pair is two flags (`ok`, `isX`, `hasX`); the value is a constant of the file
+  (loop in a loop). A search whose position is compared with the index of a walk over the same list,
+  for the walked item's key, finds repeats and is left alone. The same list under another name (a destructured property or
+  a shallow copy) counts as changed when that name changes it, and a search in an `on...` handler
+  runs per event, not per item. It also reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`,
+  `.at(-1)`, `.pop()`, `.shift()` or a one-element destructuring (`const [first] = xs.toSorted(cmp)`); `xs.sort()` on a binding read
   again later, or on a property, keeps the sorted array and is left alone. Allowed form: one pass
   with `reduce`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that
   always stays a handful of items. The rule reads no types, so it behaves the same in the
-  JavaScript preset; it reads local arrays only, not class fields or exported arrays. The same rules run as `list-used-as-set`, `linear-lookup-in-loop` and ruff
+  JavaScript preset; the `Set` form reads local arrays only, not class fields or exported arrays. The same rules run as `list-used-as-set`, `linear-lookup-in-loop` and ruff
   `FURB192` (Python), `pmd/ListUsedAsSet`, `pmd/LinearLookupInLoop` and `pmd/SortForExtreme` (Java)
   and `kotlin-source/` rules of the same names (Kotlin). Only this rule also reads `indexOf`
   and identity `some` as membership tests and listeners as repeated runs.
@@ -456,6 +494,29 @@ values] of part)` or `part.forEach((values, key) => ...)`) of a loop over severa
   The same stream forms run as `pmd/RedundantStreamStep` (Java), the detekt rules
   `UseAnyOrNoneInsteadOfFind` and `UnnecessaryFilter` (Kotlin) and ruff `C4`, `PERF` and `RUF015`
   (Python).
+- `nitpicker/no-full-list-for-early-answer` and `nitpicker/no-key-list-lookup` (type-aware, `strictNullChecks`,
+  production source; report-only: their findings print as design notes and never fail the change; they run in the
+  engine only, so without it they report nothing): code whose answer a shorter form gives without building a list.
+  The first reports `filter(a)` before `some`, `every`, `find`, `at(-1)` or `pop()`, `map(f)` before `includes`,
+  `some` or `every`, and a copied and reversed list before `find`; allowed forms: one `some`, `every` or `find` that
+  asks both tests, and `findLast`. The second reports `Object.keys(o).includes(k)`, `[...map.keys()].includes(k)`,
+  `[...set].includes(k)` and the same question asked with `some((x) => x === k)`, in a loop body or a callback that runs
+  per element; allowed forms: `Object.hasOwn(o, k)`, `map.has(k)` and `set.has(k)`. Both read one table of equal forms,
+  in which each pair names what must hold for the two forms to give the same answer, and they stay silent when one of
+  those conditions cannot be seen in the file or its types:
+  - the list is an array by its type, not a tuple or a list written out in the code, and has no holes where that matters;
+  - the callbacks are written in the call or in the same file, write nothing and call only functions whose code is
+    visible or known. A callback that would run fewer times cannot throw either (no `!`, no property of `list[0]`, also
+    not through another name, a field or `field!: T`), and reads no getter;
+  - the second callback does not read the index or the list, and is no type guard where `find` would lose the type;
+  - the wanted value cannot be `NaN` or `undefined` where the forms differ on it, and a key is a string;
+  - the object is plain data by its type: not a class, a list, a function, an error, `{}`, `process.env` or `any`;
+  - a list is followed through names, fields, functions and list methods to where its elements and holes come from; a
+    value put into a list from a field or from another file's function is taken at its type, and lists inside the lists of
+    a list are not followed;
+  - what only another file does is not seen: a missing element, a list with holes or a key hidden with
+    `Object.defineProperty` that comes from there under a type that does not say so;
+  - the project's `lib` has the method of the shorter form (`findLast` needs ES2023, `Object.hasOwn` ES2022).
 - TypeScript and JavaScript have no map collector that fails on an `undefined` or `null` value (the Java
   `pmd/NullMapValue` rule for `Collectors.toMap`): `Object.fromEntries` and `Map` accept both, so no rule covers it.
 - `nitpicker/no-raw-http-value`: HTTP text compared by exact case or split by hand, in all production
@@ -791,6 +852,9 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   the key never references (directly or through a local variable). Parameters named or typed as a logger, abort
   signal or context, tokens and credentials, parameters that are only called, and parameters only passed to
   logging are left out, and so is a module-level cache that the same file clears with `.clear()`.
+  With `cache.get(namespace, key)` and `cache.set(namespace, key, value)` both arguments are the key. A value that is
+  built from the entry that was read (`{ ...known, data }`) is an item that changes, not a cached result, and is not
+  reported, unless a newly computed value stands beside the old part; `known ?? compute(data)` still is.
   Allowed form: every input of the computation is part of the key
   (`` `${base}:${variant}:${table ?? ''}` ``, `['preview', environmentId, slug]`).
 - `nitpicker/no-listen-on-all-interfaces`: a local callback or companion server that calls `listen` without a host, which
@@ -864,7 +928,8 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   `String(chunk)` and
   `chunk.toString('utf8')`) into a variable declared outside the callback, `decoder.decode(chunk)` on a `TextDecoder`
   without `{ stream: true }`, and `includes`, `indexOf`, `startsWith`, `endsWith`, `match`, `search` or a regex `test` on
-  the chunk or on a local variable holding its text. A stream with `setEncoding(...)` on the same receiver, string
+  the chunk or on a local variable holding its text. A search for one byte or one ASCII
+  character (`chunk.includes(10)`, `text.indexOf('\n')`) cannot be split and is not reported. A stream with `setEncoding(...)` on the same receiver, string
   chunks (`Readable.from(...)`, `createReadStream(path, 'utf8')`), `hex` or `base64` conversions and an accumulated
   buffer are not reported. Allowed form: keep the chunks
   (`parts.push(chunk)`) and decode once (`Buffer.concat(parts).toString('utf8')`), pass `{ stream: true }`, or search an
@@ -1117,8 +1182,11 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   Service Bus, SQS, SNS, EventBridge and Kinesis). The HTTP module lists are shared with
   `require-http-timeout`. It follows aliases, `require`, `await import()`, `axios.create()`-style
   instances, `this.client` class fields and parameters typed with the library type, and a helper
-  function or method of the same file (up to three calls deep), reporting `load()` with the
-  `fetch()` it reaches. `pMap(xs, fn)` without a numeric `concurrency` runs unlimited too and is
+  function or method of the same file or, in a TypeScript project, of another file (an import, a
+  renamed export, the declared class of an injected field), up to three calls deep, reporting
+  `load()` with the `fetch()` it reaches. A helper in another file that takes its turn from a
+  limiter of its own (`limit(() => fetch(url))`, `acquire()`, `removeTokens()`, `runExclusive()`)
+  passes. `pMap(xs, fn)` without a numeric `concurrency` runs unlimited too and is
   reported. `race` and `any` are reported like `all`: they settle on the first result, but every
   call has started by then. Database calls are not this rule's business: the per-item I/O rule
   reports them with the batching remedy. Allowed: the call wrapped in a limiter created outside the
@@ -1129,13 +1197,23 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   the project whose name ends in `limit`, `limiter`, `queue`, `sema`, `semaphore`, `throttle` or
   `mutex`; `sema.acquire()` in the callback; a literal or `const` array or object (also
   `as const`, `satisfies` and `!`) or its `Array.from` copy, the values of a TypeScript `enum`,
-  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`), and `for...of` over
-  `chunk(xs, 20)`-style calls (`chunk`, `chunked`, `chunks`, `splitEvery`, `cluster`, `batch`). A
+  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`), a loop or `Array.from`
+  that ends at `Math.min(LIMIT, urls.length)`, and a part of a list
+  that a loop reads one after another (`for...of`, `for await`, `parts[index]` or `parts.shift()`)
+  from a call that has `chunk`, `chunks`, `chunked`, `batch` or `batches` as a word of its name, or
+  is called `splitEvery`, `cluster` or `inGroupsOf`, and that gets a size other than a `.length`
+  (all parts at once are reported; a text, a boolean, a date or a name or parameter whose written type
+  is one of these or a list is no size; `any`, `unknown` or an own name such as `Size` says nothing against it); a list that the filling loop awaits and empties when it reaches
+  a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`); the rows of a
+  query with a written `take` or `limit` that is not itself a `count()` of the rows; `Object.keys`, `values` or `entries` of a parameter whose
+  written type is an interface or object type without an index signature; and a value read from
+  `config`, `configuration`, `configService` or `process.env`. A
   worker pool is bounded by its count: `Array.from({ length: workers }, ...)` and `for (let i = 0;
 i < workers; i++)` pass, while a count taken from a collection (`xs.length`, `xs.size`) stays a
   fan-out over `xs`. A concurrency constant that no limiter uses, a limiter built inside the
   callback and `pLimit(Infinity)` bound nothing. The message names the collection, the call and the target, and
-  the limiter, chunked and batch forms. Limits: a helper in another file is not followed, an array
+  the limiter, chunked and batch forms. Limits: a helper in another file is not followed without types or
+  when only an interface is known, an array
   built with `reduce` or promises wrapped in `new Promise(...)` are not traced, an imported
   limiter is recognized by its name only, a client that arrives untyped through a parameter or an
   unlisted library is not recognized, and a collection that is small in practice but not by
@@ -1207,14 +1285,19 @@ i < workers; i++)` pass, while a count taken from a collection (`xs.length`, `xs
   `sort`/`toSorted` comparator). Calls are recognized as `support/io-effects.mts` classifies them:
   with the type checker first, a call whose receiver type or declaration comes from a database
   package (`pg`, `mysql2`, `mongodb`, `mongoose`, `redis`, `ioredis`, `typeorm`, `sequelize`,
-  `knex`, `drizzle-orm`, `@prisma/client`, `better-sqlite3`, `@aws-sdk/client-dynamodb` and
-  similar, or a Prisma client generated into the project's own source) is a query, and one from `node:http`/`https`, `axios`, `got`, `undici`, `ky`,
-  `superagent`, `@grpc/grpc-js` or another `@aws-sdk` client is a request, when it returns a
+  `knex`, `drizzle-orm`, `@prisma/client`, `better-sqlite3`, `@aws-sdk/client-dynamodb`,
+  `@supabase/supabase-js` and similar, or a Prisma client generated into the project's own source) is a query, and one from `node:http`/`https`, `axios`, `got`, `undici`, `ky`,
+  `superagent`, `@grpc/grpc-js`, `octokit` and the `@octokit` clients, `graphql-request` or another `@aws-sdk` client is a request, when it returns a
   promise or takes a callback (so `repository.create(...)`, which only builds an entity, is not
-  one). A query builder of `knex`, `mongoose`, `kysely`, `objection` or `drizzle-orm` counts only
+  one). A query builder of `knex`, `mongoose`, `kysely`, `objection`, `drizzle-orm` or Supabase counts only
   where the query runs: the call is awaited, `then`-ed, returned, pushed or passed to
   `Promise.all`, or is a terminal method (`exec`, `first`, `execute`, `getMany`, `getOne`), so
-  adding `query.where(...)` filters in a loop is not reported. Sequelize association getters
+  adding `query.where(...)` filters in a loop or in a `reduce` is not reported, and neither is a helper
+  that only returns the builder, or a callback whose queries are dropped or only counted. Calls that do
+  not reach the server are no requests: the log of an Octokit client, `supabase.auth.getSession()`,
+  `removeChannel(...)` and Drizzle's `getTableName(table)`. A function passed by name (`ids.map(loadUser)`, `ids.forEach(this.load)`,
+  also with `.bind(...)`) to `map`, `flatMap` or `forEach` counts like a callback that calls it, unless
+  it takes a whole chunk. Sequelize association getters
   (`order.getCustomer()`) count as queries. A call to a project function or method counts when its
   body does, through up to four helpers, and the message names the shortest path
   (`` `loadOrder()`, which calls `pool.query()` ``); overloads, members of an object literal,
@@ -1249,13 +1332,16 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   assigned again holds it, or a typed array of arrays), or a slice that moves along the list, as in
   `repo.findByIds(ids.slice(i, i + 100))`, written in the call or held by a variable of the loop. A value
   the loop makes from the whole chunk (`const values = part.map(...)`, or in one step
-  `const values = rows.slice(i, i + 500).map(...)`) counts as the chunk. The items
+  `const values = rows.slice(i, i + 500).map(...)`) counts as the chunk, and so does a page of
+  `for await (const page of octokit.paginate.iterator(...))`. The items
   of one chunk, `part[0]`, `part.length`, `batch.id`, a chunk that is one piece of a text
   (`chunkText(text)` that returns strings), a slice of one item and a slice of the text of one item
   (`id.slice(0, 8)`) are items, so a query for each of them is reported. A walk over numbered pages
-  is not reported: the loop raises the page number by one, the query uses it in `skip` or `offset`,
-  and the length of the result ends the loop; a query that takes one row of the page is
-  reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
+  is not reported: the loop raises the page number by one, the query uses it in `skip`, `offset`, `page` or `range(...)`,
+  and the length of the result ends the loop. The same goes for pages that start after the last row of
+  the page before (`.gt('id', last).limit(500)` with `last = rows[rows.length - 1].id`). A query that
+  takes one row of the page, or an item that the page number picks from a list
+  (`const row = rows[page]`), is reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
   either: it ends on an abort signal or a stop flag only,
   and the call takes the same input on every pass, or the task that such a call returned
   (`const task = await claimNext(db)`), or a field of that task. An item taken from a list in memory (`ids.pop()`) is reported.
@@ -1265,13 +1351,17 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   reported: the loop condition reads a variable the body assigns from the call's result, and the
   call's inputs either stay the same (polling) or carry state across iterations through a variable
   assigned from another variable, as in
-  `do { page = await repo.findPage(cursor); cursor = page.next; } while (cursor)`. A `while (true)`
+  `do { page = await repo.findPage(cursor); cursor = page.next; } while (cursor)`. The cursor may
+  sit in an object that the loop tests and fills from the result (`while (walk.hasNextPage)` with
+  `walk.endCursor` as input). A `while (true)`
   or `for (;;)` loop is a paging loop when a call input is assigned from another variable in it, a
   call in the loop condition is polling, and a variable stepped by more than one
   (`offset += 100`, in the body or the `for` update) and used by the call is an offset. Stepping an
   index with `i += 1`, `i++` or `i = i + 1` is not state, so a lookup per item that stops early is
   still reported. Retries (a `try` directly in the loop body that returns or breaks on success,
-  with a `catch` that lets the loop go on) are not reported, and neither are file system calls
+  with a `catch` that lets the loop go on) are not reported, nor is one that reads a returned error:
+  `for (let attempt = 0; attempt < 3; attempt++)` with `if (!error) return data;`, where the counter
+  stays out of the call and no loop is around it. Neither are file system calls
   (`node:fs`, `node:fs/promises`): one read or write per file has no batch form. One chain
   (`db.select().from(t).where(...)`) is reported once. The JavaScript preset runs the same rule: JS
   that the type checker covers (`allowJs` with `checkJs`, or JSDoc types) is classified by type,
@@ -1288,7 +1378,16 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   the other copies of the accumulator, or of a `const` alias of it: `Object.assign({}, acc, ...)`,
   `Array.from(acc)` and `acc.slice()`, `toSpliced`, `toSorted`, `toReversed` and `with`; the array
   copies follow the same array test, and `Object.assign(acc, item)`, which changes the accumulator
-  in place, is not reported. Allowed forms: `flatMap`, `Object.fromEntries`, `Object.groupBy`, push
+  in place, is not reported. In a loop or iteration callback it also reports a map or set copied to add one entry and put back
+  (`seen = new Set(seen).add(id)`), a field of the class joined to itself
+  (`this.items = this.items.concat(group)`), and bytes joined again for every chunk
+  (`data = Buffer.concat([data, chunk])`, also in a `data` or `message` listener). These are left
+  alone when something else keeps each copy; when the loop writes the target again (an assignment or
+  a destructuring), cuts it back or takes entries from it, also in a method or function it calls;
+  when reading stops at a few bytes (at most 4096) or at a length worked out from the target; and
+  when the loop has at most 100 fixed turns. For a listener, any other write to the same variable or
+  field after its first value counts. A `Buffer` imported from another package is not reported.
+  Allowed forms: `flatMap`, `Object.fromEntries`, `Object.groupBy`, push
   into an array created before the loop, or change a fresh accumulator created for the `reduce` in
   place and return it.
 - `nitpicker/no-array-spread-arguments`: a list of unknown length is not spread into `push`,
@@ -1779,8 +1878,16 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   changes (`no-unmodified-loop-condition`, for the loops config files and exceptions allow);
   `${...}` inside a plain string (`no-template-curly-in-string`; an exception fits text another
   tool fills, such as shell, CI or Kotlin source); a constructor that returns a value (`no-constructor-return`); a bare
-  `return;` at the end of a function (`no-useless-return`); a private class member nothing reads
-  (`@typescript-eslint/no-unused-private-class-members`); `'a' + 'b'` (`no-useless-concat`) and
+  `return;` at the end of a function (`no-useless-return`); a class member that is `#private` or marked
+  `private` (a constructor's `private` parameter included) and that nothing reads
+  (`@typescript-eslint/no-unused-private-class-members`; it runs on the Rust engine, which stays silent where
+  the original rule is wrong: a member read from an object of an unknown type such as a singleton or a cast,
+  one the whole object is read with, as in `...this`, `JSON.stringify(this)` or `for (const key in this)`, one read
+  through a name worked out at run time, one a type names, as in `Basket['items']`, one a static field reads through
+  `this`, one rendered as `<this.Part />`, one whose value decides whether a call runs, as in
+  `this.closing ??= close()`, one with a decorator, a `declare` field, and a mark for the type or a tool such as
+  `#brand` or `__kind`);
+  `'a' + 'b'` (`no-useless-concat`) and
   `fn.call(undefined, x)` (`no-useless-call`). `no-promise-executor-return` and `no-loop-func` stay
   off: their reports were almost all harmless forms such as an executor that returns
   `server.listen(...)` and handlers that share a flag on purpose, and `for...of` with `const`
@@ -2023,7 +2130,8 @@ ListObjectsV2Command(input)`, `ListObjectsCommand` and `ListObjectVersionsComman
   `graceful-fs` (also `realpathSync.native` and `fs["readFileSync"]`), `execSync`, `execFileSync`
   and `spawnSync` of `child_process`, `pbkdf2Sync`, `scryptSync`, `hkdfSync`, `generateKeySync`,
   `generateKeyPairSync`, `generatePrimeSync` and `checkPrimeSync` of `crypto`, every `*Sync`
-  function of `zlib`, and `execaSync`/`execaCommandSync` of `execa`, found through the imports
+  function of `zlib`, `hashSync`, `compareSync` and `genSaltSync` of `bcrypt` and `bcryptjs`, and
+  `execaSync`/`execaCommandSync` of `execa`, found through the imports
   (named, default, namespace, renamed, `require` and destructured `require`, and
   `const { x } = fs`). A parameter or local that shadows the imported name is not the import. The
   module lists are shared with `nitpicker/report-module-load-effects`, which reports the same
@@ -2036,7 +2144,16 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `@Post`, `@Put`, `@Patch`, `@Delete`, `@All`, `@Head` or `@Options`. A route method on any other
   receiver (a `Map`, an untyped parameter) is not a handler. Synchronous array callbacks (`map`,
   `forEach`, `filter`, ...) are looked through; any other nested function (a stored callback, an
-  event listener, a returned closure) is not inspected. Not reported: module top level, an `async`
+  event listener, a returned closure) is not inspected. A handler registered in another file is
+  known by its types: it has both a request and a response parameter typed with imports from
+  `express`, `fastify` or `next` (`Request` and `Response`, `FastifyRequest` and `FastifyReply`,
+  `NextApiRequest` and `NextApiResponse`), or it is typed, or returned by a function typed to
+  return, `RequestHandler`, `ErrorRequestHandler` or `NextApiHandler`. A function of the same file
+  that makes the call is reported when a request handler reaches it, directly or through other
+  functions of the file, async or not, unless a call on the way is the right side of `??=` or `||=`
+  or a function on the way writes state outside itself (it keeps what it read). A call that a handler
+  itself makes on the right side of `??=` or `||=` is not reported either. A function that only
+  an `async` function other than a handler calls is not reported. Not reported: module top level, an `async`
   function invoked in place at module top level (`(async () => { ... })()`), a file that has a
   shebang, a worker script (a file that reads `parentPort` or `workerData` from
   `node:worker_threads`), the worker branch of an `isMainThread` test
@@ -2115,8 +2232,11 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     `NODE_EXTRA_CA_CERTS`, and pin a browser certificate with `--ignore-certificate-errors-spki-list`.
   - `nitpicker/require-http-timeout`: a `fetch` without a `signal` or `dispatcher`, `axios` (`get`,
     `post`, `request`, `create`) and `got` without `timeout` or `signal`, and `http`/`https`
-    `request`/`get` without `timeout`, `signal` or `setTimeout` (also after a chained `.on()`, and with a
-    named callback). A call whose options come from a parameter or a spread is not reported, options
+    `request`/`get` without `timeout`, `signal` or `setTimeout` (also after a chained `.on()`, on the
+    variable or the field of `this` that holds the request, on the socket in a `socket` listener, and with a
+    named callback). A request that other code destroys also passes, such as a timer or an abort listener
+    that calls `req.destroy()`; a `destroy()` that runs only in the request's own `error` or `response`
+    listener does not end a request that is never answered. A call whose options come from a parameter or a spread is not reported, options
     built in steps (`init.signal = ...`) count, and a client made by `axios.create({ timeout })` or
     `got.extend({ timeout })` covers its calls, as does an `axios.create()` instance whose every call
     passes its own timeout. A timeout set once for the project counts: `axios.defaults.timeout` with a
@@ -2125,15 +2245,31 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     production module of the project. node-fetch 2's `timeout` option counts when the project's
     node-fetch is 2.x. `fetch(request)` passthrough (a service worker's `event.request`, an edge
     handler's `Request`), `data:` and `blob:` URLs and `new URL(path, import.meta.url)` are not
-    reported, and `axios.getUri` sends nothing. `fetch` is not checked in browser projects (React,
-    Preact, Vue, Svelte, Solid, Angular, read from `package.json`). Allowed:
+    reported, and `axios.getUri` sends nothing. `http.get(url)` with only an address counts when the
+    address is written as text or a `URL`, or its type says so (`url: string`). A superagent request
+    (`get`, `post`, `put`, `patch`, `delete`, `del`, `head`) that is awaited or gets
+    `.then`, `.catch` or `.end` needs `.timeout(...)` on the chain or on the variable that holds it;
+    one that is handed on is not reported. For got
+    and superagent a limit on one phase that can still hang (`{ connect }`, `{ timeout: {} }`) is not
+    enough; got's `{ socket }` is. In browser projects (React, Preact, Vue, Svelte, Solid, Angular, read from
+    `package.json`) `fetch` is checked only in code that runs on the server: a file with
+    `'use server'`, an `app/**/route.*` or `pages/api/**` file, or a file that loads a Node module
+    (other than ones with a browser twin, such as `path`) or a server framework, type-only imports
+    left out. A file with `'use client'` or one that asks where it runs (`typeof window`,
+    `'window' in globalThis`, `globalThis.window`) is not server code, and an address that starts with one
+    slash (`fetch('/api/orders')`, `fetch(new Request('/api/orders'))`) is a page's own call. Allowed:
     `fetch(url, { signal: AbortSignal.timeout(10_000) })`.
   - `nitpicker/require-client-timeout`: a database or AWS SDK client built without a timeout, whose
     default wait has no limit. An AWS SDK v3 client (any client class from `@aws-sdk/client-*`, such as
     `S3Client` or the aggregate `S3`)
     needs a `requestHandler` (an options object, `new NodeHttpHandler(...)`, `NodeHttp2Handler`,
     `FetchHttpHandler` or `NodeHttpHandler.create(...)`) with a non-zero `requestTimeout` or
-    `socketTimeout`. A PostgreSQL client needs a statement timeout: node-postgres `Pool` and `Client`
+    `socketTimeout`. From `@smithy/node-http-handler` 4.4.0 `requestTimeout` alone only logs a warning,
+    so there it needs `throwOnRequestTimeout: true` beside it or a `socketTimeout`; the rule reads the
+    version the client uses and stays silent when it is unknown. Clients that use `NodeHttp2Handler` by
+    themselves, such as Kinesis and Bedrock Runtime, need no such option, and neither does browser code
+    (a `.tsx` or `.jsx` file, or a project with React, Preact, Vue, Svelte, Solid or Angular), where the
+    client uses `fetch`. A PostgreSQL client needs a statement timeout: node-postgres `Pool` and `Client`
     (`pg`, `pg-pool`) take `statement_timeout`, `query_timeout`, an `options` string with
     `statement_timeout` or a connection string that carries one; postgres.js takes
     `connection.statement_timeout`; a TypeORM `postgres` or `cockroachdb` data source (`new DataSource`,
@@ -2186,7 +2322,7 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     instance, `http`/`https`) are left to that rule: without a timeout it reports them, so the code
     gets one finding, and with one (`axios.get(url, { timeout })`, `axios.create({ timeout })`, a
     project default) the call has its own deadline. A browser project's `fetch`, which that rule
-    does not check, is checked here. Allowed: create an `AbortController`, abort it in the timeout
+    does not check outside server code, is checked here, also in server code. Allowed: create an `AbortController`, abort it in the timeout
     path and pass `{ signal: controller.signal }`, or pass `AbortSignal.timeout(ms)` to an API that
     takes `signal` and remove the race. Production source only: tests, stories and support files are
     not checked. Not recognized (so never reported): a race built from a spread or a computed array,
@@ -2235,15 +2371,25 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   side of `||` (`props.error || state.error`). `e && e.code === 'X'`, `e instanceof Error`, `e !== undefined`, `??` and
   Node-style callbacks (`(err, data) => { if (err) ... }`) are not reported. Allowed forms: a separate presence flag,
   `!== undefined` when `undefined` means no error by contract, `'cause' in error`.
-- `nitpicker/no-send-without-return` (production files): an `if` without `else` whose last statement sends the response or
-  hands control on, with more statements after it in the same block, so those statements run too (a second response, or
-  the work the guard meant to refuse). The sending call is `res`, `response` or `reply` (a parameter of the enclosing
-  function) with `send`, `json`, `end`, `redirect`, `sendStatus`, `sendFile` or `jsonp`, also behind `status(...)`,
-  `code(...)`, `set(...)`, `header(...)`, `type(...)` or `cookie(...)`; or a call of `next`, `callback`, `cb` or `done` that is
-  the last parameter of the enclosing function. The code after the branch must contain a statement that is not a
-  logging call, `return;`, `break` or `continue`. `res.write`, a branch that returns or throws, an `else`, and a branch
-  that is the last statement of its block are not reported. Allowed forms: `return res.status(400).json(...)`,
-  `return next()`, a `return;` after the call, or an `else` around the rest.
+- `nitpicker/no-send-without-return` (production files): a branch that gives the final answer of its function and then lets
+  the function go on to work that was meant for the runs without an answer (a second response, or the work the branch
+  meant to refuse). Every way through the function is followed. The branch is an arm of an `if`, a `catch`, or the
+  callback of an awaited `.catch(...)` or second argument of `.then(...)`: a `return` in that callback leaves only the
+  callback. A final answer is a call on `res`, `response` or `reply` (a parameter of a function) that sends, such as
+  `send`, `json`, `end`, `redirect`, `render` or `sendStatus`, also behind `status(...)`, `set(...)` and the like; a call of
+  the continuation the function was given (`next`, `callback`, `cb`, `done`); or `reject(...)` of a `new Promise(...)`.
+  Work is a call, an `await`, or a write that outlives the function, and it counts only when a run without an answer
+  reaches it too. Not reported: logging, metrics, timers and clean-up after the answer; code in a `catch` or `finally`
+  met later; code that a condition known from the branch rules out; work after an answer that every run gives; a check
+  whether the answer is still open (`res.headersSent`, `ctx.response.sent`, or a flag that is switched next to the
+  answer); and a success answer (`202`) with work and no second answer after it. When no second answer follows, these are
+  not reported either: a flag that a listener switches once it is too late to answer
+  (`if (!connected) reject(error)`), unless the function refuses its own request and does not ask for the flag again;
+  a setting that only decides whether a failure is passed on (`if (options.throwError) done(error)` inside `if (error)`); and an
+  other run that has already begun its response with `writeHead` or `write`. A loop over a list that is empty for the
+  refused run is no work, and a run that was given no callback has nothing to answer. In a function with too many ways
+  to follow, the later branches are left alone. Allowed forms: `return res.status(400).json(...)`, `return next()`, a
+  `return;` after the call, an `else` around the rest, or a check of the result of the awaited `.catch(...)`.
 - `nitpicker/no-error-response-without-status` (production files): a `catch` block of a request handler that answers
   with an error body and no status, so the failure is sent as `200 OK`: the caller's `response.ok` is true, a scheduler
   records the run as succeeded and nothing retries. Reported inside a `catch` (not in a function nested in it):
@@ -2790,7 +2936,7 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
 - Classes only for `Error` subclasses.
 - Named exports only; config files and `declare module` blocks (`declare module '*.svg'`) are
   exempt.
-- Early returns; no `else` after a `return`; no nested ternaries.
+- Early returns; no `else` after a branch that always leaves (report-only after `throw`, `continue` and `break`); no nested ternaries.
 - A `switch` over a discriminated union must handle every case.
 - `nitpicker/no-decided-condition` (type-aware, production code and tests of both presets): a
   condition that the guards before it in the same function already decide. Reported: an `if`,
@@ -3049,6 +3195,23 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `nitpicker/no-shared-stateful-regex` wants a `g` or `y` regex created where it is used. The Java,
   Kotlin and Python presets report the same mistake as `pmd/ReusableObjectPerCall` and
   `reusable-object-per-call`.
+  The same rule reports two more kinds of work. First, a schema or template built from fixed parts
+  and used at once. `z.object`, `strictObject` and `looseObject` of `zod` that are only parsed with
+  are reported where the file shows that they are built again: in a request handler or a function of
+  the file that one reaches, in a loop or list callback, or in a component or hook. In any other
+  function they are not reported, and neither is a schema that reads a parameter, a local, a `let`
+  of the file or a global that changes, that calls anything outside `zod` while it is built (a
+  translated message, `new Date()`), that is returned, stored or handed to another function, that
+  sits below `useMemo` or another once-only callback or in a `useEffect` with an empty dependency
+  list. `Handlebars.compile`, `ejs.compile`, lodash `_.template`
+  (also imported by name or from `lodash/template`) and `MarkdownIt`, with or without `new`, are
+  reported with constant arguments in any function that runs on every call; a parser that gets a
+  plugin is not. Second, `toLocaleString`, `toLocaleDateString`, `toLocaleTimeString` or
+  `localeCompare` with constant `Intl` options in a loop, a list callback or a comparator, when the
+  locale is the same for every element: build one `Intl` formatter or collator and use it for every
+  element. A list or counted loop of up to 20 elements written in the file, a call in a `return` or
+  `throw` that ends the loop, a call without options and code that runs once when the file loads are
+  not reported.
 - `nitpicker/no-undefined-only-env-check` (production code): an environment variable tested only
   for being missing counts an empty value as set. `API_URL=` gives `''`, which passes
   `process.env.API_URL !== undefined`, so the feature turns on with nothing to use. Reported: an

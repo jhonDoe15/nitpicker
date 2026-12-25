@@ -1368,6 +1368,7 @@
               "domainReduce": "Spreading the accumulator copies it on every step, which is quadratic: build it with map, flatMap or filter and wrap the result once (new Set, new Map). An exception fits only when the input stays small.",
               "domainLoopObject": "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use Object.fromEntries(xs.map((x) => [x.key, x.value] as const)), new Map(xs.map((x) => [x.key, x] as const)) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))) (drop as const in JavaScript). An exception fits only when the input stays small.",
               "domainLoopArray": "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+              "loopProperty": "Spreading `{{name}}` into its own next value copies it on every pass, which is quadratic: collect the new entries in a const array or object, and write `{{name}}` once after the loop. An exception fits only when the input stays small.",
               "pushOntoArray": "Declare the array const and push onto it in the loop instead of copying it on every pass. This changes the array in place, so it is offered only when nothing else holds the array during the loop."
             }
           }
@@ -1386,6 +1387,8 @@
             "messages": {
               "concat": "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
               "copy": "Copying the accumulator with `{{copy}}` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+              "loopCopy": "This loop copies `{{name}}` with `{{copy}}` on every pass, so the work grows with the square of the list. Create it once before the loop and change it in place. An exception fits only when the list is always tiny.",
+              "joinBytes": "`Buffer.concat` copies all of `{{name}}` again for every chunk, so the work grows with the square of the data. Collect the chunks in an array and join them once at the end. An exception fits only when the data is always tiny.",
               "pushOntoArray": "Push onto the array in place instead of copying it on every pass. This changes the array in place, so it is offered only when nothing else holds the array during the loop.",
               "loopConcat": "This loop copies `{{name}}` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny."
             }
@@ -1712,7 +1715,7 @@
             "messages": {
               "collected": "`{{target}}` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
               "decoded": "This `decode` call decodes one chunk on its own, so a multibyte character split across two chunks is corrupted. Pass `{ stream: true }` as the second argument for every chunk and call `decode()` once more at the end, or collect the chunks and decode them together.",
-              "matched": "`{{method}}` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail."
+              "matched": "`{{method}}` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once."
             }
           }
         },
@@ -1856,8 +1859,10 @@
             "schema": [],
             "messages": {
               "arrayAsSet": "`{{name}}` is appended to and searched with `{{method}}`, so every search scans the whole array. Keep it in a `Set`: `add` to append and `has` to test (`[...set]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
-              "groupInLoop": "`{{name}}.filter` compares `{{key}}` against every item, once per iteration, item or event. Group the items by `{{key}}` once, outside the loop (`Map.groupBy({{name}}, (item) => item.{{key}})`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+              "groupInLoop": "`{{name}}.filter` compares `{{key}}` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
               "scanInLoop": "`{{name}}.{{method}}({{value}})` scans the whole array once per iteration or item, and the array does not change in between. Build a `Set` of its items once, before the loop, and use `has` (for `indexOf`, a `Map` from item to position). The cost matters when both lists can be large. An exception fits only for a list that always stays a handful of items.",
+              "listAsMap": "`{{name}}` is appended to and searched by `{{key}}`, so every search scans everything collected so far. Keep the items in a `Map` keyed by `{{key}}`: `get` to find and `set` to add (`[...map.values()]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+              "nestedLookup": "This loop walks all of `{{name}}` for every element only to find the items whose `{{key}}` matches. Build a `Map` keyed by `{{key}}` once, before the outer loop (`Map.groupBy` when several items can match), and use `get`. An exception fits only for a list that always stays a handful of items.",
               "lookupInLoop": "`{{name}}.{{method}}` compares `{{key}}` against every item, once per iteration, item or event. Build a `Map` keyed by `{{key}}` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
               "useMap": "Build a `Map` by the key once before the loop and use `get` (a `Set` of keys and `has` for `some`).",
               "useReduce": "Take the first or last in one `reduce` pass, starting from `undefined`, instead of sorting the whole array.",
@@ -2277,6 +2282,18 @@
             }
           }
         },
+        "no-full-list-for-early-answer": {
+          "file": "rules/equal-forms/no-full-list-for-early-answer.mjs",
+          "meta": {
+            "type": "suggestion",
+            "docs": {
+              "description": "Report a list filtered, mapped or reversed to the end before a question that a few elements answer",
+              "requiresTypeChecking": true
+            },
+            "schema": [],
+            "messages": {}
+          }
+        },
         "no-generic-name": {
           "file": "rules/naming/no-generic-name.mjs",
           "meta": {
@@ -2557,6 +2574,18 @@
               "batchWrite": "Run the statement once per 500 keys instead of once per item. A chunk now succeeds or fails as a whole, and a column that the database sets on write (such as an update date) gets one value for the chunk. Entity listeners and subscribers run once per statement instead of once per item.",
               "batchInsert": "Insert the rows 100 at a time with one statement instead of one statement per item. A row that fails now fails its whole chunk, and the result of each insert is no longer available."
             }
+          }
+        },
+        "no-key-list-lookup": {
+          "file": "rules/equal-forms/no-key-list-lookup.mjs",
+          "meta": {
+            "type": "suggestion",
+            "docs": {
+              "description": "Report every key of an object, map or set listed on each pass to test for one",
+              "requiresTypeChecking": true
+            },
+            "schema": [],
+            "messages": {}
           }
         },
         "no-keyword-regex-over-source": {
@@ -3785,11 +3814,15 @@
           "meta": {
             "type": "problem",
             "docs": {
-              "description": "Report an if branch that sends a response or calls next or a callback without returning, so the code after it runs too"
+              "description": "Report a branch, catch or awaited .catch callback that answers a request, calls back or rejects without returning, so work meant for the other runs follows"
             },
             "schema": [],
             "messages": {
-              "fallsThrough": "This branch hands off the request ({{text}}) but does not return, so the code after the `if` runs too: it can send a second response or do the work the branch meant to refuse. Return after it (`return next();`, `return res.status(400).json(...)`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too."
+              "fallsThrough": "This branch hands off the request ({{text}}) but does not return, so the code after the `if` runs too: it can send a second response or do the work the branch meant to refuse. Return after it (`return next();`, `return res.status(400).json(...)`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too.",
+              "catchFallsThrough": "This `catch` hands off the request ({{text}}) but does not return, so the code after the `try` runs too: it can send a second response or carry on without the result that failed. Return after it (`return next(error);`, `return res.status(500).json(...)`, or a `return;` on the next line), or move the rest into the `try`. An exception fits only when the code after the `try` must run for this case too.",
+              "callbackFallsThrough": "This `.catch` callback hands off the request ({{text}}), but it can only leave itself: the function that awaits it goes on, so it can send a second response or carry on without the result that failed. Use `try` and `catch` and return in the `catch`, or check the result and return. An exception fits only when the code after the call must run for this case too.",
+              "rejectionFallsThrough": "This branch rejects the promise ({{text}}) but does not return, so the code after the `if` runs too: it works with a result that is missing, and an error thrown there no longer reaches the promise. Return after it (`return reject(error);`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too.",
+              "rejectingCatchFallsThrough": "This `catch` rejects the promise ({{text}}) but does not return, so the code after the `try` runs too: it works with a result that is missing, and an error thrown there no longer reaches the promise. Return after it (`return reject(error);`, or a `return;` on the next line), or move the rest into the `try`. An exception fits only when the code after the `try` must run for this case too."
             }
           }
         },
@@ -3896,10 +3929,11 @@
           "file": "test-quality/no-shared-test-state.mjs",
           "meta": {
             "type": "problem",
-            "docs": { "description": "Ban initialised let state shared by the tests of a file" },
+            "docs": { "description": "Ban state shared and changed by the tests of a file" },
             "schema": [],
             "messages": {
-              "sharedState": "Shared mutable state makes tests depend on their order. Keep `{{name}}` inside the test, or declare it without a value and set it in `beforeEach`."
+              "sharedState": "Shared mutable state makes tests depend on their order. Keep `{{name}}` inside the test, or declare it without a value and set it in `beforeEach`.",
+              "sharedConstant": "Shared mutable state makes tests depend on their order, and a constant can still be changed. Keep `{{name}}` inside the test, or create it again in `beforeEach`."
             }
           }
         },
@@ -4375,7 +4409,7 @@
             },
             "schema": [],
             "messages": {
-              "inList": "{{name}} goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+              "inList": "{{name}} goes into the query as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
               "insertRows": "{{name}} is inserted as one multi-row statement that spends a bound parameter on every column of every row: an empty array fails, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and insert in chunks with the project's chunking helper (for (const rows of chunk(items, 1000))). An exception fits only an array that its callers bound, such as a request field with a maximum length."
             }
           }
@@ -4426,7 +4460,13 @@
             "docs": {
               "description": "Report a mock shared by the tests of a file whose calls are counted and never cleared"
             },
-            "schema": [],
+            "schema": [
+              {
+                "type": "object",
+                "properties": { "restoresAll": { "type": "boolean" } },
+                "additionalProperties": false
+              }
+            ],
             "messages": {
               "sharedMock": "`{{name}}` is shared by {{tests}} tests and keeps its calls between them, so `{{form}}` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { {{reset}}; })`, or `clearMocks: true` in the runner config), or create the mock inside the test."
             }
@@ -5655,7 +5695,7 @@
             },
             "schema": [],
             "messages": {
-              "unstableProps": "`{{component}}` is wrapped in `memo`, but it is given a new value on every render for {{props}}, so the comparison never succeeds and `memo` only adds cost. {{advice}} When the component should render every time its parent does, remove `memo` from it."
+              "unstableProps": "`{{component}}` is wrapped in `memo`, but it is given a new value for {{props}} on each render that makes it (a fallback is made whenever the value is missing), so the comparison then fails and `memo` only adds cost. {{advice}} When the component should render every time its parent does, remove `memo` from it."
             }
           }
         },
@@ -5668,8 +5708,9 @@
             },
             "schema": [],
             "messages": {
-              "reduxSelector": "This `useSelector` selector returns {{what}} on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
-              "zustandSelector": "This store selector returns {{what}} on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change."
+              "reduxSelector": "This `useSelector` selector returns {{what}}, made anew on each call that reaches it (a fallback is reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+              "zustandSelector": "This store selector returns {{what}}, made anew on each call that reaches it (a fallback is reached whenever the value is missing): Zustand 5 then throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+              "connectSelector": "`{{prop}}` is {{what}}, made anew on each call of this function for `connect` that reaches it (a fallback is reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component."
             }
           }
         },
@@ -5832,7 +5873,8 @@
             "schema": [],
             "messages": {
               "database": "{{client}} has no statement timeout, so a stuck query holds this request and its pool connection for good. Set one where the client is built: `statement_timeout: 30_000` in the pg options, TypeORM `extra`, Sequelize `dialectOptions`, or the Knex and postgres.js `connection`. An exception fits only when this client is meant to wait without a limit, such as a migration runner, or when the database role sets the timeout.",
-              "aws": "{{client}} has no request timeout, so a call that never answers holds this code for good. Set it once for the client: `requestHandler: { connectionTimeout: 5_000, requestTimeout: 30_000, throwOnRequestTimeout: true }`. An exception fits only when this client is meant to wait without a limit."
+              "aws": "{{client}} has no request timeout, so a call that never answers holds this code for good. Set it once for the client: `requestHandler: { connectionTimeout: 5_000, requestTimeout: 30_000, throwOnRequestTimeout: true }`. An exception fits only when this client is meant to wait without a limit.",
+              "awsLogsOnly": "{{client}} sets `requestTimeout`, but in the AWS SDK version of this project that only logs a warning, so a call that never answers still holds this code for good. Add `throwOnRequestTimeout: true` next to it. An exception fits only when this client is meant to wait without a limit."
             }
           }
         },
@@ -5885,7 +5927,9 @@
               {
                 "type": "object",
                 "properties": {
-                  "fetch": { "type": "boolean" },
+                  "fetch": {
+                    "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["server-code"] }]
+                  },
                   "nodeFetchTimeout": { "type": "boolean" },
                   "projectDefaults": {
                     "type": "array",
@@ -6021,13 +6065,15 @@
             "type": "suggestion",
             "hasSuggestions": true,
             "docs": {
-              "description": "Disallow building an Intl formatter or an Ajv instance with fixed options on every call",
+              "description": "Disallow building an Intl formatter, a validator, a schema or a template again on every call",
               "requiresTypeChecking": false
             },
             "schema": [],
             "messages": {
               "perCall": "Build `{{ type }}` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
               "cacheValidator": "Do not share one `{{ type }}` here: the schema changes per call, so a shared instance would keep every schema it compiles forever and reject a repeated `$id`. Cache the compiled validator by the schema or its key, and build `{{ type }}` once next to that cache.",
+              "builtPerCall": "`{{ type }}` is built again on every call from parts that never change. Keep it in a constant of the module.",
+              "localePerItem": "`{{ method }}` with options builds a new `{{ formatter }}` for every element, which costs far more than formatting. Build one `{{ formatter }}` before the loop, or as a constant when the locale is fixed, and use it for every element.",
               "hoistFormatter": "Move the formatter to the module constant `{{ name }}`."
             }
           }

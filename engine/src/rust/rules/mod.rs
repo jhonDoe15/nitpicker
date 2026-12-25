@@ -1,12 +1,18 @@
 //! The built-in Rust rules: forms of the shared design rules rules from bugs fixed in the engine, and rules on
 //! code the language has a simpler form for.
+pub mod clients;
 pub mod crates;
+pub mod dropped;
+pub mod files;
+pub mod failures;
 pub mod flags;
 pub mod honesty;
 pub mod http;
 pub mod images;
 pub mod locks;
 pub mod loops;
+#[cfg(test)]
+mod marked;
 pub mod memory;
 pub mod order;
 pub mod per_item;
@@ -14,6 +20,7 @@ pub mod repository;
 pub mod responses;
 pub mod serde;
 pub mod shape;
+pub mod sort_keys;
 pub mod sql;
 pub mod state;
 pub mod support;
@@ -54,6 +61,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(honesty::assertion::TestWithoutAssertion),
         Box::new(honesty::sleep::SleepBeforeAssertion),
         Box::new(sql::UncommittedTransaction),
+        Box::new(failures::in_transaction::IgnoredFailureInTransaction::default()),
         Box::new(sql::formatted::FormattedQuery),
         Box::new(http::axum_paths::AxumPathSyntax),
         Box::new(memory::UnboundedInputAllocation),
@@ -63,6 +71,10 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(tokio::unflushed::UnflushedAsyncWriter),
         Box::new(tokio::select::CancelUnsafeSelect::default()),
         Box::new(unused::UnusedPublicItem::default()),
+        Box::new(files::UnbufferedFileIo::default()),
+        Box::new(clients::HttpClientPerCall::default()),
+        Box::new(dropped::SilentErrorDrop::default()),
+        Box::new(sort_keys::AllocatingSortKey),
     ];
     rules.extend(locks::rules());
     rules
@@ -83,6 +95,7 @@ fn found(rule: &dyn FileRule, path: &str, text: &str) -> Vec<crate::engine::find
         tree,
         names: Default::default(),
         lone_returns: Vec::new(),
+        above: Default::default(), patterns: Default::default(),
     };
     let mut out = Vec::new();
     rule.check(&file, &mut out);

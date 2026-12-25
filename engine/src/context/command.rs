@@ -2,6 +2,8 @@ use super::FileUnits;
 use crate::engine::report::{self, Reason};
 use crate::engine::Language;
 use crate::java::Java;
+use crate::rust::context::Listed;
+use crate::rust::test_modules::TestModules;
 use crate::typescript::context::Package;
 use rayon::prelude::*;
 use serde_json::{Value, json};
@@ -70,11 +72,8 @@ fn java_model(project: &std::path::Path, names: &[String]) -> Model {
 }
 
 fn rust_model(project: &std::path::Path, names: &[String]) -> Model {
-    let listed: Vec<crate::rust::context::Listed> = names
-        .iter()
-        .map(|shown| crate::rust::context::Listed { path: project.join(shown), shown: shown.clone() })
-        .collect();
-    crate::rust::context::model(&listed, &crate::rust::context::tests(&listed))
+    let listed: Vec<Listed> = names.iter().map(|shown| Listed::new(project.join(shown), shown.clone())).collect();
+    crate::rust::context::model(&listed, &TestModules::of(&listed))
 }
 
 pub fn model(project: &std::path::Path, language: &str, names: &[String], packages: &[Package]) -> Model {

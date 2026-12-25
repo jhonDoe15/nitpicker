@@ -7,10 +7,11 @@ import { resolvedValue, staticKey, type Context } from '../security/security-val
 export const SET = 'set';
 export const MISSING = 'missing';
 export const UNKNOWN = 'unknown';
+export const LOGS_ONLY = 'logs-only';
 
-export type State = typeof SET | typeof MISSING | typeof UNKNOWN;
+export type State = typeof SET | typeof MISSING | typeof UNKNOWN | typeof LOGS_ONLY;
 export type Timeout = {
-  readonly kind: 'aws' | 'database';
+  readonly kind: 'aws' | 'awsLogsOnly' | 'database';
   readonly name: string | undefined;
   readonly state: State;
 };

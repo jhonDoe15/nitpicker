@@ -28,14 +28,15 @@ pub struct ChainShape<'s> {
 
 pub struct QueryChain<'s> {
     pub library: Library,
+    pub root: Node<'s>,
     pub steps: Vec<Step<'s>>,
     pub names: Vec<Option<String>>,
 }
 
-struct Expanded<'s> {
-    root: Node<'s>,
-    steps: Vec<Step<'s>>,
-    related: Vec<Step<'s>>,
+pub struct Expanded<'s> {
+    pub root: Node<'s>,
+    pub steps: Vec<Step<'s>>,
+    pub related: Vec<Step<'s>>,
 }
 
 fn step_of(node: Node) -> Option<Step> {
@@ -57,11 +58,19 @@ pub fn chain_steps(node: Node) -> ChainShape {
 }
 
 /// `nextStep`: the call of a member of `node`, through type assertions and `!`.
-fn next_step(node: Node) -> Option<Node> {
+pub fn next_step(node: Node) -> Option<Node> {
     let object = outermost(node, TYPE_WRAPPERS);
     let member = object.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(object))?;
     let callee = outermost(member, TYPE_WRAPPERS);
     callee.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(callee))
+}
+
+/// `outermostCall`: the last call of the chain that goes on from `call`.
+pub fn outermost_call(mut call: Node) -> Node {
+    while let Some(next) = next_step(call) {
+        call = next;
+    }
+    call
 }
 
 /// `isOutermostStep`: the call is not the object of a further call on it.
@@ -94,13 +103,10 @@ fn written_chains<'s>(scopes: &Scopes<'_, 's>, variable: SymbolId, reference: &R
 
 fn read_chain(identifier: Node) -> Option<ChainShape> {
     let member = identifier.parent().filter(|member| member.is("MemberExpression") && member.node("object") == Some(identifier))?;
-    let Some(mut call) = member.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(member)) else {
+    let Some(call) = member.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(member)) else {
         return Some(ChainShape { root: identifier, steps: Vec::new() });
     };
-    while let Some(next) = next_step(call) {
-        call = next;
-    }
-    Some(chain_steps(call))
+    Some(chain_steps(outermost_call(call)))
 }
 
 fn variable_chains<'s>(scopes: &Scopes<'_, 's>, variable: SymbolId) -> Option<Vec<ChainShape<'s>>> {
@@ -115,9 +121,10 @@ fn variable_chains<'s>(scopes: &Scopes<'_, 's>, variable: SymbolId) -> Option<Ve
     Some(chains)
 }
 
-fn expanded_chain<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Expanded<'s>> {
+/// `expandedChain`: the chain with the steps of the local variables that hold it; `is_root` names roots that are no such variable.
+pub fn expanded_chain<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, is_root: impl Fn(Node<'s>) -> bool) -> Option<Expanded<'s>> {
     let own = chain_steps(node);
-    let starts_query = own.steps.iter().any(|step| step.name.as_deref().is_some_and(|name| START_STEPS.contains(&name)));
+    let starts_query = own.steps.iter().any(|step| step.name.as_deref().is_some_and(|name| START_STEPS.contains(&name))) || is_root(own.root);
     let root = if starts_query { None } else { Some(own.root) };
     let variables: Vec<SymbolId> = [root, assigned_target(outermost(node, TYPE_WRAPPERS))].into_iter().flatten().filter_map(|identifier| builder_variable(scopes, identifier)).collect();
     let mut related = Vec::new();
@@ -137,10 +144,10 @@ fn expanded_chain<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Expande
 
 /// `queryChain`: the query chain that ends at `node`, or none when it is no query builder or escapes the file.
 pub fn query_chain<'s>(scope: &QueryScope<'_, '_, 's>, node: Node<'s>) -> Option<QueryChain<'s>> {
-    let chain = expanded_chain(scope.module.scopes, node)?;
+    let chain = expanded_chain(scope.module.scopes, node, |_| false)?;
     let names = step_names(chain.steps.iter().chain(&chain.related));
     let library = chain_library(scope, Some(chain.root), &names)?;
-    Some(QueryChain { library, steps: chain.steps, names })
+    Some(QueryChain { library, root: chain.root, steps: chain.steps, names })
 }
 
 /// The distinct names of steps, in order.

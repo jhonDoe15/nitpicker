@@ -63,7 +63,7 @@ fn the_class_file_read_ends_while_other_files_wait_for_it() {
     let options = crate::java::settings::Settings { classpath: jars(&dir), ..Default::default() }.options();
     let tree = crate::engine::runner::parse_text(SOURCE, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(SOURCE, &tree);
-    let file = SourceFile { path: "p/Box.java".to_string(), text: SOURCE.to_string(), tree, names, lone_returns: Vec::new() };
+    let file = SourceFile { path: "p/Box.java".to_string(), text: SOURCE.to_string(), tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
     let pool = rayon::ThreadPoolBuilder::new().num_threads(THREADS).build().expect("pool");
     let mut ended = true;
     for _ in 0..ROUNDS {

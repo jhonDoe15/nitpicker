@@ -27,6 +27,30 @@ describe('the messages of the check-then-write rule', () => {
   });
 });
 
+describe('the message of the swallowed rollback rule', () => {
+  it('names the call, the transaction it marks, the catch and the ways out', () => {
+    const message = EFFECTS_MESSAGES.SwallowedRollback({
+      method: 'Attempts.tryCheck',
+      scope: '@Transactional',
+      transaction: 'Imports.importAll',
+      path: ['Catalog.store()', 'ItemRepository.save()'],
+      caught: 'Exception',
+    });
+
+    expect(message).toBe(
+      [
+        'Throw this failure on, or keep it out of the transaction: `Attempts.tryCheck()` calls `Catalog.store()`,',
+        'which calls `ItemRepository.save()` inside the transaction of `Imports.importAll()` (@Transactional),',
+        'catches its `Exception` and goes on. The failure has already marked that transaction for rollback, so the',
+        'commit fails and everything in it is lost. To go on after a failure, run each call in a transaction of its',
+        'own: drop the outer transaction when the called method opens one, or make the call in a',
+        '`TransactionTemplate` with `REQUIRES_NEW`. For a business exception thrown before any write, `noRollbackFor`',
+        'on the called method is enough.',
+      ].join(' '),
+    );
+  });
+});
+
 describe('the messages of the job loop rule', () => {
   it('names the job, the call path and both allowed forms', () => {
     const message = EFFECTS_MESSAGES.JobLoopWithoutItemIsolation({
@@ -212,5 +236,107 @@ describe('the message of the reloaded entity rule', () => {
     expect(EFFECTS_MESSAGES.EntityReloadedAfterBulkUpdate({ ...fact, form })).toBe(
       `${remedy} ${story}`,
     );
+  });
+});
+
+describe('the message of the lost update rule', () => {
+  const start = [
+    'Two requests at once lose one change of `Account.credits`: `Accounts.spend()` reads the number, changes it in the',
+    'code and writes it back, over what the other request wrote.',
+  ].join(' ');
+  const fix = [
+    'Let the database do the sum in a `@Modifying` query (`set e.number = e.number - :amount`), or read the row with',
+    '`@Lock(LockModeType.PESSIMISTIC_WRITE)` in the same transaction, or add a `@Version` column and try again when',
+    'the save fails.',
+  ].join(' ');
+  const fixWithoutVersion = [
+    'Let the database do the sum in a `@Modifying` query (`set e.number = e.number - :amount`), or read the row with',
+    '`@Lock(LockModeType.PESSIMISTIC_WRITE)` in the same transaction.',
+  ].join(' ');
+  const found = { method: 'Accounts.spend', value: 'Account.credits', library: 'jpa' } as const;
+
+  it('names the number, the harm and the fix', () => {
+    const message = EFFECTS_MESSAGES.LostUpdate({ ...found, reason: 'none' });
+
+    expect(message).toBe(`${start} ${fix}`);
+  });
+
+  it.each([
+    [
+      { reason: 'defaultLevel', database: 'PostgreSQL' } as const,
+      'At its default isolation level, a PostgreSQL transaction does not prevent this.',
+    ],
+    [
+      { reason: 'level', level: 'REPEATABLE_READ', database: 'MySQL' } as const,
+      'A transaction with `REPEATABLE_READ` does not prevent this on MySQL.',
+    ],
+    [
+      { reason: 'ownCall', level: 'SERIALIZABLE' } as const,
+      '`SERIALIZABLE` has no effect, because a call from the same class skips the transaction proxy.',
+    ],
+    [
+      { reason: 'joined', level: 'SERIALIZABLE', outer: 'Orders.pay' } as const,
+      '`SERIALIZABLE` has no effect, because the method joins the transaction of `Orders.pay()`.',
+    ],
+    [
+      { reason: 'lateLock' } as const,
+      'The lock does not help, because the number was read before it.',
+    ],
+    [
+      { reason: 'lockWithoutTransaction' } as const,
+      'The lock does not help, because without a transaction it ends with its own query.',
+    ],
+    [
+      { reason: 'queryIgnoresVersion' } as const,
+      'The `@Version` column does not help, because an update query does not compare it.',
+      fixWithoutVersion,
+    ],
+    [
+      { reason: 'columnIgnoresVersion' } as const,
+      'The `@Version` column does not help, because this column is excluded with `@OptimisticLock`.',
+      fixWithoutVersion,
+    ],
+    [
+      { reason: 'readAgainOnSave' } as const,
+      '`@OptimisticLocking` does not help, because `save` reads the row again outside a transaction.',
+      fixWithoutVersion,
+    ],
+    [
+      { reason: 'limitOnly' } as const,
+      'The condition only checks the limit, and the old number can pass it twice.',
+    ],
+  ])('says why the code does not prevent it: %o', (reason, sentence, advice = fix) => {
+    const message = EFFECTS_MESSAGES.LostUpdate({ ...found, ...reason });
+
+    expect(message).toBe(`${start} ${sentence} ${advice}`);
+  });
+
+  it.each([
+    [
+      'jdbc',
+      [
+        'Let the database do the sum (`set number = number - ?`), or read the row with `for update` in the same',
+        'transaction.',
+      ],
+    ],
+    [
+      'mybatis',
+      [
+        'Let the database do the sum (`setSql("number = number - {0}", amount)`), or read the row with `for update` in the',
+        'same transaction, or add a `@Version` column with the `OptimisticLockerInnerInterceptor` and check that',
+        '`updateById` changed a row.',
+      ],
+    ],
+    [
+      'mongodb',
+      [
+        'Let the database do the sum (`new Update().inc("number", amount)`), or add a `@Version` field and try again when',
+        'the save fails.',
+      ],
+    ],
+  ] as const)('gives the fix in the words of %s', (library, words) => {
+    const message = EFFECTS_MESSAGES.LostUpdate({ ...found, library, reason: 'none' });
+
+    expect(message).toBe(`${start} ${words.join(' ')}`);
   });
 });

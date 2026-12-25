@@ -112,6 +112,31 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-unsafe-path-join",
+      "paths": ["languages/typescript/preset/structure/limits/forms/limit-cases.mts"],
+      "reason": "Test support: the joined name is one of the case file names written in the tests beside it."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/preset/structure/limits/forms/limit-cases.mts"],
+      "reason": "Test support: each reader is chosen by handing the analysis the environment of the test process, which has no composition root."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/typescript/preset/structure/analyze.mts"],
+      "reason": "A callback is measured by measuring the callbacks written inside it, so the depth is bounded by how deeply the source nests them."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["languages/java/builds/lint/engine/engine-lint.mts"],
+      "reason": "The engine only stands in for javac. A failure is logged and undefined is returned, so javac runs the lint compile and nothing is lost."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts"],
+      "reason": "The knip child writes one report per run. A failure is written to stderr, and the parent fails the runs whose report is missing."
+    },
+    {
       "rule": "nitpicker/no-shell-string-command",
       "paths": ["core/doctor/doctor-checks.mts"],
       "reason": "On Windows the Gradle and Maven launchers are batch files that start only through a shell. The caller passes the command and arguments already quoted by the same target functions that run the build."
@@ -444,6 +469,16 @@
       "reason": "The code under test is the catalogue of function bodies in the Rust engine (engine/src/stated/provided/catalogue.json), run against the real libraries; no TypeScript production module takes part."
     },
     {
+      "rule": "no-production-runtime",
+      "paths": ["languages/typescript/preset/eslint-plugin/rules/equal-forms/equal-forms.test.mts"],
+      "reason": "The code under test is the table of equal forms in the Rust engine (engine/src/equal_forms/typescript.json): both forms of each pair run on generated inputs; no TypeScript production module takes part."
+    },
+    {
+      "rule": "nitpicker/no-null",
+      "paths": ["languages/typescript/preset/eslint-plugin/test-support/equal-forms/values.mts"],
+      "reason": "The generated lists must hold null, because the forms under test have to give the same answer for every value a list can hold."
+    },
+    {
       "rule": "@typescript-eslint/no-unsafe-assignment",
       "paths": ["languages/typescript/typescript-api/typescript-api.mts"],
       "reason": "The lazy TypeScript API is a proxy whose target is an empty object that is never read: every access goes through the handler to the loaded module, so the target has no members to type."
@@ -544,6 +579,29 @@
         "languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-apis.mts"
       ],
       "reason": "Each fills a collector that the caller creates for this purpose and reads after the walk."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/conditions.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/stages.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/statements.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/work/work.mts"
+      ],
+      "reason": "The ways through a function are followed along its syntax tree, mirroring the engine; the depth is the nesting of one function's source, and the steps in one function are limited (#6066)."
+    },
+    {
+      "rule": "nitpicker/no-parameter-mutation",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/answers/flags.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/conditions.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/file-view.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/run.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/stages.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/statements.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/way/way.mts"
+      ],
+      "reason": "The record of one file and of one run is made for this purpose: it remembers what was already worked out and collects what the run meets, and the rule reads it after the walk (#6066)."
     },
     {
       "rule": "nitpicker/no-prefix-without-boundary",
@@ -701,6 +759,11 @@
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": ["core/installed.test.mts"],
       "reason": "Opt-in end-to-end suite that packs the package and runs real npm installs for three dependency layouts (minutes per layout, and removing each installed tree takes long enough to need its own hook timeout); it is skipped unless NITPICKER_INSTALLED_TEST=1."
+    },
+    {
+      "rule": "nitpicker/no-raised-test-timeout",
+      "paths": ["core/install-check/presets.test.mts"],
+      "reason": "Opt-in end-to-end suite that packs the package and installs it with npm into an empty folder (about two minutes, and removing the installed tree can take longer than the default hook timeout); it is skipped unless NITPICKER_INSTALLED_TEST=1."
     },
     {
       "rule": "nitpicker/no-raised-test-timeout",
@@ -1126,7 +1189,6 @@
       "paths": ["languages/java/maven/maven-command.mts"],
       "reason": "javaCommand locates the toolchain from JAVA_HOME, which is how every Java tool is found."
     },
-
     {
       "rule": "nitpicker/no-production-console",
       "paths": ["languages/java/maven/security/spotbugs-engine-plan.mts"],
@@ -1336,6 +1398,13 @@
       "rule": "nitpicker/no-weak-assertion",
       "paths": ["core/configuration/schema/config-schema.test.mts", "core/skills/skills.test.mts"],
       "reason": "Each assertion states a property over every documented example or every listed reason, so the value differs per case and cannot be pinned: some preset accepts the example, and the reason is not empty."
+    },
+    {
+      "rule": "duplicate-clone",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/queries/arrays/array-sources.test.mts"
+      ],
+      "reason": "Only the shape of this table of named cases equals the one in page-uses.test.mts; no case is in both. Remove this when duplicate-clone reads the contents of table rows (#6323)."
     }
   ],
   "analyzerTimeoutMinutes": {
@@ -1345,7 +1414,9 @@
     "structure": 5
   },
   "tools": {
-    "dependency-cruiser": { "precedence": ["nitpicker", "project"] },
+    "dependency-cruiser": {
+      "precedence": ["nitpicker", "project"]
+    },
     "tests": {
       "timeouts": {
         "defaults": {

@@ -1,0 +1,87 @@
+=== right and wrong callers of one repository
+--- src/workspace.repository.ts
+import { Injectable, Logger } from '@nestjs/common';
+import { Database } from './database';
+
+@Injectable()
+export class WorkspaceRepository {
+  private readonly logger = new Logger(WorkspaceRepository.name);
+
+  constructor(private readonly database: Database) {}
+
+  async findMembers(workspaceId: string) {
+    try {
+      return await this.database.members.find({ workspaceId });
+    } catch (error) {
+      this.logger.error('Could not load the members', error);
+      return «[]»;
+    }
+  }
+
+  async findApps(workspaceId: string) {
+    try {
+      return await this.database.apps.find({ workspaceId });
+    } catch (error) {
+      this.logger.error('Could not load the apps', error);
+      return null;
+    }
+  }
+
+  async findTags(workspaceId: string) {
+    return this.database.tags.find({ workspaceId }).catch(() => []);
+  }
+
+  async getSettings(workspaceId: string) {
+    return this.database.settings.findOne({ workspaceId }).catch(() => «null»);
+  }
+
+  async saveSettings(workspaceId: string, settings: Record<string, unknown>) {
+    await this.database.settings.replaceOne({ workspaceId }, settings);
+  }
+
+  async removeMember(id: string) {
+    await this.database.members.deleteOne({ id });
+  }
+
+  async removeWorkspace(id: string) {
+    await this.database.workspaces.deleteOne({ id });
+  }
+}
+--- src/workspace.service.ts
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { AppRunner } from './app-runner';
+import { WorkspaceRepository } from './workspace.repository';
+
+@Injectable()
+export class WorkspaceService {
+  constructor(
+    private readonly workspaces: WorkspaceRepository,
+    private readonly runner: AppRunner,
+  ) {}
+
+  async overview(id: string) {
+    const [members, tags] = await Promise.all([this.workspaces.findMembers(id), this.workspaces.findTags(id)]);
+    return { members: members.length, tags };
+  }
+
+  async stopApps(id: string) {
+    const apps = await this.workspaces.findApps(id);
+    if (!apps) throw new ServiceUnavailableException('Could not load the apps');
+    await Promise.all(apps.map((app) => this.runner.stop(app.id)));
+    return { ok: true };
+  }
+
+  async remove(id: string) {
+    await this.stopApps(id);
+    const members = await this.workspaces.findMembers(id);
+    for (const member of members) {
+      await this.workspaces.removeMember(member.id);
+    }
+    await this.workspaces.removeWorkspace(id);
+  }
+
+  async rename(id: string, name: string) {
+    const settings = await this.workspaces.getSettings(id);
+    await this.workspaces.saveSettings(id, { ...settings, name });
+  }
+}

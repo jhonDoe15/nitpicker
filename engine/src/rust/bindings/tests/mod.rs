@@ -14,7 +14,7 @@ use std::rc::Rc;
 fn file(text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
     let (names, lone_returns) = (Default::default(), Vec::new());
-    SourceFile { path: "src/a.rs".into(), text: text.to_string(), tree, names, lone_returns }
+    SourceFile { path: "src/a.rs".into(), text: text.to_string(), tree, names, lone_returns, above: Default::default(), patterns: Default::default() }
 }
 
 /// The nodes of a kind whose text starts with `text`, in document order.

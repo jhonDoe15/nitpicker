@@ -563,8 +563,23 @@
                         "structure/stale-prop-copy",
                         "lossy-json-type",
                         "structure/lossy-json-type",
+                        "failed-read-as-empty",
+                        "structure/failed-read-as-empty",
+                        "rescanned-stream-text",
+                        "structure/rescanned-stream-text",
+                        "unchanged-search-in-loop",
+                        "structure/unchanged-search-in-loop",
+                        "overwritten-optional-spread",
+                        "structure/overwritten-optional-spread",
+                        "overwritten-merge",
+                        "structure/overwritten-merge",
+                        "no-imported-state-change",
                         "skipped-request-validation",
-                        "structure/skipped-request-validation"
+                        "structure/skipped-request-validation",
+                        "unrounded-cents",
+                        "structure/unrounded-cents",
+                        "ignored-falsy-value",
+                        "structure/ignored-falsy-value"
                       ]
                     }
                   }
@@ -1826,7 +1841,15 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
-                    "skipped-request-validation"
+                    "failed-read-as-empty",
+                    "rescanned-stream-text",
+                    "unchanged-search-in-loop",
+                    "overwritten-optional-spread",
+                    "overwritten-merge",
+                    "no-imported-state-change",
+                    "skipped-request-validation",
+                    "unrounded-cents",
+                    "ignored-falsy-value"
                   ]
                 }
               }
@@ -2134,7 +2157,15 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
-                    "skipped-request-validation"
+                    "failed-read-as-empty",
+                    "rescanned-stream-text",
+                    "unchanged-search-in-loop",
+                    "overwritten-optional-spread",
+                    "overwritten-merge",
+                    "no-imported-state-change",
+                    "skipped-request-validation",
+                    "unrounded-cents",
+                    "ignored-falsy-value"
                   ]
                 }
               }
@@ -2292,8 +2323,23 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "failed-read-as-empty",
+                          "structure/failed-read-as-empty",
+                          "rescanned-stream-text",
+                          "structure/rescanned-stream-text",
+                          "unchanged-search-in-loop",
+                          "structure/unchanged-search-in-loop",
+                          "overwritten-optional-spread",
+                          "structure/overwritten-optional-spread",
+                          "overwritten-merge",
+                          "structure/overwritten-merge",
+                          "no-imported-state-change",
                           "skipped-request-validation",
-                          "structure/skipped-request-validation"
+                          "structure/skipped-request-validation",
+                          "unrounded-cents",
+                          "structure/unrounded-cents",
+                          "ignored-falsy-value",
+                          "structure/ignored-falsy-value"
                         ]
                       },
                       "anyOf": [
@@ -2706,8 +2752,23 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "failed-read-as-empty",
+                          "structure/failed-read-as-empty",
+                          "rescanned-stream-text",
+                          "structure/rescanned-stream-text",
+                          "unchanged-search-in-loop",
+                          "structure/unchanged-search-in-loop",
+                          "overwritten-optional-spread",
+                          "structure/overwritten-optional-spread",
+                          "overwritten-merge",
+                          "structure/overwritten-merge",
+                          "no-imported-state-change",
                           "skipped-request-validation",
-                          "structure/skipped-request-validation"
+                          "structure/skipped-request-validation",
+                          "unrounded-cents",
+                          "structure/unrounded-cents",
+                          "ignored-falsy-value",
+                          "structure/ignored-falsy-value"
                         ]
                       },
                       "anyOf": [
@@ -3016,6 +3077,8 @@
                             "effects/StaticIoAccess",
                             "effects/EntityReloadedAfterBulkUpdate",
                             "effects/AsyncReadBeforeCommit",
+                            "effects/SwallowedRollback",
+                            "effects/LostUpdate",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
@@ -3829,7 +3892,9 @@
                             "repeated-condition",
                             "structure/repeated-condition",
                             "unused-dependency",
-                            "dead-code/unused-dependency"
+                            "dead-code/unused-dependency",
+                            "package-cycle",
+                            "coupling/package-cycle"
                           ]
                         },
                         { "pattern": "^(?:clippy|rustc)/[\\s\\S]" }
@@ -4267,8 +4332,23 @@
         "structure/stale-prop-copy",
         "lossy-json-type",
         "structure/lossy-json-type",
+        "failed-read-as-empty",
+        "structure/failed-read-as-empty",
+        "rescanned-stream-text",
+        "structure/rescanned-stream-text",
+        "unchanged-search-in-loop",
+        "structure/unchanged-search-in-loop",
+        "overwritten-optional-spread",
+        "structure/overwritten-optional-spread",
+        "overwritten-merge",
+        "structure/overwritten-merge",
+        "no-imported-state-change",
         "skipped-request-validation",
-        "structure/skipped-request-validation"
+        "structure/skipped-request-validation",
+        "unrounded-cents",
+        "structure/unrounded-cents",
+        "ignored-falsy-value",
+        "structure/ignored-falsy-value"
       ]
     }
   }

@@ -24,6 +24,7 @@ export const EMPTY_TYPES: ReadonlySet<string> = new Set(['TSUndefinedKeyword', '
 
 const PATTERNS = new Set<string>(['ArrayPattern', 'AssignmentPattern', 'ObjectPattern']);
 const MAX_PARTS = 200;
+const NAMED_TYPES = new Set<string>(['TSEnumDeclaration', 'TSInterfaceDeclaration']);
 const OBJECT_TYPES = new Set<string>([
   'TSInterfaceDeclaration',
   'TSIntersectionType',
@@ -37,7 +38,7 @@ const MEMBER_TYPES = new Set<string>([
   'TSPropertySignature',
 ]);
 
-type Route = Place & { readonly steps: readonly Step[] };
+export type Route = Place & { readonly steps: readonly Step[] };
 
 type ObjectType =
   TSESTree.TSInterfaceDeclaration | TSESTree.TSIntersectionType | TSESTree.TSTypeLiteral;
@@ -110,7 +111,7 @@ function listRoute(route: Route, { elements }: TSESTree.ArrayExpression): Route 
 }
 
 function declaredRoute(route: Route, name: TSESTree.EntityName): Route | undefined {
-  const declaration = declarationAt(route.module, name);
+  const declaration = declarationAt(route.module, name, 'type');
   if (declaration === undefined) {
     return undefined;
   }
@@ -118,7 +119,7 @@ function declaredRoute(route: Route, name: TSESTree.EntityName): Route | undefin
   if (declared.type === AST_NODE_TYPES.TSTypeAliasDeclaration) {
     return { ...route, module: declaration.module, node: declared.typeAnnotation };
   }
-  return declared.type === AST_NODE_TYPES.TSInterfaceDeclaration
+  return NAMED_TYPES.has(declared.type)
     ? { ...route, module: declaration.module, node: declared }
     : undefined;
 }
@@ -256,13 +257,13 @@ function packageOf({ module, node, steps }: Route): string | undefined {
   if (steps.length > 0 || node.type !== AST_NODE_TYPES.TSTypeReference) {
     return undefined;
   }
-  const declared = declarationOf(module, node.typeName);
+  const declared = declarationOf(module, node.typeName, 'type');
   return declared !== undefined && 'package' in declared ? declared.package : undefined;
 }
 
 type Stage = { readonly found: DeclaredType } | { readonly next: Route | undefined };
 
-function stageOf(route: Route): Stage {
+export function stageOf(route: Route): Stage {
   const from = packageOf(route);
   if (from !== undefined) {
     return { found: { package: from } };

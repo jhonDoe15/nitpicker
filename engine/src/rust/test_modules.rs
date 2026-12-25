@@ -1,26 +1,33 @@
 use crate::engine::source::{SourceFile, named_children};
+use crate::rust::context::Listed;
+use rayon::prelude::*;
 use regex::Regex;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use tree_sitter::Node;
+
+const PASS: &str = "test-modules";
 
 #[derive(Default)]
 pub struct TestModules(Vec<PathBuf>);
 
 impl TestModules {
-    pub fn of(paths: &[PathBuf]) -> TestModules {
-        let mut found = Found::default();
-        for path in paths {
-            let Ok(text) = std::fs::read_to_string(path) else { continue };
-            let Some(beside) = path.parent() else { continue };
-            if !text.contains("mod") {
-                continue;
-            }
-            let stem = path.file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
-            let below = if matches!(stem, "mod" | "lib" | "main") { beside.to_path_buf() } else { beside.join(stem) };
-            declared(&text, &Place { beside: beside.to_path_buf(), below, test: false }, &mut found);
-        }
-        TestModules(found.test.into_iter().filter(|module| !found.other.contains(module)).collect())
+    pub fn of(files: &[Listed]) -> TestModules {
+        TestModules::among(files.par_iter().filter_map(read).collect())
+    }
+
+    /// `of` for a caller that reads the files for nothing else: only files that can declare a module are parsed,
+    /// and each is dropped once it is read.
+    pub fn alone(files: Vec<Listed>) -> TestModules {
+        let named = |listed: &Listed| crate::engine::source::read_text(&listed.path).is_some_and(|text| text.contains("mod"));
+        TestModules::among(files.into_par_iter().filter(named).filter_map(|listed| read(&listed)).collect())
+    }
+
+    fn among(found: Vec<Found>) -> TestModules {
+        let (test, other): (Vec<_>, Vec<_>) = found.into_iter().map(|found| (found.test, found.other)).unzip();
+        let other: HashSet<PathBuf> = other.into_iter().flatten().collect();
+        TestModules(test.into_iter().flatten().filter(|module| !other.contains(module)).collect())
     }
 
     pub fn holds(&self, path: &Path) -> bool {
@@ -31,7 +38,7 @@ impl TestModules {
 #[derive(Default)]
 struct Found {
     test: Vec<PathBuf>,
-    other: std::collections::HashSet<PathBuf>,
+    other: HashSet<PathBuf>,
 }
 
 impl Found {
@@ -51,15 +58,19 @@ struct Place {
     test: bool,
 }
 
-fn declared(text: &str, place: &Place, found: &mut Found) {
-    let Some(tree) = crate::engine::runner::parse_text(text, &super::Rust) else { return };
-    if !crate::engine::guard::within_limit(&tree) {
-        return;
-    }
-    let file = SourceFile { path: String::new(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() };
+fn read(listed: &Listed) -> Option<Found> {
+    crate::engine::guard::file(PASS, &listed.shown, || declared(listed)).ok().flatten()
+}
+
+fn declared(listed: &Listed) -> Option<Found> {
+    let file = listed.file().filter(|file| file.text.contains("mod") && crate::engine::guard::within_limit(&file.tree))?;
+    let beside = listed.path.parent()?.to_path_buf();
+    let stem = listed.path.file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
+    let below = if matches!(stem, "mod" | "lib" | "main") { beside.clone() } else { beside.join(stem) };
     let root = file.tree.root_node();
-    let test = place.test || super::structure::inner_test(&file, root);
-    items(&file, root, &Place { test, ..place.clone() }, found);
+    let mut found = Found::default();
+    items(file, root, &Place { beside, below, test: super::structure::inner_test(file, root) }, &mut found);
+    Some(found)
 }
 
 fn items(file: &SourceFile, holder: Node, place: &Place, found: &mut Found) {

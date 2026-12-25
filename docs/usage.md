@@ -1262,7 +1262,7 @@ A full run always runs its head.
   jobs ran in a shared JVM.
 - `NITPICKER_PROCESS_LOG`: a file every Node process of the run appends one JSON line to when it
   exits: its script, package, CPU time, wall time and peak memory. `npm run process-log:summary -- <file>`
-  sums the file by script. See [the process log](internals.md#process-log).
+  sums the file by script. See [the process log](internals/core.md#process-log-sharedprocessesprocess-log).
 
 See [typescript-single-command.md](typescript-single-command.md) for the full model, and
 [a stale or shared cache](troubleshooting.md#a-stale-or-shared-cache) when a cached result looks wrong.
@@ -1724,7 +1724,7 @@ change adds; a file already on the base is left alone. Each message names the ex
 | `lint-check-suppressed-everywhere` | a Checkstyle `<suppress>` that matches every file (`files` of `.`, `.*` or `.+`, no `lines` or `columns`) for a module the project's Checkstyle configuration enables, or a PMD ruleset that includes a rule and excludes every file (`<exclude-pattern>.*</exclude-pattern>`) or sets its `violationSuppressRegex` to `.*`; Java projects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `pmd-xpath-rule-mistake`           | a project-owned PMD XPath rule that names an element the PMD 7 Java tree has no node type for (it selects nothing), scans from the document root inside a predicate (a `//X` path or `ancestor::CompilationUnit//` in `[...]`; a cheap `/CompilationUnit/X` child path is not reported), or applies a single-item function (`string`, `lower-case`, `starts-with`, `contains`, `matches`, `normalize-space`) or `eq`/`ne` to an unguarded `FormalParameters/FormalParameter`, `ArgumentList/*`, `ClassBody/*` or `Block/*` path (not guarded by `[1]`, `count(...) = 1` or `exactly-one(`); Java projects                                                                                                                                                                                                                                                                                                     |
 | `only-end-to-end-covered`          | nothing: it lists lines that only end-to-end tests run, and never fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `new-member-hits-default`          | nothing: it lists each `switch` whose silent `default` takes a member that the change adds to an enum or a union of texts, and never fails; Java and TypeScript, with a comparison only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `new-member-hits-default`          | nothing: it lists each `switch`, `if` chain, run of early returns or nested conditional that sends a member the change adds to an enum, a union or a sealed type where nobody wrote for it, and never fails; Java and TypeScript, with a comparison only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 An env file that holds only public build-time values (every key starts with `VITE_`, `NEXT_PUBLIC_`,
 `NUXT_PUBLIC_`, `EXPO_PUBLIC_`, `PUBLIC_`, `REACT_APP_`, `VUE_APP_` or `GATSBY_`) is fine. Tooling that
@@ -2210,7 +2210,8 @@ remove it. The same rules run on every preset whose column in the
   more implementations only refuse by throwing that it is not supported.
 - `pass-through-module` (Java, TypeScript and JavaScript): a class or module whose 3 or more
   public functions only forward to one other class or module of the project, which other code
-  already calls directly.
+  already calls directly. In Java, protected and package-private methods count like public ones when
+  the methods behind them are at least as open.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation. Steps are calls that directly follow each other. Outside Rust, only
   calls whose results nothing uses count, and a method named like a setter (`setName`) does not.
@@ -2249,24 +2250,45 @@ remove it. The same rules run on every preset whose column in the
   types over the [whole build](java-preset/spring-configuration-files.md); TypeScript and JavaScript
   look at the environment variables that a `createEnv` call or a zod object parsed from
   `process.env` lists, over the whole repository.
+- `no-imported-state-change` (TypeScript and JavaScript): a function that changes an object, array or class
+  that another module of the same package exports, so every module that uses it depends on who ran first. A
+  change while the module loads, in a start-up file, a story, a test or a mock is not reported.
 - `second-library` (TypeScript, JavaScript, Java and Rust): a file that imports a second library for
   a job that most of the package does with another one, such as Day.js beside date-fns.
 - `list-item-fetch` (TypeScript and JavaScript): a list whose rows each ask TanStack Query or SWR for
   their own entry's data, often several components down, so 100 rows send 100 requests.
-- `undefined-client-env` (TypeScript and JavaScript): code that runs in the browser of a Next.js or Vite app
-  and reads an environment variable that the bundler leaves undefined there, often in a shared module that
-  a client component imports.
+- `undefined-client-env` (TypeScript and JavaScript): code that runs in the browser of a Next.js, Vite or Create
+  React App and reads an environment variable that the bundler leaves undefined there, often in a shared module
+  that a client component imports.
 - `server-action-without-auth` (TypeScript and JavaScript): a Next.js server action that updates or deletes the
   record whose id it is given without asking who is signed in, in an app where most writing actions ask. A change
   that the action leaves to a helper is not followed.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
   the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
   showing, and saving, the first record.
+- `overwritten-optional-spread` (TypeScript and JavaScript): two optional spreads in one object that set the same
+  key to two halves of one condition, such as the start and the end of a period, so only the last one is left.
+- `overwritten-merge` (TypeScript and JavaScript): a value made from `options.headers` or `props.className` that
+  `...options` or `{...props}` after it sets again, so what was merged in is thrown away.
 - `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
   `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
+- `failed-read-as-empty` (TypeScript and JavaScript): a read whose failure becomes `[]`, `null` or another empty
+  value, where later code takes that for "nothing found": it skips a removal and claims success, makes a second row,
+  or replaces what is stored. Throwing on, an answer that says it failed, stopping the work and a typed result are
+  all fine; a log line alone is not.
+- `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
+  searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
+- `unchanged-search-in-loop` (TypeScript and JavaScript): a function that searches a graph or tree is called on every
+  turn of a loop, although nothing it reads changes there, so each turn walks the same graph to the same answer.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
   is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.
+- `unrounded-cents` (TypeScript and JavaScript): a price multiplied by 100 that is cut off to cents, sent to a
+  payment service, kept or compared as cents without rounding. `19.99 * 100` is `1998.9999999999998`, so some
+  prices lose a cent or are refused.
+- `ignored-falsy-value` (TypeScript and JavaScript): a `0`, `false` or empty text that a caller can mean and
+  that is treated as not given, as in `if (body.stock)` or `body.price || row.price`, so the request succeeds
+  and the old value or a default stays.
 
 These five do fail, because they are not a guess:
 
@@ -2674,7 +2696,7 @@ Each project writes its usual reports into `<output>/<project>/` (the root proje
 project folder named `_root` next to a root project is an error). Reports of a project that is no
 longer listed are removed. The output folder also gets:
 
-- a combined `summary.json` ([format](internals.md#monorepo-summary)) and `report.txt`;
+- a combined `summary.json` ([format](internals/core.md#monorepo-summary)) and `report.txt`;
 - a combined `report.sarif` and `report-baseline.sarif` with one run per project (category
   `nitpicker/<project>/`) and paths from the repository root, for one code scanning upload;
 - a combined `report.junit.xml` with one test suite per project, with paths from the repository root.
@@ -3664,8 +3686,8 @@ new and touched code must comply.
   `declare global` augmentations and global declaration files without imports or exports); no
   `enum` or `namespace`; classes only as `Error` subclasses; named functions use the `function`
   keyword (arrow functions only as callbacks); named exports only (config files and
-  `declare module` blocks may default-export); early returns, no `else` after
-  `return`, no nested ternaries; `switch` over a union handles every case; no `as` (except
+  `declare module` blocks may default-export); early returns, no `else` after a
+  branch that always leaves (report-only after `throw`, `continue` and `break`), no nested ternaries; `switch` over a union handles every case; no `as` (except
   `as const`), `any`, non-null `!`, `<Type>value`, or `null` (except strict comparison and
   as an object field or array element in the data passed to `JSON.stringify`, or its replacer); no comments except doc comments on exported API, no inline lint disables, no `@ts-ignore`,
   `@ts-expect-error` or `@ts-nocheck`; `for...of` is the only loop (no `for(;;)`, `for...in`,
@@ -3978,8 +4000,35 @@ as unused; this is a known difference from knip
 
 In a workspace, a file that another workspace package imports by a subpath of this package's name
 (`@acme/lib/fetchUsername` from `apps/web`, outside its tests) is an entry of this package's run, since
-the run of one package does not see the code of the others. Its exports all count as used, where knip
+the run of one package does not see the code of the others. So is the file that such an import reaches by a
+relative path (`../lib/src/date`) or by an alias from the `paths` of that package's own `tsconfig.json`
+([#6207](https://github.com/jhonDoe15/nitpicker/issues/6207)). Its exports all count as used, where knip
 analysing the whole workspace at once would still report the ones nobody imports.
+
+Files that production code loads by a path it makes at run time are entries too, where knip reports them as
+unused ([#6208](https://github.com/jhonDoe15/nitpicker/issues/6208)):
+
+- `import()` or `require()` of a path with a fixed start: ``import(`./jobs/${name}.ts`)`` uses the files directly
+  in `jobs` and the `index` file of each folder in it, and a path that can go deeper
+  (``import(`./jobs/${group}/${name}`)``) uses the subfolders as well;
+- names from `readdir`, `readdirSync` or a glob call that are imported from the same folder, also when the folder is
+  joined with `path.join`, `path.resolve` or `new URL` to `__dirname`, `import.meta.dirname` or `import.meta.url`;
+- a path that the code makes of fixed parts, or of the names in a written list: ``import(`./jobs/${name}.ts`)`` in
+  `for (const name of ['mail'])` uses `jobs/mail.ts` only
+  ([#6309](https://github.com/jhonDoe15/nitpicker/issues/6309));
+- the folder of an `import.meta.glob` (Vite) or `require.context` (webpack) call;
+- the folder that a call passes to a function, a method or a constructor of the project that loads the folder it
+  gets, alone or as a property of an object, also when another module exports it under a new name;
+- `migrations-path`, `seeders-path`, `models-path` and `config` of `.sequelizerc`.
+
+A loader that is itself unused, or that is a test, uses nothing, and a folder that is only listed or read as text
+is not loaded. Names that the code keeps for an ending without code (`.filter((f) => f.endsWith('.json'))`) use no
+code files; the same condition in an `if` is not read. Patterns count by their folder and what they leave open, not
+file by file. A written list counts as complete until the same module changes it; a function that gets the list and
+adds to it is not seen. A folder that a constant or a function of another module holds, or that a method gets through a
+parameter typed as a class, is not followed. When the code does not say which folder it is (`import(name)` with a name from outside), the files are
+still reported: name them in `layout.entryPoints`. This part needs the engine; without it, a note says that
+the search did not run.
 
 A package a tool config file (`vitest.config.ts`, `oxlint.config.ts`, `.eslintrc.js` and the like) uses
 is not an `unlisted-dependency` when the workspace root (the nearest folder above the project with a
@@ -5191,6 +5240,9 @@ npx nitpicker aggregate --input-root shards --shard-count 3
   and takes the policy from the head commit recorded in the shards (or from `--policy-root`).
   Analyzer versions include the runtime for Java and Kotlin (the JDK), Python and Go, so run the
   aggregate job with the same toolchain as the shards.
+- On Linux the Python rule script checks files in `NITPICKER_MAX_PARALLEL` worker processes, and in
+  2 when the variable is unset, never more than the CPUs it is pinned to (a CPU quota of a container
+  is not read). Each worker adds memory.
 - Set `NITPICKER_MAX_PARALLEL` to a positive integer to cap how many analyzers run at once within
   one job. It also sizes the heap of every built-in Node analyzer (and of the Node tools it starts,
   ESLint among them): three quarters of the memory less 1.5 GB for each other analyzer that can run at

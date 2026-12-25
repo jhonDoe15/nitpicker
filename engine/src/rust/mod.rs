@@ -9,6 +9,7 @@ pub mod design;
 mod grammar;
 pub mod repeats;
 pub mod rules;
+mod standing;
 pub mod starts;
 pub mod structure;
 pub mod test_modules;
@@ -155,19 +156,9 @@ pub fn tokens(file: &SourceFile) -> Vec<Token> {
     }
 }
 
-/// The text of the attributes written right before an item, comments between them skipped.
+/// The text of the attributes written right before an item, nearest first, comments between them skipped.
 pub fn attributes<'f>(file: &'f SourceFile, item: Node) -> Vec<&'f str> {
-    let mut found = Vec::new();
-    let mut before = item.prev_sibling();
-    while let Some(node) = before {
-        match node.kind() {
-            "attribute_item" => found.push(file.text_of(node)),
-            "line_comment" | "block_comment" => {}
-            _ => break,
-        }
-        before = node.prev_sibling();
-    }
-    found
+    file.attributes_above(item)
 }
 
 /// Whether the attributes mark the item as test code: `#[test]` and test macros like `#[tokio::test]`, or

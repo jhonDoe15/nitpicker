@@ -1,0 +1,136 @@
+=== a failed lookup makes a second row
+--- src/customers.ts
+import { db } from './db';
+export async function customerFor(email: string) {
+  const customer = await db.customer.findFirst({ where: { email } }).catch(() => «null»);
+  if (customer) return customer;
+  return db.customer.create({ data: { email } });
+}
+=== the row is made in the branch for nothing found
+--- src/customers.ts
+import { db } from './db';
+export async function customerFor(email: string) {
+  let customer = await db.customer.findFirst({ where: { email } }).catch(() => «undefined»);
+  if (!customer) {
+    customer = await db.customer.create({ data: { email } });
+  }
+  return customer;
+}
+=== the row is made after a nullish operator
+--- src/customers.ts
+import { createCustomer, findCustomer } from './billing';
+export async function customerFor(email: string) {
+  const customer = await findCustomer(email).catch(() => «null»);
+  return customer ?? (await createCustomer(email));
+}
+=== a check for duplicates lets the duplicate through
+--- src/shares.ts
+import { findShare, createShare } from './shares-store';
+export async function share(projectId: string, userId: string) {
+  const existing = await findShare(projectId, userId).catch(() => «null»);
+  if (existing) {
+    throw new Error('Already shared');
+  }
+  await createShare({ projectId, userId });
+}
+=== a name that says already is enough
+--- src/import.ts
+import { lookUp, insertRow } from './rows';
+export async function importRow(row: { id: string }) {
+  const alreadyImported = await lookUp(row.id).catch(() => «false»);
+  if (alreadyImported) return;
+  await insertRow(row);
+}
+=== an empty list means that there is none yet
+--- src/hooks.ts
+import { hooks } from './client';
+export async function ensureHook(url: string) {
+  const existing = await hooks.list({ url }).catch(() => «[]»);
+  if (existing.length === 0) {
+    await hooks.create({ url });
+  }
+}
+=== a stored id is replaced by a new random one
+--- src/installation.ts
+import { randomUUID } from 'node:crypto';
+import { getSiteSetting, upsertSiteSetting } from './settings';
+export async function installationId() {
+  const stored = await getSiteSetting('installation').catch(() => «null»);
+  if (stored) return stored.id;
+  const id = randomUUID();
+  await upsertSiteSetting('installation', { id });
+  return id;
+}
+=== a second message where nothing is logged
+--- src/reminders.ts
+import { wasReminderSent, sendReminder } from './reminders-store';
+export async function remind(orderId: string) {
+  const alreadySent = await wasReminderSent(orderId).catch(() => «false»);
+  if (alreadySent) return;
+  await sendReminder(orderId);
+}
+=== a log line does not stop the second row
+--- src/customers.ts
+import { db } from './db';
+import { logger } from './logger';
+export async function customerFor(email: string) {
+  const customer = await db.customer.findFirst({ where: { email } }).catch((error) => {
+    logger.error('Could not look up the customer', error);
+    return «null»;
+  });
+  if (customer) return customer;
+  return db.customer.create({ data: { email } });
+}
+=== a stored id is replaced by one from a helper that makes random ids
+--- src/ids.ts
+import { customAlphabet } from 'nanoid';
+const shortId = customAlphabet('0123456789abcdef', 16);
+export const prefixedId = (prefix: string) => `${prefix}_${shortId()}`;
+--- src/installation.ts
+import { prefixedId } from './ids';
+import { getSiteSetting, upsertSiteSetting } from './settings';
+export async function installationId() {
+  const stored = await getSiteSetting('installation').catch(() => «null»);
+  if (stored) {
+    if (stored.data.id) return stored.data.id;
+  }
+  const id = prefixedId('installation');
+  await upsertSiteSetting('installation', { id });
+  return id;
+}
+=== what is made takes the place of what was looked for
+--- src/mail.ts
+import { client, lookup } from './client';
+export async function store(mailId: string, text: string) {
+  let threadId = await lookup.getThreadId(mailId).catch(() => «undefined»);
+  if (threadId === undefined) {
+    const made = await client.createDoc({ title: text });
+    threadId = made as string;
+  }
+  await client.addMessage(threadId, text);
+}
+=== the row is made in the other branch
+--- src/salts.ts
+import { client } from './client';
+export async function saveSalt(rotation: string, salt: string) {
+  const existing = await client.query({ query: 'SELECT * FROM salt', params: { rotation } }).catch(() => «null»);
+  if (existing) {
+    await client.command({ query: 'ALTER TABLE salt UPDATE salt = {salt}', params: { salt } });
+  } else {
+    await client.insert({ table: 'salt', values: [{ rotation, salt }] });
+  }
+}
+=== the read stands in the condition
+--- src/shares.ts
+import { hasShare, createShare } from './shares-store';
+export async function share(id: string) {
+  if (!(await hasShare(id).catch(() => «false»))) await createShare(id);
+}
+=== a list that is not empty stops the work
+--- src/hooks.ts
+import { hooks } from './client';
+export async function ensureHook(url: string) {
+  const found = await hooks.list({ url }).catch(() => «[]»);
+  if (found.length > 0) return;
+  await hooks.create({ url });
+}

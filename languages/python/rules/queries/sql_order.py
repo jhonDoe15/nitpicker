@@ -18,6 +18,13 @@ SELECTION = re.compile(
 CONSTANT_ITEM = re.compile(
     r"(?:\d+|true|false|null|''|(?:count|exists|max|min|sum|avg)\s*\(\)|\x00)(?:\s+(?:as\s+)?[\w$]+)?"
 )
+QUOTED_ID = {'"id"', "`id`"}
+ONE_TABLE = re.compile(r"\bfrom\s+[\w.\x00]+(?:\s+(?:as\s+)?\w+)?\s+where\s")
+ONE_ID = re.compile(
+    r"\b(?:where|and)\s+(?:[\w\x00]+\.)?id\s*=\s*"
+    r"(?:\x00|\?|:\w+|\$\d+|%s|%\(\)s|\d+|'')(?:\s|::)"
+)
+ALTERNATIVE = re.compile(r"\b(?:or|union|intersect|except|offset)\b")
 VALUE_BEFORE = re.compile(
     r"(?:[=<>!+\-*/%,(|]|\b(?:like|ilike|in|between|and|or|not|is|limit|offset|where|on|having"
     r"|when|then|else|values|any|all|first|next|by|select|set|distinct))\s*\Z"
@@ -36,14 +43,24 @@ class Scope:
         self.child_ordered = False
 
 
+def masked_part(quoted):
+    if quoted in QUOTED_ID:
+        return "id"
+    return "''" if quoted.startswith("'") else "q"
+
+
 def masked(text):
-    return MASKED.sub(lambda m: "''" if m.group(0).startswith("'") else "q", text).lower()
+    return MASKED.sub(lambda found: masked_part(found.group(0)), text).lower()
 
 
 def constant_selection(text):
     selection = SELECTION.search(text)
     items = [item.strip() for item in selection.group(1).split(",")] if selection else []
     return bool(items) and all(CONSTANT_ITEM.fullmatch(item) for item in items)
+
+
+def one_id(text):
+    return ONE_TABLE.search(text) and ONE_ID.search(text) and not ALTERNATIVE.search(text)
 
 
 def page_gap(scope):
@@ -58,7 +75,7 @@ def page_gap(scope):
         return []
     if ORDER_BY.search(scope.text):
         return []
-    if SINGLE_ROW.search(scope.text) and constant_selection(scope.text):
+    if SINGLE_ROW.search(scope.text) and (constant_selection(scope.text) or one_id(scope.text)):
         return []
     form = " ".join(clause.group(0).replace(DYNAMIC, "?").split()).upper()
     return [(scope.start, PAGE, form)]

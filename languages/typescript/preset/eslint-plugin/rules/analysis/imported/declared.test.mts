@@ -82,6 +82,18 @@ it('gives up on a name behind more than a hundred files of export *', () => {
   ]);
 });
 
+it('reports a whole file that is imported with require', () => {
+  const root = temporary();
+  writeFiles(root, {
+    'names.ts': "const NAMES = ['a'];\nexport = NAMES;",
+    'names.test.ts': "import NAMES = require('./names');\nexpect(NAMES).toContain('a');",
+  });
+
+  expect(reportedLines(partialOutput, 'names.test.ts', root)).toEqual([
+    "expect(NAMES).toContain('a');",
+  ]);
+});
+
 it('still reports a list from a file that does not parse or does not exist', () => {
   expect(reportedLines(partialOutput, 'lists/broken.test.ts')).toEqual([
     "expect(BROKEN).toContain('a');",

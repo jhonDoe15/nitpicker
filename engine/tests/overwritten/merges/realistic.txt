@@ -1,0 +1,102 @@
+=== a_client_with_good_and_bad_helpers
+--- src/lib/http.ts
+import { session } from './session';
+
+export interface HttpOptions extends Omit<RequestInit, 'body'> {
+  body?: unknown;
+  timeout?: number;
+  retry?: { times?: number; wait?: number };
+}
+
+export class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+const BASE = '/api/v1';
+
+function encode(options: HttpOptions): RequestInit {
+  const { body, timeout, retry, ...init } = options;
+  return {
+    ...init,
+    signal: options.signal ?? AbortSignal.timeout(timeout ?? 10_000),
+    body: body === undefined ? undefined : JSON.stringify(body),
+  };
+}
+
+async function send(path: string, options: HttpOptions): Promise<Response> {
+  const response = await fetch(`${BASE}${path}`, {
+    headers: { //~ headers
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await session.token()}`,
+      ...options.headers,
+    },
+    ...encode(options),
+    ...options,
+    body: JSON.stringify(options.body),
+  });
+  if (!response.ok) throw new HttpError(response.status, await response.text());
+  return response;
+}
+
+export async function get<T>(path: string, options: HttpOptions = {}): Promise<T> {
+  const response = await send(path, { method: 'GET', ...options });
+  return response.json();
+}
+
+export async function post<T>(path: string, body: unknown, options: HttpOptions = {}): Promise<T> {
+  const retry = { times: 1, wait: 250, ...options.retry };
+  const response = await send(path, { retry, ...options, method: 'POST', body }); //~ retry
+  return response.json();
+}
+
+export async function upload(path: string, file: File, { headers, ...options }: HttpOptions = {}) {
+  return send(path, { headers: { 'X-File-Name': file.name, ...headers }, ...options, method: 'PUT' });
+}
+
+export function withDefaults(defaults: HttpOptions) {
+  return <T>(path: string, options: HttpOptions = {}) =>
+    get<T>(path, {
+      ...defaults,
+      timeout: options.timeout ?? defaults.timeout,
+      ...options,
+      headers: { ...defaults.headers, ...options.headers },
+    });
+}
+=== a_dialog_with_good_and_bad_parts
+--- src/ui/dialog.tsx
+import { useId, type ComponentProps } from 'react';
+import { cn } from '../cn';
+
+type Part<T extends keyof React.JSX.IntrinsicElements> = ComponentProps<T>;
+
+export function Dialog({ className, open = false, ...props }: Part<'dialog'>) {
+  const title = useId();
+  return <dialog open={open} aria-labelledby={title} className={cn('dialog', className)} {...props} />;
+}
+
+export function DialogHeader(props: Part<'header'>) {
+  return <header className={cn('dialog-header', props.className)} {...props} />; //~ className
+}
+
+export function DialogBody(props: Part<'div'>) {
+  const style = { maxHeight: '60vh', ...props.style };
+  return <div {...props} style={style} />;
+}
+
+export function DialogClose(props: Part<'button'> & { onClose: () => void }) {
+  const { onClose, ...button } = props;
+  return (
+    <button
+      type={props.type ?? 'button'}
+      onClick={(event) => { //~ onClick
+        button.onClick?.(event);
+        if (!event.defaultPrevented) onClose();
+      }}
+      {...button}
+    >
+      {props.children ?? 'Close'}
+    </button>
+  );
+}

@@ -1,0 +1,49 @@
+=== both_are_given_a_default_when_neither_is_given
+--- src/dashboard.ts
+export function overview(from?: Date, to?: Date) {
+  if (!from && !to) {
+    from = new Date(2024, 0, 1);
+    to = new Date(2024, 1, 1);
+  }
+  return {
+    ...(from && { at: { gte: from } }), //~ at
+    ...(to && { at: { lte: to } }),
+  };
+}
+=== an_assertion_that_asks_for_something_else
+--- src/jobs.ts
+export function jobs(ready: boolean, from?: Date, to?: Date) {
+  assert(ready);
+  return { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) }; //~ at
+}
+=== an_order_by_two_columns
+--- src/leave.ts
+export const listed = (start?: string, end?: string) => ({
+  ...(start && { orderBy: { start } }), //~ orderBy
+  ...(end && { orderBy: { end } }),
+});
+=== two_equal_values_leave_early
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  if (a === b) return { at: a };
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) }; //~ at
+}
+=== two_values_are_asserted_to_differ
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  assert(a !== b);
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) }; //~ at
+}
+=== assertions_that_allow_both
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  assert(a || b);
+  assert(a, 'x');
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) }; //~ at
+}
+=== an_assertion_about_the_order_of_both
+--- src/jobs.ts
+export function jobs(a?: Date, b?: Date) {
+  invariant(!a || !b || a <= b, 'order');
+  return { ...(a && { at: { gte: a } }), ...(b && { at: { lte: b } }) }; //~ at
+}

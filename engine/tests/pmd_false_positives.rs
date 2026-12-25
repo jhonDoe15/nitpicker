@@ -114,13 +114,21 @@ fn unused_formal_parameter_skips_overridable_no_op_hooks() {
 }
 
 #[test]
+fn unused_formal_parameter_reads_the_constructor_a_container_calls() {
+    assert_eq!(lines("injected", "UnusedFormalParameter"), ["Handlers.java:10", "Handlers.java:26"]);
+}
+
+#[test]
 fn unused_local_variable_skips_try_with_resources_variables() {
     assert_eq!(lines("resources", "UnusedLocalVariable"), ["Res.java:11", "Res.java:12"]);
 }
 
 #[test]
 fn string_appends_reported_only_when_repeated_in_a_loop() {
-    assert_eq!(lines("appends", "UseStringBufferForStringAppends"), ["Sb.java:12", "Sb.java:18"]);
+    assert_eq!(
+        lines("appends", "UseStringBufferForStringAppends"),
+        ["Once.java:20", "Once.java:25", "Once.java:30", "Sb.java:12", "Sb.java:18"]
+    );
 }
 
 #[test]
@@ -382,6 +390,12 @@ fn throwable_caught_by_a_health_probe_into_its_status_is_not_reported() {
 /// A support class in test sources is not a test class without tests (#4206): an abstract base, a
 /// `@TestConfiguration`, and a concrete base another test extends. A concrete test-named class with no tests and no
 /// subclass is still reported.
+#[test]
+fn string_appends_that_may_run_again_are_still_reported() {
+    let expected = ["Loops.java:15", "Loops.java:23", "Loops.java:53", "Loops.java:62", "Loops.java:72"];
+    assert_eq!(lines("appends-once", "UseStringBufferForStringAppends"), expected);
+}
+
 #[test]
 fn test_class_without_test_cases_skips_support_classes() {
     assert_eq!(lines("support-classes", "TestClassWithoutTestCases"), ["EmptiedTest.java:3"]);

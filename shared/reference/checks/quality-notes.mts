@@ -7,7 +7,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     undefined,
   ],
   'undefined-client-env': [
-    'A read of an environment variable, in code that the browser runs, that the bundler leaves undefined: a name without the public prefix, or in Next.js a public name that is destructured, looked up by a computed name or taken from `process.env` as a whole.',
+    'A read of an environment variable, in code that the browser runs, that the bundler leaves undefined: a name without the public prefix, or in Next.js a public name that is not spelled out as `process.env.NEXT_PUBLIC_NAME`.',
     'The build passes and the server renders the right value; only the browser gets `undefined`, often through a shared module that a client component imports.',
     'Read a private value on the server and pass on what the browser needs. Spell a public one out as `process.env.NEXT_PUBLIC_NAME`, or give the name the public prefix when its value may be public.',
   ],
@@ -21,15 +21,55 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',
     'Give the component a `key` that changes with the record, such as its id, or read the prop instead of a copy.',
   ],
+  'no-imported-state-change': [
+    'A function that changes an object, array or class that another module exports, such as `settings.verbose = true` or `languages.sort()` on an imported list.',
+    'Every module that uses the value now depends on who ran first, and nothing in the module that owns it shows that others change it.',
+    'Let the owning module change it through a function it exports, or work on a copy.',
+  ],
   'lossy-json-type': [
     'A value read with `.json()` or `JSON.parse` that is given a type with a `Date`, `Map` or `Set` in it.',
     'JSON has no such values: the date arrives as a string and the map as a plain object, so the first `getTime()` or `has()` throws although the types are right.',
     'Convert the member where the value is read, such as `{ ...raw, at: new Date(raw.at) }`, or declare what JSON holds.',
   ],
+  'failed-read-as-empty': [
+    'A read whose failure becomes `[]`, `null` or another empty value, where the code then acts as if nothing had been found.',
+    'Nobody can tell "there is nothing" from "I could not look": the user reads that all devices are signed out while no session was removed, a second row is made, or the stored settings are replaced by one new entry.',
+    'Let the failure through, stop with an answer that says it failed, or return a result that tells "none" from "could not load". A log line alone does not change what happens next.',
+  ],
+  'rescanned-stream-text': [
+    'A message that arrives in chunks and is searched, copied or parsed again from its start for every chunk.',
+    'The work grows with the square of the length, so one long message blocks the event loop for seconds.',
+    'Search only the new chunk for the end of the message, keep the parts in a list and join them once.',
+  ],
+  'unchanged-search-in-loop': [
+    'A function that searches a graph or tree, such as everything below a folder, called on every turn of a loop with inputs that the loop never changes.',
+    'Every turn walks the same graph to the same answer, so the time grows with the size of the graph times the length of the loop.',
+    'Call the search once before the loop, keep its answer in a variable and read that in the loop.',
+  ],
+  'overwritten-optional-spread': [
+    'Two optional spreads in one object that set the same key to two halves of one condition, such as `...(from && { at: { gte: from } })` before `...(to && { at: { lte: to } })`.',
+    'An object holds one value for each key, so when both are given the second replaces the first without an error, and the query answers with more than was asked for.',
+    'Put both halves into one value: `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`; two lists go into one `$and` or `AND` list, each as an item of its own.',
+  ],
+  'overwritten-merge': [
+    'A key whose value is made from `options.key`, such as merged headers, followed by `...options` in the same object or element.',
+    'The spread sets the key again with the value of the caller alone, so what was merged in, such as a token or a class name, is gone only for callers that pass the key.',
+    'Move the key after the spread, so that defaults before the spread can still be replaced.',
+  ],
   'skipped-request-validation': [
     'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class or a type such as `Partial<Item>` that the compiled code does not keep, or no `ValidationPipe` reaches the handler or the message. A websocket handler is reported only below NestJS 12.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',
     'Write `@ValidateNested()` and `@Type(() => Item)` on the field, read a list with `new ParseArrayPipe({ items: Item })`, and register the pipe with `app.useGlobalPipes(new ValidationPipe())`.',
+  ],
+  'unrounded-cents': [
+    'A price multiplied by 100 and cut off with `Math.floor`, `parseInt` or `| 0`, or sent, stored or compared as cents without `Math.round`.',
+    '`19.99 * 100` is `1998.9999999999998`, so the customer pays a cent less, the payment service refuses the request, or a paid order looks unpaid, for some prices only.',
+    'Round the product: `Math.round(price * 100)`, or keep prices in whole cents or a decimal type.',
+  ],
+  'ignored-falsy-value': [
+    'A `0`, `false` or empty text from a caller that `if (body.stock)`, `body.price || row.price` or `body.active || true` treats as not given.',
+    'The request succeeds and the old value or a default stays, so an item cannot be sold out, a flag cannot be switched off and a note cannot be cleared.',
+    'Test whether the value was given, `body.stock !== undefined`, or use `??` in place of `||`.',
   ],
   'library-copy': [
     'A small function written by hand, such as one that escapes text for a regular expression, splits a list into chunks or tests for blank text, that gives the same results as a function of a library the package already imports.',
@@ -147,7 +187,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Add a case for the new member, also when it does what the default does, and let the default throw or call an exhaustiveness helper.',
   ],
   'pass-through-module': [
-    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. Left alone: a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
+    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. In Java, protected and package-private methods count too. Left alone: a public Java class in front of package-private code, a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
     'A layer that adds nothing has to be read, followed and changed with what it wraps.',
     'Call the collaborator directly, or give the layer something to own.',
   ],

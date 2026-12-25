@@ -13,6 +13,7 @@ import { isPackageReportFolder } from '../../layout/code-files/report-folders.mt
 import { pnpmPackagePatterns } from './pnpm-workspace.mts';
 import { sharedWithin } from '../inputs/shared-inputs.mts';
 import type { PackagesInfo, ProgramLayout, PublishableEntry } from './workspace-types.mts';
+import { matchesPathGlob } from '../../../../../shared/paths/path-glob/path-glob.mts';
 
 type PackageLayout = Pick<ProgramLayout, 'excludedGlobs'>;
 type Manifest = {
@@ -76,7 +77,7 @@ function isSkippedDirectory(root: string, absolute: string, layout: PackageLayou
   const relative = path.relative(root, absolute).split(path.sep).join('/');
   return (
     path.posix.basename(relative).startsWith('.') ||
-    layout.excludedGlobs.some((glob) => path.posix.matchesGlob(`${relative}/x`, glob)) ||
+    layout.excludedGlobs.some((glob) => matchesPathGlob(`${relative}/x`, glob)) ||
     isPackageReportFolder(absolute)
   );
 }

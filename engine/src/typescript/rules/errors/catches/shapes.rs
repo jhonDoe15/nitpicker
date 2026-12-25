@@ -1,7 +1,8 @@
 use super::super::caught_variables::declared;
+use super::super::silent::names::{last_name, names_log};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::support::nodes::{self, is_identifier};
+use crate::typescript::rules::support::nodes;
 
 const LOG_METHODS: [&str; 7] = ["trace", "debug", "info", "warn", "error", "fatal", "log"];
 const BOUNDARIES: [&str; 5] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "ClassDeclaration", "ClassExpression"];
@@ -27,19 +28,8 @@ pub fn property_name(callee: Node) -> Option<String> {
     (!callee.flag("computed")).then(|| property.name().map(|name| name.to_string())).flatten()
 }
 
-pub fn last_name(node: Node) -> Option<String> {
-    let mut value = unwrap(node);
-    while value.is("CallExpression") {
-        value = unwrap(value.node("callee")?);
-    }
-    if value.is("Identifier") {
-        return value.name().map(|name| name.to_string());
-    }
-    if value.is("MemberExpression") { property_name(value) } else { None }
-}
-
 fn is_logger(receiver: Node) -> bool {
-    last_name(receiver).map(|name| name.to_lowercase()).is_some_and(|name| name == "console" || name.contains("log"))
+    last_name(receiver).is_some_and(|name| name == "debug" || names_log(&name))
 }
 
 pub fn log_level(call: Node) -> Option<String> {
@@ -48,53 +38,6 @@ pub fn log_level(call: Node) -> Option<String> {
     let receiver = callee.node("object")?;
     let console = last_name(receiver).as_deref() == Some("console");
     (console || (LOG_METHODS.contains(&name.as_str()) && is_logger(receiver))).then_some(name)
-}
-
-fn formatter_result(parent: Option<Node>, child: Node) -> bool {
-    let Some(parent) = parent else { return false };
-    match parent.kind() {
-        "TemplateLiteral" => true,
-        "CallExpression" => is_identifier(parent.node("callee"), "String") && parent.nodes("arguments").contains(&child),
-        _ => false,
-    }
-}
-
-fn is_voided(node: Node) -> bool {
-    node.parent().is_some_and(|parent| parent.is("ExpressionStatement") || (parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("void")))
-}
-
-fn value_root(reference: Node) -> Node {
-    let mut current = reference;
-    while let Some(parent) = current.parent() {
-        let through = TYPE_WRAPPERS.contains(&parent.kind()) || (parent.is("MemberExpression") && parent.node("object") == Some(current));
-        if !through {
-            break;
-        }
-        current = parent;
-    }
-    current
-}
-
-fn inside_log_arguments(root: Node, handler: Node) -> bool {
-    let mut child = root;
-    while let Some(ancestor) = child.parent() {
-        if ancestor == handler {
-            return false;
-        }
-        if ancestor.is("CallExpression") && log_level(ancestor).is_some() && ancestor.nodes("arguments").contains(&child) {
-            return true;
-        }
-        child = ancestor;
-    }
-    false
-}
-
-pub fn is_use(reference: Node, handler: Node) -> bool {
-    let mut root = value_root(reference);
-    while let Some(parent) = root.parent().filter(|parent| formatter_result(Some(*parent), root)) {
-        root = value_root(parent);
-    }
-    !(is_voided(root) || inside_log_arguments(root, handler))
 }
 
 pub fn caught_references<'s>(scopes: &Scopes<'_, 's>, handler: Node<'s>) -> Vec<Node<'s>> {

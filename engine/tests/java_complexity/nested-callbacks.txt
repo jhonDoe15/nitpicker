@@ -1,0 +1,184 @@
+## if, for each, if
+package shop;
+
+class Case {
+    void ship(Order order) { // reported 3
+        if (order.open()) {
+            order.lines().forEach(line -> {
+                if (line.ready()) {
+                    send(line);
+                }
+            });
+        }
+    }
+}
+## if, if, stream, if
+package shop;
+
+class Case {
+    void ship(Order order) { // reported 4
+        if (order.open()) {
+            if (order.paid()) {
+                order.lines().stream().filter(Line::ready).forEach(line -> {
+                    if (line.heavy()) {
+                        send(line);
+                    }
+                });
+            }
+        }
+    }
+}
+## loop, map, if
+package shop;
+
+class Case {
+    List<Integer> prices(List<Shop> shops) { // reported 3
+        List<Integer> found = new ArrayList<>();
+        for (Shop shop : shops) {
+            found.addAll(shop.items().stream().map(item -> {
+                if (item.reduced()) {
+                    return item.price() / 2;
+                }
+                return item.price();
+            }).toList());
+        }
+        return found;
+    }
+}
+## three streams
+package shop;
+
+class Case {
+    List<Integer> prices(List<Shop> shops) { // reported 4
+        return shops.stream().flatMap(shop -> shop.shelves().stream().flatMap(shelf -> shelf.items().stream().map(item -> {
+            if (item.reduced()) {
+                return item.price() / 2;
+            }
+            return item.price();
+        }))).toList();
+    }
+}
+## a loop in any match
+package shop;
+
+class Case {
+    boolean clashes(List<Plan> plans, String day) { // reported 3
+        return plans.stream().anyMatch(plan -> {
+            for (Slot slot : plan.slots()) {
+                if (slot.day().equals(day)) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+}
+## entries of a map
+package shop;
+
+class Case {
+    void print(Map<String, List<Line>> byOrder) { // reported 3
+        byOrder.forEach((order, lines) -> {
+            for (Line line : lines) {
+                if (line.ready()) {
+                    send(line);
+                }
+            }
+        });
+    }
+}
+## an optional value
+package shop;
+
+class Case {
+    void ship(Order order) { // reported 3
+        if (order.open()) {
+            order.firstLine().ifPresent(line -> {
+                if (line.ready()) {
+                    send(line);
+                }
+            });
+        }
+    }
+}
+## remove if
+package shop;
+
+class Case {
+    void clean(List<Order> orders, Set<String> old) { // reported 3
+        for (Order order : orders) {
+            order.lines().removeIf(line -> {
+                if (line.empty()) {
+                    return true;
+                }
+                return old.contains(line.id());
+            });
+        }
+    }
+}
+## a constructor
+package shop;
+
+class Case {
+    private final List<Line> ready = new ArrayList<>();
+
+    Case(Order order) { // reported 3
+        if (order.open()) {
+            order.lines().forEach(line -> {
+                if (line.ready()) {
+                    ready.add(line);
+                }
+            });
+        }
+    }
+}
+## a callback too deep by itself
+package shop;
+
+class Case {
+    void ship(List<Order> orders) {
+        orders.forEach(order -> { // reported 3
+            if (order.open()) {
+                for (Line line : order.lines()) {
+                    if (line.ready()) {
+                        send(line);
+                    }
+                }
+            }
+        });
+    }
+}
+## a larger class
+package shop;
+
+class Case {
+    private final Mailer mailer;
+
+    Case(Mailer mailer) {
+        this.mailer = mailer;
+    }
+
+    void remind(List<Customer> customers, LocalDate today) { // reported 3
+        for (Customer customer : customers) {
+            customer.invoices().forEach(invoice -> {
+                if (invoice.due().isBefore(today)) {
+                    mailer.send(customer.address(), invoice.id());
+                }
+            });
+        }
+    }
+
+    int total(List<Invoice> invoices) {
+        int sum = 0;
+        for (Invoice invoice : invoices) {
+            if (invoice.open()) {
+                sum += invoice.amount();
+            }
+        }
+        return sum;
+    }
+
+    List<String> names(List<Customer> customers) {
+        return customers.stream().map(Customer::name).sorted().toList();
+    }
+}
