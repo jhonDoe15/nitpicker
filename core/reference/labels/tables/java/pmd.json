@@ -303,6 +303,7 @@
   "pmd/SwitchStmtsShouldHaveDefault": ["bug"],
   "pmd/TaskOutlivesTryResource": ["bug", "async"],
   "pmd/TestClassWithoutTestCases": ["tests"],
+  "pmd/TextCopiedPerStep": ["performance"],
   "pmd/GitWithInheritedEnvironmentInTest": ["tests", "bug"],
   "pmd/ReflectionOnPrivateMemberInTest": ["maintainability", "tests"],
   "pmd/LiveScheduledJobInTest": ["bug", "async", "tests"],

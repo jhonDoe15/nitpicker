@@ -760,11 +760,29 @@ ancestor-or-self::FieldDeclaration[1]/ModifierList/Annotation
            declared outside it, not a few straight-line appends. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
-let $name := string(@Name)
-return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement
-                           or self::DoStatement or self::LambdaExpression]
-                 [empty(.//(LocalVariableDeclaration/VariableDeclarator | LambdaParameter | FormalParameter)
-                          /VariableId[@Name = $name])])]
+let $name := string(@Name),
+    $repeatsFor := function($node) {
+      $node/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement
+                        or self::DoStatement or self::LambdaExpression]
+        [empty(.//(LocalVariableDeclaration/VariableDeclarator | LambdaParameter | FormalParameter)
+                 /VariableId[@Name = $name])]
+    },
+    $leavesAfter := function($node) {
+      let $statement := $node/parent::AssignmentExpression/parent::ExpressionStatement,
+          $repeats := $repeatsFor($node),
+          $inside := $statement/ancestor::*[ancestor::* intersect $repeats]
+      return exists($repeats) and empty($repeats[self::LambdaExpression])
+        and empty($inside/self::TryStatement[CatchClause])
+        and (some $jump in $statement/following-sibling::*
+                             [self::BreakStatement or self::ReturnStatement or self::ThrowStatement]
+             satisfies (if (empty($jump/self::BreakStatement)) then true()
+               else (let $target := if ($jump/@Label)
+                       then $jump/ancestor::LabeledStatement[@Label = $jump/@Label][1]/*[last()]
+                       else $jump/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement
+                                              or self::DoStatement or self::SwitchStatement][1]
+                     return exists($target[not(self::SwitchStatement)]) and empty($repeatsFor($target)))))
+    }
+return .[empty($repeatsFor(.)) or $leavesAfter(.)]
 ]]></value>
       </property>
     </properties>

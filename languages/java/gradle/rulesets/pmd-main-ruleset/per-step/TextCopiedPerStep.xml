@@ -1,0 +1,90 @@
+  <rule name="TextCopiedPerStep" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining(). For insert(0, ...), append and go through the elements the other way around.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $loops := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatement'),
+    $steps := ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'flatMap', 'filter', 'anyMatch', 'allMatch',
+               'noneMatch', 'peek', 'removeIf', 'mapToObj', 'mapToInt', 'mapToLong', 'mapToDouble', 'takeWhile',
+               'dropWhile', 'computeIfPresent', 'replaceAll'),
+    $literal := function($e) {
+      exists($e[self::StringLiteral or self::NumericLiteral or self::CharLiteral or self::BooleanLiteral
+                or self::FieldAccess[*[1][self::TypeExpression]]])
+    },
+    $literalList := function($e) {
+      exists($e[self::MethodCall[@MethodName = ('of', 'asList')][*[1][self::TypeExpression]]
+                  [ArgumentList/@Size > 0][every $item in ArgumentList/* satisfies $literal($item)]
+                | self::ArrayInitializer | self::ArrayAllocation/ArrayInitializer
+                | self::MethodCall[@MethodName = 'values'][ArgumentList/@Size = 0][*[1][self::TypeExpression]]])
+    },
+    $isStep := function($lambda) {
+      exists($lambda/parent::ArgumentList/parent::MethodCall[@MethodName = $steps]
+        [*[1][pmd-java:typeIs('java.util.stream.BaseStream') or pmd-java:typeIs('java.lang.Iterable')
+              or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')]])
+    },
+    $few := function($repeat) {
+      if ($repeat/self::ForeachStatement) then $literalList($repeat/*[2])
+      else if ($repeat/self::ForStatement)
+        then exists($repeat/InfixExpression[@Operator = ('<', '<=')]/*[2][self::NumericLiteral[number(@Image) <= 10]])
+      else if ($repeat/self::LambdaExpression)
+        then (let $chain := $repeat/parent::ArgumentList/parent::MethodCall/*[1]
+              return $literalList($chain) or $literalList($chain/*[1]))
+      else false()
+    },
+    $grows := function($repeat, $name) {
+      exists($repeat)
+      and empty($repeat//VariableId[@Name = $name])
+      and empty($repeat//AssignmentExpression[@Operator = '='][*[1][@Name = $name]]
+                  [empty(*[2]/descendant-or-self::*[self::VariableAccess or self::FieldAccess][@Name = $name])])
+      and empty($repeat//MethodCall[@MethodName = 'setLength'][*[1][@Name = $name]])
+      and empty($repeat/self::*[self::WhileStatement or self::ForStatement]
+                  /(InfixExpression | *[1][self::InfixExpression])
+                  //MethodCall[@MethodName = 'length'][*[1][@Name = $name]])
+      and not($few($repeat))
+    },
+    $repeatOf := function($node) {
+      $node/ancestor::*[local-name() = $loops or self::LambdaExpression[$isStep(.)]][1]
+    },
+    $isText := function($e, $name) {
+      exists($e[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $name])
+    },
+    $lengthens := function($value, $name) {
+      exists($value/self::MethodCall[@MethodName = 'concat']
+               /descendant-or-self::MethodCall[@MethodName = 'concat'][$isText(*[1], $name)])
+      or exists($value/self::MethodCall[@MethodName = 'format']
+                  [*[1][self::TypeExpression][pmd-java:typeIs('java.lang.String')]]
+                  /ArgumentList/*[position() > 1][$isText(., $name)])
+      or exists($value/self::MethodCall[@MethodName = 'formatted'][*[1][pmd-java:typeIs('java.lang.String')]]
+                  /ArgumentList/*[$isText(., $name)])
+    },
+    $joins := function($function) {
+      exists($function/self::MethodReference[@MethodName = 'concat']
+               [*[1][self::TypeExpression][pmd-java:typeIs('java.lang.String')]])
+      or (some $lambda in $function/self::LambdaExpression satisfies
+            (let $params := $lambda/LambdaParameterList/LambdaParameter/VariableId/@Name,
+                 $sum := $lambda/*[2][self::InfixExpression[@Operator = '+']]
+             return exists($sum//VariableAccess[@Name = $params[1]][parent::InfixExpression[@Operator = '+']])
+                    and exists($sum//VariableAccess[@Name = $params[2]])))
+    }
+return (
+  //AssignmentExpression[@Operator = '=']
+    [*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]][pmd-java:typeIs('java.lang.String')]]
+    [$lengthens(*[2], *[1]/@Name) and $grows($repeatOf(.), *[1]/@Name)],
+  //AssignmentExpression[@Operator = '+=']
+    [*[1][self::ArrayAccess[*[1][self::VariableAccess]][*[2][self::NumericLiteral]]]
+         [pmd-java:typeIs('java.lang.String')]]
+    [$grows(ancestor::*[local-name() = $loops or self::LambdaExpression][1], *[1]/*[1]/@Name)],
+  //MethodCall[@MethodName = 'insert']
+    [ArgumentList[@Size = 2]/*[1][self::NumericLiteral[@Image = '0']]]
+    [*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
+         [pmd-java:typeIs('java.lang.StringBuilder') or pmd-java:typeIs('java.lang.StringBuffer')]]
+    [$grows($repeatOf(.), *[1]/@Name)]/ArgumentList,
+  //MethodCall[@MethodName = 'reduce']
+    [ArgumentList[@Size = (2, 3)][*[1][self::StringLiteral]][$joins(*[2])]]
+    [not($literalList(*[1]) or $literalList(*[1]/*[1]) or $literalList(*[1]/*[1]/*[1]))]/ArgumentList
+)[not(nitpicker:leavesLoops())]
+]]></value>
+      </property>
+    </properties>
+  </rule>
