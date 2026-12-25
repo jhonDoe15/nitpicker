@@ -200,16 +200,22 @@ describe('copies proved with the engine solver answering first', () => {
   });
 
   it('asks Z3 what the engine leaves open, so the proof is the one Z3 gives alone', () => {
-    const asked: DecisionQuestion[] = [];
+    const asked: [string, DecisionQuestion][] = [];
     const settlesNothing: AnswerFirst = (questions) => {
-      asked.push(...questions.map(([, question]) => question));
+      asked.push(...questions);
       return [];
     };
 
     expect(found(MODES, [], proveSameLogicWith(settlesNothing))).toEqual(found(MODES));
-    expect(asked.length).toBeGreaterThan(0);
-    expect(asked.every(({ conditions }) => conditions.length === 0)).toBe(true);
-    expect(asked.map(({ explain }) => explain)).toEqual(asked.map((_, index) => index % 2 === 1));
+    const ofOnePair = ['outcome 1', 'outcome 2', 'outcome 3', 'outcome 4'].flatMap((outcome) => [
+      [outcome, false, []],
+      [`${outcome}, explained`, true, []],
+    ]);
+    expect(asked.map(([id, { explain, conditions }]) => [id, explain, conditions])).toEqual([
+      ...ofOnePair,
+      ...ofOnePair,
+      ...ofOnePair,
+    ]);
   });
 });
 

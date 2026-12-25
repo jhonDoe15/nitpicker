@@ -27,7 +27,7 @@ function slipMessages(...lines: readonly string[]): string[] {
     language: 'go',
     analyzerName: 'facts',
     rules: ['integer-slip'],
-  }).map(({ message }) => message);
+  }).map(({ message }) => message.split('. ')[0] ?? '');
 }
 
 function engineThatAnswers(result: string): string {
@@ -46,7 +46,7 @@ describe('integer-slip with the engine solver', () => {
     vi.stubEnv('NITPICKER_ENGINE', engineThatAnswers('name:"bound:a" = 7, name:"bound:b" = -9'));
 
     expect(slipMessages('func after(a, b int32) bool { return a-b > 0 }')).toEqual([
-      expect.stringContaining('the subtraction overflows for a = 7, b = -9'),
+      '`a-b > 0` does not compare the operands: the subtraction overflows for a = 7, b = -9',
     ]);
   });
 
