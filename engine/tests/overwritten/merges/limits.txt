@@ -30,3 +30,46 @@ export class Handler {
 export const Field = (props: { 'aria-label'?: string; 'aria-labelledby'?: string; id: string }) => (
   <div aria-labelledby={props['aria-label'] || props['aria-labelledby'] ? props['aria-labelledby'] : props.id} {...props} />
 );
+=== a_flag_that_is_converted
+--- src/button.tsx
+export const Button = (props: { disabled?: boolean }) => <button disabled={Boolean(props.disabled)} {...props} />;
+=== a_list_that_is_only_copied
+--- src/items.ts
+export const listed = (options: { items: string[]; more?: string[] }) => ({
+  items: options.items.slice(),
+  more: options.more?.concat(),
+  ...options,
+});
+=== a_fallback_that_is_converted
+--- src/issuer.ts
+export const metadata = (options: { issuer?: string }) => {
+  const issuer = String(options.issuer ?? 'local');
+  return { issuer, ...options };
+};
+=== a_source_that_is_assigned_to_in_between
+--- src/request.ts
+export function request(options: { headers?: object }) {
+  const headers = { accept: 'json', ...options.headers };
+  Object.assign(options, { headers });
+  return { headers, ...options };
+}
+=== a_source_that_is_changed_by_reflection_in_between
+--- src/request.ts
+export function removed(options: { headers?: object }) {
+  const headers = { accept: 'json', ...options.headers };
+  Reflect.deleteProperty(options, 'headers');
+  return { headers, ...options };
+}
+export function set(options: { headers?: object }) {
+  const headers = { accept: 'json', ...options.headers };
+  Reflect.set(options, 'headers', headers);
+  return { headers, ...options };
+}
+=== a_function_that_only_passes_the_call_on
+--- src/button.tsx
+export const Button = (props: { onClick?: () => void }) => {
+  function save() {
+    props.onClick?.();
+  }
+  return <button onClick={save} {...props} />;
+};

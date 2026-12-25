@@ -1,6 +1,7 @@
 //! `overwritten-merge`: a value that is made from `options.key` and then replaced by the same `options.key`, because
 //! `...options` comes after it.
 mod calls;
+mod followed;
 mod kept;
 mod made;
 
@@ -78,7 +79,8 @@ fn restored<'b>(inputs: Inputs<'_, 'b>, later: &[Entry<'b>], name: &str, value: 
         let Entry::Spread(spread) = entry else { return false };
         let Some(mut path) = inputs.path(copied(spread)) else { return false };
         path.push(Part::Name(name.to_string()));
-        Sought::new(inputs, path, value.span().start).of(value) == Made::Same
+        let sought = Sought::new(inputs, path, value.span().start);
+        sought.of(value) == Made::Same || sought.followed.gave_up()
     })
 }
 
@@ -110,7 +112,7 @@ fn found(inputs: Inputs, entries: &[Entry], element: bool, rows: &mut Rows) {
             let mut sought = inputs.path(held)?;
             sought.push(Part::Name(name.clone()));
             let sought = Sought::new(inputs, sought, *at);
-            let made = sought.of(value) == Made::Changed;
+            let made = sought.of(value) == Made::Changed && !sought.followed.gave_up();
             let lost = made && sought.still_held(held.span().start);
             (lost && !restored(inputs, &later[after + 1..], name, value)).then_some(held)
         });

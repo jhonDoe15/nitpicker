@@ -1,12 +1,16 @@
 //! What a call, a constructor or a function makes of a value.
 use super::made::{Made, Sought, empty, merged};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, CallExpression, ChainElement, Expression, FunctionBody, NewExpression, Statement};
+use oxc_ast::ast::{Argument, CallExpression, ChainElement, Expression, FunctionBody, LogicalOperator};
+use oxc_ast::ast::{NewExpression, Statement};
 use oxc_span::GetSpan;
 
 const MERGING: [&str; 9] = ["concat", "join", "extend", "assign", "cn", "cx", "clsx", "classnames", "twMerge"];
 const MERGING_STARTS: [&str; 6] = ["merge", "compose", "combine", "chain", "deepMerge", "deepmerge"];
-const CONVERTING: [&str; 6] = ["String", "Number", "Boolean", "BigInt", "parseInt", "parseFloat"];
+const CONVERTING: [&str; 5] = ["String", "Number", "BigInt", "parseInt", "parseFloat"];
+/// Methods that copy a list when nothing is passed to them.
+const COPIES: [&str; 2] = ["slice", "concat"];
+const REMEMBERED: [&str; 2] = ["useCallback", "useMemo"];
 const COPYING: [&str; 5] = ["Headers", "Set", "Map", "URLSearchParams", "Array"];
 
 fn merges(name: &str) -> bool {
@@ -29,13 +33,23 @@ impl<'b> Sought<'_, 'b> {
         if let Expression::Identifier(identifier) = callee
             && CONVERTING.contains(&identifier.name.as_str())
         {
-            return self.changed_if(arguments);
+            return self.converted(arguments);
         }
         let (name, receiver) = match callee {
             Expression::Identifier(identifier) => (identifier.name.as_str(), None),
             Expression::StaticMemberExpression(member) => (member.property.name.as_str(), Some(&member.object)),
             _ => return Made::No,
         };
+        if REMEMBERED.contains(&name) {
+            return arguments.into_iter().next().map_or(Made::No, |function| self.remembered(name, function));
+        }
+        if let Some(receiver) = receiver
+            && call.arguments.is_empty()
+            && COPIES.contains(&name)
+        {
+            let held = self.of(receiver);
+            return if held == Made::Same { Made::Copy } else { held };
+        }
         if let Some(receiver) = receiver
             && name != "bind"
             && self.of(receiver) != Made::No
@@ -51,6 +65,35 @@ impl<'b> Sought<'_, 'b> {
             parts.push(Made::No);
         }
         merged(&parts)
+    }
+
+    /// A converted fallback is only a default for the value.
+    fn converted(&self, arguments: impl Iterator<Item = &'b Expression<'b>>) -> Made {
+        let parts: Vec<&Expression<'b>> = arguments.collect();
+        if let [only] = parts.as_slice()
+            && let Expression::LogicalExpression(fallback) = only.get_inner_expression()
+            && fallback.operator != LogicalOperator::And
+            && self.of(only) == Made::Same
+        {
+            return Made::Same;
+        }
+        self.changed_if(parts.into_iter())
+    }
+
+    /// `useCallback` keeps the function itself, and `useMemo` what the function gives back.
+    fn remembered(&self, name: &str, function: &'b Expression<'b>) -> Made {
+        if name == "useCallback" {
+            return self.of(function);
+        }
+        let Expression::ArrowFunctionExpression(arrow) = function.get_inner_expression() else { return Made::No };
+        if let Some(value) = arrow.get_expression() {
+            return self.of(value);
+        }
+        let Some([Statement::ReturnStatement(back)]) = arrow.body.as_function_body().map(|body| &body.statements[..])
+        else {
+            return Made::No;
+        };
+        back.argument.as_ref().map_or(Made::No, |value| self.of(value))
     }
 
     pub fn constructed(&self, made: &'b NewExpression<'b>) -> Made {
@@ -118,7 +161,10 @@ impl<'b> Sought<'_, 'b> {
             }
             _ => None,
         };
-        let Some(body) = body else { return Made::No };
+        body.map_or(Made::No, |body| self.wrapped(body))
+    }
+
+    pub fn wrapped(&self, body: &FunctionBody<'b>) -> Made {
         if body.statements.len() == 1 && self.only_passes_on(&body.statements[0]) {
             return Made::No;
         }

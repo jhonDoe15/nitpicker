@@ -2,7 +2,7 @@
 use super::made::Sought;
 use crate::typescript::overwritten::inputs::{Part, Path};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, UnaryOperator};
+use oxc_ast::ast::{Argument, CallExpression, Expression, UnaryOperator};
 use oxc_span::{GetSpan, Span};
 
 impl<'b> Sought<'_, 'b> {
@@ -39,7 +39,18 @@ impl<'b> Sought<'_, 'b> {
                     argument => self.inputs.path(argument),
                 })
             }
+            AstKind::CallExpression(call) if between(call.span) => self.writes_holder(call),
             _ => false,
         })
+    }
+
+    /// `Object.assign(o, ..)` and the writing calls of `Reflect` on the value or on what holds it.
+    fn writes_holder(&self, call: &CallExpression<'b>) -> bool {
+        let writes = matches!(
+            self.inputs.nodes.text(call.callee.span()),
+            "Object.assign" | "Reflect.set" | "Reflect.deleteProperty"
+        );
+        let target = call.arguments.first().and_then(Argument::as_expression);
+        writes && target.and_then(|target| self.inputs.path(target)).is_some_and(|path| self.path.starts_with(&path))
     }
 }

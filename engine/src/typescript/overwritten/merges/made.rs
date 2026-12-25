@@ -1,15 +1,12 @@
 //! Whether a value is another one unchanged, something made from it, or neither.
+use super::followed::Followed;
 use crate::typescript::overwritten::inputs::{Inputs, Part, Path};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, ArrayExpression, ArrayExpressionElement, BinaryOperator};
 use oxc_ast::ast::{ConditionalExpression, Expression};
 use oxc_ast::ast::{LogicalExpression, LogicalOperator, ObjectExpression, ObjectPropertyKind, UnaryOperator};
-use oxc_semantic::SymbolId;
 use oxc_span::GetSpan;
-use std::cell::{Cell, RefCell};
-
-/// Methods that change the value they are called on.
-const WRITING: [&str; 8] = ["set", "append", "delete", "push", "unshift", "add", "splice", "assign"];
+use std::cell::Cell;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Made {
@@ -27,7 +24,7 @@ pub struct Sought<'a, 'b> {
     pub path: Path,
     /// Where the earliest code that reads it for the value starts.
     pub from: Cell<u32>,
-    followed: RefCell<Vec<SymbolId>>,
+    pub followed: Followed,
 }
 
 pub fn empty(expression: &Expression) -> bool {
@@ -53,17 +50,24 @@ pub fn merged(parts: &[Made]) -> Made {
 
 impl<'a, 'b> Sought<'a, 'b> {
     pub fn new(inputs: Inputs<'a, 'b>, path: Path, at: u32) -> Self {
-        Sought { inputs, path, from: Cell::new(at), followed: RefCell::new(Vec::new()) }
+        Sought { inputs, path, from: Cell::new(at), followed: Followed::default() }
     }
 
     pub fn of(&self, expression: &'b Expression<'b>) -> Made {
+        if !self.followed.step() {
+            return Made::No;
+        }
         let inner = expression.get_inner_expression();
         if let Expression::Identifier(identifier) = inner
             && let Some(symbol) = self.inputs.nodes.symbol(identifier)
-            && self.inputs.nodes.declarator(symbol).is_some()
         {
-            let named = if self.inputs.path(inner).as_ref() == Some(&self.path) { Made::Same } else { Made::No };
-            return named.max(self.variable(symbol));
+            if let AstKind::Function(function) = self.inputs.nodes.declaration(symbol) {
+                return function.body.as_deref().map_or(Made::No, |body| self.wrapped(body));
+            }
+            if self.inputs.nodes.declarator(symbol).is_some() {
+                let named = if self.inputs.path(inner).as_ref() == Some(&self.path) { Made::Same } else { Made::No };
+                return named.max(self.variable(symbol));
+            }
         }
         if self.inputs.path(inner).as_ref() == Some(&self.path) {
             return Made::Same;
@@ -90,50 +94,6 @@ impl<'a, 'b> Sought<'a, 'b> {
     pub fn changed_if(&self, parts: impl Iterator<Item = &'b Expression<'b>>) -> Made {
         let found = parts.map(|part| self.of(part)).any(|made| made != Made::No);
         if found { Made::Changed } else { Made::No }
-    }
-
-    /// What a variable of the file holds, from where it is declared and from what is done with it later.
-    fn variable(&self, symbol: SymbolId) -> Made {
-        if self.followed.borrow().contains(&symbol) {
-            return Made::No;
-        }
-        let Some(declarator) = self.inputs.nodes.declarator(symbol) else { return Made::No };
-        if declarator.id.get_binding_identifier().is_none() {
-            return Made::No;
-        }
-        self.followed.borrow_mut().push(symbol);
-        self.from.set(self.from.get().min(declarator.span.start));
-        let mut made = declarator.init.as_ref().map_or(Made::No, |init| self.of(init));
-        let nodes = self.inputs.nodes;
-        for used in nodes.uses(symbol) {
-            let (above, parent) = nodes.above(used);
-            match parent {
-                AstKind::AssignmentExpression(assignment)
-                    if assignment.left.span() == nodes.semantic.nodes().kind(used).span() =>
-                {
-                    made = made.max(self.of(&assignment.right));
-                }
-                AstKind::StaticMemberExpression(member) if made == Made::Copy => {
-                    let written = match nodes.above(above).1 {
-                        AstKind::CallExpression(_) => WRITING.contains(&member.property.name.as_str()),
-                        AstKind::AssignmentExpression(assignment) => assignment.left.span() == member.span,
-                        _ => false,
-                    };
-                    if written {
-                        made = Made::Changed;
-                    }
-                }
-                AstKind::ComputedMemberExpression(member) if made == Made::Copy => {
-                    let target = nodes.above(above).1;
-                    if matches!(target, AstKind::AssignmentExpression(to) if to.left.span() == member.span) {
-                        made = Made::Changed;
-                    }
-                }
-                _ => {}
-            }
-        }
-        self.followed.borrow_mut().pop();
-        made
     }
 
     fn object(&self, object: &'b ObjectExpression<'b>) -> Made {

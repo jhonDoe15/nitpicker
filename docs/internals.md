@@ -546,10 +546,14 @@ It stays silent when:
 
 - one condition asks for what the other rules out, or the two compare one input with values or ranges;
 - one input is computed from the other, or a condition of one reads the other;
-- an `if` that asks for both and nothing else returns or throws before, or a branch around the object rules one out;
+- an `if` that asks for both and nothing else, or that compares whether each is given, returns or throws before;
+  `invariant` or `assert` demands the same; or a branch around the object rules one out;
+- a union type written in the file types one of the two inputs `never` in each of its members;
 - a later spread asks for both, the key is set again after the two, or it is assigned later on the variable that holds
   the object;
 - the file is a test.
+
+For `orderBy`, `sort` and `order` the message advises one list and shows no code.
 
 It does not see function values such as `MoreThan(from)`, spreads on a JSX element or assignments in two `if`
 statements.
@@ -564,12 +568,16 @@ or a path such as `this.options`, also as `x ?? {}`, and all of these hold:
   or list with something else, joined by `+`, a template or a function named for merging (`merge..`, `compose..`,
   `combine..`, `chain..`, `concat`, `join`, `extend`, `assign`, `cn`, `cx`, `clsx`, `classnames`, `twMerge`, `twJoin`);
   changed by a method of it, `new Date`, `String` or `Number`; meant to win, as in `denied || x.disabled`; or a function
-  that calls `x.k` and does something else too.
-- Neither `x` nor `x.k` is written or deleted between reading the value and the spread.
+  that calls `x.k` and does something else too, also one that is declared by name or kept by `useCallback`. What
+  `useMemo` gives back is read the same way.
+- Neither `x` nor `x.k` is written or deleted between reading the value and the spread, also by `Object.assign`,
+  `Reflect.set` or `Reflect.deleteProperty`.
 - `k` is not set again after the spread.
 
-A fallback such as `x.k ?? d`, a copy with nothing added, a function that only passes the call on and any other
-function that gets `x.k` are left alone, as are test files. It does not see `Object.assign({ headers: .. }, options)`.
+A fallback such as `x.k ?? d` (also inside `String` or `Number`), a copy with nothing added (also `slice()` and
+`concat()`), `Boolean`, a function that only passes the call on and any other
+function that gets `x.k` are left alone, as are test files. A value that takes more than 10,000 expressions or 64
+variables in a row to follow is left alone too. It does not see `Object.assign({ headers: .. }, options)`.
 
 ## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
 
