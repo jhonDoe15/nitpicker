@@ -81,7 +81,7 @@ there, the other checks ran. Fix the tests and rerun:`) instead of Gradle's own 
   and only the not-covered status: a `main` that a test does run keeps its survived mutants, and
   every other method is mutated as before. The same filter drops the `errorprone/SystemOut` and
   `pmd/SystemPrintln` findings of a line in that body (see
-  [Error Prone and NullAway](#error-prone-and-nullaway)). The method is found with the brace-depth
+  [Error Prone and NullAway](error-prone-and-nullaway.md)). The method is found with the brace-depth
   scan the entry-point detection of the review rules uses (`mainMethodLines` in
   `review-rules/source-declarations.mts`): any `void main` declared with no parameter or one
   `String[]` parameter, in any modifier order, so the JDK 25 launch-protocol forms count and

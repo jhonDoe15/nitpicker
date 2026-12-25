@@ -397,7 +397,7 @@ Thread.currentThread(); t.interrupt()`) or hands the exception off through a lam
   is identified by the class, the function and the call (`Archive.load.Files.readString`). Test sources are
   not checked. Kotlin projects on Maven are not supported by the Kotlin preset (a tool error says so), so
   this rule runs on Gradle builds; a Java module of the same build gets the Reactor rules of the
-  [Java preset](java-preset.md).
+  [Java preset](../java-preset.md).
 - Timeout blocks (`TimeoutWithoutSuspension`): `withTimeout(OrNull)`, also through an import alias, in a
   file that imports `kotlinx.coroutines`. The block is reported only when every call in it is known not to
   suspend (a blocking call of the table above, a function the project declares only without `suspend`, a
