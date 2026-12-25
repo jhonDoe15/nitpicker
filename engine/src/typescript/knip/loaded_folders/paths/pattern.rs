@@ -1,6 +1,5 @@
 //! The endings that a glob pattern, a regular expression or a condition leaves to a file name.
-use super::module::Function;
-use super::shape::returned;
+use super::module::{Function, Module};
 use super::text::is_data;
 use oxc_ast::ast::{Argument, Expression};
 use oxc_syntax::operator::{BinaryOperator, LogicalOperator};
@@ -111,7 +110,17 @@ fn asked(condition: &Expression) -> Vec<String> {
     }
 }
 
+fn is_no(answer: &Expression) -> bool {
+    matches!(answer.get_inner_expression(), Expression::BooleanLiteral(answer) if !answer.value)
+}
+
 /// The ending of files without code that every name has for which the function answers yes.
-pub fn kept_data_ending(function: Function) -> Option<String> {
-    sole(&asked(returned(function)?))
+pub fn kept_data_ending<'b>(module: &Module<'b>, function: Function<'b>) -> Option<String> {
+    let mut endings = Vec::new();
+    for answer in module.answers(function).into_iter().filter(|answer| !is_no(answer)) {
+        let found = asked(answer);
+        sole(&found)?;
+        endings.extend(found);
+    }
+    sole(&endings)
 }

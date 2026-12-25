@@ -1,32 +1,18 @@
 //! What a property of an object, a class or the entry of a folder holds.
+use super::super::changes::Fields;
 use super::super::module::key_name;
 use super::super::shape::{is_deep, property};
 use super::super::text::{Slot, Text};
 use super::calls::{READ_FOLDER, SAME_ENTRIES};
 use super::many::{both, each, unknown};
+use super::state::Part;
 use super::{Reader, Texts};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{
-    Argument, ArrayExpressionElement, AssignmentTarget, BindingPattern, CallExpression, Class, Expression,
-};
-use oxc_semantic::{NodeId, SymbolId};
+use oxc_ast::ast::{Argument, ArrayExpressionElement, BindingPattern, CallExpression, Class, Expression};
+use oxc_semantic::SymbolId;
 use oxc_span::GetSpan;
-use oxc_syntax::operator::AssignmentOperator;
 
 const MAX_STEPS: usize = 16;
-
-/// The property that `this.name` or `this.#name` names.
-fn own_name(target: &AssignmentTarget) -> Option<String> {
-    match target {
-        AssignmentTarget::StaticMemberExpression(member) if matches!(member.object, Expression::ThisExpression(_)) => {
-            Some(member.property.name.to_string())
-        }
-        AssignmentTarget::PrivateFieldExpression(member) if matches!(member.object, Expression::ThisExpression(_)) => {
-            Some(format!("#{}", member.field.name))
-        }
-        _ => None,
-    }
-}
 
 impl<'b> Reader<'_, 'b> {
     /// The property `name` of the object that `owner` is.
@@ -48,6 +34,13 @@ impl<'b> Reader<'_, 'b> {
     }
 
     fn field_of(&self, symbol: SymbolId, name: &str, depth: usize) -> Texts {
+        self.state.settled(Part::Property(symbol, name.to_string()), || {
+            self.changed(symbol, Some(name), depth).into_iter().fold(self.made_with(symbol, name, depth), both)
+        })
+    }
+
+    /// What the property is when the object is made.
+    fn made_with(&self, symbol: SymbolId, name: &str, depth: usize) -> Texts {
         if depth > super::MAX_DEPTH || self.module.semantic.scoping().symbol_is_mutated(symbol) {
             return unknown();
         }
@@ -81,31 +74,26 @@ impl<'b> Reader<'_, 'b> {
         }
     }
 
-    /// What the class sets the field to: where it is declared, in a parameter of the constructor, or by `this.name =`.
+    /// What the module sets the field to: where it is declared, in a parameter of the constructor, by `this.name =`, or
+    /// from outside the class.
     fn class_field(&self, class: &'b Class<'b>, name: &str, depth: usize) -> Texts {
-        let is_own = |id: NodeId| self.module.class_around(id).is_some_and(|around| around.span == class.span);
-        let values = self.module.within(class.span).filter(|(id, _)| is_own(*id)).filter_map(|(_, kind)| match kind {
-            AstKind::PropertyDefinition(field) if key_name(&field.key).as_deref() == Some(name) => {
-                field.value.as_ref().map(|value| self.read(value, depth + 1))
-            }
-            AstKind::AssignmentExpression(set)
-                if set.operator == AssignmentOperator::Assign && own_name(&set.left).as_deref() == Some(name) =>
-            {
-                Some(self.read(&set.right, depth + 1))
-            }
-            AstKind::FormalParameter(parameter) if parameter.accessibility.is_some() || parameter.readonly => {
-                let bound = parameter.pattern.get_binding_identifier().filter(|bound| bound.name == name)?;
-                Some(self.name(bound.symbol_id.get()?, depth + 1))
-            }
-            _ => None,
-        });
-        let found = values.reduce(both);
-        found.unwrap_or_else(|| match class.heritage.as_ref().map(|above| above.expression.get_inner_expression()) {
+        let field = (class.span.start, name.to_string());
+        self.state.settled(Part::Field(field.clone()), || {
+            let fields = self.fields.get_or_init(|| Fields::of(self.module));
+            let own = fields.values(&field).iter().map(|value| self.known(*value, depth));
+            let given = fields.parameters.get(&field).map(|symbol| self.name(*symbol, depth + 1));
+            let found = own.chain(given).reduce(both).unwrap_or_else(|| self.inherited(class, name, depth));
+            fields.outside(name).iter().map(|value| self.known(*value, depth)).fold(found, both)
+        })
+    }
+
+    fn inherited(&self, class: &'b Class<'b>, name: &str, depth: usize) -> Texts {
+        match class.heritage.as_ref().map(|above| above.expression.get_inner_expression()) {
             Some(Expression::Identifier(above)) => {
                 self.module.symbol(above).map_or_else(unknown, |symbol| self.field_of(symbol, name, depth + 1))
             }
             _ => unknown(),
-        })
+        }
     }
 
     /// The property `name` of each entry of a list.
@@ -118,18 +106,25 @@ impl<'b> Reader<'_, 'b> {
             let below = vec![Text::unknown_path()];
             return if is_deep(call) { each(folders, &below, |one, other| one.joined(other, false)) } else { folders };
         }
-        let list = match list.get_inner_expression() {
-            Expression::Identifier(list) => self.module.initializer(list).map(Expression::get_inner_expression),
-            other => Some(other),
+        let of_entry = |value: &'b Expression<'b>| self.field(value, name, depth + 1);
+        let (made, later) = match list.get_inner_expression() {
+            Expression::Identifier(list) => {
+                let Some(symbol) = self.module.symbol(list) else { return unknown() };
+                let changes = self.module.changes(symbol).filter(|change| change.is_of(None));
+                let added = self.module.added(symbol).into_iter().map(of_entry);
+                let set = changes.map(|change| change.value.map_or_else(unknown, of_entry));
+                (self.module.initializer(list), added.chain(set).collect::<Vec<_>>())
+            }
+            _ => (Some(list), Vec::new()),
         };
-        let Some(Expression::ArrayExpression(list)) = list else {
+        let Some(Expression::ArrayExpression(list)) = made.map(Expression::get_inner_expression) else {
             return unknown();
         };
         let values = list.elements.iter().map(|element| match element {
             ArrayExpressionElement::SpreadElement(_) => unknown(),
-            other => other.as_expression().map_or_else(unknown, |value| self.field(value, name, depth + 1)),
+            other => other.as_expression().map_or_else(unknown, of_entry),
         });
-        values.reduce(both).unwrap_or_default()
+        values.chain(later).reduce(both).unwrap_or_default()
     }
 
     /// The call that reads a folder and answers with the list.

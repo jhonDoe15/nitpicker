@@ -43,7 +43,7 @@ pub fn is_require(module: &Module, expression: &Expression) -> bool {
     let Expression::Identifier(name) = expression.get_inner_expression() else {
         return false;
     };
-    if module.symbol(name).is_none() {
+    if module.symbol(name).is_none_or(|symbol| module.is_ambient(symbol)) {
         return name.name == "require";
     }
     module.initializer(name).is_some_and(|init| match init.get_inner_expression() {

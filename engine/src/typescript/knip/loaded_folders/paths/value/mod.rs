@@ -6,6 +6,7 @@ mod names;
 mod objects;
 mod state;
 
+use super::changes::Fields;
 use super::module::Module;
 use super::text::Text;
 use many::{both, each, unknown};
@@ -13,6 +14,7 @@ use names::is_separator;
 use oxc_ast::ast::{Argument, ChainElement, Expression, StaticMemberExpression};
 use oxc_syntax::operator::BinaryOperator;
 use state::State;
+use std::cell::OnceCell;
 use std::path::Path;
 
 const MAX_DEPTH: usize = 24;
@@ -24,11 +26,12 @@ pub struct Reader<'m, 'b> {
     pub module: &'m Module<'b>,
     pub root: &'m Path,
     state: State,
+    fields: OnceCell<Fields<'b>>,
 }
 
 impl<'m, 'b> Reader<'m, 'b> {
     pub fn of(module: &'m Module<'b>, root: &'m Path) -> Reader<'m, 'b> {
-        Reader { module, root, state: State::new() }
+        Reader { module, root, state: State::new(), fields: OnceCell::new() }
     }
 
     pub fn texts(&self, expression: &'b Expression<'b>) -> Texts {
@@ -70,14 +73,16 @@ impl<'m, 'b> Reader<'m, 'b> {
             Expression::BinaryExpression(sum) if sum.operator == BinaryOperator::Addition => {
                 each(next(&sum.left), &next(&sum.right), Text::then)
             }
-            Expression::Identifier(name) => match self.module.symbol(name) {
-                Some(symbol) => self.name(symbol, depth + 1),
-                None => match name.name.as_str() {
-                    "__dirname" => vec![self.own_file().folder(false)],
-                    "__filename" => vec![self.own_file()],
-                    _ => unknown(),
-                },
-            },
+            Expression::Identifier(name) => {
+                match self.module.symbol(name).filter(|symbol| !self.module.is_ambient(*symbol)) {
+                    Some(symbol) => self.name(symbol, depth + 1),
+                    None => match name.name.as_str() {
+                        "__dirname" => vec![self.own_file().folder(false)],
+                        "__filename" => vec![self.own_file()],
+                        _ => unknown(),
+                    },
+                }
+            }
             Expression::StaticMemberExpression(member) => self.member(member, depth),
             Expression::PrivateFieldExpression(member) => {
                 self.field(&member.object, &format!("#{}", member.field.name), depth)

@@ -1,5 +1,5 @@
 //! The function that a name exported by a module stands for, also through other modules.
-use super::paths::module::{DEFAULT, Function, Module, WHOLE, key_name, required};
+use super::paths::module::{DEFAULT, Function, Module, WHOLE, is_named, key_name, required};
 use super::paths::shape::property;
 use super::read_module;
 use crate::typescript::resolve::Modules;
@@ -62,10 +62,8 @@ fn named(module: &Module, symbol: SymbolId, member: Option<&str>, left: usize) -
 /// The method of a class, or of the class that it extends.
 fn method(module: &Module, class: &Class, member: &str, left: usize) -> Option<Origin> {
     let own = class.body.body.iter().find_map(|element| match element {
-        ClassElement::MethodDefinition(method) if key_name(&method.key).as_deref() == Some(member) => {
-            Some(method.value.span.start)
-        }
-        ClassElement::PropertyDefinition(field) if key_name(&field.key).as_deref() == Some(member) => {
+        ClassElement::MethodDefinition(method) if is_named(&method.key, member) => Some(method.value.span.start),
+        ClassElement::PropertyDefinition(field) if is_named(&field.key, member) => {
             field.value.as_ref().and_then(Function::written).map(Function::start)
         }
         _ => None,

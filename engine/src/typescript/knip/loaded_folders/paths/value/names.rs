@@ -36,14 +36,25 @@ impl<'b> Reader<'_, 'b> {
                 }
                 let declared = looped.or(declarator.init.as_ref());
                 let values = declared.into_iter().chain(assigned).chain(self.module.added(symbol));
-                values.map(|value| self.read(value, depth)).reduce(both).unwrap_or_else(unknown)
+                let found = values.map(|value| self.read(value, depth));
+                found.chain(self.changed(symbol, None, depth)).reduce(both).unwrap_or_else(unknown)
             }
             AstKind::FormalParameter(parameter) if assigned.is_empty() => {
                 let added = self.module.added(symbol).into_iter().map(|value| self.read(value, depth));
-                added.fold(self.parameter(id, parameter, symbol, depth), both)
+                added.chain(self.changed(symbol, None, depth)).fold(self.parameter(id, parameter, symbol, depth), both)
             }
             _ => unknown(),
         }
+    }
+
+    /// What the code sets entries of a list to, or the property `name` of an object.
+    pub(super) fn changed(&self, symbol: SymbolId, name: Option<&str>, depth: usize) -> Vec<Texts> {
+        let changes = self.module.changes(symbol).filter(|change| change.is_of(name));
+        changes.map(|change| self.known(change.value, depth)).collect()
+    }
+
+    pub(super) fn known(&self, value: Option<&'b Expression<'b>>, depth: usize) -> Texts {
+        value.map_or_else(unknown, |value| self.read(value, depth + 1))
     }
 
     /// The list that a `for (const name of list)` goes through, by the declaration of the name.

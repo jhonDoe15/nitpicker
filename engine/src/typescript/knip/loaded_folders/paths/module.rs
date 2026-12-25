@@ -1,4 +1,5 @@
 //! One parsed module: which library or project function a name stands for.
+use super::changes::assigned;
 use crate::typescript::ParsedFile;
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
@@ -7,8 +8,7 @@ use oxc_ast::ast::{
     StaticMemberExpression,
 };
 use oxc_semantic::{NodeId, SymbolId};
-use oxc_span::{GetSpan, Span};
-use oxc_syntax::operator::AssignmentOperator;
+use oxc_span::Span;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
@@ -174,19 +174,18 @@ impl<'b> Module<'b> {
         }
     }
 
-    /// The values assigned to a variable after its declaration, when each is assigned by a plain `=`.
+    /// The values assigned to a variable after its declaration, when each is assigned by `=`, `??=` or the like.
     pub fn assignments(&self, symbol: SymbolId) -> Option<Vec<&'b Expression<'b>>> {
         let writes = self.semantic.scoping().get_resolved_references(symbol).filter(|each| each.is_write());
-        let assigned = writes.map(|write| match self.kind(self.parent(write.node_id())) {
+        let values = writes.map(|write| match self.kind(self.parent(write.node_id())) {
             AstKind::AssignmentExpression(assignment)
-                if assignment.operator == AssignmentOperator::Assign
-                    && matches!(assignment.left, AssignmentTarget::AssignmentTargetIdentifier(_)) =>
+                if matches!(assignment.left, AssignmentTarget::AssignmentTargetIdentifier(_)) =>
             {
-                Some(&assignment.right)
+                assigned(assignment.operator, &assignment.right)
             }
             _ => None,
         });
-        assigned.collect()
+        values.collect()
     }
 
     /// The function that a name of the module is declared as.
@@ -238,22 +237,20 @@ impl<'b> Module<'b> {
         })
     }
 
-    /// The values added to a list by `list.push(..)`, `list.unshift(..)` or, for a set, `list.add(..)`.
-    pub fn added(&self, symbol: SymbolId) -> Vec<&'b Expression<'b>> {
-        let calls = self.uses(symbol).filter_map(|id| {
-            let (member, AstKind::StaticMemberExpression(name)) = self.above(id) else {
-                return None;
-            };
-            let AstKind::CallExpression(call) = self.above(member).1 else {
-                return None;
-            };
-            let is_adding = matches!(name.property.name.as_str(), "push" | "unshift" | "add");
-            (is_adding && call.callee.span().contains_inclusive(name.span)).then_some(&call.arguments)
-        });
-        let given = calls.flatten().filter_map(|argument| match argument {
-            Argument::SpreadElement(spread) => Some(&spread.argument),
-            other => other.as_expression(),
-        });
-        given.collect()
+    /// Whether a name only stands for one of the run, as in `declare const require: NodeRequire`.
+    pub fn is_ambient(&self, symbol: SymbolId) -> bool {
+        let id = self.semantic.scoping().symbol_declaration(symbol);
+        match (self.kind(id), self.kind(self.parent(id))) {
+            (AstKind::Function(function), _) => function.declare,
+            (_, AstKind::VariableDeclaration(variables)) => variables.declare,
+            _ => false,
+        }
+    }
+}
+
+pub fn is_named(key: &PropertyKey, name: &str) -> bool {
+    match key {
+        PropertyKey::StaticIdentifier(key) => key.name == name,
+        other => key_name(other).as_deref() == Some(name),
     }
 }

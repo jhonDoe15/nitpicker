@@ -3969,7 +3969,8 @@ unused ([#6208](https://github.com/jhonDoe15/nitpicker/issues/6208)):
 A loader that is itself unused, or that is a test, uses nothing, and a folder that is only listed or read as text
 is not loaded. Names that the code keeps for an ending without code (`.filter((f) => f.endsWith('.json'))`) use no
 code files; the same condition in an `if` is not read. Patterns count by their folder and what they leave open, not
-file by file. A folder that a constant or a function of another module holds, or that a method gets through a
+file by file. A written list counts as complete until the same module changes it; a function that gets the list and
+adds to it is not seen. A folder that a constant or a function of another module holds, or that a method gets through a
 parameter typed as a class, is not followed. When the code does not say which folder it is (`import(name)` with a name from outside), the files are
 still reported: name them in `layout.entryPoints`. This part needs the engine; without it, a note says that
 the search did not run.

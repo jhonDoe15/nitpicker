@@ -1,6 +1,6 @@
 //! What a call answers with: of `path`, `fs`, a glob library, a method of a list or a text, or a function of the
 //! module.
-use super::super::module::{Function, key_name};
+use super::super::module::{Function, is_named};
 use super::super::pattern::kept_data_ending;
 use super::super::shape::{is_true, listed, option};
 use super::super::text::{Tail, Text};
@@ -94,7 +94,7 @@ impl<'b> Reader<'_, 'b> {
             (_, name) if READ_FOLDER.contains(&name) => vec![listed(call)],
             (_, "map" | "flatMap") => first.map_or_else(unknown, |callback| self.mapped(callback, object, depth)),
             (_, "filter") => {
-                let ending = first.and_then(Function::written).and_then(kept_data_ending);
+                let ending = first.and_then(Function::written).and_then(|kept| kept_data_ending(self.module, kept));
                 let kept = |text: Text| match &ending {
                     Some(end) if text.tail != Tail::None => Text { end: end.clone(), ..text },
                     _ => text,
@@ -191,7 +191,7 @@ impl<'b> Reader<'_, 'b> {
             return None;
         };
         self.module.class_around(this.node_id.get())?.body.body.iter().find_map(|element| match element {
-            ClassElement::MethodDefinition(method) if key_name(&method.key).as_deref() == Some(name) => {
+            ClassElement::MethodDefinition(method) if is_named(&method.key, name) => {
                 Some(Function::Plain(&method.value))
             }
             _ => None,

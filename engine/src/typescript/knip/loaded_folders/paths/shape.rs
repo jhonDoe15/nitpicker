@@ -1,7 +1,7 @@
 //! The parts of a call that say which files it answers with.
-use super::module::{Function, key_name};
+use super::module::key_name;
 use super::text::Text;
-use oxc_ast::ast::{ArrowFunctionBody, CallExpression, Expression, ObjectExpression, ObjectPropertyKind, Statement};
+use oxc_ast::ast::{CallExpression, Expression, ObjectExpression, ObjectPropertyKind};
 
 pub fn property<'b>(object: &'b ObjectExpression<'b>, name: &str) -> Option<&'b Expression<'b>> {
     object.properties.iter().find_map(|property| match property {
@@ -31,19 +31,4 @@ pub fn is_deep(call: &CallExpression) -> bool {
 /// The names that `readdir` answers with.
 pub fn listed(call: &CallExpression) -> Text {
     if is_deep(call) { Text::unknown_path() } else { Text::unknown() }
-}
-
-/// The value a callback answers with.
-pub fn returned<'b>(function: Function<'b>) -> Option<&'b Expression<'b>> {
-    let body = match function {
-        Function::Plain(function) => &function.body.as_ref()?.statements,
-        Function::Arrow(arrow) => match &arrow.body {
-            ArrowFunctionBody::FunctionBody(body) => &body.statements,
-            answer => return answer.as_expression(),
-        },
-    };
-    body.iter().find_map(|statement| match statement {
-        Statement::ReturnStatement(answer) => answer.argument.as_ref(),
-        _ => None,
-    })
 }

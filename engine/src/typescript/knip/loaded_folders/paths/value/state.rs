@@ -1,5 +1,6 @@
 //! What is known so far of the names and functions of a module, so that each is read once, also when it is set from
 //! itself.
+use super::super::changes::Field;
 use super::Texts;
 use oxc_semantic::SymbolId;
 use std::cell::{Cell, RefCell};
@@ -11,9 +12,11 @@ const MAX_PASSES: usize = 3;
 const MAX_READS: usize = 20_000;
 const NOTHING_OPEN: usize = usize::MAX;
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub enum Part {
     Name(SymbolId),
+    Property(SymbolId, String),
+    Field(Field),
     Function(u32),
 }
 
@@ -47,23 +50,23 @@ impl State {
         left > 0
     }
 
-    fn so_far(&self, part: Part) -> Option<Texts> {
-        if let Some(texts) = self.known.borrow().get(&part) {
+    fn so_far(&self, part: &Part) -> Option<Texts> {
+        if let Some(texts) = self.known.borrow().get(part) {
             return Some(texts.clone());
         }
         let open = self.open.borrow();
-        let at = open.iter().position(|(each, _)| *each == part)?;
+        let at = open.iter().position(|(each, _)| each == part)?;
         self.lowest.set(self.lowest.get().min(at));
         Some(open[at].1.clone())
     }
 
     /// The values of a part, read by `read`, which may ask for the same part again.
     pub fn settled(&self, part: Part, read: impl Fn() -> Texts) -> Texts {
-        if let Some(texts) = self.so_far(part) {
+        if let Some(texts) = self.so_far(&part) {
             return texts;
         }
         let at = self.open.borrow().len();
-        self.open.borrow_mut().push((part, Texts::new()));
+        self.open.borrow_mut().push((part.clone(), Texts::new()));
         let before = self.lowest.replace(NOTHING_OPEN);
         let mut found = Texts::new();
         for _ in 0..MAX_PASSES {
