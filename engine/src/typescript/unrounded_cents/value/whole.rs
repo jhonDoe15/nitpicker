@@ -18,7 +18,10 @@ impl<'b> Values<'_, 'b> {
         });
         let Some(region) = outermost.last() else { return false };
         let region = self.nodes.semantic.nodes().kind(region).span();
-        let texts: Vec<&str> = product.factors.iter().map(|factor| self.nodes.text(factor.span())).collect();
+        let mut texts: Vec<&str> = product.factors.iter().map(|factor| self.nodes.text(factor.span())).collect();
+        if let (_, AstKind::VariableDeclarator(declarator)) = self.nodes.above(product.id) {
+            texts.extend(declarator.id.get_binding_identifier().map(|name| name.name.as_str()));
+        }
         self.nodes.within(region).any(|(_, kind)| {
             if let AstKind::BinaryExpression(rest) = kind
                 && rest.operator == BinaryOperator::Remainder

@@ -76,9 +76,21 @@ impl<'b> Flow<'_, 'b> {
             (Some("JSON"), "stringify") => self.up(walk, id),
             (Some("Math") | None, _) if SAME.contains(&name) => self.up(walk, id),
             _ if words(name).iter().any(|word| word.starts_with("round")) => walk.rounded = true,
+            (None, "floor") if self.is_lodash(call) => self.cut(walk, id, Way::Down, call.span, inner),
+            (None, "ceil") if self.is_lodash(call) => self.cut(walk, id, Way::Up, call.span, inner),
             (None, _) => self.local(walk, id, call, name, at),
             _ => {}
         }
+    }
+
+    fn is_lodash(&self, call: &CallExpression<'b>) -> bool {
+        let Expression::Identifier(identifier) = call.callee.without_parentheses() else { return false };
+        let Some(symbol) = self.nodes.symbol(identifier) else { return false };
+        let declared = self.nodes.semantic.scoping().symbol_declaration(symbol);
+        std::iter::once(declared).chain(self.nodes.semantic.nodes().ancestor_ids(declared)).any(|id| {
+            matches!(self.nodes.semantic.nodes().kind(id), AstKind::ImportDeclaration(import)
+                if import.source.value.as_str().is_some_and(|source| source.starts_with("lodash")))
+        })
     }
 
     fn local(&self, walk: &mut Walk, id: NodeId, call: &'b CallExpression<'b>, name: &str, at: usize) {

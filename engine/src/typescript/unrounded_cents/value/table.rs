@@ -3,15 +3,25 @@ use crate::typescript::unrounded_cents::flow::callee;
 use crate::typescript::unrounded_cents::known::data::{Data, data};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, IdentifierReference};
+use oxc_span::GetSpan;
 
 const ITEMS: [&str; 7] = ["map", "flatMap", "forEach", "find", "filter", "some", "every"];
 const DEPTH: usize = 4;
 
 impl<'b> Values<'_, 'b> {
     pub fn numbers(&self, expression: &'b Expression<'b>) -> Option<Vec<f64>> {
-        let found = self.table(expression, 0)?;
+        let found = self.table(expression, 0).filter(|_| !self.is_written_to(expression))?;
         let numbers: Option<Vec<f64>> = found.iter().map(number).collect();
         numbers.filter(|all| !all.is_empty())
+    }
+
+    fn is_written_to(&self, expression: &Expression) -> bool {
+        let written = self.nodes.text(expression.span());
+        self.nodes.semantic.nodes().iter().any(|node| match node.kind() {
+            AstKind::AssignmentExpression(found) => self.nodes.text(found.left.span()) == written,
+            AstKind::UpdateExpression(found) => self.nodes.text(found.argument.span()) == written,
+            _ => false,
+        })
     }
 
     pub fn numbers_of(&self, name: &'b IdentifierReference<'b>) -> Option<Vec<f64>> {

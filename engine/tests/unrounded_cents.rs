@@ -29,6 +29,7 @@ cases!(an_amount_that_need_not_be_whole_cents_is_silent, "silent/services");
 cases!(right_and_wrong_amounts_of_a_shop_server_are_told_apart, "mixed/shop-server");
 cases!(right_and_wrong_amounts_of_a_next_shop_are_told_apart, "mixed/next-shop");
 cases!(shapes_found_by_review_are_told_apart, "mixed/from-review");
+cases!(more_shapes_found_by_review_are_told_apart, "mixed/from-review-2");
 
 fn said(group: &str, code: &str) -> String {
     let stripe = "import Stripe from 'stripe';\nconst stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);\n";
