@@ -42,15 +42,14 @@ describe('the output blocks of the documentation', () => {
   });
 
   it('quotes the real message in the README example', () => {
-    const rule = read('engine/src/typescript/rules/defaults/no_falsy_default.rs');
-    const quoted = [
-      'is replaced by the default whenever it is falsy',
-      "so `0`, `''` and `false` count as not given.",
-      '`undefined` with `??`',
-    ];
+    const messages = read(
+      'languages/typescript/preset/eslint-plugin/rules/loops/advice/messages.mts',
+    );
 
-    expect(quoted.filter((part) => !rule.includes(part))).toEqual([]);
-    expect(quoted.filter((part) => !read('README.md').includes(part))).toEqual([]);
+    expect(messages).toContain('This runs {{callee}} once per item of a loop');
+    expect(read('README.md')).toContain(
+      'This runs `database.findCustomer()` once per item of a loop\n',
+    );
   });
 
   it('links the examples page from the README and the usage guide', () => {

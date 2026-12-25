@@ -9,29 +9,27 @@ It is not an AI. It compares your code with a fixed set of rules.
 
 ## An example
 
-A shop gives every customer 10% off, unless a different discount is set for them. In TypeScript, that could
-look like this:
+A shop sends a thank-you message for every order. For each one, the program first looks up the customer in the
+database:
 
 ```ts
-const discount = customer.discount || STANDARD_DISCOUNT;
+for (const order of orders) {
+  const customer = await database.findCustomer(order.customerId);
+  sendThankYou(customer);
+}
 ```
 
-It reads well, and it works when you try it. But set a customer's discount to `0`, and they still get 10%
-off, because `||` treats zero as "nothing was set".
+It works. But it is like driving to the supermarket once for every item on your shopping list. With 10 orders,
+nobody notices. With 1,000 orders, the program goes to the database 1,000 times, and everyone waits.
 
-nitpicker points at the line and says (shortened):
+nitpicker points at the slow line and tells you:
 
 ```text
-`customer.discount` is replaced by the default whenever it is falsy,
-so `0`, `''` and `false` count as not given.
-Default only `undefined` with `??`
+This runs `database.findCustomer()` once per item of a loop
 ```
 
-So you change two characters. `??` uses the standard discount only when no discount was set, so zero stays zero:
-
-```ts
-const discount = customer.discount ?? STANDARD_DISCOUNT;
-```
+It also tells you what to do instead: ask for all the customers together, before the messages go out. That turns
+1,000 trips into one.
 
 ## Why it exists
 
@@ -42,7 +40,7 @@ nitpicker is built to keep it out, with three ideas.
 
 **One way to do each thing.** Take a function that can fail. One stops with an error. Another quietly returns
 an empty list, as if there was nothing to find. When both happen in one project, you have to open every
-function to know which it is. nitpicker doesn't let a failure pass quietly, so you already know.
+function to know which it is. nitpicker doesn't let a failure pass quietly, so you rarely have to wonder.
 
 **Rules, not taste.** "I would have written it differently" helps nobody. A rule here has to prevent a real
 problem, and it is the same for everyone, people and AI alike. Where two ways are equally good, such as how far
@@ -89,8 +87,9 @@ nitpicker is still before version 1.0, so the rules can change from one version 
 
 ## What it looks for
 
-- **Code that does something other than it seems to**, like the discount above.
-- **Code that will be slow later**, such as asking the database a thousand times when once is enough.
+- **Code that gets slow as you grow**, like the thousand trips above.
+- **Code that does something other than it seems to**, such as a discount of 0% that is treated as if no discount
+  was set.
 - **Code that is hard to change**, such as the same thing written twice.
 - **Tests that prove nothing**, because they pass even when the code is broken.
 
