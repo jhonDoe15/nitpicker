@@ -18,6 +18,7 @@ import {
   stopReuseAhead,
   takeReuseAhead,
 } from '../reuse-ahead.mts';
+import { claimPlannedReview } from './planned-runs.mts';
 import { pollsWhile, STAMPS_FILE, started, type Started } from '../reuse-files.mts';
 import { REUSE_PART, reuseRequest, reviewRequest, sourceStamps } from '../reuse-request.mts';
 import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
@@ -187,6 +188,14 @@ describe('the review rules started before Gradle from its module plan', () => {
 
     expect(existsSync(ahead)).toBe(false);
     expect(new Set(reuseRunsFrom(added).map(({ folder }) => folder)).size).toBe(2);
+  });
+
+  it('claims nothing under a key no run was started with', () => {
+    const added = vi.spyOn(started, 'add');
+    claimPlannedReview('planned:never-started', 'request');
+
+    expect(added).not.toHaveBeenCalled();
+    added.mockRestore();
   });
 
   it('is not planned for a project with too few sources', () => {

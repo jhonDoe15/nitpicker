@@ -56,17 +56,13 @@ function plannedProjects(reportBase: string, plan: unknown): readonly unknown[] 
 }
 
 function withPublished(plan: unknown, projects: readonly unknown[]): readonly unknown[] {
-  const flags = new Map(
-    listOf(plan).map((entry) => [
-      textOf(fieldOf(entry, 'key')),
-      fieldOf(fieldOf(entry, 'manifest'), 'published'),
-    ]),
-  );
-  const ordered = [...flags.keys()].toSorted((left, right) => left.localeCompare(right));
-  return projects.map((project, index) => ({
-    ...fieldsOf(project),
-    published: flags.get(ordered[index] ?? ''),
-  }));
+  return listOf(plan)
+    .map((entry) => ({
+      key: textOf(fieldOf(entry, 'key')),
+      published: fieldOf(fieldOf(entry, 'manifest'), 'published'),
+    }))
+    .toSorted((left, right) => left.key.localeCompare(right.key))
+    .map(({ published }, index) => ({ ...fieldsOf(projects[index]), published }));
 }
 
 /**
