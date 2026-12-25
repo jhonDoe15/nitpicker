@@ -4,6 +4,7 @@ pub mod clients;
 pub mod crates;
 pub mod dropped;
 pub mod files;
+pub mod failures;
 pub mod flags;
 pub mod honesty;
 pub mod http;
@@ -60,6 +61,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(honesty::assertion::TestWithoutAssertion),
         Box::new(honesty::sleep::SleepBeforeAssertion),
         Box::new(sql::UncommittedTransaction),
+        Box::new(failures::in_transaction::IgnoredFailureInTransaction::default()),
         Box::new(sql::formatted::FormattedQuery),
         Box::new(http::axum_paths::AxumPathSyntax),
         Box::new(memory::UnboundedInputAllocation),

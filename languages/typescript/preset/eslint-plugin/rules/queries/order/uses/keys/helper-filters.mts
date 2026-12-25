@@ -1,8 +1,9 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
 import {
   isFunctionNode,
   resolveConstant,
+  soleDefinition,
   stringValue,
 } from '../../../../analysis/constant-resolution.mts';
 import { functionAt } from '../../../../analysis/imported/source-modules.mts';
@@ -13,6 +14,7 @@ import { declaredLabel } from '../table-names.mts';
 import {
   columnOf,
   isClosed,
+  isOptional,
   isValue,
   valueTexts,
   type Column,
@@ -28,6 +30,7 @@ type Slot = {
   readonly sources: readonly Part[];
 };
 
+const { DefinitionType } = TSESLint.Scope;
 const MAX_HELPERS = 4;
 
 function givenSlot(pattern: TSESTree.Node, value: Part | undefined): Slot {
@@ -120,6 +123,7 @@ function passedValue({ tables, node }: Part): Passed {
     label: tables.labelOf(unwrapped(node)),
     column: stringValue(target) === undefined ? columnOf(tables, target) : undefined,
     isValue: isValue(tables, node),
+    isOptional: isOptional(tables, node),
     texts: valueTexts(tables, target),
   };
 }
@@ -129,7 +133,13 @@ function passedBy({ pattern, value, column, sources }: Slot): (readonly [string,
   if (name === undefined || (value === undefined && sources.length === 0)) {
     return [];
   }
-  const open = { label: `(${name})`, column, isValue: isClosed(sources), texts: [] };
+  const open = {
+    label: `(${name})`,
+    column,
+    isValue: isClosed(sources),
+    isOptional: false,
+    texts: [],
+  };
   return [[name, value === undefined ? open : passedValue(value)]];
 }
 
@@ -139,6 +149,18 @@ function passedValues(own: Tables, given: readonly Slot[]): ReadonlyMap<string, 
     appendAll(slots, innerSlots(own, slot));
   }
   return new Map(slots.flatMap(passedBy));
+}
+
+function takenColumn(module: FileContext, node: TSESTree.Node): Column | undefined {
+  const definition =
+    node.type === AST_NODE_TYPES.Identifier ? soleDefinition(module, node) : undefined;
+  if (definition?.type !== DefinitionType.Variable || definition.node.init === null) {
+    return undefined;
+  }
+  const { id, init } = definition.node;
+  const properties = id.type === AST_NODE_TYPES.ObjectPattern ? id.properties : [];
+  const property = properties.find(({ value }) => value === definition.name);
+  return property && { owner: declaredLabel(module, unwrapped(init)), name: staticKey(property) };
 }
 
 function calledPart(tables: Tables, call: TSESTree.CallExpression): Part | undefined {
@@ -151,7 +173,13 @@ function calledPart(tables: Tables, call: TSESTree.CallExpression): Part | undef
     return undefined;
   }
   const node = soleReturnedValue(place.node);
-  const own = { ...tables, ...tablesIn(place.module, new Map()), depth: depth + 1 };
+  const written = tables.labelOf(call);
+  const own: Tables = {
+    ...tables,
+    ...tablesIn(place.module, new Map()),
+    depth: depth + 1,
+    pick: (condition) => tables.pick(`${written} ${condition}`),
+  };
   const passed = passedValues(own, argumentSlots(place.node.params, tables, call));
   return node && { node, tables: { ...own, ...tablesIn(place.module, passed) } };
 }
@@ -159,11 +187,12 @@ function calledPart(tables: Tables, call: TSESTree.CallExpression): Part | undef
 export function tablesIn(
   module: FileContext,
   passed: ReadonlyMap<string, Passed>,
-): Pick<Tables, 'called' | 'labelOf' | 'module' | 'passed' | 'resolve'> {
+): Pick<Tables, 'called' | 'labelOf' | 'module' | 'passed' | 'resolve' | 'taken'> {
   return {
     module,
     passed,
     called: calledPart,
+    taken: (node) => takenColumn(module, node),
     resolve: (node) => resolveConstant(module, node),
     labelOf: (node) => passed.get(nameOf(node) ?? '')?.label ?? declaredLabel(module, node),
   };

@@ -274,7 +274,7 @@ abstract class ReviewFixes {
             try {
                 run();
                 done = true;
-            } catch (IOException e) {
+            } catch (IOException e) { // swallowed
                 LOG.debug("try", e);
             }
             n++;

@@ -1,0 +1,1 @@
+export function run(handlers: Handler[]) { [...handlers].sort((a, b) => a.rank - b.rank)[0]?.(); }

@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import { planMonorepo } from '../plan/inspect.mts';
-import { selectionOf, submodulePaths, withRequestedAnalyzers } from './selection-plan.mts';
+import {
+  selectionOf,
+  submodulePaths,
+  warnOfBasePlan,
+  withRequestedAnalyzers,
+} from './selection-plan.mts';
 import type { MonorepoPlan, ProjectRow } from '../project-types.mts';
 
 const git = useGitFixtures();
@@ -91,5 +96,44 @@ describe('the selection of a monorepo run', () => {
         { path: 'c', selected: false },
       ],
     ]);
+  });
+});
+
+describe('a base whose project plan cannot be read', () => {
+  it('is told once, with the reason, and a readable base says nothing', () => {
+    const { root } = git.createGitRepository(
+      { 'nitpicker.config.json': '{"projects":["gone"]}', 'web/package.json': '{}' },
+      { baseRef: 'base' },
+    );
+    writeFiles(root, { 'nitpicker.config.json': '{"projects":["web"]}' });
+    const written: string[] = [];
+    const stderr = { write: (text: string) => written.push(text) };
+
+    const { comparison } = selectionOf(plan(root), {
+      options: { all: false, staged: false, baseRef: 'base' },
+      environment: {},
+    });
+    warnOfBasePlan(comparison, stderr);
+    warnOfBasePlan({ changed: [] }, stderr);
+
+    expect(written).toEqual([
+      'nitpicker: The base\'s project plan cannot be read (nitpicker.config.json: "projects" lists gone, which is not a folder under the base); settings from the base\'s projects list are ignored.\n',
+    ]);
+  });
+
+  it('is not read when the change cannot touch the plan', () => {
+    const { root } = git.createGitRepository(
+      { 'nitpicker.config.json': '{"projects":["web"]}', 'web/a.ts': 'export {};\n' },
+      { baseRef: 'base' },
+    );
+    writeFiles(root, { 'web/a.ts': 'export const a = 1;\n' });
+
+    const { comparison } = selectionOf(plan(root), {
+      options: { all: false, staged: false, baseRef: 'base' },
+      environment: {},
+    });
+
+    expect(comparison.basePlanProblem).toBeUndefined();
+    expect(comparison.basePlan).toEqual(plan(root));
   });
 });

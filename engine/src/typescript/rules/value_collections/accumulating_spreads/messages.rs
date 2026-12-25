@@ -52,3 +52,11 @@ pub fn text_of(kind: Kind, path: &str) -> String {
         Kind::LoopArray => message(LEAD, &format!("use {ARRAYS}, or declare the array const before the loop and push onto it")),
     }
 }
+
+/// The message of a property that is spread into its own next value.
+pub fn property_text(name: &str) -> String {
+    format!(
+        "Spreading `{name}` into its own next value copies it on every pass, which is quadratic: collect the new entries in a const \
+         array or object, and write `{name}` once after the loop. An exception fits only when the input stays small."
+    )
+}

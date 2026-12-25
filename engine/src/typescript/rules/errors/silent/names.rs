@@ -45,6 +45,24 @@ fn words(run: &str) -> Vec<String> {
     found
 }
 
+fn words_of(text: &str) -> Vec<String> {
+    text.split(|letter: char| !letter.is_ascii_alphabetic()).flat_map(words).collect()
+}
+
+fn has_any(found: &[String], list: &[&str]) -> bool {
+    found.iter().any(|word| list.contains(&word.as_str()))
+}
+
+pub fn says_failure(text: &str) -> bool {
+    let found = words_of(text);
+    has_any(&found, &["fail", "failed", "failure", "error", "errored"]) && !has_any(&found, &["no", "not", "without"])
+}
+
+pub fn is_failure_name(name: &str) -> bool {
+    let settings = ["default", "defaults", "fallback", "max", "limit", "ignore", "ignored"];
+    says_failure(name) && !has_any(&words_of(name), &settings)
+}
+
 pub fn names_log(receiver: &str) -> bool {
     receiver.split(|letter: char| !letter.is_ascii_alphabetic()).flat_map(words).any(|word| LOG_WORD.is_match(&word))
 }
