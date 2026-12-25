@@ -14,7 +14,9 @@ pub enum Stored {
 
 impl Flow {
     /// The value an argument gives a parameter: what is passed, or the default.
-    pub(super) fn argument(&self, module: usize, given: &[Item], to: (usize, FunctionId), index: usize) -> Value {
+    pub(super) fn argument(&self, module: usize, call: Id, to: (usize, FunctionId), index: usize) -> Value {
+        let caller = self.world.module(module);
+        let Kind::Call { given, .. } = caller.kind(call) else { return Value::outside() };
         if given.iter().take(index + 1).any(|item| item.spread) {
             return given.iter().fold(Value::default(), |all, item| {
                 let value = self.value_at(module, item.value);
@@ -32,7 +34,7 @@ impl Flow {
             None => parameter.and_then(|parameter| parameter.default).map_or_else(Value::default, |default| {
                 let made = self.value_at(to.0, default);
                 let foreign = |root: &Root| !matches!(root, Root::Made(..));
-                if made.all().iter().any(foreign) { Value::outside() } else { made }
+                if made.all().iter().any(foreign) { Value::outside() } else { Value::one(Root::Made(module, call)) }
             }),
         }
     }
@@ -47,9 +49,8 @@ impl Flow {
         root: Root,
     ) -> Value {
         let code = self.world.module(module);
-        let Kind::Call { given, .. } = code.kind(call) else { return Value::outside() };
         match root {
-            Root::Parameter(home, function, index) if (home, function) == to => self.argument(module, given, to, index),
+            Root::Parameter(home, function, index) if (home, function) == to => self.argument(module, call, to, index),
             Root::This | Root::Field(..) => match receiver {
                 Some(object) if matches!(code.kind(object), Kind::This) => Value::one(root),
                 Some(object) => {
