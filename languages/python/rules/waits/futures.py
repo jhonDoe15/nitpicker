@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, finding, functions_of, own_nodes
+from nodes.names import name_loads
 from security.support import exempt
 
 RULE = "future-without-exception"
@@ -37,16 +38,6 @@ def created_futures(function, context):
             yield target.id, node
 
 
-def loads(function, name):
-    return [
-        node
-        for node in ast.walk(function)
-        if isinstance(node, ast.Name)
-        and node.id == name
-        and isinstance(node.ctx, ast.Load)
-    ]
-
-
 def method_use(attribute, nested, context):
     if attribute.attr in FAILING:
         return "fails"
@@ -76,7 +67,7 @@ def use_of(ref, own, context):
 
 def never_fails(name, function, context):
     own = {id(node) for node in own_nodes(function)}
-    uses = {use_of(ref, own, context) for ref in loads(function, name)}
+    uses = {use_of(ref, own, context) for ref in name_loads(function, name)}
     return "callback" in uses and not uses & {"fails", "handed"}
 
 

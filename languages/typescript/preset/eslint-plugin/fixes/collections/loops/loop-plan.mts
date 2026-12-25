@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { typeServices, type Context } from '../../../rules/security/security-values.mts';
-import { contains } from '../../../rules/typed/node-views.mts';
+import { contains } from '../../../rules/analysis/ancestry/ancestry.mts';
 import { allOf, type FixPlans } from '../../edits/plans.mts';
 import { hasCommentIn, replacing, type FixPlan } from '../../support/ranges.mts';
 import { accumulationOf, type Accumulation, type Write, type WriteParser } from './loop-writes.mts';

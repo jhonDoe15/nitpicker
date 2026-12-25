@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { referencesOf } from '../../../analysis/constant-resolution.mts';
-import { outermostWrapper } from '../../../typed/node-views.mts';
+import { outermostWrapper } from '../../../analysis/ancestry/ancestry.mts';
 import { importedFunction, type ModuleBindings } from '../../imported-names.mts';
 import { memberName, type Context } from '../../security-values.mts';
 import { configState, isAbsent } from '../http-config.mts';

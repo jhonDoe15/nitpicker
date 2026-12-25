@@ -1,7 +1,6 @@
-import { readHeadPolicy, readLayout as untypedReadLayout } from '../head-policy.mts';
+import { readHeadPolicy, readLayout } from '../head-policy.mts';
 import { testRunnerFor } from './detect-runner.mts';
 import { runnerCommand } from './script-command.mts';
-import type { DetectionLayout } from './typed/command-types.mts';
 
 type ProjectRunnerOptions = {
   readonly projectRoot: string;
@@ -23,8 +22,6 @@ type DetectedRunner = {
 };
 
 type ProjectRunner = DetectedRunner & { readonly command: RunnerCommand };
-
-const readLayout: () => DetectionLayout = untypedReadLayout;
 
 const NO_COMMAND: RunnerCommand = {
   environment: {},

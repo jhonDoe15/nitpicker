@@ -1,5 +1,6 @@
 //! `filterFirst`, `findAsBoolean` and `mapFlat` of `array-steps.mts`.
-use super::{method_call, number_value, outer};
+use crate::typescript::rules::value_collections::costly_forms::runs::number_value;
+use super::{method_call, outer};
 use crate::typescript::rules::repeated_runs::{member_name, unwrapped};
 use crate::typescript::rules::support::view::{Node, Value};
 

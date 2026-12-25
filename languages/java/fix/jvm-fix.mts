@@ -1,16 +1,16 @@
 import { fixerError } from '../../../core/fix/tool-steps/commands/fix-command.mts';
-import { excludedBy } from '../../../core/fix/tool-steps/fix-files.mts';
-import { SHARED_RECIPES } from '../../../core/fix/recipes/shared-recipes.mts';
 import {
+  excludedBy,
   changedFiles,
   collectFixFiles,
-  linkNote,
   readBytes,
   rewrittenPaths,
-  runRecipes,
-  sharedInputs,
-} from '../../../core/fix/typed/views/fix-views.mts';
-import type { Bytes } from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/fix/tool-steps/fix-files.mts';
+import { SHARED_RECIPES } from '../../../core/fix/recipes/shared-recipes.mts';
+import { linkNote } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { runRecipes } from '../../../core/fix/engine/run-recipes.mts';
+import { sharedInputs } from '../../../core/fix/recipes/shared-inputs.mts';
+import type { Bytes } from '../../../core/fix/typed/command-types.mts';
 import type {
   FixFile,
   FixOutcome,

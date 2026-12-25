@@ -1,0 +1,172 @@
+=== a price of a table with literal values
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+const PLANS = [{ id: 'pro', price: 500 }, { id: 'team', price: 1500 }];
+export async function POST(request: Request) {
+  const { planId } = await request.json();
+  const plan = PLANS.find((each) => each.id === planId);
+  await stripe.paymentIntents.create({ amount: plan?.price ?? 0, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a schema of a package that the action cannot read
+--- app/actions.ts
+'use server';
+import { purchase } from '@shop/schemas';
+import { actionClient } from '../lib/safe-action';
+import { stripe } from '../lib/stripe';
+export const buy = actionClient.schema(purchase).action(async ({ parsedInput }) => {
+  await stripe.paymentIntents.create({ amount: parsedInput.price, currency: 'usd' });
+});
+=== a mounted check of the price covers the routes under its path
+--- server/index.ts
+import express from 'express';
+import { verifyPrice } from '@shop/pricing';
+import { stripe } from './stripe';
+const app = express();
+app.use('/api/pay', verifyPrice);
+app.post('/api/pay', async (req, res) => {
+  const { productId, price } = req.body;
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+  res.sendStatus(204);
+});
+=== a project middleware that compares the price
+--- server/index.ts
+import express from 'express';
+import { stripe } from './stripe';
+import { known } from './known';
+const app = express();
+app.post('/pay', known, async (req, res) => {
+  const { productId, price } = req.body;
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+  res.sendStatus(204);
+});
+--- server/known.ts
+import { db } from './db';
+export async function known(req, res, next) {
+  const product = await db.product.findUnique({ where: { id: req.body.productId } });
+  if (product.price !== req.body.price) {
+    return res.sendStatus(409);
+  }
+  next();
+}
+=== a cart that the server builds from the ids of the request
+--- server/pay.ts
+import { stripe } from './stripe';
+import { Product } from './product';
+export async function pay(req, res) {
+  const lines = await Promise.all(
+    req.body.items.map(async (item) => {
+      const product = await Product.findById(item.id);
+      return { price: product.price, quantity: item.quantity };
+    }),
+  );
+  let total = 0;
+  for (const line of lines) {
+    total += line.price * line.quantity;
+  }
+  await stripe.paymentIntents.create({ amount: Math.round(total * 100), currency: 'usd' });
+  res.sendStatus(204);
+}
+=== a stored price chosen by the size the request asks for
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { productId, size } = req.body;
+  const product = await db.product.findUnique({ where: { id: productId } });
+  let amount;
+  switch (size) {
+    case 'large':
+      amount = product.largePrice;
+      break;
+    default:
+      amount = product.price;
+  }
+  await stripe.paymentIntents.create({ amount, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== a function that recurses is left alone
+--- server/pay.ts
+import { stripe } from './stripe';
+function settle(price) {
+  return price > 0 ? settle(price - 1) : price;
+}
+export async function pay(req, res) {
+  await stripe.paymentIntents.create({ amount: settle(0), currency: 'usd', metadata: { productId: req.body.id } });
+  res.sendStatus(204);
+}
+=== lines built in a loop from stored products
+--- app/api/orders/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { items } = await request.json();
+  const lines: any[] = [];
+  for (const item of items) {
+    const product = await db.product.findUnique({ where: { id: item.productId } });
+    if (!product) {
+      return new Response(null, { status: 404 });
+    }
+    lines.push({ name: product.name, unitPrice: product.price, quantity: item.quantity });
+  }
+  await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: lines.map((line) => ({
+      price_data: { currency: 'usd', unit_amount: line.unitPrice, product_data: { name: line.name } },
+      quantity: line.quantity,
+    })),
+  });
+  return new Response(null, { status: 204 });
+}
+=== a wrapper that asks for a permission
+--- app/api/bookings/[id]/route.ts
+import { guarded } from '../../../../lib/api';
+import { stripe } from '../../../../lib/stripe';
+export const PATCH = guarded('bookings.manage', async (request: Request) => {
+  const { bookingId, price } = await request.json();
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { bookingId } });
+  return new Response(null, { status: 204 });
+});
+--- lib/api.ts
+export function guarded(permission: string, run: (request: Request) => Promise<Response>) {
+  return async (request: Request) => run(request);
+}
+=== a catalog kept in a map that checks each price
+--- app/api/orders/route.ts
+import { stripe } from '../../../lib/stripe';
+import { validate } from '../../../lib/validate';
+export async function POST(request: Request) {
+  const data = await request.json();
+  await validate(data.items);
+  await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: data.items.map((item: any) => ({
+      price_data: { currency: 'usd', unit_amount: item.price, product_data: { name: item.name } },
+      quantity: item.quantity,
+    })),
+  });
+  return new Response(null, { status: 204 });
+}
+--- lib/validate.ts
+import { catalog } from './catalog';
+export async function validate(items: { name: string; price: number }[]) {
+  let products: { name: string; cost: number }[];
+  try {
+    products = await catalog.fetch();
+  } catch {
+    products = [{ name: 'gravel', cost: 30 }];
+  }
+  const byName = new Map<string, { name: string; cost: number }>();
+  for (const product of products) {
+    byName.set(product.name, product);
+  }
+  for (const item of items) {
+    const known = byName.get(item.name);
+    if (!known || Math.abs(item.price - known.cost) > 0.01) {
+      throw new Error('price mismatch');
+    }
+  }
+}
+--- lib/catalog.ts
+import { createClient } from '@sanity/client';
+export const catalog = createClient({ projectId: 'shop' });

@@ -2,6 +2,7 @@
 //! ESTree view. `findVariable` is ESLint's: the name looked up along the scope chain at the node.
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::writes::syntax::string_value;
 
 const MAX_RESOLVE_DEPTH: usize = 8;
 const TYPE_WRAPPERS: [&str; 5] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
@@ -47,24 +48,6 @@ pub fn skipped(node: Node) -> Node {
 
 pub fn is_function_node(node: Node) -> bool {
     FUNCTIONS.contains(&node.kind())
-}
-
-pub fn string_value(node: Option<Node>) -> Option<String> {
-    let node = node?;
-    if node.is("Literal") {
-        return match node.get("value") {
-            Value::Text(..) => node.text("value").map(|text| text.into_owned()),
-            _ => None,
-        };
-    }
-    if node.is("TemplateLiteral") && node.nodes("expressions").is_empty() {
-        let quasi = node.nodes("quasis").into_iter().next()?;
-        return match quasi.get("value") {
-            Value::Node(index) => node.view.at(index).text("cooked").map(|text| text.into_owned()),
-            _ => None,
-        };
-    }
-    None
 }
 
 /// `memberName` of `security-values.mts`.
@@ -200,7 +183,7 @@ fn operand_nodes(node: Option<Node>) -> Vec<Node> {
     Vec::new()
 }
 
-fn numeric_value(node: Option<Node>, operands: &[Option<f64>]) -> Option<f64> {
+pub fn numeric_value(node: Option<Node>, operands: &[Option<f64>]) -> Option<f64> {
     let node = node?;
     if node.is("Literal")
         && let Value::Number(value) = node.get("value")

@@ -1,10 +1,10 @@
 //! The fixes DefaultLocale suggests: pass a locale, or move to the call that takes one.
 use crate::engine::source::Up;
+use crate::java::helpers::arguments;
 use super::Context;
 use super::fixes::Fix;
 use super::fix_helpers::qualify_type;
 use super::values::value_name;
-use crate::engine::source::named_children;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -58,11 +58,6 @@ pub fn each(context: &Context, at: Node, locales: &[Locale], build: impl Fn(Fix,
             build(fix, &text)
         })
         .collect()
-}
-
-pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    let list = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    list.into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 /// The end of what is called: the method name, or the written class of a creation.

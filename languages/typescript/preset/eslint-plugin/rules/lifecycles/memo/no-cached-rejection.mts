@@ -1,6 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 import { isThenable } from '../../promises/cannot-reject.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { typeCheckedRule } from '../shared/type-checked-rule.mts';
 import { isFunctionNode } from '../scope/close-scopes.mts';
 import { cacheBinding, checksIdentity, isGuarded, rejectionClears } from './cache-bindings.mts';

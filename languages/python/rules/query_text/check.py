@@ -1,6 +1,6 @@
 import ast
 
-from checks.common import finding
+from checks.common import finding, string_value
 from query_text.problems import OPAQUE, is_full_query, query_text_problem, run_together
 
 RULE = "malformed-query-text"
@@ -19,12 +19,8 @@ def flatten(node):
     return flatten(node.left) + flatten(node.right) if is_concatenation(node) else [node]
 
 
-def plain_text(node):
-    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
-
-
 def text_of(node):
-    plain = plain_text(node)
+    plain = string_value(node)
     if plain is not None:
         return plain
     if isinstance(node, ast.JoinedStr):
@@ -88,7 +84,7 @@ def is_complete(node, text, parents):
 
 def adjacent_problem(operands):
     for left, right in zip(operands, operands[1:]):
-        before, after = plain_text(left), plain_text(right)
+        before, after = string_value(left), string_value(right)
         problem = run_together(before, after) if before is not None and after is not None else None
         if problem is not None:
             return problem

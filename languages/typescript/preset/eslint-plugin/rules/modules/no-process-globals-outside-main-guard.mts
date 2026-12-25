@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, depthFirst, isNode, objectChildren } from '../typed/node-views.mts';
+import { isNode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst, objectChildren } from '../../../../../../shared/traversal.mts';
 
 const PROCESS_MEMBERS = new Set(['argv', 'exit', 'exitCode']);
 

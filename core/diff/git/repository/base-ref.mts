@@ -12,9 +12,6 @@ type BaseRequest = {
   readonly staged: boolean;
 };
 
-const remotesOf: (repositoryRoot: string) => string[] = listRemotes;
-const git: (repositoryRoot: string, args: readonly string[]) => string = runGit;
-
 const COMMIT_ID = /^[0-9a-f]{7,40}$/iu;
 export const CI_TARGET_VARIABLES = [
   'CHANGE_TARGET',
@@ -95,7 +92,7 @@ export function resolveBase({
 }
 
 function inferredBase(repositoryRoot: string, staged: boolean): BaseChoice {
-  const remotes = remotesOf(repositoryRoot);
+  const remotes = listRemotes(repositoryRoot);
   const branch = currentBranch(repositoryRoot);
   const onDefault = defaultBranchAtHead(repositoryRoot, branch);
   const found =
@@ -218,7 +215,7 @@ function localBranchBase(
   if (local === undefined) {
     return undefined;
   }
-  const baseRef = git(repositoryRoot, [REV_PARSE, '--abbrev-ref', local]).trim();
+  const baseRef = runGit(repositoryRoot, [REV_PARSE, '--abbrev-ref', local]).trim();
   return { baseRef, source: 'local-branch' };
 }
 
@@ -281,7 +278,7 @@ function branchName(target: string): string {
 
 function gitOrUndefined(repositoryRoot: string, args: readonly string[]): string | undefined {
   try {
-    return git(repositoryRoot, args);
+    return runGit(repositoryRoot, args);
   } catch (error) {
     if (error instanceof GitCommandError) {
       return undefined;

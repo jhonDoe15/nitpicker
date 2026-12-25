@@ -6,7 +6,8 @@ import {
 } from '../../analysis/constant-resolution.mts';
 import { configState } from '../../security/http/http-config.mts';
 import { memberName, unwrapped, type Context } from '../../security/security-values.mts';
-import { ancestorsOf, nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { settlementChain } from './race-operations.mts';
 import { globalMemberCall, nodesIn } from './syntax-nodes.mts';
 

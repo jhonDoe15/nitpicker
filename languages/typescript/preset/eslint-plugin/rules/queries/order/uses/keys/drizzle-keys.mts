@@ -8,7 +8,8 @@ import {
   unwrapped,
   type Context,
 } from '../../../../security/security-values.mts';
-import { chainOf, nameOf } from '../../../../typed/node-views.mts';
+import { nameOf } from '../../../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../../../shared/traversal.mts';
 import { soleReturnedValue } from '../../../../typed/syntax-views.mts';
 import { tablePlace } from '../table-names.mts';
 import { columnKey, type Fact, type Tables } from './column-facts.mts';

@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { toTerm, type Term } from '../analysis/logic/estree-terms.mts';
-import { key } from '../analysis/logic/term-views.mts';
-import { chainOf, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { key } from '../../../../../../shared/logic/terms.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { isEffectFree, isStable } from './operand-terms.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 

@@ -1,13 +1,16 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { objectOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
-import { mochaMutationOptions, projectMocha } from './typed/runner-tools.mts';
 import type { RunnerCommand, TestOptions } from './typed/runner-types.mts';
 import type { RunnerName } from '../../preset/test-runner/typed/command-types.mts';
 import type { StrykerConfig } from '../../preset/project-configs/project-config-types.mts';
 import { RESTORE_SINON_PLUGIN } from './mocha/mocha.mts';
 import { nodeTestSelection } from './node-test/node-test.mts';
-import { TEST_TIMEOUT_MS } from './test-run.mts';
+import {
+  mochaMutationOptions,
+  projectMocha,
+} from '../../preset/test-runner/test-files/mocha-options.mts';
+import { TEST_TIMEOUT_CEILING_MS } from '../../../../shared/test-timeouts/resolve.mts';
 
 const CUSTOM = 'custom';
 const MOCHA = 'mocha';
@@ -147,7 +150,7 @@ function runnerOptions({ options, runner, command, testFiles }: RunnerRequest): 
       testRunnerNodeArgs: command.nodeArguments,
       jest: jestOptions(command),
       disableTypeChecks: true,
-      timeoutMS: TEST_TIMEOUT_MS,
+      timeoutMS: TEST_TIMEOUT_CEILING_MS,
       timeoutFactor: JEST_TIMEOUT_FACTOR,
     };
   }

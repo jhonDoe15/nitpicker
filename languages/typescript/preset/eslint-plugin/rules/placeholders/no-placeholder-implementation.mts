@@ -9,7 +9,8 @@ import {
   isNonProductionPath,
   placeholderPhrase,
 } from '../../../../../../shared/rules/placeholders/placeholder-comments.mts';
-import { ancestorsOf, chainOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import { standInShape, type Shape } from './stand-in-shapes.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';

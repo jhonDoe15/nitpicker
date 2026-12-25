@@ -1,6 +1,3 @@
-import type TypeScript from 'typescript';
-import { functionUnits as untypedFunctionUnits } from '../../preset/structure/units/function-units.mts';
-
 export type FunctionUnit = {
   readonly name: string;
   readonly kind: string;
@@ -19,7 +16,3 @@ export type FunctionIdentity = {
   ) => Record<string, string | undefined>;
   readonly functionNameAtLine: (line: number | undefined) => string | undefined;
 };
-
-export const functionUnits: (sourceFile: TypeScript.SourceFile) => {
-  readonly units: readonly FunctionUnit[];
-} = untypedFunctionUnits;

@@ -1,6 +1,7 @@
 //! `no-lazy-relation-in-loop`: a lazy TypeORM relation awaited for each item a query loaded, directly
 //! (`await order.customer`, `order.customer.then(...)`, a destructured relation) or through a helper the loop
 //! passes each item to, when the query does not fetch the relation.
+use crate::typescript::rules::support::nodes::{ASSERTIONS, holds, name_of, unwrap};
 use super::fix::add_relation;
 use super::queries::{QueryOrigin, is_fetched, origin_query};
 use super::relations::{helper_relation, lazy_binding, lazy_relation};
@@ -9,7 +10,6 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::leaving_calls::leaves_its_loops;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::contracts::infrastructure::interpolate;
-use crate::typescript::rules::support::nodes::{ASSERTIONS, holds, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -44,10 +44,6 @@ struct Check<'c, 'a, 'v> {
     scopes: &'c Scopes<'a, 'v>,
     source: &'c str,
     found: Vec<(u32, u32, Finding<'v>)>,
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn plain_member(node: Option<Node>) -> Option<Node> {

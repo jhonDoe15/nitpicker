@@ -1,0 +1,249 @@
+=== the browser picks a price id
+--- app/api/checkout/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { priceId, quantity } = await request.json();
+  const session = await stripe.checkout.sessions.create({
+    mode: 'subscription',
+    line_items: [{ price: priceId, quantity }],
+  });
+  return Response.json({ url: session.url });
+}
+=== the request picks a price from a table on the server
+--- app/api/checkout/route.ts
+import { stripe } from '../../../lib/stripe';
+const PRICES = { monthly: { pro: 500, team: 1500 }, yearly: { pro: 5000, team: 15000 } };
+export async function POST(request: Request) {
+  const { cycle, plan } = await request.json();
+  const price = PRICES[cycle][plan];
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== the request picks a plan from a list on the server
+--- app/api/checkout/route.ts
+import { plans } from '../../../lib/plans';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { planId } = await request.json();
+  const plan = plans.find((each) => each.id === planId);
+  if (!plan) {
+    return new Response(null, { status: 404 });
+  }
+  await stripe.paymentIntents.create({ amount: plan.price * 100, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+--- lib/plans.ts
+export const plans = [
+  { id: 'pro', price: 5 },
+  { id: 'team', price: 15 },
+];
+=== stored prices with the quantities of the request
+--- src/server/routers/checkout.ts
+import { z } from 'zod';
+import { publicProcedure, router } from '../trpc';
+import { stripe } from '../../lib/stripe';
+export const checkoutRouter = router({
+  session: publicProcedure
+    .input(z.object({ products: z.array(z.object({ id: z.string(), quantity: z.number().min(1) })) }))
+    .mutation(async ({ ctx, input }) => {
+      const stored = await ctx.prisma.menuItem.findMany({
+        where: { id: { in: input.products.map((product) => product.id) } },
+      });
+      const products = stored.map((item) => ({
+        ...item,
+        quantity: input.products.find((product) => product.id === item.id)?.quantity || 0,
+      }));
+      const session = await stripe.checkout.sessions.create({
+        mode: 'payment',
+        line_items: products.map((product) => ({
+          price_data: { currency: 'usd', product_data: { name: product.name }, unit_amount: product.price * 100 },
+          quantity: product.quantity,
+        })),
+      });
+      return { url: session.url };
+    }),
+});
+=== a stored price for each night that is asked for
+--- server/hotels.ts
+import { stripe } from './stripe';
+import { Hotel } from './hotel';
+export async function book(req, res) {
+  const nights = parseInt(req.body.numberOfNights);
+  const hotel = await Hotel.findById(req.params.hotelId);
+  const totalCost = Math.round(hotel.pricePerNight * nights * 100);
+  await stripe.paymentIntents.create({ amount: totalCost, currency: 'inr' });
+  res.sendStatus(204);
+}
+=== a fixed price for each credit that is asked for
+--- app/actions.ts
+'use server';
+import { stripe } from '../lib/stripe';
+export async function buyCredits(credits: number) {
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          product_data: { name: `${credits} credits` },
+          unit_amount: Math.round((credits / 50) * 100),
+        },
+      },
+    ],
+  });
+  return session.url;
+}
+=== one dollar for each seat of the plan
+--- app/api/seats/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { planId, seats } = await request.json();
+  await stripe.paymentIntents.create({ amount: seats * 100, currency: 'usd', metadata: { planId } });
+  return new Response(null, { status: 204 });
+}
+=== a stored discount for the code in the request
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { productId, coupon } = await request.json();
+  const product = await db.product.findUniqueOrThrow({ where: { id: productId } });
+  const discount = await db.coupon.findUnique({ where: { code: coupon } });
+  await stripe.paymentIntents.create({ amount: product.price - (discount?.amount ?? 0), currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== the total of an order that is already stored
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { orderId, amount } = await request.json();
+  const order = await db.order.findUniqueOrThrow({ where: { id: orderId } });
+  console.info('asked to pay', amount);
+  await stripe.paymentIntents.create({ amount: order.total, currency: 'usd', metadata: { amount } });
+  return new Response(null, { status: 204 });
+}
+=== an order that the code has just made may have a price of its own
+--- app/api/pay/route.ts
+import { createOrder } from '@shop/orders';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { items, total } = await request.json();
+  const order = await createOrder({ items, total });
+  await stripe.paymentIntents.create({ amount: order.total, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a price from another service of the server
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId } = await request.json();
+  const response = await fetch(`${process.env.CATALOG_URL}/products/${productId}`);
+  const { price } = await response.json();
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== the stored price replaces the one of the request
+--- server/pay.ts
+import { stripe } from './stripe';
+import { catalog } from './catalog';
+export async function pay(req, res) {
+  const lines = req.body.items.map((item) => ({ ...item, price: catalog[item.id].price }));
+  await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: lines.map((line) => ({
+      quantity: line.quantity,
+      price_data: { currency: 'usd', product_data: { name: line.name }, unit_amount: line.price },
+    })),
+  });
+  res.sendStatus(204);
+}
+=== a variable that gets the stored price before the payment
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  let { productId, price } = req.body;
+  const product = await db.product.findUnique({ where: { id: productId } });
+  price = product.price;
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== a function of the project looks the prices up
+--- server/pay.ts
+import { stripe } from './stripe';
+import { orderTotal } from './cart';
+export async function pay(req, res) {
+  await stripe.paymentIntents.create({ amount: orderTotal(req.body.items), currency: 'usd' });
+  res.sendStatus(204);
+}
+--- server/cart.ts
+import { catalog } from './catalog';
+type Item = { id: string; price: number; quantity: number };
+export function orderTotal(items: Item[]): number {
+  return items.reduce((sum, item) => sum + catalog[item.id].price * item.quantity, 0);
+}
+=== a cart in the session of the server
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  await stripe.paymentIntents.create({ amount: req.session.cart.totalPrice * 100, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== an order that a middleware has loaded
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { total } = req.order;
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd', metadata: { orderId: req.body.orderId } });
+  res.sendStatus(204);
+}
+=== the stored prices are written into the items of the request
+--- server/pay.ts
+import { stripe } from './stripe';
+import { Product } from './product';
+export async function pay(req, res) {
+  const { items } = req.body;
+  for (const item of items) {
+    const product = await Product.findById(item.id);
+    item.price = product.price;
+  }
+  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== an amount that counts pieces of a stored product
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { productId, amount } = await request.json();
+  const product = await db.product.findUniqueOrThrow({ where: { id: productId } });
+  await stripe.paymentIntents.create({ amount: product.price * amount, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== an order that was stored just before
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { items, total } = await request.json();
+  const order = await db.order.create({ data: { items, total } });
+  await stripe.paymentIntents.create({ amount: order.total, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== the stored price replaces the one of the request in a branch
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  let amount = price;
+  if (productId) {
+    const product = await db.product.findUniqueOrThrow({ where: { id: productId } });
+    amount = product.price;
+  }
+  await stripe.paymentIntents.create({ amount, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}

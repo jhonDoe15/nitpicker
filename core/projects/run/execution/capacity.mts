@@ -5,12 +5,11 @@ import type { MonorepoCli, ProjectRow } from '../../project-types.mts';
 const CPUS_PER_PROJECT = 4;
 const SMALL_PROJECT_FILES = 100;
 const MEDIUM_PROJECT_FILES = 500;
-const projectFiles: (root: string) => readonly string[] = projectFilePaths;
 
 export type Capacity = { readonly slots: number; readonly weightOf: (row: ProjectRow) => number };
 
 function sizedWeight(row: ProjectRow, slots: number): number {
-  const files = projectFiles(row.project.absolute).length;
+  const files = projectFilePaths(row.project.absolute).length;
   if (files <= SMALL_PROJECT_FILES) {
     return 1;
   }

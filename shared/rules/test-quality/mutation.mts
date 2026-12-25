@@ -102,7 +102,3 @@ function mutantAdvice(
     allowedForm,
   };
 }
-
-export function mutantMessage(mutant: Mutant, wayOut = EQUIVALENT_MUTANT_WAY_OUT): string {
-  return mutantAdvice(mutant, wayOut).text;
-}

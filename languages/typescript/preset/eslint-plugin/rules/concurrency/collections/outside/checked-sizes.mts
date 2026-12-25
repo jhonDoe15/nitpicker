@@ -7,7 +7,9 @@ import {
 } from '../../../analysis/constant-resolution.mts';
 import { memberName, type Context } from '../../../security/security-values.mts';
 import { exits } from '../../../support/flow/fill-once.mts';
-import { ancestorsOf, depthFirst, nodeChildren } from '../../../typed/node-views.mts';
+import { nodeChildren } from '../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../../../shared/traversal.mts';
 import { skipped } from '../../io-origin.mts';
 import { countOf } from '../fixed-collections.mts';
 import { importedNumber } from './imported-constants.mts';

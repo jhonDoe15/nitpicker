@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { someNode } from '../../collections/costly-forms/repeated-runs.mts';
-import { contains, propertyName, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { propertyName, type SourceCode } from '../../typed/node-views.mts';
+import { contains, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 import { isFixedTable } from './filtered-lists.mts';
 import { isPlainPath, pathRoot } from '../support/plain-paths.mts';

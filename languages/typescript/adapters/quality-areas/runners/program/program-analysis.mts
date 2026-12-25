@@ -1,8 +1,9 @@
 import path from 'node:path';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
-import { linkPolicyFile } from '../../../typed/tooling.mts';
-import { layoutTransformFor, readLayout } from '../../../typed/head-policy.mts';
+import { layoutTransformFor } from '../../../typed/head-policy.mts';
+import { linkPolicyFile } from '../../../../../../core/tooling/policy-links.mts';
+import { readLayout } from '../../../../preset/head-policy.mts';
 import { toolErrorFinding } from '../../reporting/test-report.mts';
 import { collectGarbage } from './collect-garbage.mts';
 import { type PolicyFunction, policyFile } from '../../typed/tooling.mts';

@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import { chainOf, typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { syntaxChildren } from '../../syntax/children.mts';
 import type { NamedType } from '../typed/context-types.mts';
-import { depthFirst } from '../typed/syntax-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
 
 const ts = typescriptApi();
 

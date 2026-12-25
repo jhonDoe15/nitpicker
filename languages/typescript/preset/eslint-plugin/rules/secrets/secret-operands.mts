@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isSecretName } from '../../../../../../shared/naming/secret-words.mts';
-import { foldTree } from '../typed/node-views.mts';
+import { foldTree } from '../../../../../../shared/traversal.mts';
 import { envKey, memberName, unwrapped } from './secret-nodes.mts';
 
 type Kept = TSESTree.Node[] | undefined;

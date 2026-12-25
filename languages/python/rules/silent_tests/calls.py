@@ -1,7 +1,7 @@
 import ast
 import re
 
-from checks.common import dotted_name
+from checks.common import dotted_name, last_name
 
 PYTEST_CALLS = {
     "pytest.raises",
@@ -20,14 +20,6 @@ FIXTURE_DECORATORS = {"fixture", "yield_fixture"}
 SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 TEST_NAME = re.compile(r"test(?:$|_|[A-Z])")
-
-
-def callee_name(func):
-    if isinstance(func, ast.Name):
-        return func.id
-    if isinstance(func, ast.Attribute):
-        return func.attr
-    return None
 
 
 def own_nodes(function, nested=False):
@@ -83,7 +75,7 @@ def is_assertion_call(call, aliases, modules):
 
 def is_assertion_error(node):
     target = node.func if isinstance(node, ast.Call) else node
-    return callee_name(target) == "AssertionError"
+    return last_name(target) == "AssertionError"
 
 
 def is_assertion_node(node, aliases, project):
@@ -139,7 +131,7 @@ def is_test_function(function):
 def has_decorator(function, names):
     for decorator in function.decorator_list:
         target = decorator.func if isinstance(decorator, ast.Call) else decorator
-        name = callee_name(target)
+        name = last_name(target)
         if name is not None and name.lower() in names:
             return True
     return False
@@ -155,7 +147,7 @@ def is_exempt(function):
 
 def is_test_class(node):
     return node.name.startswith("Test") or any(
-        (callee_name(base) or "").endswith("TestCase") for base in node.bases
+        (last_name(base) or "").endswith("TestCase") for base in node.bases
     )
 
 
@@ -165,7 +157,7 @@ def is_test(function):
 
 def is_unittest_class(node):
     return node is not None and any(
-        (callee_name(base) or "").endswith("TestCase") for base in node.bases
+        (last_name(base) or "").endswith("TestCase") for base in node.bases
     )
 
 

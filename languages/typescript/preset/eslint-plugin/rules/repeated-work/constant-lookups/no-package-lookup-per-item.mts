@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { startsRepeatedly } from '../../child-heaps/repeated-starts.mts';
-import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { someNode } from '../../collections/costly-forms/repeated-runs.mts';
 import { declaredInside, invariantIn, readsMemo } from '../support/loop-invariance.mts';

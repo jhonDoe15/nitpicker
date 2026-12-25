@@ -1,7 +1,9 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { constantInitializer, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
 import { unwrapOf, TYPE_ASSERTIONS } from '../../typed/syntax-views.mts';
-import { initializerOf, isUnresolved, libraryBinding, variableOf } from './library-bindings.mts';
+import { initializerOf, libraryBinding } from './library-bindings.mts';
+import { constantInitializer } from '../../analysis/ancestry/ancestry.mts';
+import { isUnresolved, variableOf } from '../../../../libraries/module-bindings.mts';
 import { propertyName, SCHEMA_LIBRARIES } from './library-nodes.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 

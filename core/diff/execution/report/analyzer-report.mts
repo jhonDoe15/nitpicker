@@ -35,9 +35,6 @@ const parseJson: (text: string) => unknown = JSON.parse;
 
 const CRASH_STDOUT_BYTES = 1024 * 1024;
 
-const parseKeepingValid: (value: unknown, analyzerName: string) => AnalyzerReport =
-  parseAnalyzerReportKeepingValid;
-
 export function reportFromAnalyzerOutput(
   task: ReportedTask,
   { status, signal, stdoutText, stderrText }: ChildOutput,
@@ -86,7 +83,7 @@ function crashMessage(
 
 function parsedReport(rawReport: unknown, analyzerName: string): AnalyzerReport {
   try {
-    return parseKeepingValid(rawReport, analyzerName);
+    return parseAnalyzerReportKeepingValid(rawReport, analyzerName);
   } catch (error) {
     const problem = asError(error);
     problem.message = withTroubleshooting(problem.message, TROUBLESHOOTING_ANCHORS.analyzerCrashed);

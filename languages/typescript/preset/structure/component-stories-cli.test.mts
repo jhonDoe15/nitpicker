@@ -1,14 +1,12 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { docsUrl as untypedDocsUrl } from '../../../../shared/messages/docs-url.mts';
+import { docsUrl } from '../../../../shared/messages/docs-url.mts';
 import {
   readReport,
   runNitpicker,
   useCleanProjects,
 } from '../clean-projects/test-support/clean-project.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
-
-const docsUrl: (page: string, anchor: string) => string | undefined = untypedDocsUrl;
 
 const fixtureRoot = path.join(import.meta.dirname, 'fixtures/storybook-project');
 

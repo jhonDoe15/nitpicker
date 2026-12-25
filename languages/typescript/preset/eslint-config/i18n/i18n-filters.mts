@@ -1,7 +1,7 @@
 import type { Rule } from 'eslint';
 import type { TSESTree } from '@typescript-eslint/utils';
 import { hasKind } from '../../syntax/kinds/node-kinds.mts';
-import { chainOf as untypedChainOf } from '../../../../../shared/traversal.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';
 
 type Descriptor = Rule.ReportDescriptor & { readonly messageId?: string };
@@ -11,11 +11,6 @@ type Groups = {
   hexadecimal?: string | undefined;
   name?: string | undefined;
 };
-
-const chainOf: (
-  start: TSESTree.Node,
-  next: (current: TSESTree.Node) => TSESTree.Node | undefined,
-) => TSESTree.Node[] = untypedChainOf;
 
 const JSX_ATTRIBUTE = 'JSXAttribute';
 

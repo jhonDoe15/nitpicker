@@ -3,7 +3,7 @@ import path from 'node:path';
 import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
-import { readLayout } from '../../../typed/head-policy.mts';
+import { readLayout } from '../../../../preset/head-policy.mts';
 import { readHeadPolicyFile } from '../../../../../../shared/head-policy.mts';
 import {
   customRuleFiles,

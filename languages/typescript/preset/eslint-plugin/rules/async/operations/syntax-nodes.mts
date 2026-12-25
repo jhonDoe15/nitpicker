@@ -5,7 +5,8 @@ import {
   resolveConstant,
 } from '../../analysis/constant-resolution.mts';
 import { memberName, unwrapped, type Context } from '../../security/security-values.mts';
-import { depthFirst, nodeChildren } from '../../typed/node-views.mts';
+import { nodeChildren } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 
 const GLOBAL_OBJECTS = new Set<string>(['globalThis', 'window', 'self', 'global']);
 

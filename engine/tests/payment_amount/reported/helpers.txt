@@ -1,0 +1,130 @@
+=== the route hands the amount to a function that pays
+--- app/api/pay/route.ts
+import { createIntent } from '../../../lib/payments';
+export async function POST(request: Request) {
+  const { orderId, amount } = await request.json();
+  return Response.json(await createIntent(«amount», orderId));
+}
+--- lib/payments.ts
+import { stripe } from './stripe';
+export async function createIntent(amount: number, orderId: string) {
+  const intent = await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  return { secret: intent.client_secret };
+}
+=== the route hands over the whole body
+--- app/api/pay/route.ts
+import { startCheckout } from '../../../lib/payments';
+export async function POST(request: Request) {
+  const body = await request.json();
+  return Response.json({ url: await startCheckout(«body») });
+}
+--- lib/payments.ts
+import { stripe } from './stripe';
+type Purchase = { productId: string; name: string; price: number };
+export async function startCheckout({ name, price }: Purchase) {
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [{ quantity: 1, price_data: { currency: 'usd', product_data: { name }, unit_amount: price } }],
+  });
+  return session.url;
+}
+=== a NestJS controller hands the body to its service
+--- src/orders/orders.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { CreateOrderDto } from './create-order.dto';
+import { OrdersService } from './orders.service';
+@Controller('orders')
+export class OrdersController {
+  constructor(private readonly orders: OrdersService) {}
+  @Post()
+  create(@Body() dto: CreateOrderDto) {
+    return this.orders.create(«dto»);
+  }
+}
+--- src/orders/create-order.dto.ts
+import { IsPositive, IsString } from 'class-validator';
+export class CreateOrderDto {
+  @IsString()
+  productId: string;
+  @IsPositive()
+  total: number;
+}
+--- src/orders/orders.service.ts
+import { Injectable } from '@nestjs/common';
+import Stripe from 'stripe';
+import { CreateOrderDto } from './create-order.dto';
+@Injectable()
+export class OrdersService {
+  private readonly stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+  create(dto: CreateOrderDto) {
+    return this.stripe.paymentIntents.create({
+      amount: Math.round(dto.total * 100),
+      currency: 'usd',
+      metadata: { productId: dto.productId },
+    });
+  }
+}
+=== two functions between the route and the payment
+--- server/routes.ts
+import { Router } from 'express';
+import { checkout } from './checkout';
+export const router = Router();
+router.post('/checkout', async (req, res) => {
+  res.json(await checkout(req.user, «req.body.price»));
+});
+--- server/checkout.ts
+import { charge } from './charge';
+export function checkout(user: { id: string }, price: number) {
+  return charge({ customer: user.id, cents: Math.round(price * 100) });
+}
+--- server/charge.ts
+import { stripe } from './stripe';
+export function charge({ customer, cents }: { customer: string; cents: number }) {
+  return stripe.paymentIntents.create({ amount: cents, currency: 'usd', customer });
+}
+=== only the route that sends the price of its caller is wrong
+--- app/api/buy/route.ts
+import { pay } from '../../../lib/pay';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { productId } = await request.json();
+  const product = await db.product.findUniqueOrThrow({ where: { id: productId } });
+  return Response.json(await pay(product.price));
+}
+--- app/api/buy-now/route.ts
+import { pay } from '../../../lib/pay';
+export async function POST(request: Request) {
+  const { product } = await request.json();
+  return Response.json(await pay(«product.price»));
+}
+--- lib/pay.ts
+import { stripe } from './stripe';
+export async function pay(amount: number) {
+  const intent = await stripe.paymentIntents.create({ amount, currency: 'usd' });
+  return { secret: intent.client_secret };
+}
+=== a function of the same file builds the line items
+--- pages/api/checkout.ts
+import { stripe } from '../../lib/stripe';
+const toLine = (item: { name: string; price: number; quantity: number }) => ({
+  quantity: item.quantity,
+  price_data: { currency: 'usd', product_data: { name: item.name }, unit_amount: Math.round(item.price * 100) },
+});
+export default async function handler(req, res) {
+  const { items } = req.body;
+  const session = await stripe.checkout.sessions.create({ mode: 'payment', line_items: «items.map(toLine)» });
+  res.json({ url: session.url });
+}
+=== the route hands the amount over in short form
+--- app/api/pay/route.ts
+import { createIntent } from '../../../lib/payments';
+export async function POST(request: Request) {
+  const { orderId, amount } = await request.json();
+  await createIntent({ «amount», orderId });
+  return new Response(null, { status: 204 });
+}
+--- lib/payments.ts
+import { stripe } from './stripe';
+export function createIntent({ amount, orderId }: { amount: number; orderId: string }) {
+  return stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+}

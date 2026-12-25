@@ -2,13 +2,10 @@ import { ts } from '../../../../typescript-api/typescript-api.mts';
 import { declarationParts, fileBindings, freeBindings } from './bindings.mts';
 import { leafTexts, normalizedTexts } from './tokens.mts';
 import { untypedParts } from './type-syntax.mts';
-import { expandsFully as untypedExpandsFully } from '../../../../../../shared/traversal.mts';
+import { expandsFully } from '../../../../../../shared/traversal.mts';
 import type TypeScript from 'typescript';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import type { Definition, Lookup, NamedStatement, Spec } from '../typed/syntax-types.mts';
-
-const expandsFully: <T>(root: T, children: (node: T) => readonly T[] | undefined) => boolean =
-  untypedExpandsFully;
 
 const WRAPPERS = new Set(['memo', 'forwardRef']);
 const LITERAL_KINDS = new Set([

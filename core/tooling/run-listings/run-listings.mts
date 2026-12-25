@@ -4,8 +4,6 @@ import path from 'node:path';
 import { STORED_LISTINGS_VARIABLE } from '../../../shared/project-files/stored/stored-listings.mts';
 import { trackTemporaryPath } from '../temporary-files.mts';
 
-const trackPath: (filePath: string) => string = trackTemporaryPath;
-
 type Environments = {
   readonly environment: NodeJS.ProcessEnv;
   readonly spawnEnvironment: NodeJS.ProcessEnv;
@@ -13,7 +11,7 @@ type Environments = {
 
 function sharedFolder(inherited: string | undefined): string {
   return inherited === undefined || inherited === ''
-    ? trackPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-listings-')))
+    ? trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-listings-')))
     : inherited;
 }
 

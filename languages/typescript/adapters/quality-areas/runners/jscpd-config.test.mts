@@ -3,11 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import {
-  resolveHeadPolicy,
-  withHeadPolicyFile,
-} from '../../test-runners/typed/head-policy-views.mts';
-import { testOptions } from '../../test-runners/typed/test-options.mts';
+import { resolveHeadPolicy, withHeadPolicyFile } from '../../../preset/head-policy.mts';
+import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 import { runDuplicates } from './duplicates/duplicates.mts';
 

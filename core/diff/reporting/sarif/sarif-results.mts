@@ -46,9 +46,6 @@ function sarifArtifactLocation(findingPath: string, projectPath: string | undefi
       };
 }
 
-const fixesOf: (finding: ReportEntry, artifactLocation: (name: string) => object) => object =
-  sarifFixes;
-
 export function toSarifResult(
   { finding, baselineState }: SarifEntry,
   projectPath: string | undefined,
@@ -64,7 +61,7 @@ export function toSarifResult(
     partialFingerprints: {
       [SARIF_FINGERPRINT_KEY]: createHash('sha256').update(entryKey(finding)).digest('hex'),
     },
-    ...fixesOf(finding, (name) => sarifArtifactLocation(name, projectPath)),
+    ...sarifFixes(finding, (name) => sarifArtifactLocation(name, projectPath)),
   };
 }
 

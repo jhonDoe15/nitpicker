@@ -39,9 +39,8 @@ impl<'f> View<'f> {
         self.below(0)
     }
 
-    /// The binding facts of the file: declared-type hints, where `let` values are alive, guard
-    /// temporaries, the body that runs a node and the loop around it. Built once per file and
-    /// shared by every rule that checks it, like the tree.
+    /// The binding facts of the file: declared-type hints, where `let` values are alive,
+    /// the body around a node and the loop around it. Built once per file and shared by every rule that checks it, like the tree.
     pub fn bindings(&self) -> Rc<Bindings> {
         Bindings::shared(self, &self.tree)
     }

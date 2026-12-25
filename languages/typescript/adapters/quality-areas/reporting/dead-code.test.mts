@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { hash } from '../typed/repository.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
 import { normalizeDeadCode, withDeadCodeSourceHashes } from './dead-code.mts';
 
 const tree = scratchTrees('dead-code-');

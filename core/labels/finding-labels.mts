@@ -77,10 +77,6 @@ export function findingLabeler({ areaOf, index = referenceIndex }: LabelerSource
   return (finding) => ownLabels(finding) ?? byRule(finding);
 }
 
-export function withLabels<T extends Located>(findings: readonly T[], labelsOf: LabelsOf): T[] {
-  return findings.map((finding) => ({ ...finding, labels: [...labelsOf(finding)] }));
-}
-
 export function labelCounts(
   findings: readonly { readonly labels?: unknown }[],
 ): Record<string, number> {

@@ -9,7 +9,7 @@ import {
 } from '../../loops/shapes/loop-shapes.mts';
 import { importedBindings } from '../../security/imported-names.mts';
 import { memberName, staticKey, unwrapped, type Context } from '../../security/security-values.mts';
-import { ancestorsOf, contains } from '../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
 import { isCallback, isFunction, type Callback } from '../../typed/syntax-views.mts';
 import { functionAnswer, pathsOf, type Reading } from './failures/failure-paths.mts';
 import { runsPlainCalls } from './failures/plain-steps.mts';

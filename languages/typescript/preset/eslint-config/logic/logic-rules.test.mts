@@ -3,15 +3,15 @@ import path from 'node:path';
 import { ESLint } from 'eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
-import { checkoutModuleUrl as untypedCheckoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import {
   createProject,
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
-import { logicRuleHints, logicRuleIds } from './logic-rule-hints.mts';
+import { logicRuleHints } from './logic-rule-hints.mts';
 
-const checkoutModuleUrl: (url: URL) => URL = untypedCheckoutModuleUrl;
+const logicRuleIds = Object.keys(logicRuleHints);
 
 type Findings = ReturnType<typeof normalizeEslintResults>;
 

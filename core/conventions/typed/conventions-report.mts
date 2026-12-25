@@ -1,5 +1,5 @@
 import { textsOf } from '../../../shared/values/readers.mts';
-import { describeConventions } from './convention-views.mts';
+import { describeConventions } from '../../../shared/conventions/settings.mts';
 import type { ReportRequest } from './convention-types.mts';
 
 export function conventionsReport({

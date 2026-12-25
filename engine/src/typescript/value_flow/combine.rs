@@ -1,0 +1,92 @@
+use super::shape::{Field, Shape, Value};
+
+fn same_paths(left: &Value, right: &Value) -> bool {
+    let paths = |value: &Value| {
+        value
+            .origins
+            .iter()
+            .map(|origin| origin.path.clone())
+            .collect::<Vec<_>>()
+    };
+    paths(left) == paths(right)
+}
+
+impl<'a> Value<'a> {
+    pub fn is_empty_default(&self) -> bool {
+        let empty = match &self.shape {
+            Shape::Plain => true,
+            Shape::Object(object) => object.fields.is_empty() && object.rest.is_none(),
+            Shape::List(element) => element.is_empty_default(),
+            _ => false,
+        };
+        empty && !self.stored && self.origins.is_empty()
+    }
+
+    pub fn or_element(self, other: Value<'a>) -> Value<'a> {
+        match (&self.shape, &other.shape) {
+            (Shape::Schema(left), Shape::Schema(right)) => {
+                if left.literal && !right.literal {
+                    other
+                } else {
+                    self
+                }
+            }
+            (Shape::Object(left), Shape::Object(right)) => {
+                let mut merged = (**left).clone();
+                for (key, field) in &right.fields {
+                    let found = merged.fields.remove(key);
+                    let field = match found {
+                        Some(known) => Field {
+                            written: known.written.or(field.written),
+                            value: known.value.or_element(field.value.clone()),
+                        },
+                        None => field.clone(),
+                    };
+                    merged.fields.insert(key.clone(), field);
+                }
+                Value::object(merged)
+            }
+            (Shape::List(left), Shape::List(right)) => Value::list((**left).clone().or_element((**right).clone())),
+            (Shape::Plain, _) if self.origins.is_empty() && !self.stored => other,
+            (_, Shape::Plain) if other.origins.is_empty() && !other.stored => self,
+            (Shape::Literal(_), Shape::Literal(_)) => self,
+            _ => self.with(&other),
+        }
+    }
+
+    pub fn either(self, other: Value<'a>) -> Value<'a> {
+        let server = |value: &Value<'a>| value.stored && value.reaching().is_empty();
+        let constant = |value: &Value<'a>| matches!(value.shape, Shape::Literal(_)) && value.reaching().is_empty();
+        match (&self.shape, &other.shape) {
+            _ if constant(&self) && server(&other) => other,
+            _ if constant(&other) && server(&self) => self,
+            (Shape::Caller, Shape::Caller) if same_paths(&self, &other) => self,
+            (Shape::Caller, _) if other.is_empty_default() => self,
+            (_, Shape::Caller) if self.is_empty_default() => other,
+            _ if server(&self) && !other.reaching().is_empty() => self,
+            _ if server(&other) && !self.reaching().is_empty() => other,
+            (Shape::Object(left), Shape::Object(right)) => {
+                let mut merged = (**left).clone();
+                for (key, field) in &right.fields {
+                    let found = merged.fields.remove(key);
+                    let field = match found {
+                        Some(known) => Field {
+                            written: known.written.or(field.written),
+                            value: known.value.either(field.value.clone()),
+                        },
+                        None => field.clone(),
+                    };
+                    merged.fields.insert(key.clone(), field);
+                }
+                Value::object(merged)
+            }
+            (Shape::List(left), Shape::List(right)) => Value::list((**left).clone().either((**right).clone())),
+            (Shape::Plain, _) if self.origins.is_empty() && !self.stored => other,
+            (Shape::Literal(_), _) if !matches!(other.shape, Shape::Plain) => other,
+            (_, Shape::Literal(_)) => self,
+            (_, Shape::Plain) if other.origins.is_empty() && !other.stored => self,
+            _ if self.reaching() == other.reaching() => self,
+            _ => self.with(&other),
+        }
+    }
+}

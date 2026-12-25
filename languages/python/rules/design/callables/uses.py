@@ -12,6 +12,8 @@ from design.support.astutil import (
     own_nodes,
 )
 from design.types.classes import classify
+from nodes.positions import position_or_zero
+from nodes.values import is_none
 
 USE_KINDS = {"class", "data", "interface"}
 
@@ -106,13 +108,9 @@ def record_use(scope, name_node, usage):
         usage["opaque"] = True
 
 
-def position_key(node):
-    return (getattr(node, "lineno", 0), getattr(node, "col_offset", 0))
-
-
 def collect_uses(scope, names):
     usages = {n: {"fields": {}, "forwards": [], "opaque": False} for n in names}
-    ordered = sorted(all_nodes(scope.function.node), key=position_key)
+    ordered = sorted(all_nodes(scope.function.node), key=position_or_zero)
     for node in ordered:
         if not isinstance(node, ast.Name) or node.id not in usages:
             continue
@@ -163,14 +161,8 @@ def returns_nothing(function):
     from design.support.scope import is_generator
 
     returns = [n for n in own_nodes(function.node) if isinstance(n, ast.Return)]
-    valued = [
-        n for n in returns if n.value is not None and not is_none_constant(n.value)
-    ]
+    valued = [n for n in returns if n.value is not None and not is_none(n.value)]
     return not valued and not is_generator(function)
-
-
-def is_none_constant(node):
-    return isinstance(node, ast.Constant) and node.value is None
 
 
 def argument_indexes(scope, call, target):

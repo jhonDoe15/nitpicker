@@ -8,10 +8,10 @@ import type {
   ProjectRecipe,
   ReplaceEdit,
 } from '../../typed/project-types.mts';
-import { withProject } from '../../typed/project-views.mts';
+import { withProject } from '../../model/project-model.mts';
 import { partialExtraction } from '../partial/extraction.mts';
 import { extractEnv } from '../typed/extract-types.mts';
-import { declineNote } from '../typed/typed-views.mts';
+import { declineNote } from '../../../../../../shared/fix/recipes/extract/names.mts';
 
 type Span = { start: number; end: number };
 

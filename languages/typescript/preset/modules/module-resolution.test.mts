@@ -2,42 +2,11 @@ import { mkdirSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
-import {
-  packageNameOf,
-  reachableModules as untypedReachableModules,
-  resolveModuleSpecifier as untypedResolveModuleSpecifier,
-} from './module-resolution.mts';
+import { packageNameOf, reachableModules, resolveModuleSpecifier } from './module-resolution.mts';
 
 type Alias = { readonly find: string | RegExp; readonly replacement: string };
 
 type Resolution = { readonly kind: string; readonly name?: string; readonly path?: string };
-
-type Step = {
-  readonly file?: string;
-  readonly depth?: number;
-  readonly from?: string;
-  readonly truncated?: boolean;
-};
-
-type Walk = {
-  walk(
-    entries: string | readonly string[],
-    specifiersOf: (file: string) => readonly string[],
-    limits: {
-      readonly maxDepth: number;
-      readonly maxFiles: number;
-      readonly aliases?: readonly Alias[];
-    },
-  ): Generator<Step>;
-  resolve(
-    written: string,
-    containingFile: string,
-    options: { readonly aliases?: readonly Alias[] },
-  ): Resolution;
-};
-
-const resolveModuleSpecifier: Walk['resolve'] = untypedResolveModuleSpecifier;
-const reachableModules: Walk['walk'] = untypedReachableModules;
 
 const { projectWith: project } = useTemporaryProjects('nitpicker-module-resolution-', {
   keepForFile: true,
@@ -276,7 +245,7 @@ describe('reachableModules', () => {
     [...reachableModules(path.join(root, 'src/entry.ts'), specifiersOf, limits)].map((step) =>
       step.truncated === true
         ? 'truncated'
-        : `${path.relative(root, step.file ?? '')}@${String(step.depth)}`,
+        : `${path.relative(root, step.file)}@${String(step.depth)}`,
     );
 
   it('visits each module once, breadth first, through aliases and cycles', () => {

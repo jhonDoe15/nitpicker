@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilesUnder } from '../typed/tooling.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import { SCRIPT_FILE } from '../../../../shared/patterns/file-patterns.mts';
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);

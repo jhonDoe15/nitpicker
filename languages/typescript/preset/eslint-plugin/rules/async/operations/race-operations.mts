@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode, resolveConstant } from '../../analysis/constant-resolution.mts';
 import { memberName, unwrapped, type Context } from '../../security/security-values.mts';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { globalMemberCall, isPromiseConstruction, ownNodesIn } from './syntax-nodes.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 

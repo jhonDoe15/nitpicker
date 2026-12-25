@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { calleeName } from '../../../test-assertions/dropped-callback/no-dropped-test-callback.mts';
-import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import type { FunctionNode } from '../../typed/syntax-views.mts';
 import {
   freshValue,

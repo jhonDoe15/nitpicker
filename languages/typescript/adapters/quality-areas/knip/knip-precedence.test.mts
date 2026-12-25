@@ -2,15 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
+import { HEAD_POLICY_ENV, withHeadPolicyFileAsync } from '../../../../../shared/head-policy.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import {
-  resolveHeadPolicy,
-  withHeadCheckoutFacts,
-} from '../../test-runners/typed/head-policy-views.mts';
-import { withHeadPolicyFileAsync } from '../../../../../shared/head-policy.mts';
+import { resolveHeadPolicy, withHeadCheckoutFacts } from '../../../preset/head-policy.mts';
 import { runDeadCode } from '../runners/repository.mts';
-import { testOptions } from '../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 import type { HeadPolicyFile } from '../../../preset/typed/head-policy-types.mts';
 import { fieldAt } from '../../../../../scripts/json/fields.mts';

@@ -6,8 +6,9 @@ import regexp from 'eslint-plugin-regexp';
 import tseslint from 'typescript-eslint';
 import { guardedEntries } from '../../../preset/eslint-config/fix-guards/guarded-plugins.mts';
 import { messageOf } from '../../typed/eslint-report.mts';
-import { containedPath } from '../../../../../core/fix/typed/views/fix-views.mts';
-import { suggestionRules, type LintMessage } from '../typed/suggestion-views.mts';
+import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
+import type { LintMessage } from '../typed/suggestion-views.mts';
+import { suggestionRules } from '../suggestion-rules.mts';
 
 const TSCONFIG = {
   compilerOptions: { strict: true, target: 'es2022', module: 'nodenext', noEmit: true },

@@ -4,14 +4,12 @@ import path from 'node:path';
 import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import { withoutPlace } from '../../../../../shared/rules/design/test-support/places.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import {
-  headPolicyEnvironment as untypedHeadPolicyEnvironment,
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
-} from '../../head-policy.mts';
+import { headPolicyEnvironment, withHeadPolicyFile } from '../../head-policy.mts';
 import { resolveLayoutFor } from '../../layout.mts';
 import { layoutTransformFor } from '../../tool-configs.mts';
 import { runTypedCheckParts } from '../../../adapters/typed-engine/typed-checks.mts';
-import { analyzeDesignSignals, designPlan, projectDesignFacts } from '../analyze.mts';
+import { designFactsPlan, designPlan, modelInputs } from '../analyze.mts';
+import { runTypedPlan } from '../../unused-api/engine/typed-plans.mts';
 import type { DesignFacts } from '../design-types.mts';
 import { analyzeTypedStructure } from '../typed-structure.mts';
 
@@ -22,11 +20,6 @@ type ProjectOptions = {
   configPath: string;
   environment: NodeJS.ProcessEnv;
 };
-
-const withHeadPolicyFile: <T>(policy: Policy, operation: (policyFile: string) => T) => T =
-  untypedWithHeadPolicyFile;
-const headPolicyEnvironment: (policyFile: string) => NodeJS.ProcessEnv =
-  untypedHeadPolicyEnvironment;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 const fixtureRoot = path.resolve(import.meta.dirname, '../../fixtures');
@@ -85,7 +78,9 @@ function withProject<T>(root: string, policy: Policy, run: (options: ProjectOpti
 }
 
 export function factsViaEngine(root: string, policy: Policy = {}): ProjectFacts {
-  return withProject(root, policy, projectDesignFacts);
+  return withProject(root, policy, (options) =>
+    runTypedPlan(designFactsPlan(modelInputs(options)), options.environment),
+  );
 }
 
 export function factsOf(root: string, policy: Policy = {}): ProjectFacts {
@@ -104,7 +99,7 @@ export function engineDesignAnswerOf(root: string): unknown {
 export function findingsOf(root: string, policy: Policy = {}): Finding[] {
   return withJavascriptOracle(() =>
     withProject(root, policy, (options) =>
-      analyzeDesignSignals({ ...options, analyzerName: STRUCTURE }),
+      runTypedPlan(designPlan({ ...options, analyzerName: STRUCTURE }), options.environment),
     ),
   );
 }

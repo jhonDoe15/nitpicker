@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { childrenOf } from '../../loops/shapes/loop-shapes.mts';
-import { ancestorsOf, contains, nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 const SETTERS = new Set(['set', 'add', 'setItem', 'put']);

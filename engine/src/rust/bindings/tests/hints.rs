@@ -1,6 +1,6 @@
 use super::{binding, file};
+use crate::rust::bindings::Hint;
 use crate::rust::bindings::hints::base;
-use crate::rust::bindings::{Guard, Hint};
 use crate::rust::rules::support::View;
 
 const TYPES: &str = r#"
@@ -82,44 +82,39 @@ fn written(text: &str) -> Hint {
     Hint::Written(text.into())
 }
 
-fn guard(kind: Guard, of: &str) -> Hint {
-    Hint::Guard(kind, of.into())
-}
-
 #[test]
 fn hints_come_from_annotations_items_constructors_macros_and_lock_methods() {
     let source = file(TYPES);
     let view = View::of(&source);
     let facts = view.bindings();
-    let state = "std::sync::Mutex<std::vec::Vec<u8>>";
     let cases = [
         ("annotated", written("MutexGuard<'_, std::vec::Vec<u8>>")),
         ("list", written("std::vec::Vec")),
         ("map", written("std::collections::HashMap")),
         ("made", written("Shared")),
         ("size", written("usize")),
-        ("guard", guard(Guard::Mutex, state)),
-        ("read", guard(Guard::Read, "std::sync::RwLock<u32>")),
-        ("write", guard(Guard::Write, "std::sync::RwLock<u32>")),
-        ("cell", guard(Guard::RefMut, "std::cell::RefCell<u8>")),
-        ("seen", guard(Guard::WatchRef, "tokio::sync::watch::Receiver<u8>")),
-        ("entered", guard(Guard::Span, "tracing::Span")),
-        ("inner", guard(Guard::Mutex, "std::sync::Arc<std::sync::Mutex<u8>>")),
-        ("global", guard(Guard::Mutex, "std::sync::Mutex<u32>")),
-        ("pinned", guard(Guard::Mutex, "&'static std::sync::Mutex<u8>")),
+        ("guard", Hint::Guard),
+        ("read", Hint::Guard),
+        ("write", Hint::Guard),
+        ("cell", Hint::Guard),
+        ("seen", Hint::Guard),
+        ("entered", Hint::Guard),
+        ("inner", Hint::Guard),
+        ("global", Hint::Guard),
+        ("pinned", Hint::Guard),
         ("items", written("std::vec::Vec")),
         ("text", written("std::string::String")),
         ("point", written("Point")),
         ("paren", written("std::vec::Vec")),
         ("alias", written("std::vec::Vec")),
         ("state", written("&std::sync::Mutex<std::vec::Vec<u8>>")),
-        ("through", guard(Guard::Mutex, "&std::sync::Mutex<std::vec::Vec<u8>>")),
+        ("through", Hint::Guard),
         ("span", written("tracing::Span")),
         ("x", written("u32")),
         ("loaded", written("std::vec::Vec<u8>")),
-        ("locked", guard(Guard::Mutex, state)),
+        ("locked", Hint::Guard),
         ("got", written("u32")),
-        ("owned", guard(Guard::Span, "Span")),
+        ("owned", Hint::Guard),
     ];
     for (name, expected) in cases {
         assert_eq!(binding(&facts, name, 0).hint, expected, "{name}");
@@ -142,14 +137,7 @@ fn hints_stay_unknown_where_the_source_does_not_say() {
 }
 
 #[test]
-fn written_guard_types_and_type_names_read_through_references_and_wrappers() {
-    let guard_of = |text: &str| written(text).guard();
-    assert_eq!(guard_of("MutexGuard<'_, T>"), Some(Guard::Mutex));
-    assert_eq!(guard_of("tokio::sync::watch::Ref<'_, u8>"), Some(Guard::WatchRef));
-    assert_eq!(guard_of("std::cell::Ref<'_, u8>"), Some(Guard::Ref));
-    assert_eq!(guard_of("Vec<u8>"), None);
-    assert_eq!(guard(Guard::Read, "RwLock<u8>").guard(), Some(Guard::Read));
-    assert_eq!(Hint::Unknown.guard(), None);
+fn type_names_read_through_references_and_wrappers() {
     assert_eq!(base("&mut Rc<Box<parking_lot::Mutex<u8>>>"), "Mutex");
     assert_eq!(base("Vec::<u8>"), "Vec");
     assert_eq!(base("Arc"), "Arc");

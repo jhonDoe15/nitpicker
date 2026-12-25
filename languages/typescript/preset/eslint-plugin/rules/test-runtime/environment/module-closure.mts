@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  reachableModules as untypedReachableModules,
-  resolveModuleSpecifier as untypedResolveModuleSpecifier,
+  reachableModules,
+  resolveModuleSpecifier,
 } from '../../../../modules/module-resolution.mts';
-import { readStamped as untypedReadStamped } from '../../../../modules/stamped-file-cache.mts';
+import { readStamped } from '../../../../modules/stamped-file-cache.mts';
 import type { ModuleAlias } from '../../../../modules/typed/module-types.mts';
 import { scanDomEvidence, type DomEvidence } from './dom-evidence.mts';
 
@@ -12,30 +12,7 @@ export type { ModuleAlias };
 
 type Signal = 'usesDom' | 'touchesDom';
 type Verdict = boolean | undefined;
-type ReachStep =
-  | { readonly file: string; readonly truncated?: undefined }
-  | { readonly truncated: boolean; readonly file?: undefined };
 type StampedCache<Value> = Map<string, { readonly stamp: string; readonly value: Value }>;
-
-const reachableModules: (
-  entries: string,
-  specifiersOf: (file: string) => readonly string[],
-  limits: {
-    readonly maxDepth: number;
-    readonly maxFiles: number;
-    readonly aliases: readonly ModuleAlias[];
-  },
-) => Iterable<ReachStep> = untypedReachableModules;
-const resolveModuleSpecifier: (
-  specifier: string,
-  containingFile: string,
-  options: { readonly aliases: readonly ModuleAlias[] },
-) => { readonly kind: string; readonly path?: string } = untypedResolveModuleSpecifier;
-const readStamped: <Value>(
-  cache: StampedCache<Value>,
-  file: string,
-  read: (file: string) => Value,
-) => Value | undefined = untypedReadStamped;
 
 const LIMITS = { maxDepth: 8, maxFiles: 200 };
 const COMPONENT_MODULE = /\.(?:[jt]sx|vue|svelte|astro)$/u;

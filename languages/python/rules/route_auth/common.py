@@ -1,7 +1,7 @@
 import ast
-from collections import namedtuple
 
 from checks.common import words_of
+from collections import namedtuple
 
 Handler = namedtuple("Handler", "name node context auth public")
 AUTH_WORDS = {
@@ -97,7 +97,3 @@ def string_value(node):
 
 def class_bases(node):
     return [last_name(base) for base in node.bases if last_name(base)]
-
-
-def keyword_value(call, name):
-    return next((k.value for k in call.keywords if k.arg == name), None)

@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import { bindingsOf, loadedModule, type ModuleBindings } from '../../security/imported-names.mts';
 import { staticKey } from '../../security/security-values.mts';
-import { depthFirst, isNode, nameOf, nodeChildren } from '../../typed/node-views.mts';
+import { isNode, nameOf, nodeChildren } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import type { Env, Ref, SpecOf, TypeName } from './origin-types.mts';
 
 const { DefinitionType } = TSESLint.Scope;

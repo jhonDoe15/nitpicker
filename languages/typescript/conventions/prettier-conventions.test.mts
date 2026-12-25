@@ -5,12 +5,9 @@ import * as prettier from 'prettier';
 import { describe, expect, it, vi } from 'vitest';
 import { usesLayeredPrettier } from '../preset/head-policy.mts';
 import { validateConventions } from '../../../shared/conventions/settings.mts';
-import {
-  layeredPrettierOptions,
-  measureOf,
-  PRETTIER_CONVENTIONS,
-  prettierConventionOptions,
-} from './typed/convention-views.mts';
+import { layeredPrettierOptions } from '../adapters/prettier/prettier-layers.mts';
+import { PRETTIER_CONVENTIONS, prettierConventionOptions } from './prettier-conventions.mts';
+import { measureOf } from './measures/test-support/convention-lookup.mts';
 
 function helper(index: number): string {
   return `
@@ -28,6 +25,7 @@ export function describeOrder${String(index)}(order, customer, warehouse) {
 }
 const source = `import { formatLine, totalOf } from './lines.mjs';
 import { buildNotice, reportOverLimit, selectShippingOption } from "./shipping.mjs";
+
 ${Array.from({ length: 6 }, (_, index) => helper(index)).join('')}`;
 
 function formatted(options: prettier.Options): Promise<string> {

@@ -1,7 +1,8 @@
 import * as prettier from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { JSX_CONVENTIONS } from './jsx-conventions.mts';
-import { measureOf, prettierConventionOptions } from '../typed/convention-views.mts';
+import { prettierConventionOptions } from '../prettier-conventions.mts';
+import { measureOf } from './test-support/convention-lookup.mts';
 
 const source = `export function Card({ item, onSelect }) {
   return (

@@ -1,11 +1,9 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import type { RuleRef } from '../../../../core/fix/typed/fix-types.mts';
 import type { FixContext, ProjectPlan, ProjectRecipe } from './typed/project-types.mts';
-
-const checkoutModulePath: (path: string) => string = untypedCheckoutModulePath;
 
 type LazyRecipe = {
   readonly id: string;
@@ -25,10 +23,6 @@ const require = createRequire(import.meta.url);
 
 const PRESETS = ['typescript', 'javascript'];
 
-function modulePath(module: string): string {
-  return checkoutModulePath(fileURLToPath(new URL(module, import.meta.url)));
-}
-
 export function lazyRecipe({
   id,
   rule,
@@ -43,7 +37,9 @@ export function lazyRecipe({
     scope: 'project',
     safety,
     plan: (context: FixContext) => {
-      const loaded: unknown = require(modulePath(module));
+      const loaded: unknown = require(
+        checkoutModulePath(fileURLToPath(new URL(module, import.meta.url))),
+      );
       const recipe = fieldOf(loaded, exportName);
       if (!isPlanner(recipe)) {
         throw new TypeError(`${module} does not export ${exportName}`);

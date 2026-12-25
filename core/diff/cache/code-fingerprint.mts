@@ -7,11 +7,6 @@ import { appendAll } from '../../../shared/lists/lists.mts';
 
 type DirectoryEntry = { readonly name: string };
 
-const filesBelow: (
-  root: string,
-  options: { readonly skipDirectory: (absolute: string, entry: DirectoryEntry) => boolean },
-) => Iterable<string> = filesUnder;
-
 const UNSHIPPED_DIRECTORIES = new Set(['fixtures', 'test-support', '__tests__', '__pycache__']);
 const TEST_MODULE = /\.test\.m[jt]s$/u;
 const MODULE = /\.m[jt]s$/u;
@@ -43,7 +38,7 @@ export function fingerprintPackageCode(packageRoot: string): string {
 }
 
 function shippedCodeFiles(packageRoot: string, directory: string): string[] {
-  const files = filesBelow(path.join(packageRoot, directory), {
+  const files = filesUnder(path.join(packageRoot, directory), {
     skipDirectory: (_absolute: string, entry: DirectoryEntry) =>
       UNSHIPPED_DIRECTORIES.has(entry.name),
   });

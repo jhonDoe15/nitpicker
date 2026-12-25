@@ -3,11 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import {
-  type ResolvedHeadPolicy,
-  resolveHeadPolicy,
-  withHeadCheckoutFacts,
-} from '../typed/head-policy-views.mts';
+import type { ResolvedHeadPolicy } from '../typed/head-policy-views.mts';
+import { resolveHeadPolicy, withHeadCheckoutFacts } from '../../../preset/head-policy.mts';
 import { normalizeArchitectureViolations } from '../../static-checks-runner.mts';
 import { loadDependencyGraph } from '../project-dependency-graph.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';

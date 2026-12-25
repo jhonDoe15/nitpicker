@@ -7,8 +7,6 @@ import type { AnalyzerReport, Finding, ReportEntry } from '../../../shared/value
 
 export type SnapshotRoot = { readonly projectRoot: string; readonly snapshot: string };
 
-const ansiFree: (text: string) => string = withoutAnsi;
-
 export function withoutSnapshotRoot(text: string, snapshotRoot: SnapshotRoot | undefined): string;
 export function withoutSnapshotRoot(
   text: string | undefined,
@@ -55,7 +53,7 @@ export function namedToolErrors(
     ...error,
     message:
       typeof error.message === 'string'
-        ? ansiFree(withoutSnapshotRoot(error.message, snapshotRoot))
+        ? withoutAnsi(withoutSnapshotRoot(error.message, snapshotRoot))
         : error.message,
   }));
 }

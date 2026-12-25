@@ -1,18 +1,17 @@
 import { lintRecipe, type PlanRequest } from '../plan/lint-recipe.mts';
-import {
-  exportsName,
-  inCasing,
-  productionScope,
-  renameEdits,
-  symbolReferenceProblem,
-  verifyEdits,
-} from '../typed/project-views.mts';
+import { exportsName, symbolReferenceProblem } from '../edits/declines.mts';
+import { inCasing } from '../model/names.mts';
+import { productionScope } from '../model/project-model.mts';
+import { renameEdits } from '../edits/symbol-rename.mts';
+import { verifyEdits } from '../edits/verify-edits.mts';
 import {
   isReactProject,
-  namingConvention,
   readDependencyNames,
+} from '../../../preset/eslint-config/scope-support.mts';
+import {
+  namingConvention,
   usesRouteHandlerFramework,
-} from '../typed/policy-views.mts';
+} from '../../../preset/eslint-config/policy/production-policy.mts';
 import type { FixContext, Planned } from '../typed/project-types.mts';
 
 const MESSAGE = /name `([^`]+)` must match one of the following formats: ([^\n]+)$/u;

@@ -10,6 +10,7 @@ from contracts.web import (
     signature_sites,
     takes_request_first,
 )
+from nodes.values import is_none
 
 RULE = "handler-entity-type"
 RESPONSE_KEYWORDS = {"response_model", "response"}
@@ -89,10 +90,6 @@ def response_keywords(decorators):
             value = keyword.value
             if keyword.arg in RESPONSE_KEYWORDS and not is_none(value):
                 yield keyword
-
-
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
 
 
 def chain_nodes(node):

@@ -1,11 +1,10 @@
 //! Where a lookup's answer goes: a name only checked against a collection built before the walk, and the places a
 //! lookup can sit. Ported from `type-lookups/name-filters.mts` and `lookup-sites.mts`.
+use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, is_function};
 use super::syntax_tests::{TestScope, is_kind_test};
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
-use super::walks::is_function;
 use crate::engine::nodes::highest;
-use crate::typescript::rules::support::nodes::NULLISH_WRAPPERS;
 
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
 const LOOPS: [&str; 6] = ["ForStatement", "ForInStatement", "ForOfStatement", "WhileStatement", "DoWhileStatement", "SwitchStatement"];

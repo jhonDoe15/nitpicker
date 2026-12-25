@@ -4,11 +4,12 @@
 mod shapes;
 
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::strings::is_space;
 use oxc_ast::Comment;
 use regex::Regex;
-use shapes::{Shape, is_function, stand_in_shape};
+use shapes::{Shape, stand_in_shape};
 use std::sync::LazyLock;
 
 const RULE: &str = "no-placeholder-implementation";

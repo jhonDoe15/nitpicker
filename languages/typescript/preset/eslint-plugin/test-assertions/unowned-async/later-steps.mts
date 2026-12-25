@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode, type SourceContext } from '../../rules/analysis/constant-resolution.mts';
-import { ancestorsOf } from '../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../rules/analysis/ancestry/ancestry.mts';
 import { hostShape, resolvedFunction, type Host } from './hosts.mts';
 import {
   isCallLike,

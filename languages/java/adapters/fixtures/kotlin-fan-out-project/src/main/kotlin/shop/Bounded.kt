@@ -19,6 +19,12 @@ enum class Region(val url: String) {
     US("https://us.example"),
 }
 
+private val HOME_PAGES = listOf("https://a.example", "https://b.example")
+
+object Mirrors {
+    val ALL = listOf("https://a.example", "https://b.example")
+}
+
 class Bounded(private val pages: Pages, private val client: HttpClient) {
     private val permits = Semaphore(8)
     private val gate = java.util.concurrent.Semaphore(4)
@@ -131,5 +137,28 @@ class Bounded(private val pages: Pages, private val client: HttpClient) {
     suspend fun guardedSend(requests: List<HttpRequest>) = coroutineScope {
         val body = HttpResponse.BodyHandlers.ofString()
         requests.map { async { permits.withPermit { client.send(it, body) } } }.awaitAll()
+    }
+
+    suspend fun required(urls: List<String>) = coroutineScope {
+        require(urls.size <= 20) { "Too many pages" }
+        urls.map { async { pages.page(it) } }.awaitAll()
+    }
+
+    suspend fun returnedEarly(urls: List<String>) = coroutineScope {
+        if (urls.size > 20) {
+            return@coroutineScope
+        }
+        for (url in urls) {
+            launch { pages.page(url) }
+        }
+    }
+
+    suspend fun homePages() = coroutineScope { HOME_PAGES.map { async { pages.page(it) } }.awaitAll() }
+
+    suspend fun mirrored() = coroutineScope { Mirrors.ALL.map { async { pages.page(it) } }.awaitAll() }
+
+    suspend fun emptyOrTooMany(urls: List<String>?) {
+        if (urls == null || urls.size >= 101) return
+        coroutineScope { urls.forEach { launch { pages.page(it) } } }
     }
 }

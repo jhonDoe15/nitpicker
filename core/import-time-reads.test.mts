@@ -2,9 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { PACKAGE_ROOT as untypedPackageRoot } from './tooling/tool-resolution.mts';
+import { PACKAGE_ROOT } from './tooling/tool-resolution.mts';
 
-const root: string = untypedPackageRoot;
 const SHIPPED_FOLDERS = ['core', 'shared', 'languages'];
 const UNSHIPPED_FOLDERS = new Set(['node_modules', 'fixtures', 'test-support', '__tests__']);
 const SOURCE_FILE = /\.(?:mjs|mts|cjs|js)$/u;
@@ -13,13 +12,15 @@ const PACKAGE_FILE = /['"`][^'"`]*\b(?:package\.json|package-lock\.json|CHANGELO
 type NamedBody = readonly [string, string];
 
 function shippedModules(directory: string): string[] {
-  return readdirSync(path.join(root, directory), { withFileTypes: true }).flatMap((entry) => {
-    const relative = `${directory}/${entry.name}`;
-    if (entry.isDirectory()) {
-      return UNSHIPPED_FOLDERS.has(entry.name) ? [] : shippedModules(relative);
-    }
-    return SOURCE_FILE.test(entry.name) && !entry.name.includes('.test.') ? [relative] : [];
-  });
+  return readdirSync(path.join(PACKAGE_ROOT, directory), { withFileTypes: true }).flatMap(
+    (entry) => {
+      const relative = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) {
+        return UNSHIPPED_FOLDERS.has(entry.name) ? [] : shippedModules(relative);
+      }
+      return SOURCE_FILE.test(entry.name) && !entry.name.includes('.test.') ? [relative] : [];
+    },
+  );
 }
 
 function localFunctions(source: ts.SourceFile): NamedBody[] {
@@ -99,7 +100,7 @@ describe('the shipped modules', () => {
   it('read no package file when they are imported, so a partial copy of the package still loads', () => {
     const modules = SHIPPED_FOLDERS.flatMap(shippedModules);
     const reads = modules.flatMap((file) =>
-      importTimePackageReads(file, readFileSync(path.join(root, file), 'utf8')),
+      importTimePackageReads(file, readFileSync(path.join(PACKAGE_ROOT, file), 'utf8')),
     );
 
     expect(modules.length).toBeGreaterThan(500);

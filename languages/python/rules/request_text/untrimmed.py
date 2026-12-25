@@ -2,7 +2,13 @@ import ast
 import re
 
 from checks.common import finding
-from contracts.web import imports_web, is_injected, parameters_with_defaults, route_decorators
+from contracts.web import (
+    imports_web,
+    is_injected,
+    parameters_with_defaults,
+    route_decorators,
+)
+from nodes.names import name_loads
 from request_text.lookups import is_identifier_name, reaches_lookup
 from request_text.models import class_index, model_of, strips_every_string, text_fields
 from signatures.annotations import FUNCTION_TYPES, members_of, qualified_name
@@ -107,14 +113,6 @@ def model_uses(function, argument, fields):
     ]
 
 
-def name_uses(function, name):
-    return [
-        node
-        for node in ast.walk(function)
-        if isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Load)
-    ]
-
-
 def parameter_findings(function, context, decorators):
     stores = rebound(function)
     path_names = route_paths(decorators)
@@ -122,7 +120,7 @@ def parameter_findings(function, context, decorators):
     for argument, default in parameters_with_defaults(function):
         name = argument.arg
         if is_query_text(argument, default, context, path_names):
-            uses = [] if is_identifier_name(name) or stores.get(name) else name_uses(function, name)
+            uses = [] if is_identifier_name(name) or stores.get(name) else name_loads(function, name)
             label = name
         else:
             model = model_of(argument.annotation, context.project) if argument.annotation else None
@@ -143,7 +141,7 @@ def assignment_findings(function, context):
         target = node.targets[0] if single else None
         if isinstance(target, ast.Name) and is_request_text(node.value):
             reached = not is_identifier_name(target.id) and stores[target.id] == 1
-            if reached and any(reaches_lookup(use, context) for use in name_uses(function, target.id)):
+            if reached and any(reaches_lookup(use, context) for use in name_loads(function, target.id)):
                 found.append(finding(context.path, RULE, f"{qualified_name(function, context)}({target.id})", node))
     return found
 

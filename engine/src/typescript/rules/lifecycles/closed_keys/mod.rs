@@ -1,10 +1,9 @@
 //! `growth/closed-keys.mts`: whether the written key type of a collection allows only a few keys: a closed list of
 //! values, or the classes of the program.
-use super::close_scopes::{name_of, unwrap_expression};
+use crate::typescript::rules::support::nodes::{name_of, unparenthesized_type, unwrap_expression};
 use super::collections::Binding;
 use crate::typescript::rules::support::declared::closed::has_fixed_values;
 use crate::typescript::rules::support::declared::{Declared, Module, annotation_of, constant_value, declaration_of};
-use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::view::Node;
 
 const MAX_STEPS: usize = 12;

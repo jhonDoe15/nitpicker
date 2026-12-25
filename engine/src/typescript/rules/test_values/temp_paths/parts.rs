@@ -1,8 +1,8 @@
 //! `temp-path-parts.mts` and the path helpers of `time-values.mts`: what a path is built from, followed through
 //! joins, concatenations, templates and `const` names.
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_of, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const MAX_DEPTH: usize = 8;
 const PATH_JOINS: [&str; 2] = ["join", "resolve"];
@@ -18,10 +18,6 @@ pub struct PathParts {
 enum Expansion<'v> {
     Leaf(Option<PathParts>),
     Children(Vec<Node<'v>>),
-}
-
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 /// `calleeName`.

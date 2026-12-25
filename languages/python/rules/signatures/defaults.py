@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import finding
+from nodes.values import is_none
 from signatures.annotations import (
     FUNCTION_TYPES,
     NONE_MEMBER,
@@ -82,10 +83,6 @@ def can_be_falsy(annotation):
     return bool(set(members_of(annotation)) & FALSY_TYPES)
 
 
-def defaults_to_none(default):
-    return isinstance(default, ast.Constant) and default.value is None
-
-
 def optional_parameters(function):
     defaults = defaults_of(function)
     return {
@@ -94,7 +91,7 @@ def optional_parameters(function):
         if can_be_falsy(argument.annotation)
         and (
             NONE_MEMBER in members_of(argument.annotation)
-            or defaults_to_none(defaults.get(argument.arg))
+            or is_none(defaults.get(argument.arg))
         )
     }
 
@@ -104,7 +101,7 @@ def compared_with_none(function):
     for node in ast.walk(function):
         if isinstance(node, ast.Compare) and isinstance(node.ops[0], NONE_COMPARISONS):
             sides = [node.left, *node.comparators]
-            if any(defaults_to_none(side) for side in sides):
+            if any(is_none(side) for side in sides):
                 found.update(side.id for side in sides if isinstance(side, ast.Name))
     return found
 

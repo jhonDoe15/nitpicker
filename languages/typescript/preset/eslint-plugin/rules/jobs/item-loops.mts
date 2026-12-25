@@ -4,7 +4,8 @@ import type { LoopNode } from '../loops/shapes/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { isEstreeConsumed } from '../support/flow/consumed.mts';
 import { callEffects } from '../support/io-effects.mts';
-import { ancestorsOf, contains, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
 import { isCallback, type Callback } from '../typed/syntax-views.mts';
 
 type Call = TSESTree.CallExpression | TSESTree.TaggedTemplateExpression;

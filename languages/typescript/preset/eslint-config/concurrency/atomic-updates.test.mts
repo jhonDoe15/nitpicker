@@ -2,10 +2,10 @@ import { parseForESLint, type ParserOptions } from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { routedEslintFields } from '../../../adapters/hints/eslint-hints.mts';
+import { routedEslintFields } from '../../../adapters/hints/test-support/hint-input.mts';
 import { defaultResolvedLayout, resolveLayout } from '../../layout.mts';
-import { applyJavascriptDialect, applyRuleExceptions } from '../typed/policy-views.mts';
-import { hintInput } from '../typed/hints/hint-input.mts';
+import { applyJavascriptDialect } from '../../../../javascript/preset/eslint-dialect.mts';
+import { applyRuleExceptions } from '../exceptions.mts';
 import { atomicUpdateConfigFor } from './atomic-updates.mts';
 
 const rule = 'nitpicker/require-atomic-updates';
@@ -285,7 +285,11 @@ describe('atomic updates', () => {
   it('explains the mechanism, the remediation and the exception route', () => {
     const text =
       'Possible race condition: `state.total` might be assigned based on an outdated state of `state`.';
-    const { message } = routedEslintFields(hintInput(rule, text, 'src/main/update.ts'));
+    const { message } = routedEslintFields({
+      ruleId: rule,
+      text,
+      relativePath: 'src/main/update.ts',
+    });
     expect(message).toBe(
       `${text} Another call can change it during the \`await\`, and this write then overwrites that change. ` +
         'Await the new value into a local first and then read and write the shared state in one step with no ' +

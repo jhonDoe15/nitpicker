@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, blockTail, chainOf, type SourceCode } from '../../../typed/node-views.mts';
+import { blockTail, type SourceCode } from '../../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../../shared/traversal.mts';
+import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
 import { unwrapExpression, type FunctionNode } from '../../scope/close-scopes.mts';
 import { entryAsked, valueOf, type FunctionReads } from './entries/function-reads.mts';
 

@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { TESTS_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
-import { runQualityArea } from '../../quality-areas-runner.mts';
+import { runQualityAreaReport } from '../../quality-areas-runner.mts';
 import type { Finding } from '../../static-checks/shared.mts';
-import { areaOptions, compareFindings } from '../area-options.mts';
+import { areaOptions, compareFindings } from './area-options.mts';
 
 function writeProjectFile(root: string, file: string, text: unknown) {
   const target = path.resolve(root, file);
@@ -70,12 +70,13 @@ export function createRunnerProjects(): {
   };
 }
 
-export function runArea(
+export async function runArea(
   kind: string,
   projectRoot: string,
   environment: Readonly<Record<string, string | undefined>> = {},
 ): Promise<readonly Finding[]> {
-  return runQualityArea(areaOptions(kind, projectRoot, environment));
+  const { findings } = await runQualityAreaReport(areaOptions(kind, projectRoot, environment));
+  return findings;
 }
 
 export function rulesOf(findings: readonly Finding[]): string[] {

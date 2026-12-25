@@ -2,8 +2,6 @@ import { printable } from './text.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 
-const printed: (value: unknown) => string = printable;
-
 const MAX_CONSOLE_NOTES = 10;
 const SENTENCE_END = /[.!?](?=\s|$)/gu;
 const ABBREVIATION = /\b(?:e\.g|i\.e)\.$/iu;
@@ -41,7 +39,7 @@ function designNoteLine(finding: ReportEntry): string {
     metric === undefined
       ? ''
       : ` (${textOf(fieldOf(metric, 'name'))} ${String(fieldOf(metric, 'value'))})`;
-  const sentence = firstSentence(printed(finding.message));
+  const sentence = firstSentence(printable(finding.message));
   return `  ${textOf(finding.tool)}/${textOf(finding.rule)} ${textOf(finding.path)}${location} ${sentence}${metricText}`;
 }
 

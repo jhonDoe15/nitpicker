@@ -1,12 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathInside as untypedPathInside } from '../../../shared/filesystem.mts';
+import { pathInside } from '../../../shared/filesystem.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { DUPLICATES_MODE } from '../../../shared/policy.mts';
-import {
-  RENAMED_SETTINGS,
-  withNormalizedTree as untypedWithNormalizedTree,
-} from '../../../shared/renamed-clones/tree.mts';
+import { RENAMED_SETTINGS, withNormalizedTree } from '../../../shared/renamed-clones/tree.mts';
 import { parseJson } from '../../../shared/values/readers.mts';
 import { headJscpdSettings, layeredJscpdConfig, renamedJscpdSettings } from './config.mts';
 import type { JscpdSettings } from './config.mts';
@@ -27,21 +24,6 @@ type GroupOptions = ToolOptions & {
   readonly names: { readonly config: string; readonly output: string };
   readonly reportRoot: string;
 };
-
-const pathInside: (root: string, relative: string) => string | undefined = untypedPathInside;
-const withNormalizedTree: (
-  options: {
-    readonly projectRoot: string;
-    readonly files: readonly string[];
-    readonly syntaxOf: () => string;
-    readonly typescript: undefined;
-    readonly temporaryPaths: {
-      readonly track: (path: string) => string;
-      readonly untrack: (path: string) => void;
-    };
-  },
-  run: (tree: { readonly tree: string }) => Run[],
-) => Run[] = untypedWithNormalizedTree;
 
 export const DUPLICATES_TOOL = 'duplicates';
 export const DUPLICATES_REPORT = 'duplicates.json';

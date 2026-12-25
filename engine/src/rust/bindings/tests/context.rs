@@ -1,69 +1,29 @@
-use super::{binding, file, node};
-use crate::rust::bindings::{BodyKind, LoopContext};
+use super::{file, node};
+use crate::rust::bindings::LoopContext;
 use crate::rust::rules::support::View;
 
 const BODIES: &str = r#"
-async fn outer(m: Arc<Mutex<u8>>, items: Vec<u8>) {
-    let returned = async move {
-        nested().await;
-    };
-    tokio::task::spawn_blocking(move || {
-        let taken = m.lock().unwrap();
-        blocking_io();
-    });
+async fn outer(items: Vec<u8>) {
+    let returned = async move { nested().await; };
     items.iter().for_each(|item| inline(item));
-    std::thread::spawn(|| on_thread());
-    items.par_iter().for_each(|item| on_pool(item));
-    rayon::join(|| left(), || right());
-    std::thread::Builder::new().spawn(|| built());
-    tokio::task::block_in_place(|| in_place());
     let lazy = async |x: u8| { later(x).await };
     fn helper() { in_helper(); }
     own().await;
 }
-fn returns() -> impl Future<Output = ()> {
-    async move { inside().await }
-}
 "#;
 
 #[test]
-fn each_node_runs_in_its_innermost_async_or_sync_body() {
+fn each_node_belongs_to_its_innermost_function_closure_or_async_block() {
     let source = file(BODIES);
     let view = View::of(&source);
     let facts = view.bindings();
-    let call = |text: &str| node(&view, "call_expression", text);
-    let kind = |text: &str| facts.body(call(text)).map(|body| body.kind);
-    let runs = |text: &str| facts.runs_in(call(text)).map(|body| body.kind);
-    assert_eq!(kind("own()"), Some(BodyKind::AsyncFn));
-    assert_eq!(kind("nested()"), Some(BodyKind::AsyncBlock));
-    assert_eq!(kind("later(x)"), Some(BodyKind::AsyncClosure));
-    assert_eq!(kind("in_helper()"), Some(BodyKind::Fn));
-    assert_eq!(kind("inline(item)"), Some(BodyKind::Closure));
-    assert_eq!(runs("inline(item)"), Some(BodyKind::AsyncFn), "a plain closure runs where it is");
-    let handed_off = ["blocking_io()", "on_thread()", "on_pool(item)", "left()", "right()"];
-    for handed in handed_off.into_iter().chain(["built()"]) {
-        assert_eq!(runs(handed), Some(BodyKind::Blocking), "{handed}");
-    }
-    assert_eq!(runs("in_place()"), Some(BodyKind::Blocking));
-    let taken = facts.runs_in(binding(&facts, "taken", 0).node).expect("body");
-    assert!(!taken.kind.is_async(), "a guard taken inside spawn_blocking is in a sync body");
-    assert!(facts.body(0).is_none() && facts.runs_in(0).is_none());
-}
-
-#[test]
-fn awaits_belong_to_the_innermost_async_body_only() {
-    let source = file(BODIES);
-    let view = View::of(&source);
-    let facts = view.bindings();
-    let awaited = |text: &str| node(&view, "await_expression", text);
-    let function = |text: &str| node(&view, "function_item", text);
-    let block = |text: &str| node(&view, "async_block", text);
-    assert_eq!(facts.awaits(function("async fn outer")), [awaited("own()")]);
-    assert_eq!(facts.awaits(block("async move {\n        nested")), [awaited("nested()")]);
-    assert!(facts.awaits(function("fn returns")).is_empty(), "the returned block's await");
-    assert_eq!(facts.awaits(block("async move { inside")), [awaited("inside()")]);
-    assert!(BodyKind::AsyncBlock.is_async() && BodyKind::AsyncClosure.is_async());
-    assert!(!BodyKind::Fn.is_async() && !BodyKind::Closure.is_async());
+    let around = |text: &str| facts.body(node(&view, "call_expression", text)).map(|body| (view.kind(body.node), body.is_async, body.is_async_function));
+    assert_eq!(around("own()"), Some(("function_item", true, true)));
+    assert_eq!(around("nested()"), Some(("async_block", true, false)));
+    assert_eq!(around("in_helper()"), Some(("function_item", false, false)));
+    assert_eq!(around("inline(item)"), Some(("closure_expression", false, false)));
+    assert_eq!(around("later(x)"), Some(("closure_expression", true, false)));
+    assert!(facts.body(0).is_none());
 }
 
 const LOOPS: &str = r#"

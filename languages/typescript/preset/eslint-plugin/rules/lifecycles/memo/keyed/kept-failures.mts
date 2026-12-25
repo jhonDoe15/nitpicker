@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isThenable } from '../../../promises/cannot-reject.mts';
-import { ancestorsOf, nameOf, staticMethod, type SourceCode } from '../../../typed/node-views.mts';
+import { nameOf, staticMethod, type SourceCode } from '../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunctionNode, unwrapExpression, type FunctionNode } from '../../scope/close-scopes.mts';
 import { attemptsOf, canStoreFailure, type FailureScope } from './failing-values.mts';
 import {

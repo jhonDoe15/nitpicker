@@ -1,14 +1,11 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
-import { parsedFile, readStamped, type StampedCache } from '../../react/support/typed-sources.mts';
+import { resolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
+import { parsedFile, type StampedCache } from '../../react/support/typed-sources.mts';
+import { readStamped } from '../../../../modules/stamped-file-cache.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { findVariable, type SourceContext } from '../constant-resolution.mts';
 
-type Resolution = { readonly kind: string; readonly path?: string };
-
-const resolveModuleSpecifier: (written: string, containingFile: string) => Resolution =
-  untypedResolve;
 const sources: StampedCache<TypeScript.SourceFile | undefined> = new Map();
 
 export type ImportedFunction = {

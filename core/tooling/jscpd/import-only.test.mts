@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  importsOnly as untypedImportsOnly,
-  withoutImportOnlyClones as untypedWithoutImportOnlyClones,
-} from './import-only.mts';
-
-type Clone = { fragment?: string };
-
-const importsOnly: (fragment: string, format: string) => boolean = untypedImportsOnly;
-const withoutImportOnlyClones: (clones: Clone[], format: string) => Clone[] =
-  untypedWithoutImportOnlyClones;
+import { importsOnly, withoutImportOnlyClones } from './import-only.mts';
 
 describe('import-only fragments in Python', () => {
   it.each([

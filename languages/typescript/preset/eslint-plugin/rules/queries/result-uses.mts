@@ -6,10 +6,11 @@ import {
   type Context,
   namespaceMember,
 } from '../security/security-values.mts';
-import { ancestorsOf } from '../typed/node-views.mts';
 import { outermostOf, TYPE_WRAPPERS } from '../typed/syntax-views.mts';
 import { readsOnlyFields } from './row-callbacks.mts';
-import { libraryBinding, variableOf } from '../persistence/library-bindings.mts';
+import { libraryBinding } from '../persistence/library-bindings.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { variableOf } from '../../../libraries/module-bindings.mts';
 import { isColumnComparison } from './receivers/filter-tests.mts';
 
 export const COUNT = 'count';

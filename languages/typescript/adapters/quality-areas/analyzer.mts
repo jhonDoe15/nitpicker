@@ -1,9 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mutationScopeArguments } from '../../../../core/tooling/runner-arguments.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 
 const runnerPath = checkoutModulePath(
   path.join(fileURLToPath(new URL('../', import.meta.url)), 'quality-areas-runner.mjs'),

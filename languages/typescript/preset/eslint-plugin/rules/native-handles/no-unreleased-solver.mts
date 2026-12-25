@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { startsRepeatedly } from '../child-heaps/repeated-starts.mts';
-import { ancestorsOf, depthFirst, nodeChildren, propertyName } from '../typed/node-views.mts';
+import { nodeChildren, propertyName } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 
 const HANDLE_CLASSES = new Set(['Solver', 'Optimize', 'Fixedpoint']);

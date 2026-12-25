@@ -2,6 +2,7 @@ import ast
 
 from checks.common import call_name, finding
 from checks.state import MUTATING_METHODS as MUTATORS
+from checks.state import strip_subscripts
 from leaks.shared_sites import site_functions
 
 RULE = "shared-test-state"
@@ -77,12 +78,6 @@ def self_bound(function):
     }
 
 
-def container_of(node):
-    while isinstance(node, ast.Subscript):
-        node = node.value
-    return node
-
-
 def flat_targets(targets):
     for target in targets:
         if isinstance(target, (ast.Tuple, ast.List)):
@@ -117,7 +112,7 @@ def target_writes(node, locals_, owner):
     targets = node.targets if hasattr(node, "targets") else [node.target]
     for target in flat_targets(targets):
         if isinstance(target, ast.Subscript):
-            holder = holder_of(container_of(target.value), locals_, owner)
+            holder = holder_of(strip_subscripts(target.value), locals_, owner)
             kind = "replace" if whole_slice(target) else "element"
         else:
             holder = holder_of(target, locals_, owner)
@@ -141,7 +136,7 @@ def writes_in(function, owner):
 def own_writes(function, locals_, owner):
     for node in ast.walk(function):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            holder = holder_of(container_of(node.func.value), locals_, owner)
+            holder = holder_of(strip_subscripts(node.func.value), locals_, owner)
             if holder is not None and (node.func.attr in MUTATORS or node.func.attr == "rotate"):
                 kind = "reset" if node.func.attr == "clear" else "call"
                 yield holder, kind, node

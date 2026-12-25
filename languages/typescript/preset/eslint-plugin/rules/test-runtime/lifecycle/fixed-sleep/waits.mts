@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../../analysis/constant-resolution.mts';
 import { importedCalleeName } from '../../../analysis/test-code-analysis.mts';
 import type { ModuleBindings } from '../../../analysis/subprocess-calls.mts';
-import { depthFirst, isNode, objectChildren, soleBodyValue } from '../../../typed/node-views.mts';
+import { isNode, soleBodyValue } from '../../../typed/node-views.mts';
+import { depthFirst, objectChildren } from '../../../../../../../../shared/traversal.mts';
 
 const SET_TIMEOUT = 'setTimeout';
 

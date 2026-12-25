@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { analyzeFixedSources } from '../test-support/analyze-fixed-sources.mts';
 import { useFixtureProjects } from '../test-support/fixture-project.mts';
 import type { FixedProject } from '../test-support/fixture-project.mts';
-import { projectGraph, sharedUsedByOneFeature } from '../typed/reuse-views.mts';
+import { projectGraph } from '../model/project-graph.mts';
+import { sharedUsedByOneFeature } from '../../../preset/coupling/shared-usage.mts';
 import { sharedUsedByOneFeatureRecipe as recipe } from './shared-used-by-one-feature.mts';
 
 const projects = useFixtureProjects();

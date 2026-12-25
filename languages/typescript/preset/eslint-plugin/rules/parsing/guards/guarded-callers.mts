@@ -6,13 +6,9 @@ import {
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
 import { functionInScope, importedFunction } from '../../analysis/imported/declarations.mts';
-import {
-  ancestorsOf,
-  contains,
-  depthFirst,
-  functionBinding,
-  nodeChildren,
-} from '../../typed/node-views.mts';
+import { functionBinding, nodeChildren } from '../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { guardsCallback } from './guarding-wrappers.mts';
 

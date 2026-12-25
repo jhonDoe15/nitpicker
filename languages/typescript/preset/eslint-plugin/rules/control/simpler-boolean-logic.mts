@@ -1,14 +1,13 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { exactFixText as untypedExactFixText } from '../../../../../../shared/logic/fixes/exact-fix.mts';
-import { simplerForms as untypedSimplerForms } from '../../../../../../shared/logic/simplify/simpler-forms.mts';
-import {
-  term as untypedTerm,
-  withRange as untypedWithRange,
-} from '../../../../../../shared/logic/terms.mts';
+import { exactFixText } from '../../../../../../shared/logic/fixes/exact-fix.mts';
+import { simplerForms } from '../../../../../../shared/logic/simplify/simpler-forms.mts';
+import { term, withRange } from '../../../../../../shared/logic/terms.mts';
 import { isTermPart, toTerm, type Term } from '../analysis/logic/estree-terms.mts';
 import { partsOf } from '../analysis/narrowing/type-parts.mts';
 import { typeServices } from '../security/security-values.mts';
-import { ancestorsOf, depthFirst, nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { isTestOf } from './test-positions.mts';
 
@@ -21,18 +20,6 @@ type Found = {
   readonly form: string;
   readonly swapped: boolean;
 };
-
-const simplerForms: (
-  root: Term,
-  options: { readonly booleanContext: boolean },
-) => readonly Found[] = untypedSimplerForms;
-const exactFixText: (input: {
-  readonly root: Term;
-  readonly form: Term;
-  readonly source: string;
-}) => string | undefined = untypedExactFixText;
-const term: (kind: string, value: string | undefined, children: Term[]) => Term = untypedTerm;
-const withRange: (node: Term, range: Range) => Term = untypedWithRange;
 
 const HOLDS_BLOCKS = new Set<string>([
   'BlockStatement',

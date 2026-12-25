@@ -1,11 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { ownedPolicy, withProjectSettings } from './project-rules.mts';
-import {
-  layeredPolicy,
-  PROJECT_LAYER_VARIABLE,
-  projectLayerValue,
-} from './test-support/engine-views.mts';
-import type { FlatEntry } from './test-support/engine-views.mts';
+import { layeredPolicy, projectLayerValue, PROJECT_LAYER_VARIABLE } from './project-layer.mts';
+import type { FlatEntry } from './typed/flat-config.mts';
 import { temporaryProjects } from './test-support/layered-project.mts';
 
 const projects = temporaryProjects();

@@ -1,5 +1,6 @@
 //! `no-overflowing-backoff`: an exponential delay that wraps around or grows without limit for a large attempt
 //! count. Ported from `no-overflowing-backoff.mts`.
+use crate::typescript::rules::value_checks::bounds::guard::math_method_of;
 use super::text_forms::{bounds_exponent, min_with_word};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::Context;
@@ -31,14 +32,6 @@ fn is_number(node: Node, value: f64) -> bool {
 
 fn unwrapped(node: Node) -> Node {
     unwrap(node, ASSERTION_FORMS)
-}
-
-/// `mathMethodOf`: the method of a `Math.method(...)` call.
-fn math_method_of(node: Node) -> Option<String> {
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
-    callee.node("object").filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Math"))?;
-    let property = callee.node("property").filter(|property| property.is("Identifier"))?;
-    property.name().map(|name| name.into_owned())
 }
 
 fn growth_of(node: Node<'_>) -> Option<Growth<'_>> {

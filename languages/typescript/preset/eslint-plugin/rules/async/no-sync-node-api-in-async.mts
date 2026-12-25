@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { suggestible } from '../../fixes/support/descriptors.mts';
 import { syncFsFix } from '../../fixes/async/sync-fs-fix.mts';
 import { findVariable, isFunctionNode } from '../analysis/constant-resolution.mts';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import {
   bindingsOf,
   importedFunction,

@@ -1,4 +1,5 @@
 //! The text of a finding and the JavaScript spellings of the values it shows.
+use crate::typescript::strings::is_space;
 use super::graph::Entry;
 use super::module::Value;
 use std::cmp::Ordering;
@@ -6,16 +7,10 @@ use std::cmp::Ordering;
 const MINIMUM_STRING_LENGTH: usize = 3;
 const SMALL_COUNT: f64 = 10.0;
 
-/// `\s` of a JavaScript regular expression.
-fn is_blank_char(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}')
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 pub fn is_trivial(value: &Value) -> bool {
     match value {
         Value::Number(number) => !number.is_finite() || (number.fract() == 0.0 && number.abs() <= SMALL_COUNT),
-        Value::Text(text) => text.encode_utf16().count() < MINIMUM_STRING_LENGTH || text.chars().all(is_blank_char),
+        Value::Text(text) => text.encode_utf16().count() < MINIMUM_STRING_LENGTH || text.chars().all(is_space),
     }
 }
 

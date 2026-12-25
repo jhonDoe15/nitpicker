@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, stringValue } from '../../../rules/analysis/constant-resolution.mts';
 import { isDirectlyIn } from '../../../rules/async/async-contexts.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
-import { ancestorsOf } from '../../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../../rules/analysis/ancestry/ancestry.mts';
 import { isStampede } from './stampede-guard.mts';
 
 type FunctionNode =

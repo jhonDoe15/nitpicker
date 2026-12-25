@@ -9,7 +9,8 @@ import {
   moduleBindings,
   type ModuleBindings,
 } from '../../analysis/subprocess-calls.mts';
-import { ancestorsOf, contains, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
 
 export type DescriptorBindings = {
   readonly fs: ModuleBindings;

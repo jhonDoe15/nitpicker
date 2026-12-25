@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { descendants } from '../../../rules/loops/shapes/loop-shapes.mts';
-import { chainOf, contains, type SourceCode } from '../../../rules/typed/node-views.mts';
+import type { SourceCode } from '../../../rules/typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
+import { contains } from '../../../rules/analysis/ancestry/ancestry.mts';
 import { visibleVariable } from '../../support/scope.mts';
 
 const DELETE = 'delete';

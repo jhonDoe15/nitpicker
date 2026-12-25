@@ -1,13 +1,8 @@
 import path from 'node:path';
 import { linterConfigs } from './typed/config-types.mts';
-import { errorWrappingPolicy } from './policies/error-wrapping-policy.mts';
-import {
-  controlFlowRules,
-  controlFlowSelectors,
-  controlFlowTypedRules,
-} from './strict/strict-control-flow.mts';
-import { codeExtensions, builtInExcludedGlobs } from '../layout.mts';
-import { tseslint, nitpickerRules } from './registry/policy-plugins.mts';
+import { controlFlowTypedRules } from './strict/strict-control-flow.mts';
+import { codeExtensions } from '../layout.mts';
+import { tseslint } from './registry/policy-plugins.mts';
 
 export function adapterGlobsFor(sourceRoots: readonly string[]): string[] {
   return sourceRoots.map((root: string) =>
@@ -31,24 +26,6 @@ export const restrictedAdapterSyntax = [
     message: throwMessage,
   },
 ];
-
-export const strictAdaptersConfig = linterConfigs([
-  { ignores: builtInExcludedGlobs },
-  {
-    files: adapterGlobs,
-    languageOptions: { parser: tseslint.parser },
-    plugins: { nitpicker: nitpickerRules },
-    rules: {
-      'no-restricted-syntax': ['error', ...controlFlowSelectors, ...restrictedAdapterSyntax],
-      ...controlFlowRules,
-      'no-empty': ['error', { allowEmptyCatch: false }],
-      'nitpicker/no-silent-catch': 'error',
-      'nitpicker/no-log-and-rethrow': 'error',
-      'nitpicker/preserve-error-cause': ['error', errorWrappingPolicy],
-      'nitpicker/no-handwritten-boundary-guard': 'error',
-    },
-  },
-]);
 
 export const strictAdaptersTypedConfig = linterConfigs([
   {

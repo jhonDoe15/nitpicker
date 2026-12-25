@@ -2,35 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { fieldAt } from '../../../../scripts/json/fields.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { compareFindings, type ComparedFinding } from '../test-support/typed-compare.mts';
-import { branchCoverageFindings as branchCoverageFindingsJs } from '../../../../shared/rules/test-quality/branch-coverage.mts';
-import {
-  declarationLine as declarationLineJs,
-  hash as hashJs,
-  nameFreeHash as nameFreeHashJs,
-} from '../../../../shared/rules/finding-parts.mts';
-import { crapFindings as crapFindingsJs } from '../../../../shared/rules/test-quality/crap.mts';
-import { mutantFindings as mutantFindingsJs } from '../../../../shared/rules/test-quality/mutation.mts';
-import { evaluateStructure as evaluateStructureJs } from '../../../../shared/rules/structure.mts';
+import { branchCoverageFindings } from '../../../../shared/rules/test-quality/branch-coverage.mts';
+import { declarationLine, hash, nameFreeHash } from '../../../../shared/rules/finding-parts.mts';
+import { crapFindings } from '../../../../shared/rules/test-quality/crap.mts';
+import { mutantFindings } from '../../../../shared/rules/test-quality/mutation.mts';
+import { evaluateStructure } from '../../../../shared/rules/structure.mts';
 
 type Fields = Readonly<Record<string, unknown>>;
 type Span = readonly [number, number];
 type SpansByFile = Readonly<Record<string, readonly Span[]>>;
-
-const hash: (value: string) => string = hashJs;
-const nameFreeHash: (text: string, name: string) => string = nameFreeHashJs;
-const declarationLine: (text: string) => string = declarationLineJs;
-const evaluateStructure: (
-  report: { readonly functions: readonly Fields[] },
-  tool: string,
-) => Fields[] = evaluateStructureJs;
-const mutantFindings: (mutants: readonly Fields[], options: { readonly tool: string }) => Fields[] =
-  mutantFindingsJs;
-const crapFindings: (functions: readonly Fields[], options: { readonly tool: string }) => Fields[] =
-  crapFindingsJs;
-const branchCoverageFindings: (
-  branches: readonly Fields[],
-  options: { readonly tool: string; readonly identify: (key: string) => string },
-) => Fields[] = branchCoverageFindingsJs;
 
 const BODY = Array.from({ length: 64 }, (_, index) => `total += step(${String(index)});`);
 

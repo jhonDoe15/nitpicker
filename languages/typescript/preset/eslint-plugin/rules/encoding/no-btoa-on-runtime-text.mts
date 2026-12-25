@@ -7,7 +7,7 @@ import {
   stringValue,
 } from '../analysis/constant-resolution.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { valueKind } from './value-kinds.mts';
 
 type MessageId = 'utf8First';

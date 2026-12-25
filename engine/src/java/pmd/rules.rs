@@ -1,18 +1,18 @@
 //! Runs PMD XPath rules, read from a rule list, on the PMD-shaped tree of each file.
 mod compiled;
+mod prepared;
 mod scope;
 
 use super::tree::{PmdTree, Value};
 use super::xpath::eval::{Focus, Machine, Seen};
-use super::xpath::parse::{Expr, Parser};
+use super::xpath::parse::Expr;
 use super::xpath::value::{Env, Item};
 use super::xpath::vouched::{self, Facts};
 use crate::engine::source::SourceFile;
 use crate::engine::{FileRule, Project, finding::Finding};
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::Resolver;
-use compiled::Compiled;
-use scope::Scopes;
+use prepared::{Lent, Prepared};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -53,15 +53,8 @@ pub struct Property {
     pub value: String,
 }
 
-/// Per rule, in the order of the list: the compiled rule, the files it runs on and why it is held back.
-type Ready = (Vec<Compiled>, Scopes, Vec<Option<String>>);
-
 pub struct XPathRules {
-    written: Vec<Written>,
-    compiled: Vec<Compiled>,
-    scopes: Scopes,
-    /// Per rule: why a vouched rule is handed back whatever the file is, found when the list is read.
-    held: Vec<Option<String>>,
+    prepared: std::sync::Arc<Prepared>,
     /// With `NP_XPATH_VOUCHED_OUT`: where to write what the rules used, and what they have used so far.
     recording: Option<(String, Mutex<Facts>)>,
     /// Per rule: files it ran on, nanoseconds, findings, and the first trouble it met.
@@ -71,12 +64,10 @@ pub struct XPathRules {
     custom: Option<std::sync::Arc<crate::custom::java::Active>>,
     /// The comment that suppresses the findings on its line.
     marker: String,
-    /// Tells the thread copies of two requests' rules apart.
-    id: u64,
 }
 
 thread_local! {
-    static COPIES: RefCell<crate::engine::request::cache::Kept<Option<Rc<Vec<Compiled>>>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
+    static COPIES: RefCell<crate::engine::request::cache::Kept<Option<Rc<Lent>>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
 }
 
 /// The rules of the request's `--xpath-rules` file, none without one.
@@ -95,85 +86,30 @@ impl XPathRules {
     /// rule names `--rules` gives.
     pub fn from_env(request: &crate::engine::request::Request) -> Option<XPathRules> {
         let (path, parsed) = written(request)?;
-        let mut written = parsed.to_vec();
-        if let Some(only) = crate::java::selection::of(request, "_XPath") {
-            if let Some(unknown) = only.iter().find(|name| !written.iter().any(|rule| rule.name == **name)) {
-                refuse(&format!("--xpath-only names {unknown}, which {path} does not list"));
-            }
-            written.retain(|rule| only.contains(&rule.name));
+        let only = crate::java::selection::of(request, "_XPath");
+        if let Some(unknown) = only.iter().flatten().find(|name| !parsed.iter().any(|rule| rule.name == **name)) {
+            refuse(&format!("--xpath-only names {unknown}, which {path} does not list"));
         }
-        for rule in written.iter().filter(|rule| !rule.port.is_empty()) {
-            if super::coded::port(&rule.port).is_none() {
-                refuse(&format!("rule {} names {}, which has no port", rule.name, rule.port));
-            }
-        }
-        for rule in &written {
-            shared_concept(rule);
-        }
-        let mut held = Vec::new();
-        let mut recorded = Facts::default();
-        let mut scopes = Scopes::default();
-        let mut compiled = Vec::new();
-        for rule in &written {
-            let mut reason = None;
-            let mut facts = Facts::default();
-            let mut values = rule.properties.iter().map(|(name, property)| (name.as_str(), property.value.as_str()));
-            match super::coded::property_problem(&rule.port, &mut values) {
-                Some(problem) if rule.vouch => reason = Some(problem),
-                Some(problem) => refuse(&format!("rule {}: {problem}", rule.name)),
-                None => {}
-            }
-            let query = match rule.port.is_empty() {
-                true => Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()).map(|(query, _)| query),
-                false => Err(String::new()),
-            };
-            let suppress = (!rule.suppress.trim().is_empty()).then(|| Parser::parse(&rule.suppress, Vec::new()).map(|(query, _)| query));
-            if rule.port.is_empty() {
-                match &query {
-                    Ok(query) => vouched::used(query, &mut facts),
-                    Err(problem) if rule.vouch => reason = Some(format!("query cannot be read: {problem}")),
-                    Err(problem) => refuse(&format!("rule {} has a query that cannot be read: {problem}", rule.name)),
-                }
-                match &suppress {
-                    Some(Ok(query)) => vouched::used(query, &mut facts),
-                    Some(Err(problem)) => reason = reason.or(Some(format!("suppress query cannot be read: {problem}"))),
-                    None => {}
-                }
-            }
-            match scopes.add(rule) {
-                Ok(()) => {}
-                Err(problem) if rule.vouch => {
-                    reason = reason.or(Some(format!("path pattern cannot be read: {problem}")));
-                    scopes.add_everywhere();
-                }
-                Err(problem) => refuse(&format!("rule {} has a path pattern that cannot be read: {problem}", rule.name)),
-            }
-            if rule.vouch && reason.is_none() {
-                reason = vouched::outside(&facts);
-            }
-            recorded.merge(facts);
-            held.push(reason.filter(|_| rule.vouch));
-            compiled.push(Compiled::new(rule, query, suppress));
-        }
-        let recording = crate::engine::settings::debug_value("xpath-vouched-out").map(|path| (path.to_string(), Mutex::new(recorded)));
-        Some(XPathRules::made(written, (compiled, scopes, held), recording, request))
+        let prepared = prepared::of(&parsed, only);
+        let recording = crate::engine::settings::debug_value("xpath-vouched-out").map(|path| (path.to_string(), Mutex::new(prepared.used.clone())));
+        Some(XPathRules::made(prepared, recording, request))
     }
 
     /// No XPath rules: the tree is built for the custom Java rules alone.
     pub fn none(request: &crate::engine::request::Request) -> XPathRules {
-        XPathRules::made(Vec::new(), Default::default(), None, request)
+        XPathRules::made(Prepared::none(), None, request)
     }
 
-    fn made(written: Vec<Written>, (compiled, scopes, held): Ready, recording: Option<(String, Mutex<Facts>)>, request: &crate::engine::request::Request) -> XPathRules {
-        let (totals, custom, id) = (Mutex::new(BTreeMap::new()), request.custom_java.clone(), crate::engine::request::cache::next_number());
-        XPathRules { written, compiled, scopes, held, recording, totals, named: Default::default(), custom, marker: super::suppress::marker_of(request), id }
+    fn made(prepared: std::sync::Arc<Prepared>, recording: Option<(String, Mutex<Facts>)>, request: &crate::engine::request::Request) -> XPathRules {
+        let (totals, custom) = (Mutex::new(BTreeMap::new()), request.custom_java.clone());
+        XPathRules { prepared, recording, totals, named: Default::default(), custom, marker: super::suppress::marker_of(request) }
     }
 
     /// This thread's copy of the compiled rules.
-    fn copies(&self) -> Rc<Vec<Compiled>> {
+    fn copies(&self) -> Rc<Lent> {
         COPIES.with(|slot| {
-            let mut kept = crate::engine::request::cache::for_request(slot, self.id);
-            kept.get_or_insert_with(|| Rc::new(self.compiled.iter().map(Compiled::copy).collect())).clone()
+            let mut kept = crate::engine::request::cache::for_request(slot, self.prepared.id);
+            kept.get_or_insert_with(|| Rc::new(self.prepared.lend())).clone()
         })
     }
 }
@@ -223,7 +159,7 @@ impl FileRule for XPathRules {
         let root = Item::Node(0);
         let mut local: Vec<(usize, u128, usize, Option<String>)> = Vec::new();
         let rules = self.copies();
-        let covering = self.scopes.covering(&file.path);
+        let covering = self.prepared.scopes.covering(&file.path);
         let usages = std::cell::OnceCell::new();
         let flow = std::cell::OnceCell::new();
         let mut last = None;
@@ -237,13 +173,13 @@ impl FileRule for XPathRules {
             let started = std::time::Instant::now();
             let mut found = 0;
             let mut suppress_trouble = None;
-            if let Some(reason) = &self.held[at] {
+            if let Some(reason) = &self.prepared.held[at] {
                 hand_back(file, &rule.name, out);
                 local.push((0, 0, 0, Some(format!("handed back: {reason}"))));
                 continue;
             }
             let before = out.len();
-            let watching = self.written[at].vouch || self.recording.is_some();
+            let watching = self.prepared.written[at].vouch || self.recording.is_some();
             let mut images = BTreeSet::new();
             if let Some(port) = rule.port {
                 let ctx = super::coded::ctx::Ctx { tree: &tree, file, machine: &machine, properties: &rule.values, usages: &usages, flow: &flow };
@@ -313,7 +249,7 @@ impl FileRule for XPathRules {
             crash_row(file, &rule.name, &suppress_trouble, out);
             if let Some(seen) = machine.seen.borrow_mut().take() {
                 // A reason drops what the rule found on this file, crash rows included, and PMD runs it instead.
-                if let Some(reason) = Some(&self.written[at]).filter(|rule| rule.vouch).and_then(|_| vouched::outside_seen(&seen, &images)) {
+                if let Some(reason) = Some(&self.prepared.written[at]).filter(|rule| rule.vouch).and_then(|_| vouched::outside_seen(&seen, &images)) {
                     out.truncate(before);
                     hand_back(file, &rule.name, out);
                     local.push((1, started.elapsed().as_nanos(), 0, Some(format!("handed back: {reason}"))));

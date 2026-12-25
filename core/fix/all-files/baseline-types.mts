@@ -1,4 +1,3 @@
-import { writeTexts as untypedWriteTexts } from '../engine/write-texts.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -66,13 +65,6 @@ export type Request = {
   readonly selectedRules: readonly string[];
   readonly fixedFindings: readonly string[];
 };
-
-export const writeTexts: (
-  writer: FixWriter,
-  planned: readonly { readonly name: string; readonly bytes: Buffer; readonly text: string }[],
-  tool: string,
-) => { readonly written: readonly string[]; readonly unwritable: readonly string[] } =
-  untypedWriteTexts;
 
 export function keyParts(key: string): readonly [string, string] {
   const parts = listOf(parseJson(key));

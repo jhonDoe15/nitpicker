@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recordingLedger } from './recording-ledger.mts';
+import { recordingLedger } from '../test-support/recording-ledger.mts';
 import { sizedReservation } from './reservation.mts';
 
 function ledger(): ReturnType<typeof recordingLedger> {

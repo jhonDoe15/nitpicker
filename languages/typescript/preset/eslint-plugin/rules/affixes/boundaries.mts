@@ -6,7 +6,8 @@ import {
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
 import { isChanged } from '../analysis/mutations/changed-uses.mts';
-import { nameText, wordsOf } from './names.mts';
+import { nameText } from './names.mts';
+import { wordsOf } from '../../../../../../shared/naming/name-words.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const BOUNDARY_CHARACTERS = '/\\.:-_@?#=&';

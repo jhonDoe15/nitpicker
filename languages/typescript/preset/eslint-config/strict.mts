@@ -35,6 +35,7 @@ import {
   domainPurityRules,
   domainRestrictedSyntax,
   domainTypeAwareFunctionalRules,
+  domainGlobsFor,
 } from './strict/strict-domain.mts';
 import {
   adapterGlobsFor,
@@ -42,10 +43,9 @@ import {
   strictAdaptersTypedConfig,
 } from './strict-adapters.mts';
 import { atomicUpdateConfigFor } from './concurrency/atomic-updates.mts';
-import { strictTestConfigFor } from './strict-tests.mts';
-import { configFileGlobsFor, domainGlobsFor, testAreaGlobsFor } from './typed/glob-views.mts';
+import { strictTestConfigFor, testAreaGlobsFor } from './strict-tests.mts';
 import { truthinessRules } from './truthiness/truthiness-rules.mts';
-import { productionPolicyConfigFor } from './policy/production-policy.mts';
+import { productionPolicyConfigFor, configFileGlobsFor } from './policy/production-policy.mts';
 import { productionSourceRules } from './production/production-rules.mts';
 import { tseslint, nitpickerRules } from './registry/policy-plugins.mts';
 
@@ -241,14 +241,6 @@ function strictTypedConfigFor(
       ...productionScope(layout),
     })),
   ]);
-}
-
-function strictTypedConfig(parserOptions: ParserOptions) {
-  return strictTypedConfigFor(defaultResolvedLayout, parserOptions);
-}
-
-export function strictConfig(parserOptions: ParserOptions): Linter.Config[] {
-  return [...strictSyntaxConfig(), ...strictTypedConfig(parserOptions)];
 }
 
 export const strictProductionRules = {
