@@ -1,0 +1,56 @@
+=== a request class and the service that checks it again
+--- src/main/java/shop/ProductRequest.java
+package shop;
+
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+
+public class ProductRequest {
+    @NotBlank(message = "Name is required")
+    @Size(min = «3», max = 100, message = "Product name must contain at least 5 characters")
+    private String name;
+
+    @Size(max = 2000, message = "Description must not exceed 2000 characters")
+    private String description;
+
+    @Size(min = 5, max = «20», message = "Title must be between 5 and 255 characters")
+    private String title;
+
+    @DecimalMin(value = "0.01", message = "Price must be greater than 0")
+    private BigDecimal price;
+
+    @Pattern(regexp = "^[0-9]{6}$", message = "Pincode must be at least 6 digits")
+    private String pincode;
+
+    @Min(value = 0, message = "Stock cannot be less than 0")
+    @Max(value = «10000», message = "Stock cannot be more than 1000 pieces")
+    private int stock;
+}
+--- src/main/java/shop/ProductService.java
+package shop;
+
+import java.util.List;
+
+public class ProductService {
+    private static final int LARGEST_PAGE = 100;
+    private static final long LARGEST_IMAGE = 5L * 1024 * 1024;
+
+    public List<String> page(int page, int size) {
+        if (page < «0») {
+            throw new IllegalArgumentException("page must be at least 1");
+        }
+        if (size > LARGEST_PAGE) {
+            throw new IllegalArgumentException("size must be at most " + LARGEST_PAGE);
+        }
+        return List.of();
+    }
+
+    public void image(byte[] image, String alt) {
+        if (image.length > LARGEST_IMAGE) {
+            throw new IllegalArgumentException("Images can be at most 5 MB");
+        }
+        if (alt.length() > «120») {
+            throw new IllegalArgumentException("The text for an image must be under 100 characters");
+        }
+    }
+}

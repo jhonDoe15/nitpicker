@@ -1,0 +1,64 @@
+=== a smallest size whose text asks for more
+--- src/main/java/shop/UserForm.java
+package shop;
+import jakarta.validation.constraints.Size;
+public class UserForm {
+    @Size(min = «2», message = "Name must have at least 6 characters")
+    private String name;
+}
+=== a largest size whose text allows more
+--- src/main/java/shop/EventRequest.java
+package shop;
+import jakarta.validation.constraints.*;
+public record EventRequest(@NotBlank @Size(max = «200», message = "Title cannot exceed 255 characters") String title) {}
+=== two limits and a text about the lower one
+--- src/main/java/shop/UserForm.java
+package shop;
+import javax.validation.constraints.Size;
+public class UserForm {
+    @Size(min = «8», max = 20, message = "Password must be at least 6 characters long")
+    private String password;
+}
+=== a value and its text
+--- src/main/java/shop/OrderRequest.java
+package shop;
+import jakarta.validation.constraints.*;
+public class OrderRequest {
+    @Min(value = «1», message = "Order at least 5 pieces")
+    private int pieces;
+    @Max(message = "No more than 50 per customer", value = «100»)
+    private int perCustomer;
+}
+=== a range of which one end differs
+--- src/main/java/shop/SupplierForm.java
+package shop;
+import org.hibernate.validator.constraints.Length;
+public class SupplierForm {
+    @Length(min = 5, max = «50», message = "supplier name must be between 5 and 100 characters")
+    private String name;
+}
+=== a range of which both ends differ is one finding at the first
+--- src/main/java/shop/Store.java
+package shop;
+import jakarta.validation.constraints.Size;
+public class Store {
+    @Size(max = 50, min = «3», message = "Store name must be 2-100 characters")
+    private String name;
+}
+=== a constant of the class
+--- src/main/java/shop/Reset.java
+package shop;
+import jakarta.validation.constraints.Size;
+public class Reset {
+    private static final int SHORTEST = 8;
+    @Size(min = «SHORTEST», message = "The new password needs at least 6 characters")
+    private String password;
+}
+=== an annotation of the project itself
+--- src/main/java/shop/Coupon.java
+package shop;
+import shop.checks.TextLength;
+public class Coupon {
+    @TextLength(max = «12», message = "At most 10 characters")
+    private String code;
+}

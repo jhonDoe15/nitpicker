@@ -1,0 +1,19 @@
+=== the requests of a server in rust
+--- src/requests.rs
+use validator::Validate;
+
+#[derive(Validate)]
+pub struct NewTeam {
+    #[validate(length(min = 1, max = 50, message = "Name must be between 1 and 50 characters"))]
+    pub name: String,
+    #[validate(length(max = «200», message = "Summary can be at most 280 characters"))]
+    pub summary: String,
+    #[validate(length(min = 1), custom(function = "is_slug", message = "Use at least 3 letters"))]
+    pub slug: String,
+    #[validate(range(min = 1, max = 100, message = "Between 1 and 100 seats"))]
+    pub seats: u32,
+    #[validate(length(min = 8, code = "short"), length(max = «64», message = "Use no more than 72 characters"))]
+    pub password: String,
+    #[validate(range(max = 5000, message = "At most $50"))]
+    pub budget_cents: u32,
+}

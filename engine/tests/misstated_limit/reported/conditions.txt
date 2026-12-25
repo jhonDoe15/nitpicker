@@ -1,0 +1,88 @@
+=== an error is thrown for a text that is too short
+--- src/users.ts
+export function register(password: string) {
+  if (password.length < «6») {
+    throw new Error('Password must be at least 8 characters');
+  }
+}
+=== an answer is returned
+--- src/actions.ts
+export async function signUp(form: FormData) {
+  const password = String(form.get('password'));
+  if (password.length < «6») return { error: 'Password must be at least 8 characters.' };
+  return { ok: true };
+}
+=== a problem is collected
+--- src/validate.js
+export function validate(body) {
+  const errors = [];
+  if (!body.name || body.name.length < «3») errors.push('The name needs at least 5 characters');
+  if (body.about.length > «255») { errors.push('The description must be 500 characters or less'); }
+  return errors;
+}
+=== a state is set
+--- src/Login.jsx
+export function check(password, setError) {
+  if (password.length < «6») { setError('Password must be at least 8 characters long'); return false; }
+  return true;
+}
+=== a choice between a text and nothing
+--- src/rules.ts
+export const nameRule = (name: string) => (name.length > «40» ? 'Use at most 30 characters' : undefined);
+export const codeRule = (code: string) => (code.length >= «4» ? null : 'Use at least 6 characters');
+=== an or that ends in a text
+--- src/rules.ts
+export const passwordRules = [(v: string) => !!v || 'Required', (v: string) => v.length >= «8» || 'Min 6 characters'];
+=== an and that shows a text
+--- src/Field.tsx
+export const Hint = ({ value }: { value: string }) => <div>{value.length < «6» && <p>At least 8 characters</p>}</div>;
+=== an assertion
+--- src/retry.ts
+import assert from 'node:assert';
+export function retry(times: number) {
+  assert(times <= «10», 'times must be at most 5');
+}
+=== a number that is refused below the wrong limit
+--- src/retry.ts
+export function retry(attempts: number) {
+  if (attempts < «0») throw new RangeError('attempts must be >= 1');
+}
+=== a strict comparison lets one more through than the text
+--- src/names.ts
+export function check(symbols: string) {
+  if (symbols.length <= «6») throw new Error('Use at least 9 characters');
+  if (symbols.length >= «100») throw new Error('Use fewer than 50 characters');
+}
+=== the text describes what is wrong
+--- src/oracle.js
+export function alias(sourceName) {
+  if (sourceName.length > «128») {
+    throw new Error(`Table names longer than 64 symbols do not work, shorten ${sourceName}`);
+  }
+}
+=== a negated condition
+--- src/pages.ts
+export function page(size: number) {
+  if (!(size <= «200»)) throw new Error('size must be at most 100');
+}
+=== a range of which one end differs
+--- src/clock.ts
+export function setHour(hour: number) {
+  if (hour < «0» || hour > 23) throw new RangeError('hour must be between 1 and 23');
+}
+=== the limit stands on the left
+--- src/pages.ts
+export function page(size: number) {
+  if («200» < size) throw new Error('size must be at most 100');
+}
+=== a constant and a product
+--- src/pages.ts
+const LARGEST = 5 * 100;
+export function page(size: number) {
+  if (size > «LARGEST») throw new Error('size cannot be greater than 1,000');
+}
+=== a list that may hold more than its text says
+--- src/upload.ts
+export function upload(files: File[]) {
+  if (files.length > «10») throw new Error('You can upload at most 5 files');
+}

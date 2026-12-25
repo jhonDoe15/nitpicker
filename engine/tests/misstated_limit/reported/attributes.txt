@@ -1,0 +1,18 @@
+=== an attribute of a field
+--- src/dtos.rs
+use validator::Validate;
+#[derive(Validate)]
+pub struct SignUp {
+    #[validate(length(min = «8», message = "Password must be at least 6 chars"))]
+    pub password: String,
+    #[validate(email, range(max = «150», message = "must be 120 or less"))]
+    pub age: u8,
+}
+=== a range in an attribute
+--- src/dtos.rs
+use validator::Validate;
+#[derive(Validate)]
+pub struct SignUp {
+    #[validate(length(min = «3», max = 20, message = "Username must be between 5 and 20 characters"))]
+    pub username: String,
+}

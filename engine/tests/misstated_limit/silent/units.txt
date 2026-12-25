@@ -1,0 +1,63 @@
+=== bytes in the check and megabytes in the text
+--- src/upload.ts
+const LARGEST = 10 * 1024 * 1024;
+export function upload(file: File) {
+  if (file.size > LARGEST) throw new Error('Files must be smaller than 10 MB');
+  if (file.size > 5242880) throw new Error('Image must be at most 5MB');
+}
+=== a rounded size
+--- src/upload.ts
+export function upload(file: File) {
+  if (file.size > 500000) throw new Error('Image must be at most 512 KB');
+}
+=== milliseconds in the check and seconds in the text
+--- src/timeout.ts
+export function wait(timeoutMs: number, days: number) {
+  if (timeoutMs < 1000) throw new Error('The timeout must be at least 1 second');
+  if (timeoutMs > 60_000) throw new Error('The timeout must be at most 60s');
+  if (days > 14) throw new Error('At most 2 weeks');
+}
+=== the unit stands in no word of the text
+--- src/timeout.ts
+export function wait(elapsed: number) {
+  if (elapsed >= 60000) throw new Error('elapsed is greater than 60');
+}
+=== cents in the check and money in the text
+--- src/schemas.ts
+import { z } from 'zod';
+export const payment = z.object({
+  amount: z.number().min(10000, 'The smallest amount is 100 rupees').max(500000, 'At most $5,000'),
+  tip: z.number().max(5000, 'At most €50'),
+});
+=== a share and percent
+--- src/check.ts
+export function check(discount: number, slippage: number) {
+  if (discount > 0.5) throw new Error('The discount must be at most 50%');
+  if (slippage < 0 || slippage > 1) throw new Error('slippage must be between 0 and 10000 bps');
+}
+=== inches in the check and feet in the text
+--- src/parcel.ts
+export function notes(cubicIn: number, weightOz: number, out: string[]) {
+  if (cubicIn > 1728) out.push('over 1 cubic foot: dimensional weight');
+  if (weightOz > 1120) out.push('over 70 lb: too heavy to mail');
+}
+=== durations in java
+--- src/main/java/jobs/Beat.java
+package jobs;
+public class Beat {
+    static void check(long intervalInMs, long expiresIn) {
+        if (intervalInMs < 1000) throw new IllegalArgumentException("Cannot set the interval lower than 1 second");
+        if (expiresIn < 900 || expiresIn > 3600) throw new IllegalArgumentException("must be in the range of 15min - 1hour");
+    }
+}
+=== two ends that differ by the same factor
+--- src/keymap.ts
+export function read(bytes: number) {
+  if (bytes < 2 || bytes > 28) throw new Error('A read carries 1-14 keys');
+}
+=== bits in the check and bytes in the text
+--- src/keys.ts
+export function check(bits: number, params: number) {
+  if (bits > 256) throw new Error('the key exceeds 32 bytes');
+  if (params >= 2_000_000_000) throw new Error('a small model has less than 2B params');
+}

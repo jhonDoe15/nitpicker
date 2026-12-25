@@ -11,6 +11,7 @@ mod java;
 mod members;
 mod migrations;
 mod mirrored;
+mod misstated;
 mod mocked;
 mod persisted;
 mod near;
@@ -83,6 +84,7 @@ fn run(command: &str, rest: &[String]) {
         "lossy-json-type" => typescript::lossy_json::run(rest),
         "failed-read-as-empty" => typescript::failures::reads::run(rest),
         "rescanned-stream-text" => typescript::rescanned_stream::run(rest),
+        "misstated-limit" => misstated::run(rest),
         "overwritten-merge" => typescript::overwritten::merges::run(rest),
         "overwritten-optional-spread" => typescript::overwritten::halves::run(rest),
         "ignored-falsy-value" => typescript::ignored_falsy::run(rest),

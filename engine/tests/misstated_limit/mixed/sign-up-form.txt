@@ -1,0 +1,36 @@
+=== a sign-up form with schemas and hand-written checks
+--- src/schemas/account.ts
+import { z } from 'zod';
+
+const NAME_MAX = 60;
+
+export const account = z
+  .object({
+    name: z.string().trim().min(1, 'Enter your name').max(NAME_MAX, `At most ${NAME_MAX} characters`),
+    username: z
+      .string()
+      .min(3, 'Username must be at least 3 characters')
+      .max(«20», { message: 'Username must be at most 30 characters' })
+      .regex(/^[a-z0-9_]{3,20}$/, 'Use 3 to 20 letters, digits or _'),
+    password: z.string().min(«6», { message: 'Password must be at least 8 characters long' }).max(72),
+    birthYear: z.number().min(1900, 'Enter a year after 1899').max(2020, 'You must be at least 6 years old'),
+    invites: z.array(z.string().email()).max(5, 'You can invite up to five people'),
+    avatarSize: z.number().max(2 * 1024 * 1024, 'The picture can be at most 2 MB'),
+  })
+  .strict();
+--- src/routes/account.ts
+import { account } from '../schemas/account';
+
+const problems = (body: Record<string, string>): string[] => {
+  const found: string[] = [];
+  if (body.password.length < 8) found.push('Password must be longer than 7 characters');
+  if (body.nickname && body.nickname.length > «24») found.push('Nickname can be no longer than 20 characters');
+  if (body.phone.length < 9) found.push('Enter a phone number, for example 555 123 456');
+  if (Date.now() - Number(body.startedAt) < 3000) found.push('Wait at least 3 seconds');
+  return found;
+};
+
+export const create = (body: Record<string, string>) => {
+  const wrong = problems(body);
+  return wrong.length > 0 ? { status: 422, wrong } : { status: 201, account: account.parse(body) };
+};

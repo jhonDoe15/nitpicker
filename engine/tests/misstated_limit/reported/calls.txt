@@ -1,0 +1,82 @@
+=== a smallest length whose text asks for more
+--- src/schemas/auth.ts
+import { z } from 'zod';
+export const signUp = z.object({
+  email: z.string().email(),
+  password: z.string().min(«6», 'Password must be at least 8 characters'),
+});
+=== a smallest length whose text asks for less
+--- src/schemas/auth.ts
+import { z } from 'zod';
+export const signUp = z.object({ password: z.string().min(«8», { message: 'Password must be at least 6 characters long' }) });
+=== a largest length whose text allows more
+--- src/schemas/profile.ts
+import { z } from 'zod';
+export const profile = z.object({ bio: z.string().max(«50», 'Max 100 characters allowed') });
+=== a largest length whose text allows less
+--- src/schemas/profile.ts
+import { z } from 'zod';
+export const profile = z.object({ address: z.string().max(«500», { message: 'Address cannot exceed 100 characters' }) });
+=== only one of two limits is wrong
+--- src/schemas/profile.ts
+import { z } from 'zod';
+export const profile = z.object({
+  name: z
+    .string()
+    .min(2, 'Name must be at least 2 characters')
+    .max(«50», 'Name must be at most 30 characters'),
+});
+=== a difference of one between two inclusive limits
+--- src/schemas/profile.ts
+import { z } from 'zod';
+export const profile = z.object({ city: z.string().min(«3», 'City must be at least 2 characters') });
+=== a strict text that still names another limit
+--- src/schemas/order.ts
+import { z } from 'zod';
+export const order = z.object({ name: z.string().max(«100», 'Name must be less than 50 characters') });
+=== a number instead of a length
+--- src/schemas/order.ts
+import { z } from 'zod';
+export const order = z.object({ age: z.number().min(«16», 'You must be at least 18'), seats: z.number().max(«9», 'No more than 8 seats') });
+=== a list of things has too few entries
+--- src/schemas/order.ts
+import { z } from 'zod';
+export const order = z.object({ tags: z.array(z.string()).min(«1», 'Pick at least 3 tags') });
+=== a decorator on a field
+--- src/users/register.dto.ts
+import { IsString, MaxLength, MinLength } from 'class-validator';
+export class RegisterDto {
+  @IsString()
+  @MinLength(«8», { message: 'Password must contain at least 6 characters' })
+  @MaxLength(64, { message: 'Password must contain at most 64 characters' })
+  password: string;
+}
+=== a rule object of a form
+--- src/pages/SignUp.jsx
+export const SignUp = ({ register }) => (
+  <input {...register('password', { minLength: { value: «6», message: 'Password must have at least 8 characters' } })} />
+);
+=== a rule object with the limit as a key
+--- src/pages/rules.js
+export const rules = {
+  password: [{ required: true }, { min: «6», message: 'The password needs a minimum of 8 characters', trigger: 'blur' }],
+};
+=== a limit and its text in a list
+--- src/models/user.js
+import mongoose from 'mongoose';
+export const userSchema = new mongoose.Schema({
+  username: { type: String, minlength: [«3», 'Username must be at least 5 characters'], maxlength: [20, 'At most 20 characters'] },
+});
+=== the number stands before the limit word
+--- src/schemas/post.ts
+import * as yup from 'yup';
+export const post = yup.object({ title: yup.string().min(«5», '10 characters or more'), body: yup.string().max(«500», '250 characters max') });
+=== the number is written as a word
+--- src/schemas/post.ts
+import * as yup from 'yup';
+export const post = yup.object({ title: yup.string().min(«5», 'Use at least three characters') });
+=== a limit that a constant names
+--- src/schemas/post.ts
+import { z } from 'zod';
+const MIN_PASSWORD = 12;
+export const reset = z.object({ password: z.string().min(«MIN_PASSWORD», 'Password must be at least 8 characters') });

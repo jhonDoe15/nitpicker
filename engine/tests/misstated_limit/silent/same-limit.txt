@@ -1,0 +1,81 @@
+=== the text names the same number
+--- src/schemas.ts
+import { z } from 'zod';
+export const user = z.object({
+  password: z.string().min(8, 'Password must be at least 8 characters').max(64, { message: 'At most 64 characters' }),
+});
+=== at least five means more than four
+--- src/check.ts
+export function check(name: string, seats: number) {
+  if (name.length < 5) throw new Error('Use more than 4 characters');
+  if (name.length <= 7) throw new Error('Use at least 8 characters');
+  if (seats > 100) throw new Error('seats must be less than 101');
+  if (seats >= 10) throw new Error('seats must be at most 9');
+}
+=== a strict limit of a validation call said another way
+--- src/schemas.ts
+import { z } from 'zod';
+export const order = z.object({
+  pieces: z.number().gt(0, 'Must be at least 1'),
+  floor: z.number().lt(100, 'Must be at most 99'),
+  code: z.string().min(8, 'Must be longer than 7 characters'),
+});
+=== the same number with a loose word for equal
+--- src/check.ts
+export function check(name: string, seats: number) {
+  if (name.length < 8) throw new Error('The name must be longer than 8 characters');
+  if (seats > 5) throw new Error('seats must be less than 5');
+  if (seats <= 2) throw new Error('at least 2 seats');
+}
+=== a price that starts just above zero
+--- src/schemas.ts
+import { z } from 'zod';
+export const product = z.object({ price: z.number().min(0.01, 'Price must be greater than 0') });
+=== a tolerance around a limit
+--- src/check.ts
+export function check(back: number) {
+  if (back < -1e-9) throw new Error('back must be >= 0');
+}
+=== a large number with separators
+--- src/check.ts
+export function check(rows: number, cells: number, fields: number) {
+  if (rows > 1_000_000) throw new Error('at most 1,000,000 rows');
+  if (cells > 32767) throw new Error('at most 32 767 cells');
+  if (fields > 0x7fff) throw new Error('at most 32767 fields');
+}
+=== a range as the check has it
+--- src/check.ts
+export function check(port: number, share: number, level: number) {
+  if (port < 1 || port > 65535) throw new Error('port must be between 1 and 65535');
+  if (!(share > 0 && share <= 100)) throw new Error('share must be in (0, 100]');
+  if (level <= 0 || level >= 10) throw new Error('level must be 1-9');
+  if (level <= 0 || level >= 10) throw new Error('level must be strictly between 0 and 10');
+}
+=== a range in annotations
+--- src/main/java/shop/UserForm.java
+package shop;
+import jakarta.validation.constraints.*;
+public class UserForm {
+    @Size(min = 2, max = 30, message = "Between 2 and 30 characters")
+    private String name;
+    @Min(value = 18, message = "You must be at least 18")
+    private int age;
+    @DecimalMin(value = "0.0", inclusive = false, message = "The price must be greater than 0")
+    private java.math.BigDecimal price;
+}
+=== a range told beside a check of one end
+--- src/main/java/shop/UserForm.java
+package shop;
+import jakarta.validation.constraints.*;
+public class UserForm {
+    @Size(min = 6, message = "Between 6 and 20 characters")
+    private String password;
+}
+=== rust attributes that agree
+--- src/dtos.rs
+use validator::Validate;
+#[derive(Validate)]
+pub struct SignUp {
+    #[validate(length(min = 8, message = "at least 8 characters"))]
+    pub password: String,
+}

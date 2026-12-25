@@ -1,0 +1,70 @@
+=== the number is filled in
+--- src/check.ts
+const LONGEST = 40;
+export function check(name: string, longest: number) {
+  if (name.length > LONGEST) throw new Error(`At most ${LONGEST} characters`);
+  if (name.length > longest) throw new Error('At most 30 characters');
+}
+=== the limit comes from another file
+--- src/check.ts
+import { LONGEST } from './limits';
+export function check(name: string) {
+  if (name.length > LONGEST) throw new Error('At most 30 characters');
+}
+--- src/limits.ts
+export const LONGEST = 40;
+=== a name that is a parameter here and a constant elsewhere
+--- src/check.ts
+const limit = 40;
+export function check(name: string, limit: number) {
+  if (name.length > limit) throw new Error('At most 30 characters');
+}
+=== a variable that changes
+--- src/check.ts
+let longest = 40;
+export const allow = (more: number) => { longest = more; };
+export function check(name: string) {
+  if (name.length > longest) throw new Error('At most 30 characters');
+}
+=== several limits in one text
+--- src/check.ts
+export function check(password: string) {
+  if (password.length < 6) throw new Error('At least 8 characters, or at least 5 words');
+}
+=== a rule of several parts names the checked number too
+--- src/check.ts
+export function check(password: string) {
+  if (password.length < 8) throw new Error('Use at least 8 characters with at least 1 digit');
+}
+=== two values with one text
+--- src/check.ts
+export function check(name: string, code: string) {
+  if (name.length < 3 || code.length < 6) throw new Error('A code has at least 6 characters');
+}
+=== a text of another check further in
+--- src/check.ts
+export function check(name: string, vip: boolean) {
+  if (name.length > 20) {
+    if (!vip) throw new Error('Guests can use at most 10 characters');
+    audit(name);
+  }
+}
+declare function audit(name: string): void;
+=== a call that has nothing to do with a limit
+--- src/check.ts
+export const smallest = Math.min(6, 8);
+export const label = pad(6, 'at least 8');
+declare function pad(size: number, text: string): string;
+=== a key of a translation
+--- src/schemas.ts
+import { z } from 'zod';
+export const user = z.object({ name: z.string().min(3, 'errors.name.min5') });
+=== a test
+--- src/check.test.ts
+import { z } from 'zod';
+export const wrong = z.string().min(6, 'at least 8 characters');
+=== generated code
+--- src/api.ts
+// @generated
+import { z } from 'zod';
+export const user = z.string().min(6, 'at least 8 characters');

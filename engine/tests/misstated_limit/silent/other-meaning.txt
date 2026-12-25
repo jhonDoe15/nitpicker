@@ -1,0 +1,103 @@
+=== a list of problems that is not empty
+--- src/labels.ts
+export function check(tooLong: string[]) {
+  if (tooLong.length > 0) throw new Error(`Invalid labels: ${tooLong.join()}. Values must be less than 64 characters.`);
+}
+=== a number that belongs to another name
+--- src/fit.ts
+export function fit(y: number, power: number) {
+  if (y < 0) throw new Error('targets must be positive when power >= 1');
+  if (power > 8) throw new Error('For depth above 3 choose a smaller power');
+}
+=== a version of a program
+--- src/check-node.js
+const major = Number(process.versions.node.split('.')[0]);
+if (major < 22) console.warn('Use Node.js v20.19 or higher, at least 24 is best');
+if (major < 18) throw new Error('Node >=18.17.0 is required');
+=== a code and a year in the text
+--- src/check.ts
+export function check(name: string) {
+  if (name.length < 3) throw new Error('E1042: this name is too short');
+  if (name.length > 80) throw new Error('Too long, see the 2024 naming guide');
+}
+=== an advice that is not the limit
+--- src/mesh.ts
+export function warnings(facets: number, out: string[]) {
+  if (facets > 120) out.push('Many facets slow this down. Recommended: <= 64.');
+}
+=== the text says what the check leaves out
+--- src/iban.ts
+export function check(input: string) {
+  if (input.length > 64) return 'An IBAN has at most 34 characters, separators aside';
+  return null;
+}
+=== the text counts something else than the check
+--- src/colors.js
+export function parse(notation, block) {
+  if (notation.length < 6) throw new Error('the notation must contain 3 or more hex values');
+  if (block > 4) throw new Error('query returned more than 10000 results');
+}
+=== a text about the other end
+--- src/check.ts
+export function check(seats: number) {
+  if (seats < 1) throw new Error('seats is empty, a table takes at most 12');
+}
+=== one is a word and not a number
+--- src/check.ts
+export function check(files: string[], parts: string[]) {
+  if (files.length > 3) throw new Error('No more than one of these may be new');
+  if (parts.length > 2) throw new Error('This carries more than one "::".');
+}
+=== other notations
+--- src/main/java/text/Writer.java
+package text;
+public class Writer {
+    static void check(int code, int value) {
+        if (code > 1114111) throw new IllegalArgumentException("max is 0x10FFFF as per RFC 4627");
+        if (value > 1073741824) throw new IllegalArgumentException("value exceeds 2^30");
+    }
+}
+=== a comparison of two objects
+--- src/main/java/text/Amount.java
+package text;
+import java.math.BigDecimal;
+public class Amount {
+    static void check(BigDecimal amount) {
+        if (amount.compareTo(BigDecimal.TEN) < 0) throw new IllegalArgumentException("must be at least 10");
+    }
+}
+=== a limit of digits after the point
+--- src/check.ts
+export function check(rest: number) {
+  if (Math.abs(rest) > 0.000001) throw new Error('A percent has at most 2 decimals');
+}
+=== a power is shown in the text
+--- src/slug.ts
+export function range(bytes: number) {
+  let text = '';
+  if (bytes > 3) text = '>= 0 and < 2 ** 32';
+  return text;
+}
+=== a remark that is shown and refuses nothing
+--- src/labels.ts
+export const hint = (name: string) => (name.length > 3 ? 'Labels longer than 20 characters are cut' : '');
+export const Note = ({ rows }: { rows: string[] }) => rows.length > 5 && 'Tables over 100 rows load slowly';
+=== the text fills in and limits another value
+--- src/table.ts
+export function table(channels: number) {
+  const half = channels / 2;
+  if (half < 2) throw new Error(`channels (${channels}) must be even and at least 4`);
+}
+=== the text limits another value by name
+--- src/solve.ts
+export function solve(denominator: number, radius: number, needed: number, resolutions: number) {
+  if (denominator <= 0) throw new Error('solving needs n >= 2');
+  if (radius < 0) throw new Error('needs a radius and segmentsPerBend >= 1');
+  if (needed > 49152) throw new Error('needed is too large, raise contextTokens (up to 262144)');
+  if (resolutions > 7) throw new Error('the profile wants decomposition levels >= 1 && <= 6');
+}
+=== a line that shows how to call a program
+--- src/encode.ts
+export function read(words: string[]) {
+  if (words.length < 6) throw new Error('usage: encode <mpeg1|mpeg2> <width> <height> <420|422|444> <input> <output>');
+}

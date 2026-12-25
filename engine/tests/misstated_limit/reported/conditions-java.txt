@@ -1,0 +1,47 @@
+=== an exception for a value that is too small
+--- src/main/java/jobs/Trigger.java
+package jobs;
+public class Trigger {
+    private int interval;
+    public void setInterval(int interval) {
+        if (interval < «0») {
+            throw new IllegalArgumentException("Repeat interval must be >= 1");
+        }
+        this.interval = interval;
+    }
+}
+=== a text that is put together
+--- src/main/java/jobs/Cron.java
+package jobs;
+public class Cron {
+    static void check(int increment, int at) {
+        if (increment > «59») throw new IllegalArgumentException("Increment > 60 : " + increment + " at " + at);
+    }
+}
+=== a precondition with its text
+--- src/main/java/jobs/Batch.java
+package jobs;
+import com.google.common.base.Preconditions;
+public class Batch {
+    static void check(int size) {
+        Preconditions.checkArgument(size >= «10», "size must be at least 20, was %s", size);
+    }
+}
+=== a range that is checked in one assertion
+--- src/main/java/jobs/Hours.java
+package jobs;
+import org.springframework.util.Assert;
+public class Hours {
+    static void check(int hour) {
+        Assert.isTrue(hour >= «0» && hour <= 23, "hour param must be a value from 1 to 23");
+    }
+}
+=== a constant of the class
+--- src/main/java/jobs/Names.java
+package jobs;
+public class Names {
+    private static final int LONGEST = 64;
+    static void check(String name) {
+        if (name.length() > «LONGEST») throw new IllegalArgumentException("name must be at most 50 characters");
+    }
+}

@@ -1,0 +1,84 @@
+=== the program and script names come before the arguments
+--- src/cli.ts
+if (process.argv.length < 3) {
+  console.error('Expected at least 1 argument');
+  process.exit(1);
+}
+=== the first line of a table is its header
+--- src/import.ts
+export function rows(lines: string[]) {
+  if (lines.length < 2) throw new Error('The file needs at least 1 line of data');
+  return lines.slice(1);
+}
+=== a ring repeats its first point
+--- src/main/java/geo/Ring.java
+package geo;
+public class Ring {
+    static void check(String[] points) {
+        if (points.length < 4) throw new IllegalArgumentException("a polygon needs at least 3 points");
+    }
+}
+=== an index that starts at zero and a number that starts at one
+--- src/relay.ts
+export function pick(relayIndex: number) {
+  if (relayIndex < 0 || relayIndex > 7) throw new Error('The relay number must be between 1 and 8');
+}
+=== the digits of a number
+--- src/schemas.ts
+import { z } from 'zod';
+export const contact = z.object({ phone: z.number().min(100000, 'phone must have at least 6 digits') });
+=== the characters of something that is not measured
+--- src/tracker.js
+export function read(cmdStart) {
+  if (cmdStart > 13) throw new Error('Device ID is longer than 12 characters');
+}
+=== minus one stands for no limit
+--- src/main/java/jobs/Runs.java
+package jobs;
+public class Runs {
+    static void check(int runs) {
+        if (runs < -1) throw new IllegalArgumentException("runs must be greater than 0");
+    }
+}
+=== one value is refused on its own
+--- src/pins.js
+export function open(pin) {
+  if (pin === 0 || pin < 0 || pin > 40) throw new Error('pin must be 1-40');
+}
+=== the check allows room for something added
+--- src/limits.js
+export function check(distance, edge) {
+  if (distance + edge > 128) throw new Error('distance must not exceed 116');
+}
+=== zero is refused by asking for a value
+--- src/pages.ts
+export function page(size?: number) {
+  if (!size || size < 0) throw new Error('size must be at least 1');
+}
+=== zero has a branch of its own
+--- src/pages.ts
+export function attempts(cap: number) {
+  if (cap === 0) return Infinity;
+  if (cap < 0) throw new Error('attempts must be at least 1');
+  return cap;
+}
+export function rounds(cap: number) {
+  if (cap === 0) {
+    return Infinity;
+  } else if (cap < 0) {
+    throw new Error('rounds must be >= 1');
+  }
+  return cap;
+}
+=== the last index of four entries
+--- src/address.ts
+export function parse(lastSlot: number, index: number) {
+  if (lastSlot > 3) throw new Error('cannot have more than 4');
+  if (index > 4) throw new Error('cannot count higher than 5');
+}
+=== room that the check keeps free
+--- src/ticks.ts
+const LONGEST = 1000000;
+export function check(ticks: number) {
+  if (ticks > LONGEST - 2) throw new Error('ticks exceed the cap, at most 1000000');
+}

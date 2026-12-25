@@ -188,6 +188,8 @@ nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"
 nitpicker-engine failed-read-as-empty --out <file> --project <folder> --files <list>"),
     internal("rescanned-stream-text", "messages of a stream that are searched or copied again for every chunk", "\
 nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>"),
+    internal("misstated-limit", "checks whose text names another limit (not built yet)", "\
+nitpicker-engine misstated-limit --out <file> --project <folder> --files <list>"),
     internal("overwritten-merge", "merged values that the options spread after them replace", "\
 nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
     internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
