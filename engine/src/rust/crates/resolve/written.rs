@@ -13,7 +13,12 @@ impl<'f> Model<'f> {
     }
 
     /// `resolve_written` for a text inside blocks of a macro's arguments, whose scopes are given innermost first.
-    pub(in crate::rust) fn resolve_written_in(&self, node: Node<'f>, written: &str, blocks: &[Scope]) -> Option<String> {
+    pub(in crate::rust) fn resolve_written_in(
+        &self,
+        node: Node<'f>,
+        written: &str,
+        blocks: &[Scope],
+    ) -> Option<String> {
         let path = segments(written)?;
         let first = path.first()?;
         if first == "Self" || first == "$crate" || (path.len() == 1 && bound_locally(self.file, node, first)) {
@@ -36,7 +41,12 @@ impl<'f> Model<'f> {
         self.placed(node, &path, blocks)
     }
 
-    pub(in crate::rust) fn definition(&self, node: Node<'f>, written: &str, blocks: &[Scope]) -> Option<(PathBuf, String)> {
+    pub(in crate::rust) fn definition(
+        &self,
+        node: Node<'f>,
+        written: &str,
+        blocks: &[Scope],
+    ) -> Option<(PathBuf, String)> {
         let path = segments(written)?;
         let Lookup::Found(place) = self.looked_up(node, &path, blocks)? else {
             return None;

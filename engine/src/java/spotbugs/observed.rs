@@ -11,7 +11,13 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use tree_sitter::Node;
 
-pub(super) const BODIES: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration", "lambda_expression", "static_initializer"];
+pub(super) const BODIES: &[&str] = &[
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+    "lambda_expression",
+    "static_initializer",
+];
 const DEPTH: usize = 6;
 
 pub type Stores<'t> = HashMap<(String, String), Vec<Node<'t>>>;
@@ -40,12 +46,22 @@ pub fn field_stores<'a>(context: &Context<'a>) -> Rc<Stores<'a>> {
     walk(context.file.tree.root_node(), |node| match node.kind() {
         "variable_declarator" if parent(node).is_some_and(|holder| holder.kind() == "field_declaration") => {
             let class = enclosing_types(context.resolver.scope, node).into_iter().next();
-            if let (Some(class), Some(name), Some(value)) = (class, node.child_by_field_name("name"), node.child_by_field_name("value")) {
-                stored.entry((class, context.text(name).to_string())).or_default().push(value);
+            if let (Some(class), Some(name), Some(value)) = (
+                class,
+                node.child_by_field_name("name"),
+                node.child_by_field_name("value"),
+            ) {
+                stored
+                    .entry((class, context.text(name).to_string()))
+                    .or_default()
+                    .push(value);
             }
         }
         "assignment_expression" => {
-            let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
+            let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
+            else {
+                return;
+            };
             if let Some(key) = field_key(context, left).filter(|_| !super::compare::reach::dead(context, node)) {
                 stored.entry(key).or_default().push(right);
             }
@@ -60,7 +76,8 @@ pub fn field_stores<'a>(context: &Context<'a>) -> Rc<Stores<'a>> {
 fn same(all: Vec<Option<Type>>) -> Option<Type> {
     let mut all = all.into_iter();
     let first = all.next()??;
-    all.all(|next| next.as_ref().map(Type::name) == Some(first.name())).then_some(first)
+    all.all(|next| next.as_ref().map(Type::name) == Some(first.name()))
+        .then_some(first)
 }
 
 fn field_type(context: &Context, key: &(String, String), declared: Type, depth: usize) -> Option<Type> {
@@ -78,11 +95,23 @@ fn field_type_at(context: &Context, key: &(String, String), declared: Type, dept
         return Some(declared);
     }
     let stores = field_stores(context);
-    let values: Vec<Node> = stores.get(key).into_iter().flatten().map(|value| unwrap(*value)).filter(|value| value.kind() != "null_literal").collect();
+    let values: Vec<Node> = stores
+        .get(key)
+        .into_iter()
+        .flatten()
+        .map(|value| unwrap(*value))
+        .filter(|value| value.kind() != "null_literal")
+        .collect();
     if values.is_empty() {
         return stores.get(key).is_none().then_some(declared);
     }
-    same(values.into_iter().map(|value| observed_at(context, value, depth + 1)).collect()).or(Some(declared))
+    same(
+        values
+            .into_iter()
+            .map(|value| observed_at(context, value, depth + 1))
+            .collect(),
+    )
+    .or(Some(declared))
 }
 
 fn caught(context: &Context, usage: Node, name: &str) -> bool {
@@ -92,7 +121,11 @@ fn caught(context: &Context, usage: Node, name: &str) -> bool {
             let named = children(node)
                 .into_iter()
                 .filter(|part| part.kind() == "catch_formal_parameter")
-                .any(|formal| formal.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name));
+                .any(|formal| {
+                    formal
+                        .child_by_field_name("name")
+                        .is_some_and(|declared| context.text(declared) == name)
+                });
             if named {
                 return true;
             }
@@ -104,12 +137,20 @@ fn caught(context: &Context, usage: Node, name: &str) -> bool {
 
 /// Whether a name is a parameter declared with a type variable: SpotBugs reads its type from the generic signature.
 pub fn generic_parameter(context: &Context, usage: Node, name: &str) -> bool {
-    let Some(method) = ancestor(usage, &["method_declaration", "constructor_declaration"]) else { return false };
-    let Some(parameters) = method.child_by_field_name("parameters") else { return false };
+    let Some(method) = ancestor(usage, &["method_declaration", "constructor_declaration"]) else {
+        return false;
+    };
+    let Some(parameters) = method.child_by_field_name("parameters") else {
+        return false;
+    };
     let Some(written) = children(parameters)
         .into_iter()
         .filter(|parameter| parameter.kind() == "formal_parameter")
-        .find(|parameter| parameter.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name))
+        .find(|parameter| {
+            parameter
+                .child_by_field_name("name")
+                .is_some_and(|declared| context.text(declared) == name)
+        })
         .and_then(|parameter| parameter.child_by_field_name("type"))
     else {
         return false;
@@ -117,7 +158,9 @@ pub fn generic_parameter(context: &Context, usage: Node, name: &str) -> bool {
     let written = context.text(written);
     let mut holder = Some(method);
     while let Some(at) = holder {
-        let listed = at.child_by_field_name("type_parameters").or_else(|| children(at).into_iter().find(|part| part.kind() == "type_parameters"));
+        let listed = at
+            .child_by_field_name("type_parameters")
+            .or_else(|| children(at).into_iter().find(|part| part.kind() == "type_parameters"));
         let declares = listed.is_some_and(|listed| {
             children(listed)
                 .into_iter()
@@ -189,12 +232,24 @@ pub(super) fn always_before_normal_flow(store: Node, usage: Node, body: Node) ->
 /// The values a local variable may hold at a use: the last one always given to it before, and any given after that
 /// on a branch. SpotBugs merges the types of values that meet.
 pub fn local_values<'t>(context: &Context, usage: Node<'t>, name: &str) -> Vec<Node<'t>> {
-    let Some(body) = ancestor(usage, BODIES) else { return Vec::new() };
+    let Some(body) = ancestor(usage, BODIES) else {
+        return Vec::new();
+    };
     let mut stores: Vec<(Node, Node)> = Vec::new();
     walk(body, |node| {
         let value = match node.kind() {
-            "variable_declarator" if node.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name) => node.child_by_field_name("value"),
-            "assignment_expression" if node.child_by_field_name("left").is_some_and(|left| left.kind() == "identifier" && context.text(left) == name) => {
+            "variable_declarator"
+                if node
+                    .child_by_field_name("name")
+                    .is_some_and(|declared| context.text(declared) == name) =>
+            {
+                node.child_by_field_name("value")
+            }
+            "assignment_expression"
+                if node
+                    .child_by_field_name("left")
+                    .is_some_and(|left| left.kind() == "identifier" && context.text(left) == name) =>
+            {
                 node.child_by_field_name("right")
             }
             _ => None,
@@ -203,7 +258,10 @@ pub fn local_values<'t>(context: &Context, usage: Node<'t>, name: &str) -> Vec<N
             stores.push((node, value));
         }
     });
-    let first = stores.iter().rposition(|(store, _)| always_before(*store, usage, body)).unwrap_or(0);
+    let first = stores
+        .iter()
+        .rposition(|(store, _)| always_before(*store, usage, body))
+        .unwrap_or(0);
     stores.into_iter().skip(first).map(|(_, value)| value).collect()
 }
 
@@ -216,24 +274,52 @@ fn observed_at(context: &Context, value: Node, depth: usize) -> Option<Type> {
     match value.kind() {
         "null_literal" => None,
         "ternary_expression" => {
-            let sides = [value.child_by_field_name("consequence")?, value.child_by_field_name("alternative")?];
-            let known: Vec<Node> = sides.into_iter().map(unwrap).filter(|side| side.kind() != "null_literal").collect();
-            same(known.into_iter().map(|side| observed_at(context, side, depth + 1)).collect())
+            let sides = [
+                value.child_by_field_name("consequence")?,
+                value.child_by_field_name("alternative")?,
+            ];
+            let known: Vec<Node> = sides
+                .into_iter()
+                .map(unwrap)
+                .filter(|side| side.kind() != "null_literal")
+                .collect();
+            same(
+                known
+                    .into_iter()
+                    .map(|side| observed_at(context, side, depth + 1))
+                    .collect(),
+            )
         }
         "identifier" => {
             let name = context.text(value);
-            let Some(bound) = resolver.binding(value, name) else { return resolver.type_of(value) };
+            let Some(bound) = resolver.binding(value, name) else {
+                return resolver.type_of(value);
+            };
             match bound {
-                Binding::Field(_, declaring, field) => field_type(context, &(declaring.name.clone(), field.name.clone()), field.kind.clone(), depth),
+                Binding::Field(_, declaring, field) => field_type(
+                    context,
+                    &(declaring.name.clone(), field.name.clone()),
+                    field.kind.clone(),
+                    depth,
+                ),
                 Binding::Local(declared) => {
-                    if caught(context, value, name) || matches!(declared, Some(Type::Variable(_))) || generic_parameter(context, value, name) {
+                    if caught(context, value, name)
+                        || matches!(declared, Some(Type::Variable(_)))
+                        || generic_parameter(context, value, name)
+                    {
                         return None;
                     }
                     let held = local_values(context, value, name);
                     if held.is_empty() {
                         return declared;
                     }
-                    same(held.into_iter().map(unwrap).filter(|held| held.kind() != "null_literal").map(|held| observed_at(context, held, depth + 1)).collect())
+                    same(
+                        held.into_iter()
+                            .map(unwrap)
+                            .filter(|held| held.kind() != "null_literal")
+                            .map(|held| observed_at(context, held, depth + 1))
+                            .collect(),
+                    )
                 }
             }
         }

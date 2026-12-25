@@ -24,7 +24,10 @@ fn harms(code: &str) -> Vec<String> {
     let found = findings(&format!("{HEAD}{code}\n"), "only");
     let took = started.elapsed();
     assert!(took < LIMIT, "took {took:?}");
-    found.iter().map(|finding| finding["data"]["harm"].as_str().expect("harm").to_string()).collect()
+    found
+        .iter()
+        .map(|finding| finding["data"]["harm"].as_str().expect("harm").to_string())
+        .collect()
 }
 
 const PAYS: &str = "import OpenAI from 'openai';
@@ -42,7 +45,10 @@ fn paid_work_at_the_end_of_two_hundred_calls_is_found() {
 
 #[test]
 fn functions_that_call_the_next_one_twice() {
-    let calls = each(40, "async function callN(id: string) { await callM(id); await callM(id); }");
+    let calls = each(
+        40,
+        "async function callN(id: string) { await callM(id); await callM(id); }",
+    );
     let code = format!("{calls}{PAYS}\nconst call40 = step;\nexport const run = () => withTimeout(call0('a'), 100);");
     assert_eq!(harms(&code), ["goes-on-paying"]);
 }
@@ -69,7 +75,10 @@ export const open = () => withTimeout(pool.connect(), 100);"
 
 #[test]
 fn timers_that_come_from_the_next_function_on_two_ways() {
-    let timers = each(40, "function limitN(ms: number) { if (ms) return limitM(ms); return limitM(ms); }");
+    let timers = each(
+        40,
+        "function limitN(ms: number) { if (ms) return limitM(ms); return limitM(ms); }",
+    );
     let code = format!(
         "{timers}const limit40 = (ms: number) => new Promise((_, reject) => setTimeout(reject, ms));
 {PAYS}\nexport const run = () => Promise.race([step('a'), limit0(100)]);"
@@ -81,7 +90,9 @@ fn timers_that_come_from_the_next_function_on_two_ways() {
 fn callers_that_each_have_many_callers() {
     let level = |number: usize| {
         let calls = (0..20).map(|_| format!("await up{number}();")).collect::<String>();
-        (0..4).map(|_| format!("async () => {{ {calls} }}, ")).collect::<String>()
+        (0..4)
+            .map(|_| format!("async () => {{ {calls} }}, "))
+            .collect::<String>()
     };
     let levels: String = (0..5)
         .map(|number| {

@@ -56,7 +56,10 @@ struct Builder {
 }
 
 fn at(mark: Marker) -> At {
-    At { line: mark.line(), column: mark.col() + 1 }
+    At {
+        line: mark.line(),
+        column: mark.col() + 1,
+    }
 }
 
 impl Builder {
@@ -98,15 +101,27 @@ impl MarkedEventReceiver for Builder {
             Event::MappingStart(..) => self.open.push(Open::Map(place, Vec::new(), None)),
             Event::SequenceEnd | Event::MappingEnd => {
                 let item = match self.open.pop() {
-                    Some(Open::List(start, items)) => Item { at: start, value: Value::List(items) },
-                    Some(Open::Map(start, entries, _)) => Item { at: entries.first().map_or(start, |(_, key, _)| *key), value: Value::Map(entries) },
+                    Some(Open::List(start, items)) => Item {
+                        at: start,
+                        value: Value::List(items),
+                    },
+                    Some(Open::Map(start, entries, _)) => Item {
+                        at: entries.first().map_or(start, |(_, key, _)| *key),
+                        value: Value::Map(entries),
+                    },
                     None => return,
                 };
                 self.finish(item);
             }
             Event::Alias(_) => {
-                self.problems.push((place, "aliases are not supported; name a matcher under `define` and use `ref`".into()));
-                self.finish(Item { at: place, value: Value::Text(String::new()) });
+                self.problems.push((
+                    place,
+                    "aliases are not supported; name a matcher under `define` and use `ref`".into(),
+                ));
+                self.finish(Item {
+                    at: place,
+                    value: Value::Text(String::new()),
+                });
             }
             _ => {}
         }
@@ -117,7 +132,11 @@ fn typed(text: &str) -> Option<&'static str> {
     match text {
         "true" | "false" | "True" | "False" | "TRUE" | "FALSE" => Some("true or false (quote it to make it a text)"),
         "null" | "Null" | "NULL" | "~" => Some("null (quote it to make it a text)"),
-        _ if text.parse::<f64>().is_ok() || text.starts_with("0x") || text.starts_with("0o") || matches!(text, ".inf" | "-.inf" | ".nan") => {
+        _ if text.parse::<f64>().is_ok()
+            || text.starts_with("0x")
+            || text.starts_with("0o")
+            || matches!(text, ".inf" | "-.inf" | ".nan") =>
+        {
             Some("a number (quote it to make it a text)")
         }
         _ => None,
@@ -127,12 +146,24 @@ fn typed(text: &str) -> Option<&'static str> {
 fn json_problem(text: &str) -> Option<(At, String)> {
     let mut reader = serde_json::Deserializer::from_str(text);
     reader.disable_recursion_limit();
-    let error = serde_json::Value::deserialize(&mut reader).and_then(|_| reader.end()).err()?;
+    let error = serde_json::Value::deserialize(&mut reader)
+        .and_then(|_| reader.end())
+        .err()?;
     let message = error.to_string();
     let message = message.split(" at line ").next().unwrap_or_default();
     let line = text.lines().nth(error.line().saturating_sub(1)).unwrap_or_default();
-    let column = line.char_indices().take_while(|(offset, _)| *offset < error.column().saturating_sub(1)).count() + 1;
-    Some((At { line: error.line(), column }, format!("not valid JSON: {message}")))
+    let column = line
+        .char_indices()
+        .take_while(|(offset, _)| *offset < error.column().saturating_sub(1))
+        .count()
+        + 1;
+    Some((
+        At {
+            line: error.line(),
+            column,
+        },
+        format!("not valid JSON: {message}"),
+    ))
 }
 
 /// The one document of a rule file and the problems that still let the rest be checked, or the place and reason
@@ -150,7 +181,13 @@ pub fn read(text: &str, json: bool) -> Result<(Item, Vec<(At, String)>), (At, St
     let mut documents = builder.documents.into_iter();
     match (documents.next(), documents.next()) {
         (Some(document), None) => Ok((document, builder.problems)),
-        (None, _) => Err((At { line: 1, column: 1 }, "the file is empty; it must hold one rule".into())),
-        (Some(_), Some(second)) => Err((second.at, "a rule file holds one rule; put each rule in its own file".into())),
+        (None, _) => Err((
+            At { line: 1, column: 1 },
+            "the file is empty; it must hold one rule".into(),
+        )),
+        (Some(_), Some(second)) => Err((
+            second.at,
+            "a rule file holds one rule; put each rule in its own file".into(),
+        )),
     }
 }

@@ -11,17 +11,40 @@ use super::Context;
 use super::idioms::compiled;
 use tree_sitter::Node;
 
-pub const PATTERNS: &[&str] = &[parsers::DOCUMENT, parsers::SAX_PARSER, parsers::XML_READER, parsers::XPATH, parsers::STREAM_READER, decoder::DECODER, factories::DTD_TRANSFORM, factories::XSLT_TRANSFORM, factories::SCHEMA, factories::VALIDATOR];
+pub const PATTERNS: &[&str] = &[
+    parsers::DOCUMENT,
+    parsers::SAX_PARSER,
+    parsers::XML_READER,
+    parsers::XPATH,
+    parsers::STREAM_READER,
+    decoder::DECODER,
+    factories::DTD_TRANSFORM,
+    factories::XSLT_TRANSFORM,
+    factories::SCHEMA,
+    factories::VALIDATOR,
+];
 
 /// Simple names of the classes the detectors look at; a file that writes none of them has nothing to report.
-const MARKS: &[&str] = &["DocumentBuilder", "SAXParser", "XMLReader", "XPath", "XMLInputFactory", "XMLDecoder", "TransformerFactory", "SchemaFactory", "Validator"];
+const MARKS: &[&str] = &[
+    "DocumentBuilder",
+    "SAXParser",
+    "XMLReader",
+    "XPath",
+    "XMLInputFactory",
+    "XMLDecoder",
+    "TransformerFactory",
+    "SchemaFactory",
+    "Validator",
+];
 
 pub fn xml<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
     if !context.wants(PATTERNS) || !MARKS.iter().any(|mark| context.file.text.contains(mark)) {
         return;
     }
     for class in declared.iter().copied() {
-        let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { continue };
+        let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+            continue;
+        };
         let methods = compiled(context, &own, class);
         parsers::check(context, &own, &methods);
         factories::check(context, &own, &methods);

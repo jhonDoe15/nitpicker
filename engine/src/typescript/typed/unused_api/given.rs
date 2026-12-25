@@ -17,7 +17,14 @@ pub fn settle_given(analysis: &mut Analysis) -> Result<(), String> {
         let calls = places.of(&method).iter();
         let sites = calls.map(|call| Site::new(&call.path, call.around.clone(), &call.spot, &fixed));
         let sites: Vec<Site> = sites.collect();
-        analysis.registry.outside.elements.sites.entry(target).or_default().extend(sites);
+        analysis
+            .registry
+            .outside
+            .elements
+            .sites
+            .entry(target)
+            .or_default()
+            .extend(sites);
     }
     Ok(())
 }
@@ -28,7 +35,10 @@ pub fn settle_exported(analysis: &mut Analysis, origins: &mut Origins) -> Result
     let mut seen = HashSet::new();
     while !pending.is_empty() {
         let mut by_file: HashMap<String, Vec<(u32, Given)>> = HashMap::new();
-        for given in pending.drain(..).filter(|given| seen.insert((given.target, given.method.clone()))) {
+        for given in pending
+            .drain(..)
+            .filter(|given| seen.insert((given.target, given.method.clone())))
+        {
             for (path, node) in origins.places_of(analysis, &given.method)? {
                 by_file.entry(path).or_default().push((node, given.clone()));
             }
@@ -38,8 +48,18 @@ pub fn settle_exported(analysis: &mut Analysis, origins: &mut Origins) -> Result
             let nodes = walked(&table);
             let uses = Uses::new(&table, &nodes);
             for (node, given) in places {
-                for spot in placements_from(&uses, Start { node, is_function: true, is_held: true }) {
-                    let next = |method| Given { method: (path.clone(), method), ..given.clone() };
+                for spot in placements_from(
+                    &uses,
+                    Start {
+                        node,
+                        is_function: true,
+                        is_held: true,
+                    },
+                ) {
+                    let next = |method| Given {
+                        method: (path.clone(), method),
+                        ..given.clone()
+                    };
                     let elements = &mut analysis.registry.outside.elements;
                     match spot.placement {
                         Placement::Method(method) => elements.given.push(next(method)),

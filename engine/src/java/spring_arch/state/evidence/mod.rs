@@ -2,8 +2,8 @@
 //! or `management` path segment is an operator's endpoint, not a user's request, so what it writes is not request
 //! data (#4224); and a map field that holds meters or throttles by key (`Map<String, Counter>`, `Map<String, Bucket>`) is
 //! shared on purpose: request data only picks the key, never the value another request reads back.
-use super::super::signature::{self, JType};
 use super::super::Classes;
+use super::super::signature::{self, JType};
 use crate::java::types::compiled::{Annotation, CompiledField, CompiledMethod, Value};
 
 const MAPPING: &str = "org.springframework.web.bind.annotation.RequestMapping";
@@ -30,30 +30,50 @@ const METERS: [&str; 14] = [
 /// `declarations` pairs each declaration with the binary name of its class.
 pub fn admin_only(classes: &Classes, declarations: &[(String, &CompiledMethod)]) -> bool {
     declarations.iter().any(|(owner, method)| {
-        let owner = classes.class(owner).map_or(&[][..], |class| class.annotation_values.as_slice());
-        method.annotation_values.iter().chain(owner).filter(|annotation| classes.meta_in(std::slice::from_ref(&annotation.name), MAPPING)).any(admin_paths)
+        let owner = classes
+            .class(owner)
+            .map_or(&[][..], |class| class.annotation_values.as_slice());
+        method
+            .annotation_values
+            .iter()
+            .chain(owner)
+            .filter(|annotation| classes.meta_in(std::slice::from_ref(&annotation.name), MAPPING))
+            .any(admin_paths)
     })
 }
 
 fn admin_paths(annotation: &Annotation) -> bool {
-    annotation.elements.iter().filter(|(element, _)| element == "value" || element == "path").any(|(_, value)| texts(value).any(admin_path))
+    annotation
+        .elements
+        .iter()
+        .filter(|(element, _)| element == "value" || element == "path")
+        .any(|(_, value)| texts(value).any(admin_path))
 }
 
 fn texts(value: &Value) -> Box<dyn Iterator<Item = &str> + '_> {
     match value {
         Value::Text(text) => Box::new(std::iter::once(text.as_str())),
-        Value::Array(values) => Box::new(values.iter().filter_map(|value| if let Value::Text(text) = value { Some(text.as_str()) } else { None })),
+        Value::Array(values) => Box::new(values.iter().filter_map(|value| {
+            if let Value::Text(text) = value {
+                Some(text.as_str())
+            } else {
+                None
+            }
+        })),
         _ => Box::new(std::iter::empty()),
     }
 }
 
 fn admin_path(path: &str) -> bool {
-    path.split('/').any(|segment| ADMIN_SEGMENTS.contains(&segment.to_lowercase().as_str()))
+    path.split('/')
+        .any(|segment| ADMIN_SEGMENTS.contains(&segment.to_lowercase().as_str()))
 }
 
 /// `holdsMeters`: the field is a map whose value type argument is a meter or throttle.
 pub fn holds_meters(classes: &Classes, field: &CompiledField) -> bool {
-    let Some(JType::Class(raw, arguments)) = field.signature.as_deref().and_then(signature::field) else { return false };
+    let Some(JType::Class(raw, arguments)) = field.signature.as_deref().and_then(signature::field) else {
+        return false;
+    };
     if !classes.assignable(&raw, "java.util.Map") {
         return false;
     }

@@ -1,7 +1,7 @@
 //! `no-filtered-positional-pairing`: a filtered list paired by position with a list not filtered the same way.
 //! Ported from `no-filtered-positional-pairing.mts`.
-use super::filtered::aligned::{is_mapped_from, is_sequence_equality};
 use super::filled::uneven_side;
+use super::filtered::aligned::{is_mapped_from, is_sequence_equality};
 use super::filtered::is_dealt_from_pool;
 use super::positional::{counted_loop, indexed_lists};
 use crate::typescript::rules::Context;
@@ -15,16 +15,32 @@ const RULE: &str = "no-filtered-positional-pairing";
 const PAIRING_STEPS: &[&str] = &["every", "flatMap", "forEach", "map", "some"];
 
 fn callback_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> Option<Node<'s>> {
-    let member = called_member(call).filter(|member| PAIRING_STEPS.contains(&member_name(*member).unwrap_or_default().as_str()))?;
-    let callback = call.list("arguments").first().copied().flatten().filter(|callback| is_function(*callback))?;
-    let index = callback.list("params").get(1).copied().flatten().filter(|index| index.is("Identifier"))?;
+    let member = called_member(call)
+        .filter(|member| PAIRING_STEPS.contains(&member_name(*member).unwrap_or_default().as_str()))?;
+    let callback = call
+        .list("arguments")
+        .first()
+        .copied()
+        .flatten()
+        .filter(|callback| is_function(*callback))?;
+    let index = callback
+        .list("params")
+        .get(1)
+        .copied()
+        .flatten()
+        .filter(|index| index.is("Identifier"))?;
     let receiver = plain(member.node("object")?);
     let name = index.name()?;
     indexed_lists(scopes, text, &name, callback)
         .into_iter()
         .find_map(|other| {
             let dealt = || is_dealt_from_pool(scopes, text, receiver, other);
-            uneven_side(scopes, text, [receiver, other], &[other], call).filter(|_| text_of(text, other) != text_of(text, receiver) && !dealt() && !is_mapped_from(scopes, other, receiver, 0) && !is_sequence_equality(text, call, other))
+            uneven_side(scopes, text, [receiver, other], &[other], call).filter(|_| {
+                text_of(text, other) != text_of(text, receiver)
+                    && !dealt()
+                    && !is_mapped_from(scopes, other, receiver, 0)
+                    && !is_sequence_equality(text, call, other)
+            })
         })
 }
 
@@ -32,13 +48,17 @@ pub fn callee_name_of(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
         return callee.name().map(|name| name.into_owned());
     }
-    let property = callee.node("property").filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let property = callee
+        .node("property")
+        .filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))?;
     property.name().map(|name| name.into_owned())
 }
 
 fn zip_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> Option<Node<'s>> {
     let arguments = call.list("arguments");
-    let (Some(Some(first)), Some(Some(second))) = (arguments.first().copied(), arguments.get(1).copied()) else { return None };
+    let (Some(Some(first)), Some(Some(second))) = (arguments.first().copied(), arguments.get(1).copied()) else {
+        return None;
+    };
     if callee_name_of(call.node("callee")?).as_deref() != Some("zip") {
         return None;
     }

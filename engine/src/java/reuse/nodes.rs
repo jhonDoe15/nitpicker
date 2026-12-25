@@ -2,8 +2,8 @@
 //! TypeScript side keeps in `tree/nodes.mts`, with a missing node the grammar promises ending the file's unit pass
 //! (the guard hands the file back).
 use crate::engine::source::named_children;
-pub use crate::near::units::{at, valued};
 use crate::near::units::{SNIPPET_LENGTH, TreeNode, flat, is_space, none, short_text};
+pub use crate::near::units::{at, valued};
 use regex::Regex;
 use std::sync::LazyLock;
 use tree_sitter::Node;
@@ -42,7 +42,10 @@ const SPACE: &str = r"[\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{
 const WORD: &str = r"[A-Za-z0-9_$]";
 
 static ANNOTATED_ELLIPSIS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(&format!(r"^(?:@{WORD}+(?:\.{WORD}+)*{SPACE}*(?:\([^()]*\){SPACE}*)?)+\.{{3}}$")).expect("annotated ellipsis")
+    Regex::new(&format!(
+        r"^(?:@{WORD}+(?:\.{WORD}+)*{SPACE}*(?:\([^()]*\){SPACE}*)?)+\.{{3}}$"
+    ))
+    .expect("annotated ellipsis")
 });
 static ANNOTATED_ELLIPSIS_AND_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(r"^{SPACE}*(?:@{WORD}+(?:\.{WORD}+)*{SPACE}*(?:\([^()]*\){SPACE}*)?)+\.{{3}}{SPACE}*(?P<name>[\p{{L}}_$][\p{{L}}\p{{N}}_$]*)$"))
@@ -68,7 +71,10 @@ pub fn is_comment(node: Node) -> bool {
 }
 
 pub fn code_children<'t>(node: Node<'t>) -> Vec<Node<'t>> {
-    named_children(node).into_iter().filter(|child| !is_comment(*child)).collect()
+    named_children(node)
+        .into_iter()
+        .filter(|child| !is_comment(*child))
+        .collect()
 }
 
 pub fn field<'t>(node: Node<'t>, name: &str) -> Option<Node<'t>> {
@@ -93,14 +99,20 @@ pub fn is_statement_node(node: Node) -> bool {
 }
 
 pub fn maybe_valued(kind: &'static str, value: Option<String>, node: Node, children: Vec<TreeNode>) -> TreeNode {
-    TreeNode { value, ..at(kind, node, children) }
+    TreeNode {
+        value,
+        ..at(kind, node, children)
+    }
 }
 
 /// A node the converters leave as it is: its kind and its text on one line.
 pub fn opaque(kind: &'static str, src: &str, node: Node) -> TreeNode {
     let source = text(src, node);
     let snippet = (kind == "expression").then(|| short_text(source, SNIPPET_LENGTH));
-    TreeNode { text: snippet, ..valued(kind, format!("{}:{}", node.kind(), flat(source)), node, Vec::new()) }
+    TreeNode {
+        text: snippet,
+        ..valued(kind, format!("{}:{}", node.kind(), flat(source)), node, Vec::new())
+    }
 }
 
 pub fn type_node(src: &str, node: Option<Node>) -> TreeNode {
@@ -111,7 +123,10 @@ pub fn type_node(src: &str, node: Option<Node>) -> TreeNode {
 }
 
 pub fn literal(kind: &'static str, value: impl Into<String>, node: Node) -> TreeNode {
-    TreeNode { literal: Some(kind), ..valued("literal", value, node, Vec::new()) }
+    TreeNode {
+        literal: Some(kind),
+        ..valued("literal", value, node, Vec::new())
+    }
 }
 
 pub fn number_text(text: &str) -> String {
@@ -129,17 +144,28 @@ pub struct Rest<'t> {
 }
 
 fn rest_in_parameter<'t>(src: &str, node: Node<'t>) -> Option<Rest<'t>> {
-    let marked = code_children(node).into_iter().any(|child| child.kind() == "ERROR" && ANNOTATED_ELLIPSIS.is_match(text(src, child)));
-    marked.then(|| Rest { kind: required(node, "type"), name: text(src, required(node, "name")).to_string() })
+    let marked = code_children(node)
+        .into_iter()
+        .any(|child| child.kind() == "ERROR" && ANNOTATED_ELLIPSIS.is_match(text(src, child)));
+    marked.then(|| Rest {
+        kind: required(node, "type"),
+        name: text(src, required(node, "name")).to_string(),
+    })
 }
 
 fn rest_in_error<'t>(src: &str, node: Node<'t>) -> Option<Rest<'t>> {
-    let kind = code_children(node).into_iter().find(|child| child.kind() != "modifiers")?;
+    let kind = code_children(node)
+        .into_iter()
+        .find(|child| child.kind() != "modifiers")?;
     if !(kind.kind().ends_with("type") || kind.kind().ends_with("type_identifier")) {
         return None;
     }
     let rest = &text(src, node)[kind.end_byte() - node.start_byte()..];
-    let name = ANNOTATED_ELLIPSIS_AND_NAME.captures(rest)?.name("name")?.as_str().to_string();
+    let name = ANNOTATED_ELLIPSIS_AND_NAME
+        .captures(rest)?
+        .name("name")?
+        .as_str()
+        .to_string();
     Some(Rest { kind, name })
 }
 

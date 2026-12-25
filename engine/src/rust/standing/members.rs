@@ -14,7 +14,10 @@ impl<'f> Reader<'f> {
             return None;
         }
         let name = self.file.text_of(member.child_by_field_name("field")?);
-        Some(Word { spelled: name.to_string(), meaning: self.member(member, name)? })
+        Some(Word {
+            spelled: name.to_string(),
+            meaning: self.member(member, name)?,
+        })
     }
 
     pub fn called(&self, name: Node<'f>) -> Option<Word> {
@@ -29,12 +32,20 @@ impl<'f> Reader<'f> {
         let file = normal(self.file.path.as_ref());
         let path: String = within.iter().map(|part| format!("::{part}")).collect();
         let id = format!("{}{path}::{owner}::{name}", folded(&file));
-        let site = Site { file, within, owner: Some(owner.to_string()), name: name.to_string() };
+        let site = Site {
+            file,
+            within,
+            owner: Some(owner.to_string()),
+            name: name.to_string(),
+        };
         let known = self.sites.borrow().contains_key(&id);
         if !known && declared::items(self.file, module, &site).is_empty() || self.is_around(node, Some(&site)) {
             return None;
         }
         self.sites.borrow_mut().insert(id.clone(), site);
-        Some(Meaning::Item { id, rest: String::new() })
+        Some(Meaning::Item {
+            id,
+            rest: String::new(),
+        })
     }
 }

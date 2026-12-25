@@ -29,7 +29,12 @@ pub struct Unchecked<'a, 'r> {
 
 pub fn check(lint: &Lint) {
     let resolver = lint.resolver.linting();
-    let unchecked = Unchecked { lint, resolver: &resolver, inherits: RefCell::default(), applied: RefCell::default() };
+    let unchecked = Unchecked {
+        lint,
+        resolver: &resolver,
+        inherits: RefCell::default(),
+        applied: RefCell::default(),
+    };
     varargs::declarations(&unchecked);
     casts::check(&unchecked);
     varargs::calls(&unchecked);
@@ -53,7 +58,9 @@ impl Unchecked<'_, '_> {
 
     fn named(&self, kind: &Type) -> bool {
         match kind {
-            Type::Class(name, arguments) => self.lint.index.get(name).is_some() && arguments.iter().all(|argument| self.named(argument)),
+            Type::Class(name, arguments) => {
+                self.lint.index.get(name).is_some() && arguments.iter().all(|argument| self.named(argument))
+            }
             Type::Array(element) | Type::Bounded(_, element) => self.named(element),
             _ => true,
         }
@@ -62,7 +69,10 @@ impl Unchecked<'_, '_> {
     /// Holds a raw type anywhere: at the top, in a type argument, as an array element or a wildcard bound.
     pub fn holds_raw(&self, kind: &Type) -> bool {
         match kind {
-            Type::Class(name, arguments) => (arguments.is_empty() && self.lint.index.generic(name)) || arguments.iter().any(|argument| self.holds_raw(argument)),
+            Type::Class(name, arguments) => {
+                (arguments.is_empty() && self.lint.index.generic(name))
+                    || arguments.iter().any(|argument| self.holds_raw(argument))
+            }
             Type::Array(element) | Type::Bounded(_, element) => self.holds_raw(element),
             _ => false,
         }
@@ -91,9 +101,13 @@ impl Unchecked<'_, '_> {
         let index = self.lint.index;
         let lineage = index.lineage(class);
         let found = !index.complete(class)
-            || std::iter::once(class).chain(lineage.iter().map(String::as_str)).any(|name| {
-                index.get(name).is_none_or(|info| info.generic_supers.iter().any(|kind| self.holds_raw(kind)))
-            });
+            || std::iter::once(class)
+                .chain(lineage.iter().map(String::as_str))
+                .any(|name| {
+                    index
+                        .get(name)
+                        .is_none_or(|info| info.generic_supers.iter().any(|kind| self.holds_raw(kind)))
+                });
         self.inherits.borrow_mut().insert(class.to_string(), found);
         found
     }
@@ -115,7 +129,9 @@ pub fn reifiable(kind: &Type) -> bool {
 /// while an array element is the reifiable check of the javac.
 pub fn cast_reifiable(kind: &Type) -> bool {
     match kind {
-        Type::Class(_, arguments) => arguments.iter().all(|argument| matches!(argument, Type::Wildcard) || object_bound(argument)),
+        Type::Class(_, arguments) => arguments
+            .iter()
+            .all(|argument| matches!(argument, Type::Wildcard) || object_bound(argument)),
         _ => reifiable(kind),
     }
 }
@@ -152,9 +168,16 @@ pub fn object_bound_array(kind: &Type) -> bool {
 
 /// Whether the modifiers of a declaration carry `@SafeVarargs`.
 pub fn safe_varargs(lint: &Lint, declaration: Node) -> bool {
-    let Some(modifiers) = crate::engine::source::children(declaration).into_iter().find(|part| part.kind() == "modifiers") else { return false };
+    let Some(modifiers) = crate::engine::source::children(declaration)
+        .into_iter()
+        .find(|part| part.kind() == "modifiers")
+    else {
+        return false;
+    };
     crate::engine::source::children(modifiers).into_iter().any(|part| {
         matches!(part.kind(), "marker_annotation" | "annotation")
-            && part.child_by_field_name("name").is_some_and(|name| matches!(lint.file.text_of(name), "SafeVarargs" | "java.lang.SafeVarargs"))
+            && part
+                .child_by_field_name("name")
+                .is_some_and(|name| matches!(lint.file.text_of(name), "SafeVarargs" | "java.lang.SafeVarargs"))
     })
 }

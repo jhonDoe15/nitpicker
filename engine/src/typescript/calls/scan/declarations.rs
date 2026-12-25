@@ -14,7 +14,9 @@ fn return_type(site: &Site, annotation: Option<&TSTypeAnnotation>) -> Option<Ret
     let (mut named, mut shared) = (false, false);
     if let TSType::TSTypeReference(reference) = written {
         named = true;
-        let name = site.file.slice(reference.type_name.span().start, reference.type_name.span().end);
+        let name = site
+            .file
+            .slice(reference.type_name.span().start, reference.type_name.span().end);
         let scoping = site.semantic.scoping();
         shared = scoping.get_root_binding(name.into()).is_none_or(|symbol| {
             let declared = scoping.symbol_declaration(symbol);
@@ -23,7 +25,11 @@ fn return_type(site: &Site, annotation: Option<&TSTypeAnnotation>) -> Option<Ret
             exported || site.semantic.symbol_references(symbol).count() > 1
         });
     }
-    Some(ReturnType { text: site.file.slice(span.start, span.end).to_string(), named, shared })
+    Some(ReturnType {
+        text: site.file.slice(span.start, span.end).to_string(),
+        named,
+        shared,
+    })
 }
 
 fn parameters(site: &Site, params: &FormalParameters) -> Vec<Parameter> {
@@ -34,7 +40,10 @@ fn parameters(site: &Site, params: &FormalParameters) -> Vec<Parameter> {
         .map(|item| Parameter {
             tested: tested(site, &item.pattern),
             bag: item.type_annotation.as_ref().is_some_and(|written| {
-                matches!(written.type_annotation, TSType::TSTypeReference(_) | TSType::TSTypeLiteral(_))
+                matches!(
+                    written.type_annotation,
+                    TSType::TSTypeReference(_) | TSType::TSTypeLiteral(_)
+                )
             }) || matches!(item.initializer.as_deref(), Some(Expression::ObjectExpression(_))),
             name: text(item.pattern.span()),
             optional: item.optional || item.initializer.is_some(),
@@ -43,7 +52,13 @@ fn parameters(site: &Site, params: &FormalParameters) -> Vec<Parameter> {
         .collect();
     if let Some(rest) = &params.rest {
         let name = text(rest.rest.argument.span());
-        listed.push(Parameter { name, optional: true, rest: true, tested: false, bag: false });
+        listed.push(Parameter {
+            name,
+            optional: true,
+            rest: true,
+            tested: false,
+            bag: false,
+        });
     }
     listed
 }
@@ -85,13 +100,21 @@ pub(super) fn declared<'a>(site: &Site<'_, 'a>, node: NodeId) -> Option<Declared
             })
         }
         AstKind::VariableDeclarator(declarator) => {
-            let BindingPattern::BindingIdentifier(id) = &declarator.id else { return None };
+            let BindingPattern::BindingIdentifier(id) = &declarator.id else {
+                return None;
+            };
             let mut inner = None;
             let (params, annotation, asynchronous, body, generics) =
                 match declarator.init.as_ref()?.get_inner_expression() {
                     Expression::ArrowFunctionExpression(it) => {
                         let generics = result::generics(it.type_parameters.as_deref());
-                        (&it.params, it.return_type.as_deref(), it.r#async, Some(it.span.start), generics)
+                        (
+                            &it.params,
+                            it.return_type.as_deref(),
+                            it.r#async,
+                            Some(it.span.start),
+                            generics,
+                        )
                     }
                     Expression::FunctionExpression(it) => {
                         inner = it.id.as_ref().and_then(|id| id.symbol_id.get());
@@ -110,7 +133,18 @@ pub(super) fn declared<'a>(site: &Site<'_, 'a>, node: NodeId) -> Option<Declared
             let params = parameters(site, params);
             let name = id.name.to_string();
             let symbol = id.symbol_id.get();
-            Some(Declared { name, symbol, inner, asynchronous, node, params, annotation, body, shaped, generics })
+            Some(Declared {
+                name,
+                symbol,
+                inner,
+                asynchronous,
+                node,
+                params,
+                annotation,
+                body,
+                shaped,
+                generics,
+            })
         }
         _ => None,
     }
@@ -142,19 +176,24 @@ fn refuse(function: &mut Function, reason: &str) {
 fn reads_arguments(site: &Site, node: NodeId) -> bool {
     let span = site.kind(node).span();
     let unresolved = site.semantic.scoping().root_unresolved_references();
-    unresolved.iter().filter(|(name, _)| name.as_str() == "arguments").any(|(_, references)| {
-        references.iter().any(|reference| {
-            let used = site.semantic.scoping().get_reference(*reference).node_id();
-            span.contains_inclusive(site.kind(used).span())
+    unresolved
+        .iter()
+        .filter(|(name, _)| name.as_str() == "arguments")
+        .any(|(_, references)| {
+            references.iter().any(|reference| {
+                let used = site.semantic.scoping().get_reference(*reference).node_id();
+                span.contains_inclusive(site.kind(used).span())
+            })
         })
-    })
 }
 
 pub(super) fn function(site: &Site, returns: &Returns, found: Declared) -> Function {
     let promised = |written: &ReturnType| written.text.starts_with("Promise");
     let return_type = return_type(site, found.annotation);
     let asynchronous = found.asynchronous || return_type.as_ref().is_some_and(promised);
-    let built = found.body.and_then(|start| returns.built(start, found.annotation, &found.generics, &found.params));
+    let built = found
+        .body
+        .and_then(|start| returns.built(start, found.annotation, &found.generics, &found.params));
     let mut function = Function {
         result: built,
         shaped: found.shaped || reads_arguments(site, found.node),
@@ -175,7 +214,10 @@ pub(super) fn function(site: &Site, returns: &Returns, found: Declared) -> Funct
     if !site.semantic.scoping().symbol_redeclarations(symbol).is_empty() {
         refuse(&mut function, "declared more than once");
     }
-    let inner = found.inner.into_iter().flat_map(|inner| site.semantic.symbol_references(inner));
+    let inner = found
+        .inner
+        .into_iter()
+        .flat_map(|inner| site.semantic.symbol_references(inner));
     for reference in site.semantic.symbol_references(symbol).chain(inner) {
         let reason = if reference.is_write() {
             "reassigned"

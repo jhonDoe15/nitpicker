@@ -1,11 +1,11 @@
 //! Names in the string of a `@GuardedBy` annotation: `GuardedBySymbolResolver`.
+use super::super::lock::{LocalKey, Lock, simple_name};
 use super::ast::Ast;
-use super::members::{find_field, find_method, is_member_class, lexical_parent, owner, Owner};
+use super::members::{Owner, find_field, find_method, is_member_class, lexical_parent, owner};
 use super::{Env, MethodSym, Sym, VarKind, VarSym};
-use crate::java::errorprone::hierarchy::closure;
 use crate::java::errorprone::Context;
+use crate::java::errorprone::hierarchy::closure;
 use crate::java::types::model::Type;
-use super::super::lock::{Lock, LocalKey, simple_name};
 
 /// The method an annotation sits on: its parameters, and the arguments of the call that reads the annotation.
 pub struct MethodInfo {
@@ -31,7 +31,14 @@ impl TextEnv<'_, '_> {
         if let Some(Some(argument)) = method.arguments.as_ref().and_then(|arguments| arguments.get(at)) {
             return Some(argument.clone());
         }
-        Some(VarSym { kind: VarKind::Parameter, owner: String::new(), name: name.to_string(), is_static: false, ty: method.types.get(at).cloned(), key: method.keys.get(at)?.clone() })
+        Some(VarSym {
+            kind: VarKind::Parameter,
+            owner: String::new(),
+            name: name.to_string(),
+            is_static: false,
+            ty: method.types.get(at).cloned(),
+            key: method.keys.get(at)?.clone(),
+        })
     }
 
     /// The class a lock expression's type stands for.
@@ -52,7 +59,13 @@ impl TextEnv<'_, '_> {
         loop {
             current = match current {
                 Owner::Nothing => return Lexical::Nothing,
-                Owner::Package(package) => return if package.rsplit('.').next() == Some(name) { Lexical::Package } else { Lexical::Nothing },
+                Owner::Package(package) => {
+                    return if package.rsplit('.').next() == Some(name) {
+                        Lexical::Package
+                    } else {
+                        Lexical::Nothing
+                    };
+                }
                 Owner::Class(class) => {
                     if simple_name(&class) == name {
                         return Lexical::Found(Sym::Class(class));
@@ -86,7 +99,10 @@ impl TextEnv<'_, '_> {
         let index = self.context.resolver.index;
         let mut found: Option<Sym> = None;
         if supers {
-            found = std::iter::once(self.enclosing.clone()).chain(closure(index, &self.enclosing)).find(|class| simple_name(class) == name).map(Sym::Class);
+            found = std::iter::once(self.enclosing.clone())
+                .chain(closure(index, &self.enclosing))
+                .find(|class| simple_name(class) == name)
+                .map(Sym::Class);
         }
         if simple_name(&self.enclosing) == name {
             found = Some(Sym::Class(self.enclosing.clone()));
@@ -100,7 +116,10 @@ impl TextEnv<'_, '_> {
         }
         found.or_else(|| {
             let resolver = self.context.resolver;
-            resolver.class_name(self.context.file.tree.root_node(), name).filter(|class| index.has(class)).map(Sym::Class)
+            resolver
+                .class_name(self.context.file.tree.root_node(), name)
+                .filter(|class| index.has(class))
+                .map(Sym::Class)
         })
     }
 
@@ -149,7 +168,14 @@ impl<'t> Env<'t> for TextEnv<'_, 't> {
     }
     fn select(&self, base: &Lock, _: &Ast<'t>, name: &str) -> Option<Sym> {
         if matches!(base.kind(), Some(Type::Array(_))) && name == "length" {
-            return Some(Sym::Var(VarSym { kind: VarKind::Field, owner: "<array>".to_string(), name: name.to_string(), is_static: false, ty: Some(Type::Primitive("int")), key: LocalKey::Declared(0) }));
+            return Some(Sym::Var(VarSym {
+                kind: VarKind::Field,
+                owner: "<array>".to_string(),
+                name: name.to_string(),
+                is_static: false,
+                ty: Some(Type::Primitive("int")),
+                key: LocalKey::Declared(0),
+            }));
         }
         find_field(self.context, &self.base_class(base)?, name).map(Sym::Var)
     }

@@ -11,7 +11,9 @@ fn word(letter: char) -> bool {
 }
 
 fn places<'t>(tokens: &'t str, needle: &'t str) -> impl Iterator<Item = (usize, &'t str)> {
-    tokens.match_indices(needle).map(|(at, _)| (at, &tokens[at + needle.len()..]))
+    tokens
+        .match_indices(needle)
+        .map(|(at, _)| (at, &tokens[at + needle.len()..]))
 }
 
 fn packed(text: &str) -> String {
@@ -46,7 +48,9 @@ fn changed(tokens: &str, field: &str, reading: bool) -> bool {
 
 fn built(tokens: &str, owner: &str) -> bool {
     let needle = format!("{owner}{{");
-    tokens.match_indices(&needle).any(|(at, _)| !tokens[..at].ends_with(word))
+    tokens
+        .match_indices(&needle)
+        .any(|(at, _)| !tokens[..at].ends_with(word))
 }
 
 impl Lower<'_> {
@@ -78,7 +82,9 @@ impl Lower<'_> {
     }
 
     fn unlisted(&mut self, node: Node) {
-        let Some(name) = node.child_by_field_name("name") else { return };
+        let Some(name) = node.child_by_field_name("name") else {
+            return;
+        };
         let written = base(self.text(name));
         let own = written == self.owner || (written == "Self" && self.own_impl(node));
         let listed = self.accounted.contains(&node.id());

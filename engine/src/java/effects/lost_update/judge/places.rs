@@ -31,7 +31,10 @@ impl Walk<'_> {
         stored: Option<Site>,
     ) {
         let flow = self.frames[at.frame].flow.clone();
-        let known = self.found.iter_mut().find(|one| one.flow.id == flow.id && one.index == at.index);
+        let known = self
+            .found
+            .iter_mut()
+            .find(|one| one.flow.id == flow.id && one.index == at.index);
         match known {
             Some(found) if found.values.contains(&value) => {}
             Some(found) => {
@@ -41,7 +44,15 @@ impl Walk<'_> {
             None => {
                 let stored = stored.map(|site| (self.frames[site.frame].flow.clone(), site.index));
                 let (values, columns) = (vec![value], vec![column]);
-                self.found.push(Finding { flow, index: at.index, values, columns, library, reason, stored });
+                self.found.push(Finding {
+                    flow,
+                    index: at.index,
+                    values,
+                    columns,
+                    library,
+                    reason,
+                    stored,
+                });
             }
         }
     }

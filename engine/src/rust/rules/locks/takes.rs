@@ -59,7 +59,15 @@ impl Take {
         let path = path_from_self(view, receiver(view, call)?)?;
         let at = view.nodes[call as usize].start;
         let (line, column) = view.place(&view.file.text, at);
-        Some(Take { path, how, awaited: awaited(view, call), unwrapped: false, at, line, column })
+        Some(Take {
+            path,
+            how,
+            awaited: awaited(view, call),
+            unwrapped: false,
+            at,
+            line,
+            column,
+        })
     }
 
     pub fn named(view: &View, value: u32) -> Option<Take> {
@@ -68,7 +76,15 @@ impl Take {
         let (line, column) = view.place(&view.file.text, at);
         let path = vec![text];
         let of_self = path[0].contains("self.");
-        of_self.then_some(Take { path, how: How::Lock, awaited: false, unwrapped: false, at, line, column })
+        of_self.then_some(Take {
+            path,
+            how: How::Lock,
+            awaited: false,
+            unwrapped: false,
+            at,
+            line,
+            column,
+        })
     }
 
     pub fn fits(&self, shared: bool) -> bool {
@@ -91,7 +107,8 @@ impl Take {
 }
 
 pub fn awaited(view: &View, call: u32) -> bool {
-    view.parent(call).is_some_and(|outer| view.kind(outer) == "await_expression")
+    view.parent(call)
+        .is_some_and(|outer| view.kind(outer) == "await_expression")
 }
 
 fn path_from_self(view: &View, node: u32) -> Option<Vec<String>> {
@@ -125,5 +142,8 @@ pub fn taken_by(view: &View, value: u32, opened_by_pattern: bool) -> Option<Take
         };
     }
     let take = Take::of(view, at).filter(|_| !kept)?;
-    Some(Take { unwrapped: opened, ..take })
+    Some(Take {
+        unwrapped: opened,
+        ..take
+    })
 }

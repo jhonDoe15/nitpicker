@@ -25,7 +25,10 @@ fn declared<'a>(semantic: &Semantic<'a>, name: &str) -> Vec<&'a FormalParameters
                 found.push(&*function.params);
             }
             AstKind::VariableDeclarator(declarator)
-                if declarator.id.get_identifier_name().is_some_and(|declared| declared == name) =>
+                if declarator
+                    .id
+                    .get_identifier_name()
+                    .is_some_and(|declared| declared == name) =>
             {
                 match declarator.init.as_ref().map(Expression::get_inner_expression) {
                     Some(Expression::ArrowFunctionExpression(arrow)) => found.push(&*arrow.params),
@@ -71,16 +74,27 @@ struct Followed {
 fn follow(file: &File, passed: &Passed) -> Followed {
     crate::typescript::with_parsed(&file.path, &file.text, |parsed| {
         if parsed.panicked || !parsed.errors.is_empty() {
-            return Followed { found: true, handed_on: true, passed: BTreeSet::new() };
+            return Followed {
+                found: true,
+                handed_on: true,
+                passed: BTreeSet::new(),
+            };
         }
-        let semantic = SemanticBuilder::new().with_build_nodes(true).build(parsed.program).semantic;
+        let semantic = SemanticBuilder::new()
+            .with_build_nodes(true)
+            .build(parsed.program)
+            .semantic;
         let mut flow = Flow::new(&semantic);
         let functions = declared(&semantic, &passed.callee);
         for parameters in &functions {
             received(&mut flow, parameters, passed);
         }
         let handed_on = flow.handed_on || !flow.names.is_empty();
-        Followed { found: !functions.is_empty(), handed_on, passed: flow.passed }
+        Followed {
+            found: !functions.is_empty(),
+            handed_on,
+            passed: flow.passed,
+        }
     })
 }
 

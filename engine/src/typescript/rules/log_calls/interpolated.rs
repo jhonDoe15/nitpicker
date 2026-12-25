@@ -29,7 +29,9 @@ fn is_static(node: Node) -> bool {
     let mut pending = vec![node];
     let mut index = 0;
     while index < pending.len() {
-        let Some(next) = static_parts(pending[index]) else { return false };
+        let Some(next) = static_parts(pending[index]) else {
+            return false;
+        };
         pending.extend(next);
         index += 1;
     }
@@ -50,9 +52,17 @@ fn visit(_origins: &Origins, call: Node, logger: Logger, _text: &str) -> Option<
     let arguments = call.list("arguments");
     let first = arguments.first().copied().flatten()?;
     let structured = logger.library != Library::Winston && (is_object_argument(first) || !is_textual(first));
-    let message = if structured { arguments.get(1).copied().flatten() } else { Some(first) };
+    let message = if structured {
+        arguments.get(1).copied().flatten()
+    } else {
+        Some(first)
+    };
     let message = message.filter(|message| !message.is("SpreadElement") && is_built(*message))?;
-    let text = if logger.library == Library::Winston { TRAILING_FIELDS.to_string() } else { STRUCTURED_FIELDS.replace("{library}", logger.library.name()) };
+    let text = if logger.library == Library::Winston {
+        TRAILING_FIELDS.to_string()
+    } else {
+        STRUCTURED_FIELDS.replace("{library}", logger.library.name())
+    };
     Some((message.start(), message.end(), text))
 }
 

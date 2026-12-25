@@ -22,9 +22,16 @@ impl Manifest {
             return hand("package.json unreadable");
         };
         let manifest = Manifest { json, text };
-        let is_map = |field: &str| manifest.json.get(field).is_none_or(|value| value.is_null() || value.is_object());
-        if let Some(field) =
-            DEPENDENCY_LISTS.iter().chain(&["peerDependenciesMeta", "engines"]).find(|field| !is_map(field))
+        let is_map = |field: &str| {
+            manifest
+                .json
+                .get(field)
+                .is_none_or(|value| value.is_null() || value.is_object())
+        };
+        if let Some(field) = DEPENDENCY_LISTS
+            .iter()
+            .chain(&["peerDependenciesMeta", "engines"])
+            .find(|field| !is_map(field))
         {
             return hand(format!("{field} of the manifest is not an object"));
         }
@@ -42,7 +49,10 @@ impl Manifest {
     }
 
     pub(super) fn names(&self, field: &str) -> Vec<String> {
-        self.map(field).into_iter().flat_map(|names| names.keys().cloned()).collect()
+        self.map(field)
+            .into_iter()
+            .flat_map(|names| names.keys().cloned())
+            .collect()
     }
 
     pub(super) fn has(&self, field: &str, name: &str) -> bool {
@@ -64,14 +74,21 @@ impl Manifest {
 
     pub(super) fn optional_peers(&self) -> BTreeSet<String> {
         let meta = self.map("peerDependenciesMeta");
-        let optional =
-            |name: &String| truthy(meta.and_then(|meta| meta.get(name)).and_then(|meta| meta.get("optional")));
+        let optional = |name: &String| {
+            truthy(
+                meta.and_then(|meta| meta.get(name))
+                    .and_then(|meta| meta.get("optional")),
+            )
+        };
         self.names("peerDependencies").into_iter().filter(optional).collect()
     }
 
     /// Whether `build` reads the package's published types: it is not private and publishes its own folder.
     pub(super) fn is_published(&self) -> bool {
-        let directory = self.json.get("publishConfig").and_then(|config| config.get("directory"));
+        let directory = self
+            .json
+            .get("publishConfig")
+            .and_then(|config| config.get("directory"));
         !truthy(self.json.get("private")) && !truthy(directory)
     }
 
@@ -80,18 +97,28 @@ impl Manifest {
     pub(super) fn place(&self, kind: Kind, name: &str) -> Option<Place> {
         let section = format!("\"{}\"", kind.name());
         let lines: Vec<&str> = self.text.split('\n').collect();
-        let start = lines.iter().rposition(|line| section_of(line) == Some(section.as_str()))?;
+        let start = lines
+            .iter()
+            .rposition(|line| section_of(line) == Some(section.as_str()))?;
         let quoted = format!("\"{name}\"");
         let units = |text: &str| text.encode_utf16().count();
         let index = (start + 1..lines.len()).find(|&index| lines[index].contains(&quoted))?;
         let column = units(&lines[index][..lines[index].find(name)?]);
         let before: usize = lines[..index].iter().map(|line| units(line) + 1).sum();
-        Some(Place { pos: before + column, line: index + 1, col: column + 1 })
+        Some(Place {
+            pos: before + column,
+            line: index + 1,
+            col: column + 1,
+        })
     }
 }
 
 fn section_of(line: &str) -> Option<&'static str> {
-    ["\"dependencies\"", "\"devDependencies\"", "\"optionalPeerDependencies\""]
-        .into_iter()
-        .find(|section| line.contains(section))
+    [
+        "\"dependencies\"",
+        "\"devDependencies\"",
+        "\"optionalPeerDependencies\"",
+    ]
+    .into_iter()
+    .find(|section| line.contains(section))
 }

@@ -1,14 +1,16 @@
 //! StatementSwitchToExpressionSwitch: a colon-case statement switch that an arrow switch can replace. Error Prone offers
 //! a return switch, an assignment switch and the direct conversion, each again without a `default` that an enum makes
 //! needless. Its message shows the first changed line of each fix, which is all the engine prints of them.
-use crate::engine::nodes::java_kinds::Tag;
+use super::Context;
 use super::fixes::Fix;
 use super::reach::{can_complete_normally, cases, is_default, is_rule};
-use super::switch_cases::{default_removable, label_names, labels, statements_of, Removable};
-use super::switch_fixes::{assignment_of, combinable, parenthesized_target, rendered_declaration, same_symbol, value_of, written_type, Answer};
-use super::switch_hoist::{blocks_direct, hoisting, rendered, Hoisting};
+use super::switch_cases::{Removable, default_removable, label_names, labels, statements_of};
+use super::switch_fixes::{
+    Answer, assignment_of, combinable, parenthesized_target, rendered_declaration, same_symbol, value_of, written_type,
+};
+use super::switch_hoist::{Hoisting, blocks_direct, hoisting, rendered};
 use super::switches::is_statement;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{named_children, parent};
 use tree_sitter::Node;
 
@@ -31,12 +33,16 @@ enum FallThrough {
 }
 
 fn has_null(case: Node) -> bool {
-    labels(case).into_iter().any(|label| named_children(label).iter().any(|part| part.kind() == "null_literal"))
+    labels(case)
+        .into_iter()
+        .any(|label| named_children(label).iter().any(|part| part.kind() == "null_literal"))
 }
 
 /// `analyzeCaseForReturnSwitch`.
 fn return_case(previous: Qualify, statements: &[Node], last: bool) -> Qualify {
-    let Some((final_statement, rest)) = statements.split_last() else { return if last { Qualify::Some } else { previous } };
+    let Some((final_statement, rest)) = statements.split_last() else {
+        return if last { Qualify::Some } else { previous };
+    };
     if !rest.iter().all(|statement| statement.kind() == "expression_statement") {
         return Qualify::Some;
     }
@@ -64,8 +70,11 @@ fn assignment_case<'t>(context: &'t Context, state: &mut Assigned<'t>, statement
         }
         return;
     };
-    let unlabelled_break = |at: Option<&Node>| at.is_some_and(|next| next.kind() == "break_statement" && named_children(*next).is_empty());
-    if !matches!(first.kind(), "throw_statement" | "expression_statement") || !(statements.len() == 1 || unlabelled_break(statements.get(1))) {
+    let unlabelled_break =
+        |at: Option<&Node>| at.is_some_and(|next| next.kind() == "break_statement" && named_children(*next).is_empty());
+    if !matches!(first.kind(), "throw_statement" | "expression_statement")
+        || !(statements.len() == 1 || unlabelled_break(statements.get(1)))
+    {
         state.qualify = Qualify::Some;
         return;
     }
@@ -101,14 +110,22 @@ fn fixes(context: &Context, node: Node, all: &[Node]) -> Result<Vec<Fix>, ()> {
     let mut null_case = vec![false; all.len()];
     let (mut definite, mut has_default) = (true, false);
     let mut returned = Qualify::Nothing;
-    let mut assigned = Assigned { qualify: Qualify::Nothing, target: None, operator: None, unsure: false };
+    let mut assigned = Assigned {
+        qualify: Qualify::Nothing,
+        target: None,
+        operator: None,
+        unsure: false,
+    };
     for (at, case) in all.iter().enumerate() {
         let (default, null) = (is_default(context, *case), has_null(*case));
         null_case[at] = null;
         has_default |= default;
         let previous_grouped = at > 0 && grouped[at - 1];
         let previous_null = at > 0 && null_case[at - 1];
-        if (previous_grouped && null) || (previous_grouped && previous_null && !default) || (previous_null && default && level < 21) {
+        if (previous_grouped && null)
+            || (previous_grouped && previous_null && !default)
+            || (previous_null && default && level < 21)
+        {
             return Ok(Vec::new());
         }
         let last = at + 1 == all.len();
@@ -139,7 +156,10 @@ fn fixes(context: &Context, node: Node, all: &[Node]) -> Result<Vec<Fix>, ()> {
     };
     let wants_expression = hoisted.is_empty() && (returned == Qualify::All || assigned.qualify == Qualify::All);
     let covered = if has_default || wants_expression {
-        let condition = node.child_by_field_name("condition").and_then(|condition| condition.named_child(0)).ok_or(())?;
+        let condition = node
+            .child_by_field_name("condition")
+            .and_then(|condition| condition.named_child(0))
+            .ok_or(())?;
         match default_removable(context, condition, &label_names(context, all)) {
             Removable::Yes => true,
             Removable::No => false,
@@ -173,15 +193,24 @@ fn fixes(context: &Context, node: Node, all: &[Node]) -> Result<Vec<Fix>, ()> {
         offer(match combinable(context, node, target, false)? {
             Some((declaration, declarator)) => {
                 let written = written_type(context, declaration).ok_or(())?;
-                let declared = format!("{} {assignment}", rendered_declaration(context, declaration, declarator, written));
-                Fix::new().delete(declaration.start_byte(), declaration.end_byte()).and(start, end, declared)
+                let declared = format!(
+                    "{} {assignment}",
+                    rendered_declaration(context, declaration, declarator, written)
+                );
+                Fix::new()
+                    .delete(declaration.start_byte(), declaration.end_byte())
+                    .and(start, end, declared)
             }
             None => Fix::replace(start, end, assignment),
         });
     }
     if direct {
         let hoisted_text = rendered(context, node, &hoisted).ok_or(())?;
-        offer(Fix::replace(start, end, format!("{hoisted_text}switch {expression} {{\n")));
+        offer(Fix::replace(
+            start,
+            end,
+            format!("{hoisted_text}switch {expression} {{\n"),
+        ));
     }
     Ok(found)
 }

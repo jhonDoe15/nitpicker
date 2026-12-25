@@ -48,20 +48,32 @@ fn runs_in(site: &Site, node: NodeId) -> Option<NodeId> {
 /// Whether the function may be left between two of its nodes.
 fn leaves_between(site: &Site, from: NodeId, to: NodeId) -> bool {
     let between = to.index().saturating_sub(from.index());
-    site.semantic.nodes().iter().skip(from.index()).take(between).any(|node| {
-        matches!(
-            node.kind(),
-            AstKind::ReturnStatement(_)
-                | AstKind::ThrowStatement(_)
-                | AstKind::BreakStatement(_)
-                | AstKind::ContinueStatement(_)
-        ) && !site.semantic.nodes().ancestor_ids(to).any(|above| above == node.id())
-    })
+    site.semantic
+        .nodes()
+        .iter()
+        .skip(from.index())
+        .take(between)
+        .any(|node| {
+            matches!(
+                node.kind(),
+                AstKind::ReturnStatement(_)
+                    | AstKind::ThrowStatement(_)
+                    | AstKind::BreakStatement(_)
+                    | AstKind::ContinueStatement(_)
+            ) && !site.semantic.nodes().ancestor_ids(to).any(|above| above == node.id())
+        })
 }
 
 pub fn of(site: &Site, call: NodeId) -> (Vec<Use>, Option<Catch>, bool) {
     let home = runs_in(site, call);
-    let mut walk = Walk { uses: Vec::new(), catch: None, followed: Vec::new(), call, home, apart: false };
+    let mut walk = Walk {
+        uses: Vec::new(),
+        catch: None,
+        followed: Vec::new(),
+        call,
+        home,
+        apart: false,
+    };
     walk.value(site, call);
     (walk.uses, walk.catch, walk.apart)
 }
@@ -84,15 +96,25 @@ fn written(site: &Site, child: NodeId, parent: NodeId) -> bool {
 }
 
 fn property_name(site: &Site, span: oxc_span::Span) -> String {
-    site.file.slice(span.start, span.end).trim_matches(['\'', '"', '`']).to_string()
+    site.file
+        .slice(span.start, span.end)
+        .trim_matches(['\'', '"', '`'])
+        .to_string()
 }
 
 fn constants<'a>(site: &Site<'_, 'a>, call: &CallExpression<'a>) -> Vec<Option<Constant>> {
-    call.arguments.iter().map(|argument| argument.as_expression().and_then(|value| site.constant(value))).collect()
+    call.arguments
+        .iter()
+        .map(|argument| argument.as_expression().and_then(|value| site.constant(value)))
+        .collect()
 }
 
 fn handler<'a>(site: &Site<'_, 'a>, call: &CallExpression<'a>) -> Catch {
-    let caught = Catch { only: true, other: true, ..Catch::default() };
+    let caught = Catch {
+        only: true,
+        other: true,
+        ..Catch::default()
+    };
     let Some(Expression::ArrowFunctionExpression(arrow)) =
         call.arguments.first().and_then(|argument| argument.as_expression())
     else {
@@ -100,7 +122,12 @@ fn handler<'a>(site: &Site<'_, 'a>, call: &CallExpression<'a>) -> Catch {
     };
     if let Some(body) = arrow.body.as_expression() {
         let substitute = site.substitute(body);
-        return Catch { only: true, other: substitute.is_none(), substitute, rethrows: false };
+        return Catch {
+            only: true,
+            other: substitute.is_none(),
+            substitute,
+            rethrows: false,
+        };
     }
     match &arrow.body {
         ArrowFunctionBody::FunctionBody(body) => site.handler(&body.statements, true),
@@ -134,7 +161,11 @@ impl Walk {
             },
             AstKind::LogicalExpression(_) => self.branch(site, parent),
             AstKind::BinaryExpression(binary) => {
-                let other = if binary.left.span() == span { &binary.right } else { &binary.left };
+                let other = if binary.left.span() == span {
+                    &binary.right
+                } else {
+                    &binary.left
+                };
                 let equality = matches!(
                     binary.operator,
                     BinaryOperator::Equality
@@ -142,7 +173,10 @@ impl Walk {
                         | BinaryOperator::StrictEquality
                         | BinaryOperator::StrictInequality
                 );
-                match site.constant(other).filter(|value| equality && !value.starts_with(IMPORTED)) {
+                match site
+                    .constant(other)
+                    .filter(|value| equality && !value.starts_with(IMPORTED))
+                {
                     Some(value) => self.check(Some(value)),
                     None => self.uses.push(Use::Opaque),
                 }
@@ -163,7 +197,9 @@ impl Walk {
                     BindingPattern::ObjectPattern(pattern) if pattern.rest.is_none() => {
                         for property in &pattern.properties {
                             self.uses.push(match property.key.static_name() {
-                                Some(_) => Use::Field { name: property_name(site, property.key.span()) },
+                                Some(_) => Use::Field {
+                                    name: property_name(site, property.key.span()),
+                                },
                                 None => Use::Opaque,
                             });
                         }
@@ -200,7 +236,10 @@ impl Walk {
                     self.value(site, parent);
                 } else {
                     let constants = constants(site, call);
-                    self.uses.push(Use::Method { name: name.to_string(), constants });
+                    self.uses.push(Use::Method {
+                        name: name.to_string(),
+                        constants,
+                    });
                 }
             }
             _ if written(site, child, parent) => self.uses.push(Use::Opaque),
@@ -235,11 +274,17 @@ impl Walk {
         arguments: &[oxc_ast::ast::Argument<'a>],
         span: oxc_span::Span,
     ) {
-        let Some(position) = arguments.iter().position(|argument| argument.span().contains_inclusive(span)) else {
+        let Some(position) = arguments
+            .iter()
+            .position(|argument| argument.span().contains_inclusive(span))
+        else {
             self.uses.push(Use::Opaque);
             return;
         };
-        if arguments[..=position].iter().any(|argument| argument.as_expression().is_none()) {
+        if arguments[..=position]
+            .iter()
+            .any(|argument| argument.as_expression().is_none())
+        {
             self.uses.push(Use::Opaque);
             return;
         }
@@ -276,6 +321,11 @@ impl Walk {
                 _ => {}
             }
         }
-        self.uses.push(Use::Passed { into, file, position, others });
+        self.uses.push(Use::Passed {
+            into,
+            file,
+            position,
+            others,
+        });
     }
 }

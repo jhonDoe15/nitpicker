@@ -10,8 +10,8 @@ mod select;
 mod shapes;
 mod tokens;
 
-pub use select::{Arm, select_arms};
 use crate::engine::source::SourceFile;
+pub use select::{Arm, select_arms};
 use std::cell::RefCell;
 use std::rc::Rc;
 use tree_sitter::Node as TsNode;
@@ -38,7 +38,8 @@ pub struct RustTree {
 
 const PUNCTUATION: &[&str] = &["(", ")", "[", "]", "{", "}", ",", ";", "->", ":", "=>"];
 const DROPPED: &[&str] = &["line_comment", "block_comment", "empty_statement"];
-static GRAMMAR: std::sync::LazyLock<tree_sitter::Language> = std::sync::LazyLock::new(|| tree_sitter_rust::LANGUAGE.into());
+static GRAMMAR: std::sync::LazyLock<tree_sitter::Language> =
+    std::sync::LazyLock::new(|| tree_sitter_rust::LANGUAGE.into());
 
 /// The kind of a node, kept as long as the grammar is.
 pub fn kind(node: TsNode) -> &'static str {
@@ -76,7 +77,11 @@ fn statement(tree: &tree_sitter::Tree) -> Option<TsNode<'_>> {
     let function = tree.root_node().named_child(0)?;
     let statement = function.child_by_field_name("body")?.named_child(0)?;
     let wrapped = statement.kind() == "expression_statement";
-    if wrapped { statement.named_child(0) } else { Some(statement) }
+    if wrapped {
+        statement.named_child(0)
+    } else {
+        Some(statement)
+    }
 }
 
 /// The array expression of a tree `macro_arguments` gave.
@@ -108,7 +113,15 @@ impl Builder<'_> {
         let id = self.nodes.len() as u32;
         let (start, end) = span;
         let children = Vec::new();
-        self.nodes.push(Node { kind, field, start, end, parent, children, marks: String::new() });
+        self.nodes.push(Node {
+            kind,
+            field,
+            start,
+            end,
+            parent,
+            children,
+            marks: String::new(),
+        });
         self.last.push(id);
         if parent != ROOT {
             self.nodes[parent as usize].children.push(id);
@@ -177,11 +190,17 @@ impl Builder<'_> {
             return;
         };
         let id = self.add(tokens, field, parent, outer);
-        if crate::engine::source::children(array).iter().any(|child| child.kind() == ";") {
+        if crate::engine::source::children(array)
+            .iter()
+            .any(|child| child.kind() == ";")
+        {
             self.nodes[id as usize].marks = "repeat".into();
         }
         let mut cursor = array.walk();
-        for element in array.named_children(&mut cursor).filter(|element| !DROPPED.contains(&element.kind())) {
+        for element in array
+            .named_children(&mut cursor)
+            .filter(|element| !DROPPED.contains(&element.kind()))
+        {
             self.visit(element, None, id, shift);
         }
         self.close(id);
@@ -191,10 +210,21 @@ impl Builder<'_> {
 impl RustTree {
     pub fn of(file: &SourceFile) -> RustTree {
         let (nodes, last) = (Vec::new(), Vec::new());
-        let mut builder = Builder { text: &file.text, nodes, last, format: None };
+        let mut builder = Builder {
+            text: &file.text,
+            nodes,
+            last,
+            format: None,
+        };
         builder.visit(file.tree.root_node(), None, ROOT, 0);
-        let lines = std::iter::once(0).chain(file.text.match_indices('\n').map(|(at, _)| at + 1)).collect();
-        RustTree { nodes: builder.nodes, last: builder.last, lines }
+        let lines = std::iter::once(0)
+            .chain(file.text.match_indices('\n').map(|(at, _)| at + 1))
+            .collect();
+        RustTree {
+            nodes: builder.nodes,
+            last: builder.last,
+            lines,
+        }
     }
 
     /// Line and column, both from 1, of a byte offset; the column counts UTF-16 units, as findings give them.
@@ -238,7 +268,10 @@ impl RustTree {
 
     /// The first child in the field `name`, as tree-sitter's `child_by_field_name` gives it.
     pub fn field(&self, id: u32, name: &str) -> Option<u32> {
-        self.children(id).iter().copied().find(|child| self.nodes[*child as usize].field == Some(name))
+        self.children(id)
+            .iter()
+            .copied()
+            .find(|child| self.nodes[*child as usize].field == Some(name))
     }
 
     /// The operator or keyword tokens of a node: the `==` of a comparison, the `+=` of a compound assignment.

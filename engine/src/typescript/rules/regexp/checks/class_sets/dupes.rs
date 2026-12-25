@@ -99,7 +99,12 @@ fn verify(run: &mut Run, class: Id) {
             subsets.push(*element);
         }
     }
-    let characters: Vec<Id> = groups.characters.iter().filter(|at| !subsets.contains(at)).copied().collect();
+    let characters: Vec<Id> = groups
+        .characters
+        .iter()
+        .filter(|at| !subsets.contains(at))
+        .copied()
+        .collect();
     let total = run.analysis.set_of(&characters);
     let mut cover = cover::Cover::new(run, &others, &subsets, &total);
     for element in &others {
@@ -140,7 +145,10 @@ fn verify(run: &mut Run, class: Id) {
                 continue;
             }
             let node = run.pattern.node(*range);
-            let (low, high) = (run.pattern.node(node.children[0]).value, run.pattern.node(node.children[1]).value);
+            let (low, high) = (
+                run.pattern.node(node.children[0]).value,
+                run.pattern.node(node.children[1]).value,
+            );
             let touching = intersection
                 .chars
                 .ranges
@@ -163,6 +171,10 @@ fn verify(run: &mut Run, class: Id) {
 }
 
 fn subset(run: &mut Run, element: Id, holder: Id) {
-    let message = format!("{} is already included in {}.", run.mention_char(element), run.mention_char(holder));
+    let message = format!(
+        "{} is already included in {}.",
+        run.mention_char(element),
+        run.mention_char(holder)
+    );
     run.report_node(RULE, element, message);
 }

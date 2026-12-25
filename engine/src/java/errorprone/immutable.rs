@@ -1,8 +1,8 @@
 //! ImmutableEnumChecker: an enum, or the body of an enum constant, with a field that can change or that holds
 //! something that can. The check is off when `@Immutable` is not among the classes of the project, as it is for
 //! Error Prone. It runs the analysis shared with `ImmutableAnnotationChecker`.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::java::types::model::flag;
 use tree_sitter::Node;
 
@@ -25,16 +25,28 @@ pub fn immutable_enum_checker(context: &Context, node: Node) {
     if body.is_none() || !index.has(flag::IMMUTABLE_NAME) {
         return;
     }
-    let reporter = classes::Reporter { check: NAME, names: &[NAME, "Immutable"], describe: &|why| format!("enums should be immutable: {why}"), unsure: false };
+    let reporter = classes::Reporter {
+        check: NAME,
+        names: &[NAME, "Immutable"],
+        describe: &|why| format!("enums should be immutable: {why}"),
+        unsure: false,
+    };
     if reporter.quiet(context, node) {
         return;
     }
-    let Some(name) = classes::declaration_name(context, node) else { return };
+    let Some(name) = classes::declaration_name(context, node) else {
+        return;
+    };
     let Some(info) = index.get(&name) else { return };
     if node.kind() == "enum_declaration" {
         let exempt = info.interfaces.iter().any(|above| safety::annotated(context, above));
         if safety::annotated(context, &name) && !exempt {
-            entry::report_annotated(context, &reporter, node, "enums are immutable by default; annotating them with @com.google.errorprone.annotations.Immutable is unnecessary");
+            entry::report_annotated(
+                context,
+                &reporter,
+                node,
+                "enums are immutable by default; annotating them with @com.google.errorprone.annotations.Immutable is unnecessary",
+            );
         }
     }
     if let Some(why) = classes::for_type(context, &reporter, Some(node), &name, &classes::own_type(info), &[]) {

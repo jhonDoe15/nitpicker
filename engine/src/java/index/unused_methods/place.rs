@@ -72,7 +72,11 @@ impl Places {
     /// Whether the source of a method names or marks an input, so that the compiler may have dropped its only read.
     pub fn may_read(&self, owner: &str, signature: &Signature, input: usize) -> bool {
         self.declared(owner, signature).is_some_and(|found| {
-            found.is_suppressed || found.inputs.get(input).is_some_and(|input| input.is_annotated || input.is_named)
+            found.is_suppressed
+                || found
+                    .inputs
+                    .get(input)
+                    .is_some_and(|input| input.is_annotated || input.is_named)
         })
     }
 
@@ -81,35 +85,55 @@ impl Places {
             found.owner == owner && found.name == signature.name && found.parameters.len() == signature.parameters.len()
         };
         let alike = |found: &&Declared| {
-            found.parameters.iter().zip(&signature.parameters).filter(|(written, read)| written == read).count()
+            found
+                .parameters
+                .iter()
+                .zip(&signature.parameters)
+                .filter(|(written, read)| written == read)
+                .count()
         };
         self.declared.iter().rev().filter(same).max_by_key(alike)
     }
 }
 
 fn is_generated(text: &str) -> bool {
-    text.lines().take(HEADER_LINES).map(str::to_lowercase).any(|line| GENERATED.iter().any(|mark| line.contains(mark)))
+    text.lines()
+        .take(HEADER_LINES)
+        .map(str::to_lowercase)
+        .any(|line| GENERATED.iter().any(|mark| line.contains(mark)))
 }
 
 fn declared(file: &SourceFile, method: Node) -> Option<Declared> {
     let name = method.child_by_field_name("name")?;
     let list = method.child_by_field_name("parameters")?;
     let mut cursor = list.walk();
-    let parameters = list.named_children(&mut cursor).filter_map(|parameter| match parameter.kind() {
-        "formal_parameter" => {
-            let after_name = parameter.child_by_field_name("dimensions").map_or("", |found| file.text_of(found));
-            Some(format!("{}{after_name}", erased(file, method, parameter.child_by_field_name("type")?)))
-        }
-        "spread_parameter" => {
-            let mut cursor = parameter.walk();
-            let kind = parameter.named_children(&mut cursor).find(|part| part.kind() != "modifiers")?;
-            Some(format!("{}[]", erased(file, method, kind)))
-        }
-        _ => None,
-    });
+    let parameters = list
+        .named_children(&mut cursor)
+        .filter_map(|parameter| match parameter.kind() {
+            "formal_parameter" => {
+                let after_name = parameter
+                    .child_by_field_name("dimensions")
+                    .map_or("", |found| file.text_of(found));
+                Some(format!(
+                    "{}{after_name}",
+                    erased(file, method, parameter.child_by_field_name("type")?)
+                ))
+            }
+            "spread_parameter" => {
+                let mut cursor = parameter.walk();
+                let kind = parameter
+                    .named_children(&mut cursor)
+                    .find(|part| part.kind() != "modifiers")?;
+                Some(format!("{}[]", erased(file, method, kind)))
+            }
+            _ => None,
+        });
     let mut cursor = list.walk();
     let read = variables_in(file, method);
-    let inputs = list.named_children(&mut cursor).filter_map(|parameter| input(file, &read, parameter)).collect();
+    let inputs = list
+        .named_children(&mut cursor)
+        .filter_map(|parameter| input(file, &read, parameter))
+        .collect();
     Some(Declared {
         inputs,
         is_annotated: annotations(method).any(|found| !HARMLESS.contains(&annotation_name(file, found).as_str())),
@@ -128,7 +152,11 @@ fn variables_in<'a>(file: &'a SourceFile, method: Node) -> HashSet<&'a str> {
     if let Some(body) = method.child_by_field_name("body") {
         walk(body, |node| {
             let is_member = parent(node).is_some_and(|above| {
-                let named = |field: &str| above.child_by_field_name(field).is_some_and(|name| name.id() == node.id());
+                let named = |field: &str| {
+                    above
+                        .child_by_field_name(field)
+                        .is_some_and(|name| name.id() == node.id())
+                };
                 (above.kind() == "method_invocation" && named("name"))
                     || (above.kind() == "field_access" && named("field"))
             });
@@ -145,14 +173,21 @@ fn input(file: &SourceFile, read: &HashSet<&str>, parameter: Node) -> Option<Inp
         "formal_parameter" => parameter.child_by_field_name("name")?,
         "spread_parameter" => {
             let mut cursor = parameter.walk();
-            let declarator = parameter.named_children(&mut cursor).find(|part| part.kind() == "variable_declarator")?;
+            let declarator = parameter
+                .named_children(&mut cursor)
+                .find(|part| part.kind() == "variable_declarator")?;
             declarator.child_by_field_name("name")?
         }
         _ => return None,
     };
     let is_annotated = annotations(parameter).next().is_some();
     let text = file.text_of(name);
-    Some(Input { name: text.to_string(), line: file.line(name), is_annotated, is_named: read.contains(text) })
+    Some(Input {
+        name: text.to_string(),
+        line: file.line(name),
+        is_annotated,
+        is_named: read.contains(text),
+    })
 }
 
 fn last_name(file: &SourceFile, reference: Node) -> Option<String> {
@@ -167,7 +202,9 @@ fn annotations(declaration: Node) -> impl Iterator<Item = Node> {
 }
 
 fn annotation_name(file: &SourceFile, annotation: Node) -> String {
-    annotation.child_by_field_name("name").map_or(String::new(), |name| simple(file, name))
+    annotation
+        .child_by_field_name("name")
+        .map_or(String::new(), |name| simple(file, name))
 }
 
 fn is_suppressed(file: &SourceFile, method: Node) -> bool {
@@ -193,7 +230,9 @@ fn bound_of(file: &SourceFile, parameters: Node, wanted: &str) -> Option<String>
         parameter.kind() == "type_parameter" && file.text_of(*parameter).split_whitespace().next() == Some(wanted)
     })?;
     let mut cursor = parameter.walk();
-    let bound = parameter.named_children(&mut cursor).find(|part| part.kind() == "type_bound");
+    let bound = parameter
+        .named_children(&mut cursor)
+        .find(|part| part.kind() == "type_bound");
     let first = bound.and_then(|bound| bound.named_child(0));
     Some(first.map_or_else(|| "Object".to_string(), |first| simple(file, first)))
 }

@@ -3,8 +3,37 @@ use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
-const FIXED_GLOBALS: [&str; 18] = ["undefined", "NaN", "Infinity", "String", "Number", "Boolean", "BigInt", "Symbol", "Date", "RegExp", "Array", "Object", "Map", "Set", "Error", "File", "Blob", "URL"];
-const CHANGING: [&str; 9] = ["ThisExpression", "Super", "AwaitExpression", "YieldExpression", "NewExpression", "AssignmentExpression", "UpdateExpression", "TaggedTemplateExpression", "ImportExpression"];
+const FIXED_GLOBALS: [&str; 18] = [
+    "undefined",
+    "NaN",
+    "Infinity",
+    "String",
+    "Number",
+    "Boolean",
+    "BigInt",
+    "Symbol",
+    "Date",
+    "RegExp",
+    "Array",
+    "Object",
+    "Map",
+    "Set",
+    "Error",
+    "File",
+    "Blob",
+    "URL",
+];
+const CHANGING: [&str; 9] = [
+    "ThisExpression",
+    "Super",
+    "AwaitExpression",
+    "YieldExpression",
+    "NewExpression",
+    "AssignmentExpression",
+    "UpdateExpression",
+    "TaggedTemplateExpression",
+    "ImportExpression",
+];
 const TYPE_WRAPPERS: [&str; 3] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"];
 
 struct Scan<'s, 'a, 'v> {
@@ -19,7 +48,10 @@ fn is_name(node: Node) -> bool {
     if parent.is("MemberExpression") {
         return parent.node("property") == Some(node) && !parent.flag("computed");
     }
-    parent.is("Property") && parent.node("key") == Some(node) && parent.node("value") != Some(node) && !parent.flag("computed")
+    parent.is("Property")
+        && parent.node("key") == Some(node)
+        && parent.node("value") != Some(node)
+        && !parent.flag("computed")
 }
 
 fn chain_start(node: Node) -> Node {
@@ -32,7 +64,11 @@ fn chain_start(node: Node) -> Node {
 }
 
 fn is_const(declarator: Node) -> bool {
-    declarator.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const")
+    declarator
+        .parent()
+        .and_then(|declaration| declaration.text("kind"))
+        .as_deref()
+        == Some("const")
 }
 
 fn is_schema_root(scan: &mut Scan, callee: Node) -> bool {
@@ -43,22 +79,38 @@ fn is_schema_root(scan: &mut Scan, callee: Node) -> bool {
     if start.name().is_some_and(|name| scan.zod.contains(name.as_ref())) {
         return true;
     }
-    let Some(definition) = scan.scopes.declared_named(start).and_then(|symbol| scan.scopes.defs(symbol).into_iter().next()) else { return false };
+    let Some(definition) = scan
+        .scopes
+        .declared_named(start)
+        .and_then(|symbol| scan.scopes.defs(symbol).into_iter().next())
+    else {
+        return false;
+    };
     if definition.kind != DefKind::Variable || !is_const(definition.node) {
         return false;
     }
-    let Some(init) = definition.node.node("init") else { return false };
+    let Some(init) = definition.node.node("init") else {
+        return false;
+    };
     scan.seen.insert(init.index) && is_schema_root(scan, init)
 }
 
 fn is_fixed_name(scan: &Scan, node: Node) -> bool {
     let symbol = scan.scopes.declared_named(node);
     let found = symbol.and_then(|symbol| Some((symbol, scan.scopes.defs(symbol).into_iter().next()?)));
-    let Some((symbol, definition)) = found else { return node.name().is_some_and(|name| FIXED_GLOBALS.contains(&name.as_ref())) };
-    if scan.root.start() <= definition.name.start() && definition.name.end() <= scan.root.end() || definition.kind == DefKind::ImportBinding {
+    let Some((symbol, definition)) = found else {
+        return node.name().is_some_and(|name| FIXED_GLOBALS.contains(&name.as_ref()));
+    };
+    if scan.root.start() <= definition.name.start() && definition.name.end() <= scan.root.end()
+        || definition.kind == DefKind::ImportBinding
+    {
         return true;
     }
-    if !scan.scopes.scope_of(symbol).is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global)) {
+    if !scan
+        .scopes
+        .scope_of(symbol)
+        .is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global))
+    {
         return false;
     }
     match definition.kind {
@@ -78,7 +130,8 @@ fn visit(scan: &mut Scan, node: Node, deferred: bool) -> bool {
     if !deferred && CHANGING.contains(&node.kind()) {
         return false;
     }
-    if !deferred && node.is("CallExpression") && !node.node("callee").is_some_and(|callee| is_schema_root(scan, callee)) {
+    if !deferred && node.is("CallExpression") && !node.node("callee").is_some_and(|callee| is_schema_root(scan, callee))
+    {
         return false;
     }
     if node.is("ThisExpression") {
@@ -89,6 +142,11 @@ fn visit(scan: &mut Scan, node: Node, deferred: bool) -> bool {
 }
 
 pub fn is_fixed_schema<'v>(scopes: &Scopes<'_, 'v>, root: Node<'v>, zod: &HashSet<String>) -> bool {
-    let mut scan = Scan { scopes, root, zod, seen: HashSet::new() };
+    let mut scan = Scan {
+        scopes,
+        root,
+        zod,
+        seen: HashSet::new(),
+    };
     visit(&mut scan, root, false)
 }

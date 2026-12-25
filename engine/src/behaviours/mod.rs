@@ -35,7 +35,9 @@ static BEHAVIOURS: LazyLock<HashMap<String, Behaviour>> =
     LazyLock::new(|| serde_json::from_str(TABLE).expect("behaviours.json is valid"));
 
 fn behaviour(id: &str, ecosystem: &str) -> &'static Behaviour {
-    let behaviour = BEHAVIOURS.get(id).unwrap_or_else(|| panic!("{id} is not in behaviours.json"));
+    let behaviour = BEHAVIOURS
+        .get(id)
+        .unwrap_or_else(|| panic!("{id} is not in behaviours.json"));
     assert_eq!(behaviour.ecosystem, ecosystem, "{id} is about another ecosystem");
     behaviour
 }
@@ -49,26 +51,47 @@ pub fn for_crate_of(id: &str, source_file: &Path) -> Answer {
 /// The answer for the version of the npm package that this source file uses, for a rule without types.
 pub fn for_source(id: &str, source_file: &Path) -> Answer {
     let behaviour = behaviour(id, "npm");
-    npm::source::answer(source_file, &Wanted { library: &behaviour.library, versions: &behaviour.versions, through: None })
+    npm::source::answer(
+        source_file,
+        &Wanted {
+            library: &behaviour.library,
+            versions: &behaviour.versions,
+            through: None,
+        },
+    )
 }
 
 /// The same for a package that the source file only uses through its dependency `client`.
 pub fn for_dependency_of(client: &str, id: &str, source_file: &Path) -> Answer {
     let behaviour = behaviour(id, "npm");
-    npm::source::answer(source_file, &Wanted { library: &behaviour.library, versions: &behaviour.versions, through: Some(client) })
+    npm::source::answer(
+        source_file,
+        &Wanted {
+            library: &behaviour.library,
+            versions: &behaviour.versions,
+            through: Some(client),
+        },
+    )
 }
 
 /// The answer for the npm package installed beside this declaration file.
 pub fn beside_declaration(id: &str, declaration_file: &str) -> Answer {
     let behaviour = behaviour(id, "npm");
-    range::answer(&behaviour.versions, npm::package_version(declaration_file, &behaviour.library).as_deref())
+    range::answer(
+        &behaviour.versions,
+        npm::package_version(declaration_file, &behaviour.library).as_deref(),
+    )
 }
 
 /// The answer for the Maven library whose jar has this manifest; a jar of another artifact says nothing.
 pub fn by_manifest(id: &str, manifest: &str) -> Answer {
     let behaviour = behaviour(id, "maven");
     let artifact = behaviour.library.rsplit(':').next().unwrap_or_default();
-    let field = |name: &str| manifest.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(": "));
+    let field = |name: &str| {
+        manifest
+            .lines()
+            .find_map(|line| line.strip_prefix(name)?.strip_prefix(": "))
+    };
     let version = field("Implementation-Version").filter(|_| field("Implementation-Title") == Some(artifact));
     range::answer(&behaviour.versions, version)
 }
@@ -80,7 +103,10 @@ mod manifests {
     const ID: &str = "spring-tx/transactional-on-non-public-methods";
 
     fn answer(title: &str, version: &str) -> Answer {
-        by_manifest(ID, &format!("Manifest-Version: 1.0\r\n{title}Implementation-Version: {version}\r\n"))
+        by_manifest(
+            ID,
+            &format!("Manifest-Version: 1.0\r\n{title}Implementation-Version: {version}\r\n"),
+        )
     }
 
     #[test]

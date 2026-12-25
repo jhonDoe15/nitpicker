@@ -19,14 +19,26 @@ const FAST: &str = "org.apache.commons.lang3.time.FastDateFormat";
 
 fn unquoted(pattern: &str) -> String {
     let mut quoted = false;
-    pattern.chars().filter(|letter| if *letter == '\'' { quoted = !quoted; false } else { !quoted }).collect()
+    pattern
+        .chars()
+        .filter(|letter| {
+            if *letter == '\'' {
+                quoted = !quoted;
+                false
+            } else {
+                !quoted
+            }
+        })
+        .collect()
 }
 
 pub fn bad(pattern: &str) -> bool {
     let letters = unquoted(pattern);
     let has = |letter: char| letters.contains(letter);
     let marker = has('a');
-    ((has('h') || has('K')) && !marker) || ((has('H') || has('k')) && marker) || (has('Y') && !has('w') && (has('M') || has('d')))
+    ((has('h') || has('K')) && !marker)
+        || ((has('H') || has('k')) && marker)
+        || (has('Y') && !has('w') && (has('M') || has('d')))
 }
 
 /// The called method as SpotBugs names it, when the call takes a date pattern first.
@@ -35,7 +47,10 @@ fn sink(context: &Context, node: Node) -> Option<String> {
     let arguments = node.child_by_field_name("arguments")?;
     let listed: Vec<Node> = crate::engine::source::named_children(arguments);
     let first = listed.first()?;
-    if !resolver.type_of(*first).is_some_and(|kind| kind.name() == "java.lang.String") {
+    if !resolver
+        .type_of(*first)
+        .is_some_and(|kind| kind.name() == "java.lang.String")
+    {
         return None;
     }
     let shown = |kinds: Vec<String>| kinds.join(", ");
@@ -45,7 +60,14 @@ fn sink(context: &Context, node: Node) -> Option<String> {
             if made != SIMPLE {
                 return None;
             }
-            let kinds = listed.iter().map(|argument| resolver.type_of(*argument).map_or_else(|| "?".to_string(), |kind| names::simple(context, &kind.erased()))).collect();
+            let kinds = listed
+                .iter()
+                .map(|argument| {
+                    resolver
+                        .type_of(*argument)
+                        .map_or_else(|| "?".to_string(), |kind| names::simple(context, &kind.erased()))
+                })
+                .collect();
             Some(format!("new {SIMPLE}({})", shown(kinds)))
         }
         "method_invocation" => {
@@ -57,7 +79,12 @@ fn sink(context: &Context, node: Node) -> Option<String> {
                 "getInstance" => call.declaring == FAST,
                 _ => false,
             };
-            let kinds = call.method.parameters.iter().map(|kind| names::simple(context, kind)).collect();
+            let kinds = call
+                .method
+                .parameters
+                .iter()
+                .map(|kind| names::simple(context, kind))
+                .collect();
             wanted.then(|| format!("{}.{name}({})", names::binary(context, &call.declaring), shown(kinds)))
         }
         _ => None,
@@ -71,22 +98,48 @@ fn folded(context: &Context, node: Node) -> Option<String> {
         return Some(text);
     }
     match node.kind() {
-        "binary_expression" if node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "+") => {
-            if !context.resolver.type_of(node).is_some_and(|kind| kind.name() == "java.lang.String") {
+        "binary_expression"
+            if node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "+") =>
+        {
+            if !context
+                .resolver
+                .type_of(node)
+                .is_some_and(|kind| kind.name() == "java.lang.String")
+            {
                 return None;
             }
-            Some(format!("{}{}", folded(context, node.child_by_field_name("left")?)?, folded(context, node.child_by_field_name("right")?)?))
+            Some(format!(
+                "{}{}",
+                folded(context, node.child_by_field_name("left")?)?,
+                folded(context, node.child_by_field_name("right")?)?
+            ))
         }
-        "method_invocation" if node.child_by_field_name("name").is_some_and(|name| context.text(name) == "trim")
-            && node.child_by_field_name("arguments").is_some_and(|arguments| arguments.named_child_count() == 0) =>
+        "method_invocation"
+            if node
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == "trim")
+                && node
+                    .child_by_field_name("arguments")
+                    .is_some_and(|arguments| arguments.named_child_count() == 0) =>
         {
             Some(folded(context, node.child_by_field_name("object")?)?.trim().to_string())
         }
         "decimal_integer_literal" | "true" | "false" => Some(context.text(node).to_string()),
-        "character_literal" => context.text(node).strip_prefix('\'').and_then(|text| text.strip_suffix('\'')).filter(|text| !text.starts_with('\\')).map(String::from),
+        "character_literal" => context
+            .text(node)
+            .strip_prefix('\'')
+            .and_then(|text| text.strip_suffix('\''))
+            .filter(|text| !text.starts_with('\\'))
+            .map(String::from),
         "identifier" => {
             let scopes = super::scopes(context);
-            let locals_of_javac::Found::Local(declarator) = locals_of_javac::declaration(context.resolver, scopes, node, context.text(node))? else { return None };
+            let locals_of_javac::Found::Local(declarator) =
+                locals_of_javac::declaration(context.resolver, scopes, node, context.text(node))?
+            else {
+                return None;
+            };
             if !locals_of_javac::constant(context.resolver, scopes, declarator) {
                 return None;
             }
@@ -97,7 +150,11 @@ fn folded(context: &Context, node: Node) -> Option<String> {
 }
 
 fn value(context: &Context, flows: &mut HashMap<usize, locals::Values>, node: Node) -> Option<String> {
-    locals::value(context, flows, node).or_else(|| matches!(unwrap(node).kind(), "binary_expression" | "method_invocation").then(|| folded(context, node)).flatten())
+    locals::value(context, flows, node).or_else(|| {
+        matches!(unwrap(node).kind(), "binary_expression" | "method_invocation")
+            .then(|| folded(context, node))
+            .flatten()
+    })
 }
 
 /// `a(int, String)` for `p.A.a(int, String)`, `A()` for `new p.A()`.
@@ -115,11 +172,26 @@ pub fn check(context: &Context, methods: &[Compiled]) {
     let mut flows = HashMap::new();
     for method in methods {
         let mut seen = HashSet::new();
-        for node in method.nodes.iter().copied().filter(|node| matches!(node.kind(), "object_creation_expression" | "method_invocation")) {
+        for node in method
+            .nodes
+            .iter()
+            .copied()
+            .filter(|node| matches!(node.kind(), "object_creation_expression" | "method_invocation"))
+        {
             let Some(called) = sink(context, node) else { continue };
-            let Some(first) = node.child_by_field_name("arguments").and_then(|arguments| arguments.named_child(0)) else { continue };
-            let Some(pattern) = value(context, &mut flows, first).filter(|pattern| bad(pattern)) else { continue };
-            let line = node.child_by_field_name("name").filter(|_| node.kind() == "method_invocation").map_or_else(|| context.line(node), |name| context.line(name));
+            let Some(first) = node
+                .child_by_field_name("arguments")
+                .and_then(|arguments| arguments.named_child(0))
+            else {
+                continue;
+            };
+            let Some(pattern) = value(context, &mut flows, first).filter(|pattern| bad(pattern)) else {
+                continue;
+            };
+            let line = node
+                .child_by_field_name("name")
+                .filter(|_| node.kind() == "method_invocation")
+                .map_or_else(|| context.line(node), |name| context.line(name));
             if !seen.insert((line, called.clone(), pattern.clone())) {
                 continue;
             }

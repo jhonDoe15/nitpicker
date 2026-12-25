@@ -46,7 +46,11 @@ impl<'f> Reader<'_, 'f> {
     fn chain(&self, node: Node<'f>, joined: &str, out: &mut Vec<Node<'f>>) {
         let node = unparenthesized(node);
         let same = node.kind() == "binary_expression" && operator(self.file, node) == Some(joined);
-        match (same, node.child_by_field_name("left"), node.child_by_field_name("right")) {
+        match (
+            same,
+            node.child_by_field_name("left"),
+            node.child_by_field_name("right"),
+        ) {
             (true, Some(left), Some(right)) => {
                 self.chain(left, joined, out);
                 self.chain(right, joined, out);
@@ -70,7 +74,11 @@ impl<'f> Reader<'_, 'f> {
     fn unfit(&self, steps: &[Step<'f>]) -> bool {
         steps.windows(2).filter(|pair| pair[1].called).any(|pair| {
             let name = pair[1].written.trim_end_matches("()");
-            match self.values.of(pair[0].node).filter(|held| self.values.project.holds(held)) {
+            match self
+                .values
+                .of(pair[0].node)
+                .filter(|held| self.values.project.holds(held))
+            {
                 Some(Held { id, .. }) => {
                     self.values.project.may_change(&id, name) || self.values.project.unclear(&id, name)
                 }
@@ -93,14 +101,23 @@ impl<'f> Reader<'_, 'f> {
         let operands: Vec<Operand> = parts.into_iter().map(read).collect::<Option<_>>()?;
         let steps = &operands.first()?.path.steps;
         let (at, subject) = (0..shared(&operands)).rev().find_map(|at| {
-            let held = self.values.of(steps[at].node).filter(|held| self.values.project.holds(held))?;
+            let held = self
+                .values
+                .of(steps[at].node)
+                .filter(|held| self.values.project.holds(held))?;
             Some((at, held.id))
         })?;
         if operands.iter().any(|operand| self.unfit(&operand.path.steps)) {
             return None;
         }
         let negated = joined == "&&";
-        let member = |steps: &[Step]| steps.iter().map(|step| step.written.as_str()).collect::<Vec<_>>().join(".");
+        let member = |steps: &[Step]| {
+            steps
+                .iter()
+                .map(|step| step.written.as_str())
+                .collect::<Vec<_>>()
+                .join(".")
+        };
         let atoms = operands
             .iter()
             .map(|operand| Atom {
@@ -111,7 +128,14 @@ impl<'f> Reader<'_, 'f> {
             .collect();
         let atoms = decided(atoms, negated)?;
         let own = at == 0 && steps[0].written == SELF;
-        let home = own.then(|| home::answering(&self.values, node, &subject, negated)).flatten();
-        Some(Condition { subject, atoms, negated, home })
+        let home = own
+            .then(|| home::answering(&self.values, node, &subject, negated))
+            .flatten();
+        Some(Condition {
+            subject,
+            atoms,
+            negated,
+            home,
+        })
     }
 }

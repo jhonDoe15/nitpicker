@@ -17,7 +17,11 @@ const RULE: &str = "no-unscoped-record-access";
 struct Store(Option<Result<std::rc::Rc<Index>, String>>);
 
 fn message(site: &Site, id: &str, missing: &[(String, u32)]) -> String {
-    let fields = missing.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("`, `");
+    let fields = missing
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect::<Vec<_>>()
+        .join("`, `");
     let share = missing.iter().map(|(_, share)| *share).min().unwrap_or_default();
     format!(
         "This query on `{}` takes `{id}` from the request but its filter has no `{fields}`, which {share}% of the project's queries on it carry, \
@@ -54,15 +58,27 @@ pub fn check(context: &mut Context) {
     let Some(root) = root_of(&mut types, &path) else { return };
     let mut found = Vec::new();
     for site in sites_in(&root) {
-        let request = site.entries.iter().find(|entry| is_id_field(&entry.name) && entry.value.as_ref().is_some_and(|value| is_from_request(&mut types, value)));
+        let request = site.entries.iter().find(|entry| {
+            is_id_field(&entry.name)
+                && entry
+                    .value
+                    .as_ref()
+                    .is_some_and(|value| is_from_request(&mut types, value))
+        });
         let Some(index) = index(&mut types) else { return };
         let present: Vec<String> = site.entries.iter().map(|entry| field_key(&entry.name)).collect();
-        let missing: Vec<(String, u32)> = index.conventions(&site.model).into_iter().filter(|(name, _)| !present.contains(&field_key(name))).collect();
+        let missing: Vec<(String, u32)> = index
+            .conventions(&site.model)
+            .into_iter()
+            .filter(|(name, _)| !present.contains(&field_key(name)))
+            .collect();
         let Some(request) = request else { continue };
         if missing.is_empty() || types.refused.is_some() {
             continue;
         }
-        let Some(function) = enclosing_function(&site.call) else { continue };
+        let Some(function) = enclosing_function(&site.call) else {
+            continue;
+        };
         if has_ownership_check(&function, &site.call) || is_exempt_context(&site.call) {
             continue;
         }

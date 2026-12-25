@@ -61,10 +61,16 @@ pub fn is_component_name(name: &str) -> bool {
 }
 
 pub fn is_operator(table: &NodeTable, binary: u32, kinds: &[u32]) -> bool {
-    table.child(binary, "operatorToken").is_some_and(|operator| kinds.contains(&table.kind(operator)))
+    table
+        .child(binary, "operatorToken")
+        .is_some_and(|operator| kinds.contains(&table.kind(operator)))
 }
 
-const CHOOSING: [u32; 3] = [K::AMPERSAND_AMPERSAND_TOKEN, K::BAR_BAR_TOKEN, K::QUESTION_QUESTION_TOKEN];
+const CHOOSING: [u32; 3] = [
+    K::AMPERSAND_AMPERSAND_TOKEN,
+    K::BAR_BAR_TOKEN,
+    K::QUESTION_QUESTION_TOKEN,
+];
 const COMPARING: [u32; 4] = [
     K::EQUALS_EQUALS_TOKEN,
     K::EXCLAMATION_EQUALS_TOKEN,
@@ -78,7 +84,9 @@ const HANDING_BACK: [&str; 4] = ["flatMap", "map", "useCallback", "useMemo"];
 fn is_same_value(table: &NodeTable, parent: u32, node: u32) -> bool {
     match table.kind(parent) {
         K::JSX_FRAGMENT | K::ARRAY_LITERAL_EXPRESSION => true,
-        K::JSX_EXPRESSION => table.parent(parent).is_some_and(|outer| table.kind(outer) == K::JSX_FRAGMENT),
+        K::JSX_EXPRESSION => table
+            .parent(parent)
+            .is_some_and(|outer| table.kind(outer) == K::JSX_FRAGMENT),
         K::CONDITIONAL_EXPRESSION => table.child(parent, "condition") != Some(node),
         K::BINARY_EXPRESSION => {
             let is_right = table.child(parent, "right") == Some(node);
@@ -104,7 +112,9 @@ fn is_only_tested(table: &NodeTable, parent: u32, node: u32) -> bool {
         K::CALL_EXPRESSION => {
             let arguments = table.listed(parent, "arguments");
             table.kind(node) == K::ARRAY_LITERAL_EXPRESSION
-                && arguments.windows(2).any(|pair| pair[1] == node && is_function_expression(table, pair[0]))
+                && arguments
+                    .windows(2)
+                    .any(|pair| pair[1] == node && is_function_expression(table, pair[0]))
                 && called(table, parent).is_some_and(|name| name.starts_with("use"))
         }
         _ => false,
@@ -112,7 +122,9 @@ fn is_only_tested(table: &NodeTable, parent: u32, node: u32) -> bool {
 }
 
 pub fn called(table: &NodeTable, call: u32) -> Option<String> {
-    table.child(call, "expression").and_then(|callee| callee_name(table, callee))
+    table
+        .child(call, "expression")
+        .and_then(|callee| callee_name(table, callee))
 }
 
 pub fn is_component(table: &NodeTable, function: u32) -> bool {
@@ -152,9 +164,15 @@ fn through(uses: Option<Vec<u32>>, otherwise: Placement) -> Step {
 
 /// Whether `<Slot.Provider value={...}>` or `<SlotContext value={...}>` gives the value to any component below.
 fn is_given_to_context(table: &NodeTable, expression: u32) -> bool {
-    let attribute = table.parent(expression).filter(|parent| table.kind(*parent) == K::JSX_ATTRIBUTE);
-    let tag = attribute.and_then(|attribute| table.parent(attribute)).and_then(|given| table.parent(given));
-    let name = tag.and_then(|tag| table.child(tag, "tagName")).and_then(|name| callee_name(table, name));
+    let attribute = table
+        .parent(expression)
+        .filter(|parent| table.kind(*parent) == K::JSX_ATTRIBUTE);
+    let tag = attribute
+        .and_then(|attribute| table.parent(attribute))
+        .and_then(|given| table.parent(given));
+    let name = tag
+        .and_then(|tag| table.child(tag, "tagName"))
+        .and_then(|name| callee_name(table, name));
     name.is_some_and(|name| name == "Provider" || name.ends_with("Context"))
 }
 
@@ -167,7 +185,11 @@ fn is_test(name: &str) -> bool {
 fn step(uses: &Uses, parent: u32, node: u32) -> Step {
     let table = uses.table;
     let kind = table.kind(parent);
-    let not_followed = if is_function(table.kind(node)) { Placement::Returned } else { Placement::Held };
+    let not_followed = if is_function(table.kind(node)) {
+        Placement::Returned
+    } else {
+        Placement::Held
+    };
     if kind == K::FUNCTION_DECLARATION {
         return through(
             table.child(parent, "name").and_then(|name| uses.of_variable(name)),
@@ -198,7 +220,14 @@ fn step(uses: &Uses, parent: u32, node: u32) -> Step {
             places.iter_mut().for_each(|places| places.push(parent));
         }
         let is_function = kind == K::VARIABLE_DECLARATION && not_followed == Placement::Returned;
-        return through(places, if is_function { Placement::Exported(parent) } else { not_followed });
+        return through(
+            places,
+            if is_function {
+                Placement::Exported(parent)
+            } else {
+                not_followed
+            },
+        );
     }
     if kind == K::CALL_EXPRESSION {
         let is_called = table.child(parent, "expression") == Some(node);
@@ -218,18 +247,34 @@ fn step(uses: &Uses, parent: u32, node: u32) -> Step {
 
 /// The places an element ends up at, followed outwards from its opening tag, each with what happens to it there.
 pub fn placements_of(uses: &Uses, tag: u32) -> Vec<Spot> {
-    let whole = uses.table.parent(tag).filter(|_| uses.table.kind(tag) == K::JSX_OPENING_ELEMENT);
-    placements_from(uses, Start { node: whole.unwrap_or(tag), is_function: false, is_held: false })
+    let whole = uses
+        .table
+        .parent(tag)
+        .filter(|_| uses.table.kind(tag) == K::JSX_OPENING_ELEMENT);
+    placements_from(
+        uses,
+        Start {
+            node: whole.unwrap_or(tag),
+            is_function: false,
+            is_held: false,
+        },
+    )
 }
 
 /// The same for any expression that stands for the element, or for a function that gives it back.
 pub fn placements_from(uses: &Uses, start: Start) -> Vec<Spot> {
     let table = uses.table;
-    let Start { node, is_function, mut is_held } = start;
+    let Start {
+        node,
+        is_function,
+        mut is_held,
+    } = start;
     let mut pending = vec![(node, is_function)];
     let (mut found, mut seen, mut followed) = (Vec::new(), HashSet::new(), 0);
     while let Some((node, by_function)) = pending.pop() {
-        let Some(parent) = table.parent(node).filter(|_| seen.insert(node)) else { continue };
+        let Some(parent) = table.parent(node).filter(|_| seen.insert(node)) else {
+            continue;
+        };
         if is_same_value(table, parent, node) {
             is_held |= table.kind(parent) == K::ARRAY_LITERAL_EXPRESSION;
             pending.push((parent, by_function));
@@ -240,13 +285,23 @@ pub fn placements_from(uses: &Uses, start: Start) -> Vec<Spot> {
         }
         let returned = returned_by(table, parent, node);
         if let Some(function) = returned.filter(|function| is_component(table, *function)) {
-            found.push(Spot { node, placement: Placement::Rendered, by_function });
+            found.push(Spot {
+                node,
+                placement: Placement::Rendered,
+                by_function,
+            });
             pending.extend(calls_of(uses, function).into_iter().map(|call| (call, true)));
             is_held = true;
             continue;
         }
         let by_function = returned.is_some() || (by_function && !is_called_by(table, parent, node));
-        let mut end_at = |placement| found.push(Spot { node, placement, by_function });
+        let mut end_at = |placement| {
+            found.push(Spot {
+                node,
+                placement,
+                by_function,
+            })
+        };
         if is_kept_by(table, parent) && is_kept_by_name(table, parent) {
             end_at(Placement::Tested);
         }

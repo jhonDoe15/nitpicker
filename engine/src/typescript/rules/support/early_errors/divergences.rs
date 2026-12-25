@@ -18,8 +18,12 @@ pub fn differs(semantic: &Semantic) -> bool {
 /// Whether an identifier reference named one of `names` lies inside the span.
 fn names_used_within(semantic: &Semantic, span: oxc_span::Span, names: &[&str]) -> bool {
     semantic.nodes().iter().any(|node| {
-        let AstKind::IdentifierReference(identifier) = node.kind() else { return false };
-        span.start <= identifier.span.start && identifier.span.end <= span.end && names.contains(&identifier.name.as_str())
+        let AstKind::IdentifierReference(identifier) = node.kind() else {
+            return false;
+        };
+        span.start <= identifier.span.start
+            && identifier.span.end <= span.end
+            && names.contains(&identifier.name.as_str())
     })
 }
 
@@ -28,9 +32,20 @@ fn names_used_within(semantic: &Semantic, span: oxc_span::Span, names: &[&str]) 
 fn written_class_name(semantic: &Semantic) -> bool {
     let scoping = semantic.scoping();
     semantic.nodes().iter().any(|node| {
-        let AstKind::Class(class) = node.kind() else { return false };
-        let Some(symbol) = class.id.as_ref().filter(|_| class.is_declaration()).and_then(|id| id.symbol_id.get()) else { return false };
-        scoping.get_resolved_references(symbol).any(|reference| reference.is_write())
+        let AstKind::Class(class) = node.kind() else {
+            return false;
+        };
+        let Some(symbol) = class
+            .id
+            .as_ref()
+            .filter(|_| class.is_declaration())
+            .and_then(|id| id.symbol_id.get())
+        else {
+            return false;
+        };
+        scoping
+            .get_resolved_references(symbol)
+            .any(|reference| reference.is_write())
     })
 }
 
@@ -38,17 +53,31 @@ fn written_class_name(semantic: &Semantic) -> bool {
 /// the class's type parameters; the engine looks the scope up by text offset, and the decorator lies before the class.
 fn decorator_names_type_parameter(semantic: &Semantic) -> bool {
     semantic.nodes().iter().any(|node| {
-        let AstKind::Class(class) = node.kind() else { return false };
-        let Some(parameters) = &class.type_parameters else { return false };
-        let names: Vec<&str> = parameters.params.iter().map(|parameter| parameter.name.name.as_str()).collect();
-        class.decorators.iter().filter(|decorator| decorator.span.start < class.span.start).any(|decorator| names_used_within(semantic, decorator.span, &names))
+        let AstKind::Class(class) = node.kind() else {
+            return false;
+        };
+        let Some(parameters) = &class.type_parameters else {
+            return false;
+        };
+        let names: Vec<&str> = parameters
+            .params
+            .iter()
+            .map(|parameter| parameter.name.name.as_str())
+            .collect();
+        class
+            .decorators
+            .iter()
+            .filter(|decorator| decorator.span.start < class.span.start)
+            .any(|decorator| names_used_within(semantic, decorator.span, &names))
     })
 }
 
 /// ESLint defines a variable for an enum member named by a string, which the engine finds no definition for.
 fn string_enum_member_used_by_name(semantic: &Semantic) -> bool {
     semantic.nodes().iter().any(|node| {
-        let AstKind::TSEnumDeclaration(declaration) = node.kind() else { return false };
+        let AstKind::TSEnumDeclaration(declaration) = node.kind() else {
+            return false;
+        };
         let mut names: Vec<&str> = Vec::new();
         for member in &declaration.body.members {
             if let TSEnumMemberName::String(text) | TSEnumMemberName::ComputedString(text) = &member.id {
@@ -65,7 +94,8 @@ fn hoisted_block_function_used_outside(semantic: &Semantic) -> bool {
     let scoping = semantic.scoping();
     scoping.symbol_ids().any(|symbol| {
         let node = semantic.nodes().get_node(scoping.symbol_declaration(symbol));
-        let block_function = matches!(node.kind(), AstKind::Function(function) if function.is_declaration() && function.body.is_some());
+        let block_function =
+            matches!(node.kind(), AstKind::Function(function) if function.is_declaration() && function.body.is_some());
         let block = node.scope_id();
         if !block_function || block == scoping.symbol_scope_id(symbol) {
             return false;
@@ -82,14 +112,19 @@ fn hoisted_block_function_used_outside(semantic: &Semantic) -> bool {
 fn value_named_by_types_only(semantic: &Semantic) -> bool {
     let scoping = semantic.scoping();
     semantic.nodes().iter().any(|node| {
-        let AstKind::IdentifierReference(identifier) = node.kind() else { return false };
+        let AstKind::IdentifierReference(identifier) = node.kind() else {
+            return false;
+        };
         let reference = scoping.get_reference(identifier.reference_id());
         if reference.symbol_id().is_some() || reference.flags().is_type() {
             return false;
         }
-        scoping.scope_ancestors(node.scope_id()).find_map(|scope| scoping.get_binding(scope, identifier.name)).is_some_and(|symbol| {
-            let flags = scoping.symbol_flags(symbol);
-            flags.contains(SymbolFlags::NamespaceModule) && !flags.intersects(SymbolFlags::Value)
-        })
+        scoping
+            .scope_ancestors(node.scope_id())
+            .find_map(|scope| scoping.get_binding(scope, identifier.name))
+            .is_some_and(|symbol| {
+                let flags = scoping.symbol_flags(symbol);
+                flags.contains(SymbolFlags::NamespaceModule) && !flags.intersects(SymbolFlags::Value)
+            })
     })
 }

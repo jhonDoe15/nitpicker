@@ -25,20 +25,38 @@ enum Parent {
 
 /// Whether `.attrs({ as: Part })` makes it a component of something else.
 fn gives_other_tag(table: &NodeTable, call: u32) -> bool {
-    let is_attrs =
-        table.child(call, "expression").and_then(|callee| callee_name(table, callee)).as_deref() == Some("attrs");
-    let given = if is_attrs { table.listed(call, "arguments") } else { Vec::new() };
+    let is_attrs = table
+        .child(call, "expression")
+        .and_then(|callee| callee_name(table, callee))
+        .as_deref()
+        == Some("attrs");
+    let given = if is_attrs {
+        table.listed(call, "arguments")
+    } else {
+        Vec::new()
+    };
     let is_name = |found: char| found.is_alphanumeric() || found == '_' || found == '$';
-    given.iter().any(|given| table.node_text(*given).split(|found| !is_name(found)).any(|word| word == "as"))
+    given.iter().any(|given| {
+        table
+            .node_text(*given)
+            .split(|found| !is_name(found))
+            .any(|word| word == "as")
+    })
 }
 
 /// Whether the tag says by a prop which component it is, as `<Wide as={Part}>` does.
 fn is_other_tag(table: &NodeTable, name: u32) -> bool {
     let attributes = table.parent(name).and_then(|tag| table.child(tag, "attributes"));
-    let attributes = attributes.map(|attributes| table.listed(attributes, "properties")).unwrap_or_default();
+    let attributes = attributes
+        .map(|attributes| table.listed(attributes, "properties"))
+        .unwrap_or_default();
     attributes.into_iter().any(|attribute| {
-        table.child(attribute, "name").is_some_and(|name| matches!(&*text(table, name), "as" | "component"))
-            && table.child(attribute, "initializer").is_some_and(|value| table.kind(value) == K::JSX_EXPRESSION)
+        table
+            .child(attribute, "name")
+            .is_some_and(|name| matches!(&*text(table, name), "as" | "component"))
+            && table
+                .child(attribute, "initializer")
+                .is_some_and(|value| table.kind(value) == K::JSX_EXPRESSION)
     })
 }
 
@@ -77,9 +95,15 @@ fn parent_of(analysis: &mut Analysis, path: &str, tag: u32) -> Result<Parent, St
     for _ in 0..STYLED {
         let table = analysis.table(&at.0)?;
         let is_name = matches!(table.kind(at.1), K::IDENTIFIER | K::PROPERTY_ACCESS_EXPRESSION);
-        let symbol = if is_name { referenced_symbol(analysis, &at.0, &table, at.1)? } else { None };
+        let symbol = if is_name {
+            referenced_symbol(analysis, &at.0, &table, at.1)?
+        } else {
+            None
+        };
         let declaration = symbol.and_then(|symbol| symbol.declarations.first().cloned());
-        let Some((node, _, path)) = declaration.as_deref().and_then(parse_handle) else { return Ok(Parent::Unknown) };
+        let Some((node, _, path)) = declaration.as_deref().and_then(parse_handle) else {
+            return Ok(Parent::Unknown);
+        };
         if let Some(package) = package_of(path) {
             return Ok(Parent::Package(package.to_string()));
         }
@@ -87,7 +111,10 @@ fn parent_of(analysis: &mut Analysis, path: &str, tag: u32) -> Result<Parent, St
             return Ok(Parent::Unknown);
         }
         let table = analysis.table(path)?;
-        match table.child(node, "initializer").and_then(|value| styled_from(&table, value)) {
+        match table
+            .child(node, "initializer")
+            .and_then(|value| styled_from(&table, value))
+        {
             Some(None) => return Ok(Parent::Tag),
             Some(Some(base)) => at = (path.to_string(), base),
             None => return Ok(Parent::Unknown),
@@ -102,16 +129,23 @@ pub fn settle_markers(analysis: &mut Analysis, known: &HashSet<String>) -> Resul
     let mut sites = std::mem::take(&mut analysis.registry.outside.elements.sites);
     for (target, sites) in &mut sites {
         let members = analysis.registry.targets[*target].members.iter();
-        let unread: Vec<String> = members.filter(|member| member.unread).map(|member| member.name.clone()).collect();
+        let unread: Vec<String> = members
+            .filter(|member| member.unread)
+            .map(|member| member.name.clone())
+            .collect();
         for site in sites {
             let is_open = site.placement != Placement::Held
-                && site.parent().is_some_and(|tag| is_component_name(tag) && !known.contains(tag))
+                && site
+                    .parent()
+                    .is_some_and(|tag| is_component_name(tag) && !known.contains(tag))
                 && unread.iter().any(|prop| site.fixed.contains(prop));
             if !is_open {
                 continue;
             }
             let table = analysis.table(&site.path)?;
-            let Some(tag) = parent_tag(&table, site.node) else { continue };
+            let Some(tag) = parent_tag(&table, site.node) else {
+                continue;
+            };
             match parent_of(analysis, &site.path, tag)? {
                 Parent::Tag => site.fixed = Rc::default(),
                 Parent::Package(folder) => {

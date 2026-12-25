@@ -15,9 +15,9 @@ const PARTITIONERS: &[&str] = &[
 /// Whether the value is what a known `partition` returned, or a stream over it.
 pub(in super::super) fn partitioned(flow: &MethodFlow, origins: &Origins<'_>, value: Option<Sources<'_>>) -> bool {
     let cut = |at: usize| {
-        let named = flow.call(at).is_some_and(|call| {
-            &*call.name == "partition" && PARTITIONERS.contains(&&*call.owner)
-        });
+        let named = flow
+            .call(at)
+            .is_some_and(|call| &*call.name == "partition" && PARTITIONERS.contains(&&*call.owner));
         let size = origins.identity(flow.argument(at, 1)).terminals;
         let above_one = |size: &u32| int_constant(flow, *size as usize).is_some_and(|size| size > 1);
         named && flow.is(at, INVOKESTATIC) && !size.is_empty() && size.items().iter().all(above_one)
@@ -25,7 +25,14 @@ pub(in super::super) fn partitioned(flow: &MethodFlow, origins: &Origins<'_>, va
     origins.identity(value).terminals.items().iter().any(|at| {
         let at = *at as usize;
         let streamed = flow.calls_one_of(at, &["stream", "parallelStream"]);
-        cut(at) || streamed && origins.identity(flow.receiver(at)).terminals.items().iter().any(|at| cut(*at as usize))
+        cut(at)
+            || streamed
+                && origins
+                    .identity(flow.receiver(at))
+                    .terminals
+                    .items()
+                    .iter()
+                    .any(|at| cut(*at as usize))
     })
 }
 

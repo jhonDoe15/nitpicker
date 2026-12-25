@@ -9,7 +9,10 @@ fn grows_from_itself(assignment: Node) -> bool {
     if assignment.text("operator").as_deref() != Some("=") {
         return true;
     }
-    let name = assignment.node("left").filter(|left| left.is("Identifier")).and_then(|left| left.name());
+    let name = assignment
+        .node("left")
+        .filter(|left| left.is("Identifier"))
+        .and_then(|left| left.name());
     let right = assignment.node("right");
     name.is_some() && right.is_some_and(|right| names_read_by(right).any(|read| read.name() == name))
 }
@@ -19,7 +22,10 @@ pub fn decides_outside<'v>(file: &File<'_, '_, 'v>, handler: Node<'v>, lp: Node<
     let assigned = body.descendants().into_iter().filter(|node| {
         node.is("AssignmentExpression") && !node.node("right").is_some_and(is_empty_value) && !grows_from_itself(*node)
     });
-    let set: HashSet<_> = assigned.filter_map(|node| node.node("left")).map(|left| file.text(left)).collect();
+    let set: HashSet<_> = assigned
+        .filter_map(|node| node.node("left"))
+        .map(|left| file.text(left))
+        .collect();
     lp.descendants().into_iter().any(|node| {
         !handler.contains(node)
             && (node.is("Identifier") || node.is("MemberExpression"))

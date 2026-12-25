@@ -43,11 +43,9 @@ fn version(text: &str) -> Vec<u128> {
 }
 
 fn leading_version(name: &str) -> Option<Vec<u128>> {
-    let end =
-        name.find(|next: char| !(next.is_ascii_digit() || matches!(next, '.' | '_' | '-')))?;
+    let end = name.find(|next: char| !(next.is_ascii_digit() || matches!(next, '.' | '_' | '-')))?;
     let prefix = &name[..end];
-    (prefix.starts_with(|next: char| next.is_ascii_digit()) && prefix.ends_with(['_', '-']))
-        .then(|| version(prefix))
+    (prefix.starts_with(|next: char| next.is_ascii_digit()) && prefix.ends_with(['_', '-'])).then(|| version(prefix))
 }
 
 fn set_of(folders: &[&str]) -> String {
@@ -114,10 +112,7 @@ pub fn migration(path: &str) -> Option<Migration> {
         ".spec.js",
         "_test.go",
     ];
-    if !ORDERED_FOLDERS.contains(&folder.as_str())
-        || !script
-        || not_up.iter().any(|end| name.ends_with(end))
-    {
+    if !ORDERED_FOLDERS.contains(&folder.as_str()) || !script || not_up.iter().any(|end| name.ends_with(end)) {
         return None;
     }
     let parts = name.strip_prefix("Migration").and_then(|rest| {

@@ -7,8 +7,13 @@ use crate::java::types::model::{ClassInfo, Field, Method, Type, flag};
 use std::collections::HashMap;
 
 fn flagged(index: &TypeIndex, class: &ClassInfo, flags: u32) -> bool {
-    let nickname = |name: &String| index.get_seen(name).is_some_and(|annotation| annotation.flags & flag::CHECK_FOR_NULL != 0);
-    flags & flag::CHECK_FOR_NULL != 0 || (flags & flag::MAYBE_CHECK_FOR_NULL != 0 && class.null_nicknames.iter().any(nickname))
+    let nickname = |name: &String| {
+        index
+            .get_seen(name)
+            .is_some_and(|annotation| annotation.flags & flag::CHECK_FOR_NULL != 0)
+    };
+    flags & flag::CHECK_FOR_NULL != 0
+        || (flags & flag::MAYBE_CHECK_FOR_NULL != 0 && class.null_nicknames.iter().any(nickname))
 }
 
 pub fn field(index: &TypeIndex, class: &ClassInfo, field: &Field) -> bool {
@@ -17,8 +22,16 @@ pub fn field(index: &TypeIndex, class: &ClassInfo, field: &Field) -> bool {
 
 /// A method's result is marked on the method itself or on a method it overrides.
 pub fn method(index: &TypeIndex, declaring: &str, method: &Method) -> bool {
-    let same = |other: &Method| other.name == method.name && other.parameters == method.parameters && other.is_static == method.is_static;
-    let marked = |class: &str| index.get_seen(class).is_some_and(|info| info.methods.iter().any(|other| same(other) && flagged(index, info, other.flags)));
+    let same = |other: &Method| {
+        other.name == method.name && other.parameters == method.parameters && other.is_static == method.is_static
+    };
+    let marked = |class: &str| {
+        index.get_seen(class).is_some_and(|info| {
+            info.methods
+                .iter()
+                .any(|other| same(other) && flagged(index, info, other.flags))
+        })
+    };
     if method.is_static || method.name == "<init>" {
         return marked(declaring);
     }
@@ -36,9 +49,20 @@ const ON_PURPOSE: &[&str] = &[
 
 /// Whether a method, or a method it overrides, carries one of `ON_PURPOSE`.
 pub fn on_purpose(index: &TypeIndex, declaring: &str, method: &Method) -> bool {
-    let same = |other: &Method| other.name == method.name && other.parameters == method.parameters && other.is_static == method.is_static;
+    let same = |other: &Method| {
+        other.name == method.name && other.parameters == method.parameters && other.is_static == method.is_static
+    };
     let marked = |class: &str| {
-        index.get_seen(class).is_some_and(|info| info.methods.iter().any(|other| same(other) && other.detail.annotations.iter().any(|name| ON_PURPOSE.contains(&name.as_str()))))
+        index.get_seen(class).is_some_and(|info| {
+            info.methods.iter().any(|other| {
+                same(other)
+                    && other
+                        .detail
+                        .annotations
+                        .iter()
+                        .any(|name| ON_PURPOSE.contains(&name.as_str()))
+            })
+        })
     };
     if method.is_static || method.name == "<init>" {
         return marked(declaring);
@@ -75,15 +99,24 @@ const MAY_BE_NULL: &[&str] = &[
 /// Defaults written on a class, an enclosing class or the package: (annotation, covers parameters, covers results).
 const DEFAULTS: &[(&str, bool, bool)] = &[
     ("javax.annotation.ParametersAreNonnullByDefault", true, false),
-    ("edu.umd.cs.findbugs.annotations.ReturnValuesAreNonnullByDefault", false, true),
+    (
+        "edu.umd.cs.findbugs.annotations.ReturnValuesAreNonnullByDefault",
+        false,
+        true,
+    ),
     ("org.springframework.lang.NonNullApi", true, true),
 ];
 
 /// Whether the annotations written on one parameter or method say "never null": a name of `NONNULL`, or a nickname
 /// for JSR-305 `@Nonnull` (an annotation class carrying `@Nonnull` and `@TypeQualifierNickname`).
 fn says_nonnull(index: &TypeIndex, written: &[String]) -> bool {
-    if written.iter().any(|name| name == crate::java::types::model::NONNULL_MAYBE) {
-        return written.iter().any(|name| name != "javax.annotation.Nonnull" && NONNULL.contains(&name.as_str()));
+    if written
+        .iter()
+        .any(|name| name == crate::java::types::model::NONNULL_MAYBE)
+    {
+        return written
+            .iter()
+            .any(|name| name != "javax.annotation.Nonnull" && NONNULL.contains(&name.as_str()));
     }
     written.iter().any(|name| {
         NONNULL.contains(&name.as_str())
@@ -103,7 +136,11 @@ fn says_maybe_null(written: &[String]) -> bool {
 /// Whether a default covers the class, a class around it or its package: `results` picks result defaults over
 /// parameter defaults. A local or anonymous class does not take the defaults of the classes around it.
 fn by_default(index: &TypeIndex, declaring: &str, results: bool) -> bool {
-    let wanted = if results { crate::java::types::model::DEFAULT_RESULTS } else { crate::java::types::model::DEFAULT_PARAMETERS };
+    let wanted = if results {
+        crate::java::types::model::DEFAULT_RESULTS
+    } else {
+        crate::java::types::model::DEFAULT_PARAMETERS
+    };
     // A default of one's own: an annotation class carrying `@Nonnull` and `@TypeQualifierDefault` listing the element.
     let own_default = |name: &String| {
         index.get_seen(name).is_some_and(|class| {
@@ -113,10 +150,15 @@ fn by_default(index: &TypeIndex, declaring: &str, results: bool) -> bool {
     };
     let covers = |info: &ClassInfo| {
         info.class_annotations.iter().any(|name| {
-            DEFAULTS.iter().any(|(default, parameters, returns)| default == name && if results { *returns } else { *parameters }) || own_default(name)
+            DEFAULTS
+                .iter()
+                .any(|(default, parameters, returns)| default == name && if results { *returns } else { *parameters })
+                || own_default(name)
         })
     };
-    let Some(class) = index.get_seen(declaring) else { return false };
+    let Some(class) = index.get_seen(declaring) else {
+        return false;
+    };
     let package = class.package.clone();
     let mut name = declaring.to_string();
     while let Some(info) = index.get_seen(&name) {
@@ -136,8 +178,14 @@ fn by_default(index: &TypeIndex, declaring: &str, results: bool) -> bool {
 /// same once the type arguments `declaring` gives each class above are filled in.
 fn overridden<'i>(index: &'i TypeIndex, declaring: &str, method: &Method) -> Vec<&'i Method> {
     let mut found = Vec::new();
-    let Some(own) = index.get_seen(declaring) else { return found };
-    let bounds = own.type_parameters.iter().map(|(name, bound)| (name.clone(), bound.clone())).collect();
+    let Some(own) = index.get_seen(declaring) else {
+        return found;
+    };
+    let bounds = own
+        .type_parameters
+        .iter()
+        .map(|(name, bound)| (name.clone(), bound.clone()))
+        .collect();
     let mut pending: Vec<(String, HashMap<String, Type>)> = vec![(declaring.to_string(), bounds)];
     let mut seen = vec![declaring.to_string()];
     while let Some((name, map)) = pending.pop() {
@@ -149,19 +197,36 @@ fn overridden<'i>(index: &'i TypeIndex, declaring: &str, method: &Method) -> Vec
                     && other.parameters.len() == method.parameters.len()
                     && (other.parameters == method.parameters
                         || other.generic_parameters.len() == method.parameters.len()
-                            && other.generic_parameters.iter().zip(&method.parameters).all(|(generic, own)| generic.substitute(&map).erased() == *own))
+                            && other
+                                .generic_parameters
+                                .iter()
+                                .zip(&method.parameters)
+                                .all(|(generic, own)| generic.substitute(&map).erased() == *own))
             };
             found.extend(info.methods.iter().filter(matches));
         }
-        let raw = info.superclass.iter().chain(&info.interfaces).map(|name| Type::class(name));
+        let raw = info
+            .superclass
+            .iter()
+            .chain(&info.interfaces)
+            .map(|name| Type::class(name));
         for written in info.generic_supers.iter().cloned().chain(raw).collect::<Vec<_>>() {
-            let Type::Class(above, arguments) = &written else { continue };
+            let Type::Class(above, arguments) = &written else {
+                continue;
+            };
             if seen.contains(above) {
                 continue;
             }
             seen.push(above.clone());
-            let parameters = index.get_seen(above).map(|class| class.type_parameters.clone()).unwrap_or_default();
-            let filled = parameters.iter().zip(arguments).map(|((variable, _), argument)| (variable.clone(), argument.substitute(&map))).collect();
+            let parameters = index
+                .get_seen(above)
+                .map(|class| class.type_parameters.clone())
+                .unwrap_or_default();
+            let filled = parameters
+                .iter()
+                .zip(arguments)
+                .map(|((variable, _), argument)| (variable.clone(), argument.substitute(&map)))
+                .collect();
             pending.push((above.clone(), filled));
         }
     }
@@ -177,16 +242,31 @@ pub fn nonnull_parameters(index: &TypeIndex, declaring: &str, method: &Method) -
     }
     let inherits = !method.is_static && method.name != "<init>";
     let defaulted = by_default(index, declaring, false);
-    let above = if inherits { overridden(index, declaring, method) } else { Vec::new() };
+    let above = if inherits {
+        overridden(index, declaring, method)
+    } else {
+        Vec::new()
+    };
     let mut bits = 0;
     for position in 0..method.parameters.len().min(64) {
-        let written = method.detail.parameter_annotations.get(position).map(Vec::as_slice).unwrap_or_default();
+        let written = method
+            .detail
+            .parameter_annotations
+            .get(position)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
         if says_maybe_null(written) {
             continue;
         }
         let own = says_nonnull(index, written) || defaulted;
         let inherited = inherits
-            && above.iter().any(|other| other.detail.parameter_annotations.get(position).is_some_and(|written| says_nonnull(index, written)));
+            && above.iter().any(|other| {
+                other
+                    .detail
+                    .parameter_annotations
+                    .get(position)
+                    .is_some_and(|written| says_nonnull(index, written))
+            });
         if own || inherited {
             bits |= 1 << position;
         }
@@ -210,5 +290,8 @@ pub fn nonnull_result(index: &TypeIndex, declaring: &str, method: &Method) -> bo
     if by_default(index, declaring, true) {
         return true;
     }
-    !method.is_static && overridden(index, declaring, method).iter().any(|other| says_nonnull(index, &other.detail.annotations))
+    !method.is_static
+        && overridden(index, declaring, method)
+            .iter()
+            .any(|other| says_nonnull(index, &other.detail.annotations))
 }

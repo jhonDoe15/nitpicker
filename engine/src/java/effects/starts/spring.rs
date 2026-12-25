@@ -22,11 +22,18 @@ const ENABLE: &str = "Lorg/springframework/scheduling/annotation/EnableAsync;";
 /// Calls that ask Spring for a bean, which gives its proxy.
 const BEANS: handles::Calls = &[
     ("org/springframework/beans/factory/BeanFactory", &["getBean"]),
-    ("org/springframework/beans/factory/ObjectFactory", &["getObject", "getIfAvailable", "getIfUnique"]),
+    (
+        "org/springframework/beans/factory/ObjectFactory",
+        &["getObject", "getIfAvailable", "getIfUnique"],
+    ),
 ];
 
 pub fn async_enabled(program: &Program) -> bool {
-    program.index.project_classes().iter().any(|node| node.class.annotation(ENABLE).is_some())
+    program
+        .index
+        .project_classes()
+        .iter()
+        .any(|node| node.class.annotation(ENABLE).is_some())
 }
 
 /// The executor `@Async` names for the method (`default` when it names none), when Spring's proxy would run it
@@ -36,13 +43,28 @@ fn asynchronous(program: &Program, owner: &Loaded, method: &Method) -> Option<St
         return None;
     }
     let ancestors = program.index.ancestors(&owner.class.name);
-    let headers: Vec<_> = ancestors.order.iter().filter_map(|kind| program.index.library(kind)).collect();
+    let headers: Vec<_> = ancestors
+        .order
+        .iter()
+        .filter_map(|kind| program.index.library(kind))
+        .collect();
     let classes = headers.iter().filter_map(|header| header.class());
     let same = |other: &&Method| other.name == method.name && other.desc == method.desc;
-    let inherited = classes.clone().filter_map(|class| class.methods.iter().find(same)?.annotation(ASYNC));
-    let on_class = std::iter::once(&owner.class).chain(classes).filter_map(|class| class.annotation(ASYNC));
-    let annotation = method.annotation(ASYNC).into_iter().chain(inherited).chain(on_class).next()?;
-    let named = annotations::strings(Some(annotation), "value").into_iter().find(|name| !name.is_empty());
+    let inherited = classes
+        .clone()
+        .filter_map(|class| class.methods.iter().find(same)?.annotation(ASYNC));
+    let on_class = std::iter::once(&owner.class)
+        .chain(classes)
+        .filter_map(|class| class.annotation(ASYNC));
+    let annotation = method
+        .annotation(ASYNC)
+        .into_iter()
+        .chain(inherited)
+        .chain(on_class)
+        .next()?;
+    let named = annotations::strings(Some(annotation), "value")
+        .into_iter()
+        .find(|name| !name.is_empty());
     Some(named.unwrap_or_else(|| "default".to_string()))
 }
 
@@ -113,9 +135,18 @@ pub fn detached(program: &Program, pools: &Pools, call: &Call) -> Option<Vec<Sta
     let (returned, waited) = handles::outcome(program, flow, at, handle);
     let start = |(executor, task): (String, String)| {
         let pool = pools.asynchronous(&executor);
-        Start { returned, waited, pool, ..Start::new("async", executor, task) }
+        Start {
+            returned,
+            waited,
+            pool,
+            ..Start::new("async", executor, task)
+        }
     };
-    let apart: Vec<Start> = bodies.into_iter().map(start).filter(|start| start.pool.size != Size::Inline).collect();
+    let apart: Vec<Start> = bodies
+        .into_iter()
+        .map(start)
+        .filter(|start| start.pool.size != Size::Inline)
+        .collect();
     (!apart.is_empty()).then_some(apart)
 }
 
@@ -124,13 +155,18 @@ pub(super) fn listening(program: &Program, pools: &Pools, events: &Events, call:
     if !async_enabled(program) || program.index.is_project(&call.target.owner) {
         return Vec::new();
     }
-    let at_once = events.receiving(program, call).filter(|listener| !listener.deferred && !listener.conditional);
+    let at_once = events
+        .receiving(program, call)
+        .filter(|listener| !listener.deferred && !listener.conditional);
     let apart = at_once.filter_map(|listener| {
         let (owner, method) = (&listener.owner.class.name, listener.owner.method(listener.method));
         let executor = asynchronous(program, &listener.owner, method)?;
         let pool = pools.asynchronous(&executor);
         let task = program::key(owner, &method.name, &method.desc);
-        (pool.size != Size::Inline).then(|| Start { pool, ..Start::new("listener", executor, task) })
+        (pool.size != Size::Inline).then(|| Start {
+            pool,
+            ..Start::new("listener", executor, task)
+        })
     });
     apart.collect()
 }
@@ -148,7 +184,13 @@ pub(super) fn published(program: &Program, summaries: &Summaries, known: &Known,
         let inner = match apart {
             Some((pool, executor)) => {
                 let task = program::key(owner, &method.name, &method.desc);
-                started(vec![Start { pool, ..Start::new("listener", executor, task) }], &handler)
+                started(
+                    vec![Start {
+                        pool,
+                        ..Start::new("listener", executor, task)
+                    }],
+                    &handler,
+                )
             }
             None => {
                 let mut inner = summaries.of(program, owner, &method.name, &method.desc);

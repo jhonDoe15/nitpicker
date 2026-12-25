@@ -24,7 +24,10 @@ fn stops_at(method: Option<&str>) -> Option<bool> {
 
 impl Judge<'_> {
     fn returned(&self, id: Id, value: Option<Id>, turn: &Turn) -> Exit {
-        let holder = self.code.above(id).find(|above| matches!(self.code.kind(*above), Kind::Function(_)));
+        let holder = self
+            .code
+            .above(id)
+            .find(|above| matches!(self.code.kind(*above), Kind::Function(_)));
         if holder == Some(turn.node) {
             let written = match value.map(|value| self.code.kind(value)) {
                 Some(Kind::Literal(Literal::Flag(flag))) => Some(*flag),

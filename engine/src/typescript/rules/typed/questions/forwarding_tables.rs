@@ -32,16 +32,24 @@ pub struct ClassFacts {
 fn is_deprecated(table: &NodeTable, method: u32) -> bool {
     (1..table.count()).any(|tag| {
         table.kind(tag) == kind::JS_DOC_DEPRECATED_TAG
-            && table.parent(tag).filter(|comment| table.kind(*comment) == kind::JS_DOC).and_then(|comment| table.parent(comment)) == Some(method)
+            && table
+                .parent(tag)
+                .filter(|comment| table.kind(*comment) == kind::JS_DOC)
+                .and_then(|comment| table.parent(comment))
+                == Some(method)
     })
 }
 
 fn is_this(table: &NodeTable, parameter: u32) -> bool {
-    table.child(parameter, "name").is_some_and(|name| table.kind(name) == kind::IDENTIFIER && table.text(name).as_deref() == Some("this"))
+    table
+        .child(parameter, "name")
+        .is_some_and(|name| table.kind(name) == kind::IDENTIFIER && table.text(name).as_deref() == Some("this"))
 }
 
 fn is_required(table: &NodeTable, parameter: u32) -> bool {
-    ["questionToken", "initializer", "dotDotDotToken"].iter().all(|part| table.child(parameter, part).is_none())
+    ["questionToken", "initializer", "dotDotDotToken"]
+        .iter()
+        .all(|part| table.child(parameter, part).is_none())
 }
 
 impl Types {
@@ -54,7 +62,9 @@ impl Types {
 
     pub fn method_facts(&mut self, handle: &str) -> Option<MethodFacts> {
         let (table, index, path) = self.tree_of(handle)?;
-        let private_name = table.child(index, "name").is_some_and(|name| table.kind(name) == kind::PRIVATE_IDENTIFIER);
+        let private_name = table
+            .child(index, "name")
+            .is_some_and(|name| table.kind(name) == kind::PRIVATE_IDENTIFIER);
         let visibility = if private_name || table.has_modifier(index, kind::PRIVATE_KEYWORD) {
             2
         } else {
@@ -70,7 +80,9 @@ impl Types {
             asynchronous: table.has_modifier(index, kind::ASYNC_KEYWORD),
             is_abstract: table.has_modifier(index, kind::ABSTRACT_KEYWORD),
             visibility,
-            has_predicate: table.child(index, "type").is_some_and(|written| table.kind(written) == kind::TYPE_PREDICATE),
+            has_predicate: table
+                .child(index, "type")
+                .is_some_and(|written| table.kind(written) == kind::TYPE_PREDICATE),
             generic: table.has_list(index, "typeParameters"),
             deprecated: is_deprecated(&table, index),
             parameters: table.listed(index, "parameters").into_iter().map(parameter).collect(),
@@ -82,11 +94,23 @@ impl Types {
         let (table, index, path) = self.tree_of(handle)?;
         let clauses = table.listed(index, "heritageClauses");
         let implementing = |clause: &u32| table.node_text(*clause).starts_with("implements");
-        let types = |clause: u32| table.listed(clause, "types").into_iter().map(|node| table.handle(node, &path)).collect::<Vec<_>>();
+        let types = |clause: u32| {
+            table
+                .listed(clause, "types")
+                .into_iter()
+                .map(|node| table.handle(node, &path))
+                .collect::<Vec<_>>()
+        };
         Some(ClassFacts {
             heritage: !clauses.is_empty(),
-            extends: clauses.iter().any(|clause| !implementing(clause) && !types(*clause).is_empty()),
-            implements: clauses.iter().filter(|clause| implementing(clause)).flat_map(|clause| types(*clause)).collect(),
+            extends: clauses
+                .iter()
+                .any(|clause| !implementing(clause) && !types(*clause).is_empty()),
+            implements: clauses
+                .iter()
+                .filter(|clause| implementing(clause))
+                .flat_map(|clause| types(*clause))
+                .collect(),
         })
     }
 
@@ -98,8 +122,14 @@ impl Types {
 
     /// Whether the declaration is an async function, or a variable that starts as one.
     pub fn is_async_declaration(&mut self, handle: &str) -> bool {
-        let Some((table, index, _)) = self.tree_of(handle) else { return false };
-        let function = if table.kind(index) == kind::VARIABLE_DECLARATION { table.child(index, "initializer") } else { Some(index) };
+        let Some((table, index, _)) = self.tree_of(handle) else {
+            return false;
+        };
+        let function = if table.kind(index) == kind::VARIABLE_DECLARATION {
+            table.child(index, "initializer")
+        } else {
+            Some(index)
+        };
         function.is_some_and(|function| table.has_modifier(function, kind::ASYNC_KEYWORD))
     }
 
@@ -115,8 +145,15 @@ impl Types {
         if !optional && table.child(index, "initializer").is_some() {
             let parameters = table.listed(table.parent(index)?, "parameters");
             let position = parameters.iter().position(|parameter| *parameter == index)?;
-            let counted: Vec<u32> = parameters.iter().copied().filter(|parameter| !is_this(&table, *parameter)).collect();
-            let minimum = counted.iter().rposition(|parameter| is_required(&table, *parameter)).map_or(0, |last| last + 1);
+            let counted: Vec<u32> = parameters
+                .iter()
+                .copied()
+                .filter(|parameter| !is_this(&table, *parameter))
+                .collect();
+            let minimum = counted
+                .iter()
+                .rposition(|parameter| is_required(&table, *parameter))
+                .map_or(0, |last| last + 1);
             optional = position >= minimum;
         }
         Some((optional, rest))

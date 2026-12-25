@@ -68,7 +68,9 @@ impl Walk<'_> {
         for number in 0..self.changes.len() {
             let change = &self.changes[number];
             let saved = |way: &Value| {
-                members.iter().any(|member| member == way || matches!(way, Value::Item(list, _) if **list == *member))
+                members
+                    .iter()
+                    .any(|member| member == way || matches!(way, Value::Item(list, _) if **list == *member))
             };
             let whole = change.object.ways().iter().any(saved);
             if !change.judged && whole && self.leads(change.at, at) {
@@ -85,7 +87,12 @@ impl Walk<'_> {
         }
         let rows: Vec<&Value> = change.object.ways().iter().filter(|way| self.is_a_row(way)).collect();
         let known = |way: &Value| self.class_made(way).is_some() || *way == Value::Nothing;
-        if change.object.ways().iter().any(|way| !rows.contains(&way) && !known(way)) {
+        if change
+            .object
+            .ways()
+            .iter()
+            .any(|way| !rows.contains(&way) && !known(way))
+        {
             return;
         }
         let mut reason = None;
@@ -99,19 +106,31 @@ impl Walk<'_> {
                 return;
             }
             let column = self.world.tables.column(&entity, &change.field);
-            let target =
-                Target { object: Some(row), entity: Some(&entity), query: None, library, field: &change.field, column };
+            let target = Target {
+                object: Some(row),
+                entity: Some(&entity),
+                query: None,
+                library,
+                field: &change.field,
+                column,
+            };
             match self.unprotected(&target, &change.value) {
                 Some(found) => reason = reason.or(Some((found, entity))),
                 None => return,
             }
         }
-        let Some(((reason, frame), entity)) = reason else { return };
+        let Some(((reason, frame), entity)) = reason else {
+            return;
+        };
         let column = self.world.tables.column(&entity, &change.field);
         if !names::counted(&change.field) || !names::counted(&column) {
             return;
         }
-        let value = format!("{}.{}", entity.rsplit(['/', '$']).next().unwrap_or(&entity), change.field);
+        let value = format!(
+            "{}.{}",
+            entity.rsplit(['/', '$']).next().unwrap_or(&entity),
+            change.field
+        );
         let place = self.place(change, frame);
         let field = names::slot(&change.owner, &change.field);
         self.changes[number].judged = true;
@@ -120,7 +139,11 @@ impl Walk<'_> {
 
     fn is_a_row(&self, way: &Value) -> bool {
         let is_new = |id: &Value| self.created.iter().any(|row| row.generated && row.key == *id);
-        way.row().is_some() || self.class_made(way).and_then(|_| self.id_of(way)).is_some_and(|id| !is_new(&id))
+        way.row().is_some()
+            || self
+                .class_made(way)
+                .and_then(|_| self.id_of(way))
+                .is_some_and(|id| !is_new(&id))
     }
 
     fn id_of(&self, object: &Value) -> Option<Value> {
@@ -135,13 +158,27 @@ impl Walk<'_> {
         }
         let entity = query.entity.as_deref();
         let (library, field, column) = (query.library, query.shown.as_str(), query.column.clone());
-        let target = Target { object: None, entity, query: Some(&query), library, field, column };
-        let Some((reason, frame)) = self.unprotected(&target, &query.value) else { return };
+        let target = Target {
+            object: None,
+            entity,
+            query: Some(&query),
+            library,
+            field,
+            column,
+        };
+        let Some((reason, frame)) = self.unprotected(&target, &query.value) else {
+            return;
+        };
         let through =
             |change: &&Change| change.value == query.value && names::plain(&change.field) == names::plain(field);
         let change = self.changes.iter().rev().find(through);
         let place = change.map_or_else(|| self.lowest(query.at, frame), |change| self.place(change, frame));
-        let table = query.table.rsplit(['/', '$', '.']).next().unwrap_or(&query.table).trim_matches(['"', '`']);
+        let table = query
+            .table
+            .rsplit(['/', '$', '.'])
+            .next()
+            .unwrap_or(&query.table)
+            .trim_matches(['"', '`']);
         let field = names::slot(&query.table, &query.shown);
         let value = format!("{table}.{}", query.shown);
         self.add_finding(place, (value, field), query.library, reason, Some(query.at));
@@ -173,7 +210,9 @@ impl Walk<'_> {
                     && self.same_target_row(target, *number)
             }
             Value::Field(object, field) => {
-                let Some(entity) = self.entity_of(object) else { return false };
+                let Some(entity) = self.entity_of(object) else {
+                    return false;
+                };
                 if self.world.tables.column(&entity, field) != target.column {
                     return false;
                 }
@@ -207,9 +246,13 @@ impl Walk<'_> {
             Some(Value::Row(row)) => {
                 let keys = &self.reads[*row].keys;
                 self.same_row(number, target.entity, keys)
-                    || self.id_key(target).is_some_and(|keys| self.same_row(number, target.entity, &keys))
+                    || self
+                        .id_key(target)
+                        .is_some_and(|keys| self.same_row(number, target.entity, &keys))
             }
-            Some(Value::Made(_)) => self.id_key(target).is_some_and(|keys| self.same_row(number, target.entity, &keys)),
+            Some(Value::Made(_)) => self
+                .id_key(target)
+                .is_some_and(|keys| self.same_row(number, target.entity, &keys)),
             _ => false,
         }
     }

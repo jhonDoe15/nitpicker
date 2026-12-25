@@ -41,7 +41,9 @@ fn left_of(names: &[String], path: &[String]) -> Option<Vec<String>> {
 
 fn is_assignment(table: &NodeTable, node: u32) -> bool {
     table.kind(node) == K::BINARY_EXPRESSION
-        && table.child(node, "operatorToken").is_some_and(|operator| ASSIGNING.contains(&table.kind(operator)))
+        && table
+            .child(node, "operatorToken")
+            .is_some_and(|operator| ASSIGNING.contains(&table.kind(operator)))
 }
 
 /// Whether a list or object that is written out stands left of an assignment, which takes a value apart.
@@ -84,8 +86,12 @@ fn is_returned(table: &NodeTable, node: u32) -> bool {
 /// What a call does with the value at `node`, one of its arguments.
 fn change_by_call(table: &NodeTable, call: u32, node: u32, path: Vec<String>) -> Change {
     let arguments = table.listed(call, "arguments");
-    let name = table.child(call, "expression").and_then(|callee| callee_name(table, callee));
-    let Some(index) = arguments.iter().position(|argument| *argument == node) else { return Change::Unknown };
+    let name = table
+        .child(call, "expression")
+        .and_then(|callee| callee_name(table, callee));
+    let Some(index) = arguments.iter().position(|argument| *argument == node) else {
+        return Change::Unknown;
+    };
     match name.as_deref() {
         Some("assign") if index == 0 => Change::Given(arguments[1..].to_vec(), path),
         _ => Change::Argument(call, index, path),
@@ -96,11 +102,16 @@ fn change_by_call(table: &NodeTable, call: u32, node: u32, path: Vec<String>) ->
 fn change_at(table: &NodeTable, used: u32, is_list: bool) -> Change {
     let (mut node, mut path) = (used, Vec::new());
     loop {
-        let Some(parent) = table.parent(node) else { return Change::Nothing };
+        let Some(parent) = table.parent(node) else {
+            return Change::Nothing;
+        };
         let holds = |name: &str| table.child(parent, name) == Some(node);
         match table.kind(parent) {
             K::PROPERTY_ACCESS_EXPRESSION if holds("expression") => {
-                let name = table.child(parent, "name").map(|name| text(table, name)).unwrap_or_default();
+                let name = table
+                    .child(parent, "name")
+                    .map(|name| text(table, name))
+                    .unwrap_or_default();
                 let call = table.parent(parent).filter(|call| {
                     table.kind(*call) == K::CALL_EXPRESSION && table.child(*call, "expression") == Some(parent)
                 });
@@ -114,19 +125,28 @@ fn change_at(table: &NodeTable, used: u32, is_list: bool) -> Change {
                     path.push(ANY.to_string());
                     return Change::Given(arguments, path);
                 }
-                let each = arguments.iter().find(|function| list_given_to(table, **function) == Some(node));
+                let each = arguments
+                    .iter()
+                    .find(|function| list_given_to(table, **function) == Some(node));
                 let entry = each.and_then(|function| table.listed(*function, "parameters").first().copied());
                 path.push(ANY.to_string());
                 return entry.map_or(Change::Nothing, |entry| Change::Renamed(entry, path));
             }
             K::ELEMENT_ACCESS_EXPRESSION if holds("expression") => {
-                let key = table.child(parent, "argumentExpression").filter(|key| table.kind(*key) == K::STRING_LITERAL);
-                path.push(key.and_then(|key| literal_key_name(table, key)).unwrap_or_else(|| ANY.to_string()));
+                let key = table
+                    .child(parent, "argumentExpression")
+                    .filter(|key| table.kind(*key) == K::STRING_LITERAL);
+                path.push(
+                    key.and_then(|key| literal_key_name(table, key))
+                        .unwrap_or_else(|| ANY.to_string()),
+                );
             }
             K::VARIABLE_DECLARATION if holds("initializer") => return Change::Renamed(parent, path),
             K::FOR_OF_STATEMENT if holds("initializer") => return Change::Unknown,
             K::FOR_OF_STATEMENT if holds("expression") => {
-                let list = table.child(parent, "initializer").map(|list| table.listed(list, "declarations"));
+                let list = table
+                    .child(parent, "initializer")
+                    .map(|list| table.listed(list, "declarations"));
                 path.push(ANY.to_string());
                 return match list.and_then(|list| list.first().copied()) {
                     Some(entry) => Change::Renamed(entry, path),
@@ -137,7 +157,9 @@ fn change_at(table: &NodeTable, used: u32, is_list: bool) -> Change {
             _ if is_assignment(table, parent) => {
                 if holds("left") {
                     // `(all ||= []).push(...)` goes on with the same value.
-                    let is_kept = table.parent(parent).is_some_and(|outer| unwrap_expression(table, outer) != outer);
+                    let is_kept = table
+                        .parent(parent)
+                        .is_some_and(|outer| unwrap_expression(table, outer) != outer);
                     let given = Change::Given(table.child(parent, "right").into_iter().collect(), path.clone());
                     if !is_kept {
                         return given;
@@ -173,17 +195,26 @@ impl Trace<'_, '_> {
     /// The first value of a variable.
     pub(super) fn of_variable(&mut self, declaration: &Place, names: &[String]) -> Followed<Vec<Item>> {
         let table = self.analysis.table(&declaration.path)?;
-        let Some(list) = table.parent(declaration.node) else { return Ok(None) };
+        let Some(list) = table.parent(declaration.node) else {
+            return Ok(None);
+        };
         if table.kind(list) == K::CATCH_CLAUSE {
             return Ok(None);
         }
-        let looped = table.parent(list).filter(|statement| table.kind(*statement) == K::FOR_OF_STATEMENT);
+        let looped = table
+            .parent(list)
+            .filter(|statement| table.kind(*statement) == K::FOR_OF_STATEMENT);
         if let Some(looped) = looped {
             let list = table.child(looped, "expression");
             return Ok(list.map(|list| vec![Item::new(declaration.at(list), &before(ANY, names))]));
         }
         let first = table.child(declaration.node, "initializer");
-        Ok(Some(first.map(|first| Item::new(declaration.at(first), names)).into_iter().collect()))
+        Ok(Some(
+            first
+                .map(|first| Item::new(declaration.at(first), names))
+                .into_iter()
+                .collect(),
+        ))
     }
 
     /// The parameter that a function of the project gets the argument at `index` of a call by.
@@ -193,7 +224,9 @@ impl Trace<'_, '_> {
             .child(call.node, "expression")
             .filter(|callee| matches!(table.kind(*callee), K::IDENTIFIER | K::PROPERTY_ACCESS_EXPRESSION));
         let Some(callee) = callee else { return Ok(None) };
-        let Some(declaration) = self.declaration_of(&call.at(callee))? else { return Ok(None) };
+        let Some(declaration) = self.declaration_of(&call.at(callee))? else {
+            return Ok(None);
+        };
         let table = self.analysis.table(&declaration.path)?;
         let function = function_at(&table, declaration.node);
         let found = function.and_then(|function| table.listed(function, "parameters").get(index).copied());
@@ -223,7 +256,9 @@ impl Trace<'_, '_> {
                 continue;
             }
             let table = self.analysis.table(&declaration.path)?;
-            let Some(name) = table.child(declaration.node, "name") else { continue };
+            let Some(name) = table.child(declaration.node, "name") else {
+                continue;
+            };
             if table.kind(name) != K::IDENTIFIER {
                 for (element, path) in parts_of(&table, name) {
                     let left = left_of(&names, &path);
@@ -232,7 +267,9 @@ impl Trace<'_, '_> {
                 continue;
             }
             let is_list = is_list(&table, declaration.node);
-            let Some(places) = self.places_named(&declaration, name)? else { return Ok(None) };
+            let Some(places) = self.places_named(&declaration, name)? else {
+                return Ok(None);
+            };
             for place in places {
                 let table = self.analysis.table(&place.path)?;
                 match change_at(&table, place.node, is_list) {
@@ -261,7 +298,9 @@ impl Trace<'_, '_> {
                     }
                     Change::Kept(name, path) => {
                         let Some(left) = left_of(&names, &path) else { continue };
-                        let Some(other) = self.declaration_of(&place.at(name))? else { return Ok(None) };
+                        let Some(other) = self.declaration_of(&place.at(name))? else {
+                            return Ok(None);
+                        };
                         pending.push((other, left));
                     }
                 }
@@ -275,9 +314,13 @@ impl Trace<'_, '_> {
 fn parts_of(table: &NodeTable, pattern: u32) -> Vec<(u32, Vec<String>)> {
     let is_array = table.kind(pattern) == K::ARRAY_BINDING_PATTERN;
     let part = |element: u32| {
-        let own = table.child(element, "propertyName").or_else(|| table.child(element, "name"))?;
+        let own = table
+            .child(element, "propertyName")
+            .or_else(|| table.child(element, "name"))?;
         let is_rest = table.child(element, "dotDotDotToken").is_some();
-        let key = literal_key_name(table, own).filter(|_| !is_array).unwrap_or_else(|| ANY.to_string());
+        let key = literal_key_name(table, own)
+            .filter(|_| !is_array)
+            .unwrap_or_else(|| ANY.to_string());
         Some((element, if is_rest { Vec::new() } else { vec![key] }))
     };
     table.listed(pattern, "elements").into_iter().filter_map(part).collect()

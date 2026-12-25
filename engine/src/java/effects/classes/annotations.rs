@@ -42,7 +42,10 @@ annotated!(ClassFile, Field, Method);
 
 /// `Annotations.find`: the first annotation of the type, visible ones first.
 pub fn find<'a>(desc: &str, visible: &'a [Annotation], invisible: &'a [Annotation]) -> Option<&'a Annotation> {
-    visible.iter().chain(invisible).find(|annotation| &*annotation.desc == desc)
+    visible
+        .iter()
+        .chain(invisible)
+        .find(|annotation| &*annotation.desc == desc)
 }
 
 /// `Annotations.findAny`: the annotation of the first type in `descs` that is present.
@@ -52,12 +55,18 @@ pub fn find_any<'a>(descs: &[&str], visible: &'a [Annotation], invisible: &'a [A
 
 /// `Annotations.value`: the first value written for the element.
 pub fn value<'a>(annotation: Option<&'a Annotation>, name: &str) -> Option<&'a Element> {
-    annotation?.values.iter().find(|(element, _)| &**element == name).map(|(_, value)| value)
+    annotation?
+        .values
+        .iter()
+        .find(|(element, _)| &**element == name)
+        .map(|(_, value)| value)
 }
 
 /// ASM's `Type.getInternalName` of a type descriptor: the class name of an object type, the descriptor otherwise.
 pub fn internal_name(desc: &str) -> &str {
-    desc.strip_prefix('L').and_then(|rest| rest.strip_suffix(';')).unwrap_or(desc)
+    desc.strip_prefix('L')
+        .and_then(|rest| rest.strip_suffix(';'))
+        .unwrap_or(desc)
 }
 
 /// `Annotations.strings`: a text, a class, or the texts and classes of an array.

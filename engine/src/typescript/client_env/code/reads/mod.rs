@@ -69,7 +69,12 @@ pub fn member_read(module: &Module, app: &App, id: NodeId) -> Option<Read> {
     let name = name?;
     let env = module.env(object)?;
     let kind = missing(app, env, &name).filter(|_| !is_written(module, id) && !module.fills(app, &name))?;
-    (!has_browser_choice(module, id)).then_some(Read { name, kind, source: env.source, span })
+    (!has_browser_choice(module, id)).then_some(Read {
+        name,
+        kind,
+        source: env.source,
+        span,
+    })
 }
 
 /// `` process.env[`NEXT_PUBLIC_${name}`] ``.
@@ -83,7 +88,12 @@ pub fn template_read(module: &Module, app: &App, id: NodeId) -> Option<Read> {
     let name = template.quasis.first()?.value.raw.as_str().to_string();
     let wanted = app.bundler == Bundler::Next && !template.expressions.is_empty() && name.starts_with(app.prefix());
     let env = module.env(&computed.object).filter(|_| wanted)?;
-    Some(Read { name, kind: Kind::Template, source: env.source, span: computed.span })
+    Some(Read {
+        name,
+        kind: Kind::Template,
+        source: env.source,
+        span: computed.span,
+    })
 }
 
 pub fn property_read(module: &Module, app: &App, env: Env, property: &BindingProperty) -> Option<Read> {
@@ -92,7 +102,12 @@ pub fn property_read(module: &Module, app: &App, env: Env, property: &BindingPro
         true => Kind::Unspelled,
         false => missing(app, env, &name)?,
     };
-    Some(Read { name, kind, source: env.source, span: property.span })
+    Some(Read {
+        name,
+        kind,
+        source: env.source,
+        span: property.span,
+    })
 }
 
 /// `const { X } = process.env`.
@@ -106,7 +121,11 @@ pub fn pattern_reads(module: &Module, app: &App, id: NodeId) -> Vec<Read> {
     let Some(env) = declarator.init.as_ref().and_then(|init| module.env(init)) else {
         return Vec::new();
     };
-    pattern.properties.iter().filter_map(|property| property_read(module, app, env, property)).collect()
+    pattern
+        .properties
+        .iter()
+        .filter_map(|property| property_read(module, app, env, property))
+        .collect()
 }
 
 /// The expression is `name.parse`, and the object that validates.

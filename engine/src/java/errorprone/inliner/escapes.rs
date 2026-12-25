@@ -12,10 +12,17 @@ pub(super) fn unsafe_escapes(text: &str, root: Node) -> bool {
         }
         let digits: String = text[at + 1..].trim_start_matches('u').chars().take(4).collect();
         let hex = digits.len() == 4 && digits.chars().all(|digit| digit.is_ascii_hexdigit());
-        let decoded = u32::from_str_radix(&digits, 16).ok().filter(|_| hex).and_then(char::from_u32);
-        let Some(character) = decoded.filter(|character| *character != '\\') else { return true };
+        let decoded = u32::from_str_radix(&digits, 16)
+            .ok()
+            .filter(|_| hex)
+            .and_then(char::from_u32);
+        let Some(character) = decoded.filter(|character| *character != '\\') else {
+            return true;
+        };
         let line_end = matches!(character, '\n' | '\r');
-        let Some(node) = root.descendant_for_byte_range(at, at + 2) else { return true };
+        let Some(node) = root.descendant_for_byte_range(at, at + 2) else {
+            return true;
+        };
         match node.kind() {
             "line_comment" => line_end,
             "block_comment" => line_end || matches!(character, '*' | '/'),
@@ -34,7 +41,9 @@ mod tests {
 
     fn unsafe_in(source: &str) -> bool {
         let mut parser = tree_sitter::Parser::new();
-        parser.set_language(&tree_sitter_java::LANGUAGE.into()).expect("java grammar");
+        parser
+            .set_language(&tree_sitter_java::LANGUAGE.into())
+            .expect("java grammar");
         let tree = parser.parse(source, None).expect("parse");
         unsafe_escapes(source, tree.root_node())
     }

@@ -10,5 +10,8 @@ pub mod views;
 
 /// `describePath`: "`a()`, which calls `b()`".
 pub fn describe_path(path: &[String]) -> String {
-    path.iter().map(|label| format!("`{label}`")).collect::<Vec<_>>().join(", which calls ")
+    path.iter()
+        .map(|label| format!("`{label}`"))
+        .collect::<Vec<_>>()
+        .join(", which calls ")
 }

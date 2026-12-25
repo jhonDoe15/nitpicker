@@ -20,7 +20,11 @@ pub fn data(expression: &Expression) -> Data {
             }
         }
         Expression::ArrayExpression(array) => Data::List(
-            array.elements.iter().map(|element| element.as_expression().map_or(Data::Other, data)).collect(),
+            array
+                .elements
+                .iter()
+                .map(|element| element.as_expression().map_or(Data::Other, data))
+                .collect(),
         ),
         Expression::ObjectExpression(object) => Data::Object(
             object

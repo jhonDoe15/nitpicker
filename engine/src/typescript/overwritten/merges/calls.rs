@@ -5,7 +5,17 @@ use oxc_ast::ast::{Argument, CallExpression, ChainElement, Expression, FunctionB
 use oxc_ast::ast::{NewExpression, Statement};
 use oxc_span::GetSpan;
 
-const MERGING: [&str; 9] = ["concat", "join", "extend", "assign", "cn", "cx", "clsx", "classnames", "twMerge"];
+const MERGING: [&str; 9] = [
+    "concat",
+    "join",
+    "extend",
+    "assign",
+    "cn",
+    "cx",
+    "clsx",
+    "classnames",
+    "twMerge",
+];
 const MERGING_STARTS: [&str; 6] = ["merge", "compose", "combine", "chain", "deepMerge", "deepmerge"];
 const CONVERTING: [&str; 5] = ["String", "Number", "BigInt", "parseInt", "parseFloat"];
 /// Methods that copy a list when nothing is passed to them.
@@ -19,7 +29,9 @@ fn merges(name: &str) -> bool {
 
 impl<'b> Sought<'_, 'b> {
     pub fn chained(&self, expression: &'b Expression<'b>) -> Made {
-        let Expression::ChainExpression(chain) = expression else { return Made::No };
+        let Expression::ChainExpression(chain) = expression else {
+            return Made::No;
+        };
         match &chain.expression {
             ChainElement::CallExpression(call) => self.call(call),
             ChainElement::TSNonNullExpression(cast) => self.of(&cast.expression),
@@ -41,7 +53,10 @@ impl<'b> Sought<'_, 'b> {
             _ => return Made::No,
         };
         if REMEMBERED.contains(&name) {
-            return arguments.into_iter().next().map_or(Made::No, |function| self.remembered(name, function));
+            return arguments
+                .into_iter()
+                .next()
+                .map_or(Made::No, |function| self.remembered(name, function));
         }
         if let Some(receiver) = receiver
             && call.arguments.is_empty()
@@ -59,7 +74,9 @@ impl<'b> Sought<'_, 'b> {
         if !merges(name) {
             return Made::No;
         }
-        let parts = arguments.filter(|argument| !empty(argument)).map(|argument| self.of(argument));
+        let parts = arguments
+            .filter(|argument| !empty(argument))
+            .map(|argument| self.of(argument));
         let mut parts: Vec<Made> = parts.collect();
         if matches!(name, "concat") && receiver.is_some() {
             parts.push(Made::No);
@@ -85,7 +102,9 @@ impl<'b> Sought<'_, 'b> {
         if name == "useCallback" {
             return self.of(function);
         }
-        let Expression::ArrowFunctionExpression(arrow) = function.get_inner_expression() else { return Made::No };
+        let Expression::ArrowFunctionExpression(arrow) = function.get_inner_expression() else {
+            return Made::No;
+        };
         if let Some(value) = arrow.get_expression() {
             return self.of(value);
         }
@@ -97,7 +116,9 @@ impl<'b> Sought<'_, 'b> {
     }
 
     pub fn constructed(&self, made: &'b NewExpression<'b>) -> Made {
-        let Expression::Identifier(identifier) = &made.callee else { return Made::No };
+        let Expression::Identifier(identifier) = &made.callee else {
+            return Made::No;
+        };
         let mut arguments = made.arguments.iter().filter_map(Argument::as_expression);
         if identifier.name == "Date" {
             return self.changed_if(arguments);
@@ -114,7 +135,9 @@ impl<'b> Sought<'_, 'b> {
         if self.inputs.path(callee).as_ref() == Some(&self.path) {
             return true;
         }
-        let Expression::StaticMemberExpression(member) = callee else { return false };
+        let Expression::StaticMemberExpression(member) = callee else {
+            return false;
+        };
         matches!(member.property.name.as_str(), "call" | "apply")
             && self.inputs.path(&member.object).as_ref() == Some(&self.path)
     }

@@ -28,7 +28,9 @@ fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
         return callee.name().map(|name| name.into_owned());
     }
-    let property = callee.node("property").filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
+    let property = callee
+        .node("property")
+        .filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
     property.name().map(|name| name.into_owned())
 }
 
@@ -42,12 +44,24 @@ fn key_name(property: Node) -> Option<String> {
 
 fn initializer_of<'s>(origins: &Origins<'_, '_, 's>, node: Node<'s>) -> Option<Node<'s>> {
     let definitions = defs(origins.scopes, node);
-    let definition = definitions.first().filter(|definition| definition.kind == DefKind::Variable)?;
+    let definition = definitions
+        .first()
+        .filter(|definition| definition.kind == DefKind::Variable)?;
     definition.node.node("init")
 }
 
-fn steps_of<'s>(origins: &Origins<'_, '_, 's>, node: Node<'s>, sensitive: bool, walk: &mut Walk) -> Vec<(Node<'s>, bool)> {
-    let children = |nodes: Vec<Node<'s>>| nodes.into_iter().map(|child| (unwrapped(child), sensitive)).collect::<Vec<_>>();
+fn steps_of<'s>(
+    origins: &Origins<'_, '_, 's>,
+    node: Node<'s>,
+    sensitive: bool,
+    walk: &mut Walk,
+) -> Vec<(Node<'s>, bool)> {
+    let children = |nodes: Vec<Node<'s>>| {
+        nodes
+            .into_iter()
+            .map(|child| (unwrapped(child), sensitive))
+            .collect::<Vec<_>>()
+    };
     match node.kind() {
         "ObjectExpression" => {
             let mut found = Vec::new();
@@ -65,7 +79,10 @@ fn steps_of<'s>(origins: &Origins<'_, '_, 's>, node: Node<'s>, sensitive: bool, 
         "CallExpression" => {
             walk.splat = walk.splat || node.node("callee").and_then(callee_name).as_deref() == Some("splat");
             if sensitive && !walk.unresolved {
-                let module = node.node("callee").and_then(|callee| origins.module_reference(callee)).map(|reference| reference.module);
+                let module = node
+                    .node("callee")
+                    .and_then(|callee| origins.module_reference(callee))
+                    .map(|reference| reference.module);
                 walk.unresolved = !matches!(module.as_deref(), Some("winston" | "logform"));
             }
             children(node.nodes("arguments"))

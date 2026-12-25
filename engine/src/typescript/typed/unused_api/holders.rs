@@ -27,8 +27,12 @@ pub fn calls_of(uses: &Uses, function: u32) -> Vec<u32> {
     let holder = outer
         .take_while(|node| table.kind(*node) == K::VARIABLE_DECLARATION || unwrap_expression(table, *node) != *node)
         .find(|node| table.kind(*node) == K::VARIABLE_DECLARATION);
-    let name = table.child(function, "name").or_else(|| holder.and_then(|holder| table.child(holder, "name")));
-    let found = name.filter(|_| table.kind(function) != K::METHOD_DECLARATION).and_then(|name| uses.of_variable(name));
+    let name = table
+        .child(function, "name")
+        .or_else(|| holder.and_then(|holder| table.child(holder, "name")));
+    let found = name
+        .filter(|_| table.kind(function) != K::METHOD_DECLARATION)
+        .and_then(|name| uses.of_variable(name));
     let mut found = found.unwrap_or_default();
     found.retain(|node| {
         table.parent(*node).is_some_and(|parent| {
@@ -39,20 +43,29 @@ pub fn calls_of(uses: &Uses, function: u32) -> Vec<u32> {
 }
 
 pub fn is_in_object(table: &NodeTable, member: u32) -> bool {
-    table.parent(member).is_some_and(|object| table.kind(object) == K::OBJECT_LITERAL_EXPRESSION)
+    table
+        .parent(member)
+        .is_some_and(|object| table.kind(object) == K::OBJECT_LITERAL_EXPRESSION)
 }
 
 /// `list.filter`, whose call gives values of the list back.
 pub fn is_kept_by(table: &NodeTable, access: u32) -> bool {
     table.kind(access) == K::PROPERTY_ACCESS_EXPRESSION
         && callee_name(table, access).is_some_and(|name| KEEPING.contains(&name.as_str()))
-        && table.parent(access).is_some_and(|call| table.child(call, "expression") == Some(access))
+        && table
+            .parent(access)
+            .is_some_and(|call| table.child(call, "expression") == Some(access))
 }
 
 /// `list.filter(isShown)`, where a function by its name tells which values are kept.
 pub fn is_kept_by_name(table: &NodeTable, access: u32) -> bool {
-    let given = table.parent(access).map(|call| table.listed(call, "arguments")).unwrap_or_default();
-    given.first().is_some_and(|first| matches!(table.kind(*first), K::IDENTIFIER | K::PROPERTY_ACCESS_EXPRESSION))
+    let given = table
+        .parent(access)
+        .map(|call| table.listed(call, "arguments"))
+        .unwrap_or_default();
+    given
+        .first()
+        .is_some_and(|first| matches!(table.kind(*first), K::IDENTIFIER | K::PROPERTY_ACCESS_EXPRESSION))
 }
 
 /// Whether the call at `parent` calls the function that `node` stands for, or gives it to code that calls it at once.
@@ -66,16 +79,27 @@ pub fn is_called_by(table: &NodeTable, parent: u32, node: u32) -> bool {
 /// when the object itself goes further.
 pub fn object_places(uses: &Uses, member: u32) -> Option<Vec<u32>> {
     let table = uses.table;
-    let key = table.child(member, "name").and_then(|name| literal_key_name(table, name));
+    let key = table
+        .child(member, "name")
+        .and_then(|name| literal_key_name(table, name));
     let mut object = table.parent(member)?;
-    while let Some(outer) = table.parent(object).filter(|outer| unwrap_expression(table, *outer) != *outer) {
+    while let Some(outer) = table
+        .parent(object)
+        .filter(|outer| unwrap_expression(table, *outer) != *outer)
+    {
         object = outer;
     }
-    let holder = table.parent(object).filter(|holder| table.kind(*holder) == K::VARIABLE_DECLARATION)?;
-    let name = table.child(holder, "name").filter(|name| table.kind(*name) == K::IDENTIFIER)?;
+    let holder = table
+        .parent(object)
+        .filter(|holder| table.kind(*holder) == K::VARIABLE_DECLARATION)?;
+    let name = table
+        .child(holder, "name")
+        .filter(|name| table.kind(*name) == K::IDENTIFIER)?;
     let mut found = Vec::new();
     for used in uses.of_variable(name)? {
-        let access = table.parent(used).filter(|access| table.child(*access, "expression") == Some(used))?;
+        let access = table
+            .parent(used)
+            .filter(|access| table.child(*access, "expression") == Some(used))?;
         match table.kind(access) {
             K::ELEMENT_ACCESS_EXPRESSION => found.push(access),
             K::PROPERTY_ACCESS_EXPRESSION => {

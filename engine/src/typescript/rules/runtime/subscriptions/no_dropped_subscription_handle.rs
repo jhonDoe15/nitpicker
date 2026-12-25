@@ -10,13 +10,23 @@ const RULE: &str = "no-dropped-subscription-handle";
 const DROPPED: &str = "The handle returned by {{name}}(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.";
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let source = context.file.text;
     let mut found = Vec::new();
     for statement in view.nodes().filter(|node| node.is("ExpressionStatement")) {
-        let Some(expression) = statement.node("expression") else { continue };
-        let call = if expression.is("ChainExpression") { expression.node("expression") } else { Some(expression) };
-        let Some(call) = call.filter(|call| call.is("CallExpression")) else { continue };
+        let Some(expression) = statement.node("expression") else {
+            continue;
+        };
+        let call = if expression.is("ChainExpression") {
+            expression.node("expression")
+        } else {
+            Some(expression)
+        };
+        let Some(call) = call.filter(|call| call.is("CallExpression")) else {
+            continue;
+        };
         if subscribing_name(call).is_none() {
             continue;
         }

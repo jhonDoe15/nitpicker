@@ -1,12 +1,12 @@
 //! FloggerMessageFormat and FloggerStringConcatenation: `log` calls whose format string is wrong.
-use crate::engine::nodes::java_kinds::Tag;
-use super::consts::{constant, Const};
+use super::Context;
+use super::consts::{Const, constant};
 use super::fixes::Fix;
 use super::java_quote::quote;
 use super::odd_calls::receiver_class;
 use super::parts::arguments;
 use super::positions::preferred;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::java::types::expr::literal_text;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -14,9 +14,19 @@ use tree_sitter::Node;
 /// `instanceMethod().onDescendantOf("com.google.common.flogger.LoggingApi").named("log")`.
 fn is_log_call(context: &Context, call: Node) -> bool {
     call.kind() == "method_invocation"
-        && call.child_by_field_name("name").is_some_and(|name| context.text(name) == "log")
-        && context.resolver.resolve_call(call).is_some_and(|resolved| !resolved.method.is_static)
-        && receiver_class(context, call).is_some_and(|receiver| context.resolver.index.is_subtype(&receiver, "com.google.common.flogger.LoggingApi"))
+        && call
+            .child_by_field_name("name")
+            .is_some_and(|name| context.text(name) == "log")
+        && context
+            .resolver
+            .resolve_call(call)
+            .is_some_and(|resolved| !resolved.method.is_static)
+        && receiver_class(context, call).is_some_and(|receiver| {
+            context
+                .resolver
+                .index
+                .is_subtype(&receiver, "com.google.common.flogger.LoggingApi")
+        })
 }
 
 /// The source with each `{0}` to `{9}` turned into `%s`, `None` when it has none.
@@ -43,8 +53,12 @@ pub fn flogger_message_format(context: &Context, call: Node) {
     if call.tag() != "method_invocation" || !is_log_call(context, call) {
         return;
     }
-    let Some(format) = arguments(call).first().copied() else { return };
-    let Some(Const::Str(value)) = constant(context, format) else { return };
+    let Some(format) = arguments(call).first().copied() else {
+        return;
+    };
+    let Some(Const::Str(value)) = constant(context, format) else {
+        return;
+    };
     if replace_placeholders(&value).is_none() {
         return;
     }
@@ -66,7 +80,12 @@ fn format_specifier(context: &Context, piece: Node) -> char {
 
 fn collect_pieces<'t>(context: &Context, node: Node<'t>, pieces: &mut Vec<Node<'t>>) {
     match node.kind() {
-        "binary_expression" if node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "+") && context.resolver.type_is(node, "java.lang.String") => {
+        "binary_expression"
+            if node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "+")
+                && context.resolver.type_is(node, "java.lang.String") =>
+        {
             if let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) {
                 collect_pieces(context, left, pieces);
                 collect_pieces(context, right, pieces);
@@ -85,7 +104,13 @@ pub fn flogger_string_concatenation(context: &Context, call: Node) {
     if call.tag() != "method_invocation" || !is_log_call(context, call) {
         return;
     }
-    let Some(argument) = arguments(call).first().copied().filter(|argument| argument.kind() == "binary_expression") else { return };
+    let Some(argument) = arguments(call)
+        .first()
+        .copied()
+        .filter(|argument| argument.kind() == "binary_expression")
+    else {
+        return;
+    };
     if matches!(constant(context, argument), Some(Const::Str(_))) {
         return;
     }
@@ -95,7 +120,9 @@ pub fn flogger_string_concatenation(context: &Context, call: Node) {
     let mut formatted: Vec<&str> = Vec::new();
     for piece in pieces {
         if piece.kind() == "string_literal" {
-            let Some(text) = literal_text(context.file, piece) else { return };
+            let Some(text) = literal_text(context.file, piece) else {
+                return;
+            };
             format.push_str(&text);
         } else {
             format.push('%');
@@ -107,5 +134,11 @@ pub fn flogger_string_concatenation(context: &Context, call: Node) {
     let replacement = format!("{constant_expression}, {}", formatted.join(", "));
     let fix = Fix::replace(argument.start_byte(), argument.end_byte(), replacement);
     let message = "Prefer string formatting using printf placeholders (e.g. %s) instead of string concatenation";
-    context.report_fixed("FloggerStringConcatenation", call, preferred(context, call), message, &[fix]);
+    context.report_fixed(
+        "FloggerStringConcatenation",
+        call,
+        preferred(context, call),
+        message,
+        &[fix],
+    );
 }

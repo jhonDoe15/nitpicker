@@ -41,7 +41,12 @@ struct Taken {
 pub fn note_element_reads(analysis: &mut Analysis, path: &str, table: &NodeTable, nodes: &[u32]) {
     for node in nodes.iter().copied() {
         if let Some((owner, reads)) = element_reads(table, node) {
-            analysis.registry.outside.taken.push(Taken { path: path.to_string(), node, owner, reads });
+            analysis.registry.outside.taken.push(Taken {
+                path: path.to_string(),
+                node,
+                owner,
+                reads,
+            });
         }
     }
 }
@@ -51,7 +56,13 @@ pub fn note_element_reads(analysis: &mut Analysis, path: &str, table: &NodeTable
 pub fn settle_element_reads(analysis: &mut Analysis) -> Result<(), String> {
     let mut origins: Option<Origins> = None;
     let mut open = Vec::new();
-    for Taken { path, node, owner, reads } in std::mem::take(&mut analysis.registry.outside.taken) {
+    for Taken {
+        path,
+        node,
+        owner,
+        reads,
+    } in std::mem::take(&mut analysis.registry.outside.taken)
+    {
         if !may_be_element(analysis, &path, owner)? {
             continue;
         }
@@ -85,16 +96,28 @@ fn note_open_reads(analysis: &mut Analysis, open: Vec<(String, Vec<String>, Read
     let loads = Loads::of_project(analysis)?;
     for (path, components, reads) in open {
         let loaders = loads.loaders_of(&path);
-        let targets = analysis.registry.targets.iter().filter(|target| loaders.contains(&target.file_name));
+        let targets = analysis
+            .registry
+            .targets
+            .iter()
+            .filter(|target| loaders.contains(&target.file_name));
         let nearby = targets.map(|target| target.name.clone()).collect();
-        analysis.registry.outside.elements.note(OpenRead { reads, components, loaders, nearby });
+        analysis.registry.outside.elements.note(OpenRead {
+            reads,
+            components,
+            loaders,
+            nearby,
+        });
     }
     Ok(())
 }
 
 /// The files that are part of the program itself, not of its tests.
 pub fn production_files(analysis: &Analysis) -> Vec<String> {
-    let files = analysis.files.iter().filter(|path| analysis.input.files[*path].role == "production");
+    let files = analysis
+        .files
+        .iter()
+        .filter(|path| analysis.input.files[*path].role == "production");
     files.cloned().collect()
 }
 
@@ -113,7 +136,13 @@ pub fn note_typed_targets(
             _ => None,
         })
         .filter(|name| may_be_target(*name))
-        .filter_map(|name| if table.kind(name) == K::QUALIFIED_NAME { table.child(name, "right") } else { Some(name) })
+        .filter_map(|name| {
+            if table.kind(name) == K::QUALIFIED_NAME {
+                table.child(name, "right")
+            } else {
+                Some(name)
+            }
+        })
         .collect();
     symbols_ahead(analysis, path, table, &named);
     for name in named {
@@ -126,14 +155,23 @@ pub fn note_typed_targets(
 
 /// Keeps a member unread only when nothing outside its component reads it either.
 pub fn settle(analysis: &mut Analysis) -> Result<(), String> {
-    let known: HashSet<String> = analysis.registry.targets.iter().map(|target| target.name.clone()).collect();
+    let known: HashSet<String> = analysis
+        .registry
+        .targets
+        .iter()
+        .map(|target| target.name.clone())
+        .collect();
     settle_markers(analysis, &known)?;
     let registry = &mut analysis.registry;
     let mut read_elsewhere: HashMap<String, bool> = HashMap::new();
     for (index, target) in registry.targets.iter_mut().enumerate() {
         for member in &mut target.members {
             member.unread &= !registry.outside.typed.contains(&index)
-                && !registry.outside.read.get(&index).is_some_and(|reads| reads.may_read(&member.name))
+                && !registry
+                    .outside
+                    .read
+                    .get(&index)
+                    .is_some_and(|reads| reads.may_read(&member.name))
                 && !registry.outside.elements.may_read(index, &member.name, &known);
             *read_elsewhere.entry(member.declaration.clone()).or_default() |= !member.unread;
         }

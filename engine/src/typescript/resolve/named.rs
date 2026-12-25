@@ -1,6 +1,8 @@
 //! The modules a file names: imports, re-exports, `require` and `import()` with a literal specifier.
 use oxc_ast::ast::{Argument, CallExpression, ExportAllDeclaration, ExportFromDeclaration, Expression};
-use oxc_ast::ast::{ImportDeclaration, ImportExpression, TSImportEqualsDeclaration, TSModuleReference, TemplateLiteral};
+use oxc_ast::ast::{
+    ImportDeclaration, ImportExpression, TSImportEqualsDeclaration, TSModuleReference, TemplateLiteral,
+};
 use oxc_ast_visit::{Visit, walk};
 use std::path::Path;
 
@@ -9,7 +11,8 @@ struct Named(Vec<String>);
 impl Named {
     fn text(&mut self, template: &TemplateLiteral) {
         if let ([only], []) = (template.quasis.as_slice(), template.expressions.as_slice()) {
-            self.0.extend(only.value.cooked.and_then(|cooked| cooked.as_str()).map(String::from));
+            self.0
+                .extend(only.value.cooked.and_then(|cooked| cooked.as_str()).map(String::from));
         }
     }
 }
@@ -61,8 +64,16 @@ impl<'a> Visit<'a> for Named {
 /// The modules the file names, or `None` when the file does not parse cleanly.
 pub(super) fn scanned(file: &Path) -> Option<Vec<String>> {
     let path = file.to_string_lossy();
-    let known = file.extension().and_then(|extension| extension.to_str()).is_some_and(|extension| crate::typescript::EXTENSIONS.contains(&extension));
-    let Some(text) = known.then(|| crate::engine::encoding::read_typescript(file).ok()).flatten() else { return Some(Vec::new()) };
+    let known = file
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| crate::typescript::EXTENSIONS.contains(&extension));
+    let Some(text) = known
+        .then(|| crate::engine::encoding::read_typescript(file).ok())
+        .flatten()
+    else {
+        return Some(Vec::new());
+    };
     super::with_side_parsed(&path, &text, |parsed| {
         let mut named = Named(Vec::new());
         named.visit_program(parsed.program);

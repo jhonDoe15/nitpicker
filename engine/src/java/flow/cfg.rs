@@ -30,8 +30,11 @@ pub struct Catch<'t> {
 }
 
 fn caught<'t>(clause: Node<'t>) -> Vec<Node<'t>> {
-    let parameter = children(clause).into_iter().find(|part| part.kind() == "catch_formal_parameter");
-    let listed = parameter.and_then(|parameter| children(parameter).into_iter().find(|part| part.kind() == "catch_type"));
+    let parameter = children(clause)
+        .into_iter()
+        .find(|part| part.kind() == "catch_formal_parameter");
+    let listed =
+        parameter.and_then(|parameter| children(parameter).into_iter().find(|part| part.kind() == "catch_type"));
     listed.map(named_children).unwrap_or_default()
 }
 
@@ -89,12 +92,34 @@ struct Builder<'t, 'f> {
 }
 
 const TYPE_PARTS: &[&str] = &[
-    "type_identifier", "generic_type", "scoped_type_identifier", "integral_type", "floating_point_type", "boolean_type", "void_type",
-    "array_type", "dimensions", "type_arguments", "annotation", "marker_annotation", "modifiers", "class_body", "annotated_type",
-    "line_comment", "block_comment", "type_parameters", "superclass", "super_interfaces",
+    "type_identifier",
+    "generic_type",
+    "scoped_type_identifier",
+    "integral_type",
+    "floating_point_type",
+    "boolean_type",
+    "void_type",
+    "array_type",
+    "dimensions",
+    "type_arguments",
+    "annotation",
+    "marker_annotation",
+    "modifiers",
+    "class_body",
+    "annotated_type",
+    "line_comment",
+    "block_comment",
+    "type_parameters",
+    "superclass",
+    "super_interfaces",
 ];
-const NESTED: &[&str] =
-    &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
+const NESTED: &[&str] = &[
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+];
 
 pub fn unwrap(node: Node) -> Node {
     crate::engine::source::unparenthesized(node)
@@ -108,7 +133,12 @@ pub fn build<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> Vec
 
 /// The same graph; with `assertions`, the test of an `assert` is run before the statement's own step, and where
 /// it fails its message is made and the statement ends the method as a `throw` would.
-pub fn build_with<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> Vec<Guard>, assertions: bool) -> Cfg<'t> {
+pub fn build_with<'t>(
+    file: &SourceFile,
+    body: Node<'t>,
+    guards: &dyn Fn(Node) -> Vec<Guard>,
+    assertions: bool,
+) -> Cfg<'t> {
     lowered(file, body, guards, assertions, false, &|_| false)
 }
 
@@ -118,14 +148,26 @@ pub fn build_either<'t>(file: &SourceFile, body: Node<'t>, covered: &dyn Fn(Node
     lowered(file, body, &|_| Vec::new(), false, true, covered)
 }
 
-fn lowered<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> Vec<Guard>, assertions: bool, maybe: bool, covered: &dyn Fn(Node) -> bool) -> Cfg<'t> {
+fn lowered<'t>(
+    file: &SourceFile,
+    body: Node<'t>,
+    guards: &dyn Fn(Node) -> Vec<Guard>,
+    assertions: bool,
+    maybe: bool,
+    covered: &dyn Fn(Node) -> bool,
+) -> Cfg<'t> {
     let mut builder = Builder {
         file,
         guards,
         assertions,
         maybe,
         covered,
-        cfg: Cfg { blocks: Vec::new(), results: HashMap::new(), end: 0, returns: Vec::new() },
+        cfg: Cfg {
+            blocks: Vec::new(),
+            results: HashMap::new(),
+            end: 0,
+            returns: Vec::new(),
+        },
         finals: Vec::new(),
         current: 0,
         targets: Vec::new(),
@@ -148,7 +190,12 @@ fn lowered<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> Vec<G
 impl<'t> Builder<'t, '_> {
     fn block(&mut self) -> usize {
         let catches = self.handlers.iter().rev().cloned().collect();
-        self.cfg.blocks.push(Block { steps: Vec::new(), exit: Exit::End, catches, copy: self.copy });
+        self.cfg.blocks.push(Block {
+            steps: Vec::new(),
+            exit: Exit::End,
+            catches,
+            copy: self.copy,
+        });
         self.cfg.blocks.len() - 1
     }
     fn step(&mut self, node: Node<'t>) {
@@ -184,7 +231,9 @@ impl<'t> Builder<'t, '_> {
                 self.current = middle;
                 self.test(node.child_by_field_name("right").expect("right"), holds, fails);
             }
-            ("unary_expression", Some("!")) => self.test(node.child_by_field_name("operand").expect("operand"), fails, holds),
+            ("unary_expression", Some("!")) => {
+                self.test(node.child_by_field_name("operand").expect("operand"), fails, holds)
+            }
             _ => {
                 self.expression(node);
                 self.leave(Exit::Branch(node, holds, fails));
@@ -233,7 +282,10 @@ impl<'t> Builder<'t, '_> {
             }
             "lambda_expression" => self.step(node),
             "method_reference" => {
-                let object = named_children(node).into_iter().next().filter(|object| !TYPE_PARTS.contains(&object.kind()));
+                let object = named_children(node)
+                    .into_iter()
+                    .next()
+                    .filter(|object| !TYPE_PARTS.contains(&object.kind()));
                 if let Some(object) = object {
                     self.expression(object);
                 }
@@ -270,7 +322,12 @@ impl<'t> Builder<'t, '_> {
                     self.parts(arguments);
                 }
                 self.step(node);
-                let written: Vec<Node> = arguments.map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+                let written: Vec<Node> = arguments
+                    .map(named_children)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|part| !part.kind().ends_with("comment"))
+                    .collect();
                 for guard in (self.guards)(node) {
                     let (tested, throws_when) = match guard {
                         Guard::Always => {
@@ -283,7 +340,11 @@ impl<'t> Builder<'t, '_> {
                     };
                     let Some(tested) = tested else { continue };
                     let (after, throws) = (self.block(), self.block());
-                    if throws_when { self.test(*tested, throws, after) } else { self.test(*tested, after, throws) }
+                    if throws_when {
+                        self.test(*tested, throws, after)
+                    } else {
+                        self.test(*tested, after, throws)
+                    }
                     self.current = after;
                 }
             }
@@ -330,7 +391,10 @@ impl<'t> Builder<'t, '_> {
             if TYPE_PARTS.contains(&part.kind()) {
                 continue;
             }
-            if matches!(part.kind(), "argument_list" | "dimensions_expr" | "array_initializer" | "element_value_array_initializer") {
+            if matches!(
+                part.kind(),
+                "argument_list" | "dimensions_expr" | "array_initializer" | "element_value_array_initializer"
+            ) {
                 self.parts(part);
             } else {
                 self.expression(part);
@@ -372,14 +436,24 @@ impl<'t> Builder<'t, '_> {
             if !fits {
                 return None;
             }
-            let to = if continues { target.continues } else { Some(target.breaks) };
+            let to = if continues {
+                target.continues
+            } else {
+                Some(target.breaks)
+            };
             to.map(|to| (to, target.finals))
         })
     }
 
     fn looped(&mut self, breaks: usize, continues: usize, body: Option<Node<'t>>) {
         let label = self.label.take();
-        self.targets.push(Target { label, breaks, continues: Some(continues), plain: true, finals: self.finals.len() });
+        self.targets.push(Target {
+            label,
+            breaks,
+            continues: Some(continues),
+            plain: true,
+            finals: self.finals.len(),
+        });
         if let Some(body) = body {
             self.statement(body);
         }
@@ -398,7 +472,10 @@ impl<'t> Builder<'t, '_> {
                 }
             }
             "local_variable_declaration" => {
-                for declarator in children(node).into_iter().filter(|child| child.kind() == "variable_declarator") {
+                for declarator in children(node)
+                    .into_iter()
+                    .filter(|child| child.kind() == "variable_declarator")
+                {
                     if let Some(value) = declarator.child_by_field_name("value") {
                         self.expression(value);
                     }
@@ -444,7 +521,11 @@ impl<'t> Builder<'t, '_> {
                 let mut cursor = node.walk();
                 let starts: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
                 for start in starts {
-                    if start.kind() == "local_variable_declaration" { self.statement(start) } else { self.expression(start) }
+                    if start.kind() == "local_variable_declaration" {
+                        self.statement(start)
+                    } else {
+                        self.expression(start)
+                    }
                 }
                 let (head, body, update, after) = (self.block(), self.block(), self.block(), self.block());
                 self.jump(head);
@@ -483,9 +564,17 @@ impl<'t> Builder<'t, '_> {
             }
             "labeled_statement" => {
                 let after = self.block();
-                let mut parts = named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment"));
+                let mut parts = named_children(node)
+                    .into_iter()
+                    .filter(|part| !part.kind().ends_with("comment"));
                 let name = parts.next().map(|name| self.text(name).to_string());
-                self.targets.push(Target { label: name.clone(), breaks: after, continues: None, plain: false, finals: self.finals.len() });
+                self.targets.push(Target {
+                    label: name.clone(),
+                    breaks: after,
+                    continues: None,
+                    plain: false,
+                    finals: self.finals.len(),
+                });
                 if let Some(inner) = parts.next() {
                     self.label = name;
                     self.statement(inner);
@@ -495,7 +584,10 @@ impl<'t> Builder<'t, '_> {
                 self.current = after;
             }
             "break_statement" | "continue_statement" => {
-                let name = named_children(node).into_iter().find(|part| part.kind() == "identifier").map(|name| self.text(name).to_string());
+                let name = named_children(node)
+                    .into_iter()
+                    .find(|part| part.kind() == "identifier")
+                    .map(|name| self.text(name).to_string());
                 match self.target(name.as_deref(), node.kind() == "continue_statement") {
                     Some((to, finals)) => {
                         self.unwind(finals);
@@ -520,7 +612,9 @@ impl<'t> Builder<'t, '_> {
                 self.dead();
             }
             "yield_statement" => {
-                let value = named_children(node).into_iter().find(|part| !part.kind().ends_with("comment"));
+                let value = named_children(node)
+                    .into_iter()
+                    .find(|part| !part.kind().ends_with("comment"));
                 if let Some(value) = value {
                     self.expression(value);
                     if let Some((switch, _)) = self.switches.last() {
@@ -537,13 +631,19 @@ impl<'t> Builder<'t, '_> {
             "switch_expression" => self.switch(node, true),
             "synchronized_statement" => {
                 for part in named_children(node) {
-                    if part.kind() == "block" { self.statement(part) } else { self.expression(part) }
+                    if part.kind() == "block" {
+                        self.statement(part)
+                    } else {
+                        self.expression(part)
+                    }
                 }
             }
             // Assertions count as switched off unless asked for, as NullAway assumes by default: the test is never
             // run. The statement is still a step, for an analysis that wants to know a test was written there.
             "assert_statement" if self.maybe => {
-                let Some(test) = node.named_child(0) else { return self.step(node) };
+                let Some(test) = node.named_child(0) else {
+                    return self.step(node);
+                };
                 let (check, holds, fails, after) = (self.block(), self.block(), self.block(), self.block());
                 self.leave(Exit::Any(vec![check, after]));
                 self.current = check;
@@ -558,7 +658,9 @@ impl<'t> Builder<'t, '_> {
                 self.current = after;
             }
             "assert_statement" => {
-                let Some(test) = node.named_child(0).filter(|_| self.assertions) else { return self.step(node) };
+                let Some(test) = node.named_child(0).filter(|_| self.assertions) else {
+                    return self.step(node);
+                };
                 let (holds, fails, after) = (self.block(), self.block(), self.block());
                 self.test(test, holds, fails);
                 self.current = fails;
@@ -585,14 +687,23 @@ impl<'t> Builder<'t, '_> {
 
     fn guarded(&mut self, node: Node<'t>) {
         let after = self.block();
-        let clauses: Vec<Node> = children(node).into_iter().filter(|part| part.kind() == "catch_clause").collect();
+        let clauses: Vec<Node> = children(node)
+            .into_iter()
+            .filter(|part| part.kind() == "catch_clause")
+            .collect();
         let last = children(node).into_iter().find(|part| part.kind() == "finally_clause");
         let landing = last.map(|_| self.block());
         let thrown = last.map(|_| self.block());
         let handlers: Vec<usize> = clauses.iter().map(|_| self.block()).collect();
         let next = landing.unwrap_or(after);
-        let everything = thrown.map(|block| Catch { block, types: Vec::new() });
-        let typed = clauses.iter().zip(&handlers).map(|(clause, block)| Catch { block: *block, types: caught(*clause) });
+        let everything = thrown.map(|block| Catch {
+            block,
+            types: Vec::new(),
+        });
+        let typed = clauses.iter().zip(&handlers).map(|(clause, block)| Catch {
+            block: *block,
+            types: caught(*clause),
+        });
         self.handlers.push(typed.chain(everything.clone()).collect());
         let open = self.handlers.len() - 1;
         let marked = self.finals.len();
@@ -624,7 +735,10 @@ impl<'t> Builder<'t, '_> {
             let inner = self.block();
             self.cfg.blocks[*handler].exit = Exit::Jump(inner);
             self.current = inner;
-            if let Some(parameter) = children(*clause).into_iter().find(|part| part.kind() == "catch_formal_parameter") {
+            if let Some(parameter) = children(*clause)
+                .into_iter()
+                .find(|part| part.kind() == "catch_formal_parameter")
+            {
                 self.step(parameter);
             }
             if let Some(body) = clause.child_by_field_name("body") {
@@ -668,10 +782,16 @@ impl<'t> Builder<'t, '_> {
         let head = self.current;
         let after = self.block();
         let cases: Vec<Node> = node.child_by_field_name("body").map(named_children).unwrap_or_default();
-        let cases: Vec<Node> = cases.into_iter().filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule")).collect();
+        let cases: Vec<Node> = cases
+            .into_iter()
+            .filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule"))
+            .collect();
         let blocks: Vec<usize> = cases.iter().map(|_| self.block()).collect();
         let total = cases.iter().any(|case| {
-            children(*case).into_iter().filter(|part| part.kind() == "switch_label").any(|label| self.text(label).starts_with("default") || self.text(label).contains("default"))
+            children(*case)
+                .into_iter()
+                .filter(|part| part.kind() == "switch_label")
+                .any(|label| self.text(label).starts_with("default") || self.text(label).contains("default"))
         });
         let rules = cases.iter().any(|case| case.kind() == "switch_rule");
         let total = total || (self.covered)(node);
@@ -683,13 +803,22 @@ impl<'t> Builder<'t, '_> {
             exits.push(after);
         }
         self.cfg.blocks[head].exit = Exit::Any(exits);
-        self.targets.push(Target { label: None, breaks: after, continues: None, plain: true, finals: self.finals.len() });
+        self.targets.push(Target {
+            label: None,
+            breaks: after,
+            continues: None,
+            plain: true,
+            finals: self.finals.len(),
+        });
         self.switches.push((node.id(), after));
         for (position, case) in cases.iter().enumerate() {
             self.current = blocks[position];
             for label in children(*case).into_iter().filter(|part| part.kind() == "switch_label") {
                 self.step(label);
-                let guard = named_children(label).into_iter().find(|part| part.kind() == "guard").and_then(|guard| guard.named_child(0));
+                let guard = named_children(label)
+                    .into_iter()
+                    .find(|part| part.kind() == "guard")
+                    .and_then(|guard| guard.named_child(0));
                 if let Some(test) = guard.filter(|_| self.maybe) {
                     let holds = self.block();
                     self.test(test, holds, blocks.get(position + 1).copied().unwrap_or(after));
@@ -697,11 +826,16 @@ impl<'t> Builder<'t, '_> {
                 }
             }
             if case.kind() == "switch_rule" {
-                for part in named_children(*case).into_iter().filter(|part| part.kind() != "switch_label") {
+                for part in named_children(*case)
+                    .into_iter()
+                    .filter(|part| part.kind() != "switch_label")
+                {
                     match part.kind() {
                         "expression_statement" => {
                             self.parts(part);
-                            let value = named_children(part).into_iter().find(|value| !value.kind().ends_with("comment"));
+                            let value = named_children(part)
+                                .into_iter()
+                                .find(|value| !value.kind().ends_with("comment"));
                             self.cfg.results.entry(node.id()).or_default().extend(value);
                         }
                         _ => self.statement(part),
@@ -730,21 +864,35 @@ impl<'t> Builder<'t, '_> {
         }
         let after = self.block();
         let cases: Vec<Node> = node.child_by_field_name("body").map(named_children).unwrap_or_default();
-        let cases: Vec<Node> = cases.into_iter().filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule")).collect();
+        let cases: Vec<Node> = cases
+            .into_iter()
+            .filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule"))
+            .collect();
         let bodies: Vec<usize> = cases.iter().map(|_| self.block()).collect();
-        let defaulted = |label: Node| label.child(0).is_some_and(|word| word.kind() == "default") || children(label).iter().any(|part| part.kind() == "default");
+        let defaulted = |label: Node| {
+            label.child(0).is_some_and(|word| word.kind() == "default")
+                || children(label).iter().any(|part| part.kind() == "default")
+        };
         let mut labels: Vec<(Node, usize)> = Vec::new();
         let mut defaults: Vec<(Node, usize)> = Vec::new();
         for (position, case) in cases.iter().enumerate() {
             for label in children(*case).into_iter().filter(|part| part.kind() == "switch_label") {
-                if defaulted(label) { defaults.push((label, position)) } else { labels.push((label, position)) }
+                if defaulted(label) {
+                    defaults.push((label, position))
+                } else {
+                    labels.push((label, position))
+                }
             }
         }
         let assumed = defaults.is_empty() && (self.covered)(node);
         let terminal = if assumed { labels.pop() } else { None };
         for (label, position) in labels {
             self.step(label);
-            if let Some(guard) = named_children(label).into_iter().find(|part| part.kind() == "guard").and_then(|guard| guard.named_child(0)) {
+            if let Some(guard) = named_children(label)
+                .into_iter()
+                .find(|part| part.kind() == "guard")
+                .and_then(|guard| guard.named_child(0))
+            {
                 self.expression(guard);
             }
             let next = self.block();
@@ -753,16 +901,27 @@ impl<'t> Builder<'t, '_> {
         }
         let last = defaults.first().or(terminal.as_ref()).map(|(_, position)| *position);
         self.jump(last.map_or(after, |position| bodies[position]));
-        self.targets.push(Target { label: None, breaks: after, continues: None, plain: true, finals: self.finals.len() });
+        self.targets.push(Target {
+            label: None,
+            breaks: after,
+            continues: None,
+            plain: true,
+            finals: self.finals.len(),
+        });
         self.switches.push((node.id(), after));
         for (position, case) in cases.iter().enumerate() {
             self.current = bodies[position];
             if case.kind() == "switch_rule" {
-                for part in named_children(*case).into_iter().filter(|part| part.kind() != "switch_label") {
+                for part in named_children(*case)
+                    .into_iter()
+                    .filter(|part| part.kind() != "switch_label")
+                {
                     match part.kind() {
                         "expression_statement" => {
                             self.parts(part);
-                            let value = named_children(part).into_iter().find(|value| !value.kind().ends_with("comment"));
+                            let value = named_children(part)
+                                .into_iter()
+                                .find(|value| !value.kind().ends_with("comment"));
                             self.cfg.results.entry(node.id()).or_default().extend(value);
                         }
                         _ => self.statement(part),
@@ -771,8 +930,13 @@ impl<'t> Builder<'t, '_> {
                 self.jump(after);
             } else {
                 self.statement(*case);
-                let leaves = Some(position) == defaults.first().map(|(_, at)| *at) || Some(position) == terminal.map(|(_, at)| at);
-                self.jump(if leaves { after } else { bodies.get(position + 1).copied().unwrap_or(after) });
+                let leaves = Some(position) == defaults.first().map(|(_, at)| *at)
+                    || Some(position) == terminal.map(|(_, at)| at);
+                self.jump(if leaves {
+                    after
+                } else {
+                    bodies.get(position + 1).copied().unwrap_or(after)
+                });
             }
         }
         self.switches.pop();

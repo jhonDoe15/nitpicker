@@ -47,7 +47,9 @@ struct IndexInfo {
 }
 
 pub fn compiler_path(path: &str) -> String {
-    let absolute = std::path::absolute(path).map(|absolute| absolute.to_string_lossy().into_owned()).unwrap_or_else(|_| path.to_string());
+    let absolute = std::path::absolute(path)
+        .map(|absolute| absolute.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| path.to_string());
     absolute.replace('\\', "/")
 }
 
@@ -59,7 +61,23 @@ impl Types {
     /// The rules' questions against a session that is open already.
     pub fn on(session: Session) -> Types {
         let program = session.files.iter().cloned().collect();
-        Types { session, program, file: String::new(), offsets: Utf16::of(""), apparent: HashMap::new(), parts: HashMap::new(), owners: HashMap::new(), answers: HashMap::new(), files: HashMap::new(), located: HashMap::new(), ahead: Ahead::default(), kept: HashMap::new(), sequelize_inits: HashMap::new(), stores: HashMap::new(), refused: None }
+        Types {
+            session,
+            program,
+            file: String::new(),
+            offsets: Utf16::of(""),
+            apparent: HashMap::new(),
+            parts: HashMap::new(),
+            owners: HashMap::new(),
+            answers: HashMap::new(),
+            files: HashMap::new(),
+            located: HashMap::new(),
+            ahead: Ahead::default(),
+            kept: HashMap::new(),
+            sequelize_inits: HashMap::new(),
+            stores: HashMap::new(),
+            refused: None,
+        }
     }
 
     /// The session, for the next project of a shared server.
@@ -139,7 +157,8 @@ impl Types {
         if let Some(known) = self.parts.get(&kind.id) {
             return Rc::clone(known);
         }
-        let found: Result<Option<Vec<Type>>, String> = self.session.ask("getTypesOfType", json!({ "objectId": kind.id }));
+        let found: Result<Option<Vec<Type>>, String> =
+            self.session.ask("getTypesOfType", json!({ "objectId": kind.id }));
         let found = Rc::new(self.answered(found).unwrap_or_default());
         if self.refused.is_none() {
             self.parts.insert(kind.id, Rc::clone(&found));
@@ -153,7 +172,12 @@ impl Types {
     }
 
     /// A question about one type, asked once for the run.
-    pub(crate) fn about<T: DeserializeOwned + Default>(&mut self, method: &'static str, kind: u64, parameters: serde_json::Value) -> T {
+    pub(crate) fn about<T: DeserializeOwned + Default>(
+        &mut self,
+        method: &'static str,
+        kind: u64,
+        parameters: serde_json::Value,
+    ) -> T {
         if let Some(known) = self.answers.get(&(method, kind)) {
             return serde_json::from_value(known.clone()).unwrap_or_default();
         }
@@ -197,8 +221,13 @@ impl Types {
     }
 
     pub fn signature_count(&mut self, kind: &Type, construct: bool) -> usize {
-        let method = if construct { "getSignaturesOfType:construct" } else { "getSignaturesOfType" };
-        let found: Option<Vec<serde_json::Value>> = self.about(method, kind.id, json!({ "type": kind.id, "kind": u8::from(construct) }));
+        let method = if construct {
+            "getSignaturesOfType:construct"
+        } else {
+            "getSignaturesOfType"
+        };
+        let found: Option<Vec<serde_json::Value>> =
+            self.about(method, kind.id, json!({ "type": kind.id, "kind": u8::from(construct) }));
         found.map_or(0, |signatures| signatures.len())
     }
 
@@ -214,11 +243,14 @@ impl Types {
 
     /// Whether the file of a declaration is a default library file.
     pub fn file_kind(&mut self, declaration: &str) -> FileKind {
-        let Some((_, _, path)) = parse_handle(declaration) else { return FileKind::default() };
+        let Some((_, _, path)) = parse_handle(declaration) else {
+            return FileKind::default();
+        };
         if let Some(known) = self.files.get(path) {
             return *known;
         }
-        let found: Result<Option<FileKind>, String> = self.session.ask("getSourceFileMetadata", json!({ "file": path }));
+        let found: Result<Option<FileKind>, String> =
+            self.session.ask("getSourceFileMetadata", json!({ "file": path }));
         let found = self.answered(found).unwrap_or_default();
         if self.refused.is_none() {
             self.files.insert(path.to_string(), found);
@@ -252,7 +284,8 @@ impl Types {
 
     /// The same for a call or `new` expression of any file of the program, by its handle.
     pub fn resolved_declaration_of(&mut self, call: &str) -> Option<String> {
-        let found: Result<Option<Signature>, String> = self.session.ask("getResolvedSignature", json!({ "location": call }));
+        let found: Result<Option<Signature>, String> =
+            self.session.ask("getResolvedSignature", json!({ "location": call }));
         self.answered(found)?.declaration
     }
 
@@ -268,11 +301,17 @@ impl Types {
         }
         let mut names = Vec::new();
         for parameter in table.listed(index, "parameters") {
-            let name = table.child(parameter, "name").filter(|name| table.kind(*name) == kind::IDENTIFIER);
-            let Some(name) = name.filter(|_| table.child(parameter, "dotDotDotToken").is_none()) else { break };
+            let name = table
+                .child(parameter, "name")
+                .filter(|name| table.kind(*name) == kind::IDENTIFIER);
+            let Some(name) = name.filter(|_| table.child(parameter, "dotDotDotToken").is_none()) else {
+                break;
+            };
             let text = table.text(name).unwrap_or_default();
             if text != "this" {
-                let annotation = table.child(parameter, "type").map_or("", |annotation| table.node_text(annotation));
+                let annotation = table
+                    .child(parameter, "type")
+                    .map_or("", |annotation| table.node_text(annotation));
                 names.push((text.into_owned(), annotation.to_string()));
             }
         }
@@ -287,7 +326,10 @@ impl Types {
         let (index, _, path) = parse_handle(declaration)?;
         let table = self.session.table(path);
         let table = self.answered(table.map(Some))?;
-        let found = table.parent(index).and_then(|parent| table.child(parent, "name")).and_then(|name| table.text(name).map(|text| text.into_owned()));
+        let found = table
+            .parent(index)
+            .and_then(|parent| table.child(parent, "name"))
+            .and_then(|name| table.text(name).map(|text| text.into_owned()));
         self.owners.insert(declaration.to_string(), found.clone());
         found
     }

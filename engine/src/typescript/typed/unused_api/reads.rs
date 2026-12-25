@@ -17,7 +17,10 @@ pub struct Reads {
 
 impl Reads {
     fn everything() -> Reads {
-        Reads { all: true, names: HashSet::new() }
+        Reads {
+            all: true,
+            names: HashSet::new(),
+        }
     }
     pub fn may_read(&self, name: &str) -> bool {
         self.all || self.names.contains(name)
@@ -59,7 +62,9 @@ pub fn pattern_reads(table: &NodeTable, pattern: u32, reads: &mut Reads) {
         if table.child(element, "dotDotDotToken").is_some() {
             reads.all = true;
         }
-        let name = table.child(element, "propertyName").or_else(|| table.child(element, "name"));
+        let name = table
+            .child(element, "propertyName")
+            .or_else(|| table.child(element, "name"));
         reads.add(name.and_then(|name| literal_key_name(table, name)));
     }
 }
@@ -122,7 +127,10 @@ fn place_reads(
     gives_back: impl Fn(u32) -> bool,
     reads: &mut Reads,
 ) -> Option<(u32, u32)> {
-    while let Some(parent) = table.parent(object).filter(|parent| unwrap_expression(table, *parent) != *parent) {
+    while let Some(parent) = table
+        .parent(object)
+        .filter(|parent| unwrap_expression(table, *parent) != *parent)
+    {
         object = parent;
     }
     let Some(parent) = table.parent(object) else {
@@ -135,7 +143,9 @@ fn place_reads(
             reads.add(table.child(parent, "name").map(|name| text(table, name)))
         }
         K::ELEMENT_ACCESS_EXPRESSION if holds("expression") => {
-            let key = table.child(parent, "argumentExpression").map(|key| unwrap_expression(table, key));
+            let key = table
+                .child(parent, "argumentExpression")
+                .map(|key| unwrap_expression(table, key));
             reads.add(key.and_then(|key| literal_key_name(table, key).filter(|_| table.kind(key) != K::IDENTIFIER)));
         }
         K::VARIABLE_DECLARATION if holds("initializer") => match table.child(parent, "name") {
@@ -151,7 +161,9 @@ fn place_reads(
 
 /// Whether an identifier only names a member or a key, not the variable of the same name.
 pub fn is_member_name(table: &NodeTable, identifier: u32) -> bool {
-    let Some(parent) = table.parent(identifier) else { return false };
+    let Some(parent) = table.parent(identifier) else {
+        return false;
+    };
     let named = |property: &str| table.child(parent, property) == Some(identifier);
     match table.kind(parent) {
         K::PROPERTY_ACCESS_EXPRESSION | K::PROPERTY_ASSIGNMENT | K::PROPERTY_SIGNATURE | K::JSX_ATTRIBUTE => {
@@ -166,7 +178,9 @@ pub fn is_member_name(table: &NodeTable, identifier: u32) -> bool {
 fn gives_nothing(table: &NodeTable, statement: u32) -> bool {
     match table.kind(statement) {
         K::THROW_STATEMENT => true,
-        K::RETURN_STATEMENT => table.child(statement, "expression").is_none_or(|value| is_nothing(table, value)),
+        K::RETURN_STATEMENT => table
+            .child(statement, "expression")
+            .is_none_or(|value| is_nothing(table, value)),
         _ => false,
     }
 }
@@ -178,9 +192,14 @@ fn is_nothing(table: &NodeTable, expression: u32) -> bool {
 
 /// A body that renders nothing: a placeholder, or a marker that its parent reads.
 fn renders_nothing(table: &NodeTable, function: u32) -> bool {
-    let Some(body) = table.child(function, "body") else { return true };
+    let Some(body) = table.child(function, "body") else {
+        return true;
+    };
     match table.kind(body) {
-        K::BLOCK => table.listed(body, "statements").iter().all(|statement| gives_nothing(table, *statement)),
+        K::BLOCK => table
+            .listed(body, "statements")
+            .iter()
+            .all(|statement| gives_nothing(table, *statement)),
         _ => is_nothing(table, body),
     }
 }
@@ -197,7 +216,10 @@ pub fn props_read(table: &NodeTable, function: u32) -> Reads {
     if renders_nothing(table, function) || is_compared(table, function) {
         return Reads::everything();
     }
-    let parameter = table.listed(function, "parameters").first().and_then(|first| table.child(*first, "name"));
+    let parameter = table
+        .listed(function, "parameters")
+        .first()
+        .and_then(|first| table.child(*first, "name"));
     let mut reads = Reads::default();
     let nodes = below(table, function);
     if table.kind(function) != K::ARROW_FUNCTION && nodes.iter().any(|node| is_named(table, *node, "arguments")) {

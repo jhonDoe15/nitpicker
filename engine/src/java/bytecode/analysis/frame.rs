@@ -16,7 +16,11 @@ const EMPTY_STACK: Unanalyzable = Unanalyzable("Cannot pop operand off an empty 
 
 impl<V: Value> Frame<V> {
     pub(super) fn new(locals: Vec<V>, max_stack: u16) -> Frame<V> {
-        Frame { locals: locals.len() as u16, values: locals, max_stack }
+        Frame {
+            locals: locals.len() as u16,
+            values: locals,
+            max_stack,
+        }
     }
 
     pub fn locals(&self) -> &[V] {
@@ -28,7 +32,9 @@ impl<V: Value> Frame<V> {
     }
 
     fn local(&self, index: usize) -> Analysed<&V> {
-        self.locals().get(index).ok_or(Unanalyzable("Trying to get an inexistant local variable"))
+        self.locals()
+            .get(index)
+            .ok_or(Unanalyzable("Trying to get an inexistant local variable"))
     }
 
     fn set_local(&mut self, index: usize, value: V) -> Analysed<()> {
@@ -82,7 +88,13 @@ impl<V: Value> Frame<V> {
     }
 
     /// `Frame.execute`: pops the operands of the instruction at node `at` and pushes its result.
-    pub(super) fn execute<I>(&mut self, at: usize, insn: &Insn, interpreter: &mut I, returns: Option<&V>) -> Analysed<()>
+    pub(super) fn execute<I>(
+        &mut self,
+        at: usize,
+        insn: &Insn,
+        interpreter: &mut I,
+        returns: Option<&V>,
+    ) -> Analysed<()>
     where
         I: Interpreter<Value = V>,
     {
@@ -118,7 +130,15 @@ impl<V: Value> Frame<V> {
                 let value = interpreter.unary_operation(at, insn, &operand)?;
                 self.push(value)?;
             }
-            IFEQ..=IFLE | TABLESWITCH | LOOKUPSWITCH | PUTSTATIC | ATHROW | MONITORENTER | MONITOREXIT | IFNULL | IFNONNULL => {
+            IFEQ..=IFLE
+            | TABLESWITCH
+            | LOOKUPSWITCH
+            | PUTSTATIC
+            | ATHROW
+            | MONITORENTER
+            | MONITOREXIT
+            | IFNULL
+            | IFNONNULL => {
                 let operand = self.pop()?;
                 interpreter.unary_operation(at, insn, &operand)?;
             }
@@ -135,7 +155,9 @@ impl<V: Value> Frame<V> {
             RETURN => {}
             INVOKEVIRTUAL..=INVOKEDYNAMIC => self.invoke(at, insn, interpreter)?,
             MULTIANEWARRAY => {
-                let Operand::MultiNewArray { dimensions, .. } = &insn.operand else { return Err(ILLEGAL) };
+                let Operand::MultiNewArray { dimensions, .. } = &insn.operand else {
+                    return Err(ILLEGAL);
+                };
                 let operands = self.pop_many(usize::from(*dimensions))?;
                 let value = interpreter.nary_operation(at, insn, &operands)?;
                 self.push(value)?;

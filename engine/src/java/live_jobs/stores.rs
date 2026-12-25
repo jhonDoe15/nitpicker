@@ -64,7 +64,9 @@ pub fn is_change(name: &str) -> bool {
 pub fn declared_type(file: &SourceFile, object: Node) -> Option<String> {
     let name = file.text_of(object).trim_start_matches("this.");
     let mut declared = DECLARED.captures_iter(&file.text);
-    declared.find(|found| &found[2] == name).map(|found| found[1].to_string())
+    declared
+        .find(|found| &found[2] == name)
+        .map(|found| found[1].to_string())
 }
 
 /// The simple name of a receiver's type: the resolved one, or the written one when its library is not known.
@@ -76,7 +78,15 @@ fn receiver_type(resolver: &Resolver, object: Node) -> Option<String> {
 }
 
 /// Reads that give every row, whatever a run did to it before, and calls that read none.
-const NOT_CHOSEN: [&str; 7] = ["findAll", "findById", "getReferenceById", "save", "saveAll", "saveAndFlush", "flush"];
+const NOT_CHOSEN: [&str; 7] = [
+    "findAll",
+    "findById",
+    "getReferenceById",
+    "save",
+    "saveAll",
+    "saveAndFlush",
+    "flush",
+];
 
 /// What a job does to stored rows, itself and through what it calls.
 pub struct Reach<'p> {
@@ -149,7 +159,9 @@ impl<'p> Reach<'p> {
 
     /// Whether the job works on rows of the store that are in the state.
     pub fn takes_from(&self, store: &str, state: &str) -> bool {
-        let mut words = self.text.split(|letter: char| !letter.is_alphanumeric() && letter != '_');
+        let mut words = self
+            .text
+            .split(|letter: char| !letter.is_alphanumeric() && letter != '_');
         self.stores.contains(store) && words.any(|word| word == state)
     }
 
@@ -167,7 +179,13 @@ impl<'p> Reach<'p> {
 
     /// The class itself and the project's own implementations of it.
     fn forms(&self, kind: &str) -> Vec<String> {
-        let forms = self.scene.implementations.get(simple_name(kind)).into_iter().flatten().cloned();
+        let forms = self
+            .scene
+            .implementations
+            .get(simple_name(kind))
+            .into_iter()
+            .flatten()
+            .cloned();
         std::iter::once(kind.to_string())
             .chain(forms)
             .filter(|class| self.project.sources.contains_key(class))
@@ -183,7 +201,11 @@ impl<'p> Reach<'p> {
             self.asked.push_str(&call.to_lowercase());
         }
         if self.seen.insert((kind.to_string(), String::new())) {
-            for path in self.forms(kind).iter().filter_map(|class| self.project.sources.get(class)) {
+            for path in self
+                .forms(kind)
+                .iter()
+                .filter_map(|class| self.project.sources.get(class))
+            {
                 let text = std::fs::read_to_string(path).unwrap_or_default();
                 self.text.push_str(&COMMENT.replace_all(&text, ""));
             }
@@ -191,7 +213,9 @@ impl<'p> Reach<'p> {
     }
 
     fn read_call(&mut self, resolver: &Resolver, class: &str, call: Node) {
-        let Some(name) = call.field("name").map(|name| resolver.file.text_of(name)) else { return };
+        let Some(name) = call.field("name").map(|name| resolver.file.text_of(name)) else {
+            return;
+        };
         let Some(object) = call.field("object").filter(|object| object.kind() != "this") else {
             return self.add(class, name);
         };
@@ -214,7 +238,12 @@ impl<'p> Reach<'p> {
         self.passes_over |= PASSES_OVER.is_match(text);
         self.claims |= CLAIMS.is_match(text);
         for found in WRITTEN.captures_iter(text) {
-            self.written.extend(found.get(1).or(found.get(2)).map(|column| column.as_str().to_lowercase()));
+            self.written.extend(
+                found
+                    .get(1)
+                    .or(found.get(2))
+                    .map(|column| column.as_str().to_lowercase()),
+            );
         }
         if of_store {
             self.asked.push_str(&text.to_lowercase());
@@ -224,7 +253,9 @@ impl<'p> Reach<'p> {
 
     fn read_method(&mut self, class: &str, method: &str) {
         let project = self.project;
-        let Some(file) = project.sources.get(class).and_then(|path| parse(&path.into(), &Java)) else { return };
+        let Some(file) = project.sources.get(class).and_then(|path| parse(&path.into(), &Java)) else {
+            return;
+        };
         let scope = FileScope::of(&file);
         let resolver = Resolver::new(&project.index, &file, &scope);
         let mut bodies = Vec::new();
@@ -232,7 +263,10 @@ impl<'p> Reach<'p> {
             let named = node.kind() == "method_declaration"
                 && node.field("name").is_some_and(|name| file.text_of(name) == method);
             if named {
-                self.read_text(&COMMENT.replace_all(file.text_of(node), ""), STORE.is_match(simple_name(class)));
+                self.read_text(
+                    &COMMENT.replace_all(file.text_of(node), ""),
+                    STORE.is_match(simple_name(class)),
+                );
                 bodies.extend(node.field("body"));
             }
         });
@@ -247,7 +281,9 @@ impl<'p> Reach<'p> {
 }
 
 fn is_transaction(project: &JavaProject, class: &str, method: &str) -> bool {
-    let Some(file) = project.sources.get(class).and_then(|path| parse(&path.into(), &Java)) else { return false };
+    let Some(file) = project.sources.get(class).and_then(|path| parse(&path.into(), &Java)) else {
+        return false;
+    };
     let marked = |node: Node| annotations(&file, node).iter().any(|(name, _)| name == "Transactional");
     let mut found = false;
     walk(file.tree.root_node(), |node| {
@@ -262,17 +298,25 @@ fn is_transaction(project: &JavaProject, class: &str, method: &str) -> bool {
 
 fn is_entity(path: &str) -> bool {
     let text = std::fs::read_to_string(path).unwrap_or_default();
-    ["@Entity", "@Document", "@Table"].iter().any(|mark| text.contains(mark))
+    ["@Entity", "@Document", "@Table"]
+        .iter()
+        .any(|mark| text.contains(mark))
 }
 
-const TYPES: [&str; 3] = ["class_declaration", "interface_declaration", "annotation_type_declaration"];
+const TYPES: [&str; 3] = [
+    "class_declaration",
+    "interface_declaration",
+    "annotation_type_declaration",
+];
 
 /// The declaration in a file of the class, interface or annotation with the simple name of `class`.
 pub fn declaration<'t>(file: &'t SourceFile, class: &str) -> Option<Node<'t>> {
     let mut found = None;
     walk(file.tree.root_node(), |node| {
         let named = TYPES.contains(&node.kind())
-            && node.field("name").is_some_and(|name| file.text_of(name) == simple_name(class));
+            && node
+                .field("name")
+                .is_some_and(|name| file.text_of(name) == simple_name(class));
         if named && found.is_none() {
             found = Some(node);
         }

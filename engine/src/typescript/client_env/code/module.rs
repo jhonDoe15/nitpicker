@@ -72,8 +72,9 @@ fn is_process_module(source: &str) -> bool {
 impl<'b> Module<'b> {
     pub fn of(parsed: &'b ParsedFile<'b>, app: &App, asks_process: bool) -> Module<'b> {
         let file = Path::new(parsed.path);
-        let is_typed =
-            file.extension().is_some_and(|ending| ["ts", "tsx", "mts", "cts"].iter().any(|ts| ending == *ts));
+        let is_typed = file
+            .extension()
+            .is_some_and(|ending| ["ts", "tsx", "mts", "cts"].iter().any(|ts| ending == *ts));
         Module {
             parsed,
             nodes: Nodes::of(parsed.program),
@@ -103,11 +104,17 @@ impl<'b> Module<'b> {
     /// Where code uses the name, other than in a type such as `typeof name`.
     pub fn value_uses(&self, symbol: SymbolId) -> impl Iterator<Item = NodeId> + '_ {
         let references = self.semantic.scoping().get_resolved_references(symbol);
-        references.filter(|reference| reference.flags().is_value()).map(|reference| reference.node_id())
+        references
+            .filter(|reference| reference.flags().is_value())
+            .map(|reference| reference.node_id())
     }
 
     pub fn has_directive(&self, wanted: &str) -> bool {
-        self.parsed.program.directives.iter().any(|directive| directive.directive.as_str() == wanted)
+        self.parsed
+            .program
+            .directives
+            .iter()
+            .any(|directive| directive.directive.as_str() == wanted)
     }
 
     /// Next.js never puts the module into browser code: it is a server action file, or it names a server-only
@@ -195,28 +202,43 @@ impl<'b> Module<'b> {
     fn named_env(&self, symbol: SymbolId) -> Option<Env> {
         if let Some((source, name)) = self.imported(symbol) {
             let empty = self.process && name == "env" && is_process_module(source);
-            return empty.then_some(Env { source: Source::Process, is_emptied: true });
+            return empty.then_some(Env {
+                source: Source::Process,
+                is_emptied: true,
+            });
         }
-        let declarator = self.declarator(symbol).filter(|_| !self.semantic.scoping().symbol_is_mutated(symbol))?;
+        let declarator = self
+            .declarator(symbol)
+            .filter(|_| !self.semantic.scoping().symbol_is_mutated(symbol))?;
         let init = declarator.init.as_ref()?;
         let source = match &declarator.id {
             BindingPattern::BindingIdentifier(_) => self.written_env(init)?,
             BindingPattern::ObjectPattern(pattern) => {
                 let taken = pattern.properties.iter().any(|property| {
                     property.key.static_name().is_some_and(|key| key == "env")
-                        && property.value.get_binding_identifier().and_then(|id| id.symbol_id.get()) == Some(symbol)
+                        && property
+                            .value
+                            .get_binding_identifier()
+                            .and_then(|id| id.symbol_id.get())
+                            == Some(symbol)
                 });
                 (taken && self.process && self.is_process(init)).then_some(Source::Process)?
             }
             _ => return None,
         };
-        Some(Env { source, is_emptied: false })
+        Some(Env {
+            source,
+            is_emptied: false,
+        })
     }
 
     /// The expression is the environment object, or a name that holds it.
     pub fn env(&self, expression: &Expression) -> Option<Env> {
         if let Some(source) = self.written_env(expression) {
-            return Some(Env { source, is_emptied: false });
+            return Some(Env {
+                source,
+                is_emptied: false,
+            });
         }
         match expression.get_inner_expression() {
             Expression::Identifier(identifier) => self.named_env(self.symbol(identifier)?),
@@ -234,7 +256,10 @@ impl<'b> Module<'b> {
 
     pub fn place(&self, span: Span) -> (usize, usize) {
         let lines = &self.parsed.lines;
-        (lines.line(span.start) as usize, lines.column_utf16(self.parsed.text, span.start) as usize + 1)
+        (
+            lines.line(span.start) as usize,
+            lines.column_utf16(self.parsed.text, span.start) as usize + 1,
+        )
     }
 
     pub fn span(&self, id: oxc_semantic::NodeId) -> Span {

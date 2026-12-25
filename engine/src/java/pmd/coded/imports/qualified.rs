@@ -1,7 +1,7 @@
 //! PMD's `UnnecessaryFullyQualifiedName`: a package or class written before a name that already means the same
 //! thing without it.
-use crate::java::helpers::simple_name;
 use super::chain::{self, Imports, Tag};
+use crate::java::helpers::simple_name;
 use crate::java::pmd::coded::ctx::{Ctx, Hit, TYPE_DECLARATIONS};
 use crate::java::pmd::coded::hit_with;
 use crate::java::types::expr::Binding;
@@ -40,16 +40,24 @@ fn class_of(ctx: &Ctx, imports: &Imports, node: u32) -> Option<String> {
     if let Some(outer) = qualifier_type(ctx, node) {
         return chain::member_type(ctx, &class_of(ctx, imports, outer)?, &simple);
     }
-    let known = ctx.type_of(node).map(|kind| kind.erased().name()).filter(|name| index.has(name));
+    let known = ctx
+        .type_of(node)
+        .map(|kind| kind.erased().name())
+        .filter(|name| index.has(name));
     known.or_else(|| {
         let groups = chain::types(ctx, imports, node, &simple);
-        groups.first().and_then(|first| first.found.first().cloned()).filter(|name| index.has(name))
+        groups
+            .first()
+            .and_then(|first| first.found.first().cloned())
+            .filter(|name| index.has(name))
     })
 }
 
 /// The nearest node at or above this one that has a place in the source.
 fn placed<'t>(ctx: &Ctx<'_, '_, 't>, node: u32) -> Option<tree_sitter::Node<'t>> {
-    std::iter::once(node).chain(ctx.ancestors(node)).find_map(|at| ctx.tree.nodes[at as usize].source)
+    std::iter::once(node)
+        .chain(ctx.ancestors(node))
+        .find_map(|at| ctx.tree.nodes[at as usize].source)
 }
 
 /// The first scope of PMD's variable chain that has the name, with the classes declaring what it gives;
@@ -62,7 +70,11 @@ fn first_variable(ctx: &Ctx, imports: &Imports, at: u32, name: &str) -> Option<(
         Binding::Field(owner, declaring, _) => {
             let owner = owner.erased().name();
             if chain::enclosing_classes(ctx, at).contains(&owner) {
-                let tag = if declaring.name == owner { Tag::Member } else { Tag::Inherited };
+                let tag = if declaring.name == owner {
+                    Tag::Member
+                } else {
+                    Tag::Inherited
+                };
                 return Some((tag, vec![declaring.name.clone()]));
             }
             let fields = |containers: Vec<&str>| -> Vec<String> {
@@ -73,12 +85,26 @@ fn first_variable(ctx: &Ctx, imports: &Imports, at: u32, name: &str) -> Option<(
                     .map(|(class, _)| class.name.clone())
                     .collect()
             };
-            let single = imports.single_static.iter().filter(|(_, imported)| simple_name(imported) == name).map(|(_, imported)| chain::owner_of(imported)).collect();
+            let single = imports
+                .single_static
+                .iter()
+                .filter(|(_, imported)| simple_name(imported) == name)
+                .map(|(_, imported)| chain::owner_of(imported))
+                .collect();
             let single = fields(single);
             if !single.is_empty() {
                 return Some((Tag::Single, single));
             }
-            Some((Tag::OnDemand, fields(imports.on_demand_static.iter().map(|(_, imported)| imported.as_str()).collect())))
+            Some((
+                Tag::OnDemand,
+                fields(
+                    imports
+                        .on_demand_static
+                        .iter()
+                        .map(|(_, imported)| imported.as_str())
+                        .collect(),
+                ),
+            ))
         }
     }
 }
@@ -135,11 +161,22 @@ fn accessible_methods(ctx: &Ctx, imports: &Imports, call: u32, name: &str) -> Ve
             .map(|(class, _)| class.name.clone())
             .collect()
     };
-    let single: Vec<&str> = imports.single_static.iter().filter(|(_, imported)| simple_name(imported) == name).map(|(_, imported)| chain::owner_of(imported)).collect();
+    let single: Vec<&str> = imports
+        .single_static
+        .iter()
+        .filter(|(_, imported)| simple_name(imported) == name)
+        .map(|(_, imported)| chain::owner_of(imported))
+        .collect();
     let mut owners: Vec<String> = found.into_iter().map(|(owner, _, _)| owner).collect();
     owners.extend(statics(single));
     if owners.is_empty() {
-        owners = statics(imports.on_demand_static.iter().map(|(_, imported)| imported.as_str()).collect());
+        owners = statics(
+            imports
+                .on_demand_static
+                .iter()
+                .map(|(_, imported)| imported.as_str())
+                .collect(),
+        );
     }
     owners
 }
@@ -148,7 +185,8 @@ fn method_means_same(ctx: &Ctx, imports: &Imports, call: u32) -> Option<String> 
     let source = ctx.tree.nodes[call as usize].source?;
     let (resolved, _) = ctx.machine.resolver.call_formals(source)?;
     let accessible = accessible_methods(ctx, imports, call, &ctx.method_name(call));
-    (!accessible.is_empty() && accessible.iter().all(|owner| *owner == resolved.declaring)).then_some(resolved.declaring)
+    (!accessible.is_empty() && accessible.iter().all(|owner| *owner == resolved.declaring))
+        .then_some(resolved.declaring)
 }
 
 /// The field declaration of this file a class and name stand for.
@@ -157,10 +195,18 @@ fn declared_field(ctx: &Ctx, class: &str, name: &str) -> Option<u32> {
         .iter()
         .flat_map(|kind| ctx.all(kind).iter().copied())
         .find(|declaration| ctx.class_name(*declaration).as_deref() == Some(class))?;
-    let body = ctx.kids(declaration).iter().copied().find(|kid| ctx.name(*kid).ends_with("Body"))?;
+    let body = ctx
+        .kids(declaration)
+        .iter()
+        .copied()
+        .find(|kid| ctx.name(*kid).ends_with("Body"))?;
     ctx.kids(body).iter().copied().find(|member| match ctx.name(*member) {
-        "EnumConstant" => ctx.kid(*member, "VariableId").is_some_and(|variable| ctx.text(variable, "Name") == name),
-        "FieldDeclaration" => ctx.below(*member).any(|kid| ctx.is(kid, "VariableId") && ctx.text(kid, "Name") == name),
+        "EnumConstant" => ctx
+            .kid(*member, "VariableId")
+            .is_some_and(|variable| ctx.text(variable, "Name") == name),
+        "FieldDeclaration" => ctx
+            .below(*member)
+            .any(|kid| ctx.is(kid, "VariableId") && ctx.text(kid, "Name") == name),
         _ => false,
     })
 }
@@ -168,11 +214,18 @@ fn declared_field(ctx: &Ctx, class: &str, name: &str) -> Option<u32> {
 /// PMD's `isForwardReference`: dropping the qualifier would read a static field of the same class before it is
 /// declared, while the class is initialised.
 fn forward_reference(ctx: &Ctx, access: u32, class: &str, name: &str) -> bool {
-    let Some(member) = declared_field(ctx, class, name) else { return false };
+    let Some(member) = declared_field(ctx, class, name) else {
+        return false;
+    };
     if ctx.is(member, "FieldDeclaration") && !ctx.has_modifier(member, "static") {
         return false;
     }
-    let Some(enclosing) = ctx.ancestors(access).find(|at| BODY_DECLARATIONS.contains(&ctx.name(*at))) else { return false };
+    let Some(enclosing) = ctx
+        .ancestors(access)
+        .find(|at| BODY_DECLARATIONS.contains(&ctx.name(*at)))
+    else {
+        return false;
+    };
     let initialising = match ctx.name(enclosing) {
         "FieldDeclaration" => ctx.has_modifier(enclosing, "static"),
         "Initializer" => ctx.flag(enclosing, "Static"),
@@ -196,7 +249,11 @@ fn field_means_same(ctx: &Ctx, imports: &Imports, access: u32, class: &str) -> O
 }
 
 fn member_name(declaring: &str, qualifier: &str, name: &str) -> String {
-    if declaring != qualifier { format!("{}::{name}", simple_name(declaring)) } else { name.to_string() }
+    if declaring != qualifier {
+        format!("{}::{name}", simple_name(declaring))
+    } else {
+        name.to_string()
+    }
 }
 
 fn written_qualifier(ctx: &Ctx, imports: &Imports, deepest: u32, next: u32, last: bool) -> String {
@@ -204,7 +261,11 @@ fn written_qualifier(ctx: &Ctx, imports: &Imports, deepest: u32, next: u32, last
     if package(ctx, deepest).is_some() {
         let class = class_of(ctx, imports, deepest).unwrap_or_default();
         let info = ctx.machine.resolver.index.get(&class);
-        written.push_str(&info.map(|info| info.package.clone()).unwrap_or_else(|| package(ctx, deepest).unwrap_or_default()));
+        written.push_str(
+            &info
+                .map(|info| info.package.clone())
+                .unwrap_or_else(|| package(ctx, deepest).unwrap_or_default()),
+        );
     }
     let mut at = deepest;
     while at != next {
@@ -231,15 +292,25 @@ fn visit(ctx: &Ctx, imports: &Imports, deepest: u32, out: &mut Vec<Hit>) {
     let mut next = deepest;
     let mut best = package(ctx, deepest).and_then(|_| type_means_same(ctx, imports, deepest));
     while best.is_some() && irrelevant(ctx, next) {
-        let Some(parent) = ctx.parent(next).filter(|parent| ctx.is(*parent, "ClassType")) else { break };
-        let Some(reason) = type_means_same(ctx, imports, parent) else { break };
+        let Some(parent) = ctx.parent(next).filter(|parent| ctx.is(*parent, "ClassType")) else {
+            break;
+        };
+        let Some(reason) = type_means_same(ctx, imports, parent) else {
+            break;
+        };
         best = Some(reason);
         next = parent;
     }
-    let holder = ctx.parent(next).filter(|holder| ctx.is(*holder, "TypeExpression")).and_then(|holder| ctx.parent(holder));
+    let holder = ctx
+        .parent(next)
+        .filter(|holder| ctx.is(*holder, "TypeExpression"))
+        .and_then(|holder| ctx.parent(holder));
     if let Some(holder) = holder {
         let qualifier = class_of(ctx, imports, next).unwrap_or_default();
-        if ctx.is(holder, "MethodCall") && ctx.property_flag("reportStaticMethods", true) && ctx.kid(holder, "TypeArguments").is_none() {
+        if ctx.is(holder, "MethodCall")
+            && ctx.property_flag("reportStaticMethods", true)
+            && ctx.kid(holder, "TypeArguments").is_none()
+        {
             if let Some(declaring) = method_means_same(ctx, imports, holder) {
                 let simple = member_name(&declaring, &qualifier, &ctx.method_name(holder));
                 let written = written_qualifier(ctx, imports, deepest, next, true);
@@ -253,7 +324,10 @@ fn visit(ctx: &Ctx, imports: &Imports, deepest: u32, out: &mut Vec<Hit>) {
                     if let Some(reason) = reason(tag) {
                         let simple = member_name(&declaring, &qualifier, &name);
                         let written = written_qualifier(ctx, imports, deepest, next, true);
-                        out.push(hit_with(next, &[&written, &simple, &format!(" because it is {reason}")]));
+                        out.push(hit_with(
+                            next,
+                            &[&written, &simple, &format!(" because it is {reason}")],
+                        ));
                         return;
                     }
                 }
@@ -262,7 +336,14 @@ fn visit(ctx: &Ctx, imports: &Imports, deepest: u32, out: &mut Vec<Hit>) {
     }
     if let Some(reason) = best.and_then(reason) {
         let written = written_qualifier(ctx, imports, deepest, next, false);
-        out.push(hit_with(next, &[&written, &ctx.text(next, "SimpleName"), &format!(" because it is {reason}")]));
+        out.push(hit_with(
+            next,
+            &[
+                &written,
+                &ctx.text(next, "SimpleName"),
+                &format!(" because it is {reason}"),
+            ],
+        ));
     }
 }
 

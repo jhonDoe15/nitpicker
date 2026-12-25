@@ -26,7 +26,8 @@ fn compiler() -> Option<PathBuf> {
         _ => return None,
     };
     let name = if cfg!(windows) { "tsc.exe" } else { "tsc" };
-    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
     installed.is_file().then_some(installed)
 }
 
@@ -35,8 +36,13 @@ fn lint(compiler: &Path, (name, project): (&str, &str), files: &[&str], options:
     let tag = format!("{name}-{}", std::process::id());
     let list = std::env::temp_dir().join(format!("nitpicker-engine-truthiness-{tag}.tsv"));
     let out = std::env::temp_dir().join(format!("nitpicker-engine-truthiness-{tag}.json"));
-    let setting = options.map(|options| format!("\tstrict-boolean-expressions.options={options}")).unwrap_or_default();
-    let lines: Vec<String> = files.iter().map(|file| format!("{}\t{file}{setting}", fixture.join(file).display())).collect();
+    let setting = options
+        .map(|options| format!("\tstrict-boolean-expressions.options={options}"))
+        .unwrap_or_default();
+    let lines: Vec<String> = files
+        .iter()
+        .map(|file| format!("{}\t{file}{setting}", fixture.join(file).display()))
+        .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["typescript-lint", "--rules", "strict-boolean-expressions", "--files"])
@@ -68,9 +74,20 @@ fn strict_boolean_expressions_matches_the_plugin_rule() {
         return;
     };
     let expected_file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/typescript-typed-truthiness.json");
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected_file).expect("expected")).expect("json");
-    let mut rows = lint(&compiler, ("strict", "tsconfig.json"), &["src/conditions.ts", "src/calls.ts", "src/jsx.tsx"], Some(OPTIONS));
-    rows.extend(lint(&compiler, ("loose", "loose/tsconfig.json"), &["loose/loose.ts"], Some(OPTIONS)));
+    let expected: Vec<Row> =
+        serde_json::from_str(&std::fs::read_to_string(expected_file).expect("expected")).expect("json");
+    let mut rows = lint(
+        &compiler,
+        ("strict", "tsconfig.json"),
+        &["src/conditions.ts", "src/calls.ts", "src/jsx.tsx"],
+        Some(OPTIONS),
+    );
+    rows.extend(lint(
+        &compiler,
+        ("loose", "loose/tsconfig.json"),
+        &["loose/loose.ts"],
+        Some(OPTIONS),
+    ));
     assert_eq!(sorted(rows), sorted(expected));
 }
 
@@ -80,13 +97,23 @@ fn default_options_let_numbers_through() {
     let rows = lint(&compiler, ("defaults", "tsconfig.json"), &["src/conditions.ts"], None);
     let messages: Vec<&str> = rows.iter().map(|row| row[4].as_str().unwrap_or_default()).collect();
     assert!(!messages.is_empty());
-    assert!(messages.iter().all(|message| !message.starts_with("Unexpected number value")), "{messages:?}");
+    assert!(
+        messages
+            .iter()
+            .all(|message| !message.starts_with("Unexpected number value")),
+        "{messages:?}"
+    );
 }
 
 #[test]
 fn unreadable_options_leave_the_file_to_the_plugin() {
     let Some(compiler) = compiler() else { return };
-    let rows = lint(&compiler, ("unreadable", "tsconfig.json"), &["src/conditions.ts"], Some("{not json"));
+    let rows = lint(
+        &compiler,
+        ("unreadable", "tsconfig.json"),
+        &["src/conditions.ts"],
+        Some("{not json"),
+    );
     let rules: Vec<&str> = rows.iter().map(|row| row[1].as_str().unwrap_or_default()).collect();
     assert_eq!(rules, ["!types"]);
 }
@@ -97,10 +124,18 @@ fn rendering(compiler: &Path, strings_allowed: bool) -> Vec<Row> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-truthiness-{tag}.tsv"));
     let out = std::env::temp_dir().join(format!("nitpicker-engine-truthiness-{tag}.json"));
     let file = fixture.join("src/rendering.tsx");
-    let line = format!("{}\tsrc/rendering.tsx\treact-x/no-leaked-conditional-rendering.strings-allowed={strings_allowed}", file.display());
+    let line = format!(
+        "{}\tsrc/rendering.tsx\treact-x/no-leaked-conditional-rendering.strings-allowed={strings_allowed}",
+        file.display()
+    );
     std::fs::write(&list, line).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", "react-x/no-leaked-conditional-rendering", "--files"])
+        .args([
+            "typescript-lint",
+            "--rules",
+            "react-x/no-leaked-conditional-rendering",
+            "--files",
+        ])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -121,7 +156,8 @@ fn rendering(compiler: &Path, strings_allowed: bool) -> Vec<Row> {
 fn leaked_conditional_rendering_matches_the_react_rule() {
     let Some(compiler) = compiler() else { return };
     let expected_file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/typescript-typed-rendering.json");
-    let expected: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(expected_file).expect("expected")).expect("json");
+    let expected: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(expected_file).expect("expected")).expect("json");
     let rows = |name: &str| sorted(serde_json::from_value(expected[name].clone()).expect("rows"));
     assert_eq!(rendering(&compiler, true), rows("strings-allowed"));
     assert_eq!(rendering(&compiler, false), rows("strings-render"));

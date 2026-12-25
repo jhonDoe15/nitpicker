@@ -16,29 +16,35 @@ pub fn package_of(path: &str) -> Option<&str> {
     let start = path.rfind(MODULES)? + MODULES.len();
     let mut parts = path[start..].split('/');
     let first = parts.next()?;
-    let length = if first.starts_with('@') { first.len() + 1 + parts.next()?.len() } else { first.len() };
+    let length = if first.starts_with('@') {
+        first.len() + 1 + parts.next()?.len()
+    } else {
+        first.len()
+    };
     Some(&path[..start + length])
 }
 
 /// The package with the code for a package of types: `@types/a__b` is for `@a/b`.
 fn code_folder(folder: &str) -> Option<PathBuf> {
-    let Some((modules, name)) = folder.rsplit_once("/@types/") else { return Some(PathBuf::from(folder)) };
-    let name = name.split_once("__").map_or(name.to_string(), |(scope, name)| format!("@{scope}/{name}"));
+    let Some((modules, name)) = folder.rsplit_once("/@types/") else {
+        return Some(PathBuf::from(folder));
+    };
+    let name = name
+        .split_once("__")
+        .map_or(name.to_string(), |(scope, name)| format!("@{scope}/{name}"));
     installed(Path::new(modules), &name)
 }
 
 /// The folder that code in `from` loads the package `name` from.
 fn installed(from: &Path, name: &str) -> Option<PathBuf> {
     from.ancestors()
-        .map(
-            |folder| {
-                if folder.ends_with("node_modules") {
-                    folder.join(name)
-                } else {
-                    folder.join("node_modules").join(name)
-                }
-            },
-        )
+        .map(|folder| {
+            if folder.ends_with("node_modules") {
+                folder.join(name)
+            } else {
+                folder.join("node_modules").join(name)
+            }
+        })
         .find(|folder| folder.join("package.json").is_file())
         .and_then(|folder| fs::canonicalize(folder).ok())
 }
@@ -63,8 +69,13 @@ fn dependencies(folder: &Path) -> Option<Vec<(String, bool)>> {
 
 /// Whether a file has code, also in TypeScript, but not only types (`index.d.ts`).
 fn is_code(path: &Path) -> bool {
-    let is_types = path.file_stem().is_some_and(|name| Path::new(name).extension().is_some_and(|found| found == "d"));
-    !is_types && path.extension().is_some_and(|found| CODE.iter().any(|known| found == *known))
+    let is_types = path
+        .file_stem()
+        .is_some_and(|name| Path::new(name).extension().is_some_and(|found| found == "d"));
+    !is_types
+        && path
+            .extension()
+            .is_some_and(|found| CODE.iter().any(|known| found == *known))
 }
 
 fn add_names(code: &str, names: &mut HashSet<String>) {

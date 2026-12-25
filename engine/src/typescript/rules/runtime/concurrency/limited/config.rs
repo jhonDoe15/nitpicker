@@ -20,14 +20,20 @@ fn is_config_object(node: Node) -> bool {
 }
 
 fn is_read(name: &str) -> bool {
-    name.strip_prefix("get").is_some_and(|rest| rest.is_empty() || rest.starts_with(|first: char| first.is_ascii_uppercase()))
+    name.strip_prefix("get")
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(|first: char| first.is_ascii_uppercase()))
 }
 
 fn is_config_call(env: &Env, call: Node, left: usize) -> bool {
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+        return false;
+    };
     let (object, name) = (callee.node("object"), member_name(callee).unwrap_or_default());
     if is_named(object, "JSON") && name == "parse" {
-        return call.nodes("arguments").first().is_none_or(|text| reads_config(env, *text, left));
+        return call
+            .nodes("arguments")
+            .first()
+            .is_none_or(|text| reads_config(env, *text, left));
     }
     let Some(owner) = object.map(skipped) else { return false };
     let read = owner.is("CallExpression") && is_read(&name);
@@ -35,13 +41,23 @@ fn is_config_call(env: &Env, call: Node, left: usize) -> bool {
 }
 
 fn is_config_name(env: &Env, node: Node, left: usize) -> bool {
-    let Some(resolved) = env.resolve_constant(Some(node)) else { return false };
+    let Some(resolved) = env.resolve_constant(Some(node)) else {
+        return false;
+    };
     if resolved != node {
         return reads_config(env, resolved, left);
     }
-    let Some(definition) = env.first_def(node).filter(|definition| definition.kind == DefKind::Variable) else { return false };
+    let Some(definition) = env
+        .first_def(node)
+        .filter(|definition| definition.kind == DefKind::Variable)
+    else {
+        return false;
+    };
     let taken_apart = definition.node.node("id").is_some_and(|id| id.is("ObjectPattern"));
-    definition.node.node("init").is_some_and(|init| taken_apart && reads_config(env, init, left))
+    definition
+        .node
+        .node("init")
+        .is_some_and(|init| taken_apart && reads_config(env, init, left))
 }
 
 fn reads_config(env: &Env, node: Node, left: usize) -> bool {
@@ -51,11 +67,17 @@ fn reads_config(env: &Env, node: Node, left: usize) -> bool {
         return true;
     }
     match target.kind() {
-        "MemberExpression" => target.node("object").is_some_and(|object| reads_config(env, object, left)),
+        "MemberExpression" => target
+            .node("object")
+            .is_some_and(|object| reads_config(env, object, left)),
         "CallExpression" => is_config_call(env, target, left),
         "LogicalExpression" => {
             let operands = [target.node("left"), target.node("right")];
-            target.text("operator").as_deref() != Some("&&") && operands.into_iter().flatten().all(|operand| reads_config(env, operand, left))
+            target.text("operator").as_deref() != Some("&&")
+                && operands
+                    .into_iter()
+                    .flatten()
+                    .all(|operand| reads_config(env, operand, left))
         }
         "Identifier" => is_config_name(env, target, left),
         kind => kind == "Literal",

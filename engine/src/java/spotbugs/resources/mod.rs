@@ -27,7 +27,9 @@ fn bodies<'a>(context: &Context<'a>) -> Vec<Node<'a>> {
     let mut found = Vec::new();
     walk(context.file.tree.root_node(), |node| {
         let body = match node.kind() {
-            "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => node.child_by_field_name("body"),
+            "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
+                node.child_by_field_name("body")
+            }
             "lambda_expression" => node.child_by_field_name("body"),
             _ => None,
         };

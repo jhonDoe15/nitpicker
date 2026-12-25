@@ -17,11 +17,15 @@ impl<'a> Uses<'a> {
         let mut loads: HashMap<u32, Vec<usize>> = HashMap::new();
         for index in 0..flow.len() {
             for operand in flow.operands(index) {
-                operand.iter().for_each(|source| consumers.entry(*source).or_default().push(index));
+                operand
+                    .iter()
+                    .for_each(|source| consumers.entry(*source).or_default().push(index));
             }
             if origins::is_load(flow, index) {
                 let stores = flow.local(index).unwrap_or_default();
-                stores.iter().for_each(|store| loads.entry(*store).or_default().push(index));
+                stores
+                    .iter()
+                    .for_each(|store| loads.entry(*store).or_default().push(index));
             }
         }
         Uses { flow, consumers, loads }

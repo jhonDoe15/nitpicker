@@ -7,12 +7,19 @@ use crate::typescript::rules::typed::versions::Form;
 
 const RULE: &str = "no-unversioned-orm-entity";
 const EXCEPTION: &str = "An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.";
-const SAME_ROW: &str = "so two requests that update the same row both succeed and the later one silently overwrites the earlier one.";
+const SAME_ROW: &str =
+    "so two requests that update the same row both succeed and the later one silently overwrites the earlier one.";
 
 fn message(form: Form, entity: &str) -> String {
     let (column, advice) = match form {
-        Form::Typeorm => ("a version column", "Add `@VersionColumn() version!: number` to the entity: TypeORM then fails the stale save with an error."),
-        Form::Mikro => ("a version property", "Add `@Property({ version: true }) version!: number` to the entity: MikroORM then fails the stale flush with an OptimisticLockError."),
+        Form::Typeorm => (
+            "a version column",
+            "Add `@VersionColumn() version!: number` to the entity: TypeORM then fails the stale save with an error.",
+        ),
+        Form::Mikro => (
+            "a version property",
+            "Add `@Property({ version: true }) version!: number` to the entity: MikroORM then fails the stale flush with an OptimisticLockError.",
+        ),
         Form::Sequelize => (
             "a version column",
             "Set `version: true` in the model options (`Model.init(attributes, { sequelize, version: true })`, or `@Table({ version: true })`): Sequelize then fails the stale save with an OptimisticLockError.",
@@ -22,7 +29,9 @@ fn message(form: Form, entity: &str) -> String {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let mut candidates = Vec::new();
     let mut calls: Vec<(Node, Option<u32>)> = Vec::new();
     for node in view.nodes() {
@@ -41,7 +50,9 @@ pub fn check(context: &mut Context) {
         if !names.changed {
             continue;
         }
-        let saved = calls.iter().any(|(call, call_home)| *call_home == home && (is_saved_through(*call, &names) || is_flush(*call)));
+        let saved = calls
+            .iter()
+            .any(|(call, call_home)| *call_home == home && (is_saved_through(*call, &names) || is_flush(*call)));
         if !saved {
             continue;
         }

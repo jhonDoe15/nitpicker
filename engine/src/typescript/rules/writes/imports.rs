@@ -43,7 +43,11 @@ fn loaded_module_call(node: Option<Node>) -> Option<String> {
     }
     let callee = target.node("callee").filter(|_| target.is("CallExpression"))?;
     let requires = callee.is("Identifier") && callee.name().as_deref() == Some("require");
-    if requires { string_value(target.nodes("arguments").first().copied()) } else { None }
+    if requires {
+        string_value(target.nodes("arguments").first().copied())
+    } else {
+        None
+    }
 }
 
 fn module_step(node: Node) -> Option<Node> {
@@ -65,8 +69,14 @@ pub fn loaded_module(node: Option<Node>) -> Option<String> {
 }
 
 fn import_equals_module(statement: Node) -> Option<String> {
-    let reference = statement.node("moduleReference").filter(|_| statement.is("TSImportEqualsDeclaration"))?;
-    if reference.is("TSExternalModuleReference") { string_value(reference.node("expression")) } else { None }
+    let reference = statement
+        .node("moduleReference")
+        .filter(|_| statement.is("TSImportEqualsDeclaration"))?;
+    if reference.is("TSExternalModuleReference") {
+        string_value(reference.node("expression"))
+    } else {
+        None
+    }
 }
 
 fn import_bindings(statement: Node, bindings: &mut ModuleBindings) {
@@ -74,10 +84,16 @@ fn import_bindings(statement: Node, bindings: &mut ModuleBindings) {
         return;
     }
     for specifier in statement.nodes("specifiers") {
-        let Some(local) = text(specifier.node("local"), "name") else { continue };
+        let Some(local) = text(specifier.node("local"), "name") else {
+            continue;
+        };
         if specifier.is("ImportSpecifier") {
             let imported = specifier.node("imported");
-            let name = if imported.is_some_and(|imported| imported.is("Identifier")) { text(imported, "name") } else { text(imported, "value") };
+            let name = if imported.is_some_and(|imported| imported.is("Identifier")) {
+                text(imported, "name")
+            } else {
+                text(imported, "value")
+            };
             bindings.name(local, name.unwrap_or_default());
         } else {
             bindings.namespace(local);
@@ -86,10 +102,13 @@ fn import_bindings(statement: Node, bindings: &mut ModuleBindings) {
 }
 
 fn is_require_of(init: Option<Node>, module: &str) -> bool {
-    let Some(init) = init.filter(|init| init.is("CallExpression")) else { return false };
+    let Some(init) = init.filter(|init| init.is("CallExpression")) else {
+        return false;
+    };
     let callee = init.node("callee");
     let source = string_value(init.nodes("arguments").first().copied());
-    callee.is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require")) && source.as_deref() == Some(module)
+    callee.is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"))
+        && source.as_deref() == Some(module)
 }
 
 fn require_bindings(pattern: Node, bindings: &mut ModuleBindings) {
@@ -101,8 +120,14 @@ fn require_bindings(pattern: Node, bindings: &mut ModuleBindings) {
     }
     for property in pattern.nodes("properties") {
         let (key, value) = (property.node("key"), property.node("value"));
-        if property.is("Property") && key.is_some_and(|key| key.is("Identifier")) && value.is_some_and(|value| value.is("Identifier")) {
-            bindings.name(text(value, "name").unwrap_or_default(), text(key, "name").unwrap_or_default());
+        if property.is("Property")
+            && key.is_some_and(|key| key.is("Identifier"))
+            && value.is_some_and(|value| value.is("Identifier"))
+        {
+            bindings.name(
+                text(value, "name").unwrap_or_default(),
+                text(key, "name").unwrap_or_default(),
+            );
         }
     }
 }
@@ -129,7 +154,9 @@ fn module_bindings(program: Node, module: &str) -> ModuleBindings {
 
 fn pattern_bindings(pattern: Node, bindings: &mut ModuleBindings) {
     for property in pattern.nodes("properties") {
-        let value = property.node("value").filter(|value| property.is("Property") && value.is("Identifier"));
+        let value = property
+            .node("value")
+            .filter(|value| property.is("Property") && value.is("Identifier"));
         if let (Some(key), Some(value)) = (static_key(property), value) {
             bindings.name(text(Some(value), "name").unwrap_or_default(), key);
         }
@@ -160,7 +187,10 @@ fn loaded_bindings(statement: Node, module: &str, bindings: &mut ModuleBindings)
 /// `bindingsOf` for one module: default imports count as namespaces.
 fn bindings_of(program: Node, module: &str) -> ModuleBindings {
     let base = module_bindings(program, module);
-    let mut bindings = ModuleBindings { named: Vec::new(), namespaces: base.namespaces };
+    let mut bindings = ModuleBindings {
+        named: Vec::new(),
+        namespaces: base.namespaces,
+    };
     for (local, imported) in base.named {
         if imported == DEFAULT {
             bindings.namespace(local);
@@ -176,10 +206,24 @@ fn bindings_of(program: Node, module: &str) -> ModuleBindings {
 
 fn statement_modules(statement: Node) -> Vec<Option<String>> {
     if statement.is("ImportDeclaration") {
-        return if text(Some(statement), "importKind").as_deref() == Some("type") { Vec::new() } else { vec![text(statement.node("source"), "value")] };
+        return if text(Some(statement), "importKind").as_deref() == Some("type") {
+            Vec::new()
+        } else {
+            vec![text(statement.node("source"), "value")]
+        };
     }
-    let declarations = if statement.is("VariableDeclaration") { statement.nodes("declarations") } else { Vec::new() };
-    std::iter::once(import_equals_module(statement)).chain(declarations.into_iter().map(|declarator| loaded_module(declarator.node("init")))).collect()
+    let declarations = if statement.is("VariableDeclaration") {
+        statement.nodes("declarations")
+    } else {
+        Vec::new()
+    };
+    std::iter::once(import_equals_module(statement))
+        .chain(
+            declarations
+                .into_iter()
+                .map(|declarator| loaded_module(declarator.node("init"))),
+        )
+        .collect()
 }
 
 /// `importedBindings`: local name to the module and export it binds.
@@ -194,10 +238,22 @@ pub fn imported_bindings(program: Node) -> HashMap<String, ImportedBinding> {
     for module in modules {
         let bindings = bindings_of(program, &module);
         for local in bindings.namespaces {
-            found.insert(local, ImportedBinding { module: module.clone(), name: DEFAULT.to_string() });
+            found.insert(
+                local,
+                ImportedBinding {
+                    module: module.clone(),
+                    name: DEFAULT.to_string(),
+                },
+            );
         }
         for (local, name) in bindings.named {
-            found.insert(local, ImportedBinding { module: module.clone(), name });
+            found.insert(
+                local,
+                ImportedBinding {
+                    module: module.clone(),
+                    name,
+                },
+            );
         }
     }
     found

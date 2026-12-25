@@ -10,19 +10,30 @@ use std::sync::LazyLock;
 impl<'w> Case<'_, 'w> {
     /// The query, its connection or its pool has a limit that is over first.
     pub fn database_stops(&self, site: At<'w>) -> bool {
-        if site.function().is_some_and(|function| self.sets_limit(function, Some(site))) {
+        if site
+            .function()
+            .is_some_and(|function| self.sets_limit(function, Some(site)))
+        {
             return true;
         }
-        let Callee::Method { thing, names } = self.world.callee(site) else { return false };
+        let Callee::Method { thing, names } = self.world.callee(site) else {
+            return false;
+        };
         if thing.lib != Lib::PgConnection || names != ["query"] {
             return false;
         }
-        let pool = thing.made.callee().and_then(At::member).and_then(|(pool, _)| self.world.thing(pool));
+        let pool = thing
+            .made
+            .callee()
+            .and_then(At::member)
+            .and_then(|(pool, _)| self.world.thing(pool));
         let options = pool.and_then(|pool| pool.made.argument(0));
         self.has_limit(site.argument(0), &["query_timeout"])
             || self.has_limit(options, &["statement_timeout", "query_timeout"])
             || self.is_in_options(options)
-            || self.made_elsewhere(thing.made, site).is_some_and(|helper| self.sets_limit(helper, None))
+            || self
+                .made_elsewhere(thing.made, site)
+                .is_some_and(|helper| self.sets_limit(helper, None))
             || pool.is_some_and(|pool| self.greets_with_limit(pool.made))
     }
 
@@ -32,7 +43,9 @@ impl<'w> Case<'_, 'w> {
     }
 
     fn has_limit(&self, options: Option<At<'w>>, names: &[&str]) -> bool {
-        let Some(shown) = options.and_then(|options| self.world.object(options)) else { return false };
+        let Some(shown) = options.and_then(|options| self.world.object(options)) else {
+            return false;
+        };
         let own = names.iter().find_map(|name| self.world.property(shown, name));
         own.is_some_and(|own| self.is_shorter(self.world.number(own)))
     }
@@ -47,7 +60,9 @@ impl<'w> Case<'_, 'w> {
     /// `pool.on('connect', (client) => client.query('set statement_timeout = 4000'))`.
     fn greets_with_limit(&self, pool: At<'w>) -> bool {
         let around = pool.up();
-        let AstKind::VariableDeclarator(it) = around.kind() else { return false };
+        let AstKind::VariableDeclarator(it) = around.kind() else {
+            return false;
+        };
         let name = it.id.get_binding_identifier().and_then(|bound| around.to(bound).name());
         name.into_iter().flat_map(Name::uses).any(|used| {
             let call = used.up().parent();
@@ -76,7 +91,12 @@ impl<'w> Case<'_, 'w> {
                 Some("min") => 60_000.0,
                 _ => 1.0,
             };
-            self.is_shorter(found.get(1).and_then(|count| count.as_str().parse::<f64>().ok()).map(|count| count * unit))
+            self.is_shorter(
+                found
+                    .get(1)
+                    .and_then(|count| count.as_str().parse::<f64>().ok())
+                    .map(|count| count * unit),
+            )
         })
     }
 

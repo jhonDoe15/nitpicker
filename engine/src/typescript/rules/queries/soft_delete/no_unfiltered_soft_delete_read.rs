@@ -8,7 +8,11 @@ use crate::typescript::rules::jobs::item_work::is_consumed;
 const RULE: &str = "no-unfiltered-soft-delete-read";
 
 fn is_guarded(entry: &TableEntry, filter: &TableFilter) -> bool {
-    entry.columns.iter().any(|(key, _)| filter.columns.iter().any(|(known, _)| known == key)) || entry.helpers.iter().any(|helper| filter.helpers.contains(helper))
+    entry
+        .columns
+        .iter()
+        .any(|(key, _)| filter.columns.iter().any(|(known, _)| known == key))
+        || entry.helpers.iter().any(|helper| filter.helpers.contains(helper))
 }
 
 fn filter_text(filter: &TableFilter) -> String {
@@ -24,7 +28,10 @@ fn message(table: &str, filter: &str) -> String {
 }
 
 fn listed(context: &Context, key: &str) -> Vec<String> {
-    context.setting(&format!("{RULE}.{key}")).and_then(|text| serde_json::from_str(text).ok()).unwrap_or_default()
+    context
+        .setting(&format!("{RULE}.{key}"))
+        .and_then(|text| serde_json::from_str(text).ok())
+        .unwrap_or_default()
 }
 
 pub fn check(context: &mut Context) {
@@ -35,8 +42,13 @@ pub fn check(context: &mut Context) {
         return;
     }
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression") && is_consumed(*node)) {
-        let Some(mentions) = read_mentions(call, &orms).filter(|mentions| !mentions.acknowledged) else { continue };
+    for call in view
+        .nodes()
+        .filter(|node| node.is("CallExpression") && is_consumed(*node))
+    {
+        let Some(mentions) = read_mentions(call, &orms).filter(|mentions| !mentions.acknowledged) else {
+            continue;
+        };
         let missing = mentions.tables.iter().find_map(|entry| {
             let table = entry.table.as_deref()?;
             let (_, filter) = by_table.iter().find(|(known, _)| known == table)?;

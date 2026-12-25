@@ -20,8 +20,9 @@ pub struct Givens {
 }
 
 fn declares(declarator: Node) -> bool {
-    let looped =
-        declarator.parent().and_then(|declaration| declaration.parent().map(|statement| (declaration, statement)));
+    let looped = declarator
+        .parent()
+        .and_then(|declaration| declaration.parent().map(|statement| (declaration, statement)));
     declarator.node("init").is_some()
         || looped.is_some_and(|(declaration, statement)| {
             matches!(statement.kind(), "ForInStatement" | "ForOfStatement")
@@ -38,9 +39,16 @@ impl Givens {
                 "AssignmentExpression" => (node.node("left"), false),
                 _ => continue,
             };
-            let Some(target) = target.filter(|target| target.is("Identifier")) else { continue };
+            let Some(target) = target.filter(|target| target.is("Identifier")) else {
+                continue;
+            };
             let Some(name) = target.name() else { continue };
-            let given = Given { scope: referenced_from(target), at: target.start(), node: node.index, declarator };
+            let given = Given {
+                scope: referenced_from(target),
+                at: target.start(),
+                node: node.index,
+                declarator,
+            };
             by_name.entry(name.into_owned()).or_default().push(given);
         }
         for givens in by_name.values_mut() {
@@ -59,9 +67,15 @@ impl Givens {
         }
         let scope = scope_of(node);
         let givens = self.by_name.get(node.name()?.as_ref())?;
-        let here = || givens.iter().filter(|given| given.scope == scope).map(|given| (given, node.view.at(given.node)));
-        let assigned =
-            here().filter(|(given, assignment)| !given.declarator && node.start() >= assignment.end()).last();
+        let here = || {
+            givens
+                .iter()
+                .filter(|given| given.scope == scope)
+                .map(|given| (given, node.view.at(given.node)))
+        };
+        let assigned = here()
+            .filter(|(given, assignment)| !given.declarator && node.start() >= assignment.end())
+            .last();
         if let Some((_, assignment)) = assigned {
             return assignment.node("right");
         }
@@ -86,7 +100,10 @@ pub fn imported_name(scopes: &Scopes, identifier: Node) -> Option<String> {
 }
 
 fn is_function(kind: &str) -> bool {
-    matches!(kind, "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
+    matches!(
+        kind,
+        "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression"
+    )
 }
 
 fn lexical_head(node: Option<Node>) -> bool {

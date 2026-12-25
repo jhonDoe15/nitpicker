@@ -18,7 +18,9 @@ struct Gate {
 impl Judge<'_> {
     /// The value that a constant of the loop stands for.
     fn meant(&self, id: Id, turn: &Turn) -> Option<Id> {
-        let Kind::Name(symbol) = self.code.kind(id) else { return None };
+        let Kind::Name(symbol) = self.code.kind(id) else {
+            return None;
+        };
         let named = &self.code.symbols[*symbol];
         match named.sources.as_slice() {
             [only] if only.path.is_empty() && named.assigned.is_empty() && self.code.declares(turn.node, *symbol) => {
@@ -57,7 +59,10 @@ impl Judge<'_> {
                 From::Value(value) => self.differs(value, turn, seen),
                 From::Element(list) | From::Key(list) => turn.list == Some(list) || self.differs(list, turn, seen),
                 From::Parameter(function, _) => {
-                    let inner = self.world().handed_to(0, function).map(|(call, _)| self.world().called(0, call));
+                    let inner = self
+                        .world()
+                        .handed_to(0, function)
+                        .map(|(call, _)| self.world().called(0, call));
                     match inner {
                         Some(Called::Method { object, .. }) => {
                             turn.list == Some(object) || self.differs(object, turn, seen)
@@ -75,7 +80,9 @@ impl Judge<'_> {
         let mut seen = HashSet::new();
         while let Some(region) = left.pop() {
             for id in self.code.within(region) {
-                let Kind::Name(symbol) = self.code.kind(id) else { continue };
+                let Kind::Name(symbol) = self.code.kind(id) else {
+                    continue;
+                };
                 if !seen.insert(*symbol) {
                     continue;
                 }
@@ -94,7 +101,9 @@ impl Judge<'_> {
 
     /// A list, map or object that the loop fills is asked for the same thing on every turn.
     fn asks_same(&self, used: Id, turn: &Turn) -> bool {
-        let Kind::Name(symbol) = self.code.kind(used) else { return false };
+        let Kind::Name(symbol) = self.code.kind(used) else {
+            return false;
+        };
         let filled = self.code.symbols[*symbol]
             .uses
             .iter()
@@ -133,8 +142,15 @@ impl Judge<'_> {
                         found.push(gate(*on, true, above));
                     }
                 }
-                Kind::Assign { target, value, how: How::Keep(_) } if *value == at => {
-                    let inside = self.code.base(*target).is_some_and(|symbol| self.code.declares(turn.node, symbol));
+                Kind::Assign {
+                    target,
+                    value,
+                    how: How::Keep(_),
+                } if *value == at => {
+                    let inside = self
+                        .code
+                        .base(*target)
+                        .is_some_and(|symbol| self.code.declares(turn.node, symbol));
                     if !inside {
                         return None;
                     }
@@ -143,7 +159,9 @@ impl Judge<'_> {
                 Kind::Try { catch, .. } if *catch == Some(at) => return None,
                 Kind::List(all) => {
                     for one in all.iter().take_while(|one| **one != at) {
-                        let Kind::If { test, yes, no } = self.code.kind(*one) else { continue };
+                        let Kind::If { test, yes, no } = self.code.kind(*one) else {
+                            continue;
+                        };
                         if self.exit(*yes, turn) != Exit::Nothing {
                             found.push(gate(*test, false, above));
                         } else if no.is_some_and(|no| self.exit(no, turn) != Exit::Nothing) {
@@ -171,12 +189,20 @@ impl Judge<'_> {
                     _ => None,
                 },
                 Kind::Call { callee, given, .. } => {
-                    let Kind::Member { object, name } = self.code.kind(*callee) else { return false };
+                    let Kind::Member { object, name } = self.code.kind(*callee) else {
+                        return false;
+                    };
                     let callback = given.first().map(|first| first.value).filter(|_| name == "filter");
                     if let Some(Kind::Function(function)) = callback.map(|callback| self.code.kind(callback)) {
                         let node = self.code.function(*function).node;
                         let (list, method) = (Some(*object), Some(name.clone()));
-                        let inner = Turn { node, parts: vec![node], list, named: None, method };
+                        let inner = Turn {
+                            node,
+                            parts: vec![node],
+                            list,
+                            named: None,
+                            method,
+                        };
                         let answers = self.code.answers(*function);
                         if answers.len() == 1 && self.pins(answers[0], true, &inner) {
                             return true;
@@ -191,9 +217,13 @@ impl Judge<'_> {
     }
 
     pub fn runs_often(&self, call: Id, turn: &Turn) -> bool {
-        let Some(gates) = self.gates(call, turn) else { return false };
+        let Some(gates) = self.gates(call, turn) else {
+            return false;
+        };
         !self.ends_after(call, turn)
             && !self.list_is_pinned(turn)
-            && !gates.iter().any(|gate| self.pins(gate.test, gate.outcome, turn) || self.remembers(gate, turn))
+            && !gates
+                .iter()
+                .any(|gate| self.pins(gate.test, gate.outcome, turn) || self.remembers(gate, turn))
     }
 }

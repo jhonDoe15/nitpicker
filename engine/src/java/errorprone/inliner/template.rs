@@ -1,9 +1,9 @@
 //! The replacement of `@InlineMe`, parsed the way javac's parser reads it, and the text `Inliner.match` makes of it for
 //! one use: the use's receiver for `this`, its arguments for the parameters, and the imported classes as the file can
 //! name them.
-use crate::engine::source::Up;
 use super::api::{Inline, Unknown};
 use super::kinds::{Kind, Parent, argument_requires_parentheses, kind_of};
+use crate::engine::source::Up;
 use crate::engine::source::{named_children, walk};
 use crate::java::errorprone::inline_me::tree::{Event, scan};
 use tree_sitter::{Node, Tree};
@@ -13,7 +13,15 @@ const AFTER: &str = "; }";
 
 /// Kinds the engine does not follow the way javac's `TreeScanner` does in a replacement.
 const REFUSED: &[&str] = &[
-    "class_body", "annotation", "marker_annotation", "type_pattern", "record_pattern", "switch_expression", "block", "string_template", "template_expression",
+    "class_body",
+    "annotation",
+    "marker_annotation",
+    "type_pattern",
+    "record_pattern",
+    "switch_expression",
+    "block",
+    "string_template",
+    "template_expression",
 ];
 
 pub struct Template {
@@ -44,20 +52,35 @@ impl Template {
         if replacement.contains("\\u") {
             return Err(Unknown);
         }
-        let delegation = STAND_INS.iter().find(|(word, _)| replacement.strip_prefix(word).is_some_and(|rest| rest.trim_start().starts_with('(')));
-        let written = delegation.map_or_else(|| replacement.to_string(), |(word, stand_in)| format!("{stand_in}{}", &replacement[word.len()..]));
+        let delegation = STAND_INS.iter().find(|(word, _)| {
+            replacement
+                .strip_prefix(word)
+                .is_some_and(|rest| rest.trim_start().starts_with('('))
+        });
+        let written = delegation.map_or_else(
+            || replacement.to_string(),
+            |(word, stand_in)| format!("{stand_in}{}", &replacement[word.len()..]),
+        );
         let text = format!("{BEFORE}{written}{AFTER}");
         let mut parser = tree_sitter::Parser::new();
-        parser.set_language(&tree_sitter_java::LANGUAGE.into()).map_err(|_| Unknown)?;
+        parser
+            .set_language(&tree_sitter_java::LANGUAGE.into())
+            .map_err(|_| Unknown)?;
         let tree = parser.parse(&text, None).ok_or(Unknown)?;
-        let template = Template { text, tree, delegation: delegation.map(|(word, _)| *word) };
+        let template = Template {
+            text,
+            tree,
+            delegation: delegation.map(|(word, _)| *word),
+        };
         let root = template.root().ok_or(Unknown)?;
         let (start, end) = (root.start_byte() - BEFORE.len(), root.end_byte() - BEFORE.len());
         if !replacement[..start].trim().is_empty() || !replacement[end..].trim().is_empty() {
             return Err(Unknown);
         }
         let mut refused = template.tree.root_node().has_error();
-        walk(root, |node| refused |= node.is_missing() || REFUSED.contains(&node.kind()));
+        walk(root, |node| {
+            refused |= node.is_missing() || REFUSED.contains(&node.kind())
+        });
         if refused {
             return Err(Unknown);
         }
@@ -66,8 +89,13 @@ impl Template {
 
     fn root(&self) -> Option<Node<'_>> {
         let class = self.tree.root_node().named_child(0)?;
-        let field = class.child_by_field_name("body")?.named_children(&mut self.tree.walk()).find(|part| part.kind() == "field_declaration")?;
-        let declarators: Vec<Node> = field.children_by_field_name("declarator", &mut self.tree.walk()).collect();
+        let field = class
+            .child_by_field_name("body")?
+            .named_children(&mut self.tree.walk())
+            .find(|part| part.kind() == "field_declaration")?;
+        let declarators: Vec<Node> = field
+            .children_by_field_name("declarator", &mut self.tree.walk())
+            .collect();
         let [declarator] = declarators[..] else { return None };
         declarator.child_by_field_name("value")
     }
@@ -91,11 +119,20 @@ impl Template {
 
     fn ident(&self, root: Node, node: Node) -> Ident {
         let list = node.up().filter(|list| list.kind() == "argument_list");
-        let holder = list.and_then(|list| list.up()).filter(|call| matches!(call.kind(), "method_invocation" | "object_creation_expression"));
+        let holder = list
+            .and_then(|list| list.up())
+            .filter(|call| matches!(call.kind(), "method_invocation" | "object_creation_expression"));
         let argument = holder.and(list).and_then(|list| {
-            let arguments: Vec<Node> = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+            let arguments: Vec<Node> = named_children(list)
+                .into_iter()
+                .filter(|part| !part.kind().ends_with("comment"))
+                .collect();
             let at = arguments.iter().position(|part| *part == node)?;
-            Some((at, at.checked_sub(1).map(|before| arguments[before].end_byte() - BEFORE.len())))
+            Some((
+                at,
+                at.checked_sub(1)
+                    .map(|before| arguments[before].end_byte() - BEFORE.len()),
+            ))
         });
         Ident {
             start: node.start_byte() - BEFORE.len(),
@@ -112,8 +149,12 @@ impl Template {
     /// The method a replacement `this.name()` without arguments calls; `None` for any other replacement.
     pub fn this_call(&self) -> Option<String> {
         let root = self.root()?;
-        let empty = root.child_by_field_name("arguments").is_some_and(|list| named_children(list).iter().all(|part| part.kind().ends_with("comment")));
-        let on_this = root.child_by_field_name("object").is_some_and(|object| object.kind() == "this");
+        let empty = root
+            .child_by_field_name("arguments")
+            .is_some_and(|list| named_children(list).iter().all(|part| part.kind().ends_with("comment")));
+        let on_this = root
+            .child_by_field_name("object")
+            .is_some_and(|object| object.kind() == "this");
         let name = root.child_by_field_name("name")?;
         (root.kind() == "method_invocation" && empty && on_this).then(|| self.text[name.byte_range()].to_string())
     }
@@ -162,7 +203,13 @@ fn applied(text: &str, mut edits: Vec<(usize, usize, String)>) -> Result<String,
 
 /// The replacement text for the use, before the parentheses around all of it: `None` when a parameter name is
 /// `arg<N>`, which Error Prone takes for a class file without names. `qualified` names each imported class at the use.
-pub fn inlined(template: &Template, inline: &Inline, names: &[String], site: &Site, qualified: &dyn Fn(&str) -> Result<String, Unknown>) -> Result<Option<String>, Unknown> {
+pub fn inlined(
+    template: &Template,
+    inline: &Inline,
+    names: &[String],
+    site: &Site,
+    qualified: &dyn Fn(&str) -> Result<String, Unknown>,
+) -> Result<Option<String>, Unknown> {
     let replacement = template.replacement();
     let replacement = replacement.as_str();
     let idents = template.idents();
@@ -170,7 +217,12 @@ pub fn inlined(template: &Template, inline: &Inline, names: &[String], site: &Si
     for import in &inline.imports {
         let simple = import.rsplit('.').next().unwrap_or(import);
         let name = qualified(import)?;
-        edits.extend(idents.iter().filter(|ident| ident.name == simple).map(|ident| (ident.start, ident.end, name.clone())));
+        edits.extend(
+            idents
+                .iter()
+                .filter(|ident| ident.name == simple)
+                .map(|ident| (ident.start, ident.end, name.clone())),
+        );
     }
     let without_this = replacement.starts_with("this.") && site.has_receiver;
     if without_this {
@@ -193,8 +245,15 @@ pub fn inlined(template: &Template, inline: &Inline, names: &[String], site: &Si
             return Ok(None);
         }
         let terminal = empty_varargs && at + 1 == names.len();
-        let value = if terminal { String::new() } else { argument_text(site, names.len(), at) };
-        let parenthesized = site.arguments.get(at).is_some_and(|(_, kind)| argument_requires_parentheses(*kind, site.around));
+        let value = if terminal {
+            String::new()
+        } else {
+            argument_text(site, names.len(), at)
+        };
+        let parenthesized = site
+            .arguments
+            .get(at)
+            .is_some_and(|(_, kind)| argument_requires_parentheses(*kind, site.around));
         for ident in idents.iter().filter(|ident| ident.name == *name) {
             if terminal {
                 match ident.argument {
@@ -205,7 +264,15 @@ pub fn inlined(template: &Template, inline: &Inline, names: &[String], site: &Si
                 continue;
             }
             let never = ident.whole || ident.argument.is_some();
-            edits.push((ident.start, ident.end, if !never && parenthesized { format!("({value})") } else { value.clone() }));
+            edits.push((
+                ident.start,
+                ident.end,
+                if !never && parenthesized {
+                    format!("({value})")
+                } else {
+                    value.clone()
+                },
+            ));
         }
     }
     applied(replacement, edits).map(Some)
@@ -217,5 +284,8 @@ fn argument_text(site: &Site, count: usize, at: usize) -> String {
         let rest: Vec<&str> = site.arguments.iter().skip(at).map(|(text, _)| *text).collect();
         return rest.join(", ");
     }
-    site.arguments.get(at).map(|(text, _)| (*text).to_string()).unwrap_or_default()
+    site.arguments
+        .get(at)
+        .map(|(text, _)| (*text).to_string())
+        .unwrap_or_default()
 }

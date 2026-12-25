@@ -5,10 +5,31 @@ use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as K;
 
 /// Methods that give back elements of the list they are called on.
-pub const KEEPING: [&str; 12] =
-    ["at", "concat", "filter", "find", "flat", "pop", "reverse", "shift", "slice", "sort", "toReversed", "toSorted"];
+pub const KEEPING: [&str; 12] = [
+    "at",
+    "concat",
+    "filter",
+    "find",
+    "flat",
+    "pop",
+    "reverse",
+    "shift",
+    "slice",
+    "sort",
+    "toReversed",
+    "toSorted",
+];
 /// Methods that call the function they are given with each value of the list.
-const EACH: [&str; 8] = ["every", "filter", "find", "findIndex", "flatMap", "forEach", "map", "some"];
+const EACH: [&str; 8] = [
+    "every",
+    "filter",
+    "find",
+    "findIndex",
+    "flatMap",
+    "forEach",
+    "map",
+    "some",
+];
 
 /// What is known of an expression.
 pub enum Value {
@@ -48,24 +69,40 @@ pub enum Value {
 }
 
 fn is_children_api(table: &NodeTable, callee: u32) -> bool {
-    table.child(callee, "expression").and_then(|object| callee_name(table, object)).as_deref() == Some("Children")
+    table
+        .child(callee, "expression")
+        .and_then(|object| callee_name(table, object))
+        .as_deref()
+        == Some("Children")
 }
 
 fn called_value(table: &NodeTable, call: u32) -> Value {
     let arguments = table.listed(call, "arguments");
-    let Some(callee) = table.child(call, "expression").map(|callee| unwrap_expression(table, callee)) else {
+    let Some(callee) = table
+        .child(call, "expression")
+        .map(|callee| unwrap_expression(table, callee))
+    else {
         return Value::Unknown;
     };
     let name = callee_name(table, callee).unwrap_or_default();
     let first = arguments.first().copied();
-    let given = |index: usize| arguments.get(index).filter(|given| is_function_expression(table, **given)).copied();
+    let given = |index: usize| {
+        arguments
+            .get(index)
+            .filter(|given| is_function_expression(table, **given))
+            .copied()
+    };
     if name == "cloneElement" {
-        let is_plain = arguments.iter().all(|argument| table.kind(*argument) != K::SPREAD_ELEMENT);
-        return first.filter(|_| is_plain).map_or(Value::Unknown, |element| Value::Cloned {
-            element,
-            props: arguments.get(1).copied(),
-            children: arguments.get(2..).unwrap_or_default().to_vec(),
-        });
+        let is_plain = arguments
+            .iter()
+            .all(|argument| table.kind(*argument) != K::SPREAD_ELEMENT);
+        return first
+            .filter(|_| is_plain)
+            .map_or(Value::Unknown, |element| Value::Cloned {
+                element,
+                props: arguments.get(1).copied(),
+                children: arguments.get(2..).unwrap_or_default().to_vec(),
+            });
     }
     if is_children_api(table, callee) && matches!(name.as_str(), "only" | "toArray") {
         return first.map_or(Value::Unknown, |first| Value::Same(vec![first]));
@@ -94,7 +131,10 @@ fn called_value(table: &NodeTable, call: u32) -> Value {
 }
 
 fn is_data_file(table: &NodeTable, module: u32) -> bool {
-    table.node_text(module).trim_end_matches(['\'', '"', '`']).ends_with(".json")
+    table
+        .node_text(module)
+        .trim_end_matches(['\'', '"', '`'])
+        .ends_with(".json")
 }
 
 pub fn value_of(table: &NodeTable, node: u32) -> Value {
@@ -166,9 +206,12 @@ pub fn returned_by(table: &NodeTable, function: u32) -> Option<Vec<u32>> {
 
 /// The list whose values a function written into a call (`list.map((value) => ...)`) gets one by one.
 pub fn list_given_to(table: &NodeTable, function: u32) -> Option<u32> {
-    let call = table.parent(function).filter(|parent| table.kind(*parent) == K::CALL_EXPRESSION)?;
-    let callee =
-        table.child(call, "expression").filter(|callee| table.kind(*callee) == K::PROPERTY_ACCESS_EXPRESSION)?;
+    let call = table
+        .parent(function)
+        .filter(|parent| table.kind(*parent) == K::CALL_EXPRESSION)?;
+    let callee = table
+        .child(call, "expression")
+        .filter(|callee| table.kind(*callee) == K::PROPERTY_ACCESS_EXPRESSION)?;
     let is_each = callee_name(table, callee).is_some_and(|name| EACH.contains(&name.as_str()));
     let arguments = table.listed(call, "arguments");
     if !is_each {
@@ -176,14 +219,18 @@ pub fn list_given_to(table: &NodeTable, function: u32) -> Option<u32> {
     } else if is_children_api(table, callee) {
         (arguments.get(1) == Some(&function)).then(|| arguments[0])
     } else {
-        (arguments.first() == Some(&function)).then(|| table.child(callee, "expression")).flatten()
+        (arguments.first() == Some(&function))
+            .then(|| table.child(callee, "expression"))
+            .flatten()
     }
 }
 
 /// The values of the prop `name` that a tag gives, or of all its props, and the objects it spreads that may hold them.
 pub fn prop_values(table: &NodeTable, tag: u32, name: Option<&str>) -> (Vec<u32>, Vec<u32>) {
     let element = table.parent(tag).filter(|_| table.kind(tag) == K::JSX_OPENING_ELEMENT);
-    let mut written = element.map(|element| table.listed(element, "children")).unwrap_or_default();
+    let mut written = element
+        .map(|element| table.listed(element, "children"))
+        .unwrap_or_default();
     // Bit 24 of a JSX text is "only white space".
     let is_shown = |child: &u32| table.kind(*child) != K::JSX_TEXT || !table.data_bit(*child, 24);
     if name.is_some_and(|name| name != "children") || !written.iter().any(is_shown) {
@@ -192,13 +239,19 @@ pub fn prop_values(table: &NodeTable, tag: u32, name: Option<&str>) -> (Vec<u32>
         return (written, Vec::new());
     }
     let (mut values, mut spread) = (written, Vec::new());
-    let attributes = table.child(tag, "attributes").map(|attributes| table.listed(attributes, "properties"));
+    let attributes = table
+        .child(tag, "attributes")
+        .map(|attributes| table.listed(attributes, "properties"));
     for attribute in attributes.unwrap_or_default() {
         if table.kind(attribute) == K::JSX_SPREAD_ATTRIBUTE {
             spread.extend(table.child(attribute, "expression"));
             continue;
         }
-        let is_named = |name: &str| table.child(attribute, "name").is_some_and(|own| table.node_text(own) == name);
+        let is_named = |name: &str| {
+            table
+                .child(attribute, "name")
+                .is_some_and(|own| table.node_text(own) == name)
+        };
         match name {
             None => values.extend(table.child(attribute, "initializer")),
             Some(name) if is_named(name) => {

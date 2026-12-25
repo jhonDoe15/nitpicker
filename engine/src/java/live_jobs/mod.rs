@@ -47,7 +47,9 @@ fn scheduling_is_on(
     (test, application): (&ContextTest, &Application),
     settings: &Settings,
 ) -> bool {
-    let Some(file) = parse(&path.into(), &Java) else { return false };
+    let Some(file) = parse(&path.into(), &Java) else {
+        return false;
+    };
     let scanned = !application.chooses_classes && is_within(package_of(&file.text), &application.package);
     let mut on = false;
     walk(file.tree.root_node(), |node| {
@@ -58,7 +60,9 @@ fn scheduling_is_on(
         let has = |mark: &str| marks.iter().any(|(name, _)| name == mark);
         let found = path == application.path && has("SpringBootApplication")
             || scanned && (has("Configuration") || BEANS.iter().any(|bean| has(bean)));
-        let named = node.field("name").is_some_and(|name| test.text.contains(file.text_of(name)));
+        let named = node
+            .field("name")
+            .is_some_and(|name| test.text.contains(file.text_of(name)));
         let named = named && path != application.path;
         on |= has("EnableScheduling") && found && !named && switches::always_loaded(project, &file, node, settings);
     });
@@ -69,7 +73,9 @@ fn scheduling_is_on(
 fn live_job(project: &JavaProject, class: &str, method: &str, settings: &Settings) -> Option<f64> {
     let file = parse(&project.sources.get(class)?.into(), &Java)?;
     let declared = stores::declaration(&file, class)?;
-    let bean = switches::annotations(&file, declared).iter().any(|(name, _)| BEANS.contains(&name.as_str()));
+    let bean = switches::annotations(&file, declared)
+        .iter()
+        .any(|(name, _)| BEANS.contains(&name.as_str()));
     if !bean || !switches::always_loaded(project, &file, declared, settings) {
         return None;
     }
@@ -77,12 +83,18 @@ fn live_job(project: &JavaProject, class: &str, method: &str, settings: &Setting
     walk(declared, |node| {
         let named = node.kind() == "method_declaration"
             && node.field("name").is_some_and(|name| file.text_of(name) == method)
-            && node.field("parameters").is_some_and(|list| list.named_child_count() == 0);
-        let Some(body) = node.field("body").filter(|_| named) else { return };
+            && node
+                .field("parameters")
+                .is_some_and(|list| list.named_child_count() == 0);
+        let Some(body) = node.field("body").filter(|_| named) else {
+            return;
+        };
         if !switches::may_skip(&file, declared, body, settings) {
             let marks = switches::annotations(&file, node);
             let timers = marks.iter().filter(|(name, _)| name == "Scheduled");
-            every = timers.filter_map(|(_, mark)| timers::fires_every(project, settings, file.text_of(*mark))).next();
+            every = timers
+                .filter_map(|(_, mark)| timers::fires_every(project, settings, file.text_of(*mark)))
+                .next();
         }
     });
     every
@@ -93,7 +105,9 @@ fn injected(resolver: &Resolver, class: Node) -> HashMap<String, String> {
     let mut found = HashMap::new();
     walk(class, |node| {
         if node.kind() != "field_declaration"
-            || !switches::annotations(resolver.file, node).iter().any(|(name, _)| name == "Autowired")
+            || !switches::annotations(resolver.file, node)
+                .iter()
+                .any(|(name, _)| name == "Autowired")
         {
             return;
         }
@@ -109,7 +123,11 @@ fn injected(resolver: &Resolver, class: Node) -> HashMap<String, String> {
 }
 
 fn shown(seconds: f64) -> String {
-    if seconds < 1.0 { format!("{} ms", (seconds * 1000.0).round()) } else { format!("{} s", seconds.round()) }
+    if seconds < 1.0 {
+        format!("{} ms", (seconds * 1000.0).round())
+    } else {
+        format!("{} s", seconds.round())
+    }
 }
 
 /// A call by hand of a job's method, on a field that Spring fills.
@@ -129,20 +147,32 @@ fn runs<'t>(project: &JavaProject, scene: &Scene, file: &SourceFile, class: Node
     let fields = injected(&Resolver::new(&project.index, file, &scope), class);
     let mut found = Vec::new();
     walk(class, |call| {
-        let bare = call.field("arguments").is_some_and(|list| list.named_child_count() == 0);
+        let bare = call
+            .field("arguments")
+            .is_some_and(|list| list.named_child_count() == 0);
         if call.kind() != "method_invocation" || !bare {
             return;
         }
-        let Some(object) = call.field("object").map(|object| file.text_of(object)) else { return };
+        let Some(object) = call.field("object").map(|object| file.text_of(object)) else {
+            return;
+        };
         let field = object.trim_start_matches("this.");
-        let Some(job) = fields.get(field).filter(|job| scene.jobs.contains(*job)) else { return };
-        let Some(method) = call.field("name").map(|name| file.text_of(name).to_string()) else { return };
+        let Some(job) = fields.get(field).filter(|job| scene.jobs.contains(*job)) else {
+            return;
+        };
+        let Some(method) = call.field("name").map(|name| file.text_of(name).to_string()) else {
+            return;
+        };
         let own = nearest_class(call).is_some_and(|nearest| nearest.id() == class.id());
         let plain = enclosing_method(call).is_some_and(|around| {
             !is_settled(project, file, around) && !(field == object && hides_field(file, around, field))
         });
         if own && plain && runs_plainly(file, call) {
-            found.push(Run { call, job: job.clone(), method });
+            found.push(Run {
+                call,
+                job: job.clone(),
+                method,
+            });
         }
     });
     found
@@ -158,14 +188,18 @@ impl LiveScheduledJobInTest {
         if runs.is_empty() {
             return;
         }
-        let Some(application) = scene.application(&file.path, package_of(&file.text)) else { return };
+        let Some(application) = scene.application(&file.path, package_of(&file.text)) else {
+            return;
+        };
         let test = ContextTest::of(project, file, class).and_then(|test| test.with_named_sources(scene));
         let Some(test) = test else { return };
         let mut timers: HashMap<(String, String), Option<(f64, Reach)>> = HashMap::new();
         let mut reported = HashSet::new();
         for run in runs {
             let key = (run.job.clone(), run.method.clone());
-            let Some(expected) = Expected::of(file, run.call).filter(|expected| !expected.is_empty()) else { continue };
+            let Some(expected) = Expected::of(file, run.call).filter(|expected| !expected.is_empty()) else {
+                continue;
+            };
             let timer = timers.entry(key.clone()).or_insert_with(|| {
                 let every = self.live(project, scene, (&test, application), &run)?;
                 Some((every, Reach::of(project, scene, (&run.job, &run.method), test.mocked())))
@@ -196,7 +230,9 @@ impl LiveScheduledJobInTest {
             .filter(|enabling| module(enabling).is_some_and(|module| module == job_module || module == test_module));
         let settings = Settings::new(self.files_of(scene, &job_module, own)?, &test.text);
         let every = live_job(project, &run.job, &run.method, &settings)?;
-        let on = near.into_iter().any(|path| scheduling_is_on(project, path, (test, application), &settings));
+        let on = near
+            .into_iter()
+            .any(|path| scheduling_is_on(project, path, (test, application), &settings));
         on.then_some(every)
     }
 
@@ -244,7 +280,9 @@ impl FileRule for LiveScheduledJobInTest {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
-        let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let Some(project) = project.downcast_ref::<JavaProject>() else {
+            return;
+        };
         if !file.text.contains("Autowired") || in_main(project, &file.path) {
             return;
         }

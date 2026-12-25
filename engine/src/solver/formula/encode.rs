@@ -3,8 +3,8 @@ use super::constants::{folded, is_finite_constant};
 use super::numbers::{bounds_of, is_arithmetic_operator, is_exact_number, is_integral};
 use super::vectors::{self, Derived, Vector, Width};
 use super::{Arith, Bool, Compare, Refusal};
-use crate::solver::numbers::Rational;
 use crate::solver::Options;
+use crate::solver::numbers::Rational;
 use crate::typescript::rules::logic_terms::Term;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -60,7 +60,21 @@ impl Encoding {
         let unsigned = HashSet::new();
         let (literals, derived, whole, facts) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let (defining, following, flags) = (Vec::new(), Vec::new(), 0);
-        Encoding { options, atoms, literals, vectors, unsigned, defining, bits_of, wraps, derived, following, whole, flags, facts }
+        Encoding {
+            options,
+            atoms,
+            literals,
+            vectors,
+            unsigned,
+            defining,
+            bits_of,
+            wraps,
+            derived,
+            following,
+            whole,
+            flags,
+            facts,
+        }
     }
 
     pub fn fresh_whole(&mut self) -> usize {
@@ -106,7 +120,11 @@ impl Encoding {
             }));
         }
         if integral && node.kind == "conditional" {
-            return Ok(Rc::new(Arith::Choice(child(0)?.truth.clone(), child(1)?.value.clone(), child(2)?.value.clone())));
+            return Ok(Rc::new(Arith::Choice(
+                child(0)?.truth.clone(),
+                child(1)?.value.clone(),
+                child(2)?.value.clone(),
+            )));
         }
         let atom = self.number_atom(node)?;
         if integral {
@@ -116,12 +134,24 @@ impl Encoding {
     }
 
     fn not_a_number(&mut self, node: &Term, operands: &[&Term], integral: bool) -> Rc<Bool> {
-        let never = node.kind == "literal" || integral || is_finite_constant(node, operands) || self.options.integers || bounds_of(node).is_some_and(|bounds| bounds.number);
-        if never { constant(false) } else { self.flag_atom("not-a-number", node) }
+        let never = node.kind == "literal"
+            || integral
+            || is_finite_constant(node, operands)
+            || self.options.integers
+            || bounds_of(node).is_some_and(|bounds| bounds.number);
+        if never {
+            constant(false)
+        } else {
+            self.flag_atom("not-a-number", node)
+        }
     }
 
     fn numeric(children: &[Encoded], relation: Rc<Bool>) -> Rc<Bool> {
-        Rc::new(Bool::All(vec![not(&children[0].not_a_number), not(&children[1].not_a_number), relation]))
+        Rc::new(Bool::All(vec![
+            not(&children[0].not_a_number),
+            not(&children[1].not_a_number),
+            relation,
+        ]))
     }
 
     fn relation(&mut self, node: &Term, children: &[Encoded]) -> Result<Option<Rc<Bool>>, Refusal> {
@@ -129,17 +159,27 @@ impl Encoding {
         if !node.is_comparison() && !strict_equality {
             return Ok(None);
         }
-        let [left, right, ..] = children else { return Err(Refusal::MissingOperand) };
+        let [left, right, ..] = children else {
+            return Err(Refusal::MissingOperand);
+        };
         if let (Some(first), Some(second)) = (&left.vector, &right.vector) {
             if node.is_comparison() {
                 return vectors::related(self, node.value(), first, second).map(Some);
             }
             let equal = vectors::equal(self, first, second);
-            return Ok(Some(if node.value() == Some("===") { equal } else { not(&equal) }));
+            return Ok(Some(if node.value() == Some("===") {
+                equal
+            } else {
+                not(&equal)
+            }));
         }
         if strict_equality {
             let equal = Encoding::numeric(children, compared(Compare::Equal, &left.value, &right.value));
-            return Ok(Some(if node.value() == Some("===") { equal } else { not(&equal) }));
+            return Ok(Some(if node.value() == Some("===") {
+                equal
+            } else {
+                not(&equal)
+            }));
         }
         if !(left.is_number && right.is_number) {
             return Ok(Some(self.flag_atom("truth", node)));
@@ -154,7 +194,12 @@ impl Encoding {
     }
 
     fn connective(node: &Term, children: &[Encoded]) -> Result<Option<Rc<Bool>>, Refusal> {
-        let child = |index: usize| children.get(index).map(|child| child.truth.clone()).ok_or(Refusal::MissingOperand);
+        let child = |index: usize| {
+            children
+                .get(index)
+                .map(|child| child.truth.clone())
+                .ok_or(Refusal::MissingOperand)
+        };
         if node.is_not() {
             return Ok(Some(Rc::new(Bool::Not(child(0)?))));
         }
@@ -196,13 +241,25 @@ impl Encoding {
             self.facts.push(compared(Compare::Below, value, &whole_number(below)));
         }
         if bounds.never_negative {
-            self.facts.push(Rc::new(Bool::Any(vec![not_a_number.clone(), compared(Compare::AtMost, &whole_number(0), value)])));
+            self.facts.push(Rc::new(Bool::Any(vec![
+                not_a_number.clone(),
+                compared(Compare::AtMost, &whole_number(0), value),
+            ])));
         }
     }
 
     fn encoded(&mut self, node: &Term) -> Result<Encoded, Refusal> {
-        let children = node.children.iter().map(|child| self.encoded(child)).collect::<Result<Vec<Encoded>, Refusal>>()?;
-        let read: Vec<&Term> = node.children.iter().zip(&children).map(|(child, encoded)| encoded.literal.as_ref().unwrap_or(child)).collect();
+        let children = node
+            .children
+            .iter()
+            .map(|child| self.encoded(child))
+            .collect::<Result<Vec<Encoded>, Refusal>>()?;
+        let read: Vec<&Term> = node
+            .children
+            .iter()
+            .zip(&children)
+            .map(|(child, encoded)| encoded.literal.as_ref().unwrap_or(child))
+            .collect();
         let literal = folded(node, &read);
         let node = literal.as_ref().unwrap_or(node);
         let wholes: Vec<bool> = children.iter().map(|child| child.integral).collect();
@@ -211,16 +268,28 @@ impl Encoding {
         let (mark, made_from) = (self.facts.len(), self.whole.len());
         let vector = vectors::vector_of(self, node, &operands, children.first().map(|child| &child.truth))?;
         if let Some(made) = vector.as_ref().filter(|_| self.facts.len() > mark) {
-            self.defining.push((made.value.clone(), mark..self.facts.len(), made_from..self.whole.len()));
+            self.defining
+                .push((made.value.clone(), mark..self.facts.len(), made_from..self.whole.len()));
         }
         let (value, not_a_number) = match &vector {
             Some(vector) => (vector.value.clone(), constant(false)),
-            None => (self.value_of(node, &children, integral)?, self.not_a_number(node, &read, integral)),
+            None => (
+                self.value_of(node, &children, integral)?,
+                self.not_a_number(node, &read, integral),
+            ),
         };
         self.assume_model(node, &value, &not_a_number, vector.as_ref());
         let truth = self.truth_of(node, &children)?;
         let is_number = node.kind != "literal" || is_exact_number(node);
-        Ok(Encoded { literal, integral, is_number, value, not_a_number, truth, vector })
+        Ok(Encoded {
+            literal,
+            integral,
+            is_number,
+            value,
+            not_a_number,
+            truth,
+            vector,
+        })
     }
 
     pub fn truth(&mut self, root: &Term) -> Result<Rc<Bool>, Refusal> {
@@ -230,12 +299,23 @@ impl Encoding {
     /// Every two literals that no arithmetic tells apart: two numbers are kept as two literals only when they differ.
     pub fn pairs_of_literals(&self) -> impl Iterator<Item = (&Rc<Arith>, &Rc<Arith>)> {
         let after = |index: usize| self.literals[index + 1..].iter();
-        let every = self.literals.iter().enumerate().flat_map(move |(index, (_, first))| after(index).map(move |(_, second)| (first, second)));
-        every.filter(|(first, second)| !matches!((first.as_ref(), second.as_ref()), (Arith::Constant(_), Arith::Constant(_))))
+        let every = self
+            .literals
+            .iter()
+            .enumerate()
+            .flat_map(move |(index, (_, first))| after(index).map(move |(_, second)| (first, second)));
+        every.filter(|(first, second)| {
+            !matches!(
+                (first.as_ref(), second.as_ref()),
+                (Arith::Constant(_), Arith::Constant(_))
+            )
+        })
     }
 
     /// `Distinct` over every literal: two literals with different text never have the same value.
     pub fn distinct_literals(&self) -> Vec<Rc<Bool>> {
-        self.pairs_of_literals().map(|(first, second)| not(&compared(Compare::Equal, first, second))).collect()
+        self.pairs_of_literals()
+            .map(|(first, second)| not(&compared(Compare::Equal, first, second)))
+            .collect()
     }
 }

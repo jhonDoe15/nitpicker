@@ -22,9 +22,22 @@ fn ambient(view: &View, imports: &Serde, call: u32) -> Option<(Kind, String)> {
     let written = view.text(function);
     let full = imports.full(written).unwrap_or_else(|| written.to_string());
     let kind = match written.trim_start_matches("::") {
-        "Utc::now" | "chrono::Utc::now" | "chrono::offset::Utc::now" | "Local::now" | "chrono::Local::now" | "SystemTime::now"
-        | "std::time::SystemTime::now" | "OffsetDateTime::now_utc" | "time::OffsetDateTime::now_utc" => Kind::Clock,
-        _ if matches!(full.as_str(), "reqwest::Client::new" | "reqwest::Client::default" | "reqwest::get") => Kind::Http,
+        "Utc::now"
+        | "chrono::Utc::now"
+        | "chrono::offset::Utc::now"
+        | "Local::now"
+        | "chrono::Local::now"
+        | "SystemTime::now"
+        | "std::time::SystemTime::now"
+        | "OffsetDateTime::now_utc"
+        | "time::OffsetDateTime::now_utc" => Kind::Clock,
+        _ if matches!(
+            full.as_str(),
+            "reqwest::Client::new" | "reqwest::Client::default" | "reqwest::get"
+        ) =>
+        {
+            Kind::Http
+        }
         _ => return None,
     };
     Some((kind, format!("{written}()")))
@@ -33,19 +46,37 @@ fn ambient(view: &View, imports: &Serde, call: u32) -> Option<(Kind, String)> {
 /// Whether the call's value replaces a field of `self`, as renewing a client does.
 fn renews(view: &View, call: u32) -> bool {
     view.parent(call).is_some_and(|up| {
-        view.kind(up) == "assignment_expression" && view.field(up, "left").is_some_and(|left| view.text(left).starts_with("self."))
+        view.kind(up) == "assignment_expression"
+            && view
+                .field(up, "left")
+                .is_some_and(|left| view.text(left).starts_with("self."))
     })
 }
 
 fn check_struct(view: &View, imports: &Serde, given: &Given, out: &mut Vec<Finding>) {
     let mut measures = None;
     for block in &given.impls {
-        let Some(body) = view.field(*block, "body") else { continue };
-        for method in view.children(body).iter().copied().filter(|item| view.kind(*item) == "function_item" && has_self(view, *item)) {
+        let Some(body) = view.field(*block, "body") else {
+            continue;
+        };
+        for method in view
+            .children(body)
+            .iter()
+            .copied()
+            .filter(|item| view.kind(*item) == "function_item" && has_self(view, *item))
+        {
             for call in calls(view, method) {
-                let Some((kind, used)) = ambient(view, imports, call) else { continue };
-                let Some(field) = given.fields.iter().find(|field| field.kind == kind) else { continue };
-                if outer_function(view, call) != Some(method) || renews(view, call) || in_test(view, call) || kind == Kind::Clock && *measures.get_or_insert_with(|| timing::measures(view, &given.impls)) {
+                let Some((kind, used)) = ambient(view, imports, call) else {
+                    continue;
+                };
+                let Some(field) = given.fields.iter().find(|field| field.kind == kind) else {
+                    continue;
+                };
+                if outer_function(view, call) != Some(method)
+                    || renews(view, call)
+                    || in_test(view, call)
+                    || kind == Kind::Clock && *measures.get_or_insert_with(|| timing::measures(view, &given.impls))
+                {
                     continue;
                 }
                 let message = format!(

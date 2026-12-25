@@ -7,8 +7,18 @@ use std::collections::HashMap;
 /// The bodies a command may be built in.
 const BODIES: &[&str] = &["function_item", "closure_expression"];
 /// Calls that hand on the words of what they are called on.
-const PASSING: &[&str] =
-    &["as_ref", "as_slice", "as_str", "clone", "into", "into_iter", "iter", "to_string", "to_owned", "to_vec"];
+const PASSING: &[&str] = &[
+    "as_ref",
+    "as_slice",
+    "as_str",
+    "clone",
+    "into",
+    "into_iter",
+    "iter",
+    "to_string",
+    "to_owned",
+    "to_vec",
+];
 /// How many variables deep a value is followed.
 const DEPTH: usize = 4;
 
@@ -21,15 +31,25 @@ pub struct Commands<'v, 'f> {
 
 /// The parameters of a function or closure, `self` left out: a node each, with the names it binds.
 fn parameters(view: &View, body: u32) -> Vec<Vec<String>> {
-    let Some(list) = view.field(body, "parameters") else { return Vec::new() };
-    let taken =
-        view.children(list).iter().filter(|each| !matches!(view.kind(**each), "self_parameter" | "attribute_item"));
-    taken.map(|each| bound(view, view.field(*each, "pattern").unwrap_or(*each))).collect()
+    let Some(list) = view.field(body, "parameters") else {
+        return Vec::new();
+    };
+    let taken = view
+        .children(list)
+        .iter()
+        .filter(|each| !matches!(view.kind(**each), "self_parameter" | "attribute_item"));
+    taken
+        .map(|each| bound(view, view.field(*each, "pattern").unwrap_or(*each)))
+        .collect()
 }
 
 impl<'v, 'f> Commands<'v, 'f> {
     pub fn of(view: &'v View<'f>) -> Commands<'v, 'f> {
-        let mut commands = Commands { view, calls: HashMap::new(), functions: HashMap::new() };
+        let mut commands = Commands {
+            view,
+            calls: HashMap::new(),
+            functions: HashMap::new(),
+        };
         for node in view.all() {
             match view.kind(node) {
                 "call_expression" => {
@@ -68,13 +88,18 @@ impl<'v, 'f> Commands<'v, 'f> {
 
     fn is_inline(&self, body: u32) -> bool {
         let view = self.view;
-        let named = view.parent(body).is_some_and(|holder| view.kind(holder) == "let_declaration");
+        let named = view
+            .parent(body)
+            .is_some_and(|holder| view.kind(holder) == "let_declaration");
         view.kind(body) == "closure_expression" && !named && parameters(view, body).is_empty()
     }
 
     fn is_parameter(&self, used: u32) -> bool {
         let name = self.view.text(used);
-        let own = self.around(used).map(|body| parameters(self.view, body)).unwrap_or_default();
+        let own = self
+            .around(used)
+            .map(|body| parameters(self.view, body))
+            .unwrap_or_default();
         own.iter().any(|names| names.iter().any(|each| each == name))
     }
 
@@ -83,9 +108,10 @@ impl<'v, 'f> Commands<'v, 'f> {
         let view = self.view;
         let name = view.text(used);
         match origin(view, used, name) {
-            Origin::Value(value) => {
-                view.parent(value).filter(|holder| view.kind(*holder) == "let_declaration").map(|_| value)
-            }
+            Origin::Value(value) => view
+                .parent(value)
+                .filter(|holder| view.kind(*holder) == "let_declaration")
+                .map(|_| value),
             Origin::Parameter => None,
             Origin::Unknown => view
                 .all()
@@ -130,7 +156,9 @@ impl<'v, 'f> Commands<'v, 'f> {
             "identifier" if depth > 0 && self.is_parameter(node) => Word::Parameter(view.text(node).to_string()),
             "identifier" if depth > 0 => match self.looped(node) {
                 Some(list) => self.elements(list, depth - 1),
-                None => self.value(node).map_or(Word::Unknown, |value| self.word_at(value, depth - 1)),
+                None => self
+                    .value(node)
+                    .map_or(Word::Unknown, |value| self.word_at(value, depth - 1)),
             },
             _ => Word::Unknown,
         }
@@ -158,21 +186,36 @@ impl<'v, 'f> Commands<'v, 'f> {
         let view = self.view;
         let list = self.plain(list);
         if view.kind(list) == "identifier" && depth > 0 && !self.is_parameter(list) && self.added(list, 0).is_empty() {
-            return self.value(list).map_or(Word::Unknown, |value| self.elements(value, depth - 1));
+            return self
+                .value(list)
+                .map_or(Word::Unknown, |value| self.elements(value, depth - 1));
         }
         if view.kind(list) == "macro_invocation" && view.text(list).starts_with("vec!") {
-            return Word::Any(self.collected(list).iter().map(|element| self.list_at(*element, depth)).collect());
+            return Word::Any(
+                self.collected(list)
+                    .iter()
+                    .map(|element| self.list_at(*element, depth))
+                    .collect(),
+            );
         }
         if view.kind(list) != "array_expression" || view.nodes[list as usize].marks.contains("repeat") {
             return Word::Unknown;
         }
-        Word::Any(view.children(list).iter().map(|element| self.list_at(*element, depth)).collect())
+        Word::Any(
+            view.children(list)
+                .iter()
+                .map(|element| self.list_at(*element, depth))
+                .collect(),
+        )
     }
 
     /// What a `vec![..]` holds.
     fn collected(&self, made: u32) -> &'v [u32] {
         let view = self.view;
-        let list = view.children(made).iter().find(|part| view.kind(**part) == "token_tree");
+        let list = view
+            .children(made)
+            .iter()
+            .find(|part| view.kind(**part) == "token_tree");
         list.map(|list| view.children(*list)).unwrap_or_default()
     }
 
@@ -185,12 +228,16 @@ impl<'v, 'f> Commands<'v, 'f> {
         let view = self.view;
         let node = self.plain(node);
         match view.kind(node) {
-            "array_expression" if !view.nodes[node as usize].marks.contains("repeat") => {
-                view.children(node).iter().map(|part| self.word_at(*part, depth)).collect()
-            }
-            "macro_invocation" if view.text(node).starts_with("vec!") => {
-                self.collected(node).iter().map(|part| self.word_at(*part, depth)).collect()
-            }
+            "array_expression" if !view.nodes[node as usize].marks.contains("repeat") => view
+                .children(node)
+                .iter()
+                .map(|part| self.word_at(*part, depth))
+                .collect(),
+            "macro_invocation" if view.text(node).starts_with("vec!") => self
+                .collected(node)
+                .iter()
+                .map(|part| self.word_at(*part, depth))
+                .collect(),
             "identifier" if depth > 0 && !self.is_parameter(node) && self.looped(node).is_none() => {
                 match self.value(node) {
                     Some(value) => [self.list_at(value, depth - 1), self.added(node, depth - 1)].concat(),
@@ -206,7 +253,10 @@ impl<'v, 'f> Commands<'v, 'f> {
         let view = self.view;
         let name = view.text(used);
         let mut found = Vec::new();
-        for call in outer_function(view, used).into_iter().flat_map(|function| view.below(function)) {
+        for call in outer_function(view, used)
+            .into_iter()
+            .flat_map(|function| view.below(function))
+        {
             if view.kind(call) != "call_expression" || !receiver(view, call).is_some_and(|on| view.text(on) == name) {
                 continue;
             }
@@ -227,7 +277,9 @@ impl Helpers for Commands<'_, '_> {
 
     fn calls(&self, place: u32) -> Vec<u32> {
         let view = self.view;
-        let Some(body) = self.around(place) else { return Vec::new() };
+        let Some(body) = self.around(place) else {
+            return Vec::new();
+        };
         let name = match view.kind(body) {
             "function_item" => view.field(body, "name"),
             _ => view
@@ -237,13 +289,23 @@ impl Helpers for Commands<'_, '_> {
         };
         let calls = name.and_then(|name| self.calls.get(view.text(name)));
         let count = parameters(view, body).len();
-        calls.into_iter().flatten().filter(|call| arguments(view, **call).len() == count).copied().collect()
+        calls
+            .into_iter()
+            .flatten()
+            .filter(|call| arguments(view, **call).len() == count)
+            .copied()
+            .collect()
     }
 
     fn given(&self, place: u32, call: u32, parameter: &str) -> Vec<Word> {
         let view = self.view;
-        let taken = self.around(place).map(|body| parameters(view, body)).unwrap_or_default();
-        let at = taken.iter().position(|names| names.iter().any(|name| name == parameter));
+        let taken = self
+            .around(place)
+            .map(|body| parameters(view, body))
+            .unwrap_or_default();
+        let at = taken
+            .iter()
+            .position(|names| names.iter().any(|name| name == parameter));
         let given = at.and_then(|at| arguments(view, call).get(at).copied());
         given.map_or(vec![Word::Unknown], |given| self.list(given))
     }

@@ -42,18 +42,29 @@ impl Found<'_> {
 
 /// `importsPlaywright`: a top-level import from `@playwright/...`, `playwright` or `playwright/...`.
 fn imports_playwright(program: Node) -> bool {
-    program.nodes("body").into_iter().filter(|statement| statement.is("ImportDeclaration")).any(|import| {
-        let source = import.node("source").and_then(|source| source.text("value"));
-        source.is_some_and(|source| {
-            source == "playwright" || PLAYWRIGHT_MODULES.iter().any(|head| source.starts_with(head))
+    program
+        .nodes("body")
+        .into_iter()
+        .filter(|statement| statement.is("ImportDeclaration"))
+        .any(|import| {
+            let source = import.node("source").and_then(|source| source.text("value"));
+            source.is_some_and(|source| {
+                source == "playwright" || PLAYWRIGHT_MODULES.iter().any(|head| source.starts_with(head))
+            })
         })
-    })
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let selected: Vec<&'static str> = RULES.iter().copied().filter(|rule| context.selected.contains(rule)).collect();
-    let mut found = Found { selected: &selected, rows: Vec::new() };
+    let selected: Vec<&'static str> = RULES
+        .iter()
+        .copied()
+        .filter(|rule| context.selected.contains(rule))
+        .collect();
+    let mut found = Found {
+        selected: &selected,
+        rows: Vec::new(),
+    };
     let declared = context.setting("cypress/declared-cy").is_some();
     run(view, scopes, declared, &mut found);
     for (rule, start, end, message) in found.rows {

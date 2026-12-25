@@ -21,11 +21,18 @@ impl Signatures {
 
     pub fn method(&self, owner: &str, name: &str, desc: &str) -> Option<&str> {
         let listed = self.methods.get(owner)?;
-        listed.iter().find(|(known, known_desc, _)| known == name && known_desc == desc).map(|(_, _, printout)| printout.as_str())
+        listed
+            .iter()
+            .find(|(known, known_desc, _)| known == name && known_desc == desc)
+            .map(|(_, _, printout)| printout.as_str())
     }
 
     pub fn field(&self, owner: &str, name: &str) -> Option<&str> {
-        self.fields.get(owner)?.iter().find(|(known, _)| known == name).map(|(_, printout)| printout.as_str())
+        self.fields
+            .get(owner)?
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, printout)| printout.as_str())
     }
 
     pub fn is_empty(&self) -> bool {
@@ -78,7 +85,11 @@ fn arguments_of(member: &str) -> Parsed<(String, Vec<String>)> {
     let open = member.find('(').ok_or("invalid method signature")?;
     let close = member.find(')').ok_or("invalid method signature")?;
     let inside = member.get(open + 1..close).ok_or("invalid method signature")?.trim();
-    let arguments = if inside.is_empty() { Vec::new() } else { inside.split(',').map(|part| descriptor_of(part.trim())).collect() };
+    let arguments = if inside.is_empty() {
+        Vec::new()
+    } else {
+        inside.split(',').map(|part| descriptor_of(part.trim())).collect()
+    };
     Ok((member[..open].trim().to_string(), arguments))
 }
 
@@ -107,7 +118,9 @@ fn add(signatures: &mut Signatures, classes: &Classes, line: &str, reading: &Rea
         Some(message) => format!("{signature} [{message}]"),
         None => signature.to_string(),
     };
-    let (class, member) = signature.split_once('#').map_or((signature, None), |(class, member)| (class, Some(member)));
+    let (class, member) = signature
+        .split_once('#')
+        .map_or((signature, None), |(class, member)| (class, Some(member)));
     if class.contains(['*', '?']) {
         return Err(format!("class patterns are not read: {signature}"));
     }
@@ -132,11 +145,16 @@ fn add(signatures: &mut Signatures, classes: &Classes, line: &str, reading: &Rea
     if open == 0 {
         return Err(format!("Invalid method signature (method name missing): {signature}"));
     }
-    let (name, wanted) = if wildcard(&member[open..]) { (member[..open].trim().to_string(), None) } else {
+    let (name, wanted) = if wildcard(&member[open..]) {
+        (member[..open].trim().to_string(), None)
+    } else {
         let (name, arguments) = arguments_of(member)?;
         (name, Some(arguments.concat()))
     };
-    let found: Vec<_> = meta.methods_named(&name).filter(|desc| wanted.as_deref().is_none_or(|wanted| argument_part(desc) == wanted)).collect();
+    let found: Vec<_> = meta
+        .methods_named(&name)
+        .filter(|desc| wanted.as_deref().is_none_or(|wanted| argument_part(desc) == wanted))
+        .collect();
     if found.is_empty() {
         return unresolved(reading, "Method not found", signature);
     }
@@ -148,8 +166,16 @@ fn add(signatures: &mut Signatures, classes: &Classes, line: &str, reading: &Rea
 
 pub fn parse(text: &str, classes: &Classes) -> Parsed<Signatures> {
     let mut signatures = Signatures::default();
-    let mut reading = Reading { message: None, fail_when_unresolved: true, ignore_missing_classes: false };
-    for line in text.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#')) {
+    let mut reading = Reading {
+        message: None,
+        fail_when_unresolved: true,
+        ignore_missing_classes: false,
+    };
+    for line in text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+    {
         if let Some(message) = line.strip_prefix("@defaultMessage ") {
             reading.message = Some(message.trim().to_string()).filter(|message| !message.is_empty());
         } else if line == "@ignoreUnresolvable" {

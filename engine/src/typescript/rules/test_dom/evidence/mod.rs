@@ -18,13 +18,48 @@ pub struct Evidence {
 const GLOBAL_OBJECTS: [&str; 3] = ["globalThis", "global", "self"];
 const NODE_NAVIGATOR_MEMBERS: [&str; 5] = ["hardwareConcurrency", "language", "languages", "platform", "userAgent"];
 const TYPE_KINDS: &[&str] = &[
-    "TSInterfaceDeclaration", "TSTypeAliasDeclaration", "TSAnyKeyword", "TSBigIntKeyword", "TSBooleanKeyword", "TSIntrinsicKeyword",
-    "TSNeverKeyword", "TSNullKeyword", "TSNumberKeyword", "TSObjectKeyword", "TSStringKeyword", "TSSymbolKeyword", "TSUndefinedKeyword",
-    "TSUnknownKeyword", "TSVoidKeyword", "TSThisType", "TSTypeReference", "TSTypePredicate", "TSTypeQuery", "TSTypeLiteral",
-    "TSArrayType", "TSTupleType", "TSOptionalType", "TSRestType", "TSUnionType", "TSIntersectionType", "TSConditionalType",
-    "TSInferType", "TSParenthesizedType", "TSTypeOperator", "TSIndexedAccessType", "TSMappedType", "TSLiteralType",
-    "TSTemplateLiteralType", "TSFunctionType", "TSConstructorType", "TSImportType", "TSNamedTupleMember", "TSTypeAnnotation",
-    "TSClassImplements", "TSInterfaceHeritage", "TSInstantiationExpression",
+    "TSInterfaceDeclaration",
+    "TSTypeAliasDeclaration",
+    "TSAnyKeyword",
+    "TSBigIntKeyword",
+    "TSBooleanKeyword",
+    "TSIntrinsicKeyword",
+    "TSNeverKeyword",
+    "TSNullKeyword",
+    "TSNumberKeyword",
+    "TSObjectKeyword",
+    "TSStringKeyword",
+    "TSSymbolKeyword",
+    "TSUndefinedKeyword",
+    "TSUnknownKeyword",
+    "TSVoidKeyword",
+    "TSThisType",
+    "TSTypeReference",
+    "TSTypePredicate",
+    "TSTypeQuery",
+    "TSTypeLiteral",
+    "TSArrayType",
+    "TSTupleType",
+    "TSOptionalType",
+    "TSRestType",
+    "TSUnionType",
+    "TSIntersectionType",
+    "TSConditionalType",
+    "TSInferType",
+    "TSParenthesizedType",
+    "TSTypeOperator",
+    "TSIndexedAccessType",
+    "TSMappedType",
+    "TSLiteralType",
+    "TSTemplateLiteralType",
+    "TSFunctionType",
+    "TSConstructorType",
+    "TSImportType",
+    "TSNamedTupleMember",
+    "TSTypeAnnotation",
+    "TSClassImplements",
+    "TSInterfaceHeritage",
+    "TSInstantiationExpression",
 ];
 
 struct Scan<'t> {
@@ -47,10 +82,14 @@ fn member_access<'v>(text: &str, node: Node<'v>) -> Option<(Node<'v>, String)> {
 }
 
 fn is_dom_member(text: &str, node: Node) -> bool {
-    let Some((object, name)) = member_access(text, node) else { return false };
+    let Some((object, name)) = member_access(text, node) else {
+        return false;
+    };
     let object = unwrapped(object);
     let named = object.is("Identifier") || object.is("JSXIdentifier");
-    let Some(text) = object.name().filter(|_| named) else { return false };
+    let Some(text) = object.name().filter(|_| named) else {
+        return false;
+    };
     if GLOBAL_OBJECTS.contains(&text.as_ref()) {
         return names::is_dom_global(&name);
     }
@@ -71,7 +110,10 @@ fn is_global_reference(node: Node, declared: &HashSet<String>) -> bool {
     }
     if name == "navigator" {
         let accessed = node.parent().is_some_and(|parent| {
-            parent.is("MemberExpression") && !parent.flag("computed") && parent.node("object") == Some(node) && bare(parent, node)
+            parent.is("MemberExpression")
+                && !parent.flag("computed")
+                && parent.node("object") == Some(node)
+                && bare(parent, node)
         });
         return !accessed;
     }
@@ -86,11 +128,14 @@ impl Scan<'_> {
     fn note(&mut self, node: Node) {
         let imported = module_specifier(self.text, node);
         let stubbed = stubbed_global_of(node, &self.apis);
-        let touches = imported.as_ref().is_some_and(|import| import.forced || is_dom_package(&import.specifier))
+        let touches = imported
+            .as_ref()
+            .is_some_and(|import| import.forced || is_dom_package(&import.specifier))
             || stubbed == Some(Stub::Dom)
             || is_dom_member(self.text, node)
             || is_global_reference(node, &self.declared);
-        self.evidence.opaque = self.evidence.opaque || is_opaque_module_call(self.text, node) || stubbed == Some(Stub::Opaque);
+        self.evidence.opaque =
+            self.evidence.opaque || is_opaque_module_call(self.text, node) || stubbed == Some(Stub::Opaque);
         self.evidence.uses_dom = self.evidence.uses_dom || touches;
         if let Some(import) = imported {
             self.imports.push((node.start(), import.specifier));
@@ -113,7 +158,11 @@ pub fn scan(view: &View, text: &str) -> Evidence {
         text,
         declared: names::declared_names(view),
         apis: test_api_names(view),
-        evidence: Evidence { uses_dom: false, opaque: false, specifiers: Vec::new() },
+        evidence: Evidence {
+            uses_dom: false,
+            opaque: false,
+            specifiers: Vec::new(),
+        },
         imports: Vec::new(),
     };
     scan.visit(view.program());

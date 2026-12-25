@@ -17,7 +17,9 @@ const DEPTH: usize = 32;
 
 /// PMD's `getConstValue`: the value of a compile-time constant expression.
 pub fn const_value(ctx: &Ctx, id: u32) -> Value {
-    Ok(value(ctx, id, DEPTH)?.filter(|(_, constant)| *constant).map(|(found, _)| found))
+    Ok(value(ctx, id, DEPTH)?
+        .filter(|(_, constant)| *constant)
+        .map(|(found, _)| found))
 }
 
 /// PMD's `getConstFoldingResult().getValue()`: also follows final locals and instance fields.
@@ -51,7 +53,11 @@ fn real<T: std::fmt::Display + std::fmt::LowerExp>(value: T, size: f64, nan: boo
     }
     let text = format!("{value:e}");
     let (digits, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-    let digits = if digits.contains('.') { digits.to_string() } else { format!("{digits}.0") };
+    let digits = if digits.contains('.') {
+        digits.to_string()
+    } else {
+        format!("{digits}.0")
+    };
     format!("{digits}E{exponent}")
 }
 
@@ -74,9 +80,9 @@ fn value(ctx: &Ctx, id: u32, depth: usize) -> Folded {
     Ok(match ctx.name(id) {
         "StringLiteral" => literal_value(Some(Const::Text(ctx.text(id, "ConstValue")))),
         "NumericLiteral" => literal_value(literal(ctx, id).map(Const::Number)),
-        "CharLiteral" => literal_value(
-            char_value(&ctx.text(id, "Image")).map(|code| Const::Number(Constant::Char(code as u16))),
-        ),
+        "CharLiteral" => {
+            literal_value(char_value(&ctx.text(id, "Image")).map(|code| Const::Number(Constant::Char(code as u16))))
+        }
         "BooleanLiteral" => literal_value(Some(Const::Number(Constant::Bool(ctx.flag(id, "True"))))),
         "VariableAccess" => return variable(ctx, id, depth),
         "FieldAccess" => return field(ctx, id, depth),
@@ -84,7 +90,9 @@ fn value(ctx: &Ctx, id: u32, depth: usize) -> Folded {
             unary(&ctx.text(id, "Operator"), found).map(|found| (Const::Number(found), constant))
         }),
         "CastExpression" => {
-            let Some((found, constant)) = operand(1)? else { return Ok(None) };
+            let Some((found, constant)) = operand(1)? else {
+                return Ok(None);
+            };
             let Some(kind) = ctx.nth(id, 0) else { return Ok(None) };
             let cast_value = if ctx.is(kind, "PrimitiveType") {
                 number(Some((found, constant)))
@@ -142,7 +150,9 @@ fn variable(ctx: &Ctx, access: u32, depth: usize) -> Folded {
         .parent(variable)
         .filter(|declarator| ctx.is(*declarator, "VariableDeclarator"))
         .and_then(|declarator| ctx.nth(declarator, 1));
-    let Some(initializer) = initializer else { return Ok(None) };
+    let Some(initializer) = initializer else {
+        return Ok(None);
+    };
     let constant_field = ctx.flag(variable, "Field") && ctx.flag(variable, "Static");
     Ok(value(ctx, initializer, depth - 1)?.map(|(found, constant)| (found, constant && constant_field)))
 }
@@ -158,7 +168,9 @@ fn field(ctx: &Ctx, access: u32, depth: usize) -> Folded {
         .parent(variable)
         .filter(|declarator| ctx.is(*declarator, "VariableDeclarator"))
         .and_then(|declarator| ctx.nth(declarator, 1));
-    let Some(initializer) = initializer else { return Ok(None) };
+    let Some(initializer) = initializer else {
+        return Ok(None);
+    };
     Ok(value(ctx, initializer, depth - 1)?.filter(|(_, constant)| *constant))
 }
 

@@ -22,7 +22,11 @@ impl Summaries {
 
     pub(super) fn reached_in(&self, program: &Program, call: &Call, fixed: &[(u32, Literal)], depth: usize) -> Sum {
         let target = &call.target;
-        let pruned = if self.pruning && depth < DEEPEST { self.pruned(program, call, fixed, depth) } else { None };
+        let pruned = if self.pruning && depth < DEEPEST {
+            self.pruned(program, call, fixed, depth)
+        } else {
+            None
+        };
         pruned.unwrap_or_else(|| {
             let own = self.of(program, &target.owner, &target.name, &target.desc);
             self.with_replacing(program, call, own)
@@ -36,7 +40,8 @@ impl Summaries {
     /// takes in those of the callees it reaches once each, not once per path to them, and a site shares them.
     fn pruned(&self, program: &Program, call: &Call, fixed: &[(u32, Literal)], depth: usize) -> Option<Sum> {
         let (flow, target) = (&call.flow, &call.target);
-        flow.call(call.index).filter(|named| named.name == target.name && named.desc == target.desc)?;
+        flow.call(call.index)
+            .filter(|named| named.name == target.name && named.desc == target.desc)?;
         if !program.sealed(&target.owner, &target.name, &target.desc) {
             return None;
         }
@@ -45,10 +50,15 @@ impl Summaries {
             return None;
         }
         let key = program::key(&target.owner, &target.name, &target.desc);
-        let Target::Body(body) = &*self.targets.get(program, &key, &target.owner, &target.name, &target.desc) else {
+        let Target::Body(body) = &*self
+            .targets
+            .get(program, &key, &target.owner, &target.name, &target.desc)
+        else {
             return None;
         };
-        let callee = program.flow_by_key(&body.key).filter(|callee| body.home.is_none() && callee.analyzed())?;
+        let callee = program
+            .flow_by_key(&body.key)
+            .filter(|callee| body.home.is_none() && callee.analyzed())?;
         let slot = |(position, literal): &(usize, Literal)| (callee.parameter_slot(*position), *literal);
         let fixed: Fixed = passed.iter().map(slot).collect();
         let memo = (body.key.clone(), fixed, depth);
@@ -83,8 +93,13 @@ impl Summaries {
         depth: usize,
     ) -> Option<Option<Sum>> {
         let sites = program.summary_sites.get()?.clone();
-        let positions =
-            self.positions.get_or_init(|| sites.iter().enumerate().map(|(at, (key, ..))| (key.clone(), at)).collect());
+        let positions = self.positions.get_or_init(|| {
+            sites
+                .iter()
+                .enumerate()
+                .map(|(at, (key, ..))| (key.clone(), at))
+                .collect()
+        });
         let (_, calls, spared) = &sites[*positions.get(key)?];
         let reached = reach(callee, &|index| literals::decide(callee, index, fixed));
         let outer = self.cut.replace(false);

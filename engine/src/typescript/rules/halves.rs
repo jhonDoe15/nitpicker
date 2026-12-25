@@ -39,7 +39,12 @@ pub fn written(findings: &[Reported], write: impl Fn(&[Reported]) -> String) -> 
             mark(kind, halves);
             mark(value, halves);
         }
-        for edit in reported.offered.fix.iter_mut().chain(reported.offered.suggest.iter_mut().map(|(_, _, edit)| edit)) {
+        for edit in reported
+            .offered
+            .fix
+            .iter_mut()
+            .chain(reported.offered.suggest.iter_mut().map(|(_, _, edit)| edit))
+        {
             mark(&mut edit.text, halves);
         }
     }

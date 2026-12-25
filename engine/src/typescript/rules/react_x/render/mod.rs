@@ -7,10 +7,10 @@ mod per_render;
 mod purity;
 mod refs;
 
-pub use crate::typescript::rules::support::nodes::is_function;
 use super::unwrap;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
+pub use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
@@ -29,7 +29,13 @@ pub const CHECKS: [(&str, fn(&mut Context)); 5] = [
     (STATIC_COMPONENTS, per_render::static_components),
 ];
 
-const TYPE_EXPRESSIONS: [&str; 5] = ["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression", "TSInstantiationExpression"];
+const TYPE_EXPRESSIONS: [&str; 5] = [
+    "TSAsExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+    "TSSatisfiesExpression",
+    "TSInstantiationExpression",
+];
 
 /// `Check.isTypeExpression`.
 pub fn is_type_expression(node: Node) -> bool {
@@ -88,13 +94,22 @@ pub fn assignment_targets(node: Node) -> Vec<Node> {
     let target = unwrap(node);
     match target.kind() {
         "Identifier" | "MemberExpression" => vec![target],
-        "ArrayPattern" => target.list("elements").into_iter().flatten().flat_map(assignment_targets).collect(),
+        "ArrayPattern" => target
+            .list("elements")
+            .into_iter()
+            .flatten()
+            .flat_map(assignment_targets)
+            .collect(),
         "AssignmentPattern" => target.node("left").map(assignment_targets).unwrap_or_default(),
         "ObjectPattern" => target
             .nodes("properties")
             .into_iter()
             .flat_map(|property| {
-                let key = if property.is("RestElement") { "argument" } else { "value" };
+                let key = if property.is("RestElement") {
+                    "argument"
+                } else {
+                    "value"
+                };
                 property.node(key).map(assignment_targets).unwrap_or_default()
             })
             .collect(),
@@ -114,9 +129,14 @@ pub fn property_name(property: Node) -> Option<String> {
     }
     if key.is("TemplateLiteral") && key.nodes("expressions").is_empty() {
         let quasi = key.nodes("quasis").into_iter().next()?;
-        let Value::Node(index) = quasi.get("value") else { return None };
+        let Value::Node(index) = quasi.get("value") else {
+            return None;
+        };
         let value = quasi.view.at(index);
-        return value.text("cooked").or_else(|| value.text("raw")).map(|text| text.into_owned());
+        return value
+            .text("cooked")
+            .or_else(|| value.text("raw"))
+            .map(|text| text.into_owned());
     }
     None
 }

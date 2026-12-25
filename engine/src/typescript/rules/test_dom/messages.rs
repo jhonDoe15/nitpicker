@@ -28,8 +28,14 @@ fn registrar(environment: &str) -> &'static str {
 
 fn setup_words(runner: &str) -> (&'static str, &'static str) {
     match runner {
-        "mocha" => ("the Mocha `require` setup (.mocharc or the test script)", "a separate Mocha run"),
-        "node" => ("the `--import` or `--require` flags of the `node --test` script", "a separate `node --test` run"),
+        "mocha" => (
+            "the Mocha `require` setup (.mocharc or the test script)",
+            "a separate Mocha run",
+        ),
+        "node" => (
+            "the `--import` or `--require` flags of the `node --test` script",
+            "a separate `node --test` run",
+        ),
         _ => ("the test setup", "a separate test run"),
     }
 }
@@ -67,5 +73,8 @@ fn project_message(project: &Project) -> String {
 }
 
 pub fn report(declared: Option<&Declared>, project: &Project) -> String {
-    declared.map_or_else(|| project_message(project), |declared| declared_message(declared, project))
+    declared.map_or_else(
+        || project_message(project),
+        |declared| declared_message(declared, project),
+    )
 }

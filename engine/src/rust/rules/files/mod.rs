@@ -49,7 +49,8 @@ struct PerFile {
 pub struct UnbufferedFileIo(Mutex<BTreeMap<String, PerFile>>);
 
 fn the_file(name: &Option<String>) -> String {
-    name.as_ref().map_or_else(|| "this file".to_string(), |name| format!("the file `{name}`"))
+    name.as_ref()
+        .map_or_else(|| "this file".to_string(), |name| format!("the file `{name}`"))
 }
 
 fn wrap(kind: Kind, writes: bool) -> String {
@@ -131,11 +132,19 @@ fn handed(context: &Context, call: u32) -> Vec<(Key, Found)> {
     if files.is_empty() {
         return Vec::new();
     }
-    let Some(target) = called_in_file(view, call).or_else(|| called(view, call)) else { return Vec::new() };
+    let Some(target) = called_in_file(view, call).or_else(|| called(view, call)) else {
+        return Vec::new();
+    };
     let found = files.into_iter().map(|(at, file)| {
         let repeated = repeated(context, call, &file);
         let to = (target.clone(), at);
-        let handed = Handed { to, name: file.subject.name, kind: file.kind, borrowed: file.borrowed, repeated };
+        let handed = Handed {
+            to,
+            name: file.subject.name,
+            kind: file.kind,
+            borrowed: file.borrowed,
+            repeated,
+        };
         (file.subject.key, Found::There(handed))
     });
     found.collect()
@@ -153,15 +162,26 @@ impl FileRule for UnbufferedFileIo {
         }
         let view = View::of(file);
         let context = Context::new(&view);
-        let mut found = PerFile { helpers: helper::of(&context), candidates: Vec::new() };
-        for node in view.all().filter(|node| matches!(view.kind(*node), "call_expression" | "macro_invocation")) {
+        let mut found = PerFile {
+            helpers: helper::of(&context),
+            candidates: Vec::new(),
+        };
+        for node in view
+            .all()
+            .filter(|node| matches!(view.kind(*node), "call_expression" | "macro_invocation"))
+        {
             let mut here: Vec<(Key, Found)> = direct(&context, node).into_iter().collect();
             here.extend(handed(&context, node));
             if here.is_empty() || in_test(&view, node) {
                 continue;
             }
             let (line, column) = view.place(&file.text, view.nodes[node as usize].start);
-            found.candidates.extend(here.into_iter().map(|(key, found)| Candidate { key, line, column, found }));
+            found.candidates.extend(here.into_iter().map(|(key, found)| Candidate {
+                key,
+                line,
+                column,
+                found,
+            }));
         }
         if let Ok(mut files) = self.0.lock() {
             files.insert(file.path.clone(), found);
@@ -169,10 +189,21 @@ impl FileRule for UnbufferedFileIo {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
-        let twice = declared_twice(files.values().flat_map(|file| file.helpers.iter().map(|((name, _), _)| name)));
-        let helpers: HashMap<&(String, usize), Takes> =
-            files.values().flat_map(|file| &file.helpers).map(|(at, takes)| (at, *takes)).collect();
+        let files = self
+            .0
+            .lock()
+            .map(|mut files| std::mem::take(&mut *files))
+            .unwrap_or_default();
+        let twice = declared_twice(
+            files
+                .values()
+                .flat_map(|file| file.helpers.iter().map(|((name, _), _)| name)),
+        );
+        let helpers: HashMap<&(String, usize), Takes> = files
+            .values()
+            .flat_map(|file| &file.helpers)
+            .map(|(at, takes)| (at, *takes))
+            .collect();
         for (path, file) in &files {
             let mut reported = HashSet::new();
             for candidate in &file.candidates {
@@ -185,7 +216,9 @@ impl FileRule for UnbufferedFileIo {
                         .filter(|takes| takes.writes || !handed.borrowed)
                         .map(|takes| handed_message(handed, *takes)),
                 };
-                let Some(message) = message.filter(|_| reported.insert(&candidate.key)) else { continue };
+                let Some(message) = message.filter(|_| reported.insert(&candidate.key)) else {
+                    continue;
+                };
                 out.push(Finding {
                     file: path.clone(),
                     line: candidate.line,

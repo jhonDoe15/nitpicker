@@ -26,7 +26,9 @@ fn leaves(statement: &Statement) -> bool {
 
 impl<'b> Waits<'_, 'b> {
     fn is_chunk(&self, expression: &'b Expression<'b>) -> bool {
-        self.sources.chunk(expression).is_some_and(|chunk| chunk.symbol == self.add.chunk.symbol)
+        self.sources
+            .chunk(expression)
+            .is_some_and(|chunk| chunk.symbol == self.add.chunk.symbol)
     }
 
     fn is_separator(&self, expression: &Expression) -> bool {
@@ -74,14 +76,20 @@ impl<'b> Waits<'_, 'b> {
     }
 
     fn made_by_a_test(&self, name: &IdentifierReference, used: Span, seen: &mut HashSet<Span>) -> bool {
-        let made = self.sources.nodes.symbol(name).and_then(|symbol| self.sources.nodes.declarator(symbol));
+        let made = self
+            .sources
+            .nodes
+            .symbol(name)
+            .and_then(|symbol| self.sources.nodes.declarator(symbol));
         let made = made.and_then(|declarator| declarator.init.as_ref()).map(GetSpan::span);
         made.is_some_and(|made| made.end < used.start && self.tests(made, seen))
     }
 
     /// `held < needed`, where `held` counts the bytes that arrived.
     fn counts_bytes(&self, test: &'b Expression<'b>) -> bool {
-        let Expression::BinaryExpression(compare) = test.get_inner_expression() else { return false };
+        let Expression::BinaryExpression(compare) = test.get_inner_expression() else {
+            return false;
+        };
         let lesser = match compare.operator {
             BinaryOperator::LessThan | BinaryOperator::LessEqualThan => &compare.left,
             BinaryOperator::GreaterThan | BinaryOperator::GreaterEqualThan => &compare.right,
@@ -104,9 +112,19 @@ impl<'b> Waits<'_, 'b> {
 
     /// A branch that stores a length and moves the state that chose it: the header is not looked for again.
     fn remembers_state(&self, branch: Span, state: Span) -> bool {
-        let chosen: HashSet<&str> =
-            self.sources.nodes.within(state).map(|(_, kind)| self.sources.nodes.text(kind.span())).collect();
-        let sets = || self.sources.index.assignments.iter().filter(move |set| branch.contains_inclusive(set.span));
+        let chosen: HashSet<&str> = self
+            .sources
+            .nodes
+            .within(state)
+            .map(|(_, kind)| self.sources.nodes.text(kind.span()))
+            .collect();
+        let sets = || {
+            self.sources
+                .index
+                .assignments
+                .iter()
+                .filter(move |set| branch.contains_inclusive(set.span))
+        };
         sets().any(|set| chosen.contains(self.sources.nodes.text(set.left.span())))
             && sets().any(|set| {
                 set.operator == AssignmentOperator::Assign && self.lengths.is_length(self.sources, &set.right)
@@ -132,7 +150,9 @@ impl<'b> Waits<'_, 'b> {
                     None
                 }
                 AstKind::SwitchCase(case) => {
-                    let AstKind::SwitchStatement(switch) = nodes.parent_kind(above) else { return false };
+                    let AstKind::SwitchStatement(switch) = nodes.parent_kind(above) else {
+                        return false;
+                    };
                     if search && self.remembers_state(case.span, switch.discriminant.span()) {
                         return true;
                     }
@@ -142,7 +162,10 @@ impl<'b> Waits<'_, 'b> {
                 AstKind::FunctionBody(body) => Some(&body.statements),
                 _ => None,
             };
-            let earlier = statements.into_iter().flatten().take_while(|statement| statement.span().end <= inner.start);
+            let earlier = statements
+                .into_iter()
+                .flatten()
+                .take_while(|statement| statement.span().end <= inner.start);
             for statement in earlier {
                 if let Statement::IfStatement(branch) = statement
                     && leaves(&branch.consequent)

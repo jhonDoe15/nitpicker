@@ -35,7 +35,9 @@ type Loaded = BTreeMap<String, BTreeSet<String>>;
 fn is_code(name: &str) -> bool {
     let extension = Path::new(name).extension().and_then(|extension| extension.to_str());
     extension.is_some_and(|extension| EXTENSIONS.contains(&extension))
-        && ![".d.ts", ".d.mts", ".d.cts"].iter().any(|ending| name.ends_with(ending))
+        && ![".d.ts", ".d.mts", ".d.cts"]
+            .iter()
+            .any(|ending| name.ends_with(ending))
 }
 
 fn read_module<R>(file: &Path, run: impl FnOnce(&Module) -> R) -> Option<R> {
@@ -61,9 +63,14 @@ impl Project<'_> {
             let file = self.root.join(name);
             let read = || {
                 let text = read_text(&file).filter(|text| is_read(text))?;
-                with_side_parsed(&file.to_string_lossy(), &text, |parsed| find(&Module::of(parsed, &file)))
+                with_side_parsed(&file.to_string_lossy(), &text, |parsed| {
+                    find(&Module::of(parsed, &file))
+                })
             };
-            let texts = crate::engine::guard::file(self.command, name, read).ok().flatten().unwrap_or_default();
+            let texts = crate::engine::guard::file(self.command, name, read)
+                .ok()
+                .flatten()
+                .unwrap_or_default();
             take_unread();
             texts.into_iter().map(move |text| (file.clone(), text))
         });
@@ -82,7 +89,9 @@ impl Project<'_> {
             let Some(start) = text.loaded_from(self.root) else {
                 continue;
             };
-            let files = completed(self.names, self.root, &start, text.tail).into_iter().filter(|name| **name != by);
+            let files = completed(self.names, self.root, &start, text.tail)
+                .into_iter()
+                .filter(|name| **name != by);
             loaded.entry(by.clone()).or_default().extend(files.cloned());
         }
     }
@@ -118,7 +127,10 @@ impl Project<'_> {
                 |text| wanted::is_in(&words, text),
                 |module| {
                     let given = handed_on(module, self.root, &helpers, &exports);
-                    given.into_iter().flat_map(|(helper, text)| placed(&helper, text)).collect()
+                    given
+                        .into_iter()
+                        .flat_map(|(helper, text)| placed(&helper, text))
+                        .collect()
                 },
             );
         }
@@ -128,10 +140,15 @@ impl Project<'_> {
         let mut loaded = Loaded::new();
         let first = self.each(has_open_load, |module| loads(module, self.root));
         let placed = |helper: &Path, text| loads::placed(text, helper, self.root);
-        self.followed(first, MAX_ROUNDS, placed, |file, text| self.keep(file, text, &mut loaded));
+        self.followed(first, MAX_ROUNDS, placed, |file, text| {
+            self.keep(file, text, &mut loaded)
+        });
         for (start, tail) in sequelize::loaded(self.root) {
             let files = completed(self.names, self.root, &start, tail);
-            loaded.entry(sequelize::FILE.to_string()).or_default().extend(files.into_iter().cloned());
+            loaded
+                .entry(sequelize::FILE.to_string())
+                .or_default()
+                .extend(files.into_iter().cloned());
         }
         loaded.retain(|_, files| !files.is_empty());
         loaded
@@ -141,9 +158,22 @@ impl Project<'_> {
 fn answer(project: &Path, names: &[String]) -> Value {
     let root = project.canonicalize().unwrap_or_else(|_| project.to_path_buf());
     let config = root.join("tsconfig.json");
-    let aliases = config.exists().then(|| mapped_paths(&config)).flatten().unwrap_or_default();
-    let loaded = Project { command: COMMAND, root: &root, names, aliases }.loaded();
-    let rows: Vec<Value> = loaded.into_iter().map(|(by, files)| json!({ "by": by, "files": files })).collect();
+    let aliases = config
+        .exists()
+        .then(|| mapped_paths(&config))
+        .flatten()
+        .unwrap_or_default();
+    let loaded = Project {
+        command: COMMAND,
+        root: &root,
+        names,
+        aliases,
+    }
+    .loaded();
+    let rows: Vec<Value> = loaded
+        .into_iter()
+        .map(|(by, files)| json!({ "by": by, "files": files }))
+        .collect();
     json!({ "loaded": rows })
 }
 

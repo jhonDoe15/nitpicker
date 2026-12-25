@@ -16,7 +16,10 @@ fn template_pieces<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<Piece<'s>
     let expressions = node.nodes("expressions");
     let mut pieces = Vec::new();
     for index in 0..node.nodes("quasis").len() {
-        pieces.push(Piece { text: Some(quasi_text(node, index)), node: None });
+        pieces.push(Piece {
+            text: Some(quasi_text(node, index)),
+            node: None,
+        });
         if let Some(value) = expressions.get(index) {
             pieces.push(classify(scopes, Some(*value)));
         }
@@ -40,7 +43,9 @@ fn plus_leaves(node: Node) -> Vec<Node> {
 
 fn concat_pieces<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Vec<Piece<'s>>> {
     let leaves = plus_leaves(node);
-    let has_text = leaves.iter().any(|leaf| string_value(Some(*leaf)).is_some() || leaf.is("TemplateLiteral"));
+    let has_text = leaves
+        .iter()
+        .any(|leaf| string_value(Some(*leaf)).is_some() || leaf.is("TemplateLiteral"));
     has_text.then(|| leaves.into_iter().map(|leaf| classify(scopes, Some(leaf))).collect())
 }
 
@@ -48,7 +53,11 @@ fn classified<'s>(scopes: &Scopes<'_, 's>, parts: impl IntoIterator<Item = Optio
     parts.into_iter().map(|part| classify(scopes, part)).collect()
 }
 
-fn method_pieces<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, is_format_call: &dyn Fn(Node<'s>) -> bool) -> Option<Vec<Piece<'s>>> {
+fn method_pieces<'s>(
+    scopes: &Scopes<'_, 's>,
+    node: Node<'s>,
+    is_format_call: &dyn Fn(Node<'s>) -> bool,
+) -> Option<Vec<Piece<'s>>> {
     let arguments = node.list("arguments");
     if is_format_call(node) {
         return Some(classified(scopes, arguments));
@@ -59,7 +68,9 @@ fn method_pieces<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, is_format_call: &d
     let list = object.map(unwrapped);
     match name.as_deref() {
         Some("concat") => Some(classified(scopes, std::iter::once(object).chain(arguments))),
-        Some("join") if list.is_some_and(|list| list.is("ArrayExpression")) => list.map(|list| classified(scopes, list.list("elements"))),
+        Some("join") if list.is_some_and(|list| list.is("ArrayExpression")) => {
+            list.map(|list| classified(scopes, list.list("elements")))
+        }
         Some("replace" | "replaceAll") if arguments.len() == 2 => Some(classified(scopes, [object, arguments[1]])),
         _ => None,
     }
@@ -75,14 +86,26 @@ pub fn composition_kind(node: Node) -> &'static str {
 }
 
 /// `piecesOf`: the pieces of a template, a concatenation or a string method call.
-pub fn pieces_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, is_format_call: &dyn Fn(Node<'s>) -> bool) -> Option<Vec<Piece<'s>>> {
+pub fn pieces_of<'s>(
+    scopes: &Scopes<'_, 's>,
+    node: Node<'s>,
+    is_format_call: &dyn Fn(Node<'s>) -> bool,
+) -> Option<Vec<Piece<'s>>> {
     if node.is("TemplateLiteral") {
-        return if node.nodes("expressions").is_empty() { None } else { Some(template_pieces(scopes, node)) };
+        return if node.nodes("expressions").is_empty() {
+            None
+        } else {
+            Some(template_pieces(scopes, node))
+        };
     }
     if is_plus(node) {
         return concat_pieces(scopes, node);
     }
-    if node.is("CallExpression") { method_pieces(scopes, node, is_format_call) } else { None }
+    if node.is("CallExpression") {
+        method_pieces(scopes, node, is_format_call)
+    } else {
+        None
+    }
 }
 
 pub fn has_runtime_value(pieces: &[Piece]) -> bool {
@@ -99,7 +122,10 @@ fn runtime_prefixes(pieces: &[Piece]) -> Vec<(String, String)> {
     for (index, piece) in pieces.iter().enumerate() {
         if piece.node.is_some() {
             let before: String = pieces[..index].iter().map(piece_text).collect();
-            let after = pieces.get(index + 1).and_then(|next| next.text.clone()).unwrap_or_default();
+            let after = pieces
+                .get(index + 1)
+                .and_then(|next| next.text.clone())
+                .unwrap_or_default();
             found.push((before, after));
         }
     }
@@ -109,7 +135,9 @@ fn runtime_prefixes(pieces: &[Piece]) -> Vec<(String, String)> {
 fn sink_test(sink: Sink, text: &str, prefixes: &[(String, String)]) -> bool {
     match sink {
         Sink::Raw => true,
-        Sink::Clause => prefixes.iter().any(|(before, _)| is_value_position(before) || is_fragment_before_value(before)),
+        Sink::Clause => prefixes
+            .iter()
+            .any(|(before, _)| is_value_position(before) || is_fragment_before_value(before)),
         Sink::Order => prefixes.iter().any(|(_, after)| !after.starts_with('.')),
         Sink::Query => is_loose_statement(text) || prefixes.iter().any(|(before, _)| is_fragment_before_value(before)),
     }

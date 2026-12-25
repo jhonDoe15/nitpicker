@@ -8,7 +8,7 @@ use crate::typescript::ParsedFile;
 use crate::typescript::resolve::{Modules, with_side_parsed};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, Expression, ExportDefaultDeclarationKind, Program, Statement};
+use oxc_ast::ast::{Argument, ExportDefaultDeclarationKind, Expression, Program, Statement};
 use shapes::{Decl, Shape, Shapes, Type};
 use std::cell::LazyCell;
 use std::collections::{HashMap, HashSet};
@@ -69,7 +69,9 @@ fn imports<'b>(program: &'b Program<'b>) -> Vec<(String, &'b str)> {
     for statement in &program.body {
         match statement {
             Statement::ImportDeclaration(import) => {
-                let Some(source) = import.source.value.as_str() else { continue };
+                let Some(source) = import.source.value.as_str() else {
+                    continue;
+                };
                 for specifier in import.specifiers.iter().flatten() {
                     found.push((specifier.local().name.to_string(), source));
                 }
@@ -77,7 +79,9 @@ fn imports<'b>(program: &'b Program<'b>) -> Vec<(String, &'b str)> {
             Statement::VariableDeclaration(variables) => {
                 for declarator in &variables.declarations {
                     let name = declarator.id.get_binding_identifier();
-                    let Some(Expression::CallExpression(call)) = declarator.init.as_ref() else { continue };
+                    let Some(Expression::CallExpression(call)) = declarator.init.as_ref() else {
+                        continue;
+                    };
                     let required = matches!(&call.callee, Expression::Identifier(called) if called.name == "require");
                     let source = call.arguments.first().and_then(Argument::as_expression);
                     if let (true, Some(name), Some(Expression::StringLiteral(source))) = (required, name, source)
@@ -116,11 +120,15 @@ impl Fields {
 
     fn follow(&mut self, program: &Program, from: &str, depth: usize) {
         for (local, source) in imports(program) {
-            let Some(file) = Modules::shared().followed(source, Path::new(from)) else { continue };
+            let Some(file) = Modules::shared().followed(source, Path::new(from)) else {
+                continue;
+            };
             if depth > 0 && !self.followed.insert(file.clone()) {
                 continue;
             }
-            let Ok(text) = crate::engine::encoding::read_typescript(&file) else { continue };
+            let Ok(text) = crate::engine::encoding::read_typescript(&file) else {
+                continue;
+            };
             let path = file.to_string_lossy().into_owned();
             with_side_parsed(&path, &text, |side| {
                 let mut read = Shapes::default();

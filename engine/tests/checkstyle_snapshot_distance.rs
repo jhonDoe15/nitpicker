@@ -102,8 +102,16 @@ fn a_value_taken_before_the_statements_is_not_too_far() {
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.contains("UsageDistance")))
-        .filter_map(|finding| finding["message"].as_str().and_then(|message| message.split('\'').nth(1)))
+        .filter(|finding| {
+            finding["rule"]
+                .as_str()
+                .is_some_and(|rule| rule.contains("UsageDistance"))
+        })
+        .filter_map(|finding| {
+            finding["message"]
+                .as_str()
+                .and_then(|message| message.split('\'').nth(1))
+        })
         .collect();
     assert_eq!(found, ["untouched", "names", "plain", "after", "lazy", "clock"]);
 }

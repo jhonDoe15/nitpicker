@@ -34,7 +34,9 @@ impl Writes {
         if !text.contains("env") && !text.contains("process") {
             return Writes::default();
         }
-        let names = NAMED.captures_iter(text).filter_map(|found| found.get(1).or(found.get(2)));
+        let names = NAMED
+            .captures_iter(text)
+            .filter_map(|found| found.get(1).or(found.get(2)));
         Writes {
             names: names.map(|name| name.as_str().to_string()).collect(),
             any: ANY.is_match(text),

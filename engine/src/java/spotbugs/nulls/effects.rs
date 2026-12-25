@@ -1,12 +1,12 @@
 //! What each step of a body does to the values it works with: dereferences, stores, tests, and calls that can
 //! change the fields of the object the method runs on.
-use crate::java::helpers::arguments;
 use super::super::Context;
 use super::forget::{self, Forget};
 use super::paths::{Finder, strip};
 use super::{jdk, marks};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::flow::cfg::{self, Cfg, Exit};
+use crate::java::helpers::arguments;
 use crate::java::types::expr::{Call, Receiver};
 use crate::java::types::model::{Method, Type, flag};
 use std::cell::{Cell, RefCell};
@@ -87,18 +87,16 @@ pub fn may_hold_null<'c, 'a>(shared: &Shared<'c, 'a>, class: &'c str, body: Node
         found = match node.kind() {
             "null_literal" => true,
             "method_invocation" => {
-                let named = node
-                    .child_by_field_name("name")
-                    .map(|name| context.text(name));
+                let named = node.child_by_field_name("name").map(|name| context.text(name));
                 matches!(named, Some("isNull" | "nonNull"))
                     || context
                         .resolver
                         .resolve_call(node)
                         .is_some_and(|call| shared.marked(&call))
             }
-            "identifier" | "field_access" => {
-                finder.of(node).is_some_and(|path| finder.all[path].checked || finder.all[path].null_constant)
-            }
+            "identifier" | "field_access" => finder
+                .of(node)
+                .is_some_and(|path| finder.all[path].checked || finder.all[path].null_constant),
             _ => false,
         };
     });
@@ -189,9 +187,7 @@ fn empty_try_resource<'a>(resource: Node<'a>) -> Option<Node<'a>> {
         return None;
     }
     let try_stmt = parent(spec).filter(|above| above.kind() == "try_with_resources_statement")?;
-    try_stmt
-        .child_by_field_name("body")
-        .filter(|body| empty_block(*body))
+    try_stmt.child_by_field_name("body").filter(|body| empty_block(*body))
 }
 
 impl<'c, 'a> Shared<'c, 'a> {
@@ -238,15 +234,18 @@ impl<'c, 'a> Shared<'c, 'a> {
             return *known;
         }
         let index = self.context.resolver.index;
-        let found =
-            marks::method(index, &call.declaring, &call.method) || jdk::returns_null(index, call);
+        let found = marks::method(index, &call.declaring, &call.method) || jdk::returns_null(index, call);
         self.marked.borrow_mut().insert(key, found);
         found
     }
 
     /// A bit per parameter of the called method marked never null, which SpotBugs takes as dereferenced.
     pub fn nonnull_parameters(&self, call: &Call) -> u64 {
-        let key = (call.declaring.clone(), call.method.name.clone(), format!("{:?}", call.method.parameters));
+        let key = (
+            call.declaring.clone(),
+            call.method.name.clone(),
+            format!("{:?}", call.method.parameters),
+        );
         if let Some(known) = self.nonnull_parameters.borrow().get(&key) {
             return *known;
         }
@@ -260,11 +259,7 @@ impl<'c, 'a> Shared<'c, 'a> {
         if let Some(known) = self.overridden.borrow().get(&key) {
             return *known;
         }
-        let found = self
-            .context
-            .resolver
-            .index
-            .overridden_in_sources(&key.0, &key.1, key.2);
+        let found = self.context.resolver.index.overridden_in_sources(&key.0, &key.1, key.2);
         self.overridden.borrow_mut().insert(key, found);
         found
     }
@@ -298,18 +293,14 @@ impl<'c, 'a> Shared<'c, 'a> {
         if let Some(known) = self.never_null.borrow().get(&declaration.id()) {
             return *known;
         }
-        if self.proving.borrow().contains(&declaration.id())
-            || self.proving.borrow().len() >= DEEPEST
-        {
+        if self.proving.borrow().contains(&declaration.id()) || self.proving.borrow().len() >= DEEPEST {
             return false;
         }
         let final_class = index
             .get(&call.declaring)
             .is_some_and(|info| info.flags & flag::FINAL != 0);
-        let fixed = call.method.is_static
-            || call.method.is_private
-            || call.method.flags & flag::FINAL != 0
-            || final_class;
+        let fixed =
+            call.method.is_static || call.method.is_private || call.method.flags & flag::FINAL != 0 || final_class;
         let Some(body) = declaration
             .child_by_field_name("body")
             .filter(|_| fixed || !self.overridden(call))
@@ -337,16 +328,16 @@ impl<'c, 'a> Shared<'c, 'a> {
     /// methods of this file that no class of the run overrides.
     pub fn summary(&self, call: &Call) -> u64 {
         let Some(class) = self.context.classes.get(&call.declaring) else {
-            let elsewhere = self
-                .context
-                .elsewhere
-                .dereferences(self.context.project, call);
-            return elsewhere
-                .unwrap_or_else(|| jdk::dereferenced(self.context.resolver.index, call));
+            let elsewhere = self.context.elsewhere.dereferences(self.context.project, call);
+            return elsewhere.unwrap_or_else(|| jdk::dereferenced(self.context.resolver.index, call));
         };
         // What a method with a variable number of parameters does to its array is not counted: SpotBugs reports
         // nothing for the array javac builds from the arguments, only for the parameters before it.
-        let varargs = if call.method.varargs { !(1u64 << (call.method.parameters.len() - 1).min(63)) } else { !0 };
+        let varargs = if call.method.varargs {
+            !(1u64 << (call.method.parameters.len() - 1).min(63))
+        } else {
+            !0
+        };
         let Some(declaration) = self.declaration(*class, &call.method) else {
             return 0;
         };
@@ -514,9 +505,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                     .find(|part| part.kind() == "variable_declarator")
                     .and_then(|part| part.child_by_field_name("name"))
             });
-            if let Some(name) =
-                name.filter(|_| matches!(parameter.kind(), "formal_parameter" | "spread_parameter"))
-            {
+            if let Some(name) = name.filter(|_| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")) {
                 let path = unit.finder.local(context.text(name));
                 unit.parameters.push(path);
             }
@@ -536,11 +525,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             }
             unit.effects.push(found);
             let test = match &unit.cfg.blocks[block].exit {
-                Exit::Branch(test, holds, fails)
-                    if !unit.materialized(*holds, *fails) || !unit.locks =>
-                {
-                    Some(*test)
-                }
+                Exit::Branch(test, holds, fails) if !unit.materialized(*holds, *fails) || !unit.locks => Some(*test),
                 _ => None,
             };
             let test = test.and_then(|test| unit.test(test));
@@ -549,11 +534,14 @@ impl<'c, 'a> Unit<'c, 'a> {
         unit.settle(shared, mode, waiting);
         if matches!(mode, Mode::Returns | Mode::Report) {
             let reaching = unit.reaching(mode);
-            let called = called
-                .into_iter()
-                .filter(|(step, _)| reaching.contains(step));
+            let called = called.into_iter().filter(|(step, _)| reaching.contains(step));
             let named = |call: &Call| {
-                crate::java::spotbugs::idioms::called(shared.context, &call.declaring, &call.method.name, &call.method.parameters)
+                crate::java::spotbugs::idioms::called(
+                    shared.context,
+                    &call.declaring,
+                    &call.method.name,
+                    &call.method.parameters,
+                )
             };
             let never: Vec<_> = called.filter(|(_, call)| shared.never_null(call)).collect();
             if mode == Mode::Report {
@@ -565,9 +553,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             unit.nonnull_calls = never.into_iter().map(|(step, call)| (step, named(&call))).collect();
         }
         let paths = &unit.finder.all;
-        unit.of_this = (0..paths.len())
-            .filter(|path| paths[*path].of_this)
-            .collect();
+        unit.of_this = (0..paths.len()).filter(|path| paths[*path].of_this).collect();
         unit.dependents = paths
             .iter()
             .map(|path| {
@@ -601,9 +587,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             _ => None,
         };
         let flag = bit(holds).is_some() && bit(fails).is_some() && bit(holds) != bit(fails);
-        (flag || (empty(holds) && empty(fails)))
-            && next(holds).is_some()
-            && next(holds) == next(fails)
+        (flag || (empty(holds) && empty(fails))) && next(holds).is_some() && next(holds) == next(fails)
     }
 
     fn test(&mut self, node: Node<'a>) -> Option<Test> {
@@ -618,9 +602,8 @@ impl<'c, 'a> Unit<'c, 'a> {
                 let condition = parent(node)
                     .filter(|above| above.kind() == "parenthesized_expression")
                     .and_then(parent);
-                let guard = !self.locks
-                    && operator == "=="
-                    && condition.is_some_and(|above| above.kind() == "if_statement");
+                let guard =
+                    !self.locks && operator == "==" && condition.is_some_and(|above| above.kind() == "if_statement");
                 let (other, null) = match (left.kind(), right.kind()) {
                     ("null_literal", _) => (right, true),
                     (_, "null_literal") => (left, true),
@@ -638,9 +621,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             "instanceof_expression" => (strip(node.child_by_field_name("left")?), None),
             "method_invocation" => {
                 let name = self.text(node.child_by_field_name("name")?);
-                let owner = node
-                    .child_by_field_name("object")
-                    .map(|object| self.text(object));
+                let owner = node.child_by_field_name("object").map(|object| self.text(object));
                 let listed = arguments(node);
                 if !matches!(owner, Some("Objects" | "java.util.Objects"))
                     || listed.len() != 1
@@ -659,7 +640,11 @@ impl<'c, 'a> Unit<'c, 'a> {
         };
         let path = self.finder.of(tested)?;
         let compared = node.kind() == "binary_expression" && !by_this;
-        let binds = if node.kind() == "instanceof_expression" { self.narrowed_bindings(node) } else { Vec::new() };
+        let binds = if node.kind() == "instanceof_expression" {
+            self.narrowed_bindings(node)
+        } else {
+            Vec::new()
+        };
         (!self.finder.all[path].volatile).then_some(Test {
             path,
             compared,
@@ -679,29 +664,40 @@ impl<'c, 'a> Unit<'c, 'a> {
                 return;
             }
             let resolver = self.finder.context.resolver;
-            let parts: Vec<Node> = named_children(part).into_iter().filter(|inner| !inner.kind().ends_with("comment")).collect();
+            let parts: Vec<Node> = named_children(part)
+                .into_iter()
+                .filter(|inner| !inner.kind().ends_with("comment"))
+                .collect();
             let [written, name] = parts.as_slice() else { return };
-            let narrowed = match (self.text(*written), resolver.record_component(part), resolver.type_node(*written)) {
+            let narrowed = match (
+                self.text(*written),
+                resolver.record_component(part),
+                resolver.type_node(*written),
+            ) {
                 ("var", _, _) => false,
-                (_, Some(component), Some(own)) => component.erased() != own.erased() && !matches!(own, Type::Primitive(_)),
+                (_, Some(component), Some(own)) => {
+                    component.erased() != own.erased() && !matches!(own, Type::Primitive(_))
+                }
                 _ => false,
             };
             if narrowed {
-                let accessor = resolver.record_accessor(part).map(|(owner, read)| crate::java::spotbugs::idioms::called(self.finder.context, &owner, &read, &[]));
+                let accessor = resolver.record_accessor(part).map(|(owner, read)| {
+                    crate::java::spotbugs::idioms::called(self.finder.context, &owner, &read, &[])
+                });
                 names.push((self.text(*name).to_string(), accessor));
             }
         });
-        names.into_iter().map(|(name, accessor)| (self.finder.local(&name), accessor)).collect()
+        names
+            .into_iter()
+            .map(|(name, accessor)| (self.finder.local(&name), accessor))
+            .collect()
     }
 
     fn instance_access(&self, access: Node<'a>) -> bool {
         match self.finder.accessed(access) {
             Some((_, _, fixed)) => !fixed,
             None => access.child_by_field_name("object").is_some_and(|object| {
-                !matches!(
-                    self.finder.context.resolver.receiver(object),
-                    Some(Receiver::Static(_))
-                )
+                !matches!(self.finder.context.resolver.receiver(object), Some(Receiver::Static(_)))
             }),
         }
     }
@@ -759,11 +755,7 @@ impl<'c, 'a> Unit<'c, 'a> {
     /// Whether an argument can hold a value that matters: one that may be null, or, for the dereferences of a
     /// body's parameters, one that came from a parameter.
     fn matters(&mut self, argument: Node<'a>, wanted: &HashSet<usize>, nulls: bool) -> bool {
-        if self
-            .finder
-            .of(argument)
-            .is_some_and(|path| wanted.contains(&path))
-        {
+        if self.finder.of(argument).is_some_and(|path| wanted.contains(&path)) {
             return true;
         }
         if !nulls {
@@ -779,10 +771,7 @@ impl<'c, 'a> Unit<'c, 'a> {
     fn reads_any(&self, node: Node<'a>, wanted: &HashSet<usize>) -> bool {
         let mut found = false;
         crate::engine::source::walk(node, |part| {
-            found |= self
-                .reads
-                .get(&part.id())
-                .is_some_and(|path| wanted.contains(path))
+            found |= self.reads.get(&part.id()).is_some_and(|path| wanted.contains(path))
         });
         found
     }
@@ -798,10 +787,16 @@ impl<'c, 'a> Unit<'c, 'a> {
                     .filter(|path| self.finder.all[*path].checked || self.finder.all[*path].null_constant)
                     .collect();
                 start.extend(self.tests.iter().flatten().map(|test| test.path));
-                start.extend(self.effects.iter().flatten().flatten().filter_map(|effect| match effect {
-                    Effect::MayBeNull(path) => Some(*path),
-                    _ => None,
-                }));
+                start.extend(
+                    self.effects
+                        .iter()
+                        .flatten()
+                        .flatten()
+                        .filter_map(|effect| match effect {
+                            Effect::MayBeNull(path) => Some(*path),
+                            _ => None,
+                        }),
+                );
                 start
             }
         };
@@ -819,8 +814,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 let mut hit = sources.iter().any(|source| wanted.contains(source));
                 if let Some(from) = from.filter(|_| nulls && !hit) {
                     crate::engine::source::walk(from, |node| {
-                        hit |= node.kind() == "null_literal"
-                            || self.nullable_calls.contains_key(&node.id())
+                        hit |= node.kind() == "null_literal" || self.nullable_calls.contains_key(&node.id())
                     });
                 }
                 if hit {
@@ -838,10 +832,7 @@ impl<'c, 'a> Unit<'c, 'a> {
         let nulls = mode != Mode::Dereferences;
         for handed in waiting.into_iter().rev() {
             let listed = arguments(handed.step);
-            let any = mode == Mode::Returns
-                || listed
-                    .iter()
-                    .any(|argument| self.matters(*argument, &wanted, nulls));
+            let any = mode == Mode::Returns || listed.iter().any(|argument| self.matters(*argument, &wanted, nulls));
             if !any {
                 continue;
             }
@@ -858,19 +849,28 @@ impl<'c, 'a> Unit<'c, 'a> {
                     .is_some_and(|info| info.is_interface);
             if mode == Mode::Report && bits != 0 && !default {
                 let call = &handed.call;
-                let on_super = handed.step.child_by_field_name("object").is_some_and(|object| strip(object).kind() == "super")
-                    || crate::engine::source::children(handed.step).iter().any(|child| child.kind() == "super");
-                let fixed = call.method.is_static
-                    || call.method.is_private
-                    || call.method.name == "<init>"
-                    || on_super;
+                let on_super = handed
+                    .step
+                    .child_by_field_name("object")
+                    .is_some_and(|object| strip(object).kind() == "super")
+                    || crate::engine::source::children(handed.step)
+                        .iter()
+                        .any(|child| child.kind() == "super");
+                let fixed = call.method.is_static || call.method.is_private || call.method.name == "<init>" || on_super;
                 let pattern = if fixed { super::NONVIRTUAL } else { super::ALL_TARGETS };
                 let placed = super::handed::declared(shared.context, call, handed.step);
                 let callee = self.shortened(shared, &super::handed::named(shared.context, call, &placed));
                 let shown = self.shortened(shared, &placed);
                 let inherited = super::handed::inherited_on_this(handed.step, call);
                 let on_static = call.method.is_static;
-                let passed = super::handed::Passed { certain: pattern, callee, placed, shown, inherited, on_static };
+                let passed = super::handed::Passed {
+                    certain: pattern,
+                    callee,
+                    placed,
+                    shown,
+                    inherited,
+                    on_static,
+                };
                 self.parameter_calls.insert(handed.at.id(), passed);
             }
             let mut inserted = Vec::new();
@@ -896,7 +896,11 @@ impl<'c, 'a> Unit<'c, 'a> {
         let on = match &call.receiver {
             Type::Class(name, _) if call.method.name != "<init>" => {
                 let name = name.split('&').next().unwrap_or(name);
-                if index.is_subtype(name, &call.declaring) { name.to_string() } else { call.declaring.clone() }
+                if index.is_subtype(name, &call.declaring) {
+                    name.to_string()
+                } else {
+                    call.declaring.clone()
+                }
             }
             _ => call.declaring.clone(),
         };
@@ -905,7 +909,9 @@ impl<'c, 'a> Unit<'c, 'a> {
 
     /// Notes a variable assigned the result of a call, for the place of a later test of it.
     fn note_made(&mut self, shared: &Shared<'c, 'a>, to: usize, from: Option<Node<'a>>) {
-        let Some(call) = from.map(strip).filter(|from| from.kind() == "method_invocation") else { return };
+        let Some(call) = from.map(strip).filter(|from| from.kind() == "method_invocation") else {
+            return;
+        };
         if self.mode != Mode::Report {
             return;
         }
@@ -921,7 +927,12 @@ impl<'c, 'a> Unit<'c, 'a> {
         let context = shared.context;
         let interface = matches!(&call.receiver, Type::Class(name, _) if context.resolver.index.get(name.split('&').next().unwrap_or(name)).is_some_and(|info| info.is_interface));
         if interface && call.declaring == "java.lang.Object" {
-            return crate::java::spotbugs::idioms::called(context, &call.declaring, &call.method.name, &call.method.parameters);
+            return crate::java::spotbugs::idioms::called(
+                context,
+                &call.declaring,
+                &call.method.name,
+                &call.method.parameters,
+            );
         }
         self.callee_label(shared, call)
     }
@@ -940,9 +951,15 @@ impl<'c, 'a> Unit<'c, 'a> {
         // The package is dropped only for a class right in it, not for one in a package below it.
         let class = |rest: &str| {
             let head = rest.split('(').next().unwrap_or_default();
-            if new.is_empty() { head.rsplit_once('.').map_or("", |(class, _)| class).to_string() } else { head.to_string() }
+            if new.is_empty() {
+                head.rsplit_once('.').map_or("", |(class, _)| class).to_string()
+            } else {
+                head.to_string()
+            }
         };
-        let shorter = rest.strip_prefix(&format!("{package}.")).filter(|shorter| !package.is_empty() && !class(shorter).contains('.'));
+        let shorter = rest
+            .strip_prefix(&format!("{package}."))
+            .filter(|shorter| !package.is_empty() && !class(shorter).contains('.'));
         format!("{new}{}", shorter.unwrap_or(rest))
     }
 
@@ -976,22 +993,17 @@ impl<'c, 'a> Unit<'c, 'a> {
                     match part.kind() {
                         "lambda_expression" | "class_body" => {}
                         "return_statement" => {
-                            let value = children(part).into_iter().find(|inner| {
-                                inner.is_named() && !inner.kind().ends_with("comment")
-                            });
-                            value
+                            let value = children(part)
                                 .into_iter()
-                                .for_each(|value| Self::heads(value, &mut heads));
+                                .find(|inner| inner.is_named() && !inner.kind().ends_with("comment"));
+                            value.into_iter().for_each(|value| Self::heads(value, &mut heads));
                         }
                         _ => pending.push(part),
                     }
                 }
             }
         }
-        let mut wanted: HashSet<usize> = heads
-            .iter()
-            .filter_map(|head| self.finder.of(*head))
-            .collect();
+        let mut wanted: HashSet<usize> = heads.iter().filter_map(|head| self.finder.of(*head)).collect();
         wanted.extend(
             self.tests
                 .iter()
@@ -1005,17 +1017,10 @@ impl<'c, 'a> Unit<'c, 'a> {
             .map(|head| head.id())
             .collect();
         crate::engine::source::walk(self.body, |node| {
-            let sides = [
-                node.child_by_field_name("left"),
-                node.child_by_field_name("right"),
-            ]
-            .map(|side| side.map(strip));
+            let sides =
+                [node.child_by_field_name("left"), node.child_by_field_name("right")].map(|side| side.map(strip));
             if let ("binary_expression", [Some(left), Some(right)]) = (node.kind(), sides) {
-                let call = if left.kind() == "null_literal" {
-                    right
-                } else {
-                    left
-                };
+                let call = if left.kind() == "null_literal" { right } else { left };
                 if (left.kind() == "null_literal") != (right.kind() == "null_literal")
                     && call.kind() == "method_invocation"
                 {
@@ -1043,10 +1048,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 }
                 let mut found = Vec::new();
                 Self::heads(*from, &mut found);
-                for head in found
-                    .into_iter()
-                    .filter(|head| head.kind() == "method_invocation")
-                {
+                for head in found.into_iter().filter(|head| head.kind() == "method_invocation") {
                     grown |= reaching.insert(head.id());
                 }
             }
@@ -1063,11 +1065,7 @@ impl<'c, 'a> Unit<'c, 'a> {
     ) -> Vec<Effect<'a>> {
         let resolver = self.finder.context.resolver;
         let mut found = Vec::new();
-        let hands_this = |listed: &[Node]| {
-            listed
-                .iter()
-                .any(|argument| strip(*argument).kind() == "this")
-        };
+        let hands_this = |listed: &[Node]| listed.iter().any(|argument| strip(*argument).kind() == "this");
         match step.kind() {
             "lambda_expression" | "method_reference" => {
                 for forget in forget::captured(self.finder.context, step, self.finder.class) {
@@ -1086,21 +1084,16 @@ impl<'c, 'a> Unit<'c, 'a> {
                 let name = step.child_by_field_name("name").unwrap_or(step);
                 let object = step.child_by_field_name("object");
                 let fixed = call.as_ref().is_some_and(|call| call.method.is_static);
-                if let Some(object) = object.filter(|object| {
-                    !fixed && !matches!(resolver.receiver(*object), Some(Receiver::Static(_)))
-                }) {
+                if let Some(object) =
+                    object.filter(|object| !fixed && !matches!(resolver.receiver(*object), Some(Receiver::Static(_))))
+                {
                     found.push(self.deref(object, name, How::Call));
                 }
                 let listed = arguments(step);
                 if let Some(call) = &call {
-                    let required = call.declaring == "java.util.Objects"
-                        && call.method.name == "requireNonNull";
+                    let required = call.declaring == "java.util.Objects" && call.method.name == "requireNonNull";
                     if required && self.mode == Mode::Dereferences {
-                        found.extend(
-                            listed
-                                .first()
-                                .map(|first| self.deref(*first, name, How::Parameter)),
-                        );
+                        found.extend(listed.first().map(|first| self.deref(*first, name, How::Parameter)));
                     } else if required {
                         found.extend(
                             listed
@@ -1124,7 +1117,8 @@ impl<'c, 'a> Unit<'c, 'a> {
                 };
                 let context = self.finder.context;
                 let keeps = forget::keeps(context, call.as_ref());
-                let own = on_this || object.is_some_and(|object| forget::outer_this(context, object, self.finder.class));
+                let own =
+                    on_this || object.is_some_and(|object| forget::outer_this(context, object, self.finder.class));
                 if !keeps {
                     if own {
                         found.push(Effect::Invalidate(Forget::Own));
@@ -1142,7 +1136,10 @@ impl<'c, 'a> Unit<'c, 'a> {
                 if fixed || call.as_ref().is_some_and(|call| forget::boxes(context, call, &listed)) {
                     found.push(Effect::Invalidate(Forget::Statics));
                 }
-                let stored = call.as_ref().map(|call| forget::stores(context, call)).unwrap_or_default();
+                let stored = call
+                    .as_ref()
+                    .map(|call| forget::stores(context, call))
+                    .unwrap_or_default();
                 if !stored.is_empty() {
                     found.push(Effect::Invalidate(Forget::Stores(stored)));
                 }
@@ -1155,7 +1152,6 @@ impl<'c, 'a> Unit<'c, 'a> {
                         self.producers.insert(step.id(), label);
                     }
                 }
-
             }
             "enum_constant" => {
                 if let Some((call, _)) = resolver.call_formals(step) {
@@ -1178,10 +1174,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 if let Some(path) = self.finder.of(step) {
                     self.reads.insert(step.id(), path);
                     if let Some(body) = parent(step)
-                        .filter(|above| {
-                            above.kind() == "resource"
-                                && above.child_by_field_name("value").is_none()
-                        })
+                        .filter(|above| above.kind() == "resource" && above.child_by_field_name("value").is_none())
                         .and_then(empty_try_resource)
                     {
                         self.resource_checks.insert(step.id(), (path, body));
@@ -1192,10 +1185,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 if let Some(path) = self.finder.of(step) {
                     self.reads.insert(step.id(), path);
                     if let Some(body) = parent(step)
-                        .filter(|above| {
-                            above.kind() == "resource"
-                                && above.child_by_field_name("value").is_none()
-                        })
+                        .filter(|above| above.kind() == "resource" && above.child_by_field_name("value").is_none())
                         .and_then(empty_try_resource)
                     {
                         self.resource_checks.insert(step.id(), (path, body));
@@ -1208,10 +1198,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 }
             }
             "assignment_expression" => {
-                let (left, right) = (
-                    step.child_by_field_name("left"),
-                    step.child_by_field_name("right"),
-                );
+                let (left, right) = (step.child_by_field_name("left"), step.child_by_field_name("right"));
                 let plain = step
                     .child_by_field_name("operator")
                     .is_some_and(|operator| operator.kind() == "=");
@@ -1228,10 +1215,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                     }
                 }
             }
-            "variable_declarator"
-            | "resource"
-            | "enhanced_for_statement"
-            | "catch_formal_parameter" => {
+            "variable_declarator" | "resource" | "enhanced_for_statement" | "catch_formal_parameter" => {
                 let name = step.child_by_field_name("name").or_else(|| {
                     children(step)
                         .into_iter()
@@ -1259,7 +1243,10 @@ impl<'c, 'a> Unit<'c, 'a> {
                 }
             }
             "return_statement" if self.returns_nonnull => {
-                if let Some(value) = named_children(step).into_iter().find(|part| !part.kind().ends_with("comment")) {
+                if let Some(value) = named_children(step)
+                    .into_iter()
+                    .find(|part| !part.kind().ends_with("comment"))
+                {
                     found.push(self.deref(value, step, How::Return));
                 }
             }
@@ -1282,9 +1269,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 let mut tested = Vec::new();
                 crate::engine::source::walk(step, |part| {
                     if part.kind() == "binary_expression"
-                        && children(part)
-                            .iter()
-                            .any(|side| side.kind() == "null_literal")
+                        && children(part).iter().any(|side| side.kind() == "null_literal")
                     {
                         tested.extend(named_children(part));
                     }
@@ -1296,11 +1281,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                     } else {
                         Check::Compared
                     };
-                    found.extend(
-                        self.finder
-                            .of(side)
-                            .map(|path| Effect::Checked(path, check)),
-                    );
+                    found.extend(self.finder.of(side).map(|path| Effect::Checked(path, check)));
                 }
             }
             "binary_expression" => {
@@ -1310,9 +1291,8 @@ impl<'c, 'a> Unit<'c, 'a> {
             }
             _ => {}
         }
-        let lock = parent(step).filter(|above| {
-            above.kind() == "synchronized_statement" && step.kind() == "parenthesized_expression"
-        });
+        let lock = parent(step)
+            .filter(|above| above.kind() == "synchronized_statement" && step.kind() == "parenthesized_expression");
         if !self.locks && lock.is_some() {
             found.extend(
                 self.finder
@@ -1335,7 +1315,10 @@ impl<'c, 'a> Unit<'c, 'a> {
         if node.child_by_field_name("operator")?.kind() != "==" {
             return None;
         }
-        let (left, right) = (strip(node.child_by_field_name("left")?), strip(node.child_by_field_name("right")?));
+        let (left, right) = (
+            strip(node.child_by_field_name("left")?),
+            strip(node.child_by_field_name("right")?),
+        );
         let other = match (left.kind(), right.kind()) {
             ("null_literal", _) => right,
             (_, "null_literal") => left,
@@ -1344,7 +1327,11 @@ impl<'c, 'a> Unit<'c, 'a> {
         if !in_loop_non_short_circuit_or(node) {
             return None;
         }
-        let tested = if other.kind() == "assignment_expression" { other.child_by_field_name("left")? } else { other };
+        let tested = if other.kind() == "assignment_expression" {
+            other.child_by_field_name("left")?
+        } else {
+            other
+        };
         let path = self.finder.of(tested)?;
         (!self.finder.all[path].volatile).then_some(path)
     }
@@ -1376,10 +1363,8 @@ impl<'c, 'a> Unit<'c, 'a> {
     }
 
     fn boxed(&self, node: Node<'a>) -> bool {
-        matches!(
-            strip(node).kind(),
-            "identifier" | "field_access" | "method_invocation"
-        ) && matches!(self.finder.context.resolver.type_of(node), Some(Type::Class(name, _)) if BOXES.contains(&name.as_str()))
+        matches!(strip(node).kind(), "identifier" | "field_access" | "method_invocation")
+            && matches!(self.finder.context.resolver.type_of(node), Some(Type::Class(name, _)) if BOXES.contains(&name.as_str()))
     }
 
     fn primitive(&self, node: Node<'a>) -> bool {
@@ -1410,9 +1395,8 @@ impl<'c, 'a> Unit<'c, 'a> {
                 };
                 match operator {
                     "==" | "!=" => {
-                        other.is_some_and(|other| {
-                            strip(other).kind() != "null_literal" && self.primitive(other)
-                        }) && self.boxed(node)
+                        other.is_some_and(|other| strip(other).kind() != "null_literal" && self.primitive(other))
+                            && self.boxed(node)
                     }
                     "+" => {
                         self.boxed(node)
@@ -1424,13 +1408,11 @@ impl<'c, 'a> Unit<'c, 'a> {
             "unary_expression" | "update_expression" => self.boxed(node),
             "parenthesized_expression" => {
                 let around = parent(above).map_or("", |around| around.kind());
-                matches!(around, "if_statement" | "while_statement" | "do_statement")
-                    && self.boxed(node)
+                matches!(around, "if_statement" | "while_statement" | "do_statement") && self.boxed(node)
             }
             "ternary_expression" => field("condition") && self.boxed(node),
             "variable_declarator" => {
-                let declared =
-                    parent(above).and_then(|declaration| declaration.child_by_field_name("type"));
+                let declared = parent(above).and_then(|declaration| declaration.child_by_field_name("type"));
                 field("value")
                     && declared.is_some_and(|declared| PRIMITIVES.contains(&declared.kind()))
                     && self.boxed(node)
@@ -1440,9 +1422,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                     .child_by_field_name("operator")
                     .is_some_and(|operator| operator.kind() == "=");
                 let target = above.child_by_field_name("left");
-                field("right")
-                    && (!plain || target.is_some_and(|target| self.primitive(target)))
-                    && self.boxed(node)
+                field("right") && (!plain || target.is_some_and(|target| self.primitive(target))) && self.boxed(node)
             }
             "return_statement" => {
                 let mut current = parent(above);
@@ -1493,10 +1473,21 @@ fn in_loop_non_short_circuit_or(node: Node) -> bool {
 
 /// Whether a body is that of a method whose result SpotBugs takes as never null by its marks.
 fn returns_nonnull(context: &Context, class: &str, body: Node) -> bool {
-    let Some(declaration) = parent(body).filter(|above| above.kind() == "method_declaration") else { return false };
-    let Some(name) = declaration.child_by_field_name("name").map(|name| context.text(name)) else { return false };
+    let Some(declaration) = parent(body).filter(|above| above.kind() == "method_declaration") else {
+        return false;
+    };
+    let Some(name) = declaration.child_by_field_name("name").map(|name| context.text(name)) else {
+        return false;
+    };
     let resolver = context.resolver;
     let parameters = resolver.parameters(declaration.child_by_field_name("parameters")).0;
     let index = resolver.index;
-    index.get(class).and_then(|info| info.methods.iter().find(|method| method.name == name && method.parameters == parameters)).is_some_and(|method| marks::nonnull_result(index, class, method))
+    index
+        .get(class)
+        .and_then(|info| {
+            info.methods
+                .iter()
+                .find(|method| method.name == name && method.parameters == parameters)
+        })
+        .is_some_and(|method| marks::nonnull_result(index, class, method))
 }

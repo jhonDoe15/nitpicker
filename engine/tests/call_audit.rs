@@ -20,10 +20,21 @@ fn calls_match_javacs_instructions_except_the_one_to_a_class_the_engine_was_not_
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
-    let rows: Vec<(u64, String)> =
-        report["findings"].as_array().expect("findings").iter().filter(|row| row["rule"] == "_CallAudit").map(|row| (row["line"].as_u64().expect("line"), row["message"].as_str().expect("message").to_string())).collect();
+    let rows: Vec<(u64, String)> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|row| row["rule"] == "_CallAudit")
+        .map(|row| {
+            (
+                row["line"].as_u64().expect("line"),
+                row["message"].as_str().expect("message").to_string(),
+            )
+        })
+        .collect();
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_eq!(rows[0].0, 40);
     assert!(rows[0].1.starts_with("unresolved: javac p.Helper.make()"), "{rows:?}");

@@ -21,7 +21,11 @@ pub fn fixed_paths(view: &View) -> Vec<Value> {
             continue;
         }
         let Some(source) = callers.source(&path) else { continue };
-        found.extend(settled(&callers, &source).into_iter().map(|line| json!({ "source": path, "line": line })));
+        found.extend(
+            settled(&callers, &source)
+                .into_iter()
+                .map(|line| json!({ "source": path, "line": line })),
+        );
     }
     found
 }
@@ -29,7 +33,9 @@ pub fn fixed_paths(view: &View) -> Vec<Value> {
 fn builds_paths(path: &str) -> bool {
     std::fs::read(path).is_ok_and(|bytes| {
         let text = String::from_utf8_lossy(&bytes);
-        ["resolve(", "Path.of(", "Paths.get(", "File("].iter().any(|call| text.contains(call))
+        ["resolve(", "Path.of(", "Paths.get(", "File("]
+            .iter()
+            .any(|call| text.contains(call))
     })
 }
 
@@ -49,7 +55,12 @@ fn candidates(view: &View) -> BTreeSet<String> {
             .filter(|path| path.extension().is_some_and(|extension| extension == "java"))
             .collect();
         let mentioning = module.mentioned.keys().filter(|(word, _)| words.contains(word));
-        found.extend(mentioning.map(|(_, file)| names.text(*file)).filter(|file| shipped.contains(Path::new(file))).map(str::to_string));
+        found.extend(
+            mentioning
+                .map(|(_, file)| names.text(*file))
+                .filter(|file| shipped.contains(Path::new(file)))
+                .map(str::to_string),
+        );
     }
     found
 }
@@ -65,18 +76,31 @@ fn settled(callers: &Callers, source: &Source) -> Vec<usize> {
         let used: BTreeSet<usize> = arguments
             .iter()
             .flat_map(|argument| source.identifiers(*argument))
-            .filter_map(|name| parameters.iter().position(|parameter| *parameter == Some(source.text(name))))
+            .filter_map(|name| {
+                parameters
+                    .iter()
+                    .position(|parameter| *parameter == Some(source.text(name)))
+            })
             .collect();
         if used.is_empty() {
             continue;
         }
         let fixed = fixed(callers, source, method, &used);
-        lines.entry(source.line(node)).and_modify(|all| *all &= fixed).or_insert(fixed);
+        lines
+            .entry(source.line(node))
+            .and_modify(|all| *all &= fixed)
+            .or_insert(fixed);
     }
-    lines.into_iter().filter(|(_, fixed)| *fixed).map(|(line, _)| line).collect()
+    lines
+        .into_iter()
+        .filter(|(_, fixed)| *fixed)
+        .map(|(line, _)| line)
+        .collect()
 }
 
 fn fixed(callers: &Callers, source: &Source, method: Node, used: &BTreeSet<usize>) -> bool {
-    let Some(symbol) = callers.symbol(source, method) else { return false };
+    let Some(symbol) = callers.symbol(source, method) else {
+        return false;
+    };
     used.iter().all(|at| callers.fixed(symbol, *at))
 }

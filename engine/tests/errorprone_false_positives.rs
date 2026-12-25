@@ -74,7 +74,11 @@ class T {
 
 #[test]
 fn return_value_ignored_skips_bdd_verification_probes_and_lazy_loads() {
-    let found = lines("ReturnValueIgnored", &[("org/mockito/BDDMockito.java", BDD), ("e/T.java", RETURNS)], &[]);
+    let found = lines(
+        "ReturnValueIgnored",
+        &[("org/mockito/BDDMockito.java", BDD), ("e/T.java", RETURNS)],
+        &[],
+    );
     assert_eq!(found, vec![33, 37, 38, 39, 44, 48, 49, 52]);
 }
 
@@ -109,7 +113,10 @@ class Block {
 
 #[test]
 fn explicit_array_for_varargs_skips_calls_the_unrolled_fix_would_break() {
-    assert_eq!(lines("ExplicitArrayForVarargs", &[("e/Block.java", VARARGS)], &[]), vec![17, 19, 20, 21, 22, 23]);
+    assert_eq!(
+        lines("ExplicitArrayForVarargs", &[("e/Block.java", VARARGS)], &[]),
+        vec![17, 19, 20, 21, 22, 23]
+    );
 }
 
 const BUFFERS: &str = "package e;
@@ -150,7 +157,14 @@ class Base {
 
 #[test]
 fn byte_buffer_backing_array_follows_one_same_file_helper() {
-    assert_eq!(lines("ByteBufferBackingArray", &[("e/T.java", BUFFERS), ("e/Base.java", BASE)], &[]), vec![13, 14, 19, 24]);
+    assert_eq!(
+        lines(
+            "ByteBufferBackingArray",
+            &[("e/T.java", BUFFERS), ("e/Base.java", BASE)],
+            &[]
+        ),
+        vec![13, 14, 19, 24]
+    );
 }
 
 const STAPLER: &str = "package org.kohsuke.stapler;
@@ -207,7 +221,10 @@ class Settings {
 
 #[test]
 fn unused_method_skips_xstream_hooks_annotation_named_and_stapler_methods() {
-    let files = [("org/kohsuke/stapler/StaplerRequest.java", STAPLER), ("e/Settings.java", UNUSED)];
+    let files = [
+        ("org/kohsuke/stapler/StaplerRequest.java", STAPLER),
+        ("e/Settings.java", UNUSED),
+    ];
     assert_eq!(lines("UnusedMethod", &files, &[]), vec![18, 20, 27, 34, 39, 44]);
 }
 
@@ -237,7 +254,10 @@ class T {
 
 #[test]
 fn java_util_date_skips_dates_handed_to_date_parameters() {
-    assert_eq!(lines("JavaUtilDate", &[("e/T.java", DATES)], &[]), vec![14, 15, 16, 17, 20, 21]);
+    assert_eq!(
+        lines("JavaUtilDate", &[("e/T.java", DATES)], &[]),
+        vec![14, 15, 16, 17, 20, 21]
+    );
 }
 
 const MOCKITO: &str = "package org.mockito;
@@ -322,7 +342,10 @@ class T {
 
 #[test]
 fn reference_equality_skips_types_whose_whole_hierarchy_compares_identities() {
-    assert_eq!(lines("ReferenceEquality", &[("e/T.java", EQUALITY)], &["--lombok"]), vec![16, 17, 18, 22, 26]);
+    assert_eq!(
+        lines("ReferenceEquality", &[("e/T.java", EQUALITY)], &["--lombok"]),
+        vec![16, 17, 18, 22, 26]
+    );
 }
 
 const CHARSET: &str = r#"package e;
@@ -370,14 +393,29 @@ class T {
 
 #[test]
 fn default_charset_skips_ascii_constant_bytes_and_the_strings_built_from_them() {
-    assert_eq!(lines("DefaultCharset", &[("e/T.java", CHARSET)], &[]), vec![21, 22, 23, 24, 25, 26, 29, 30, 30, 36, 37, 40]);
+    assert_eq!(
+        lines("DefaultCharset", &[("e/T.java", CHARSET)], &[]),
+        vec![21, 22, 23, 24, 25, 26, 29, 30, 30, 36, 37, 40]
+    );
 }
 
 const JACKSON: [(&str, &str); 4] = [
-    ("com/fasterxml/jackson/annotation/JsonProperty.java", "package com.fasterxml.jackson.annotation; public @interface JsonProperty { String value(); }"),
-    ("com/fasterxml/jackson/annotation/JsonIgnore.java", "package com.fasterxml.jackson.annotation; public @interface JsonIgnore {}"),
-    ("com/fasterxml/jackson/annotation/JsonAnyGetter.java", "package com.fasterxml.jackson.annotation; public @interface JsonAnyGetter {}"),
-    ("com/fasterxml/jackson/databind/annotation/JsonSerialize.java", "package com.fasterxml.jackson.databind.annotation; public @interface JsonSerialize {}"),
+    (
+        "com/fasterxml/jackson/annotation/JsonProperty.java",
+        "package com.fasterxml.jackson.annotation; public @interface JsonProperty { String value(); }",
+    ),
+    (
+        "com/fasterxml/jackson/annotation/JsonIgnore.java",
+        "package com.fasterxml.jackson.annotation; public @interface JsonIgnore {}",
+    ),
+    (
+        "com/fasterxml/jackson/annotation/JsonAnyGetter.java",
+        "package com.fasterxml.jackson.annotation; public @interface JsonAnyGetter {}",
+    ),
+    (
+        "com/fasterxml/jackson/databind/annotation/JsonSerialize.java",
+        "package com.fasterxml.jackson.databind.annotation; public @interface JsonSerialize {}",
+    ),
 ];
 
 const MIXIN: &str = "package e;

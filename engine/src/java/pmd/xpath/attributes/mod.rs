@@ -30,7 +30,11 @@ fn table() -> &'static Table {
     TABLE.get_or_init(|| {
         let nodes = by_node(include_str!("pmd-attributes.txt"));
         let any = nodes.values().flatten().copied().collect();
-        Table { nodes, unrecorded: by_node(include_str!("unrecorded.txt")), any }
+        Table {
+            nodes,
+            unrecorded: by_node(include_str!("unrecorded.txt")),
+            any,
+        }
     })
 }
 
@@ -43,7 +47,10 @@ pub fn pmd_lacks(node: &str, attribute: &str) -> bool {
 }
 
 pub fn listed_as_unrecorded(node: &str, attribute: &str) -> bool {
-    table().unrecorded.get(node).is_some_and(|missing| missing.contains(attribute))
+    table()
+        .unrecorded
+        .get(node)
+        .is_some_and(|missing| missing.contains(attribute))
 }
 
 fn engine_records(node: &str, attribute: &str) -> bool {
@@ -64,7 +71,10 @@ pub fn may_reach_unrecorded(query: &Expr) -> bool {
 
 fn anywhere(attribute: &str, focus: &Nodes) -> Result<(), String> {
     let missed = |node: &str| listed_as_unrecorded(node, attribute);
-    match named(focus).map_or_else(|| table().nodes.keys().any(|node| missed(node)), |nodes| nodes.iter().any(|node| missed(node))) {
+    match named(focus).map_or_else(
+        || table().nodes.keys().any(|node| missed(node)),
+        |nodes| nodes.iter().any(|node| missed(node)),
+    ) {
         true => Err(String::new()),
         false => Ok(()),
     }
@@ -97,7 +107,9 @@ fn recorded(attribute: &str, focus: &Nodes) -> Result<(), String> {
 }
 
 fn named(focus: &Nodes) -> Option<&BTreeSet<String>> {
-    focus.as_ref().filter(|nodes| nodes.iter().all(|node| table().nodes.contains_key(node.as_str())))
+    focus
+        .as_ref()
+        .filter(|nodes| nodes.iter().all(|node| table().nodes.contains_key(node.as_str())))
 }
 
 fn listed(nodes: &BTreeSet<String>) -> String {
@@ -141,7 +153,11 @@ fn walk(expr: &Expr, focus: &Nodes, judge: Judge) -> Result<Nodes, String> {
         }
         Expr::Sets(kind, left, right) => {
             let (left, right) = (walk(left, focus, judge)?, walk(right, focus, judge)?);
-            Ok(if *kind == Sets::Union { either(left, right) } else { left })
+            Ok(if *kind == Sets::Union {
+                either(left, right)
+            } else {
+                left
+            })
         }
         Expr::If(condition, then, otherwise) => {
             walk(condition, focus, judge)?;
@@ -154,7 +170,9 @@ fn walk(expr: &Expr, focus: &Nodes, judge: Judge) -> Result<Nodes, String> {
         Expr::Lookup(base, Key::Computed(key)) => each([&**base, &**key], focus, judge),
         Expr::Lookup(base, _) => each([&**base], focus, judge),
         Expr::OwnLookup(Key::Computed(key)) => each([&**key], focus, judge),
-        Expr::For(_, first, second) | Expr::Quantified(_, _, first, second) => each([&**first, &**second], focus, judge),
+        Expr::For(_, first, second) | Expr::Quantified(_, _, first, second) => {
+            each([&**first, &**second], focus, judge)
+        }
         Expr::Let(_, value, body, _) => {
             walk(value, focus, judge)?;
             walk(body, focus, judge)

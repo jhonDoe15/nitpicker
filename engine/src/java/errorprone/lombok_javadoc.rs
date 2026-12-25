@@ -23,14 +23,28 @@ pub enum FieldDoc {
     Unreported,
 }
 
-const FIELD_ACCESSORS: &[&str] = &["lombok.Getter", "lombok.Setter", "lombok.With", "lombok.experimental.Wither", "lombok.experimental.WithBy"];
-const TYPES: &[&str] = &["class_declaration", "enum_declaration", "record_declaration", "interface_declaration"];
+const FIELD_ACCESSORS: &[&str] = &[
+    "lombok.Getter",
+    "lombok.Setter",
+    "lombok.With",
+    "lombok.experimental.Wither",
+    "lombok.experimental.WithBy",
+];
+const TYPES: &[&str] = &[
+    "class_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "interface_declaration",
+];
 const SPACE: &str = r"[ \t\n\x0B\x0C\r]";
 
 static SECTION: LazyLock<Regex> = LazyLock::new(|| {
     let name = "([Gg][Ee][Tt][Tt][Ee][Rr]|[Ss][Ee][Tt][Tt][Ee][Rr]|[Ww][Ii][Tt][Hh](?:[Ee][Rr])?)";
     let s = SPACE;
-    Regex::new(&format!(r"(?m)^{s}*\**{s}*[-*][-*]+{s}*{name}{s}*[-*][-*]+{s}*\**{s}*$")).expect("section pattern")
+    Regex::new(&format!(
+        r"(?m)^{s}*\**{s}*[-*][-*]+{s}*{name}{s}*[-*][-*]+{s}*\**{s}*$"
+    ))
+    .expect("section pattern")
 });
 static PARAM: LazyLock<Regex> = LazyLock::new(|| tag("@[Pp][Aa][Rr][Aa][Mm](?:[Ee][Tt][Ee][Rr])?"));
 static RETURN: LazyLock<Regex> = LazyLock::new(|| tag("@[Rr][Ee][Tt][Uu][Rr][Nn][Ss]?"));
@@ -38,7 +52,10 @@ static RETURN: LazyLock<Regex> = LazyLock::new(|| tag("@[Rr][Ee][Tt][Uu][Rr][Nn]
 /// Lombok's `JavadocTag` pattern: a line with the tag, up to the next line that starts with a tag or the end.
 fn tag(name: &str) -> Regex {
     let s = SPACE;
-    Regex::new(&format!(r"(?ms){s}?^[ \t]*\**[ \t]*{name}.*?(?={s}^{s}*\**{s}*@|\n?\z)")).expect("tag pattern")
+    Regex::new(&format!(
+        r"(?ms){s}?^[ \t]*\**[ \t]*{name}.*?(?={s}^{s}*\**{s}*@|\n?\z)"
+    ))
+    .expect("tag pattern")
 }
 
 /// Java's `String.trim`.
@@ -63,19 +80,35 @@ fn clean_up(text: String, sectioned: bool, lines: &Regex) -> Option<String> {
         return Some(text);
     }
     let text = strip_sections(&text)?;
-    if sectioned { Some(text) } else { strip_lines(&strip_sections(&text)?, lines) }
+    if sectioned {
+        Some(text)
+    } else {
+        strip_lines(&strip_sections(&text)?, lines)
+    }
 }
 
 /// The comment after the clean-ups of the accessors written: a getter's and the first registered setter kind's.
 /// Lombok runs them in no fixed order; none when the two orders give different comments.
 fn cleaned(text: String, getter: Option<bool>, setter: Option<bool>) -> Option<String> {
     let getter_first = |text: String| {
-        let text = match getter { Some(sectioned) => clean_up(text, sectioned, &RETURN)?, None => text };
-        match setter { Some(sectioned) => clean_up(text, sectioned, &PARAM), None => Some(text) }
+        let text = match getter {
+            Some(sectioned) => clean_up(text, sectioned, &RETURN)?,
+            None => text,
+        };
+        match setter {
+            Some(sectioned) => clean_up(text, sectioned, &PARAM),
+            None => Some(text),
+        }
     };
     let setter_first = |text: String| {
-        let text = match setter { Some(sectioned) => clean_up(text, sectioned, &PARAM)?, None => text };
-        match getter { Some(sectioned) => clean_up(text, sectioned, &RETURN), None => Some(text) }
+        let text = match setter {
+            Some(sectioned) => clean_up(text, sectioned, &PARAM)?,
+            None => text,
+        };
+        match getter {
+            Some(sectioned) => clean_up(text, sectioned, &RETURN),
+            None => Some(text),
+        }
     };
     let one = getter_first(text.clone())?;
     (one == setter_first(text)?).then_some(one)
@@ -86,10 +119,17 @@ fn has_section(text: &str, names: &[&str]) -> bool {
     let mut at = 0;
     while let Ok(Some(found)) = SECTION.captures_from_pos(text, at) {
         let Some(whole) = found.get(0) else { return false };
-        if found.get(1).is_some_and(|name| names.iter().any(|wanted| name.as_str().eq_ignore_ascii_case(wanted))) {
+        if found
+            .get(1)
+            .is_some_and(|name| names.iter().any(|wanted| name.as_str().eq_ignore_ascii_case(wanted)))
+        {
             return true;
         }
-        at = if whole.end() > whole.start() { whole.end() } else { whole.end() + 1 };
+        at = if whole.end() > whole.start() {
+            whole.end()
+        } else {
+            whole.end() + 1
+        };
         if at > text.len() {
             return false;
         }
@@ -106,38 +146,91 @@ struct Written {
 /// The names Lombok gives a field's wither and `@WithBy` method: `with` and the name capitalized, without `is` for
 /// a boolean.
 fn wither_names(field: &str, descriptor: &str) -> Vec<String> {
-    let capitalized = |name: &str| name.chars().next().map(|first| first.to_uppercase().chain(name.chars().skip(1)).collect::<String>());
+    let capitalized = |name: &str| {
+        name.chars()
+            .next()
+            .map(|first| first.to_uppercase().chain(name.chars().skip(1)).collect::<String>())
+    };
     let mut bases = vec![field];
-    if descriptor == "Z" && field.len() > 2 && field.starts_with("is") && field[2..].starts_with(|c: char| c.is_uppercase()) {
+    if descriptor == "Z"
+        && field.len() > 2
+        && field.starts_with("is")
+        && field[2..].starts_with(|c: char| c.is_uppercase())
+    {
         bases.push(&field[2..]);
     }
-    bases.into_iter().filter_map(capitalized).flat_map(|base| [format!("with{base}"), format!("with{base}By")]).collect()
+    bases
+        .into_iter()
+        .filter_map(capitalized)
+        .flat_map(|base| [format!("with{base}"), format!("with{base}By")])
+        .collect()
 }
 
 /// Methods Lombok writes that read or store a single field without being accessors of it.
-const NOT_ACCESSORS: &[&str] = &["<init>", "<clinit>", "toString", "hashCode", "equals", "canEqual", "toBuilder"];
+const NOT_ACCESSORS: &[&str] = &[
+    "<init>",
+    "<clinit>",
+    "toString",
+    "hashCode",
+    "equals",
+    "canEqual",
+    "toBuilder",
+];
 
 /// The accessors Lombok wrote from a field; none when a method Lombok wrote looks like an accessor of no field
 /// (accessor prefixes from configuration rename them).
-fn written(text: &str, class: &CompiledClass, members: &[(&String, &CompiledClass)], own: &str, field: &str, descriptor: &str, builder: bool) -> Option<Written> {
+fn written(
+    text: &str,
+    class: &CompiledClass,
+    members: &[(&String, &CompiledClass)],
+    own: &str,
+    field: &str,
+    descriptor: &str,
+    builder: bool,
+) -> Option<Written> {
     let reads_only = |method: &CompiledMethod| {
-        !method.accesses.is_empty() && method.accesses.iter().all(|access| !access.store && access.owner == own && access.name == field)
+        !method.accesses.is_empty()
+            && method
+                .accesses
+                .iter()
+                .all(|access| !access.store && access.owner == own && access.name == field)
     };
-    let stores = |method: &CompiledMethod, owner: &str| method.accesses.iter().any(|access| access.store && access.owner == owner && (access.name == field || access.name == format!("{field}$value")));
+    let stores = |method: &CompiledMethod, owner: &str| {
+        method.accesses.iter().any(|access| {
+            access.store && access.owner == owner && (access.name == field || access.name == format!("{field}$value"))
+        })
+    };
     let internal = |binary: &str| binary.replace('.', "/");
     let own_type = format!("L{};", internal(own));
     let ours = wither_names(field, descriptor);
-    let anyone = |name: &str| class.fields.iter().any(|other| wither_names(&other.name, &other.descriptor).iter().any(|known| known == name));
-    let mut found = Written { getter: None, setters: Vec::new() };
+    let anyone = |name: &str| {
+        class.fields.iter().any(|other| {
+            wither_names(&other.name, &other.descriptor)
+                .iter()
+                .any(|known| known == name)
+        })
+    };
+    let mut found = Written {
+        getter: None,
+        setters: Vec::new(),
+    };
     let accessor = |method: &&CompiledMethod| method.generated && !NOT_ACCESSORS.contains(&method.name.as_str());
     for method in class.methods.iter().filter(accessor) {
         let parameters = shown_parameters(&method.descriptor);
         let returns = method.descriptor.rsplit(')').next().unwrap_or_default();
         if method.descriptor == format!("(){descriptor}") && reads_only(method) {
             found.getter = Some(has_section(text, &["GETTER"]));
-        } else if parameters.len() == 1 && method.descriptor.starts_with(&format!("({descriptor})")) && (returns == "V" || returns == own_type) && stores(method, own) {
+        } else if parameters.len() == 1
+            && method.descriptor.starts_with(&format!("({descriptor})"))
+            && (returns == "V" || returns == own_type)
+            && stores(method, own)
+        {
             found.setters.push(has_section(text, &["SETTER"]));
-        } else if parameters.len() == 1 && returns == own_type && method.name.starts_with("with") && method.access & ACC_STATIC == 0 {
+        } else if parameters.len() == 1
+            && returns == own_type
+            && method.name.starts_with("with")
+            && method.access & ACC_STATIC == 0
+        {
             if !anyone(&method.name) {
                 return None;
             }
@@ -151,13 +244,26 @@ fn written(text: &str, class: &CompiledClass, members: &[(&String, &CompiledClas
     }
     for (name, member) in members.iter().filter(|_| builder) {
         let builder_type = format!("L{};", internal(name));
-        for method in member.methods.iter().filter(|method| method.generated || member.generated) {
+        for method in member
+            .methods
+            .iter()
+            .filter(|method| method.generated || member.generated)
+        {
             let returns = method.descriptor.rsplit(')').next().unwrap_or_default();
             if shown_parameters(&method.descriptor).len() != 1 || returns != builder_type {
                 continue;
             }
-            let stored: Vec<&str> = method.accesses.iter().filter(|access| access.store && access.owner == **name).map(|access| access.name.as_str()).collect();
-            if stored.iter().any(|stored| class.field(stored.trim_end_matches("$set").trim_end_matches("$value")).is_none()) {
+            let stored: Vec<&str> = method
+                .accesses
+                .iter()
+                .filter(|access| access.store && access.owner == **name)
+                .map(|access| access.name.as_str())
+                .collect();
+            if stored.iter().any(|stored| {
+                class
+                    .field(stored.trim_end_matches("$set").trim_end_matches("$value"))
+                    .is_none()
+            }) {
                 return None;
             }
             if method.descriptor == format!("({descriptor}){builder_type}") && stores(method, name) {
@@ -173,9 +279,16 @@ pub fn field_doc(context: &Context, field: Node, comment: &Comment) -> FieldDoc 
     if !super::lombok_rewrites::asks_for_accessors(context, field) {
         return FieldDoc::Kept;
     }
-    let Some(class_node) = ancestor(field, TYPES) else { return FieldDoc::Kept };
+    let Some(class_node) = ancestor(field, TYPES) else {
+        return FieldDoc::Kept;
+    };
     let declarators = crate::java::helpers::declarators(field);
-    let Some(name) = declarators.first().and_then(|declarator| declarator.child_by_field_name("name")) else { return FieldDoc::Kept };
+    let Some(name) = declarators
+        .first()
+        .and_then(|declarator| declarator.child_by_field_name("name"))
+    else {
+        return FieldDoc::Kept;
+    };
     let field_name = context.text(name);
     let text: String = comment.text.iter().collect();
     if text.contains(['\u{85}', '\u{2028}', '\u{2029}', '\r']) {
@@ -184,15 +297,31 @@ pub fn field_doc(context: &Context, field: Node, comment: &Comment) -> FieldDoc 
     if text.is_empty() {
         return FieldDoc::Kept;
     }
-    let Some(class_name) = context.resolver.scope.names.get(&class_node.id()) else { return FieldDoc::Unknown };
-    let Some(class) = super::compiled::class(context, class_name) else { return FieldDoc::Unknown };
+    let Some(class_name) = context.resolver.scope.names.get(&class_node.id()) else {
+        return FieldDoc::Unknown;
+    };
+    let Some(class) = super::compiled::class(context, class_name) else {
+        return FieldDoc::Unknown;
+    };
     let own = crate::java::javac::binary(context.resolver.index, class_name);
-    let Some(descriptor) = class.field(field_name).map(|field| field.descriptor.clone()) else { return FieldDoc::Unknown };
-    let members: Vec<(&String, &CompiledClass)> = class.members.iter().filter_map(|member| context.project.compiled.get(member).map(|compiled| (member, compiled))).collect();
-    let builder = super::lombok_rewrites::builds_fields(context, class_node) && !super::lombok_rewrites::singular(context, field);
-    let Some(found) = written(&text, class, &members, &own, field_name, &descriptor, builder) else { return FieldDoc::Unknown };
+    let Some(descriptor) = class.field(field_name).map(|field| field.descriptor.clone()) else {
+        return FieldDoc::Unknown;
+    };
+    let members: Vec<(&String, &CompiledClass)> = class
+        .members
+        .iter()
+        .filter_map(|member| context.project.compiled.get(member).map(|compiled| (member, compiled)))
+        .collect();
+    let builder =
+        super::lombok_rewrites::builds_fields(context, class_node) && !super::lombok_rewrites::singular(context, field);
+    let Some(found) = written(&text, class, &members, &own, field_name, &descriptor, builder) else {
+        return FieldDoc::Unknown;
+    };
     if found.getter.is_none() && found.setters.is_empty() {
-        let marks = class.methods.iter().any(|method| method.generated) || members.iter().any(|(_, member)| member.generated || member.methods.iter().any(|method| method.generated));
+        let marks = class.methods.iter().any(|method| method.generated)
+            || members
+                .iter()
+                .any(|(_, member)| member.generated || member.methods.iter().any(|method| method.generated));
         return if marks { FieldDoc::Kept } else { FieldDoc::Unknown };
     }
     if declarators.len() > 1 || found.setters.windows(2).any(|pair| pair[0] != pair[1]) {
@@ -206,11 +335,16 @@ pub fn field_doc(context: &Context, field: Node, comment: &Comment) -> FieldDoc 
 }
 
 fn leads_with_written_accessor(context: &Context, field: Node, found: &Written) -> bool {
-    let Some(first) = crate::java::helpers::modifiers(field).and_then(|modifiers| modifiers.child(0)) else { return false };
+    let Some(first) = crate::java::helpers::modifiers(field).and_then(|modifiers| modifiers.child(0)) else {
+        return false;
+    };
     if !super::lombok_rewrites::named(context, first, FIELD_ACCESSORS) {
         return false;
     }
-    if first.child_by_field_name("arguments").is_some_and(|arguments| context.text(arguments).contains("NONE")) {
+    if first
+        .child_by_field_name("arguments")
+        .is_some_and(|arguments| context.text(arguments).contains("NONE"))
+    {
         return false;
     }
     if super::lombok_rewrites::named(context, first, &["lombok.Getter"]) {
@@ -227,12 +361,24 @@ mod tests {
     #[test]
     fn clean_ups_give_what_lombok_gives() {
         let text = "The id.\n@param id the id\n@return the id\n";
-        assert_eq!(cleaned(text.to_string(), Some(false), None).as_deref(), Some("The id.\n@param id the id"));
-        assert_eq!(cleaned(text.to_string(), None, Some(false)).as_deref(), Some("The id.\n@return the id"));
-        assert_eq!(cleaned(text.to_string(), Some(false), Some(false)).as_deref(), Some("The id."));
+        assert_eq!(
+            cleaned(text.to_string(), Some(false), None).as_deref(),
+            Some("The id.\n@param id the id")
+        );
+        assert_eq!(
+            cleaned(text.to_string(), None, Some(false)).as_deref(),
+            Some("The id.\n@return the id")
+        );
+        assert_eq!(
+            cleaned(text.to_string(), Some(false), Some(false)).as_deref(),
+            Some("The id.")
+        );
         let sectioned = "The note.\n\n--- GETTER ---\nOwn text.\n@return the note\n";
         assert!(has_section(sectioned, &["GETTER"]) && !has_section(sectioned, &["SETTER"]));
-        assert_eq!(cleaned(sectioned.to_string(), Some(true), None).as_deref(), Some("The note.\n"));
+        assert_eq!(
+            cleaned(sectioned.to_string(), Some(true), None).as_deref(),
+            Some("The note.\n")
+        );
         assert!(has_section("---- Wither ----\n", &["WITH", "WITHER"]));
         let tags = "*\t@RETURN y---- Wither ----\ntext @return mid";
         assert_eq!(cleaned(tags.to_string(), Some(false), None).as_deref(), Some(""));
@@ -240,6 +386,13 @@ mod tests {
 
     #[test]
     fn clean_ups_that_depend_on_their_order_are_unknown() {
-        assert_eq!(cleaned("@param y @param q\n\n * \n\n@return x@parameter z".to_string(), Some(false), Some(false)), None);
+        assert_eq!(
+            cleaned(
+                "@param y @param q\n\n * \n\n@return x@parameter z".to_string(),
+                Some(false),
+                Some(false)
+            ),
+            None
+        );
     }
 }

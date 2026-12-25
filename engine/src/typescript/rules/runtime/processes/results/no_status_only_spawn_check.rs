@@ -1,20 +1,34 @@
 //! `no-status-only-spawn-check`: a result judged by its exit status alone. Ported from `no-status-only-spawn-check.mts`.
-use super::result_fields::{result_field_uses, FieldUse};
+use super::result_fields::{FieldUse, result_field_uses};
+use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
-use crate::typescript::rules::runtime::processes::calls::option_lookup::{is_null_literal, literal_option};
-use crate::typescript::rules::runtime::processes::calls::tracked::{tracked, Tracking};
 use crate::typescript::rules::runtime::processes::callees::callee_method;
+use crate::typescript::rules::runtime::processes::calls::option_lookup::{is_null_literal, literal_option};
+use crate::typescript::rules::runtime::processes::calls::tracked::{Tracking, tracked};
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::Context;
 
 const RULE: &str = "no-status-only-spawn-check";
 const NUMBER_CHECKS: [&str; 3] = ["isInteger", "isFinite", "isSafeInteger"];
 const EXECA_CALLS: [&str; 5] = ["execa", "execaSync", "execaCommand", "execaCommandSync", "execaNode"];
 const RELATIONAL: [&str; 4] = ["<", "<=", ">", ">="];
-const TEST_PARENTS: [&str; 4] = ["IfStatement", "ConditionalExpression", "WhileStatement", "DoWhileStatement"];
+const TEST_PARENTS: [&str; 4] = [
+    "IfStatement",
+    "ConditionalExpression",
+    "WhileStatement",
+    "DoWhileStatement",
+];
 const NODE_CAUSES: [&str; 2] = ["error", "signal"];
-const EXECA_CAUSES: [&str; 8] = ["failed", "signal", "timedOut", "isTerminated", "isCanceled", "killed", "isForcefullyTerminated", "cause"];
+const EXECA_CAUSES: [&str; 8] = [
+    "failed",
+    "signal",
+    "timedOut",
+    "isTerminated",
+    "isCanceled",
+    "killed",
+    "isForcefullyTerminated",
+    "cause",
+];
 const CASES: &str = "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives {{status}}: null with error or signal set, and this code reads neither.";
 const EXIT_WITH_NULL: &str = "process.exit(null) and process.exitCode = null exit with code 0, so this program reports success for a child that never finished. Handle result.error and result.signal first, then exit with the status (result.status ?? 1).";
 const NULL_IN_MESSAGE: &str = "The message then says \"exited with null\" and gives no cause. Handle result.error and result.signal first and put them in the message.";
@@ -32,8 +46,14 @@ struct Shape {
     causes: &'static [&'static str],
 }
 
-const NODE_SHAPE: Shape = Shape { status: "status", causes: &NODE_CAUSES };
-const EXECA_SHAPE: Shape = Shape { status: "exitCode", causes: &EXECA_CAUSES };
+const NODE_SHAPE: Shape = Shape {
+    status: "status",
+    causes: &NODE_CAUSES,
+};
+const EXECA_SHAPE: Shape = Shape {
+    status: "exitCode",
+    causes: &EXECA_CAUSES,
+};
 
 fn shape_of<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str) -> Option<Shape> {
     if method == "spawnSync" {
@@ -42,8 +62,13 @@ fn shape_of<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, method: &str) -> Option<Sh
     if !EXECA_CALLS.contains(&method) {
         return None;
     }
-    let options = call.nodes("arguments").last().copied().filter(|options| options.is("ObjectExpression"))?;
-    let rejects = literal_option(env, Some(options), "reject").is_some_and(|value| value.get("value") == Value::Bool(false));
+    let options = call
+        .nodes("arguments")
+        .last()
+        .copied()
+        .filter(|options| options.is("ObjectExpression"))?;
+    let rejects =
+        literal_option(env, Some(options), "reject").is_some_and(|value| value.get("value") == Value::Bool(false));
     rejects.then_some(EXECA_SHAPE)
 }
 
@@ -58,7 +83,8 @@ fn is_text_operand(node: Node) -> bool {
 }
 
 fn logical_parent(node: Node) -> Option<Node> {
-    node.parent().filter(|parent| parent.is("LogicalExpression") && parent.text("operator").as_deref() != Some("??"))
+    node.parent()
+        .filter(|parent| parent.is("LogicalExpression") && parent.text("operator").as_deref() != Some("??"))
 }
 
 fn is_not(node: Node) -> bool {
@@ -83,21 +109,33 @@ fn in_test(node: Node) -> bool {
 fn misuse(node: Node) -> Option<Misuse> {
     let parent = node.parent()?;
     let exits = parent.is("CallExpression")
-        && parent.node("callee").is_some_and(|callee| is_process_member(callee, "exit"))
+        && parent
+            .node("callee")
+            .is_some_and(|callee| is_process_member(callee, "exit"))
         && parent.nodes("arguments").first() == Some(&node);
     let assigns = parent.is("AssignmentExpression")
         && parent.node("right") == Some(node)
-        && parent.node("left").is_some_and(|left| is_process_member(left, "exitCode"));
+        && parent
+            .node("left")
+            .is_some_and(|left| is_process_member(left, "exitCode"));
     if exits || assigns {
         return Some(Misuse::ExitWithNull);
     }
     let operator = parent.text("operator");
-    let other = if parent.node("left") == Some(node) { parent.node("right") } else { parent.node("left") };
-    let joined = parent.is("BinaryExpression") && operator.as_deref() == Some("+") && other.is_some_and(is_text_operand);
+    let other = if parent.node("left") == Some(node) {
+        parent.node("right")
+    } else {
+        parent.node("left")
+    };
+    let joined =
+        parent.is("BinaryExpression") && operator.as_deref() == Some("+") && other.is_some_and(is_text_operand);
     if parent.is("TemplateLiteral") || joined {
         return Some(Misuse::NullInMessage);
     }
-    let relational = parent.is("BinaryExpression") && operator.as_deref().is_some_and(|operator| RELATIONAL.contains(&operator));
+    let relational = parent.is("BinaryExpression")
+        && operator
+            .as_deref()
+            .is_some_and(|operator| RELATIONAL.contains(&operator));
     (relational || in_test(node)).then_some(Misuse::NullAsSuccess)
 }
 
@@ -119,7 +157,11 @@ fn checks_null(node: Node) -> bool {
             name.is_some_and(|name| NUMBER_CHECKS.contains(&name.as_str()))
         }
         "BinaryExpression" => {
-            let other = if parent.node("left") == Some(node) { parent.node("right") } else { parent.node("left") };
+            let other = if parent.node("left") == Some(node) {
+                parent.node("right")
+            } else {
+                parent.node("left")
+            };
             other.is_some_and(is_nothing)
         }
         _ => false,
@@ -128,10 +170,14 @@ fn checks_null(node: Node) -> bool {
 
 fn status_misuse<'v>(uses: &[FieldUse<'v>], shape: &Shape) -> Option<(Node<'v>, Misuse)> {
     let statuses: Vec<&FieldUse> = uses.iter().filter(|used| used.field == shape.status).collect();
-    if uses.iter().any(|used| shape.causes.contains(&used.field.as_str())) || statuses.iter().any(|used| checks_null(used.node)) {
+    if uses.iter().any(|used| shape.causes.contains(&used.field.as_str()))
+        || statuses.iter().any(|used| checks_null(used.node))
+    {
         return None;
     }
-    statuses.into_iter().find_map(|used| misuse(used.node).map(|found| (used.node, found)))
+    statuses
+        .into_iter()
+        .find_map(|used| misuse(used.node).map(|found| (used.node, found)))
 }
 
 fn message(found: Misuse, status: &str) -> String {
@@ -145,15 +191,24 @@ fn message(found: Misuse, status: &str) -> String {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let env = Env { scopes, source: context.file.text };
+    let env = Env {
+        scopes,
+        source: context.file.text,
+    };
     let mut found = Vec::new();
     tracked(view.program(), Tracking::PromisifiedImports, |node, bindings| {
         if !node.is("CallExpression") {
             return;
         }
-        let Some(method) = node.node("callee").and_then(|callee| callee_method(callee, bindings)) else { return };
-        let Some(shape) = shape_of(env, node, &method) else { return };
-        let Some(uses) = result_field_uses(env, node) else { return };
+        let Some(method) = node.node("callee").and_then(|callee| callee_method(callee, bindings)) else {
+            return;
+        };
+        let Some(shape) = shape_of(env, node, &method) else {
+            return;
+        };
+        let Some(uses) = result_field_uses(env, node) else {
+            return;
+        };
         if let Some((used, misuse)) = status_misuse(&uses, &shape) {
             found.push((used.start(), used.end(), message(misuse, shape.status)));
         }

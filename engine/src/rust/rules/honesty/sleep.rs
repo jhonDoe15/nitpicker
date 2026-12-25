@@ -19,22 +19,38 @@ pub struct SleepBeforeAssertion;
 
 /// Whether the future is awaited where it is made, not inside the arguments of another call.
 fn awaited(view: &View, call: u32) -> bool {
-    let Some(wait) = view.parent(call).filter(|outer| view.kind(*outer) == "await_expression") else { return false };
+    let Some(wait) = view
+        .parent(call)
+        .filter(|outer| view.kind(*outer) == "await_expression")
+    else {
+        return false;
+    };
     view.parent(wait).is_none_or(|outer| view.kind(outer) != "arguments")
 }
 
 /// Whether the call is to a function of the file that does nothing but wait.
 fn only_sleeps(view: &View, call: u32) -> bool {
-    let Some(called) = view.field(call, "function").filter(|function| view.kind(*function) == "identifier") else {
+    let Some(called) = view
+        .field(call, "function")
+        .filter(|function| view.kind(*function) == "identifier")
+    else {
         return false;
     };
     let mut items = view.all().filter(|node| view.kind(*node) == "function_item");
-    let item = items.find(|item| view.field(*item, "name").is_some_and(|name| view.text(name) == view.text(called)));
-    let body = item.and_then(|item| view.field(item, "body")).map(|body| view.children(body)).unwrap_or_default();
+    let item = items.find(|item| {
+        view.field(*item, "name")
+            .is_some_and(|name| view.text(name) == view.text(called))
+    });
+    let body = item
+        .and_then(|item| view.field(item, "body"))
+        .map(|body| view.children(body))
+        .unwrap_or_default();
     let [only] = body else { return false };
     let mut held = *only;
     while matches!(view.kind(held), "expression_statement" | "await_expression") {
-        let Some(inner) = view.children(held).first() else { return false };
+        let Some(inner) = view.children(held).first() else {
+            return false;
+        };
         held = *inner;
     }
     let slept = resolved(view, held).filter(|_| view.kind(held) == "call_expression");
@@ -60,7 +76,10 @@ fn in_the_test_itself(view: &View, node: u32, test: u32) -> bool {
     while let Some(outer) = view.parent(at).filter(|outer| *outer != test) {
         let kind = view.kind(outer);
         if LOOPS.contains(&kind)
-            || matches!(kind, "function_item" | "closure_expression" | "async_block" | "macro_invocation")
+            || matches!(
+                kind,
+                "function_item" | "closure_expression" | "async_block" | "macro_invocation"
+            )
         {
             return false;
         }
@@ -82,7 +101,10 @@ impl crate::engine::FileRule for SleepBeforeAssertion {
             if view.below(test.node).any(|node| measures_or_pauses(&view, node)) {
                 continue;
             }
-            for call in view.below(test.node).filter(|node| view.kind(*node) == "call_expression") {
+            for call in view
+                .below(test.node)
+                .filter(|node| view.kind(*node) == "call_expression")
+            {
                 if waits(&view, call)
                     && in_the_test_itself(&view, call, test.node)
                     && can_be_too_short(&view, test.node, call, &|other| waits(&view, other))

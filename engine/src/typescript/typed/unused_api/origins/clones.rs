@@ -21,7 +21,11 @@ pub(super) struct Clone {
 
 impl Clone {
     pub fn new(call: Place) -> Clone {
-        Clone { call, copied: HashSet::new(), is_open: false }
+        Clone {
+            call,
+            copied: HashSet::new(),
+            is_open: false,
+        }
     }
 }
 
@@ -32,11 +36,17 @@ pub(super) fn settle_clones(analysis: &mut Analysis, names: &mut Names) -> Resul
         for index in 0..names.clones.len() {
             let known = names.clones[index].clone();
             let table = analysis.table(&known.call.path)?;
-            let Value::Cloned { element, .. } = value_of(&table, known.call.node) else { continue };
+            let Value::Cloned { element, .. } = value_of(&table, known.call.node) else {
+                continue;
+            };
             let Sources { elements, is_open } = Trace::new(analysis, names).sources_of(known.call.at(element))?;
             let copied: HashSet<Place> = elements.into_iter().collect();
             is_settled &= copied == known.copied && is_open == known.is_open;
-            names.clones[index] = Clone { copied, is_open, ..known };
+            names.clones[index] = Clone {
+                copied,
+                is_open,
+                ..known
+            };
         }
         if is_settled {
             return Ok(());
@@ -50,7 +60,9 @@ impl Trace<'_, '_> {
     /// What clones add to the props of a component, by its uses; the types tell which objects that are not written out
     /// have a prop.
     pub(super) fn cloned(&mut self, uses: &Rc<Vec<Use>>, names: &[String]) -> Result<Vec<Item>, String> {
-        let Some(name) = names.first() else { return Ok(Vec::new()) };
+        let Some(name) = names.first() else {
+            return Ok(Vec::new());
+        };
         let mut found = Vec::new();
         for index in 0..self.names.clones.len() {
             let clone = &self.names.clones[index];
@@ -60,14 +72,19 @@ impl Trace<'_, '_> {
             }
             let call = clone.call.clone();
             let table = self.analysis.table(&call.path)?;
-            let Value::Cloned { props, children, .. } = value_of(&table, call.node) else { continue };
+            let Value::Cloned { props, children, .. } = value_of(&table, call.node) else {
+                continue;
+            };
             if name == "children" || name == BELOW {
                 let inner = if name == BELOW { names } else { &names[1..] };
                 found.extend(children.iter().map(|child| Item::new(call.at(*child), inner)));
             }
             if let Some(props) = props.map(|props| call.at(props)) {
                 let is_unlikely = name != BELOW && !self.may_have(&props, name)?;
-                found.push(Item { is_unlikely, ..Item::new(props, names) });
+                found.push(Item {
+                    is_unlikely,
+                    ..Item::new(props, names)
+                });
             }
         }
         Ok(found)

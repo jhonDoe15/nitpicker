@@ -23,12 +23,7 @@ fn is_bound(flow: &MethodFlow, origins: &Origins<'_>, operand: Sources<'_>) -> b
 }
 
 impl Sizes<'_> {
-    pub(in crate::java::effects::size) fn looped(
-        &self,
-        frame: &Frame<'_>,
-        found: &Loop,
-        depth: usize,
-    ) -> Option<Size> {
+    pub(in crate::java::effects::size) fn looped(&self, frame: &Frame<'_>, found: &Loop, depth: usize) -> Option<Size> {
         let flow = &frame.flow;
         let origins = Origins::new(flow);
         let mut bounds = Vec::new();
@@ -65,7 +60,9 @@ impl Sizes<'_> {
         !cut && exits(flow, found).into_iter().all(|at| {
             let operands = flow.operands(at);
             operands.iter().any(|operand| is_bound(flow, &origins, operand))
-                && operands.iter().all(|operand| is_bound(flow, &origins, operand) || from_start(operand))
+                && operands
+                    .iter()
+                    .all(|operand| is_bound(flow, &origins, operand) || from_start(operand))
         })
     }
 
@@ -73,7 +70,9 @@ impl Sizes<'_> {
         let flow = &frame.flow;
         let loops = self.program.loops(flow);
         let skips_round = |from: usize, target: usize| {
-            loops.iter().any(|found| found.contains(at) && from >= found.start && target <= found.start)
+            loops
+                .iter()
+                .any(|found| found.contains(at) && from >= found.start && target <= found.start)
         };
         (0..at).all(|from| {
             if flow.is(from, TABLESWITCH) || flow.is(from, LOOKUPSWITCH) {

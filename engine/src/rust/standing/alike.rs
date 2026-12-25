@@ -15,8 +15,13 @@ type Placed = (String, Site);
 fn nodes<'f>(reader: &Reader<'f>, site: &Site) -> Vec<Node<'f>> {
     let file = reader.file;
     let root = Some(file.tree.root_node());
-    let holder = site.within.iter().fold(root, |holder, name| declared::module_body(file, holder?, name));
-    holder.map(|holder| declared::items(file, holder, site)).unwrap_or_default()
+    let holder = site
+        .within
+        .iter()
+        .fold(root, |holder, name| declared::module_body(file, holder?, name));
+    holder
+        .map(|holder| declared::items(file, holder, site))
+        .unwrap_or_default()
 }
 
 fn attributes<'f>(reader: &Reader<'f>, item: Node<'f>) -> Vec<&'f str> {
@@ -39,7 +44,10 @@ fn text(reader: &Reader, site: &Site) -> Option<String> {
 
 fn words(reader: &Reader, site: &Site) -> Vec<Word> {
     let bound = |node, name: &str| reader.binds(node, name);
-    nodes(reader, site).into_iter().flat_map(|item| reader.words(item, &bound)).collect()
+    nodes(reader, site)
+        .into_iter()
+        .flat_map(|item| reader.words(item, &bound))
+        .collect()
 }
 
 fn read_file<T>(file: &PathBuf, sites: &[Placed], read: impl Fn(&Reader, &Site) -> T) -> (Vec<(String, T)>, Sites) {
@@ -49,7 +57,10 @@ fn read_file<T>(file: &PathBuf, sites: &[Placed], read: impl Fn(&Reader, &Site) 
     };
     let _parents = ParentTable::of(source.tree.root_node());
     let reader = Reader::of(&source);
-    let found = sites.iter().map(|(id, site)| (id.clone(), read(&reader, site))).collect();
+    let found = sites
+        .iter()
+        .map(|(id, site)| (id.clone(), read(&reader, site)))
+        .collect();
     (found, reader.sites.take())
 }
 
@@ -75,7 +86,10 @@ impl Definitions {
     fn load_texts(&mut self, pairs: &[Pair]) {
         let wanted = pairs.iter().flat_map(|(one, other)| [one, other]);
         let files = self.by_file(wanted.filter(|id| !self.texts.contains_key(*id)).cloned());
-        let read: Vec<_> = files.par_iter().map(|(file, sites)| read_file(file, sites, text)).collect();
+        let read: Vec<_> = files
+            .par_iter()
+            .map(|(file, sites)| read_file(file, sites, text))
+            .collect();
         self.texts.extend(read.into_iter().flat_map(|(found, _)| found));
         for id in files.into_values().flatten().map(|(id, _)| id) {
             self.texts.entry(id).or_default();
@@ -85,7 +99,10 @@ impl Definitions {
     fn load_words(&mut self, pairs: &[Pair]) {
         let wanted = pairs.iter().flat_map(|(one, other)| [one, other]);
         let files = self.by_file(wanted.filter(|id| !self.words.contains_key(*id)).cloned());
-        let read: Vec<_> = files.par_iter().map(|(file, sites)| read_file(file, sites, words)).collect();
+        let read: Vec<_> = files
+            .par_iter()
+            .map(|(file, sites)| read_file(file, sites, words))
+            .collect();
         for (found, sites) in read {
             self.words.extend(found);
             self.sites.extend(sites);
@@ -104,7 +121,10 @@ impl Definitions {
             pairs.retain(|pair| self.same_text(pair));
             self.load_words(&pairs);
             let inner = pairs.iter().filter_map(|pair| self.inner(pair)).flatten();
-            pairs = inner.filter(|(one, other)| one != other).filter(|pair| seen.insert(pair.clone())).collect();
+            pairs = inner
+                .filter(|(one, other)| one != other)
+                .filter(|pair| seen.insert(pair.clone()))
+                .collect();
         }
     }
 
@@ -112,7 +132,14 @@ impl Definitions {
         let (one, other) = (self.words.get(one)?, self.words.get(other)?);
         let mut pairs = Vec::new();
         for (one, other) in one.iter().zip(other) {
-            if let (Meaning::Item { id, rest }, Meaning::Item { id: found, rest: others }) = (&one.meaning, &other.meaning) {
+            if let (
+                Meaning::Item { id, rest },
+                Meaning::Item {
+                    id: found,
+                    rest: others,
+                },
+            ) = (&one.meaning, &other.meaning)
+            {
                 if rest != others {
                     return None;
                 }
@@ -133,7 +160,9 @@ impl Definitions {
         if !(self.words.contains_key(&pair.0) && self.words.contains_key(&pair.1)) {
             self.load(vec![pair.clone()]);
         }
-        let inner = Some(&pair).filter(|pair| self.same_text(pair)).and_then(|pair| self.inner(pair));
+        let inner = Some(&pair)
+            .filter(|pair| self.same_text(pair))
+            .and_then(|pair| self.inner(pair));
         let same = inner.is_some_and(|inner| inner.into_iter().all(|pair| self.alike(pair, assumed)));
         if !same {
             self.unlike.insert(pair);
@@ -157,8 +186,13 @@ fn groups(ids: Vec<String>, key: impl Fn(&str) -> Option<String>) -> Vec<Vec<Str
 }
 
 pub fn representatives(sites: Sites) -> HashMap<String, String> {
-    let named = groups(sites.keys().cloned().collect(), |id| sites.get(id).map(|site| site.name.clone()));
-    let mut definitions = Definitions { sites, ..Definitions::default() };
+    let named = groups(sites.keys().cloned().collect(), |id| {
+        sites.get(id).map(|site| site.name.clone())
+    });
+    let mut definitions = Definitions {
+        sites,
+        ..Definitions::default()
+    };
     definitions.load_texts(&named.iter().flat_map(|ids| first_with_each(ids)).collect::<Vec<_>>());
     let text = |id: &str| definitions.texts.get(id).cloned().flatten();
     let alike: Vec<Vec<String>> = named.into_iter().flat_map(|ids| groups(ids, text)).collect();

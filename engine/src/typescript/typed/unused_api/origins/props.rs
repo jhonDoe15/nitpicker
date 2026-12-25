@@ -16,16 +16,26 @@ fn class_around(table: &NodeTable, node: u32) -> Option<u32> {
 fn default_props(table: &NodeTable, class: u32) -> Option<u32> {
     let is_default = |member: &u32| {
         table.has_modifier(*member, K::STATIC_KEYWORD)
-            && table.child(*member, "name").is_some_and(|name| text(table, name) == "defaultProps")
+            && table
+                .child(*member, "name")
+                .is_some_and(|name| text(table, name) == "defaultProps")
     };
-    table.listed(class, "members").into_iter().find(is_default).and_then(|member| table.child(member, "initializer"))
+    table
+        .listed(class, "members")
+        .into_iter()
+        .find(is_default)
+        .and_then(|member| table.child(member, "initializer"))
 }
 
 impl Trace<'_, '_> {
     /// What an object that is written out holds by these names.
     pub(super) fn of_literal(&self, object: &Place, table: &NodeTable, names: &[String]) -> Option<Vec<Item>> {
         let first = names.first().map(String::as_str);
-        let inner = if first == Some(BELOW) { names } else { names.get(1..).unwrap_or_default() };
+        let inner = if first == Some(BELOW) {
+            names
+        } else {
+            names.get(1..).unwrap_or_default()
+        };
         let is_every = matches!(first, Some(ANY | BELOW));
         // An entry of a list may be this object itself.
         let is_entry = first == Some(ANY) && !inner.is_empty();
@@ -64,15 +74,23 @@ impl Trace<'_, '_> {
 
     /// What a tag gives by the prop `names[0]` and the names inside it.
     pub(super) fn prop_of_tag(&mut self, tag: &Place, names: &[String]) -> Followed<Vec<Item>> {
-        let Some((name, inner)) = names.split_first().filter(|(name, _)| *name != ANY) else { return Ok(None) };
+        let Some((name, inner)) = names.split_first().filter(|(name, _)| *name != ANY) else {
+            return Ok(None);
+        };
         let table = self.analysis.table(&tag.path)?;
         let (values, spread) = prop_values(&table, tag.node, Some(name.as_str()).filter(|name| *name != BELOW));
         let inner = if name == BELOW { names } else { inner };
-        let mut found: Vec<Item> = values.into_iter().map(|value| Item::new(tag.at(value), inner)).collect();
+        let mut found: Vec<Item> = values
+            .into_iter()
+            .map(|value| Item::new(tag.at(value), inner))
+            .collect();
         for object in spread {
             let place = tag.at(object);
             let is_unlikely = name != BELOW && !self.may_have(&place, name)?;
-            found.push(Item { is_unlikely, ..Item::new(place, names) });
+            found.push(Item {
+                is_unlikely,
+                ..Item::new(place, names)
+            });
         }
         Ok(Some(found))
     }
@@ -80,7 +98,10 @@ impl Trace<'_, '_> {
     /// Whether an object may have the property, judged by its type.
     pub(super) fn may_have(&mut self, object: &Place, name: &str) -> Result<bool, String> {
         let table = self.analysis.table(&object.path)?;
-        let kind = self.analysis.session.type_at(&table.handle(object.node, &object.path))?;
+        let kind = self
+            .analysis
+            .session
+            .type_at(&table.handle(object.node, &object.path))?;
         let open = type_flags::ANY | type_flags::UNKNOWN | type_flags::INSTANTIABLE;
         let Some(kind) = kind.filter(|kind| kind.flags & open == 0) else {
             return Ok(true);
@@ -91,15 +112,25 @@ impl Trace<'_, '_> {
     /// What `this.props` holds in a class.
     pub(super) fn of_own_props(&mut self, props: &Place, names: &[String]) -> Followed<Vec<Item>> {
         let table = self.analysis.table(&props.path)?;
-        let Some(class) = class_around(&table, props.node).map(|class| props.at(class)) else { return Ok(None) };
+        let Some(class) = class_around(&table, props.node).map(|class| props.at(class)) else {
+            return Ok(None);
+        };
         let given = default_props(&table, class.node).map(|given| Item::new(class.at(given), names));
-        Ok(self.given_at(&class, 0, names)?.map(|found| found.into_iter().chain(given).collect()))
+        Ok(self
+            .given_at(&class, 0, names)?
+            .map(|found| found.into_iter().chain(given).collect()))
     }
 
     /// What every use of the function or class gives as its parameter `index`, which for a tag are the props.
     fn given_at(&mut self, holder: &Place, index: usize, names: &[String]) -> Followed<Vec<Item>> {
-        let Some(uses) = self.uses_of(holder)? else { return Ok(None) };
-        let mut found = if index == 0 { self.cloned(&uses, names)? } else { Vec::new() };
+        let Some(uses) = self.uses_of(holder)? else {
+            return Ok(None);
+        };
+        let mut found = if index == 0 {
+            self.cloned(&uses, names)?
+        } else {
+            Vec::new()
+        };
         for place in uses.iter() {
             match place {
                 Use::Tag(_) if index > 0 => {}
@@ -109,11 +140,16 @@ impl Trace<'_, '_> {
                     for object in prop_values(&table, tag.node, Some(PROPS)).1 {
                         let place = tag.at(object);
                         let is_unlikely = !self.may_have(&place, PROPS)?;
-                        found.push(Item { is_unlikely, ..Item::new(place, &[]) });
+                        found.push(Item {
+                            is_unlikely,
+                            ..Item::new(place, &[])
+                        });
                     }
                 }
                 Use::Tag(tag) => {
-                    let Some(given) = self.prop_of_tag(tag, names)? else { return Ok(None) };
+                    let Some(given) = self.prop_of_tag(tag, names)? else {
+                        return Ok(None);
+                    };
                     found.extend(given);
                 }
                 Use::Call(call) => {
@@ -123,7 +159,11 @@ impl Trace<'_, '_> {
                     if !arguments.iter().take(index + 1).all(is_plain) {
                         return Ok(None);
                     }
-                    found.extend(arguments.get(index).map(|argument| Item::new(call.at(*argument), names)));
+                    found.extend(
+                        arguments
+                            .get(index)
+                            .map(|argument| Item::new(call.at(*argument), names)),
+                    );
                 }
             }
         }
@@ -132,12 +172,19 @@ impl Trace<'_, '_> {
 
     pub(super) fn of_parameter(&mut self, parameter: &Place, names: &[String]) -> Followed<Vec<Item>> {
         let table = self.analysis.table(&parameter.path)?;
-        let Some(function) = table.parent(parameter.node) else { return Ok(None) };
-        let position = table.listed(function, "parameters").iter().position(|known| *known == parameter.node);
+        let Some(function) = table.parent(parameter.node) else {
+            return Ok(None);
+        };
+        let position = table
+            .listed(function, "parameters")
+            .iter()
+            .position(|known| *known == parameter.node);
         let Some(index) = position.filter(|_| table.child(parameter.node, "dotDotDotToken").is_none()) else {
             return Ok(None);
         };
-        let first = table.child(parameter.node, "initializer").map(|value| Item::new(parameter.at(value), names));
+        let first = table
+            .child(parameter.node, "initializer")
+            .map(|value| Item::new(parameter.at(value), names));
         let list = list_given_to(&table, function).filter(|_| index == 0 && is_function_expression(&table, function));
         let given = match (list, holder_of(&table, function)) {
             (Some(list), _) => Some(vec![Item::new(parameter.at(list), &before(ANY, names))]),
@@ -150,7 +197,9 @@ impl Trace<'_, '_> {
     /// What the object or list holds that a pattern takes apart.
     pub(super) fn taken_apart(&mut self, pattern: &Place, names: &[String]) -> Followed<Vec<Item>> {
         let table = self.analysis.table(&pattern.path)?;
-        let Some(holder) = table.parent(pattern.node).map(|holder| pattern.at(holder)) else { return Ok(None) };
+        let Some(holder) = table.parent(pattern.node).map(|holder| pattern.at(holder)) else {
+            return Ok(None);
+        };
         match table.kind(holder.node) {
             K::VARIABLE_DECLARATION => self.of_variable(&holder, names),
             K::PARAMETER => self.of_parameter(&holder, names),
@@ -162,7 +211,9 @@ impl Trace<'_, '_> {
     pub(super) fn of_binding(&mut self, element: &Place, names: &[String]) -> Followed<Vec<Item>> {
         let table = self.analysis.table(&element.path)?;
         let child = |name: &str| table.child(element.node, name);
-        let Some(pattern) = table.parent(element.node) else { return Ok(None) };
+        let Some(pattern) = table.parent(element.node) else {
+            return Ok(None);
+        };
         let first = child("initializer").map(|value| Item::new(element.at(value), names));
         let is_rest = child("dotDotDotToken").is_some();
         let names = if is_rest {
@@ -170,7 +221,9 @@ impl Trace<'_, '_> {
         } else if table.kind(pattern) == K::ARRAY_BINDING_PATTERN {
             before(ANY, names)
         } else {
-            let key = child("propertyName").or_else(|| child("name")).and_then(|name| literal_key_name(&table, name));
+            let key = child("propertyName")
+                .or_else(|| child("name"))
+                .and_then(|name| literal_key_name(&table, name));
             before(key.as_deref().unwrap_or(ANY), names)
         };
         let found = self.taken_apart(&element.at(pattern), &names)?;

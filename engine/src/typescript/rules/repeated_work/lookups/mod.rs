@@ -11,7 +11,13 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
 const MAX_PARTS: usize = 50;
-const LEAVES: &[&str] = &["Literal", "TemplateLiteral", "ArrayExpression", "ObjectExpression", "UnaryExpression"];
+const LEAVES: &[&str] = &[
+    "Literal",
+    "TemplateLiteral",
+    "ArrayExpression",
+    "ObjectExpression",
+    "UnaryExpression",
+];
 
 /// `globalName` of `construction-kinds.mts`: an unbound name.
 pub fn global_name(scopes: &Scopes, node: Node, name: &str) -> bool {
@@ -24,7 +30,11 @@ fn parts(node: Node) -> Vec<Option<Node>> {
         "ObjectExpression" => node
             .nodes("properties")
             .into_iter()
-            .map(|entry| entry.node("value").filter(|_| entry.is("Property") && !entry.flag("computed")))
+            .map(|entry| {
+                entry
+                    .node("value")
+                    .filter(|_| entry.is("Property") && !entry.flag("computed"))
+            })
             .collect(),
         "UnaryExpression" => vec![node.node("argument")],
         "TemplateLiteral" => node.nodes("expressions").into_iter().map(Some).collect(),

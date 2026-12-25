@@ -23,7 +23,9 @@ pub fn check(unchecked: &Unchecked) {
         match decided(unchecked, cast) {
             Some(true) => {
                 let operand = cast.child_by_field_name("value").unwrap_or(cast);
-                unchecked.lint.report(line_at(operand), super::UNCHECKED, "unchecked cast".to_string());
+                unchecked
+                    .lint
+                    .report(line_at(operand), super::UNCHECKED, "unchecked cast".to_string());
             }
             Some(false) => {}
             None => unchecked.hand_back(cast, "an unchecked cast the engine cannot decide"),
@@ -34,7 +36,9 @@ pub fn check(unchecked: &Unchecked) {
 /// The line of the position javac gives a node.
 pub fn line_at(node: Node) -> usize {
     let at = position(node);
-    node.descendant_for_byte_range(at, at).map_or(node.start_position().row, |found| found.start_position().row) + 1
+    node.descendant_for_byte_range(at, at)
+        .map_or(node.start_position().row, |found| found.start_position().row)
+        + 1
 }
 
 /// Whether the cast is unchecked; nothing when the engine cannot tell.
@@ -43,24 +47,46 @@ fn decided(unchecked: &Unchecked, cast: Node) -> Option<bool> {
     let types: Vec<Node> = cast.children_by_field_name("type", &mut cast.walk()).collect();
     let [written] = types.as_slice() else {
         let targets: Option<Vec<Type>> = types.iter().map(|kind| resolver.generic_type_node(*kind)).collect();
-        return if targets.is_some_and(|targets| targets.iter().all(|target| unchecked.known(target) && cast_reifiable(target))) { Some(false) } else { None };
+        return if targets.is_some_and(|targets| {
+            targets
+                .iter()
+                .all(|target| unchecked.known(target) && cast_reifiable(target))
+        }) {
+            Some(false)
+        } else {
+            None
+        };
     };
-    let target = resolver.generic_type_node(*written).filter(|target| unchecked.known(target))?;
+    let target = resolver
+        .generic_type_node(*written)
+        .filter(|target| unchecked.known(target))?;
     let value = unwrap(cast.child_by_field_name("value")?);
-    if !object_bound_unbounded() && object_bound_array(&target) && !matches!(resolver.type_of(value), Some(Type::Class(..))) {
+    if !object_bound_unbounded()
+        && object_bound_array(&target)
+        && !matches!(resolver.type_of(value), Some(Type::Class(..)))
+    {
         return None;
     }
-    if cast_reifiable(&target) || matches!(value.kind(), "lambda_expression" | "method_reference") || (erased_handle_result() && typed_by_cast(resolver, value)) {
+    if cast_reifiable(&target)
+        || matches!(value.kind(), "lambda_expression" | "method_reference")
+        || (erased_handle_result() && typed_by_cast(resolver, value))
+    {
         return Some(false);
     }
     if inferred_result(unchecked, value) {
-        unchecked.lint.hand_back(&[super::UNCHECKED, super::super::cast::CAST], cast, "a cast of a call whose result is inferred");
+        unchecked.lint.hand_back(
+            &[super::UNCHECKED, super::super::cast::CAST],
+            cast,
+            "a cast of a call whose result is inferred",
+        );
         return Some(false);
     }
     if anonymous(value) {
         return None;
     }
-    let source = resolver.type_of(value).filter(|source| *source == Type::Null || unchecked.known(source))?;
+    let source = resolver
+        .type_of(value)
+        .filter(|source| *source == Type::Null || unchecked.known(source))?;
     if !resolver.unambiguous(cast, &source) || !resolver.unambiguous(cast, &target) {
         return None;
     }
@@ -79,7 +105,8 @@ pub(super) fn inferred_result(unchecked: &Unchecked, value: Node) -> bool {
     match value.kind() {
         "method_invocation" => unchecked.resolver.resolve_call(value).is_none_or(|call| {
             let erased = call.raw && !call.method.is_static;
-            let inferred = |part: &Type| matches!(part, Type::Variable(name) if call.method.type_parameters.contains(name));
+            let inferred =
+                |part: &Type| matches!(part, Type::Variable(name) if call.method.type_parameters.contains(name));
             !erased && call.method.generic_returns.contains(&inferred)
         }),
         "identifier" => var_local(unchecked.lint.file, value),
@@ -92,21 +119,42 @@ pub(super) fn inferred_result(unchecked: &Unchecked, value: Node) -> bool {
 /// A `?:` whose branches do not have one type, so that javac makes one up for them.
 fn mixed_branches(unchecked: &Unchecked, value: Node) -> bool {
     let branch = |name: &str| value.child_by_field_name(name).map(unwrap);
-    let (Some(one), Some(other)) = (branch("consequence"), branch("alternative")) else { return true };
+    let (Some(one), Some(other)) = (branch("consequence"), branch("alternative")) else {
+        return true;
+    };
     if inferred_result(unchecked, one) || inferred_result(unchecked, other) {
         return true;
     }
     let (one, other) = (unchecked.resolver.type_of(one), unchecked.resolver.type_of(other));
     let object = Some(Type::class(crate::java::types::model::OBJECT));
-    one.is_none() || other.is_none() || (one != object && other != object && one != other && one != Some(Type::Null) && other != Some(Type::Null))
+    one.is_none()
+        || other.is_none()
+        || (one != object && other != object && one != other && one != Some(Type::Null) && other != Some(Type::Null))
 }
 
 pub fn var_local(file: &SourceFile, name: Node) -> bool {
-    let Some(body) = crate::engine::source::ancestor(name, &["method_declaration", "constructor_declaration", "lambda_expression", "class_body"]) else { return false };
+    let Some(body) = crate::engine::source::ancestor(
+        name,
+        &[
+            "method_declaration",
+            "constructor_declaration",
+            "lambda_expression",
+            "class_body",
+        ],
+    ) else {
+        return false;
+    };
     let mut found = false;
     crate::engine::source::walk(body, |node| {
-        if node.kind() == "local_variable_declaration" && node.child_by_field_name("type").is_some_and(|written| file.text_of(written) == "var") {
-            let declared = node.children_by_field_name("declarator", &mut node.walk()).filter_map(|part| part.child_by_field_name("name")).any(|declared| file.text_of(declared) == file.text_of(name));
+        if node.kind() == "local_variable_declaration"
+            && node
+                .child_by_field_name("type")
+                .is_some_and(|written| file.text_of(written) == "var")
+        {
+            let declared = node
+                .children_by_field_name("declarator", &mut node.walk())
+                .filter_map(|part| part.child_by_field_name("name"))
+                .any(|declared| file.text_of(declared) == file.text_of(name));
             found |= declared;
         }
     });

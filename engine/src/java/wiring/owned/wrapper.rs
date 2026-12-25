@@ -23,9 +23,17 @@ pub(super) struct Wrapper {
 
 /// The wrapper that `value` builds with `new`, a static factory method or a builder of the project.
 pub(super) fn of(project: &JavaProject, resolver: &Resolver, value: Node) -> Option<Wrapper> {
-    let mut search = Search { project, seen: HashSet::new(), setters: HashSet::new() };
+    let mut search = Search {
+        project,
+        seen: HashSet::new(),
+        setters: HashSet::new(),
+    };
     let found = search.value(resolver, value)?;
-    Some(Wrapper { class: found.0, client: found.1, setters: search.setters })
+    Some(Wrapper {
+        class: found.0,
+        client: found.1,
+        setters: search.setters,
+    })
 }
 
 pub(super) struct Search<'p> {
@@ -42,15 +50,23 @@ pub(super) struct Class<'a, 't> {
 }
 
 pub(super) fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(|list| list.named_children(&mut list.walk()).collect()).unwrap_or_default()
+    node.child_by_field_name("arguments")
+        .map(|list| list.named_children(&mut list.walk()).collect())
+        .unwrap_or_default()
 }
 
 pub(super) fn declarations<'t>(body: Node<'t>, kind: &str) -> Vec<Node<'t>> {
-    children(body).into_iter().filter(|member| member.kind() == kind).collect()
+    children(body)
+        .into_iter()
+        .filter(|member| member.kind() == kind)
+        .collect()
 }
 
 pub(super) fn takes(member: Node, count: usize) -> bool {
-    let declared: Vec<Node> = member.child_by_field_name("parameters").map(|list| list.named_children(&mut list.walk()).collect()).unwrap_or_default();
+    let declared: Vec<Node> = member
+        .child_by_field_name("parameters")
+        .map(|list| list.named_children(&mut list.walk()).collect())
+        .unwrap_or_default();
     match declared.last() {
         Some(last) if last.kind() == "spread_parameter" => count + 1 >= declared.len(),
         _ => declared.len() == count,
@@ -61,7 +77,12 @@ pub(super) fn takes(member: Node, count: usize) -> bool {
 pub(super) fn overloads<'t>(file: &SourceFile, body: Node<'t>, name: &str, count: usize) -> Vec<Node<'t>> {
     declarations(body, "method_declaration")
         .into_iter()
-        .filter(|method| takes(*method, count) && method.child_by_field_name("name").is_some_and(|found| file.text_of(found) == name))
+        .filter(|method| {
+            takes(*method, count)
+                && method
+                    .child_by_field_name("name")
+                    .is_some_and(|found| file.text_of(found) == name)
+        })
         .collect()
 }
 
@@ -69,9 +90,14 @@ pub(super) fn overloads<'t>(file: &SourceFile, body: Node<'t>, name: &str, count
 /// hands over nothing its own methods were not given.
 fn handed(resolver: &Resolver, value: Node) -> bool {
     resolver.file.text_of(value).contains("->")
-        || arguments(value).into_iter().filter(|argument| argument.kind() != "this").any(|argument| {
-            resolver.type_of(argument).is_some_and(|kind| kind.name().ends_with("Builder") || CLIENTS.contains(&kind.name().as_str()))
-        })
+        || arguments(value)
+            .into_iter()
+            .filter(|argument| argument.kind() != "this")
+            .any(|argument| {
+                resolver
+                    .type_of(argument)
+                    .is_some_and(|kind| kind.name().ends_with("Builder") || CLIENTS.contains(&kind.name().as_str()))
+            })
 }
 
 impl<'p> Search<'p> {
@@ -120,7 +146,12 @@ impl<'p> Search<'p> {
         let builder = resolver.type_of(at)?.name();
         let named: Vec<(String, usize)> = links
             .iter()
-            .map(|link| Some((resolver.file.text_of(link.child_by_field_name("name")?).to_string(), arguments(*link).len())))
+            .map(|link| {
+                Some((
+                    resolver.file.text_of(link.child_by_field_name("name")?).to_string(),
+                    arguments(*link).len(),
+                ))
+            })
             .collect::<Option<_>>()?;
         if links.iter().any(|link| handed(resolver, *link)) {
             return None;
@@ -128,14 +159,25 @@ impl<'p> Search<'p> {
         let (name, count) = named.first()?.clone();
         self.class(&builder, |search, found| {
             let takes_one = named.iter().any(|(name, count)| {
-                overloads(found.file, found.body, name, *count).iter().any(|method| CLIENTS.iter().any(|client| takes_client(found.file, *method, client)))
+                overloads(found.file, found.body, name, *count)
+                    .iter()
+                    .any(|method| CLIENTS.iter().any(|client| takes_client(found.file, *method, client)))
             });
-            if takes_one { None } else { search.made(found, &name, count, false) }
+            if takes_one {
+                None
+            } else {
+                search.made(found, &name, count, false)
+            }
         })
     }
 
     /// Runs `ask` unless it is already being asked further out, or the chain is too long to follow.
-    pub(super) fn once<T>(&mut self, name: String, count: usize, ask: impl FnOnce(&mut Self) -> Option<T>) -> Option<T> {
+    pub(super) fn once<T>(
+        &mut self,
+        name: String,
+        count: usize,
+        ask: impl FnOnce(&mut Self) -> Option<T>,
+    ) -> Option<T> {
         let key = (name, count);
         if self.seen.len() >= DEEPEST || !self.seen.insert(key.clone()) {
             return None;
@@ -157,25 +199,45 @@ impl<'p> Search<'p> {
         let mut body = None;
         walk(file.tree.root_node(), |node| {
             if node.kind() == "class_declaration" && declared_name(&file, &scope, node).as_deref() == Some(name) {
-                body = body.or(node.child_by_field_name("body").filter(|_| !annotated(&file, node, LOMBOK_SETTING)));
+                body = body.or(node
+                    .child_by_field_name("body")
+                    .filter(|_| !annotated(&file, node, LOMBOK_SETTING)));
             }
         });
-        ask(self, &Class { name, file: &file, resolver: &resolver, body: body? })
+        ask(
+            self,
+            &Class {
+                name,
+                file: &file,
+                resolver: &resolver,
+                body: body?,
+            },
+        )
     }
 
     /// The wrapper that every `return` of every overload of a factory or `build` method builds.
     fn made(&mut self, class: &Class, name: &str, count: usize, is_static: bool) -> Option<(String, &'static str)> {
         let methods = overloads(class.file, class.body, name, count);
         let mut returned = Vec::new();
-        for method in methods.iter().filter(|method| has_modifier(**method, "static") == is_static) {
+        for method in methods
+            .iter()
+            .filter(|method| has_modifier(**method, "static") == is_static)
+        {
             walk(*method, |node| {
                 if node.kind() == "return_statement" {
                     returned.extend(node.named_child(0));
                 }
             });
         }
-        let found: Vec<Option<(String, &'static str)>> = returned.into_iter().map(|value| self.value(class.resolver, value)).collect();
-        found.iter().all(Option::is_some).then(|| found.into_iter().next().flatten()).flatten()
+        let found: Vec<Option<(String, &'static str)>> = returned
+            .into_iter()
+            .map(|value| self.value(class.resolver, value))
+            .collect();
+        found
+            .iter()
+            .all(Option::is_some)
+            .then(|| found.into_iter().next().flatten())
+            .flatten()
     }
 
     /// The client a kept value stands for.
@@ -185,6 +247,9 @@ impl<'p> Search<'p> {
         }
         let creation = unwrap(value);
         let name = class.resolver.type_of(creation)?.name();
-        self.once(name, arguments(creation).len(), |search| search.value(class.resolver, creation)).map(|(_, client)| client)
+        self.once(name, arguments(creation).len(), |search| {
+            search.value(class.resolver, creation)
+        })
+        .map(|(_, client)| client)
     }
 }

@@ -14,10 +14,7 @@ struct Project {
 
 impl Project {
     fn new(group: &str, cases: &BTreeMap<String, String>) -> Project {
-        let root = std::env::temp_dir().join(format!(
-            "nitpicker-java-complexity-{group}-{}",
-            std::process::id()
-        ));
+        let root = std::env::temp_dir().join(format!("nitpicker-java-complexity-{group}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for (at, text) in cases.values().enumerate() {
             let folder = root.join(format!("src/c{at}"));
@@ -31,16 +28,11 @@ impl Project {
     }
 
     fn json(&self, file: &str) -> serde_json::Value {
-        serde_json::from_str(&std::fs::read_to_string(self.root.join(file)).expect("report"))
-            .expect("json")
+        serde_json::from_str(&std::fs::read_to_string(self.root.join(file)).expect("report")).expect("json")
     }
 
     fn lines(&self, reported: impl Iterator<Item = (String, String)>) -> Lines {
-        let mut lines: Lines = self
-            .names
-            .iter()
-            .map(|name| (name.clone(), BTreeSet::new()))
-            .collect();
+        let mut lines: Lines = self.names.iter().map(|name| (name.clone(), BTreeSet::new())).collect();
         for (file, line) in reported {
             let folder = Path::new(&file)
                 .parent()
@@ -81,10 +73,7 @@ fn marked(cases: &BTreeMap<String, String>) -> Lines {
             })
             .collect()
     };
-    cases
-        .iter()
-        .map(|(name, text)| (name.clone(), lines(text)))
-        .collect()
+    cases.iter().map(|(name, text)| (name.clone(), lines(text))).collect()
 }
 
 fn run(command: &mut Command) {
@@ -126,8 +115,7 @@ fn too_deep(group: &str, cases: &BTreeMap<String, String>) -> Lines {
 }
 
 fn rule_part(rule: &str, pattern: &str) -> Option<String> {
-    let file =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../languages/java/gradle/pmd-main-ruleset.xml");
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../languages/java/gradle/pmd-main-ruleset.xml");
     let ruleset = std::fs::read_to_string(file).expect("ruleset");
     let found = regex::Regex::new(&format!(r#"(?s)<rule name="{rule}"[^>]*?{pattern}"#))
         .expect("pattern")

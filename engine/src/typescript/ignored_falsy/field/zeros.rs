@@ -18,11 +18,13 @@ fn is_of_a_local_value(nodes: &Nodes, expression: &Expression) -> bool {
         _ => return false,
     };
     let declarator = nodes.symbol(name).and_then(|symbol| nodes.declarator(symbol));
-    declarator.and_then(|found| found.init.as_ref()).is_some_and(|init| match init {
-        Expression::ObjectExpression(_) => member,
-        Expression::NumericLiteral(_) => !member,
-        _ => false,
-    })
+    declarator
+        .and_then(|found| found.init.as_ref())
+        .is_some_and(|init| match init {
+            Expression::ObjectExpression(_) => member,
+            Expression::NumericLiteral(_) => !member,
+            _ => false,
+        })
 }
 
 fn name_of<'b>(nodes: &Nodes<'b>, expression: &'b Expression<'b>) -> Option<&'b str> {
@@ -58,7 +60,10 @@ pub fn zeros<'b>(nodes: &Nodes<'b>) -> HashSet<&'b str> {
         match node.kind() {
             AstKind::BinaryExpression(binary) => {
                 let equal = binary.operator.is_equality();
-                let bounds = matches!(binary.operator, BinaryOperator::GreaterEqualThan | BinaryOperator::LessThan);
+                let bounds = matches!(
+                    binary.operator,
+                    BinaryOperator::GreaterEqualThan | BinaryOperator::LessThan
+                );
                 if (equal || bounds) && is_zero(&binary.right) {
                     found.extend(name_of(nodes, &binary.left));
                 }
@@ -76,7 +81,12 @@ pub fn zeros<'b>(nodes: &Nodes<'b>) -> HashSet<&'b str> {
             }
             AstKind::FormalParameter(parameter) => {
                 if parameter.initializer.as_ref().is_some_and(|value| is_zero(value)) {
-                    found.extend(parameter.pattern.get_binding_identifier().map(|name| name.name.as_str()));
+                    found.extend(
+                        parameter
+                            .pattern
+                            .get_binding_identifier()
+                            .map(|name| name.name.as_str()),
+                    );
                 }
             }
             AstKind::CallExpression(call) => {

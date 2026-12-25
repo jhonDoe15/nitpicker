@@ -12,7 +12,13 @@ fn parts<'v>(node: Node<'v>) -> Vec<Option<Node<'v>>> {
         "ObjectExpression" => node
             .nodes("properties")
             .into_iter()
-            .map(|entry| if entry.is("Property") && !entry.flag("computed") { entry.node("value") } else { None })
+            .map(|entry| {
+                if entry.is("Property") && !entry.flag("computed") {
+                    entry.node("value")
+                } else {
+                    None
+                }
+            })
             .collect(),
         "UnaryExpression" => vec![node.node("argument")],
         "TemplateLiteral" => node.nodes("expressions").into_iter().map(Some).collect(),
@@ -21,7 +27,10 @@ fn parts<'v>(node: Node<'v>) -> Vec<Option<Node<'v>>> {
 }
 
 fn leaf_constant(scopes: &Scopes, node: Node) -> bool {
-    matches!(node.kind(), "Literal" | "TemplateLiteral" | "ArrayExpression" | "ObjectExpression" | "UnaryExpression") || global_name(scopes, node, "undefined")
+    matches!(
+        node.kind(),
+        "Literal" | "TemplateLiteral" | "ArrayExpression" | "ObjectExpression" | "UnaryExpression"
+    ) || global_name(scopes, node, "undefined")
 }
 
 pub fn constant_list<'v>(scopes: &Scopes<'_, 'v>, nodes: &[Option<Node<'v>>]) -> bool {
@@ -44,7 +53,9 @@ pub fn constant_arguments<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
 }
 
 pub fn uses_default_locale<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
-    let Some(locale) = node.list("arguments").into_iter().next().flatten() else { return true };
+    let Some(locale) = node.list("arguments").into_iter().next().flatten() else {
+        return true;
+    };
     let value = resolve_constant(scopes, locale);
     global_name(scopes, value, "undefined") || (value.is("ArrayExpression") && value.list("elements").is_empty())
 }

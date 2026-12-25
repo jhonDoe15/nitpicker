@@ -39,21 +39,35 @@ impl Origins {
         analysis: &mut Analysis,
         (path, declaration): &(String, u32),
     ) -> Result<Vec<(String, u32)>, String> {
-        let place = Place { path: path.as_str().into(), node: *declaration };
+        let place = Place {
+            path: path.as_str().into(),
+            node: *declaration,
+        };
         let name = analysis.table(path)?.child(*declaration, "name");
         let found = self.names.places_of(analysis, &place, name)?.unwrap_or_default();
-        Ok(found.into_iter().map(|place| (place.path.to_string(), place.node)).collect())
+        Ok(found
+            .into_iter()
+            .map(|place| (place.path.to_string(), place.node))
+            .collect())
     }
 
     /// The components whose elements `node`, an expression or a pattern, can be.
     pub fn targets_of(&mut self, analysis: &mut Analysis, path: &str, node: u32) -> Result<Targets, String> {
-        let sources = Trace::new(analysis, &mut self.names).sources_of(Place { path: path.into(), node })?;
+        let sources = Trace::new(analysis, &mut self.names).sources_of(Place {
+            path: path.into(),
+            node,
+        })?;
         let mut known = Vec::new();
         for tag in sources.elements {
             let table = analysis.table(&tag.path)?;
-            let Some(name) = table.child(tag.node, "tagName") else { continue };
+            let Some(name) = table.child(tag.node, "tagName") else {
+                continue;
+            };
             known.extend(super::resolve::target_of(analysis, &tag.path, &table, name)?);
         }
-        Ok(Targets { known, is_open: sources.is_open })
+        Ok(Targets {
+            known,
+            is_open: sources.is_open,
+        })
     }
 }

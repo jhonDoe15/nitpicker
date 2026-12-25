@@ -15,7 +15,9 @@ impl Flow {
     /// The value an argument gives a parameter: what is passed, or the default.
     pub(super) fn argument(&self, module: usize, call: Id, to: (usize, FunctionId), index: usize) -> Value {
         let caller = self.world.module(module);
-        let Kind::Call { given, .. } = caller.kind(call) else { return Value::outside() };
+        let Kind::Call { given, .. } = caller.kind(call) else {
+            return Value::outside();
+        };
         if given.iter().take(index + 1).any(|item| item.spread) {
             return given.iter().fold(Value::default(), |all, item| {
                 let value = self.value_at(module, item.value);
@@ -26,15 +28,23 @@ impl Flow {
         let parameter = code.function(to.1).parameters.get(index);
         if parameter.is_some_and(|parameter| parameter.rest) {
             let rest = given.get(index..).unwrap_or_default();
-            return rest.iter().fold(Value::default(), |all, item| all.joined(self.value_at(module, item.value)));
+            return rest.iter().fold(Value::default(), |all, item| {
+                all.joined(self.value_at(module, item.value))
+            });
         }
         match given.get(index) {
             Some(item) => self.value_at(module, item.value),
-            None => parameter.and_then(|parameter| parameter.default).map_or_else(Value::default, |default| {
-                let made = self.value_at(to.0, default);
-                let foreign = |root: &Root| !matches!(root, Root::Made(..));
-                if made.all().iter().any(foreign) { Value::outside() } else { Value::whole(Root::Made(module, call)) }
-            }),
+            None => parameter
+                .and_then(|parameter| parameter.default)
+                .map_or_else(Value::default, |default| {
+                    let made = self.value_at(to.0, default);
+                    let foreign = |root: &Root| !matches!(root, Root::Made(..));
+                    if made.all().iter().any(foreign) {
+                        Value::outside()
+                    } else {
+                        Value::whole(Root::Made(module, call))
+                    }
+                }),
         }
     }
 
@@ -83,7 +93,9 @@ impl Flow {
             found = found.joined(self.seen_by_caller(module, call, to, receiver, *root));
         }
         for root in &answer.inner {
-            found.inner.extend(self.seen_by_caller(module, call, to, receiver, *root).all());
+            found
+                .inner
+                .extend(self.seen_by_caller(module, call, to, receiver, *root).all());
         }
         found
     }
@@ -109,14 +121,18 @@ impl Flow {
     /// Whether a call may put something into the object it gets.
     fn may_store(&self, module: usize, call: Id, place: usize) -> bool {
         match self.world.called(module, call) {
-            Called::Project { module: home, function, .. } => {
+            Called::Project {
+                module: home, function, ..
+            } => {
                 let mine = Some((home, function, place));
                 let summary = self.summary(home, function);
                 if summary.is_unread {
                     return true;
                 }
                 let code = self.world.module(module);
-                let Kind::Call { given, .. } = code.kind(call) else { return true };
+                let Kind::Call { given, .. } = code.kind(call) else {
+                    return true;
+                };
                 let is_plain = |(at, item): (usize, &Item)| at == place || self.world.is_plain(module, item.value);
                 let only_plain = summary.reads.is_empty() && given.iter().enumerate().all(is_plain);
                 !only_plain && summary.writes.iter().any(|root| root.parameter() == mine)
@@ -137,7 +153,9 @@ impl Flow {
         let all = |items: &[Item]| Stored::Values(items.iter().map(|item| item.value).collect());
         let mut at = used;
         loop {
-            let Some(above) = code.above(at).next() else { return all(&[]) };
+            let Some(above) = code.above(at).next() else {
+                return all(&[]);
+            };
             match code.kind(above) {
                 Kind::Member { .. } | Kind::Logic { .. } | Kind::Choice { .. } => at = above,
                 Kind::Index { object, .. } if *object == at => at = above,

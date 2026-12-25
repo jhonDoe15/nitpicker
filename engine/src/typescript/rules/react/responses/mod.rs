@@ -27,7 +27,9 @@ struct Late<'s> {
 }
 
 fn in_catch(node: Node) -> bool {
-    node.ancestors().take_while(|each| !is_function(*each)).any(|each| each.is("CatchClause"))
+    node.ancestors()
+        .take_while(|each| !is_function(*each))
+        .any(|each| each.is("CatchClause"))
 }
 
 /// The value a call hands to a `useState` setter, when it is no updater.
@@ -51,22 +53,35 @@ fn is_guarded(scopes: &Scopes, nodes: &[Node], answer: &Values, read: Node, sett
 
 /// Whether the setter keeps how the request went, not what it found.
 fn is_status(value: Node) -> bool {
-    let mut names = value.descendants().into_iter().filter(|node| node.is("Identifier")).filter_map(|node| node.name());
+    let mut names = value
+        .descendants()
+        .into_iter()
+        .filter(|node| node.is("Identifier"))
+        .filter_map(|node| node.name());
     names.any(|name| STATUS.contains(&&*name))
 }
 
 /// The state is compared with something somewhere, as in `found.query === text`.
 fn is_compared(scopes: &Scopes, setter: Node) -> bool {
-    let state = setter.node("callee").and_then(|callee| setter_pair(scopes, callee)).and_then(|pair| pair.state);
+    let state = setter
+        .node("callee")
+        .and_then(|callee| setter_pair(scopes, callee))
+        .and_then(|pair| pair.state);
     let Some(state) = state else { return false };
     scopes.references(state).iter().any(|reference| {
         let around = std::iter::once(reference.identifier).chain(reference.identifier.ancestors());
-        let parent = around.filter_map(|node| node.parent()).find(|parent| !MEMBER_PARTS.contains(&parent.kind()));
-        parent.filter(|parent| parent.is("BinaryExpression")).is_some_and(|parent| {
-            let sides = [parent.node("left"), parent.node("right")];
-            let equality = parent.text("operator").is_some_and(|operator| EQUALITY.contains(&&*operator));
-            equality && sides.iter().flatten().all(|side| !side.is("Literal"))
-        })
+        let parent = around
+            .filter_map(|node| node.parent())
+            .find(|parent| !MEMBER_PARTS.contains(&parent.kind()));
+        parent
+            .filter(|parent| parent.is("BinaryExpression"))
+            .is_some_and(|parent| {
+                let sides = [parent.node("left"), parent.node("right")];
+                let equality = parent
+                    .text("operator")
+                    .is_some_and(|operator| EQUALITY.contains(&&*operator));
+                equality && sides.iter().flatten().all(|side| !side.is("Literal"))
+            })
     })
 }
 
@@ -82,8 +97,10 @@ fn stores_text(scopes: &Scopes, nodes: &[Node], text: &Values, read: Node) -> bo
 fn late_setter<'s>(scopes: &Scopes<'_, 's>, run: &Run<'s>) -> Option<Late<'s>> {
     let mut nodes = own_nodes(run.function);
     nodes.sort_by_key(|node| node.start());
-    let reads: Vec<(Node, String)> =
-        nodes.iter().filter_map(|node| Some((*node, reader_of(scopes, *node, &run.text)?))).collect();
+    let reads: Vec<(Node, String)> = nodes
+        .iter()
+        .filter_map(|node| Some((*node, reader_of(scopes, *node, &run.text)?)))
+        .collect();
     let holds_read = |value: Node| reads.iter().any(|(read, _)| value.contains(*read));
     let answer = grown(Values::new(), &bindings_in(scopes, run.function), |value, values| {
         holds_read(value) || mentions(scopes, value, values)
@@ -101,7 +118,10 @@ fn late_setter<'s>(scopes: &Scopes<'_, 's>, run: &Run<'s>) -> Option<Late<'s>> {
                 || is_held_back(scopes, run, *read)
         };
         let unchecked = shows && !marked();
-        unchecked.then(|| Late { setter: *setter, reader: reader.clone() })
+        unchecked.then(|| Late {
+            setter: *setter,
+            reader: reader.clone(),
+        })
     })
 }
 
@@ -120,7 +140,10 @@ pub fn check(context: &mut Context) {
         let handler = text_handler(attribute).and_then(|expression| function_behind(scopes, expression));
         let Some(handler) = handler else { continue };
         for path in runs_of(scopes, handler) {
-            let late = path.last().filter(|_| is_unchecked(scopes, &path)).and_then(|run| late_setter(scopes, run));
+            let late = path
+                .last()
+                .filter(|_| is_unchecked(scopes, &path))
+                .and_then(|run| late_setter(scopes, run));
             let is_new = |late: &Late| found.iter().all(|each| each.setter != late.setter);
             if let Some(late) = late.filter(|late| is_new(late) && !is_locked(attribute)) {
                 found.push(late);

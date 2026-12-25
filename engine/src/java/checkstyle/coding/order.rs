@@ -5,15 +5,11 @@ use tree_sitter::Node;
 
 pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
     let mut members: Vec<Node> = match node.kind() {
-        "class_body" | "interface_body" | "annotation_type_body" | "enum_body_declarations" => {
-            children(node)
-        }
+        "class_body" | "interface_body" | "annotation_type_body" | "enum_body_declarations" => children(node),
         _ => return,
     };
     members.retain(|part| !matches!(part.kind(), "{" | "}" | "line_comment" | "block_comment"));
-    if node.kind() == "enum_body_declarations"
-        && members.first().is_some_and(|first| first.kind() == ";")
-    {
+    if node.kind() == "enum_body_declarations" && members.first().is_some_and(|first| first.kind() == ";") {
         members.remove(0);
     }
     overloads(file, &members, report);
@@ -35,9 +31,7 @@ fn overloads(file: &SourceFile, members: &[Node], report: &mut Report) {
         let Some(current) = name(member) else {
             continue;
         };
-        let before = at
-            .checked_sub(1)
-            .and_then(|previous| name(&members[previous]));
+        let before = at.checked_sub(1).and_then(|previous| name(&members[previous]));
         if let Some(known) = seen.iter_mut().find(|(known, _)| *known == current) {
             if before != Some(current) {
                 let message = format!(
@@ -78,10 +72,7 @@ fn constructors(members: &[Node], report: &mut Report) {
         .iter()
         .take_while(|member| is_constructor(member))
         .count();
-    for member in members[first + group..]
-        .iter()
-        .filter(|member| is_constructor(member))
-    {
+    for member in members[first + group..].iter().filter(|member| is_constructor(member)) {
         let message = format!(
             "Constructors should be grouped together. The last grouped constructor is declared at line '{}'.",
             grouped(line(last))

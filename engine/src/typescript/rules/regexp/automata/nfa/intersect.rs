@@ -21,7 +21,13 @@ struct Product<'g> {
 impl Product<'_> {
     fn new<'g>(graph: &'g Graph, left: &'g Nfa, right: &'g Nfa) -> Product<'g> {
         let initial = (left.initial, right.initial);
-        Product { graph, left, right, ids: HashMap::from([(initial, 0)]), pairs: vec![initial] }
+        Product {
+            graph,
+            left,
+            right,
+            ids: HashMap::from([(initial, 0)]),
+            pairs: vec![initial],
+        }
     }
 
     fn is_final(&self, node: usize) -> bool {
@@ -113,9 +119,22 @@ pub fn product(graph: &Graph, left: &Nfa, right: &Nfa) -> Result<(Graph, Nfa), F
     made.nodes.resize_with(product.pairs.len(), Default::default);
     for (from, out) in edges.into_iter().enumerate() {
         for (to, ranges) in out {
-            made.link(from, to, &crate::typescript::rules::regexp::analysis::chars::CharSet::of(max, ranges));
+            made.link(
+                from,
+                to,
+                &crate::typescript::rules::regexp::analysis::chars::CharSet::of(max, ranges),
+            );
         }
     }
-    let finals = (0..product.pairs.len()).filter(|node| product.is_final(*node)).collect();
-    Ok((made, Nfa { initial: 0, finals, max }))
+    let finals = (0..product.pairs.len())
+        .filter(|node| product.is_final(*node))
+        .collect();
+    Ok((
+        made,
+        Nfa {
+            initial: 0,
+            finals,
+            max,
+        },
+    ))
 }

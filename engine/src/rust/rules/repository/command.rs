@@ -74,9 +74,15 @@ fn chained(view: &View, from: u32) -> Chain {
     let mut links = Vec::new();
     let mut end = from;
     loop {
-        let call = view.parent(end).filter(|access| view.kind(*access) == "field_expression");
-        let call = call.and_then(|access| view.parent(access)).filter(|call| receiver(view, *call) == Some(end));
-        let Some(call) = call else { return Chain { links, end: Some(end) } };
+        let call = view
+            .parent(end)
+            .filter(|access| view.kind(*access) == "field_expression");
+        let call = call
+            .and_then(|access| view.parent(access))
+            .filter(|call| receiver(view, *call) == Some(end));
+        let Some(call) = call else {
+            return Chain { links, end: Some(end) };
+        };
         if callee(view, call).is_some_and(|name| ENDING.contains(&name)) {
             return Chain { links, end: None };
         }
@@ -87,7 +93,9 @@ fn chained(view: &View, from: u32) -> Chain {
 
 /// Whether the node is `Command::new(..)`, also under the name an import gives `Command`.
 pub fn creates(view: &View, call: u32) -> bool {
-    let function = view.field(call, "function").filter(|function| view.kind(*function) == "scoped_identifier");
+    let function = view
+        .field(call, "function")
+        .filter(|function| view.kind(*function) == "scoped_identifier");
     let made = function.and_then(|function| view.text(function).strip_suffix("::new"));
     made.is_some_and(|made| {
         let name = made.rsplit("::").next().unwrap_or_default();
@@ -98,8 +106,20 @@ pub fn creates(view: &View, call: u32) -> bool {
 /// The commands `creation` starts, one for each call of the helper that hands it out; none when inherited variables
 /// are taken out of it, or when code that is not in this file gets it and may do so.
 pub fn built(commands: &Commands, creation: u32) -> Vec<Built> {
-    let words = arguments(commands.view, creation).iter().map(|program| commands.word(*program)).collect();
-    grown(commands, creation, Built { words, moved: false, place: creation }, DEPTH)
+    let words = arguments(commands.view, creation)
+        .iter()
+        .map(|program| commands.word(*program))
+        .collect();
+    grown(
+        commands,
+        creation,
+        Built {
+            words,
+            moved: false,
+            place: creation,
+        },
+        DEPTH,
+    )
 }
 
 /// What the calls on a command from a node on make of it.
@@ -120,8 +140,10 @@ fn grown(commands: &Commands, from: u32, mut command: Built, depth: usize) -> Ve
         }
     }
     let ways: Vec<Way> = reached.into_iter().map(|end| way(commands, end)).collect();
-    let cleaned =
-        chain.links.iter().any(|link| callee(view, *link).is_some_and(|name| may_clean(commands, *link, name)));
+    let cleaned = chain
+        .links
+        .iter()
+        .any(|link| callee(view, *link).is_some_and(|name| may_clean(commands, *link, name)));
     if cleaned || ways.contains(&Way::Leaves) {
         return Vec::new();
     }
@@ -137,14 +159,27 @@ fn grown(commands: &Commands, from: u32, mut command: Built, depth: usize) -> Ve
     if !ways.contains(&Way::HandedOut) {
         return vec![command];
     }
-    let calls = if depth > 0 { commands.calls(command.place) } else { Vec::new() };
+    let calls = if depth > 0 {
+        commands.calls(command.place)
+    } else {
+        Vec::new()
+    };
     if calls.is_empty() {
         command.words.push(Word::Unknown);
         return vec![command];
     }
     let continued = |call: u32| {
         let words = filled(commands, &command.words, command.place, call);
-        grown(commands, call, Built { words, moved: command.moved, place: call }, depth - 1)
+        grown(
+            commands,
+            call,
+            Built {
+                words,
+                moved: command.moved,
+                place: call,
+            },
+            depth - 1,
+        )
     };
     calls.into_iter().flat_map(continued).collect()
 }
@@ -162,7 +197,9 @@ fn variable(view: &View, value: u32) -> Option<u32> {
 
 /// The reads of a variable after the statement that gives it a command, up to the next value it is given.
 fn uses(view: &View, name: u32, value: u32) -> Vec<u32> {
-    let Some(function) = outer_function(view, name) else { return Vec::new() };
+    let Some(function) = outer_function(view, name) else {
+        return Vec::new();
+    };
     let text = view.text(name);
     let after = view.nodes[value as usize].end;
     let mut found = Vec::new();
@@ -207,7 +244,11 @@ fn way(commands: &Commands, command: u32) -> Way {
                 return if kept { Way::Stays } else { Way::Leaves };
             }
             "expression_statement" => return Way::Stays,
-            "token_tree" if view.parent(holder).is_some_and(|made| PRINTING.is_match(view.text(made))) => {
+            "token_tree"
+                if view
+                    .parent(holder)
+                    .is_some_and(|made| PRINTING.is_match(view.text(made))) =>
+            {
                 return Way::Stays;
             }
             "block" | "return_expression" if is_private_result(commands, holder) => return Way::HandedOut,
@@ -236,21 +277,34 @@ fn may_clean(commands: &Commands, call: u32, name: &str) -> bool {
 }
 
 fn keeps(view: &View, function: u32) -> bool {
-    !view.below(function).any(|node| view.kind(node) == "call_expression" && cleans(view, node))
+    !view
+        .below(function)
+        .any(|node| view.kind(node) == "call_expression" && cleans(view, node))
 }
 
 /// Whether the function around a node, which hands out a command, is private, and no code of the file takes
 /// variables out of a command.
 fn is_private_result(commands: &Commands, node: u32) -> bool {
     let view = commands.view;
-    let public = |function: u32| view.children(function).iter().any(|part| view.kind(*part) == "visibility_modifier");
+    let public = |function: u32| {
+        view.children(function)
+            .iter()
+            .any(|part| view.kind(*part) == "visibility_modifier")
+    };
     outer_function(view, node).is_some_and(|function| !public(function)) && keeps(view, 0)
 }
 
 fn is_elsewhere(commands: &Commands, folder: u32) -> bool {
     let view = commands.view;
-    let named = if view.kind(folder) == "reference_expression" { view.children(folder).last().copied() } else { None };
+    let named = if view.kind(folder) == "reference_expression" {
+        view.children(folder).last().copied()
+    } else {
+        None
+    };
     let named = named.unwrap_or(folder);
-    let value = (view.kind(named) == "identifier").then(|| commands.value(named)).flatten().unwrap_or(folder);
+    let value = (view.kind(named) == "identifier")
+        .then(|| commands.value(named))
+        .flatten()
+        .unwrap_or(folder);
     !CURRENT_FOLDER.is_match(view.text(value))
 }

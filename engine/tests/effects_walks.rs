@@ -20,11 +20,21 @@ fn run() -> Vec<String> {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects-walks");
     std::fs::create_dir_all(&folder).expect("work folder");
     let (input, output) = (folder.join("input.txt"), folder.join("effects.json"));
-    let text = format!("main {}\nclasspath {}\n", root.join("walks").display(), root.join("stubs").display());
+    let text = format!(
+        "main {}\nclasspath {}\n",
+        root.join("walks").display(),
+        root.join("stubs").display()
+    );
     std::fs::write(&input, text).expect("input");
     let _ = std::fs::remove_file(&output);
     let run = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["effects", "--input", input.to_str().expect("path"), "--output", output.to_str().expect("path")])
+        .args([
+            "effects",
+            "--input",
+            input.to_str().expect("path"),
+            "--output",
+            output.to_str().expect("path"),
+        ])
         .output()
         .expect("engine runs");
     // A failed run leaves no report, so reading it below fails with the engine's stderr.
@@ -39,16 +49,28 @@ fn run() -> Vec<String> {
 #[test]
 fn a_literal_passed_down_a_wide_walk_is_followed_and_a_lookup_it_takes_is_reported() {
     let reported = reported();
-    assert!(!reported.iter().any(|method| method == "Canopy.sweepEach"), "{reported:?}");
-    assert!(reported.iter().any(|method| method == "Canopy.auditEach"), "{reported:?}");
-    assert!(reported.iter().any(|method| method == "Canopy.checkEach"), "{reported:?}");
+    assert!(
+        !reported.iter().any(|method| method == "Canopy.sweepEach"),
+        "{reported:?}"
+    );
+    assert!(
+        reported.iter().any(|method| method == "Canopy.auditEach"),
+        "{reported:?}"
+    );
+    assert!(
+        reported.iter().any(|method| method == "Canopy.checkEach"),
+        "{reported:?}"
+    );
 }
 
 /// A literal that rules out one branch keeps the lookup two calls down the other branch, which a later round finds.
 #[test]
 fn a_lookup_past_the_branch_a_literal_rules_out_is_reported() {
     let reported = reported();
-    assert!(reported.iter().any(|method| method == "Relay.stampEach"), "{reported:?}");
+    assert!(
+        reported.iter().any(|method| method == "Relay.stampEach"),
+        "{reported:?}"
+    );
 }
 
 /// A literal passed for a parameter that may be copied into the tested one first decides nothing, whether the method
@@ -64,5 +86,8 @@ fn a_literal_for_a_parameter_the_tested_one_may_be_set_from_is_not_followed() {
 #[test]
 fn a_loop_over_a_chain_of_entries_is_reported() {
     let reported = reported();
-    assert!(reported.iter().any(|method| method == "Chain.drainEach"), "{reported:?}");
+    assert!(
+        reported.iter().any(|method| method == "Chain.drainEach"),
+        "{reported:?}"
+    );
 }

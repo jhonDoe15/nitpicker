@@ -57,27 +57,45 @@ impl<'v> Ask<'_, '_, 'v> {
         let item = found.item.as_str();
         let identity = lookup.key_expression.is("Identifier");
         let key = self.source(lookup.key_expression);
-        let mapped = if identity { iterable.to_string() } else { format!("{iterable}.map(({item}) => {key})") };
+        let mapped = if identity {
+            iterable.to_string()
+        } else {
+            format!("{iterable}.map(({item}) => {key})")
+        };
         let keys = names.keys.clone();
         match lookup.kind {
             ResultKind::Row if identity => (iterable.to_string(), Vec::new()),
             ResultKind::Row => (keys.clone(), vec![format!("const {keys} = {mapped};")]),
-            ResultKind::List => (keys.clone(), vec![format!("const {keys} = Array.from(new Set({mapped}));")]),
+            ResultKind::List => (
+                keys.clone(),
+                vec![format!("const {keys} = Array.from(new Set({mapped}));")],
+            ),
         }
     }
 
     fn block_lines(&self, found: &LoopCall, lookup: &Lookup, names: &Names) -> Vec<String> {
         let (list, mut lines) = self.keys_lines(found, lookup, names);
-        let Names { map, index, part, row, .. } = names;
-        let typed = lookup.value_type.as_ref().filter(|_| is_typescript_file(self.context.file.path));
-        let generic = typed.map(|value| format!("<{}, {value}>", scalar_name(lookup.key_type))).unwrap_or_default();
+        let Names {
+            map, index, part, row, ..
+        } = names;
+        let typed = lookup
+            .value_type
+            .as_ref()
+            .filter(|_| is_typescript_file(self.context.file.path));
+        let generic = typed
+            .map(|value| format!("<{}, {value}>", scalar_name(lookup.key_type)))
+            .unwrap_or_default();
         lines.extend([
             format!("const {map} = new Map{generic}();"),
             format!("for (let {index} = 0; {index} < {list}.length; {index} += {CHUNK}) {{"),
             format!("  const {part} = {list}.slice({index}, {index} + {CHUNK});"),
             format!("  for (const {row} of await {}) {{", lookup.call_text(self.text, part)),
         ]);
-        lines.extend(collect_lines(lookup, names).into_iter().map(|line| format!("    {line}")));
+        lines.extend(
+            collect_lines(lookup, names)
+                .into_iter()
+                .map(|line| format!("    {line}")),
+        );
         lines.extend(["  }".to_string(), "}".to_string()]);
         lines
     }
@@ -95,40 +113,98 @@ impl<'v> Ask<'_, '_, 'v> {
     fn lookup_fix(&self, site: &Site<'_, 'v>, lookup: &Lookup) -> Option<Vec<Edit>> {
         let found = site.found;
         let awaited = site.declarator.node("init");
-        let base = site.declarator.node("id").filter(|id| id.is("Identifier")).and_then(|id| id.name()).map(|name| name.into_owned()).unwrap_or_default();
+        let base = site
+            .declarator
+            .node("id")
+            .filter(|id| id.is("Identifier"))
+            .and_then(|id| id.name())
+            .map(|name| name.into_owned())
+            .unwrap_or_default();
         let mut column = lookup.key_name.chars();
-        let column = column.next().map(|first| first.to_uppercase().chain(column).collect::<String>()).unwrap_or_default();
-        let picked = self.free_names(found.hoist_before, [&format!("{}By{column}", plural_of(&base)), "index", "part", "row", "keys", "group"]);
+        let column = column
+            .next()
+            .map(|first| first.to_uppercase().chain(column).collect::<String>())
+            .unwrap_or_default();
+        let picked = self.free_names(
+            found.hoist_before,
+            [
+                &format!("{}By{column}", plural_of(&base)),
+                "index",
+                "part",
+                "row",
+                "keys",
+                "group",
+            ],
+        );
         let imported = self.import_plan(site);
         let (awaited, [map, index, part, row, keys, group], imported) = (awaited?, picked?, imported?);
         if has_comment_in(self.context, awaited.start(), awaited.end()) {
             return None;
         }
-        let names = Names { map, index, part, row, keys, group };
+        let names = Names {
+            map,
+            index,
+            part,
+            row,
+            keys,
+            group,
+        };
         let indent = indent_of(self.text, found.hoist_before);
-        let block = format!("{}\n{indent}", self.block_lines(found, lookup, &names).join(&format!("\n{indent}")));
+        let block = format!(
+            "{}\n{indent}",
+            self.block_lines(found, lookup, &names).join(&format!("\n{indent}"))
+        );
         let fallback = if lookup.kind == ResultKind::Row { "null" } else { "[]" };
-        let read = format!("{}.get({}) ?? {fallback}", names.map, self.source(lookup.key_expression));
+        let read = format!(
+            "{}.get({}) ?? {fallback}",
+            names.map,
+            self.source(lookup.key_expression)
+        );
         let mut edits: Vec<Edit> = imported.into_iter().collect();
-        edits.extend([Edit::insert(found.hoist_before.start(), block), Edit::replace(awaited.start(), awaited.end(), read)]);
+        edits.extend([
+            Edit::insert(found.hoist_before.start(), block),
+            Edit::replace(awaited.start(), awaited.end(), read),
+        ]);
         Some(edits)
     }
 
     /// `lookupSuggestion`.
     pub fn lookup_suggestion(&self, call: Node<'v>, orm: &OrmCall<'v>, found: &LoopCall<'v>) -> Option<Batch> {
         let declarator = result_declarator(found, call)?;
-        let repeated = Repeated { range: found.range, body: found.body, target: call, except: None };
+        let repeated = Repeated {
+            range: found.range,
+            body: found.body,
+            target: call,
+            except: None,
+        };
         if !is_invariant(self.scopes, orm.receiver, &repeated) {
             return None;
         }
-        let site = Site { call, found, orm, repeated, declarator };
-        let lookup = if orm.orm == Orm::Typeorm { self.typeorm_lookup(&site) } else { self.prisma_lookup(&site) };
+        let site = Site {
+            call,
+            found,
+            orm,
+            repeated,
+            declarator,
+        };
+        let lookup = if orm.orm == Orm::Typeorm {
+            self.typeorm_lookup(&site)
+        } else {
+            self.prisma_lookup(&site)
+        };
         let lookup = lookup.filter(|lookup| self.is_read_only_result(declarator, lookup.kind))?;
         let shared = self.is_stored_result(declarator) && !self.has_unique_keys(found.iterable);
         if shared || !is_always_reached(found) {
             return None;
         }
         let edits = self.lookup_fix(&site, &lookup)?;
-        Some(Batch { message_id: if lookup.kind == ResultKind::Row { "batchLookup" } else { "batchGroups" }, edits })
+        Some(Batch {
+            message_id: if lookup.kind == ResultKind::Row {
+                "batchLookup"
+            } else {
+                "batchGroups"
+            },
+            edits,
+        })
     }
 }

@@ -23,13 +23,20 @@ impl Case {
             return self.files.push((file.to_string(), String::new()));
         }
         let (file, text) = self.files.last_mut().expect("a case starts with a file");
-        let (code, function) = line.split_once(EXPECTED).map_or((line, None), |(code, name)| (code, Some(name)));
+        let (code, function) = line
+            .split_once(EXPECTED)
+            .map_or((line, None), |(code, name)| (code, Some(name)));
         let start = code.find(START).map(|at| code[..at].encode_utf16().count() + 1);
-        assert_eq!(start.is_some(), function.is_some(), "a start and its function stand on one line: {line}");
+        assert_eq!(
+            start.is_some(),
+            function.is_some(),
+            "a start and its function stand on one line: {line}"
+        );
         text.push_str(code.replace(START, "").trim_end());
         text.push('\n');
         if let (Some(column), Some(function)) = (start, function) {
-            self.expected.push(format!("{file}:{}:{column} {function}", text.lines().count()));
+            self.expected
+                .push(format!("{file}:{}:{column} {function}", text.lines().count()));
         }
     }
 }
@@ -39,8 +46,13 @@ impl Case {
 /// `graph.ts` of this folder beside its files.
 fn read(cases: &str, wanted: &str) -> Case {
     let mut case = Case::default();
-    let of_case = cases.lines().skip_while(|line| line.strip_prefix("=== ") != Some(wanted)).skip(1);
-    of_case.take_while(|line| !line.starts_with("=== ")).for_each(|line| case.add(line));
+    let of_case = cases
+        .lines()
+        .skip_while(|line| line.strip_prefix("=== ") != Some(wanted))
+        .skip(1);
+    of_case
+        .take_while(|line| !line.starts_with("=== "))
+        .for_each(|line| case.add(line));
     assert!(!case.files.is_empty(), "no case `{wanted}`");
     case.files.push(("graph.ts".to_string(), GRAPH.to_string()));
     case
@@ -86,7 +98,10 @@ fn called(message: &str) -> &str {
 pub fn assert_case(cases: &str, name: &str) {
     let Case { files, mut expected } = read(cases, name);
     let row = |found: &Value| {
-        let (file, message) = (found["file"].as_str().expect("file"), found["message"].as_str().expect("message"));
+        let (file, message) = (
+            found["file"].as_str().expect("file"),
+            found["message"].as_str().expect("message"),
+        );
         format!("{file}:{}:{} {}", found["line"], found["column"], called(message))
     };
     let mut found: Vec<String> = findings(&files).iter().map(row).collect();

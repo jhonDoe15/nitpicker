@@ -24,7 +24,14 @@ pub struct Analysis<'p> {
 impl<'p> Analysis<'p> {
     pub fn new(pattern: &'p Pattern, flags: Flags) -> Analysis<'p> {
         let env = env::of(flags.unicode || flags.unicode_sets, flags.ignore_case);
-        Analysis { pattern, flags, env, sets: RefCell::default(), first: RefCell::default(), refused: Cell::new(false) }
+        Analysis {
+            pattern,
+            flags,
+            env,
+            sets: RefCell::default(),
+            first: RefCell::default(),
+            refused: Cell::new(false),
+        }
     }
 
     /// `toUnicodeSet` of a character element; the empty set, with the pattern refused, where refa throws.
@@ -47,7 +54,11 @@ impl<'p> Analysis<'p> {
         let max = sets.iter().fold(self.env.max, |max, set| max.max(set.chars.max));
         let chars = CharSet::union_of(max, sets.iter().map(|set| &set.chars));
         let words = sets.iter().flat_map(|set| set.words.iter().cloned()).collect();
-        UnicodeSet { chars, words, folding: sets.iter().find_map(|set| set.folding) }
+        UnicodeSet {
+            chars,
+            words,
+            folding: sets.iter().find_map(|set| set.folding),
+        }
     }
 
     /// `JS.createCharSet` of ranges.

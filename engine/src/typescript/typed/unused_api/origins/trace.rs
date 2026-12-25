@@ -39,7 +39,11 @@ impl Item {
         if names.len() > DEEPEST {
             names = vec![BELOW.to_string()];
         }
-        Item { place, names, is_unlikely: false }
+        Item {
+            place,
+            names,
+            is_unlikely: false,
+        }
     }
 }
 
@@ -67,7 +71,11 @@ pub(super) fn before(name: &str, names: &[String]) -> Vec<String> {
 
 impl<'a, 'b> Trace<'a, 'b> {
     pub fn new(analysis: &'a mut Analysis<'b>, names: &'a mut Names) -> Trace<'a, 'b> {
-        Trace { analysis, names, found: Sources::default() }
+        Trace {
+            analysis,
+            names,
+            found: Sources::default(),
+        }
     }
 
     /// What `place`, an expression or a pattern, can be.
@@ -125,7 +133,9 @@ impl<'a, 'b> Trace<'a, 'b> {
         let table = self.analysis.table(&item.place.path)?;
         let place = item.place.at(unwrap_expression(&table, item.place.node));
         let names = item.names.as_slice();
-        let (first, inner) = names.split_first().map_or(("", names), |(first, inner)| (first.as_str(), inner));
+        let (first, inner) = names
+            .split_first()
+            .map_or(("", names), |(first, inner)| (first.as_str(), inner));
         let all = |nodes: Vec<u32>, names: &[String]| -> Vec<Item> {
             nodes.into_iter().map(|node| Item::new(place.at(node), names)).collect()
         };
@@ -139,7 +149,11 @@ impl<'a, 'b> Trace<'a, 'b> {
                 (PROPS, Some("children")) => all(children, &inner[1..]),
                 _ => Vec::new(),
             })),
-            Value::Cloned { element, props, children } => {
+            Value::Cloned {
+                element,
+                props,
+                children,
+            } => {
                 let mut found = match first {
                     ANY => return Ok(Some(vec![Item::new(place, inner)])),
                     _ => vec![Item::new(place.at(element), names)],
@@ -197,13 +211,17 @@ impl<'a, 'b> Trace<'a, 'b> {
     pub(super) fn declaration_of(&mut self, place: &Place) -> Followed<Place> {
         let table = self.analysis.table(&place.path)?;
         let symbol = referenced_symbol(self.analysis, &place.path, &table, place.node)?;
-        let Some(symbol) = symbol.filter(|symbol| symbol.declarations.len() == 1) else { return Ok(None) };
+        let Some(symbol) = symbol.filter(|symbol| symbol.declarations.len() == 1) else {
+            return Ok(None);
+        };
         Ok(Place::of_handle(&symbol.declarations[0])
             .filter(|found| self.analysis.input.files.contains_key(&*found.path)))
     }
 
     fn declared(&mut self, name: &Place, names: &[String]) -> Followed<Vec<Item>> {
-        let Some(declaration) = self.declaration_of(name)? else { return Ok(None) };
+        let Some(declaration) = self.declaration_of(name)? else {
+            return Ok(None);
+        };
         let table = self.analysis.table(&declaration.path)?;
         let first = match table.kind(declaration.node) {
             K::VARIABLE_DECLARATION => self.of_variable(&declaration, names)?,
@@ -216,27 +234,40 @@ impl<'a, 'b> Trace<'a, 'b> {
             _ => None,
         };
         let Some(first) = first else { return Ok(None) };
-        Ok(self.changes_of(declaration, names)?.map(|later| first.into_iter().chain(later).collect()))
+        Ok(self
+            .changes_of(declaration, names)?
+            .map(|later| first.into_iter().chain(later).collect()))
     }
 
     /// What a function of the project gives back.
     fn called(&mut self, callee: &Place, names: &[String]) -> Followed<Vec<Item>> {
         let table = self.analysis.table(&callee.path)?;
         let is_super = table.kind(callee.node) == K::PROPERTY_ACCESS_EXPRESSION
-            && table.child(callee.node, "expression").is_some_and(|object| table.kind(object) == K::SUPER_KEYWORD);
+            && table
+                .child(callee.node, "expression")
+                .is_some_and(|object| table.kind(object) == K::SUPER_KEYWORD);
         if table.kind(callee.node) != K::IDENTIFIER && !is_super {
             return Ok(None);
         }
         let declaration = match self.declaration_of(callee)? {
-            None if is_super => inherited_member(self.analysis, &callee.path, callee.node)?
-                .map(|(path, node)| Place { path: path.into(), node }),
+            None if is_super => inherited_member(self.analysis, &callee.path, callee.node)?.map(|(path, node)| Place {
+                path: path.into(),
+                node,
+            }),
             found => found,
         };
-        let Some(declaration) = declaration else { return Ok(None) };
+        let Some(declaration) = declaration else {
+            return Ok(None);
+        };
         let table = self.analysis.table(&declaration.path)?;
         Ok(function_at(&table, declaration.node)
             .and_then(|function| given_by(&table, function))
-            .map(|nodes| nodes.into_iter().map(|node| Item::new(declaration.at(node), names)).collect()))
+            .map(|nodes| {
+                nodes
+                    .into_iter()
+                    .map(|node| Item::new(declaration.at(node), names))
+                    .collect()
+            }))
     }
 }
 
@@ -244,8 +275,13 @@ impl<'a, 'b> Trace<'a, 'b> {
 pub(super) fn function_at(table: &NodeTable, declaration: u32) -> Option<u32> {
     let function = match table.kind(declaration) {
         K::VARIABLE_DECLARATION => {
-            let is_fixed = table.parent(declaration).is_some_and(|list| table.node_text(list).starts_with("const"));
-            table.child(declaration, "initializer").filter(|_| is_fixed).map(|value| unwrap_expression(table, value))?
+            let is_fixed = table
+                .parent(declaration)
+                .is_some_and(|list| table.node_text(list).starts_with("const"));
+            table
+                .child(declaration, "initializer")
+                .filter(|_| is_fixed)
+                .map(|value| unwrap_expression(table, value))?
         }
         _ => declaration,
     };

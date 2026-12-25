@@ -40,21 +40,61 @@ fn coerced_operand(node: Node) -> Option<Node> {
     if node.is("CallExpression") {
         let callee = node.node("callee").filter(|callee| callee.is("Identifier"))?;
         let arguments = node.list("arguments");
-        return if callee.name().as_deref() == Some("Boolean") && arguments.len() == 1 { arguments[0] } else { None };
+        return if callee.name().as_deref() == Some("Boolean") && arguments.len() == 1 {
+            arguments[0]
+        } else {
+            None
+        };
     }
-    let inner = node.node("argument").filter(|inner| is_negation(node) && is_negation(*inner))?;
+    let inner = node
+        .node("argument")
+        .filter(|inner| is_negation(node) && is_negation(*inner))?;
     inner.node("argument")
 }
 
 fn guarded_children(node: Node) -> Vec<(Node, Option<Guard>)> {
     if node.is("ConditionalExpression") {
-        let (Some(test), Some(consequent), Some(alternate)) = (node.node("test"), node.node("consequent"), node.node("alternate")) else { return Vec::new() };
-        return vec![(test, None), (consequent, Some(Guard { test, holds: true, branch: consequent })), (alternate, Some(Guard { test, holds: false, branch: alternate }))];
+        let (Some(test), Some(consequent), Some(alternate)) =
+            (node.node("test"), node.node("consequent"), node.node("alternate"))
+        else {
+            return Vec::new();
+        };
+        return vec![
+            (test, None),
+            (
+                consequent,
+                Some(Guard {
+                    test,
+                    holds: true,
+                    branch: consequent,
+                }),
+            ),
+            (
+                alternate,
+                Some(Guard {
+                    test,
+                    holds: false,
+                    branch: alternate,
+                }),
+            ),
+        ];
     }
     if node.is("LogicalExpression") && node.text("operator").as_deref() != Some("??") {
-        let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else { return Vec::new() };
+        let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else {
+            return Vec::new();
+        };
         let holds = node.text("operator").as_deref() == Some("&&");
-        return vec![(left, None), (right, Some(Guard { test: left, holds, branch: right }))];
+        return vec![
+            (left, None),
+            (
+                right,
+                Some(Guard {
+                    test: left,
+                    holds,
+                    branch: right,
+                }),
+            ),
+        ];
     }
     node.children().into_iter().map(|child| (child, None)).collect()
 }
@@ -67,9 +107,14 @@ pub fn coercion_sites(root: Node) -> Vec<CoercionSite> {
     while at < pending.len() {
         let (node, guards) = pending[at].clone();
         at += 1;
-        let operand = coerced_operand(node).filter(|operand| matches!(operand.kind(), "Identifier" | "MemberExpression" | "ChainExpression"));
+        let operand = coerced_operand(node)
+            .filter(|operand| matches!(operand.kind(), "Identifier" | "MemberExpression" | "ChainExpression"));
         if let Some(operand) = operand {
-            sites.push(CoercionSite { node, operand, guards: guards.clone() });
+            sites.push(CoercionSite {
+                node,
+                operand,
+                guards: guards.clone(),
+            });
         }
         if !is_function(node) {
             for (child, guard) in guarded_children(node) {
@@ -91,18 +136,30 @@ fn children_in_order(node: Node) -> Vec<Node> {
 impl<'s> Scan<'s, '_> {
     fn branch_facts(&self, test: Node<'s>, holds: bool) -> Vec<Fact> {
         let branch = if holds { "true" } else { "false" };
-        let reason = format!("it is in the {branch} branch of the conditional `{}` on line {}", self.text(test), self.line(test));
+        let reason = format!(
+            "it is in the {branch} branch of the conditional `{}` on line {}",
+            self.text(test),
+            self.line(test)
+        );
         let known = self.fact(test, holds, Some(reason));
         self.after_effects(&[known], &self.effects_of(&[Some(test)]))
     }
 
     fn after_running(&self, nodes: &[Node<'s>], facts: &Rc<Vec<Fact>>) -> Rc<Vec<Fact>> {
-        let run: Vec<Option<Node<'s>>> = nodes.iter().filter(|node| !is_function(**node)).map(|node| Some(*node)).collect();
+        let run: Vec<Option<Node<'s>>> = nodes
+            .iter()
+            .filter(|node| !is_function(**node))
+            .map(|node| Some(*node))
+            .collect();
         if facts.is_empty() || run.is_empty() {
             return Rc::clone(facts);
         }
         let kept = self.after_effects(facts, &self.effects_of(&run));
-        if kept.len() == facts.len() { Rc::clone(facts) } else { Rc::new(kept) }
+        if kept.len() == facts.len() {
+            Rc::clone(facts)
+        } else {
+            Rc::new(kept)
+        }
     }
 
     /// `factsAtEnd`: the facts that no part of `node` running before its last one changes.
@@ -122,7 +179,10 @@ impl<'s> Scan<'s, '_> {
         let mut sites = Vec::new();
         for child in children_in_order(node) {
             let after = self.after_running(&[child], &known);
-            sites.push(Site { node: child, extra: std::mem::replace(&mut known, after) });
+            sites.push(Site {
+                node: child,
+                extra: std::mem::replace(&mut known, after),
+            });
         }
         sites
     }
@@ -131,16 +191,36 @@ impl<'s> Scan<'s, '_> {
         if !node.is("ConditionalExpression") {
             return self.sites_in_order(node, extra);
         }
-        let (Some(test), Some(consequent), Some(alternate)) = (node.node("test"), node.node("consequent"), node.node("alternate")) else { return Vec::new() };
+        let (Some(test), Some(consequent), Some(alternate)) =
+            (node.node("test"), node.node("consequent"), node.node("alternate"))
+        else {
+            return Vec::new();
+        };
         let kept = self.after_running(&[test], extra);
         let branch = |holds: bool| Rc::new(kept.iter().cloned().chain(self.branch_facts(test, holds)).collect());
-        vec![Site { node: test, extra: Rc::clone(extra) }, Site { node: consequent, extra: branch(true) }, Site { node: alternate, extra: branch(false) }]
+        vec![
+            Site {
+                node: test,
+                extra: Rc::clone(extra),
+            },
+            Site {
+                node: consequent,
+                extra: branch(true),
+            },
+            Site {
+                node: alternate,
+                extra: branch(false),
+            },
+        ]
     }
 
     /// `sitesIn`: the test of each conditional and each `&&`/`||` chain, outside nested functions.
     pub fn sites_in(&self, expression: Node<'s>) -> Vec<Site<'s>> {
         let mut sites = Vec::new();
-        let mut pending = vec![Site { node: expression, extra: Rc::new(Vec::new()) }];
+        let mut pending = vec![Site {
+            node: expression,
+            extra: Rc::new(Vec::new()),
+        }];
         let mut at = 0;
         while at < pending.len() {
             let node = pending[at].node;
@@ -149,10 +229,18 @@ impl<'s> Scan<'s, '_> {
             if is_function(node) {
                 continue;
             }
-            if node.is("ConditionalExpression") && let Some(test) = node.node("test") {
-                sites.push(Site { node: test, extra: Rc::clone(&extra) });
+            if node.is("ConditionalExpression")
+                && let Some(test) = node.node("test")
+            {
+                sites.push(Site {
+                    node: test,
+                    extra: Rc::clone(&extra),
+                });
             } else if node.is("LogicalExpression") && is_chain_head(node) {
-                sites.push(Site { node, extra: Rc::clone(&extra) });
+                sites.push(Site {
+                    node,
+                    extra: Rc::clone(&extra),
+                });
             }
             let children = self.child_sites(node, &extra);
             pending.extend(children);

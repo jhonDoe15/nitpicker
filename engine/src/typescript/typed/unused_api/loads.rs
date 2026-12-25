@@ -36,17 +36,25 @@ impl Loads {
                     let folder = paths::dirname(&path);
                     // `@/part` is another file in each package of a workspace.
                     let is_relative = written.starts_with('.');
-                    let key = if is_relative { paths::join(folder, &written) } else { format!("{folder} {written}") };
+                    let key = if is_relative {
+                        paths::join(folder, &written)
+                    } else {
+                        format!("{folder} {written}")
+                    };
                     named.push((key, table.handle(specifier, &path)));
                 }
             }
             let missing = named.iter().filter(|(key, _)| !modules.contains_key(key));
-            analysis.session.symbols_ahead(&missing.map(|(_, handle)| handle.clone()).collect::<Vec<_>>())?;
+            analysis
+                .session
+                .symbols_ahead(&missing.map(|(_, handle)| handle.clone()).collect::<Vec<_>>())?;
             for (key, handle) in named {
                 if !modules.contains_key(&key) {
                     let module = analysis.session.symbol_at(&handle)?;
                     let file = module.as_ref().and_then(|module| module.declarations.first());
-                    let file = file.and_then(|file| parse_handle(file)).map(|(_, _, path)| path.to_string());
+                    let file = file
+                        .and_then(|file| parse_handle(file))
+                        .map(|(_, _, path)| path.to_string());
                     modules.insert(key.clone(), file);
                 }
                 if let Some(module) = &modules[&key] {

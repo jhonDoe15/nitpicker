@@ -128,7 +128,9 @@ pub fn given(written: &Written, bind: Bind) -> Value {
 
 pub fn keys(conditions: &[Condition], bind: Bind) -> Keys {
     let equal = conditions.iter().filter(|condition| condition.test == Test::Equal);
-    equal.filter_map(|condition| Some((condition.column.clone()?, given(&condition.value, bind)))).collect()
+    equal
+        .filter_map(|condition| Some((condition.column.clone()?, given(&condition.value, bind))))
+        .collect()
 }
 
 impl Walk<'_> {
@@ -163,13 +165,23 @@ impl Walk<'_> {
                 read.locked = !read.late;
                 let (transaction, keys) = (read.transaction, read.keys.clone());
                 let number = self.reads.len();
-                self.holds.push(Hold { transaction, row: Some(number), keys, locks: true, after: number });
+                self.holds.push(Hold {
+                    transaction,
+                    row: Some(number),
+                    keys,
+                    locks: true,
+                    after: number,
+                });
             }
         }
         let column = read.column.is_some();
         self.reads.push(read);
         let number = self.reads.len() - 1;
-        if column { Value::Number(number) } else { Value::Row(number) }
+        if column {
+            Value::Number(number)
+        } else {
+            Value::Row(number)
+        }
     }
 
     pub fn update(&mut self, text: &str, source: &Source, bind: Bind, at: Site) {
@@ -179,11 +191,19 @@ impl Walk<'_> {
             return;
         };
         let keys = keys(&statement.conditions, bind);
-        let table = if source.table.is_empty() { statement.table.as_str() } else { source.table };
+        let table = if source.table.is_empty() {
+            statement.table.as_str()
+        } else {
+            source.table
+        };
         for set in &statement.sets {
             self.written.insert(names::slot(table, &set.column));
-            let entity = source.entity.filter(|entity| self.world.tables.is_table(entity, &statement.table));
-            let Some(limited) = statement.limit(&set.column) else { continue };
+            let entity = source
+                .entity
+                .filter(|entity| self.world.tables.is_table(entity, &statement.table));
+            let Some(limited) = statement.limit(&set.column) else {
+                continue;
+            };
             let query = Query {
                 library: source.library,
                 entity: entity.map(String::from),
@@ -206,8 +226,12 @@ impl Walk<'_> {
     }
 
     fn hold_the_row(&mut self, statement: &Statement, keys: Keys) {
-        let claims =
-            statement.sets.iter().any(|set| statement.conditions.iter().any(|condition| condition.names(&set.column)));
+        let claims = statement.sets.iter().any(|set| {
+            statement
+                .conditions
+                .iter()
+                .any(|condition| condition.names(&set.column))
+        });
         let transaction = self.context.transaction.filter(|_| !claims);
         if claims || transaction.is_some() {
             self.hold(transaction, keys);
@@ -215,7 +239,13 @@ impl Walk<'_> {
     }
 
     pub fn hold(&mut self, transaction: Option<usize>, keys: Keys) {
-        self.holds.push(Hold { transaction, row: None, keys, locks: false, after: self.reads.len() });
+        self.holds.push(Hold {
+            transaction,
+            row: None,
+            keys,
+            locks: false,
+            after: self.reads.len(),
+        });
     }
 
     pub fn select(&mut self, text: &str, source: &Source, bind: Bind) -> Value {
@@ -223,13 +253,23 @@ impl Walk<'_> {
             self.locked = true;
             return self.make(None);
         }
-        let lock = if statements::locks_rows(text) { Lock::Rows } else { source.lock };
+        let lock = if statements::locks_rows(text) {
+            Lock::Rows
+        } else {
+            source.lock
+        };
         let Some(statement) = Statement::select(text).filter(|statement| !statement.unclear) else {
             self.locked |= lock != Lock::None;
             return self.make(None);
         };
-        let table = if source.table.is_empty() { statement.table.as_str() } else { source.table };
-        let entity = source.entity.filter(|entity| self.world.tables.is_table(entity, &statement.table));
+        let table = if source.table.is_empty() {
+            statement.table.as_str()
+        } else {
+            source.table
+        };
+        let entity = source
+            .entity
+            .filter(|entity| self.world.tables.is_table(entity, &statement.table));
         let mut read = self.read(source.library, entity, table, keys(&statement.conditions, bind));
         let column = statement.column.as_deref().filter(|_| !source.parts);
         read.column = column.map(|column| self.stored_column(source, entity, column));

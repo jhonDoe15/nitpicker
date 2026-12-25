@@ -17,12 +17,19 @@ const CONDITIONS: &[&str] = &["where", "filter", "query", "match", "criteria"];
 
 fn members(object: &ObjectExpression, text: &impl Fn(Span) -> String, found: &mut Vec<Given>) {
     for property in &object.properties {
-        let ObjectPropertyKind::ObjectProperty(property) = property else { continue };
-        let name = property.key.static_name().and_then(|name| name.as_str().map(str::to_string));
+        let ObjectPropertyKind::ObjectProperty(property) = property else {
+            continue;
+        };
+        let name = property
+            .key
+            .static_name()
+            .and_then(|name| name.as_str().map(str::to_string));
         let from = found.len();
         let is_condition = name.as_deref().is_some_and(|name| CONDITIONS.contains(&name));
         collect(name, &property.value, text, found);
-        found[from..].iter_mut().for_each(|one| one.is_condition |= is_condition);
+        found[from..]
+            .iter_mut()
+            .for_each(|one| one.is_condition |= is_condition);
     }
 }
 
@@ -30,12 +37,21 @@ fn collect(name: Option<String>, value: &Expression, text: &impl Fn(Span) -> Str
     match value.get_inner_expression() {
         Expression::ObjectExpression(object) => members(object, text, found),
         Expression::NewExpression(made) => {
-            made.arguments.iter().filter_map(Argument::as_expression).for_each(|one| collect(None, one, text, found));
+            made.arguments
+                .iter()
+                .filter_map(Argument::as_expression)
+                .for_each(|one| collect(None, one, text, found));
         }
         value => {
             let is_plain = matches!(value, Expression::StringLiteral(_));
-            let text = literal(value).filter(|_| is_plain).unwrap_or_else(|| text(value.span()));
-            found.push(Given { name, text, is_condition: false });
+            let text = literal(value)
+                .filter(|_| is_plain)
+                .unwrap_or_else(|| text(value.span()));
+            found.push(Given {
+                name,
+                text,
+                is_condition: false,
+            });
         }
     }
 }
@@ -43,7 +59,10 @@ fn collect(name: Option<String>, value: &Expression, text: &impl Fn(Span) -> Str
 /// `text` gives the source of a place in the call.
 pub fn given(call: &CallExpression, text: impl Fn(Span) -> String) -> Vec<Given> {
     let mut found = Vec::new();
-    call.arguments.iter().filter_map(Argument::as_expression).for_each(|one| collect(None, one, &text, &mut found));
+    call.arguments
+        .iter()
+        .filter_map(Argument::as_expression)
+        .for_each(|one| collect(None, one, &text, &mut found));
     found
 }
 
@@ -58,7 +77,9 @@ const KEYS: &[&str] = &["name", "ref", "tag", "slug"];
 /// The member is the key of the thing itself, as `RoleName` is for `CreateRole`, unlike `serviceName` for a trigger.
 fn is_own_key(name: &str, about: &[String]) -> bool {
     let words = words(name);
-    let Some((last, before)) = words.split_last() else { return false };
+    let Some((last, before)) = words.split_last() else {
+        return false;
+    };
     let is_known = |word: &String| KEYS.contains(&word.as_str()) || about.contains(word);
     KEYS.contains(&last.as_str()) && before.iter().all(is_known)
 }

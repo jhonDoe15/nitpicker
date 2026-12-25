@@ -54,7 +54,10 @@ const CONSTRUCTORS: &[(&str, &[&str])] = &[
 ];
 
 /// Instance methods that take the default charset, by declaring class and name; none has parameters.
-const METHODS: &[(&str, &str)] = &[("java.lang.String", "getBytes"), ("java.io.ByteArrayOutputStream", "toString")];
+const METHODS: &[(&str, &str)] = &[
+    ("java.lang.String", "getBytes"),
+    ("java.io.ByteArrayOutputStream", "toString"),
+];
 
 fn type_name(kind: &Type) -> String {
     match kind {
@@ -65,20 +68,28 @@ fn type_name(kind: &Type) -> String {
 
 fn listed_constructor(class: &str, parameters: &[Type]) -> bool {
     let parameters: Vec<String> = parameters.iter().map(type_name).collect();
-    CONSTRUCTORS.iter().any(|(listed, wanted)| *listed == class && wanted.iter().copied().eq(parameters.iter().map(String::as_str)))
+    CONSTRUCTORS
+        .iter()
+        .any(|(listed, wanted)| *listed == class && wanted.iter().copied().eq(parameters.iter().map(String::as_str)))
 }
 
 /// The class whose method of that name and parameters a call on `class` runs.
 fn lands(context: &Context, class: &str, name: &str, parameters: &[Type]) -> Option<String> {
     let wanted: Vec<String> = parameters.iter().map(type_name).collect();
-    let found = context.resolver.index.methods(class, name).into_iter().find(|(_, method)| method.parameters.iter().map(type_name).eq(wanted.iter().cloned()));
+    let found = context
+        .resolver
+        .index
+        .methods(class, name)
+        .into_iter()
+        .find(|(_, method)| method.parameters.iter().map(type_name).eq(wanted.iter().cloned()));
     found.map(|(info, _)| info.name.clone())
 }
 
 fn same(all: Vec<Option<Type>>) -> Option<Type> {
     let mut all = all.into_iter();
     let first = all.next()??;
-    all.all(|next| next.as_ref().map(Type::name) == Some(first.name())).then_some(first)
+    all.all(|next| next.as_ref().map(Type::name) == Some(first.name()))
+        .then_some(first)
 }
 
 const DEPTH: usize = 6;
@@ -104,8 +115,12 @@ pub fn reads_null_final(context: &Context, value: Node) -> bool {
             _ => return false,
         },
         "field_access" => {
-            let Some(key) = field_key(context, value) else { return false };
-            let Some((_, field)) = resolver.index.field(&key.0, &key.1) else { return false };
+            let Some(key) = field_key(context, value) else {
+                return false;
+            };
+            let Some((_, field)) = resolver.index.field(&key.0, &key.1) else {
+                return false;
+            };
             let flags = field.flags;
             (key, flags)
         }
@@ -124,11 +139,22 @@ fn field_tracked(context: &Context, key: &(String, String), declared: Type, flag
         return None;
     }
     let stores = field_stores(context);
-    let values: Vec<Node> = stores.get(key).into_iter().flatten().map(|value| unwrap(*value)).filter(|value| value.kind() != "null_literal").collect();
+    let values: Vec<Node> = stores
+        .get(key)
+        .into_iter()
+        .flatten()
+        .map(|value| unwrap(*value))
+        .filter(|value| value.kind() != "null_literal")
+        .collect();
     if values.is_empty() {
         return Some(declared);
     }
-    same(values.into_iter().map(|value| tracked(context, value, depth + 1)).collect())
+    same(
+        values
+            .into_iter()
+            .map(|value| tracked(context, value, depth + 1))
+            .collect(),
+    )
 }
 
 /// The type SpotBugs tracks for a value: a local is what was stored in it, or its declared type where different
@@ -143,31 +169,69 @@ pub fn tracked(context: &Context, value: Node, depth: usize) -> Option<Type> {
         "null_literal" => None,
         "cast_expression" => {
             let cast = resolver.type_of(value)?;
-            let inner = value.child_by_field_name("value").and_then(|inner| tracked(context, inner, depth + 1));
-            Some(inner.filter(|inner| resolver.index.is_subtype(&inner.name(), &cast.name())).unwrap_or(cast))
+            let inner = value
+                .child_by_field_name("value")
+                .and_then(|inner| tracked(context, inner, depth + 1));
+            Some(
+                inner
+                    .filter(|inner| resolver.index.is_subtype(&inner.name(), &cast.name()))
+                    .unwrap_or(cast),
+            )
         }
-        "object_creation_expression" if crate::engine::source::children(value).iter().any(|part| part.kind() == "class_body") => None,
+        "object_creation_expression"
+            if crate::engine::source::children(value)
+                .iter()
+                .any(|part| part.kind() == "class_body") =>
+        {
+            None
+        }
         "ternary_expression" => {
-            let sides = [value.child_by_field_name("consequence")?, value.child_by_field_name("alternative")?];
-            same(sides.into_iter().map(unwrap).filter(|side| side.kind() != "null_literal").map(|side| tracked(context, side, depth + 1)).collect())
+            let sides = [
+                value.child_by_field_name("consequence")?,
+                value.child_by_field_name("alternative")?,
+            ];
+            same(
+                sides
+                    .into_iter()
+                    .map(unwrap)
+                    .filter(|side| side.kind() != "null_literal")
+                    .map(|side| tracked(context, side, depth + 1))
+                    .collect(),
+            )
         }
         "identifier" => match resolver.binding(value, context.text(value)) {
-            Some(Binding::Field(_, declaring, field)) => {
-                field_tracked(context, &(declaring.name.clone(), field.name.clone()), field.kind.clone(), field.flags, depth)
-            }
+            Some(Binding::Field(_, declaring, field)) => field_tracked(
+                context,
+                &(declaring.name.clone(), field.name.clone()),
+                field.kind.clone(),
+                field.flags,
+                depth,
+            ),
             Some(Binding::Local(declared)) => {
                 let held = local_values(context, value, context.text(value));
-                let known: Vec<Node> = held.into_iter().map(unwrap).filter(|held| held.kind() != "null_literal").collect();
+                let known: Vec<Node> = held
+                    .into_iter()
+                    .map(unwrap)
+                    .filter(|held| held.kind() != "null_literal")
+                    .collect();
                 if known.is_empty() {
                     return declared;
                 }
-                same(known.into_iter().map(|held| tracked(context, held, depth + 1)).collect()).or(declared)
+                same(
+                    known
+                        .into_iter()
+                        .map(|held| tracked(context, held, depth + 1))
+                        .collect(),
+                )
+                .or(declared)
             }
             None => resolver.type_of(value),
         },
         "field_access" => {
             let declared = resolver.type_of(value)?;
-            let Some(key) = field_key(context, value) else { return Some(declared) };
+            let Some(key) = field_key(context, value) else {
+                return Some(declared);
+            };
             let flags = resolver.index.field(&key.0, &key.1).map_or(0, |(_, field)| field.flags);
             field_tracked(context, &key, declared, flags, depth)
         }
@@ -176,7 +240,11 @@ pub fn tracked(context: &Context, value: Node, depth: usize) -> Option<Type> {
 }
 
 fn superclass(context: &Context, own: &str) -> Option<String> {
-    context.resolver.index.get(own).map(|info| info.superclass.clone().unwrap_or_else(|| "java.lang.Object".to_string()))
+    context.resolver.index.get(own).map(|info| {
+        info.superclass
+            .clone()
+            .unwrap_or_else(|| "java.lang.Object".to_string())
+    })
 }
 
 /// The class javac names in the call it writes: the receiver's declared type, the class itself for a call on
@@ -204,12 +272,20 @@ fn wanted_call<'a>(context: &Context<'a>, node: Node) -> Option<(&'a str, crate:
 fn direct(context: &Context, own: &str, node: Node) -> bool {
     let resolver = context.resolver;
     match node.kind() {
-        "object_creation_expression" => resolver.resolve_constructor(node).is_some_and(|call| listed_constructor(&call.declaring, &call.method.parameters)),
+        "object_creation_expression" => resolver
+            .resolve_constructor(node)
+            .is_some_and(|call| listed_constructor(&call.declaring, &call.method.parameters)),
         "explicit_constructor_invocation" => {
-            let up = node.child_by_field_name("constructor").is_some_and(|part| part.kind() == "super");
-            up && resolver.call_formals(node).is_some_and(|(call, _)| listed_constructor(&call.declaring, &call.method.parameters))
+            let up = node
+                .child_by_field_name("constructor")
+                .is_some_and(|part| part.kind() == "super");
+            up && resolver
+                .call_formals(node)
+                .is_some_and(|(call, _)| listed_constructor(&call.declaring, &call.method.parameters))
         }
-        "method_invocation" => wanted_call(context, node).is_some_and(|(name, _)| written_owner(context, own, node).is_some_and(|owner| METHODS.contains(&(owner.as_str(), name)))),
+        "method_invocation" => wanted_call(context, node).is_some_and(|(name, _)| {
+            written_owner(context, own, node).is_some_and(|owner| METHODS.contains(&(owner.as_str(), name)))
+        }),
         _ => false,
     }
 }
@@ -219,18 +295,27 @@ fn reliance(context: &Context, own: &str, node: Node) -> Option<String> {
     let resolver = context.resolver;
     match node.kind() {
         "object_creation_expression" => {
-            if crate::engine::source::children(node).iter().any(|part| part.kind() == "class_body") {
+            if crate::engine::source::children(node)
+                .iter()
+                .any(|part| part.kind() == "class_body")
+            {
                 return None;
             }
             let call = resolver.resolve_constructor(node)?;
-            listed_constructor(&call.declaring, &call.method.parameters).then(|| super::called(context, &call.declaring, "<init>", &call.method.parameters))
+            listed_constructor(&call.declaring, &call.method.parameters)
+                .then(|| super::called(context, &call.declaring, "<init>", &call.method.parameters))
         }
         "explicit_constructor_invocation" => {
-            if node.child_by_field_name("constructor").is_none_or(|part| part.kind() != "super") {
+            if node
+                .child_by_field_name("constructor")
+                .is_none_or(|part| part.kind() != "super")
+            {
                 return None;
             }
             let (call, _) = resolver.call_formals(node)?;
-            if !listed_constructor(&call.declaring, &call.method.parameters) || lands(context, own, "<init>", &call.method.parameters)? != call.declaring {
+            if !listed_constructor(&call.declaring, &call.method.parameters)
+                || lands(context, own, "<init>", &call.method.parameters)? != call.declaring
+            {
                 return None;
             }
             Some(super::called(context, own, "<init>", &call.method.parameters))
@@ -263,7 +348,10 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
     if !context.wants(&[PATTERN]) {
         return;
     }
-    let referred = methods.iter().flat_map(|method| method.nodes.iter()).any(|node| direct(context, own, *node));
+    let referred = methods
+        .iter()
+        .flat_map(|method| method.nodes.iter())
+        .any(|node| direct(context, own, *node));
     if !referred {
         return;
     }
@@ -271,20 +359,40 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
     for method in methods {
         let mut seen = HashSet::new();
         for node in &method.nodes {
-            let Some(called) = reliance(context, own, *node) else { continue };
+            let Some(called) = reliance(context, own, *node) else {
+                continue;
+            };
             if super::super::hardened() && ascii.only(*node) {
                 continue;
             }
             if !seen.insert(called.clone()) {
                 continue;
             }
-            let line = node.child_by_field_name("arguments").map_or_else(|| context.line(*node), |arguments| context.line(arguments));
-            let class = crate::java::types::scope::enclosing_types(context.resolver.scope, *node).into_iter().next();
-            let package = class.as_deref().map(|class| names::package_of(&names::binary(context, class)).to_string()).unwrap_or_default();
-            let shown = class.as_deref().map(|class| names::binary(context, class)).unwrap_or_default();
+            let line = node
+                .child_by_field_name("arguments")
+                .map_or_else(|| context.line(*node), |arguments| context.line(arguments));
+            let class = crate::java::types::scope::enclosing_types(context.resolver.scope, *node)
+                .into_iter()
+                .next();
+            let package = class
+                .as_deref()
+                .map(|class| names::package_of(&names::binary(context, class)).to_string())
+                .unwrap_or_default();
+            let shown = class
+                .as_deref()
+                .map(|class| names::binary(context, class))
+                .unwrap_or_default();
             let message = format!("Found reliance on default encoding in {}: {called}", method.label);
             let place = format!("function:{called}|{package}@{shown}");
-            context.report_listed(PATTERN, *node, line, message, place, 1, vec![method.label.clone(), called]);
+            context.report_listed(
+                PATTERN,
+                *node,
+                line,
+                message,
+                place,
+                1,
+                vec![method.label.clone(), called],
+            );
         }
     }
 }

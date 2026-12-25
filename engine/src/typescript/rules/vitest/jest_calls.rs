@@ -42,7 +42,11 @@ fn has_string_operand(binary: Node) -> bool {
 
 /// `quoteStringValue`: a template as a backtick-quoted raw text, a string literal as written.
 fn quoted(argument: Node, title: &str, source: &str) -> String {
-    if argument.is("TemplateLiteral") { format!("`{title}`") } else { source[argument.start() as usize..argument.end() as usize].to_string() }
+    if argument.is("TemplateLiteral") {
+        format!("`{title}`")
+    } else {
+        source[argument.start() as usize..argument.end() as usize].to_string()
+    }
 }
 
 fn is_quote(character: char) -> bool {
@@ -72,8 +76,12 @@ fn without_spaces(text: &str) -> String {
 /// at least one character before it on the same line.
 fn without_prefix(text: &str) -> String {
     let mut characters = text.char_indices();
-    let Some((_, first)) = characters.next().filter(|(_, first)| is_quote(*first)) else { return text.to_string() };
-    let Some((second, character)) = characters.next() else { return text.to_string() };
+    let Some((_, first)) = characters.next().filter(|(_, first)| is_quote(*first)) else {
+        return text.to_string();
+    };
+    let Some((second, character)) = characters.next() else {
+        return text.to_string();
+    };
     if matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}') {
         return text.to_string();
     }
@@ -93,7 +101,9 @@ fn trimmed(title: &str) -> &str {
 fn unknown_specifier(title: &str) -> Option<String> {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     let pattern = PATTERN.get_or_init(|| Regex::new(r"%[^psdifjo#$%]").expect("pattern"));
-    pattern.find(&title.replace("%%", "")).map(|found| found.as_str().to_string())
+    pattern
+        .find(&title.replace("%%", ""))
+        .map(|found| found.as_str().to_string())
 }
 
 fn range(node: Node) -> Place {
@@ -107,7 +117,10 @@ fn span(nodes: &[Node]) -> Option<Place> {
 
 impl JestCalls {
     pub fn new(on: &[&str]) -> Option<Self> {
-        let rules = JestCalls { title: on.contains(&TITLE), describe: on.contains(&DESCRIBE) };
+        let rules = JestCalls {
+            title: on.contains(&TITLE),
+            describe: on.contains(&DESCRIBE),
+        };
         (rules.title || rules.describe).then_some(rules)
     }
 
@@ -124,7 +137,9 @@ impl JestCalls {
 }
 
 fn title(node: Node, kind: Kind, name: &str, members: &[Node], source: &str, found: &mut Found) {
-    let Some(argument) = node.nodes("arguments").first().copied() else { return };
+    let Some(argument) = node.nodes("arguments").first().copied() else {
+        return;
+    };
     let Some(title) = string_node(Some(argument)) else {
         let joined = argument.is("BinaryExpression") && has_string_operand(argument);
         if !joined && !argument.is("TemplateLiteral") {
@@ -137,20 +152,41 @@ fn title(node: Node, kind: Kind, name: &str, members: &[Node], source: &str, fou
         found.push((TITLE, range(node), format!("{function} should not have an empty title")));
         return;
     }
-    let each = members.iter().find(|member| accessor(Some(**member)).as_deref() == Some("each"));
-    if each.and_then(Node::parent).and_then(|parent| parent.parent()).is_some_and(|grand| grand.is("CallExpression"))
+    let each = members
+        .iter()
+        .find(|member| accessor(Some(**member)).as_deref() == Some("each"));
+    if each
+        .and_then(Node::parent)
+        .and_then(|parent| parent.parent())
+        .is_some_and(|grand| grand.is("CallExpression"))
         && let Some(specifier) = unknown_specifier(&title)
     {
-        found.push((TITLE, range(argument), format!("\"{specifier}\" is not a valid format specifier")));
+        found.push((
+            TITLE,
+            range(argument),
+            format!("\"{specifier}\" is not a valid format specifier"),
+        ));
     }
     let text = quoted(argument, &title, source);
     let (start, end) = (argument.start(), argument.end());
     if trimmed(&title).len() != title.len() {
-        found.push((TITLE, Place::Fix(start, end, without_spaces(&text)), "should not have leading or trailing spaces".to_string()));
+        found.push((
+            TITLE,
+            Place::Fix(start, end, without_spaces(&text)),
+            "should not have leading or trailing spaces".to_string(),
+        ));
     }
     let unprefixed = name.strip_prefix(['f', 'x']).unwrap_or(name);
-    if title.split(' ').next().is_some_and(|word| word.to_lowercase() == unprefixed) {
-        found.push((TITLE, Place::Fix(start, end, without_prefix(&text)), "should not have duplicate prefix".to_string()));
+    if title
+        .split(' ')
+        .next()
+        .is_some_and(|word| word.to_lowercase() == unprefixed)
+    {
+        found.push((
+            TITLE,
+            Place::Fix(start, end, without_prefix(&text)),
+            "should not have duplicate prefix".to_string(),
+        ));
     }
 }
 
@@ -172,16 +208,33 @@ fn describe_callback(node: Node, members: &[Node], found: &mut Found) {
         found.push((DESCRIBE, range(callback), "No async describe callback".to_string()));
     }
     let params = callback.nodes("params");
-    if members.iter().all(|member| accessor(Some(*member)).as_deref() != Some("each")) && !params.is_empty() {
-        found.extend(span(&params).map(|place| (DESCRIBE, place, "Unexpected argument(s) in describe callback".to_string())));
+    if members
+        .iter()
+        .all(|member| accessor(Some(*member)).as_deref() != Some("each"))
+        && !params.is_empty()
+    {
+        found.extend(span(&params).map(|place| {
+            (
+                DESCRIBE,
+                place,
+                "Unexpected argument(s) in describe callback".to_string(),
+            )
+        }));
     }
     let Some(body) = callback.node("body") else { return };
-    let chained_call = body.is("ChainExpression") && body.node("expression").is_some_and(|expression| expression.is("CallExpression"));
+    let chained_call = body.is("ChainExpression")
+        && body
+            .node("expression")
+            .is_some_and(|expression| expression.is("CallExpression"));
     if body.is("CallExpression") || chained_call {
         found.push((DESCRIBE, range(callback), RETURN_IN_DESCRIBE.to_string()));
     }
     if body.is("BlockStatement") {
-        for statement in body.nodes("body").into_iter().filter(|statement| statement.is("ReturnStatement")) {
+        for statement in body
+            .nodes("body")
+            .into_iter()
+            .filter(|statement| statement.is("ReturnStatement"))
+        {
             found.push((DESCRIBE, range(statement), RETURN_IN_DESCRIBE.to_string()));
         }
     }

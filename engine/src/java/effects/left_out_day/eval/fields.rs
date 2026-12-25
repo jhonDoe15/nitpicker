@@ -17,22 +17,30 @@ impl Eval<'_> {
         let mut next = self.program.index.node(class);
         while let Some(loaded) = next.filter(|_| found.len() < 20) {
             found.push(loaded.clone());
-            next = loaded.class.super_name.as_ref().and_then(|name| self.program.index.node(name));
+            next = loaded
+                .class
+                .super_name
+                .as_ref()
+                .and_then(|name| self.program.index.node(name));
         }
         found
     }
 
     pub fn field(&self, class: &str, name: &str) -> Option<(Arc<Loaded>, usize)> {
         let place = |loaded: &Arc<Loaded>| loaded.class.fields.iter().position(|field| &*field.name == name);
-        self.lineage(class).into_iter().find_map(|loaded| place(&loaded).map(|at| (loaded, at)))
+        self.lineage(class)
+            .into_iter()
+            .find_map(|loaded| place(&loaded).map(|at| (loaded, at)))
     }
 
     pub fn ask_field<T>(&self, class: &str, name: &str, ask: impl Fn(&Loaded, &Field) -> T) -> Option<T> {
-        self.field(class, name).map(|(loaded, at)| ask(&loaded, &loaded.class.fields[at]))
+        self.field(class, name)
+            .map(|(loaded, at)| ask(&loaded, &loaded.class.fields[at]))
     }
 
     pub fn declaring(&self, class: &Arc<str>, name: &str) -> Arc<str> {
-        self.field(class, name).map_or_else(|| class.clone(), |(loaded, _)| loaded.class.name.clone())
+        self.field(class, name)
+            .map_or_else(|| class.clone(), |(loaded, _)| loaded.class.name.clone())
     }
 
     pub fn writes(&self, class: &Arc<str>, name: &Arc<str>) -> &[(Rc<MethodFlow>, usize)] {
@@ -51,9 +59,18 @@ impl Eval<'_> {
     }
 
     pub fn read(&self, of: Id, desc: Option<&str>, name: &str) -> Id {
-        let Some(class) = desc.and_then(object_name) else { return UNKNOWN };
+        let Some(class) = desc.and_then(object_name) else {
+            return UNKNOWN;
+        };
         let class = self.declaring(&Arc::from(class), name);
-        self.named(self.exprs.add(Expr::Field { of, class, name: Arc::from(name) }), name)
+        self.named(
+            self.exprs.add(Expr::Field {
+                of,
+                class,
+                name: Arc::from(name),
+            }),
+            name,
+        )
     }
 
     pub fn written(&self, flow: &Rc<MethodFlow>, index: usize) -> Id {

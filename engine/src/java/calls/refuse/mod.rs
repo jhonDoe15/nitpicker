@@ -84,15 +84,32 @@ const STEREOTYPES: &[&str] = &[
     "XmlRootElement",
 ];
 const CLOSERS: &[&str] = &["close", "shutdown"];
-const SERIALIZATION: &[&str] = &["writeObject", "readObject", "readObjectNoData", "writeReplace", "readResolve"];
-const OF_OBJECT: &[(&str, usize)] = &[("equals", 1), ("hashCode", 0), ("toString", 0), ("clone", 0), ("finalize", 0)];
+const SERIALIZATION: &[&str] = &[
+    "writeObject",
+    "readObject",
+    "readObjectNoData",
+    "writeReplace",
+    "readResolve",
+];
+const OF_OBJECT: &[(&str, usize)] = &[
+    ("equals", 1),
+    ("hashCode", 0),
+    ("toString", 0),
+    ("clone", 0),
+    ("finalize", 0),
+];
 
 pub type Subclasses = HashMap<String, Vec<String>>;
 
 pub fn subclasses(project: &JavaProject) -> Subclasses {
     let mut found = Subclasses::new();
     for class in project.sources.keys() {
-        for ancestor in project.index.lineage(class).iter().filter(|ancestor| *ancestor != class) {
+        for ancestor in project
+            .index
+            .lineage(class)
+            .iter()
+            .filter(|ancestor| *ancestor != class)
+        {
             found.entry(ancestor.clone()).or_default().push(class.clone());
         }
     }
@@ -137,7 +154,9 @@ fn dispatch(project: &JavaProject, subclasses: &Subclasses, method: &Method) -> 
     }
     for sub in subclasses.get(class).into_iter().flatten() {
         let mixed = project.index.lineage(sub);
-        let other = mixed.iter().filter(|ancestor| *ancestor != sub && !lineage.contains(ancestor));
+        let other = mixed
+            .iter()
+            .filter(|ancestor| *ancestor != sub && !lineage.contains(ancestor));
         if library(project, other, method) {
             return Some("overrides");
         }
@@ -148,7 +167,9 @@ fn dispatch(project: &JavaProject, subclasses: &Subclasses, method: &Method) -> 
 fn overriding(project: &JavaProject, method: &Method) -> bool {
     let class = &method.info.name;
     let lineage = project.index.lineage(class);
-    lineage.iter().any(|ancestor| ancestor != class && declares(project, ancestor, method.name, method.parameters))
+    lineage
+        .iter()
+        .any(|ancestor| ancestor != class && declares(project, ancestor, method.name, method.parameters))
 }
 
 fn unfamiliar(resolver: &Resolver, declaration: Node) -> bool {
@@ -169,12 +190,19 @@ const PERSISTED: &[&str] = &["Embeddable", "Entity", "MappedSuperclass"];
 const MARSHAL_CALLBACKS: &[&str] = &["afterMarshal", "afterUnmarshal", "beforeMarshal", "beforeUnmarshal"];
 
 fn annotated(resolver: &Resolver, declaration: Node, names: &[&str]) -> bool {
-    resolver.annotation_names(declaration).iter().any(|name| names.contains(&simple_name(name)))
+    resolver
+        .annotation_names(declaration)
+        .iter()
+        .any(|name| names.contains(&simple_name(name)))
 }
 
 fn accessor(method: &Method, persisted: bool) -> bool {
-    let after =
-        |prefix: &str| method.name.strip_prefix(prefix).is_some_and(|rest| rest.starts_with(char::is_uppercase));
+    let after = |prefix: &str| {
+        method
+            .name
+            .strip_prefix(prefix)
+            .is_some_and(|rest| rest.starts_with(char::is_uppercase))
+    };
     (persisted || has_modifier(method.node, "public"))
         && !has_modifier(method.node, "static")
         && (((after("get") || after("is")) && method.parameters == 0) || (after("set") && method.parameters == 1))
@@ -193,7 +221,10 @@ pub fn declaration(
     if let Some(reason) = dispatch(project, subclasses, method) {
         return Some(reason);
     }
-    let marked = resolver.annotation_names(node).iter().any(|name| name.ends_with("Override"));
+    let marked = resolver
+        .annotation_names(node)
+        .iter()
+        .any(|name| name.ends_with("Override"));
     if marked && !overriding(project, method) {
         return Some("overrides");
     }
@@ -209,7 +240,12 @@ pub fn declaration(
         enclosing.push(at);
         current = crate::engine::source::parent(at);
     }
-    let types = || enclosing.iter().skip(1).filter(|at| at.kind().ends_with("_declaration"));
+    let types = || {
+        enclosing
+            .iter()
+            .skip(1)
+            .filter(|at| at.kind().ends_with("_declaration"))
+    };
     let closer = method.parameters == 0 && CLOSERS.contains(&method.name);
     let framework = types().any(|at| calling(resolver, *at) || (closer && annotated(resolver, *at, STEREOTYPES)));
     let written = node.child_by_field_name("body").is_some() && !private;
@@ -218,7 +254,11 @@ pub fn declaration(
     let persisted = types().any(|at| annotated(resolver, *at, PERSISTED));
     let launched = method.name == "main" && has_modifier(node, "static");
     let tested = method.name.starts_with("test")
-        && project.index.lineage(&method.info.name).iter().any(|ancestor| ancestor == "junit.framework.TestCase");
+        && project
+            .index
+            .lineage(&method.info.name)
+            .iter()
+            .any(|ancestor| ancestor == "junit.framework.TestCase");
     let serialized = private && SERIALIZATION.contains(&method.name);
     if request.entries.contains(&unit.relative)
         || launched

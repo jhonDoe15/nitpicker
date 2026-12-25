@@ -10,7 +10,10 @@ fn is_library(types: &mut Types, kind: &Type, names: &[&str]) -> bool {
     kind.symbol.is_some()
         && types.symbol(kind).is_some_and(|symbol| {
             names.contains(&symbol.name.as_str())
-                && symbol.declarations.first().is_some_and(|declaration| types.file_kind(declaration).default_library)
+                && symbol
+                    .declarations
+                    .first()
+                    .is_some_and(|declaration| types.file_kind(declaration).default_library)
         })
 }
 
@@ -39,14 +42,18 @@ pub fn declares<'v>(
 ) -> bool {
     let place = match owner {
         Owner::Hole(name) => part(name),
-        Owner::Global(name) => {
-            node.subtree().find(|child| child.is("Identifier") && child.name().as_deref() == Some(name.as_str()))
-        }
+        Owner::Global(name) => node
+            .subtree()
+            .find(|child| child.is("Identifier") && child.name().as_deref() == Some(name.as_str())),
     };
     let Some(place) = place else { return false };
     let mut types = facts.types.borrow_mut();
-    let Some(kind) = types.type_at(place.start(), place.end()) else { return false };
-    let Some(kind) = types.non_nullable(&kind) else { return false };
+    let Some(kind) = types.type_at(place.start(), place.end()) else {
+        return false;
+    };
+    let Some(kind) = types.non_nullable(&kind) else {
+        return false;
+    };
     let kinds = types.parts(&kind);
     kinds.iter().all(|kind| types.property(kind, method).is_some())
 }

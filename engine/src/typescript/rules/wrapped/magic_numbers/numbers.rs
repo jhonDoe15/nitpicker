@@ -12,7 +12,11 @@ const MAX_ARRAY_LENGTH: f64 = 4_294_967_295.0;
 
 fn big(negative: bool, digits: &str) -> Number {
     let digits = digits.trim_start_matches('0');
-    if digits.is_empty() { Number::Big(false, "0".into()) } else { Number::Big(negative, digits.into()) }
+    if digits.is_empty() {
+        Number::Big(false, "0".into())
+    } else {
+        Number::Big(negative, digits.into())
+    }
 }
 
 impl Number {
@@ -34,7 +38,10 @@ impl Number {
                     Some(b'+') => (false, &text[1..]),
                     _ => (false, text),
                 };
-                digits.bytes().all(|byte| byte.is_ascii_digit()).then(|| big(negative, digits))
+                digits
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit())
+                    .then(|| big(negative, digits))
             }
             _ => None,
         }
@@ -57,8 +64,12 @@ impl Number {
     /// `Number.isInteger(value) || typeof value === 'bigint'`, at least 0 and below the longest array.
     pub fn is_array_index(&self) -> bool {
         match self {
-            Number::Float(value) => value.fract() == 0.0 && value.is_finite() && *value >= 0.0 && *value < MAX_ARRAY_LENGTH,
-            Number::Big(negative, digits) => !negative && digits.parse::<f64>().is_ok_and(|value| value < MAX_ARRAY_LENGTH),
+            Number::Float(value) => {
+                value.fract() == 0.0 && value.is_finite() && *value >= 0.0 && *value < MAX_ARRAY_LENGTH
+            }
+            Number::Big(negative, digits) => {
+                !negative && digits.parse::<f64>().is_ok_and(|value| value < MAX_ARRAY_LENGTH)
+            }
         }
     }
 }

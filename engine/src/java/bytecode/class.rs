@@ -142,7 +142,11 @@ impl ClassFile {
         let fields_at = interfaces_at + 2 * interface_count;
         let methods_at = skip_members(&pool, fields_at)?;
         let attributes_at = skip_members(&pool, methods_at)?;
-        let mut class = ClassFile { minor: pool.u2(4)?, major: pool.u2(6)?, ..ClassFile::default() };
+        let mut class = ClassFile {
+            minor: pool.u2(4)?,
+            major: pool.u2(6)?,
+            ..ClassFile::default()
+        };
         let mut common = Common::default();
         let mut bootstrap = None;
         attributes(&pool, attributes_at, |name, at, length| {
@@ -179,7 +183,9 @@ impl ClassFile {
         class.access = u32::from(pool.u2(header)?) | common.flags;
         class.name = pool.class(header + 2)?;
         class.super_name = pool.optional_class(header + 4)?;
-        class.interfaces = (0..interface_count).map(|at| pool.class(interfaces_at + 2 * at)).collect::<Read<_>>()?;
+        class.interfaces = (0..interface_count)
+            .map(|at| pool.class(interfaces_at + 2 * at))
+            .collect::<Read<_>>()?;
         class.signature = common.signature;
         class.visible_annotations = common.visible;
         class.invisible_annotations = common.invisible;
@@ -212,7 +218,12 @@ fn inner_classes(pool: &Pool, at: usize) -> Read<Vec<InnerClass>> {
     let entry = |position: usize| {
         let at = at + 2 + 8 * position;
         let (outer_name, inner_name) = (pool.optional_class(at + 2)?, pool.optional_text(at + 4)?);
-        Ok(InnerClass { name: pool.class(at)?, outer_name, inner_name, access: pool.u2(at + 6)? })
+        Ok(InnerClass {
+            name: pool.class(at)?,
+            outer_name,
+            inner_name,
+            access: pool.u2(at + 6)?,
+        })
     };
     (0..usize::from(pool.u2(at)?)).map(entry).collect()
 }
@@ -228,7 +239,11 @@ fn bootstrap_methods(pool: &Pool, at: usize) -> Read<Vec<usize>> {
 }
 
 fn field(pool: &Pool, at: usize) -> Read<(Field, usize)> {
-    let mut field = Field { name: pool.text(at + 2)?, desc: pool.text(at + 4)?, ..Field::default() };
+    let mut field = Field {
+        name: pool.text(at + 2)?,
+        desc: pool.text(at + 4)?,
+        ..Field::default()
+    };
     let mut common = Common::default();
     let end = attributes(pool, at + 6, |name, at, _| {
         if !common.take(pool, name, at)? && name == "ConstantValue" {
@@ -251,13 +266,20 @@ fn by_parameter(desc: &str, found: Vec<(usize, Annotation)>) -> Read<Vec<Vec<Ann
     }
     let mut lists = vec![Vec::new(); super::descriptor::argument_count(desc)];
     for (parameter, annotation) in found {
-        lists.get_mut(parameter).ok_or(Malformed("annotation on a parameter the descriptor lacks"))?.push(annotation);
+        lists
+            .get_mut(parameter)
+            .ok_or(Malformed("annotation on a parameter the descriptor lacks"))?
+            .push(annotation);
     }
     Ok(lists)
 }
 
 fn method(pool: &Pool, at: usize, options: Options) -> Read<(Method, usize)> {
-    let mut method = Method { name: pool.text(at + 2)?, desc: pool.text(at + 4)?, ..Method::default() };
+    let mut method = Method {
+        name: pool.text(at + 2)?,
+        desc: pool.text(at + 4)?,
+        ..Method::default()
+    };
     let mut common = Common::default();
     let mut code_at = None;
     let (mut visible, mut invisible) = (Vec::new(), Vec::new());
@@ -269,13 +291,20 @@ fn method(pool: &Pool, at: usize, options: Options) -> Read<(Method, usize)> {
             "Code" if !options.skip_code => code_at = Some((at, length)),
             "Exceptions" => {
                 let count = usize::from(pool.u2(at)?);
-                method.exceptions = (0..count).map(|position| pool.class(at + 2 + 2 * position)).collect::<Read<_>>()?;
+                method.exceptions = (0..count)
+                    .map(|position| pool.class(at + 2 + 2 * position))
+                    .collect::<Read<_>>()?;
             }
             "AnnotationDefault" => method.annotation_default = Some(annotations::element(pool, at, 0)?.0),
             "RuntimeVisibleParameterAnnotations" => visible = annotations::parameters(pool, at)?,
             "RuntimeInvisibleParameterAnnotations" => invisible = annotations::parameters(pool, at)?,
             "MethodParameters" if !options.skip_debug => {
-                let entry = |position: usize| Ok((pool.optional_text(at + 1 + 4 * position)?, pool.u2(at + 3 + 4 * position)?));
+                let entry = |position: usize| {
+                    Ok((
+                        pool.optional_text(at + 1 + 4 * position)?,
+                        pool.u2(at + 3 + 4 * position)?,
+                    ))
+                };
                 method.parameters = (0..usize::from(pool.u1(at)?)).map(entry).collect::<Read<_>>()?;
             }
             _ => {}

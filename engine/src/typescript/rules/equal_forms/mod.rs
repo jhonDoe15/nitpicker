@@ -22,8 +22,14 @@ pub const FULL_LIST: &str = "no-full-list-for-early-answer";
 pub const KEY_LIST: &str = "no-key-list-lookup";
 const LONGEST: usize = 60;
 /// Expressions that need no parentheses as an operand or in front of a method.
-const STANDS_ALONE: [&str; 6] =
-    ["CallExpression", "Identifier", "Literal", "MemberExpression", "TSNonNullExpression", "ThisExpression"];
+const STANDS_ALONE: [&str; 6] = [
+    "CallExpression",
+    "Identifier",
+    "Literal",
+    "MemberExpression",
+    "TSNonNullExpression",
+    "ThisExpression",
+];
 
 /// What a condition can look at: the file, its names and the compiler's types.
 #[derive(Clone, Copy)]
@@ -35,19 +41,28 @@ pub struct Facts<'a> {
 
 impl Facts<'_> {
     pub fn source(&self, node: Node) -> &str {
-        self.text.get(node.start() as usize..node.end() as usize).unwrap_or_default()
+        self.text
+            .get(node.start() as usize..node.end() as usize)
+            .unwrap_or_default()
     }
 }
 
 fn shown(source: &str) -> String {
     let line = source.split_whitespace().collect::<Vec<_>>().join(" ");
-    if line.chars().count() > LONGEST { line.chars().take(LONGEST - 1).collect::<String>() + "…" } else { line }
+    if line.chars().count() > LONGEST {
+        line.chars().take(LONGEST - 1).collect::<String>() + "…"
+    } else {
+        line
+    }
 }
 
 fn message(facts: Facts, entry: &Entry, node: Node, env: &Env) -> String {
     let named = crate::custom::matcher::metavariables::pattern();
     let filled = named.replace_all(&entry.pair.message, |found: &regex::Captures| {
-        let taken = env.iter().find(|(name, _)| *name == &found[1]).and_then(|(_, nodes)| nodes.first());
+        let taken = env
+            .iter()
+            .find(|(name, _)| *name == &found[1])
+            .and_then(|(_, nodes)| nodes.first());
         let hole = found.get(0).expect("a match");
         let (before, after) = (&entry.pair.message[..hole.start()], &entry.pair.message[hole.end()..]);
         taken.map_or_else(
@@ -56,7 +71,11 @@ fn message(facts: Facts, entry: &Entry, node: Node, env: &Env) -> String {
                 let part = node.view.at(*index);
                 let text = shown(facts.source(part));
                 let is_operand = after.starts_with('.') || before.ends_with("=== ");
-                if is_operand && !STANDS_ALONE.contains(&part.kind()) { format!("({text})") } else { text }
+                if is_operand && !STANDS_ALONE.contains(&part.kind()) {
+                    format!("({text})")
+                } else {
+                    text
+                }
             },
         )
     });
@@ -76,13 +95,22 @@ fn finding(facts: Facts, rule: &str, node: Node) -> Option<String> {
 }
 
 fn check(context: &mut Context, rule: &'static str) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     if !is_strict_null_checks(&types.borrow().session.project.options) {
         return;
     }
-    let facts = Facts { scopes, types, text: context.file.text };
+    let facts = Facts {
+        scopes,
+        types,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression") || node.is("ChainExpression")) {
+    for node in view
+        .nodes()
+        .filter(|node| node.is("CallExpression") || node.is("ChainExpression"))
+    {
         if let Some(message) = finding(facts, rule, node) {
             found.push((node.start(), node.end(), message));
         }

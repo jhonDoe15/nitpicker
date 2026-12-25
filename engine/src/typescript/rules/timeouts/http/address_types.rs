@@ -23,8 +23,21 @@ pub fn is_written_address<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
         return false;
     }
     let definitions = defs(scopes, target);
-    let [definition] = definitions.as_slice() else { return false };
-    let declares = matches!(definition.kind, DefKind::Parameter | DefKind::Variable) && definition.name.is("Identifier");
-    let stated = definition.name.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation")).map(unparenthesized_type);
-    stated.filter(|_| declares).is_some_and(|stated| if stated.is("TSUnionType") { stated.nodes("types").into_iter().all(is_address_type) } else { is_address_type(stated) })
+    let [definition] = definitions.as_slice() else {
+        return false;
+    };
+    let declares =
+        matches!(definition.kind, DefKind::Parameter | DefKind::Variable) && definition.name.is("Identifier");
+    let stated = definition
+        .name
+        .node("typeAnnotation")
+        .and_then(|annotation| annotation.node("typeAnnotation"))
+        .map(unparenthesized_type);
+    stated.filter(|_| declares).is_some_and(|stated| {
+        if stated.is("TSUnionType") {
+            stated.nodes("types").into_iter().all(is_address_type)
+        } else {
+            is_address_type(stated)
+        }
+    })
 }

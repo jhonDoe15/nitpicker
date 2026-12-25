@@ -20,9 +20,15 @@ fn a_regular_expression_that_does_not_compile_hides_nothing() {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&case);
-    let rules: Vec<&str> = report["findings"].as_array().expect("findings").iter().filter_map(|finding| finding["rule"].as_str()).collect();
+    let rules: Vec<&str> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter_map(|finding| finding["rule"].as_str())
+        .collect();
     assert_eq!(rules, ["DM_BOOLEAN_CTOR"]);
 }
 
@@ -31,7 +37,14 @@ fn every_pattern_has_an_abbreviation_and_a_category() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/java/spotbugs");
     let patterns = std::fs::read_to_string(folder.join("patterns.txt")).expect("patterns");
     let names = std::fs::read_to_string(folder.join("suppression/names.txt")).expect("names");
-    let named: Vec<&str> = names.lines().filter(|line| line.split(' ').count() == 3).filter_map(|line| line.split(' ').next()).collect();
-    let missing: Vec<&str> = patterns.lines().filter(|pattern| !pattern.is_empty() && !named.contains(pattern)).collect();
+    let named: Vec<&str> = names
+        .lines()
+        .filter(|line| line.split(' ').count() == 3)
+        .filter_map(|line| line.split(' ').next())
+        .collect();
+    let missing: Vec<&str> = patterns
+        .lines()
+        .filter(|pattern| !pattern.is_empty() && !named.contains(pattern))
+        .collect();
     assert!(missing.is_empty(), "add to suppression/names.txt: {missing:?}");
 }

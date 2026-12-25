@@ -2,17 +2,47 @@ use crate::rust::rules::per_item::batch::{Statement, within};
 use crate::rust::rules::per_item::queries::queried;
 use crate::rust::rules::support::{View, arguments, declaration};
 
-const ELSEWHERE: &[&str] =
-    &["information_schema", "pg_", "sqlite_", "current_setting", "set_config", "nextval", "migration"];
-const LOCKED: &[&str] =
-    &[" limit ", " for update", " for no key update", " for share", " for key share", "skip locked"];
+const ELSEWHERE: &[&str] = &[
+    "information_schema",
+    "pg_",
+    "sqlite_",
+    "current_setting",
+    "set_config",
+    "nextval",
+    "migration",
+];
+const LOCKED: &[&str] = &[
+    " limit ",
+    " for update",
+    " for no key update",
+    " for share",
+    " for key share",
+    "skip locked",
+];
 const PER_ITEM: &[&str] = &["!=", "not (", "@@", " % "];
 const MARKERS: &[&str] = &["cursor", "checkpoint", "watermark", "offset", "progress"];
-const RANGES: &[&str] = &["<", ">", " between ", " like ", " ilike ", "~", " any(", " any (", " in ("];
+const RANGES: &[&str] = &[
+    "<",
+    ">",
+    " between ",
+    " like ",
+    " ilike ",
+    "~",
+    " any(",
+    " any (",
+    " in (",
+];
 
 fn literal(view: &View, node: u32) -> Option<String> {
-    let found = view.below(node).find(|inner| matches!(view.kind(*inner), "string_literal" | "raw_string_literal"))?;
-    Some(view.text(found).trim_start_matches(['r', '#', '"']).trim_end_matches(['"', '#']).to_string())
+    let found = view
+        .below(node)
+        .find(|inner| matches!(view.kind(*inner), "string_literal" | "raw_string_literal"))?;
+    Some(
+        view.text(found)
+            .trim_start_matches(['r', '#', '"'])
+            .trim_end_matches(['"', '#'])
+            .to_string(),
+    )
 }
 
 fn named(view: &View, node: u32) -> Option<u32> {
@@ -21,7 +51,10 @@ fn named(view: &View, node: u32) -> Option<u32> {
         return view.field(held, "value");
     }
     view.all().find(|item| {
-        view.kind(*item) == "const_item" && view.field(*item, "name").is_some_and(|at| view.text(at) == view.text(name))
+        view.kind(*item) == "const_item"
+            && view
+                .field(*item, "name")
+                .is_some_and(|at| view.text(at) == view.text(name))
     })
 }
 
@@ -44,7 +77,11 @@ fn names(view: &View, node: u32) -> Vec<String> {
         match view.kind(inner) {
             "identifier" => found.push(view.text(inner).to_string()),
             "string_literal" | "raw_string_literal" => {
-                let held = view.text(inner).split('{').skip(1).filter_map(|part| part.split(['}', ':']).next());
+                let held = view
+                    .text(inner)
+                    .split('{')
+                    .skip(1)
+                    .filter_map(|part| part.split(['}', ':']).next());
                 found.extend(held.filter(|name| !name.is_empty()).map(str::to_string));
             }
             _ => {}
@@ -54,13 +91,16 @@ fn names(view: &View, node: u32) -> Vec<String> {
 }
 
 fn settled_in(view: &View, scope: u32, node: u32, steps: usize) -> bool {
-    names(view, node).into_iter().filter_map(|name| declaration(view, node, &name)).any(|held| {
-        let fixed = view.kind(held) == "let_declaration" && !view.text(held).starts_with("let mut ");
-        match view.field(held, "value").filter(|_| fixed && steps > 0) {
-            Some(value) => settled_in(view, scope, value, steps - 1),
-            None => within(view, scope, held),
-        }
-    })
+    names(view, node)
+        .into_iter()
+        .filter_map(|name| declaration(view, node, &name))
+        .any(|held| {
+            let fixed = view.kind(held) == "let_declaration" && !view.text(held).starts_with("let mut ");
+            match view.field(held, "value").filter(|_| fixed && steps > 0) {
+                Some(value) => settled_in(view, scope, value, steps - 1),
+                None => within(view, scope, held),
+            }
+        })
 }
 
 pub fn given(view: &View, links: &[u32]) -> Option<u32> {
@@ -75,7 +115,9 @@ pub fn differs_in(view: &View, scope: u32, given: u32) -> bool {
 pub fn table(sql: &str) -> Option<&str> {
     let verbs = ["insert into ", "delete from ", "update ", "replace into "];
     let rest = verbs.iter().find_map(|verb| sql.strip_prefix(verb));
-    rest.or_else(|| sql.split_once(" from ").map(|(_, rest)| rest))?.split([' ', '(', ',']).next()
+    rest.or_else(|| sql.split_once(" from ").map(|(_, rest)| rest))?
+        .split([' ', '(', ','])
+        .next()
 }
 
 pub fn marks_progress(sql: &str) -> bool {
@@ -94,7 +136,14 @@ fn placeholder(clause: &str) -> bool {
 
 pub fn plain(written: &str) -> String {
     let spaced = written.replace("\\n", " ").replace('\\', " ");
-    format!("{} ", spaced.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase())
+    format!(
+        "{} ",
+        spaced
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_ascii_lowercase()
+    )
 }
 
 pub fn shape(written: &str) -> Option<Statement> {

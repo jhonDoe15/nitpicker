@@ -11,7 +11,8 @@ const COERCIONS: [&str; 2] = ["Number", "String"];
 
 fn index_position(method: &str) -> Option<usize> {
     match method {
-        "every" | "filter" | "find" | "findIndex" | "findLast" | "findLastIndex" | "flatMap" | "forEach" | "map" | "some" => Some(1),
+        "every" | "filter" | "find" | "findIndex" | "findLast" | "findLastIndex" | "flatMap" | "forEach" | "map"
+        | "some" => Some(1),
         "reduce" | "reduceRight" => Some(2),
         _ => None,
     }
@@ -21,30 +22,63 @@ fn index_position(method: &str) -> Option<usize> {
 /// index is its only possible key.
 fn is_placeholder_list(scopes: &Scopes, node: Node, depth: usize) -> bool {
     let node = unwrap(node);
-    let is_array = |callee: Option<Node>| callee.is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Array"));
+    let is_array = |callee: Option<Node>| {
+        callee.is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Array"))
+    };
     match node.kind() {
-        "CallExpression" | "NewExpression" if is_array(node.node("callee").map(unwrap)) => node.list("arguments").len() == 1,
+        "CallExpression" | "NewExpression" if is_array(node.node("callee").map(unwrap)) => {
+            node.list("arguments").len() == 1
+        }
         "CallExpression" => {
-            let Some(callee) = node.node("callee").map(unwrap).filter(|callee| callee.is("MemberExpression") && !callee.flag("computed")) else { return false };
+            let Some(callee) = node
+                .node("callee")
+                .map(unwrap)
+                .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))
+            else {
+                return false;
+            };
             let method = callee.node("property").and_then(|property| property.name());
             let object = callee.node("object");
             match method.as_deref() {
                 Some("fill" | "keys") => object.is_some_and(|object| is_placeholder_list(scopes, object, depth)),
-                Some("from") => is_array(object.map(unwrap)) && node.list("arguments").first().copied().flatten().is_some_and(is_length_object),
+                Some("from") => {
+                    is_array(object.map(unwrap))
+                        && node
+                            .list("arguments")
+                            .first()
+                            .copied()
+                            .flatten()
+                            .is_some_and(is_length_object)
+                }
                 _ => false,
             }
         }
         "ArrayExpression" => match node.list("elements").as_slice() {
-            [Some(spread)] => spread.is("SpreadElement") && spread.node("argument").is_some_and(|inner| is_placeholder_list(scopes, inner, depth)),
+            [Some(spread)] => {
+                spread.is("SpreadElement")
+                    && spread
+                        .node("argument")
+                        .is_some_and(|inner| is_placeholder_list(scopes, inner, depth))
+            }
             _ => false,
         },
         "Identifier" if depth < 4 => {
             let definitions = defs(scopes, node);
-            let [definition] = definitions.as_slice() else { return false };
-            let constant = definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
+            let [definition] = definitions.as_slice() else {
+                return false;
+            };
+            let constant = definition
+                .node
+                .parent()
+                .and_then(|declaration| declaration.text("kind"))
+                .as_deref()
+                == Some("const");
             definition.kind == DefKind::Variable
                 && constant
-                && definition.node.node("init").is_some_and(|init| is_placeholder_list(scopes, init, depth + 1))
+                && definition
+                    .node
+                    .node("init")
+                    .is_some_and(|init| is_placeholder_list(scopes, init, depth + 1))
         }
         _ => false,
     }
@@ -64,7 +98,9 @@ fn is_index(context: &Context, scopes: &Scopes, node: Node) -> bool {
     if !node.is("Identifier") {
         return false;
     }
-    let Some(definition) = defs(scopes, node).into_iter().next() else { return false };
+    let Some(definition) = defs(scopes, node).into_iter().next() else {
+        return false;
+    };
     if definition.kind != DefKind::Parameter {
         return false;
     }
@@ -73,21 +109,41 @@ fn is_index(context: &Context, scopes: &Scopes, node: Node) -> bool {
         return false;
     }
     let mut argument = callback;
-    while let Some(parent) = argument.parent().filter(|parent| TYPE_EXPRESSIONS.contains(&parent.kind())) {
+    while let Some(parent) = argument
+        .parent()
+        .filter(|parent| TYPE_EXPRESSIONS.contains(&parent.kind()))
+    {
         argument = parent;
     }
-    let Some(call) = argument.parent().filter(|parent| parent.is("CallExpression")) else { return false };
-    let Some(callee) = call.node("callee").map(unwrap).filter(|callee| callee.is("MemberExpression")) else { return false };
-    let Some(property) = callee.node("property").filter(|property| property.is("Identifier")) else { return false };
-    let Some(position) = property.name().and_then(|name| index_position(&name)) else { return false };
-    if callee.node("object").is_some_and(|object| is_placeholder_list(scopes, object, 0)) {
+    let Some(call) = argument.parent().filter(|parent| parent.is("CallExpression")) else {
+        return false;
+    };
+    let Some(callee) = call
+        .node("callee")
+        .map(unwrap)
+        .filter(|callee| callee.is("MemberExpression"))
+    else {
+        return false;
+    };
+    let Some(property) = callee.node("property").filter(|property| property.is("Identifier")) else {
+        return false;
+    };
+    let Some(position) = property.name().and_then(|name| index_position(&name)) else {
+        return false;
+    };
+    if callee
+        .node("object")
+        .is_some_and(|object| is_placeholder_list(scopes, object, 0))
+    {
         return false;
     }
     let children = is_api(context, callee, "Children.map") || is_api(context, callee, "Children.forEach");
     if call.list("arguments").get(usize::from(children)).copied().flatten() != Some(argument) {
         return false;
     }
-    let Some(param) = callback.list("params").get(position).copied().flatten() else { return false };
+    let Some(param) = callback.list("params").get(position).copied().flatten() else {
+        return false;
+    };
     param == definition.name || (param.is("AssignmentPattern") && param.node("left") == Some(definition.name))
 }
 
@@ -123,7 +179,9 @@ fn key_indexes<'s>(context: &Context, scopes: &Scopes<'_, 's>, node: Node<'s>, f
             }
         }
         "CallExpression" => {
-            let Some(callee) = node.node("callee").map(unwrap) else { return };
+            let Some(callee) = node.node("callee").map(unwrap) else {
+                return;
+            };
             if callee.is("MemberExpression") && callee_name(node).as_deref() == Some("toString") {
                 if let Some(object) = callee.node("object").filter(index) {
                     found.push(object);
@@ -131,7 +189,8 @@ fn key_indexes<'s>(context: &Context, scopes: &Scopes<'_, 's>, node: Node<'s>, f
                 }
             }
             let argument = node.list("arguments").first().copied().flatten();
-            let coerced = callee.is("Identifier") && callee.name().is_some_and(|name| COERCIONS.contains(&name.as_ref()));
+            let coerced =
+                callee.is("Identifier") && callee.name().is_some_and(|name| COERCIONS.contains(&name.as_ref()));
             if let Some(argument) = argument.filter(|argument| coerced && index(argument)) {
                 found.push(argument);
             }
@@ -157,9 +216,16 @@ fn is_key_property(property: Node) -> bool {
     if !property.is("Property") || property.flag("computed") {
         return false;
     }
-    let Some(key) = property.node("key").map(unwrap) else { return false };
+    let Some(key) = property.node("key").map(unwrap) else {
+        return false;
+    };
     (key.is("Identifier") && key.name().as_deref() == Some("key"))
-        || (key.is("Literal") && matches!(key.get("value"), crate::typescript::rules::support::view::Value::Text(..)) && key.text("value").as_deref() == Some("key"))
+        || (key.is("Literal")
+            && matches!(
+                key.get("value"),
+                crate::typescript::rules::support::view::Value::Text(..)
+            )
+            && key.text("value").as_deref() == Some("key"))
 }
 
 pub fn check(context: &mut Context) {
@@ -167,14 +233,26 @@ pub fn check(context: &mut Context) {
     let mut found = Vec::new();
     for node in view.nodes() {
         if node.is("CallExpression") {
-            let Some(props) = props_object(context, node) else { continue };
-            for property in props.nodes("properties").into_iter().filter(|property| is_key_property(*property)) {
+            let Some(props) = props_object(context, node) else {
+                continue;
+            };
+            for property in props
+                .nodes("properties")
+                .into_iter()
+                .filter(|property| is_key_property(*property))
+            {
                 if let Some(value) = property.node("value") {
                     key_indexes(context, scopes, value, &mut found);
                 }
             }
-        } else if node.is("JSXAttribute") && node.node("name").is_some_and(|name| name.is("JSXIdentifier") && name.name().as_deref() == Some("key")) {
-            let Some(value) = node.node("value").filter(|value| value.is("JSXExpressionContainer")) else { continue };
+        } else if node.is("JSXAttribute")
+            && node
+                .node("name")
+                .is_some_and(|name| name.is("JSXIdentifier") && name.name().as_deref() == Some("key"))
+        {
+            let Some(value) = node.node("value").filter(|value| value.is("JSXExpressionContainer")) else {
+                continue;
+            };
             if let Some(expression) = value.node("expression") {
                 key_indexes(context, scopes, expression, &mut found);
             }

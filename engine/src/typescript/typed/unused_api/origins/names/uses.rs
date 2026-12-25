@@ -49,7 +49,9 @@ fn use_at(table: &NodeTable, node: u32) -> Option<Found> {
         parent = table.parent(parent)?;
     }
     let is_alias = match table.kind(parent) {
-        K::VARIABLE_DECLARATION => table.child(parent, "name").is_some_and(|name| table.kind(name) == K::IDENTIFIER),
+        K::VARIABLE_DECLARATION => table
+            .child(parent, "name")
+            .is_some_and(|name| table.kind(name) == K::IDENTIFIER),
         K::EXPORT_ASSIGNMENT => value != node,
         _ => false,
     };
@@ -79,8 +81,12 @@ impl Trace<'_, '_> {
                 continue;
             }
             let table = self.analysis.table(&declaration.path)?;
-            let name = table.child(declaration.node, "name").filter(|name| table.kind(*name) == K::IDENTIFIER);
-            let Some(found) = self.names.places_of(self.analysis, &declaration, name)? else { return Ok(None) };
+            let name = table
+                .child(declaration.node, "name")
+                .filter(|name| table.kind(*name) == K::IDENTIFIER);
+            let Some(found) = self.names.places_of(self.analysis, &declaration, name)? else {
+                return Ok(None);
+            };
             for place in found {
                 let table = self.analysis.table(&place.path)?;
                 match use_at(&table, place.node) {

@@ -27,7 +27,8 @@ export class Line {
 );
 
 pub fn main_with(options: &str) -> String {
-    MAIN.1.replace("new ValidationPipe()", &format!("new ValidationPipe({options})"))
+    MAIN.1
+        .replace("new ValidationPipe()", &format!("new ValidationPipe({options})"))
 }
 
 pub fn controller(parameter: &str) -> String {
@@ -97,22 +98,47 @@ pub fn reported(case: &str, files: &[(&str, &str)]) -> Vec<String> {
             ("and `@Type(", "nested and type"),
             ("Add `@ValidateNested", "nested"),
         ];
-        signs.iter().find(|(sign, _)| message.contains(sign)).map_or("other", |(_, kind)| *kind).to_string()
+        signs
+            .iter()
+            .find(|(sign, _)| message.contains(sign))
+            .map_or("other", |(_, kind)| *kind)
+            .to_string()
     };
     let text = |row: &serde_json::Value| {
         let message = kind(row["message"].as_str().expect("message"));
         format!("{}:{} {message}", row["file"].as_str().expect("file"), row["line"])
     };
-    output["findings"].as_array().expect("findings").iter().map(text).collect()
+    output["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(text)
+        .collect()
 }
 
 /// What is reported for an order whose class body is `field`, bound with a plain `@Body()`.
 pub fn field(case: &str, main: &str, field: &str) -> Vec<String> {
     let (controller, order) = (controller("@Body() order: Order"), order(field));
-    reported(case, &[("src/main.ts", main), LINE, ("src/orders.controller.ts", &controller), ("src/order.ts", &order)])
+    reported(
+        case,
+        &[
+            ("src/main.ts", main),
+            LINE,
+            ("src/orders.controller.ts", &controller),
+            ("src/order.ts", &order),
+        ],
+    )
 }
 
 pub fn parameter(case: &str, text: &str) -> Vec<String> {
     let (controller, order) = (controller(text), order("@IsString() name: string;"));
-    reported(case, &[MAIN, LINE, ("src/orders.controller.ts", &controller), ("src/order.ts", &order)])
+    reported(
+        case,
+        &[
+            MAIN,
+            LINE,
+            ("src/orders.controller.ts", &controller),
+            ("src/order.ts", &order),
+        ],
+    )
 }

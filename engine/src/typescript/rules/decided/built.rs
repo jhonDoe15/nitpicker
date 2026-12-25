@@ -1,6 +1,6 @@
 //! The terms of `no-decided-condition` while they are built: each keeps the range of the syntax it came from and
 //! the helper a call was read through, so the type checker's answers about a node can be put on its term.
-use crate::typescript::rules::logic_terms::{estree, key, Term, ValueModel};
+use crate::typescript::rules::logic_terms::{Term, ValueModel, estree, key};
 use crate::typescript::rules::support::view::Node;
 use std::rc::Rc;
 
@@ -24,7 +24,12 @@ pub struct Built {
 
 impl Built {
     pub fn new(kind: &'static str, value: Option<&str>, children: Vec<Built>) -> Built {
-        Built { head: Term::new(kind, value, Vec::new()), children, range: None, helper: None }
+        Built {
+            head: Term::new(kind, value, Vec::new()),
+            children,
+            range: None,
+            helper: None,
+        }
     }
 
     pub fn kind(&self) -> &'static str {
@@ -41,7 +46,12 @@ impl Built {
     }
 
     pub fn with_children(&self, children: Vec<Built>) -> Built {
-        Built { head: self.head.clone(), children, range: self.range, helper: self.helper.clone() }
+        Built {
+            head: self.head.clone(),
+            children,
+            range: self.range,
+            helper: self.helper.clone(),
+        }
     }
 
     /// The term the solver reads.
@@ -83,11 +93,21 @@ pub fn to_built(node: Node, source: &str) -> Built {
     if estree::is_transparent(node) {
         return match parts.first() {
             Some(inner) => to_built(*inner, source),
-            None => Built { head: estree::shape(node, source), children: Vec::new(), range: None, helper: None },
+            None => Built {
+                head: estree::shape(node, source),
+                children: Vec::new(),
+                range: None,
+                helper: None,
+            },
         };
     }
     let children = parts.into_iter().map(|part| to_built(part, source)).collect();
-    Built { head: estree::shape(node, source), children, range: Some((node.start(), node.end())), helper: None }
+    Built {
+        head: estree::shape(node, source),
+        children,
+        range: Some((node.start(), node.end())),
+        helper: None,
+    }
 }
 
 /// `modelReason`: the reason of the first bounded value model, children before their parent.

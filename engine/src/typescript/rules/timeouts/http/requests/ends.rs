@@ -31,43 +31,80 @@ fn function_name(node: Node) -> Option<Node> {
     if node.is("FunctionDeclaration") {
         return node.node("id");
     }
-    node.parent().filter(|parent| parent.is("VariableDeclarator"))?.node("id").filter(|id| id.is("Identifier"))
+    node.parent()
+        .filter(|parent| parent.is("VariableDeclarator"))?
+        .node("id")
+        .filter(|id| id.is("Identifier"))
 }
 
 fn member_read(value: Node) -> Option<String> {
-    value.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(value)).and_then(member_name)
+    value
+        .parent()
+        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(value))
+        .and_then(member_name)
 }
 
 impl<'c, 'a, 's> SentRequest<'c, 'a, 's> {
     pub fn of(scopes: &'c Scopes<'a, 's>, call: Node<'s>, values: Vec<Node<'s>>) -> Self {
         let indexes = values.iter().map(|value| value.index).collect();
-        SentRequest { scopes, call, values, indexes }
+        SentRequest {
+            scopes,
+            call,
+            values,
+            indexes,
+        }
     }
 
     fn called_on(&self, call: Node<'s>) -> bool {
-        let owner = call.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
+        let owner = call
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression"))
+            .and_then(|callee| callee.node("object"));
         owner.is_some_and(|owner| self.indexes.contains(&owner.index))
     }
 
     fn is_answer_listener(&self, node: Node<'s>) -> bool {
-        let Some(call) = node.parent().filter(|call| call.is("CallExpression") && call.node("callee") != Some(node)) else { return false };
-        call == self.call || (self.called_on(call) && !event_of(call).is_some_and(|event| BEFORE_ANSWER.contains(&event.as_str())))
+        let Some(call) = node
+            .parent()
+            .filter(|call| call.is("CallExpression") && call.node("callee") != Some(node))
+        else {
+            return false;
+        };
+        call == self.call
+            || (self.called_on(call) && !event_of(call).is_some_and(|event| BEFORE_ANSWER.contains(&event.as_str())))
     }
 
     fn uses_of_function(&self, node: Node<'s>) -> Vec<Node<'s>> {
-        let Some(name) = function_name(node) else { return Vec::new() };
-        let references = variable_of(self.scopes, name).map(|variable| self.scopes.references(variable)).unwrap_or_default();
-        references.into_iter().map(|reference| reference.identifier).filter(|identifier| *identifier != name).collect()
+        let Some(name) = function_name(node) else {
+            return Vec::new();
+        };
+        let references = variable_of(self.scopes, name)
+            .map(|variable| self.scopes.references(variable))
+            .unwrap_or_default();
+        references
+            .into_iter()
+            .map(|reference| reference.identifier)
+            .filter(|identifier| *identifier != name)
+            .collect()
     }
 
     fn step_of(&self, node: Node<'s>) -> Step<'s> {
-        let later: Vec<Node> = node.ancestors().filter(|outer| is_function_node(*outer) && !outer.contains(self.call)).collect();
+        let later: Vec<Node> = node
+            .ancestors()
+            .filter(|outer| is_function_node(*outer) && !outer.contains(self.call))
+            .collect();
         if self.is_answer_listener(node) || later.iter().any(|outer| self.is_answer_listener(*outer)) {
             return Step::Done(false);
         }
-        let Some(outermost) = later.last() else { return Step::Done(!self.indexes.contains(&node.index)) };
+        let Some(outermost) = later.last() else {
+            return Step::Done(!self.indexes.contains(&node.index));
+        };
         let uses = self.uses_of_function(*outermost);
-        if uses.is_empty() { Step::Done(true) } else { Step::Uses(uses) }
+        if uses.is_empty() {
+            Step::Done(true)
+        } else {
+            Step::Uses(uses)
+        }
     }
 
     fn runs_before_answer(&self, mut pending: Vec<Node<'s>>) -> bool {
@@ -90,16 +127,30 @@ impl<'c, 'a, 's> SentRequest<'c, 'a, 's> {
     }
 
     fn limits_socket(&self, value: Node<'s>) -> bool {
-        let call = value.parent().and_then(|member| member.parent()).filter(|call| call.is("CallExpression") && self.called_on(*call));
-        let listener = call.filter(|call| event_of(*call).as_deref() == Some("socket")).and_then(|call| call.list("arguments").get(1).copied().flatten());
+        let call = value
+            .parent()
+            .and_then(|member| member.parent())
+            .filter(|call| call.is("CallExpression") && self.called_on(*call));
+        let listener = call
+            .filter(|call| event_of(*call).as_deref() == Some("socket"))
+            .and_then(|call| call.list("arguments").get(1).copied().flatten());
         let body = resolve_function(self.scopes, listener).or(listener);
-        body.is_some_and(|body| body.subtree().any(|node| node.is("MemberExpression") && member_name(node).as_deref() == Some("setTimeout")))
+        body.is_some_and(|body| {
+            body.subtree()
+                .any(|node| node.is("MemberExpression") && member_name(node).as_deref() == Some("setTimeout"))
+        })
     }
 }
 
 /// `endsWithoutAnswer`.
 pub fn ends_without_answer(request: &SentRequest) -> bool {
     let limited = |value: &Node| member_read(*value).as_deref() == Some("setTimeout");
-    let ended = request.values.iter().copied().filter(|value| member_read(*value).is_some_and(|name| ENDS.contains(&name.as_str())));
-    request.values.iter().any(limited) || request.values.iter().any(|value| request.limits_socket(*value)) || request.runs_before_answer(ended.collect())
+    let ended = request
+        .values
+        .iter()
+        .copied()
+        .filter(|value| member_read(*value).is_some_and(|name| ENDS.contains(&name.as_str())));
+    request.values.iter().any(limited)
+        || request.values.iter().any(|value| request.limits_socket(*value))
+        || request.runs_before_answer(ended.collect())
 }

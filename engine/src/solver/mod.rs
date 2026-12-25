@@ -21,15 +21,15 @@ use crate::typescript::rules::logic_terms::Term;
 use formula::encode::Encoding;
 use formula::lower::{Atom, Definition, Lowering, Nnf};
 use formula::vectors::derived::Values;
-use lemmas::{refined, standing};
 use formula::{Bool, Refusal};
+use lemmas::{refined, standing};
 use model::Model;
 use numbers::Rational;
 use search::Search;
 use std::collections::HashSet;
 use std::rc::Rc;
 use theory::{Constraint, Linear, Outcome};
-use work::{parts_within, Budget, Work, WORK_LIMIT};
+use work::{Budget, WORK_LIMIT, Work, parts_within};
 
 const STEP_BUDGET: u64 = 200_000;
 const PRODUCT_ROUNDS: usize = 12;
@@ -80,7 +80,9 @@ fn broken(definitions: &[Definition], model: &[Rational], used: &HashSet<usize>)
         }
     }
     let product = |definition: &Definition| model[definition.left].mul(&model[definition.right]);
-    let wrong = |definition: &&Definition| needed.contains(&definition.product) && model[definition.product] != product(definition);
+    let wrong = |definition: &&Definition| {
+        needed.contains(&definition.product) && model[definition.product] != product(definition)
+    };
     definitions.iter().filter(wrong).copied().collect()
 }
 
@@ -94,8 +96,17 @@ fn holds_with_true_products(
         model[definition.product] = model[definition.left].mul(&model[definition.right]);
     }
     let model = &*model;
-    let at_model = |form: &Linear| Linear { constant: form.value_at(model), ..Linear::default() };
-    let met = |constraint: &Constraint| Constraint { form: at_model(&constraint.form), relation: constraint.relation }.holds_for_constant();
+    let at_model = |form: &Linear| Linear {
+        constant: form.value_at(model),
+        ..Linear::default()
+    };
+    let met = |constraint: &Constraint| {
+        Constraint {
+            form: at_model(&constraint.form),
+            relation: constraint.relation,
+        }
+        .holds_for_constant()
+    };
     constraints.iter().all(met) && apart.iter().all(|form| !form.value_at(model).is_zero())
 }
 
@@ -117,8 +128,16 @@ fn holds_when_recomputed(
     assigned: &[Option<bool>],
     roots: &[Nnf],
 ) -> bool {
-    let flag = |flag: usize| lowering.flag_atom(flag).and_then(|atom| assigned[atom]).unwrap_or(false);
-    let mut values = Values { numbers: model, flag: &flag };
+    let flag = |flag: usize| {
+        lowering
+            .flag_atom(flag)
+            .and_then(|atom| assigned[atom])
+            .unwrap_or(false)
+    };
+    let mut values = Values {
+        numbers: model,
+        flag: &flag,
+    };
     if encoding.derived.iter().any(|derived| values.derive(derived).is_none()) {
         return false;
     }
@@ -128,8 +147,15 @@ fn holds_when_recomputed(
     let truth = |atom: usize| match &lowering.atoms[atom] {
         Atom::Flag(_) => assigned[atom].unwrap_or(false),
         Atom::Related(constraint) => {
-            let form = Linear { constant: constraint.form.value_at(model), ..Linear::default() };
-            Constraint { form, relation: constraint.relation }.holds_for_constant()
+            let form = Linear {
+                constant: constraint.form.value_at(model),
+                ..Linear::default()
+            };
+            Constraint {
+                form,
+                relation: constraint.relation,
+            }
+            .holds_for_constant()
         }
     };
     roots.iter().all(|root| evaluated(root, &truth))
@@ -148,7 +174,13 @@ fn step_weight(encoding: &Encoding) -> u64 {
 
 type Answer = (Outcome, Option<Model>);
 
-fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, work: &Work) -> Result<Answer, Refusal> {
+fn by_sums(
+    encoding: &Encoding,
+    facts: &[Rc<Bool>],
+    asked: &Rc<Bool>,
+    holds: bool,
+    work: &Work,
+) -> Result<Answer, Refusal> {
     let mut lowering = Lowering::new(&encoding.whole, work);
     let mut roots = Vec::new();
     for fact in facts {
@@ -156,8 +188,15 @@ fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: boo
     }
     roots.push(lowering.lowered(asked, holds)?);
     let weight = step_weight(encoding);
-    let base = if encoding.has_vectors() { VECTOR_BUDGET } else { STEP_BUDGET };
-    let mut budget = Budget { left: base / weight, work };
+    let base = if encoding.has_vectors() {
+        VECTOR_BUDGET
+    } else {
+        STEP_BUDGET
+    };
+    let mut budget = Budget {
+        left: base / weight,
+        work,
+    };
     let mut seen = HashSet::new();
     for round in 0..PRODUCT_ROUNDS {
         if round == 1 {
@@ -165,17 +204,38 @@ fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: boo
         }
         let assigned = vec![None; lowering.atoms.len()];
         let (atoms, whole, all) = (&lowering.atoms, &lowering.whole, Rc::new(roots.clone()));
-        let mut search = Search { atoms, whole, roots: all, assigned, trail: Vec::new(), budget: &mut budget, model: None };
+        let mut search = Search {
+            atoms,
+            whole,
+            roots: all,
+            assigned,
+            trail: Vec::new(),
+            budget: &mut budget,
+            model: None,
+        };
         let outcome = search.run();
         let Some(model) = search.model.take().filter(|_| outcome == Outcome::Satisfiable) else {
             return Ok((outcome, None));
         };
         let (constraints, apart) = search.numbers();
-        let used: HashSet<usize> = constraints.iter().map(|constraint| &constraint.form).chain(&apart).flat_map(|form| form.terms.keys().copied()).collect();
+        let used: HashSet<usize> = constraints
+            .iter()
+            .map(|constraint| &constraint.form)
+            .chain(&apart)
+            .flat_map(|form| form.terms.keys().copied())
+            .collect();
         let wrong = broken(&lowering.definitions, &model, &used);
         let assigned = |flag: usize| lowering.flag_atom(flag).and_then(|atom| search.assigned[atom]);
         let flags = model::flags_of(encoding.flags, &assigned);
-        let found = |numbers: Vec<Rational>| Ok((Outcome::Satisfiable, Some(Model { numbers, flags: flags.clone() })));
+        let found = |numbers: Vec<Rational>| {
+            Ok((
+                Outcome::Satisfiable,
+                Some(Model {
+                    numbers,
+                    flags: flags.clone(),
+                }),
+            ))
+        };
         if wrong.is_empty() {
             return found(model);
         }
@@ -199,7 +259,13 @@ fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: boo
 
 /// Questions about fixed-width numbers are read as bits first, which answers most of them and fast; the search over
 /// sums takes what is left, and every question without them.
-fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, work: &Work) -> Result<Answer, Refusal> {
+fn satisfiable(
+    encoding: &Encoding,
+    facts: &[Rc<Bool>],
+    asked: &Rc<Bool>,
+    holds: bool,
+    work: &Work,
+) -> Result<Answer, Refusal> {
     if encoding.has_vectors() {
         let answer = bits::answered(encoding, facts, asked, holds, BIT_STEPS);
         if answer.0 != Outcome::Unknown {
@@ -218,13 +284,21 @@ fn question(conditions: &[Term], query: &Term, options: Options, work: &Work) ->
         return Err(Refusal::TooMuchWork);
     }
     let mut encoding = Encoding::new(options);
-    let path = conditions.iter().map(|condition| encoding.truth(condition)).collect::<Result<Vec<Rc<Bool>>, Refusal>>()?;
+    let path = conditions
+        .iter()
+        .map(|condition| encoding.truth(condition))
+        .collect::<Result<Vec<Rc<Bool>>, Refusal>>()?;
     let asked = encoding.truth(query)?;
     work.charge_terms(encoding.pairs_of_literals().count());
     if work.is_spent() {
         return Err(Refusal::TooMuchWork);
     }
-    let facts: Vec<Rc<Bool>> = encoding.distinct_literals().into_iter().chain(encoding.facts.iter().cloned()).chain(path).collect();
+    let facts: Vec<Rc<Bool>> = encoding
+        .distinct_literals()
+        .into_iter()
+        .chain(encoding.facts.iter().cloned())
+        .chain(path)
+        .collect();
     Ok((encoding, facts, asked))
 }
 

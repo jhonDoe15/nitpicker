@@ -47,7 +47,12 @@ const BINDERS: &[&str] = &[
     "javax.xml.bind.",
     "javax.persistence.",
 ];
-const TOKENS: &[&str] = &["TypeReference", "TypeToken", "ParameterizedTypeReference", "GenericType"];
+const TOKENS: &[&str] = &[
+    "TypeReference",
+    "TypeToken",
+    "ParameterizedTypeReference",
+    "GenericType",
+];
 
 fn marked(file: &SourceFile, declaration: Node) -> bool {
     let plain = |name: &&str| PLAIN.contains(&name.rsplit('.').next().unwrap_or(name));
@@ -56,14 +61,25 @@ fn marked(file: &SourceFile, declaration: Node) -> bool {
 
 fn mapper(file: &SourceFile, method: Node) -> bool {
     let holder = parent(method).and_then(parent);
-    holder.is_some_and(|holder| annotation_names(file, holder).iter().any(|name| name.ends_with("Mapper")))
+    holder.is_some_and(|holder| {
+        annotation_names(file, holder)
+            .iter()
+            .any(|name| name.ends_with("Mapper"))
+    })
 }
 
 fn entry_types<'t>(file: &SourceFile, method: Node<'t>) -> Vec<Node<'t>> {
-    let parameters = method.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+    let parameters = method
+        .child_by_field_name("parameters")
+        .map(named_children)
+        .unwrap_or_default();
     let whole = marked(file, method) || mapper(file, method);
-    let taken = parameters.into_iter().filter(|parameter| whole || marked(file, *parameter));
-    let mut found: Vec<Node> = taken.filter_map(|parameter| parameter.child_by_field_name("type")).collect();
+    let taken = parameters
+        .into_iter()
+        .filter(|parameter| whole || marked(file, *parameter));
+    let mut found: Vec<Node> = taken
+        .filter_map(|parameter| parameter.child_by_field_name("type"))
+        .collect();
     found.extend(method.child_by_field_name("type").filter(|_| whole));
     found
 }
@@ -76,7 +92,10 @@ fn logged(file: &SourceFile, literal: Node) -> bool {
 
 fn handed(literal: Node) -> bool {
     parent(literal).is_some_and(|holder| {
-        matches!(holder.kind(), "argument_list" | "variable_declarator" | "array_initializer" | "return_statement")
+        matches!(
+            holder.kind(),
+            "argument_list" | "variable_declarator" | "array_initializer" | "return_statement"
+        )
     })
 }
 
@@ -102,7 +121,9 @@ fn seeds(project: &JavaProject, file: &SourceFile, scope: &FileScope, binds: boo
 }
 
 pub fn classes(project: &JavaProject, units: &[(&SourceFile, &FileScope)]) -> HashSet<String> {
-    let binds = units.iter().any(|(file, _)| BINDERS.iter().any(|binder| file.text.contains(binder)));
+    let binds = units
+        .iter()
+        .any(|(file, _)| BINDERS.iter().any(|binder| file.text.contains(binder)));
     let mut found = HashSet::new();
     for (file, scope) in units {
         found.extend(seeds(project, file, scope, binds));

@@ -45,7 +45,9 @@ pub(crate) struct Classes {
 
 impl Classes {
     pub fn is_annotated_with(&self, class: &str, annotation: &str) -> bool {
-        self.main.get(class).is_some_and(|class| class.annotations.iter().any(|name| name == annotation))
+        self.main
+            .get(class)
+            .is_some_and(|class| class.annotations.iter().any(|name| name == annotation))
     }
 
     pub fn is_assignable_to(&self, class: &str, of: &str) -> bool {
@@ -66,18 +68,26 @@ impl Classes {
     }
 
     pub fn is_file_facade(&self, class: &str) -> bool {
-        self.main.get(class).is_some_and(|found| found.kotlin_kind == Some(KOTLIN_FILE_FACADE))
+        self.main
+            .get(class)
+            .is_some_and(|found| found.kotlin_kind == Some(KOTLIN_FILE_FACADE))
     }
 
     pub fn source_file(&self, class: &str) -> &str {
-        self.main.get(class).and_then(|found| found.source_file.as_deref()).unwrap_or("")
+        self.main
+            .get(class)
+            .and_then(|found| found.source_file.as_deref())
+            .unwrap_or("")
     }
 }
 
 /// The package of a binary class name; an array type `[Lpkg.Name;` has its component's.
 pub(crate) fn package_of(class: &str) -> &str {
     let class = class.trim_start_matches('[');
-    let class = class.strip_prefix('L').and_then(|rest| rest.strip_suffix(';')).unwrap_or(class);
+    let class = class
+        .strip_prefix('L')
+        .and_then(|rest| rest.strip_suffix(';'))
+        .unwrap_or(class);
     class.rsplit_once('.').map_or("", |(package, _)| package)
 }
 
@@ -133,19 +143,30 @@ fn quote(text: &str) -> String {
 /// Adds a violation of a class, attributed to the outermost class around it.
 pub(crate) fn add(sink: &mut Vec<Found>, classes: &Classes, rule: &'static str, origin: &str, detail: &str) {
     let owner = classes.owner(origin);
-    sink.push(Found { rule, class_name: owner.to_string(), file_name: classes.source_file(owner).to_string(), detail: detail.to_string() });
+    sink.push(Found {
+        rule,
+        class_name: owner.to_string(),
+        file_name: classes.source_file(owner).to_string(),
+        detail: detail.to_string(),
+    });
 }
 
 /// A directory list joined with the platform's path separator (`:`, `;` on Windows), as ArchRules takes it.
 fn directories(joined: &str) -> Vec<PathBuf> {
-    std::env::split_paths(joined).filter(|path| !path.as_os_str().is_empty() && path.is_dir()).collect()
+    std::env::split_paths(joined)
+        .filter(|path| !path.as_os_str().is_empty() && path.is_dir())
+        .collect()
 }
 
 /// The `--classpath` entries: one per line of the file it names (each line may itself be a joined path list), or,
 /// when no such file exists, the value split with the platform's path separator.
 fn class_path(listed: &str) -> Vec<PathBuf> {
     let text = std::fs::read_to_string(listed).unwrap_or_else(|_| listed.to_string());
-    text.lines().map(str::trim).filter(|entry| !entry.is_empty()).flat_map(|entry| std::env::split_paths(entry).collect::<Vec<_>>()).collect()
+    text.lines()
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .flat_map(|entry| std::env::split_paths(entry).collect::<Vec<_>>())
+        .collect()
 }
 
 pub fn run(args: &[String]) {
@@ -159,7 +180,9 @@ pub fn run(args: &[String]) {
         }
     }
     if !(3..=4).contains(&positional.len()) {
-        crate::cli::fail("spring-arch: needs <output.json> <main class folders> <unit test class folders> [<other test class folders>]");
+        crate::cli::fail(
+            "spring-arch: needs <output.json> <main class folders> <unit test class folders> [<other test class folders>]",
+        );
     }
     if let Some(missing) = roles.as_deref().filter(|file| !std::path::Path::new(file).is_file()) {
         crate::cli::fail(&format!("spring-arch: cannot read the roles file {missing}"));
@@ -168,13 +191,28 @@ pub fn run(args: &[String]) {
     let unit_dirs = directories(&positional[2]);
     let other_dirs = directories(positional.get(3).map_or("", String::as_str));
     let mut index = TypeIndex::default();
-    let entries: Vec<PathBuf> = main_dirs.iter().chain(&unit_dirs).chain(&other_dirs).cloned().chain(classpath).collect();
+    let entries: Vec<PathBuf> = main_dirs
+        .iter()
+        .chain(&unit_dirs)
+        .chain(&other_dirs)
+        .cloned()
+        .chain(classpath)
+        .collect();
     index.load_binaries(&entries);
     index.load_jdk(&super::types::project::jdk_modules());
     index.settle();
-    let classes = Classes { main: compiled::read(&main_dirs), index, main_dirs: main_dirs.clone(), library: RefCell::default() };
+    let classes = Classes {
+        main: compiled::read(&main_dirs),
+        index,
+        main_dirs: main_dirs.clone(),
+        library: RefCell::default(),
+    };
     let mut found = Vec::new();
-    let root = if classes.index.has(SPRING_CONTEXT) { layout::root_package(&classes) } else { None };
+    let root = if classes.index.has(SPRING_CONTEXT) {
+        layout::root_package(&classes)
+    } else {
+        None
+    };
     if let Some(root) = &root {
         layout::check(&classes, root, &mut found);
     }
@@ -184,17 +222,28 @@ pub fn run(args: &[String]) {
         web::check(&classes, &roles, &mut found);
         beans::check(&classes, &mut found);
         state::check(&classes, &mut found);
-        tests::check(&classes, &compiled::read(&unit_dirs), &compiled::read(&other_dirs), &mut found);
+        tests::check(
+            &classes,
+            &compiled::read(&unit_dirs),
+            &compiled::read(&other_dirs),
+            &mut found,
+        );
     }
     ddd::check(&classes, &mut found);
     contracts::check(&classes, root.as_deref(), &roles, &mut found);
     found.sort_by(|a, b| {
-        utf16_order(a.rule, b.rule).then_with(|| utf16_order(&a.class_name, &b.class_name)).then_with(|| utf16_order(&a.detail, &b.detail))
+        utf16_order(a.rule, b.rule)
+            .then_with(|| utf16_order(&a.class_name, &b.class_name))
+            .then_with(|| utf16_order(&a.detail, &b.detail))
     });
     found.dedup_by(|later, earlier| later.key() == earlier.key());
     let rows: Vec<String> = found.iter().map(Found::json).collect();
     let root = root.map_or("null".to_string(), |root| format!("\"{root}\""));
     let header = crate::engine::report::facts("spring-arch", Vec::new(), serde_json::Value::Null).to_string();
-    let json = format!("{},\"root\":{root},\"violations\":[{}]}}\n", &header[..header.len() - 1], rows.join(","));
+    let json = format!(
+        "{},\"root\":{root},\"violations\":[{}]}}\n",
+        &header[..header.len() - 1],
+        rows.join(",")
+    );
     crate::cli::args::write(&positional[0], &json);
 }

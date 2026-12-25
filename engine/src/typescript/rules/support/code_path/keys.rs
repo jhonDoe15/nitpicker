@@ -10,19 +10,37 @@ pub fn keys(kind: &str) -> Option<&'static [&'static str]> {
         "ArrowFunctionExpression" => &["typeParameters", "params", "returnType", "body"],
         "AssignmentExpression" | "BinaryExpression" | "LogicalExpression" | "TSQualifiedName" => &["left", "right"],
         "AssignmentPattern" => &["decorators", "left", "right", "typeAnnotation"],
-        "AwaitExpression" | "ExperimentalRestProperty" | "ExperimentalSpreadProperty" | "JSXSpreadAttribute" |
-        "ReturnStatement" | "SpreadElement" | "ThrowStatement" | "UnaryExpression" | "UpdateExpression" |
-        "YieldExpression"
-            => &["argument"],
+        "AwaitExpression"
+        | "ExperimentalRestProperty"
+        | "ExperimentalSpreadProperty"
+        | "JSXSpreadAttribute"
+        | "ReturnStatement"
+        | "SpreadElement"
+        | "ThrowStatement"
+        | "UnaryExpression"
+        | "UpdateExpression"
+        | "YieldExpression" => &["argument"],
         "BlockStatement" | "ClassBody" | "Program" | "StaticBlock" | "TSInterfaceBody" | "TSModuleBlock" => &["body"],
         "BreakStatement" | "ContinueStatement" => &["label"],
         "CallExpression" | "NewExpression" => &["callee", "typeArguments", "arguments"],
         "CatchClause" => &["param", "body"],
-        "ChainExpression" | "Decorator" | "ExpressionStatement" | "JSXExpressionContainer" | "JSXSpreadChild" |
-        "TSExportAssignment" | "TSExternalModuleReference" | "TSNonNullExpression"
-            => &["expression"],
-        "ClassDeclaration" | "ClassExpression"
-            => &["decorators", "id", "typeParameters", "superClass", "superTypeArguments", "implements", "body"],
+        "ChainExpression"
+        | "Decorator"
+        | "ExpressionStatement"
+        | "JSXExpressionContainer"
+        | "JSXSpreadChild"
+        | "TSExportAssignment"
+        | "TSExternalModuleReference"
+        | "TSNonNullExpression" => &["expression"],
+        "ClassDeclaration" | "ClassExpression" => &[
+            "decorators",
+            "id",
+            "typeParameters",
+            "superClass",
+            "superTypeArguments",
+            "implements",
+            "body",
+        ],
         "ConditionalExpression" | "IfStatement" => &["test", "consequent", "alternate"],
         "DoWhileStatement" => &["body", "test"],
         "ExportAllDeclaration" => &["exported", "source", "attributes"],
@@ -31,8 +49,9 @@ pub fn keys(kind: &str) -> Option<&'static [&'static str]> {
         "ExportSpecifier" => &["local", "exported"],
         "ForInStatement" | "ForOfStatement" => &["left", "right", "body"],
         "ForStatement" => &["init", "test", "update", "body"],
-        "FunctionDeclaration" | "FunctionExpression" | "TSDeclareFunction"
-            => &["id", "typeParameters", "params", "returnType", "body"],
+        "FunctionDeclaration" | "FunctionExpression" | "TSDeclareFunction" => {
+            &["id", "typeParameters", "params", "returnType", "body"]
+        }
         "Identifier" => &["decorators", "typeAnnotation"],
         "ImportAttribute" | "Property" | "TSAbstractMethodDefinition" => &["key", "value"],
         "ImportDeclaration" => &["specifiers", "source", "attributes"],
@@ -58,8 +77,9 @@ pub fn keys(kind: &str) -> Option<&'static [&'static str]> {
         "TSAbstractAccessorProperty" | "TSAbstractPropertyDefinition" => &["decorators", "key", "typeAnnotation"],
         "TSArrayType" => &["elementType"],
         "TSAsExpression" | "TSSatisfiesExpression" => &["expression", "typeAnnotation"],
-        "TSCallSignatureDeclaration" | "TSConstructSignatureDeclaration" | "TSConstructorType" | "TSFunctionType"
-            => &["typeParameters", "params", "returnType"],
+        "TSCallSignatureDeclaration" | "TSConstructSignatureDeclaration" | "TSConstructorType" | "TSFunctionType" => {
+            &["typeParameters", "params", "returnType"]
+        }
         "TSClassImplements" | "TSInstantiationExpression" | "TSInterfaceHeritage" => &["expression", "typeArguments"],
         "TSConditionalType" => &["checkType", "extendsType", "trueType", "falseType"],
         "TSEmptyBodyFunctionExpression" => &["id", "typeParameters", "params", "returnType"],
@@ -97,13 +117,13 @@ pub fn keys(kind: &str) -> Option<&'static [&'static str]> {
         "VariableDeclarator" => &["id", "init"],
         "WhileStatement" => &["test", "body"],
         "WithStatement" => &["object", "body"],
-        "DebuggerStatement" | "EmptyStatement" | "JSXClosingFragment" | "JSXEmptyExpression" | "JSXIdentifier" |
-        "JSXOpeningFragment" | "JSXText" | "Literal" | "PrivateIdentifier" | "Super" | "TSAbstractKeyword" |
-        "TSAnyKeyword" | "TSAsyncKeyword" | "TSBigIntKeyword" | "TSBooleanKeyword" | "TSDeclareKeyword" |
-        "TSExportKeyword" | "TSIntrinsicKeyword" | "TSNeverKeyword" | "TSNullKeyword" | "TSNumberKeyword" |
-        "TSObjectKeyword" | "TSPrivateKeyword" | "TSProtectedKeyword" | "TSPublicKeyword" | "TSReadonlyKeyword" |
-        "TSStaticKeyword" | "TSStringKeyword" | "TSSymbolKeyword" | "TSThisType" | "TSUndefinedKeyword" |
-        "TSUnknownKeyword" | "TSVoidKeyword" | "TemplateElement" | "ThisExpression" => &[],
+        "DebuggerStatement" | "EmptyStatement" | "JSXClosingFragment" | "JSXEmptyExpression" | "JSXIdentifier"
+        | "JSXOpeningFragment" | "JSXText" | "Literal" | "PrivateIdentifier" | "Super" | "TSAbstractKeyword"
+        | "TSAnyKeyword" | "TSAsyncKeyword" | "TSBigIntKeyword" | "TSBooleanKeyword" | "TSDeclareKeyword"
+        | "TSExportKeyword" | "TSIntrinsicKeyword" | "TSNeverKeyword" | "TSNullKeyword" | "TSNumberKeyword"
+        | "TSObjectKeyword" | "TSPrivateKeyword" | "TSProtectedKeyword" | "TSPublicKeyword" | "TSReadonlyKeyword"
+        | "TSStaticKeyword" | "TSStringKeyword" | "TSSymbolKeyword" | "TSThisType" | "TSUndefinedKeyword"
+        | "TSUnknownKeyword" | "TSVoidKeyword" | "TemplateElement" | "ThisExpression" => &[],
         _ => return None,
     })
 }

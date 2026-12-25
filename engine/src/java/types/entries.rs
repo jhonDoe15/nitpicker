@@ -32,7 +32,13 @@ static PARSED: (AtomicU64, AtomicU64) = (AtomicU64::new(0), AtomicU64::new(0));
 
 impl Stored {
     pub(super) fn new(origin: Origin) -> Arc<Stored> {
-        Arc::new(Stored { origin, parsed: OnceLock::new(), mentions: OnceLock::new(), placed: OnceLock::new(), read: AtomicUsize::new(0) })
+        Arc::new(Stored {
+            origin,
+            parsed: OnceLock::new(),
+            mentions: OnceLock::new(),
+            placed: OnceLock::new(),
+            read: AtomicUsize::new(0),
+        })
     }
 
     /// The class parsed from the bytes `bytes` gives, the first time it is asked for.
@@ -110,11 +116,26 @@ fn key(path: &Path, kind: Kind) -> Key {
     let path = canonical(path);
     if kind == Kind::Folder {
         let (size, modified, files) = folder_stamp(&path);
-        return Key { path, kind, size, modified, files };
+        return Key {
+            path,
+            kind,
+            size,
+            modified,
+            files,
+        };
     }
     let metadata = std::fs::metadata(&path).ok();
-    let (size, modified) = (metadata.as_ref().map_or(0, std::fs::Metadata::len), metadata.and_then(|found| found.modified().ok()));
-    Key { size, modified, path, kind, files: 0 }
+    let (size, modified) = (
+        metadata.as_ref().map_or(0, std::fs::Metadata::len),
+        metadata.and_then(|found| found.modified().ok()),
+    );
+    Key {
+        size,
+        modified,
+        path,
+        kind,
+        files: 0,
+    }
 }
 
 /// The bytes, the latest time and the count of the files under a folder, folders' own times included.
@@ -143,7 +164,9 @@ pub fn canonical(path: &Path) -> PathBuf {
 
 /// The listing of an entry: the kept one, else `list`'s, kept when the store is on.
 pub(super) fn listed(path: &Path, kind: Kind, jdk: bool, list: impl FnOnce() -> Archived) -> Arc<Archived> {
-    let Some(store) = STORE.get() else { return Arc::new(list()) };
+    let Some(store) = STORE.get() else {
+        return Arc::new(list());
+    };
     let key = key(path, kind);
     let lock = || store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     {
@@ -162,7 +185,11 @@ pub(super) fn listed(path: &Path, kind: Kind, jdk: bool, list: impl FnOnce() -> 
     kept.listed += 1;
     kept.clock += 1;
     let used = kept.clock;
-    kept.kept.entry(key).or_insert(Kept { listed, jdk, used }).listed.clone()
+    kept.kept
+        .entry(key)
+        .or_insert(Kept { listed, jdk, used })
+        .listed
+        .clone()
 }
 
 /// The store's totals: entries listed, listings reused, entries dropped, entries kept now.
@@ -173,7 +200,12 @@ pub fn totals() -> (usize, usize, usize, usize) {
 }
 
 fn held(listed: &Archived) -> u64 {
-    listed.classes.iter().map(|(name, stored)| stored.held(name)).sum::<u64>() + listed.versioned.iter().map(|stored| stored.held("")).sum::<u64>()
+    listed
+        .classes
+        .iter()
+        .map(|(name, stored)| stored.held(name))
+        .sum::<u64>()
+        + listed.versioned.iter().map(|stored| stored.held("")).sum::<u64>()
 }
 
 /// About how many bytes the kept entries hold, the JDK's included.

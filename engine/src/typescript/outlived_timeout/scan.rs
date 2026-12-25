@@ -23,9 +23,13 @@ const MAX_ROUNDS: usize = 5;
 const GROUPS: usize = 4;
 
 pub fn is_read(name: &str) -> bool {
-    let is_support = [".stories.", ".config.", ".d.ts", ".d.mts", ".min."].iter().any(|sign| name.contains(sign));
+    let is_support = [".stories.", ".config.", ".d.ts", ".d.mts", ".min."]
+        .iter()
+        .any(|sign| name.contains(sign));
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-    let is_other_test = ["-spec", "-test", "_spec", "_test"].iter().any(|end| stem.ends_with(end));
+    let is_other_test = ["-spec", "-test", "_spec", "_test"]
+        .iter()
+        .any(|end| stem.ends_with(end));
     has_extension(name, EXTENSIONS)
         && !is_test(name)
         && !is_other_test
@@ -67,13 +71,23 @@ fn renamed<'w>(world: &World<'w>, at: At<'w>) -> Option<String> {
 /// The names under which other files may call the helpers of a file, and those that it gives helpers of another file.
 fn helper_names(shelf: &Shelf, path: &Path, index: &Index) -> Vec<String> {
     let world = World::new(shelf, index);
-    let Some(file) = world.file(path) else { return Vec::new() };
+    let Some(file) = world.file(path) else {
+        return Vec::new();
+    };
     let mut found = Vec::new();
     for at in places(&world, world.whole(file)) {
-        let given = world.wait(at).into_iter().flat_map(|wait| wait.works).filter_map(|work| work.given);
+        let given = world
+            .wait(at)
+            .into_iter()
+            .flat_map(|wait| wait.works)
+            .filter_map(|work| work.given);
         for value in given {
-            let Value::Parameter { parameter, .. } = value else { continue };
-            let function = parameter.function().filter(|function| world.helper(*function).is_some());
+            let Value::Parameter { parameter, .. } = value else {
+                continue;
+            };
+            let function = parameter
+                .function()
+                .filter(|function| world.helper(*function).is_some());
             found.extend(function.map(|function| world.names_of(function)).unwrap_or_default());
         }
     }
@@ -98,10 +112,22 @@ fn checked(shelf: &Shelf, path: &Path, relative: &str, index: &Index, command: &
             let subject = world.called(found.site);
             let (harm, text) = message::of(&found, &subject);
             let start = found.site.span().start;
-            let (line, column) =
-                (file.parsed.lines.line(start), file.parsed.lines.column_utf16(file.parsed.text, start) + 1);
-            let data = Map::from_iter([("harm".to_string(), json!(harm)), ("subject".to_string(), json!(subject))]);
-            findings.push(report::finding(relative, command, (line as usize, column as usize), None, &text, data));
+            let (line, column) = (
+                file.parsed.lines.line(start),
+                file.parsed.lines.column_utf16(file.parsed.text, start) + 1,
+            );
+            let data = Map::from_iter([
+                ("harm".to_string(), json!(harm)),
+                ("subject".to_string(), json!(subject)),
+            ]);
+            findings.push(report::finding(
+                relative,
+                command,
+                (line as usize, column as usize),
+                None,
+                &text,
+                data,
+            ));
         }
     }
     Some(if world.is_spent() { Vec::new() } else { findings })
@@ -139,8 +165,11 @@ pub fn findings(command: &str, project: &Path, names: &[String]) -> (Vec<Json>, 
             crate::engine::guard::file(command, &shown(file, project), || helper_names(shelf, file, &index))
                 .unwrap_or_default()
         };
-        let named: BTreeSet<String> =
-            each(&open, read).into_iter().flatten().filter(|name| !index.may_help(name)).collect();
+        let named: BTreeSet<String> = each(&open, read)
+            .into_iter()
+            .flatten()
+            .filter(|name| !index.may_help(name))
+            .collect();
         if named.is_empty() {
             break;
         }
@@ -152,7 +181,9 @@ pub fn findings(command: &str, project: &Path, names: &[String]) -> (Vec<Json>, 
         let relative = shown(file, project);
         let found = crate::engine::guard::file(command, &relative, || checked(shelf, file, &relative, &index, command));
         let lost = |why: &str| report::fact_hand_back(&relative, Reason::Unparsed, Some(why));
-        found.map_err(|why| lost(&why)).and_then(|found| found.ok_or_else(|| lost("cannot parse")))
+        found
+            .map_err(|why| lost(&why))
+            .and_then(|found| found.ok_or_else(|| lost("cannot parse")))
     });
     let (mut findings, mut hand_backs) = (Vec::new(), Vec::new());
     for result in read {

@@ -45,7 +45,10 @@ impl Trail {
             self.deepest = self.deepest.max(depth + below);
             return Some(found.clone());
         }
-        let outermost = lasting.outermost.get(&(key.clone(), depth)).filter(|_| self.visiting.is_empty());
+        let outermost = lasting
+            .outermost
+            .get(&(key.clone(), depth))
+            .filter(|_| self.visiting.is_empty());
         if let Some(found) = outermost {
             self.cut = true;
             return Some(found.clone());
@@ -58,7 +61,11 @@ impl Trail {
     }
 
     pub(super) fn enter(&mut self, key: &Key, depth: usize) -> Mark {
-        let mark = Mark { cut: self.cut, deepest: self.deepest, order: self.order.len() };
+        let mark = Mark {
+            cut: self.cut,
+            deepest: self.deepest,
+            order: self.order.len(),
+        };
         self.visiting.insert(key.clone());
         self.cut = false;
         self.deepest = depth;

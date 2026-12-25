@@ -40,7 +40,9 @@ pub fn assigned<'b>(operator: AssignmentOperator, value: &'b Expression<'b>) -> 
 }
 
 fn is_object_assign(call: &CallExpression) -> bool {
-    let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else { return false };
+    let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else {
+        return false;
+    };
     member.property.name == "assign"
         && matches!(&member.object, Expression::Identifier(owner) if owner.name == "Object")
 }
@@ -76,7 +78,10 @@ impl<'b> Module<'b> {
             let is_changed = target == Target::Whole
                 && is_object_assign(call)
                 && call.arguments.first().is_some_and(|first| holds(first.span(), inner));
-            return is_changed.then_some(Change { target: Target::Any, value: None });
+            return is_changed.then_some(Change {
+                target: Target::Any,
+                value: None,
+            });
         }
         self.set_at(kind, inner).map(|value| Change { target, value })
     }
@@ -104,8 +109,12 @@ impl<'b> Module<'b> {
 
     /// The values that a use of a list adds to it by `push`, `unshift`, `splice`, `fill` or, for a set, `add`.
     pub fn added_at(&self, id: NodeId) -> Vec<&'b Expression<'b>> {
-        let (member, AstKind::StaticMemberExpression(name)) = self.above(id) else { return Vec::new() };
-        let AstKind::CallExpression(call) = self.above(member).1 else { return Vec::new() };
+        let (member, AstKind::StaticMemberExpression(name)) = self.above(id) else {
+            return Vec::new();
+        };
+        let AstKind::CallExpression(call) = self.above(member).1 else {
+            return Vec::new();
+        };
         let first = match name.property.name.as_str() {
             "push" | "unshift" | "add" | "fill" => 0,
             "splice" => 2,
@@ -177,7 +186,9 @@ impl<'b> Fields<'b> {
 
     fn used(&mut self, module: &Module<'b>, id: NodeId, owner: &Expression, name: String) {
         let mut found: Vec<_> = module.added_at(id).into_iter().map(Some).collect();
-        let change = module.change(id).filter(|change| change.target == Target::Whole || change.is_of(None));
+        let change = module
+            .change(id)
+            .filter(|change| change.target == Target::Whole || change.is_of(None));
         found.extend(change.map(|change| change.value));
         if found.is_empty() {
             return;

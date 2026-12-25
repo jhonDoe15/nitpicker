@@ -16,7 +16,10 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 
 fn unused_files(dir: &Path, config: &Value) -> Value {
     let read = analysed(dir, config).and_then(|known| unused(&known, config));
-    read.map_or_else(|reasons| json!({ "handBack": reasons }), |files| json!({ "files": files }))
+    read.map_or_else(
+        |reasons| json!({ "handBack": reasons }),
+        |files| json!({ "files": files }),
+    )
 }
 
 fn answer(name: &str, files: &[(&str, &str)], config: Value) -> Value {
@@ -52,7 +55,10 @@ fn an_unimported_project_file_is_unused() {
 fn re_exports_and_dynamic_imports_keep_files_used() {
     let files = [
         ("package.json", MANIFEST),
-        ("src/index.ts", "export * from './b';\nexport const load = () => import('./d');\n"),
+        (
+            "src/index.ts",
+            "export * from './b';\nexport const load = () => import('./d');\n",
+        ),
         ("src/b.ts", "export const b = 1;\n"),
         ("src/d.ts", "export const d = 1;\n"),
         ("src/c.ts", "export const c = 2;\n"),
@@ -69,7 +75,10 @@ fn ignored_files_are_not_reported() {
         ("src/skip.ts", "export const s = 1;\n"),
         ("src/c.ts", "export const c = 2;\n"),
     ];
-    assert_eq!(files_of("ignore", &files, json!({ "ignore": ["src/skip.ts"] })), json!(["src/c.ts"]));
+    assert_eq!(
+        files_of("ignore", &files, json!({ "ignore": ["src/skip.ts"] })),
+        json!(["src/c.ts"])
+    );
 }
 
 // `_glob` with gitignore: a gitignored file never joins the project files, so it is not reported.
@@ -91,7 +100,10 @@ fn gitignored_files_are_not_reported() {
 fn a_tsconfig_paths_alias_keeps_its_file_used() {
     let files = [
         ("package.json", MANIFEST),
-        ("tsconfig.json", r#"{"compilerOptions":{"baseUrl":".","paths":{"@/*":["src/*"]}}}"#),
+        (
+            "tsconfig.json",
+            r#"{"compilerOptions":{"baseUrl":".","paths":{"@/*":["src/*"]}}}"#,
+        ),
         ("src/index.ts", "import { x } from '@/x';\nexport const y = x;\n"),
         ("src/x.ts", "export const x = 1;\n"),
         ("src/c.ts", "export const c = 2;\n"),
@@ -120,7 +132,10 @@ fn manifest_main_and_bin_keep_their_files_used() {
     let manifest = r#"{"name":"fixture","main":"./lib/main-entry.js","bin":{"tool":"bin/tool.js"}}"#;
     let files = [
         ("package.json", manifest),
-        ("lib/main-entry.js", "import { u } from './util.js';\nexport const m = u;\n"),
+        (
+            "lib/main-entry.js",
+            "import { u } from './util.js';\nexport const m = u;\n",
+        ),
         ("lib/util.js", "export const u = 1;\n"),
         ("bin/tool.js", "console.log('tool');\n"),
         ("lib/orphan.js", "export const o = 1;\n"),
@@ -131,7 +146,10 @@ fn manifest_main_and_bin_keep_their_files_used() {
 // An undecided plugin (bun, whose check needs the scripts parsed) is pending in `workspace_plugins`.
 #[test]
 fn an_undecided_plugin_is_handed_back() {
-    let files = [("package.json", r#"{"scripts":{"test":"bun test"}}"#), ("src/index.ts", "")];
+    let files = [
+        ("package.json", r#"{"scripts":{"test":"bun test"}}"#),
+        ("src/index.ts", ""),
+    ];
     let found = answer("undecided", &files, json!({}));
     assert_eq!(found["handBack"], json!(["undecided plugins"]));
     assert!(found.get("files").is_none());
@@ -141,7 +159,11 @@ fn an_undecided_plugin_is_handed_back() {
 #[test]
 fn a_plugin_config_file_is_handed_back() {
     let manifest = r#"{"name":"fixture","devDependencies":{"vitest":"1"}}"#;
-    let files = [("package.json", manifest), ("vitest.config.ts", ""), ("src/index.ts", "")];
+    let files = [
+        ("package.json", manifest),
+        ("vitest.config.ts", ""),
+        ("src/index.ts", ""),
+    ];
     let found = answer("vitest-config", &files, json!({}));
     let reasons = found["handBack"].as_array().expect("reasons");
     assert!(reasons.contains(&json!("vitest: config file vitest.config.ts")));
@@ -157,8 +179,15 @@ fn workspaces_are_handed_back() {
 // Declaration files are entries or ambient in knip's analysis, which this port does not follow.
 #[test]
 fn declaration_files_are_handed_back() {
-    let files = [("package.json", MANIFEST), ("src/index.ts", ""), ("src/types.d.ts", "export {};\n")];
-    assert_eq!(answer("declarations", &files, json!({}))["handBack"], json!(["declaration files"]));
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", ""),
+        ("src/types.d.ts", "export {};\n"),
+    ];
+    assert_eq!(
+        answer("declarations", &files, json!({}))["handBack"],
+        json!(["declaration files"])
+    );
 }
 
 // `child_process` calls and shell scripts name entry files: a path below `__dirname` and the scripts of a command.
@@ -183,30 +212,62 @@ fork(join(__dirname, 'worker.ts'));\nexecFile('node', ['./job.ts', '--all']);\na
 fn only_a_file_that_imports_module_registers_hooks() {
     let plain = [
         ("package.json", MANIFEST),
-        ("src/index.ts", "export const module = { register(env) { env.register(1); } };\n"),
+        (
+            "src/index.ts",
+            "export const module = { register(env) { env.register(1); } };\n",
+        ),
     ];
     assert_eq!(answer("register-plain", &plain, json!({})), json!({ "files": [] }));
     let hooks = [
         ("package.json", MANIFEST),
-        ("src/index.ts", "import { register } from 'node:module';\nregister('./hooks.mjs', import.meta.url);\n"),
+        (
+            "src/index.ts",
+            "import { register } from 'node:module';\nregister('./hooks.mjs', import.meta.url);\n",
+        ),
     ];
     let reason = answer("register-hooks", &hooks, json!({}))["handBack"][0].clone();
-    assert!(reason.as_str().is_some_and(|text| text.starts_with("module register")), "{reason}");
+    assert!(
+        reason.as_str().is_some_and(|text| text.starts_with("module register")),
+        "{reason}"
+    );
 }
 
 // An `import()` type in any block comment, and a file whose exports knip has to read, send the workspace back.
 #[test]
 fn files_the_port_reads_in_part_go_back() {
     let cases = [
-        ("comment", "src/a.ts", "const a = /** @type {import('./b').T} */ (y);\n", "import type in a comment"),
-        ("commonjs", "src/a.js", "module.exports = 1;\n$ `node ./b.ts`;\n", "CommonJS exports"),
+        (
+            "comment",
+            "src/a.ts",
+            "const a = /** @type {import('./b').T} */ (y);\n",
+            "import type in a comment",
+        ),
+        (
+            "commonjs",
+            "src/a.js",
+            "module.exports = 1;\n$ `node ./b.ts`;\n",
+            "CommonJS exports",
+        ),
         ("url", "src/a.ts", "new URL ('./b.ts', import.meta.url);\n", "URL entry"),
     ];
     for (name, file, text, reason) in cases {
-        let index = format!("import '{}';\n// import('./c')\n", file.replace("src/a", "./a").replace(".ts", ""));
-        let files = [("package.json", MANIFEST), ("src/index.ts", &index), (file, text), ("src/b.ts", "")];
+        let index = format!(
+            "import '{}';\n// import('./c')\n",
+            file.replace("src/a", "./a").replace(".ts", "")
+        );
+        let files = [
+            ("package.json", MANIFEST),
+            ("src/index.ts", &index),
+            (file, text),
+            ("src/b.ts", ""),
+        ];
         let found = answer(name, &files, json!({}));
-        assert!(found["handBack"][0].as_str().is_some_and(|text| text.starts_with(reason)), "{name}: {found}");
+        assert!(
+            found["handBack"][0]
+                .as_str()
+                .is_some_and(|text| text.starts_with(reason)),
+            "{name}: {found}"
+        );
     }
 }
 
@@ -223,5 +284,10 @@ import './a';\nfork(join(__dirname, '../lib/job.ts'));\n";
         ("lib/job.ts", ""),
     ];
     let found = answer("call-outside", &files, json!({ "project": ["src/**"] }));
-    assert!(found["handBack"][0].as_str().is_some_and(|text| text.ends_with("and imported")), "{found}");
+    assert!(
+        found["handBack"][0]
+            .as_str()
+            .is_some_and(|text| text.ends_with("and imported")),
+        "{found}"
+    );
 }

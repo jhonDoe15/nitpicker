@@ -77,16 +77,24 @@ impl<'v> Known<'v> {
         if !declarator.is("VariableDeclarator") {
             return false;
         }
-        let Some(init) = declarator.node("init").map(unwrap_as) else { return false };
-        let Some(declaration) = declarator.parent() else { return false };
+        let Some(init) = declarator.node("init").map(unwrap_as) else {
+            return false;
+        };
+        let Some(declaration) = declarator.parent() else {
+            return false;
+        };
         if constant_literal(declaration, init) {
             return true;
         }
         if !init.is("CallExpression") {
             return false;
         }
-        let Some(mut callee) = init.node("callee") else { return false };
-        let react = callee.is("MemberExpression") && callee.node("object").and_then(|object| object.name()).as_deref() == Some("React") && !callee.flag("computed");
+        let Some(mut callee) = init.node("callee") else {
+            return false;
+        };
+        let react = callee.is("MemberExpression")
+            && callee.node("object").and_then(|object| object.name()).as_deref() == Some("React")
+            && !callee.flag("computed");
         if let Some(property) = callee.node("property").filter(|_| react) {
             callee = property;
         }
@@ -100,7 +108,8 @@ impl<'v> Known<'v> {
         match callee.name().as_deref().unwrap_or_default() {
             "useRef" => id.is("Identifier"),
             "useEffectEvent" if id.is("Identifier") => {
-                self.effect_events.extend(var.references.iter().map(|reference| reference.identifier.index));
+                self.effect_events
+                    .extend(var.references.iter().map(|reference| reference.identifier.index));
                 true
             }
             name @ ("useState" | "useReducer" | "useActionState") if pair => {
@@ -108,7 +117,8 @@ impl<'v> Known<'v> {
                     return name != "useState" || self.record_setter(var, element(0));
                 }
                 if element(0).is_some() && element(0) == first && name == "useState" {
-                    self.state_variables.extend(var.references.iter().map(|reference| reference.identifier.index));
+                    self.state_variables
+                        .extend(var.references.iter().map(|reference| reference.identifier.index));
                 }
                 false
             }
@@ -141,7 +151,11 @@ impl<'v> Known<'v> {
             _ => return None,
         };
         let scope = Scope { kind, block };
-        variables.tree.upper(scope).filter(|upper| upper.key() == pure.component.key()).map(|_| scope)
+        variables
+            .tree
+            .upper(scope)
+            .filter(|upper| upper.key() == pure.component.key())
+            .map(|_| scope)
     }
 
     fn captures_nothing(&mut self, variables: &Variables<'_, '_, 'v>, key: VarKey, pure: &Pure<'v>) -> bool {
@@ -150,12 +164,20 @@ impl<'v> Known<'v> {
         if def.node.node("id").is_none() {
             return false;
         }
-        let Some(scope) = Self::function_scope(variables, def.node, pure) else { return false };
-        for identifier in scope.block.subtree().filter(|node| node.is("Identifier") || node.is("JSXIdentifier")) {
+        let Some(scope) = Self::function_scope(variables, def.node, pure) else {
+            return false;
+        };
+        for identifier in scope
+            .block
+            .subtree()
+            .filter(|node| node.is("Identifier") || node.is("JSXIdentifier"))
+        {
             if !variables.is_reference(identifier) || !variables.within(variables.tree.scope_of(identifier), scope) {
                 continue;
             }
-            let Some(resolved) = variables.resolve(identifier) else { continue };
+            let Some(resolved) = variables.resolve(identifier) else {
+                continue;
+            };
             let outer = variables.var(resolved).scope;
             if !variables.within(outer, scope) && pure.has(outer) && !self.stable(variables, resolved) {
                 return false;

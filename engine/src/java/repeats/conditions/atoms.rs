@@ -40,7 +40,11 @@ impl<'a> Reader<'a> {
     fn chain<'t>(&self, node: Node<'t>, joined: &str, out: &mut Vec<Node<'t>>) {
         let node = unwrap(node);
         let same = node.kind() == "binary_expression" && operator(self.file, node) == Some(joined);
-        match (same, node.child_by_field_name("left"), node.child_by_field_name("right")) {
+        match (
+            same,
+            node.child_by_field_name("left"),
+            node.child_by_field_name("right"),
+        ) {
             (true, Some(left), Some(right)) => {
                 self.chain(left, joined, out);
                 self.chain(right, joined, out);
@@ -59,8 +63,12 @@ impl<'a> Reader<'a> {
             "method_invocation" => {
                 let arguments = node.child_by_field_name("arguments")?;
                 let name = node.child_by_field_name("name")?;
-                (arguments.named_child_count() == 0)
-                    .then(|| (node.child_by_field_name("object"), format!("{}()", self.file.text_of(name))))
+                (arguments.named_child_count() == 0).then(|| {
+                    (
+                        node.child_by_field_name("object"),
+                        format!("{}()", self.file.text_of(name)),
+                    )
+                })
             }
             "field_access" => {
                 let field = node.child_by_field_name("field")?;
@@ -78,7 +86,9 @@ impl<'a> Reader<'a> {
             _ => return None,
         };
         let name = self.file.text_of(name);
-        let Type::Class(owner, _) = self.resolver.type_of(node)? else { return None };
+        let Type::Class(owner, _) = self.resolver.type_of(node)? else {
+            return None;
+        };
         let listed = self.constants.contains(&format!("{owner}.{name}"));
         let named = match qualifier {
             Some(held) => simple_name(self.file.text_of(held)) == simple_name(&owner),
@@ -89,7 +99,11 @@ impl<'a> Reader<'a> {
 
     fn imported(&self, name: &str, owner: &str) -> bool {
         let written = owner.replace('$', ".");
-        let single = self.scope.static_single.get(name).is_some_and(|held| held.contains(&written));
+        let single = self
+            .scope
+            .static_single
+            .get(name)
+            .is_some_and(|held| held.contains(&written));
         single || self.scope.static_on_demand.contains(&written)
     }
 
@@ -112,12 +126,22 @@ impl<'a> Reader<'a> {
                 None => (unwrap(right), self.constant(left)?),
             };
             let (receiver, member) = self.read(read)?;
-            let atom = Atom { negated: negated != unequal, member, constant: Some(constant) };
+            let atom = Atom {
+                negated: negated != unequal,
+                member,
+                constant: Some(constant),
+            };
             return Some(Operand { receiver, atom });
         }
         let (receiver, member) = self.read(node)?;
-        (node.kind() == "method_invocation" && self.boolean(node))
-            .then_some(Operand { receiver, atom: Atom { negated, member, constant: None } })
+        (node.kind() == "method_invocation" && self.boolean(node)).then_some(Operand {
+            receiver,
+            atom: Atom {
+                negated,
+                member,
+                constant: None,
+            },
+        })
     }
 
     fn subject(&self, receiver: Option<Node>, at: Node) -> Option<String> {
@@ -148,9 +172,15 @@ impl<'a> Reader<'a> {
         }
         let mut parts = Vec::new();
         self.chain(node, joined, &mut parts);
-        let operands: Vec<Operand> = parts.into_iter().map(|part| self.operand(part)).collect::<Option<_>>()?;
-        let spelled =
-            |operand: &Operand| operand.receiver.map_or("this".to_string(), |held| self.file.text_of(held).to_string());
+        let operands: Vec<Operand> = parts
+            .into_iter()
+            .map(|part| self.operand(part))
+            .collect::<Option<_>>()?;
+        let spelled = |operand: &Operand| {
+            operand
+                .receiver
+                .map_or("this".to_string(), |held| self.file.text_of(held).to_string())
+        };
         let receiver = spelled(operands.first()?);
         let fixed = operands.first()?.receiver.is_none_or(|held| self.fixed(held));
         if !fixed || operands.iter().any(|operand| spelled(operand) != receiver) {
@@ -159,7 +189,15 @@ impl<'a> Reader<'a> {
         let subject = self.subject(operands.first()?.receiver, node)?;
         let negated = joined == "&&";
         let atoms = decided(operands.into_iter().map(|operand| operand.atom).collect(), negated)?;
-        let home = (receiver == "this").then(|| self.answering(node, &subject, negated)).flatten();
-        Some(Condition { node, subject, atoms, negated, home })
+        let home = (receiver == "this")
+            .then(|| self.answering(node, &subject, negated))
+            .flatten();
+        Some(Condition {
+            node,
+            subject,
+            atoms,
+            negated,
+            home,
+        })
     }
 }

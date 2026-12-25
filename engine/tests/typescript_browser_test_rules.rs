@@ -18,7 +18,13 @@ const RULES: [&str; 8] = [
     "playwright/no-page-pause",
     "playwright/prefer-web-first-assertions",
 ];
-const FILES: [&str; 5] = ["checkout.spec.ts", "declared/visit.cy.js", "helpers.ts", "orders.cy.ts", "search.spec.ts"];
+const FILES: [&str; 5] = [
+    "checkout.spec.ts",
+    "declared/visit.cy.js",
+    "helpers.ts",
+    "orders.cy.ts",
+    "search.spec.ts",
+];
 const DECLARED: &str = "cypress/declared-cy=1";
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
@@ -52,6 +58,10 @@ fn browser_test_rules_report_what_oxlint_reports_with_the_plugins() {
     let expected: Vec<Row> = serde_json::from_str(&text).expect("json");
     let reporting: std::collections::BTreeSet<&str> = expected.iter().filter_map(|row| row[1].as_str()).collect();
     assert_eq!(reporting.len(), RULES.len(), "every rule reports in the fixtures");
-    assert!(!expected.iter().any(|row| row[0] == "declared/visit.cy.js" || row[0] == "search.spec.ts"));
+    assert!(
+        !expected
+            .iter()
+            .any(|row| row[0] == "declared/visit.cy.js" || row[0] == "search.spec.ts")
+    );
     assert_eq!(sorted(found), sorted(expected));
 }

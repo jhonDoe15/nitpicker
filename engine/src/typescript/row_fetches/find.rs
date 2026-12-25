@@ -10,12 +10,23 @@ use std::path::Path;
 const MAX_DEPTH: usize = 8;
 const WRAPPERS: [&str; 3] = ["memo", "forwardRef", "observer"];
 /// A file that fills the query cache or batches lookups may answer its rows from one request.
-const CACHE_CALLS: [&str; 5] =
-    ["setQueryData", "setQueriesData", "prefetchQuery", "prefetchInfiniteQuery", "ensureQueryData"];
-const BATCHING: [&str; 4] = ["<SWRConfig", "from 'dataloader'", "from \"dataloader\"", "@yornaath/batshit"];
+const CACHE_CALLS: [&str; 5] = [
+    "setQueryData",
+    "setQueriesData",
+    "prefetchQuery",
+    "prefetchInfiniteQuery",
+    "ensureQueryData",
+];
+const BATCHING: [&str; 4] = [
+    "<SWRConfig",
+    "from 'dataloader'",
+    "from \"dataloader\"",
+    "@yornaath/batshit",
+];
 
 fn called(text: &str, name: &str) -> bool {
-    text.match_indices(name).any(|(at, _)| text[at + name.len()..].starts_with(['(', '<']))
+    text.match_indices(name)
+        .any(|(at, _)| text[at + name.len()..].starts_with(['(', '<']))
 }
 
 #[derive(Clone, Copy)]
@@ -27,12 +38,15 @@ pub struct Module<'b, 'a> {
 
 impl<'b, 'a> Module<'b, 'a> {
     pub fn of(parsed: &ParsedFile<'b>) -> Module<'b, 'b> {
-        Module { path: parsed.path, text: parsed.text, program: parsed.program }
+        Module {
+            path: parsed.path,
+            text: parsed.text,
+            program: parsed.program,
+        }
     }
 
     pub fn batches(&self) -> bool {
-        CACHE_CALLS.iter().any(|name| called(self.text, name))
-            || BATCHING.iter().any(|sign| self.text.contains(sign))
+        CACHE_CALLS.iter().any(|name| called(self.text, name)) || BATCHING.iter().any(|sign| self.text.contains(sign))
     }
 
     /// The number a top-level `const` of the module is written as.
@@ -46,7 +60,8 @@ impl<'b, 'a> Module<'b, 'a> {
             _ => None,
         });
         let found = variables.find_map(|list| {
-            list.iter().find(|each| each.id.get_binding_identifier().is_some_and(|id| id.name == name))
+            list.iter()
+                .find(|each| each.id.get_binding_identifier().is_some_and(|id| id.name == name))
         })?;
         match found.init.as_ref()? {
             Expression::NumericLiteral(literal) => Some(literal.value),
@@ -57,17 +72,23 @@ impl<'b, 'a> Module<'b, 'a> {
     /// The package or path a local name was imported from, and the name it has there.
     pub fn import(&self, name: &str) -> Option<(&'b str, &'b str)> {
         self.program.body.iter().find_map(|statement| {
-            let Statement::ImportDeclaration(import) = statement else { return None };
+            let Statement::ImportDeclaration(import) = statement else {
+                return None;
+            };
             let source = import.source.value.as_str()?;
-            import.specifiers.iter().flatten().find_map(|specifier| match specifier {
-                ImportDeclarationSpecifier::ImportSpecifier(each) if each.local.name == name => {
-                    Some((source, export_name(&each.imported)?))
-                }
-                ImportDeclarationSpecifier::ImportDefaultSpecifier(each) if each.local.name == name => {
-                    Some((source, "default"))
-                }
-                _ => None,
-            })
+            import
+                .specifiers
+                .iter()
+                .flatten()
+                .find_map(|specifier| match specifier {
+                    ImportDeclarationSpecifier::ImportSpecifier(each) if each.local.name == name => {
+                        Some((source, export_name(&each.imported)?))
+                    }
+                    ImportDeclarationSpecifier::ImportDefaultSpecifier(each) if each.local.name == name => {
+                        Some((source, "default"))
+                    }
+                    _ => None,
+                })
         })
     }
 }
@@ -94,7 +115,10 @@ pub struct Callable<'b, 'a> {
 
 pub fn function<'b, 'a>(function: &'b Function<'a>) -> Option<Callable<'b, 'a>> {
     let body = function.body.as_deref().filter(|_| !function.generator)?;
-    Some(Callable { params: &function.params, body: Body::Block(body) })
+    Some(Callable {
+        params: &function.params,
+        body: Body::Block(body),
+    })
 }
 
 /// What a module declares under a name: a function, or a name to look for in its place.
@@ -112,7 +136,10 @@ fn value<'b, 'a>(expression: &'b Expression<'a>) -> Option<Declared<'b, 'a>> {
                 Some(expression) => Body::Expression(expression),
                 None => Body::Block(arrow.get_function_body()?),
             };
-            Some(Declared::Function(Callable { params: &arrow.params, body }))
+            Some(Declared::Function(Callable {
+                params: &arrow.params,
+                body,
+            }))
         }
         Expression::CallExpression(call) => {
             let callee = match call.callee.get_inner_expression() {
@@ -162,7 +189,10 @@ fn declared<'b, 'a>(module: Module<'b, 'a>, name: &str, exported: bool) -> Optio
             }
             _ => None,
         },
-        other => other.as_declaration().filter(|_| !exported).and_then(|found| declaration(found, name)),
+        other => other
+            .as_declaration()
+            .filter(|_| !exported)
+            .and_then(|found| declaration(found, name)),
     })
 }
 
@@ -202,7 +232,9 @@ impl Search<'_, '_> {
     }
 
     fn file(&mut self, module: Module, source: &str, name: &str, depth: usize) {
-        let Some(file) = Modules::shared().followed(source, Path::new(module.path)) else { return };
+        let Some(file) = Modules::shared().followed(source, Path::new(module.path)) else {
+            return;
+        };
         let path = file.to_string_lossy().into_owned();
         let key = (path.clone(), name.to_string());
         if self.seen.contains(&key) {
@@ -232,13 +264,19 @@ impl Search<'_, '_> {
         for statement in &module.program.body {
             match statement {
                 Statement::ExportNamedDeclaration(export) => {
-                    let found = export.specifiers.iter().find(|each| export_name(&each.exported) == Some(name));
+                    let found = export
+                        .specifiers
+                        .iter()
+                        .find(|each| export_name(&each.exported) == Some(name));
                     if let Some(local) = found.and_then(|found| export_name(&found.local)) {
                         return self.local(module, local, depth + 1);
                     }
                 }
                 Statement::ExportFromDeclaration(export) => {
-                    let found = export.specifiers.iter().find(|each| export_name(&each.exported) == Some(name));
+                    let found = export
+                        .specifiers
+                        .iter()
+                        .find(|each| export_name(&each.exported) == Some(name));
                     let local = found.and_then(|found| export_name(&found.local));
                     if let (Some(local), Some(source)) = (local, export.source.value.as_str()) {
                         return self.file(module, source, local, depth + 1);
@@ -254,7 +292,9 @@ impl Search<'_, '_> {
             return;
         }
         for statement in &module.program.body {
-            let Statement::ExportAllDeclaration(export) = statement else { continue };
+            let Statement::ExportAllDeclaration(export) = statement else {
+                continue;
+            };
             if let (None, Some(source)) = (&export.exported, export.source.value.as_str()) {
                 self.file(module, source, name, depth + 1);
             }
@@ -265,19 +305,36 @@ impl Search<'_, '_> {
 /// Visits the function `name` stands for in `module`, when a project file declares one. Says whether the way there
 /// passed a file that fills the query cache or batches lookups.
 pub fn resolve(module: Module, name: &str, visit: &mut Visit) -> bool {
-    let mut search = Search { visit, seen: Vec::new(), batched: false, reads_batching: false };
+    let mut search = Search {
+        visit,
+        seen: Vec::new(),
+        batched: false,
+        reads_batching: false,
+    };
     search.local(module, name, 0);
     search.batched
 }
 
 /// Visits the function `name` stands for in `module`, whatever its file does with the query cache.
 pub fn function_named(module: Module, name: &str, visit: &mut Visit) {
-    Search { visit, seen: Vec::new(), batched: false, reads_batching: true }.local(module, name, 0);
+    Search {
+        visit,
+        seen: Vec::new(),
+        batched: false,
+        reads_batching: true,
+    }
+    .local(module, name, 0);
 }
 
 /// Visits the function a module exports by default, named or not.
 pub fn default_function(module: Module, visit: &mut Visit) {
     if let Some(found) = default_value(module) {
-        Search { visit, seen: Vec::new(), batched: false, reads_batching: false }.found(module, found, 0);
+        Search {
+            visit,
+            seen: Vec::new(),
+            batched: false,
+            reads_batching: false,
+        }
+        .found(module, found, 0);
     }
 }

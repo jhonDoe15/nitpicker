@@ -34,19 +34,31 @@ fn helper_message(name: &str, callee: &str) -> String {
 }
 
 fn mutation_hit<'v>(scope: &Scope<'_, '_, 'v>, mutation: Mutation<'v>, node: Node<'v>) -> Option<(Def<'v>, String)> {
-    let definition = changed_parameter(scope, mutation.object, node, false).or_else(|| nested_copy_write(scope, &mutation, node))?;
+    let definition =
+        changed_parameter(scope, mutation.object, node, false).or_else(|| nested_copy_write(scope, &mutation, node))?;
     if is_default_fill(node, definition.name, definition.node) {
         return None;
     }
-    let message = if mutation.kind == Kind::Parameter { parameter_message(&mutation.name) } else { property_message(&mutation.name) };
+    let message = if mutation.kind == Kind::Parameter {
+        parameter_message(&mutation.name)
+    } else {
+        property_message(&mutation.name)
+    };
     Some((definition, message))
 }
 
-fn find_hit<'v>(scope: &Scope<'_, '_, 'v>, node: Node<'v>, helpers: &mut HashMap<u32, HashSet<usize>>) -> Option<(Def<'v>, String)> {
+fn find_hit<'v>(
+    scope: &Scope<'_, '_, 'v>,
+    node: Node<'v>,
+    helpers: &mut HashMap<u32, HashSet<usize>>,
+) -> Option<(Def<'v>, String)> {
     if let Some(mutation) = mutation_at(scope, node) {
         return mutation_hit(scope, mutation, node);
     }
-    let helper = node.is("CallExpression").then(|| helper_mutation(scope, node, helpers)).flatten()?;
+    let helper = node
+        .is("CallExpression")
+        .then(|| helper_mutation(scope, node, helpers))
+        .flatten()?;
     let message = helper_message(scope.source(helper.argument), &helper.callee);
     Some((helper.parameter, message))
 }
@@ -60,8 +72,14 @@ fn is_visited(node: Node) -> bool {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let scope = Scope { scopes, types, text: context.file.text };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let scope = Scope {
+        scopes,
+        types,
+        text: context.file.text,
+    };
     let mut helpers = HashMap::new();
     let mut reported = HashSet::new();
     let mut found = Vec::new();
@@ -69,7 +87,9 @@ pub fn check(context: &mut Context) {
         if types.borrow().refused.is_some() {
             return;
         }
-        let Some((definition, message)) = find_hit(&scope, node, &mut helpers) else { continue };
+        let Some((definition, message)) = find_hit(&scope, node, &mut helpers) else {
+            continue;
+        };
         if reported.insert(definition.name.index) {
             found.push((node.start(), node.end(), message));
         }

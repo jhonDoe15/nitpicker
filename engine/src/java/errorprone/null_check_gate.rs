@@ -18,11 +18,11 @@
 //! not model the answer (a local the walk does not find, a pattern binding whose scope the gate does not prove, a call
 //! it cannot resolve whose candidates disagree, a member Lombok writes, an annotation class it does not know on an
 //! array, a `NullMarked` name it cannot resolve): the check then leaves the file to Error Prone.
+use super::null_check_annotations::said;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{SourceFile, children, named_children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::{Binding, Receiver, unwrap};
-use super::null_check_annotations::said;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Field, Method, Type, flag};
 use crate::java::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS, enclosing_types, type_parameter};
@@ -49,7 +49,10 @@ const LITERALS: &[&str] = &[
 
 /// `(Recently)?<stem>(Decl|Type)?`, matched whole.
 fn suffixed(name: &str, stem: &str) -> bool {
-    name.strip_prefix("Recently").unwrap_or(name).strip_prefix(stem).is_some_and(|rest| matches!(rest, "" | "Decl" | "Type"))
+    name.strip_prefix("Recently")
+        .unwrap_or(name)
+        .strip_prefix(stem)
+        .is_some_and(|rest| matches!(rest, "" | "Decl" | "Type"))
 }
 
 /// Error Prone's non-null annotation names (`(Recently)?NonNull(Decl|Type)?|NotNull|Nonnull`), by simple name.
@@ -60,8 +63,17 @@ pub fn non_null(name: &str) -> bool {
 /// Error Prone's nullable annotation names, by simple name.
 pub fn nullable(name: &str) -> bool {
     suffixed(name, "Nullable")
-        || matches!(name, "CheckForNull" | "PolyNull" | "ProtoMethodMayReturnNull" | "ProtoMethodAcceptsNullParameter" | "ProtoPassThroughNullness")
-        || name.strip_prefix("MonotonicNonNull").is_some_and(|rest| matches!(rest, "" | "Decl"))
+        || matches!(
+            name,
+            "CheckForNull"
+                | "PolyNull"
+                | "ProtoMethodMayReturnNull"
+                | "ProtoMethodAcceptsNullParameter"
+                | "ProtoPassThroughNullness"
+        )
+        || name
+            .strip_prefix("MonotonicNonNull")
+            .is_some_and(|rest| matches!(rest, "" | "Decl"))
 }
 
 #[derive(PartialEq)]
@@ -75,7 +87,9 @@ pub fn null_check<'t>(file: &SourceFile, node: Node<'t>) -> Option<(usize, Node<
     if node.tag() != "binary_expression" {
         return None;
     }
-    let operator = node.child_by_field_name("operator").filter(|operator| matches!(file.text_of(*operator), "==" | "!="))?;
+    let operator = node
+        .child_by_field_name("operator")
+        .filter(|operator| matches!(file.text_of(*operator), "==" | "!="))?;
     let (left, right) = (node.child_by_field_name("left")?, node.child_by_field_name("right")?);
     if unwrap(right).kind() == "null_literal" {
         Some((operator.start_byte(), left))
@@ -108,7 +122,14 @@ pub struct Gate<'a> {
 
 impl<'a> Gate<'a> {
     pub fn new(file: &'a SourceFile, index: &'a TypeIndex, scope: &'a FileScope) -> Self {
-        Gate { file, index, scope, resolver: Resolver::exact(index, file, scope), unsure: Cell::new(false), sources: None }
+        Gate {
+            file,
+            index,
+            scope,
+            resolver: Resolver::exact(index, file, scope),
+            unsure: Cell::new(false),
+            sources: None,
+        }
     }
 
     /// Lets the gate read the declarations of other source files of the run.
@@ -215,14 +236,19 @@ impl<'a> Gate<'a> {
 
     fn parameter_name(&self, parameter: Node) -> &str {
         let named = parameter.child_by_field_name("name").or_else(|| {
-            children(parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name"))
+            children(parameter)
+                .into_iter()
+                .find(|part| part.kind() == "variable_declarator")
+                .and_then(|part| part.child_by_field_name("name"))
         });
         named.map_or("", |name| self.text(name))
     }
 
     fn parameter(&self, owner: Node<'a>, name: &str) -> Option<Node<'a>> {
         let list = owner.child_by_field_name("parameters")?;
-        named_children(list).into_iter().find(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter") && self.parameter_name(*part) == name)
+        named_children(list).into_iter().find(|part| {
+            matches!(part.kind(), "formal_parameter" | "spread_parameter") && self.parameter_name(*part) == name
+        })
     }
 
     /// The answer for a name that a declaration of this file introduces around the usage: `Some(may report)`. A name
@@ -239,8 +265,12 @@ impl<'a> Gate<'a> {
         while let Some(at) = current {
             match at.kind() {
                 "block" | "constructor_body" | "switch_block_statement_group" => {
-                    for statement in children(at).into_iter().filter(|part| part.kind() == "local_variable_declaration" && part.start_byte() < inner.start_byte()) {
-                        let named = declarators(statement).into_iter().find(|part| part.child_by_field_name("name").is_some_and(|n| self.text(n) == name));
+                    for statement in children(at).into_iter().filter(|part| {
+                        part.kind() == "local_variable_declaration" && part.start_byte() < inner.start_byte()
+                    }) {
+                        let named = declarators(statement)
+                            .into_iter()
+                            .find(|part| part.child_by_field_name("name").is_some_and(|n| self.text(n) == name));
                         if let Some(declarator) = named {
                             return Some(self.local(statement, declarator, at));
                         }
@@ -258,14 +288,19 @@ impl<'a> Gate<'a> {
                         }
                     }
                     Some(list) if list.kind() == "inferred_parameters" => {
-                        if children(list).into_iter().any(|part| part.kind() == "identifier" && self.text(part) == name) {
+                        if children(list)
+                            .into_iter()
+                            .any(|part| part.kind() == "identifier" && self.text(part) == name)
+                        {
                             return Some(false);
                         }
                     }
                     _ => {
                         if let Some(parameter) = self.parameter(at, name) {
                             // `(var x) -> ...` declares no type: Error Prone takes the parameter as nullable.
-                            let implicit = parameter.child_by_field_name("type").is_some_and(|written| self.text(written) == "var");
+                            let implicit = parameter
+                                .child_by_field_name("type")
+                                .is_some_and(|written| self.text(written) == "var");
                             if implicit {
                                 return Some(self.annotated(parameter, None).unwrap_or(false));
                             }
@@ -274,21 +309,29 @@ impl<'a> Gate<'a> {
                     }
                 },
                 "for_statement" => {
-                    let declared = children(at).into_iter().filter(|part| part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte());
+                    let declared = children(at).into_iter().filter(|part| {
+                        part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte()
+                    });
                     for statement in declared {
-                        let named = declarators(statement).into_iter().find(|part| part.child_by_field_name("name").is_some_and(|n| self.text(n) == name));
+                        let named = declarators(statement)
+                            .into_iter()
+                            .find(|part| part.child_by_field_name("name").is_some_and(|n| self.text(n) == name));
                         if let Some(declarator) = named {
                             return Some(self.local(statement, declarator, at));
                         }
                     }
                 }
                 "enhanced_for_statement" => {
-                    if at.child_by_field_name("body") == Some(inner) && at.child_by_field_name("name").is_some_and(|n| self.text(n) == name) {
+                    if at.child_by_field_name("body") == Some(inner)
+                        && at.child_by_field_name("name").is_some_and(|n| self.text(n) == name)
+                    {
                         return Some(false);
                     }
                 }
                 "catch_clause" => {
-                    let named = children(at).into_iter().find(|part| part.kind() == "catch_formal_parameter" && self.parameter_name(*part) == name);
+                    let named = children(at)
+                        .into_iter()
+                        .find(|part| part.kind() == "catch_formal_parameter" && self.parameter_name(*part) == name);
                     if let Some(parameter) = named.filter(|_| inner.kind() == "block") {
                         return Some(self.variable(parameter, None));
                     }
@@ -301,14 +344,20 @@ impl<'a> Gate<'a> {
                             && (inner.kind() == "block" || part.end_byte() <= usage.start_byte())
                     });
                     if let Some(resource) = named {
-                        return Some(!self.type_variable(resource.child_by_field_name("type"), resource) && self.initializer(resource.child_by_field_name("value")));
+                        return Some(
+                            !self.type_variable(resource.child_by_field_name("type"), resource)
+                                && self.initializer(resource.child_by_field_name("value")),
+                        );
                     }
                 }
                 // A class written in a method sees that method's variables, unless the class itself has a field of the name.
                 // Enums, interfaces and records written in a method are static: they see none of its variables.
                 "enum_body" | "interface_body" | "annotation_type_body" => return None,
                 "class_body" => match self.resolver.binding(usage, name) {
-                    Some(Binding::Local(_)) if parent(at).is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "class_declaration")) => {}
+                    Some(Binding::Local(_))
+                        if parent(at).is_some_and(|holder| {
+                            matches!(holder.kind(), "object_creation_expression" | "class_declaration")
+                        }) => {}
                     _ => return None,
                 },
                 _ => {}
@@ -335,7 +384,10 @@ impl<'a> Gate<'a> {
         walk(member, |node| {
             let binding = match node.kind() {
                 "instanceof_expression" => node.child_by_field_name("name"),
-                "type_pattern" | "record_pattern_component" => children(node).into_iter().rev().find(|part| part.kind() == "identifier"),
+                "type_pattern" | "record_pattern_component" => children(node)
+                    .into_iter()
+                    .rev()
+                    .find(|part| part.kind() == "identifier"),
                 _ => None,
             };
             if binding.is_some_and(|binding| self.text(binding) == name) {
@@ -351,7 +403,9 @@ impl<'a> Gate<'a> {
     /// A local declared in `block`: it can only be flagged when it is never reassigned (or is final) and set from a
     /// literal or a call.
     fn local(&self, statement: Node<'a>, declarator: Node<'a>, block: Node<'a>) -> bool {
-        let Some(value) = declarator.child_by_field_name("value") else { return false };
+        let Some(value) = declarator.child_by_field_name("value") else {
+            return false;
+        };
         let name = declarator.child_by_field_name("name").map_or("", |n| self.text(n));
         if self.type_variable(statement.child_by_field_name("type"), statement) {
             return false;
@@ -381,12 +435,15 @@ impl<'a> Gate<'a> {
             "update_expression" => named_children(node).into_iter().next(),
             _ => None,
         };
-        target.is_some_and(|target| target.kind() == "identifier" && self.text(target) == name) || children(node).into_iter().any(|part| self.writes(part, name))
+        target.is_some_and(|target| target.kind() == "identifier" && self.text(target) == name)
+            || children(node).into_iter().any(|part| self.writes(part, name))
     }
 
     /// A type written as one identifier that names a type parameter in scope.
     pub(super) fn type_variable(&self, written: Option<Node>, from: Node) -> bool {
-        written.is_some_and(|written| written.kind() == "type_identifier" && type_parameter(self.file, from, self.text(written)).is_some())
+        written.is_some_and(|written| {
+            written.kind() == "type_identifier" && type_parameter(self.file, from, self.text(written)).is_some()
+        })
     }
 
     /// Variable rule: a parameter, catch parameter, pattern binding, field, enum constant or method result, from its
@@ -412,8 +469,10 @@ impl<'a> Gate<'a> {
     pub(super) fn marked_around(&self, start: Node) -> bool {
         let mut current = Some(start);
         while let Some(node) = current {
-            let element = matches!(node.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration")
-                || TYPE_DECLARATIONS.contains(&node.kind());
+            let element = matches!(
+                node.kind(),
+                "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"
+            ) || TYPE_DECLARATIONS.contains(&node.kind());
             if element {
                 let names = self.resolver.annotation_names(node);
                 if let Some(mark) = self.mark_of(names.iter().map(String::as_str)) {
@@ -434,7 +493,11 @@ impl<'a> Gate<'a> {
         loop {
             if let Some(info) = self.index.get(&current) {
                 let named = self.mark_of(info.class_annotations.iter().map(String::as_str));
-                let mark = if named.is_none() && flag_marked(info) { Some(Mark::Marked) } else { named };
+                let mark = if named.is_none() && flag_marked(info) {
+                    Some(Mark::Marked)
+                } else {
+                    named
+                };
                 if let Some(mark) = mark {
                     return mark == Mark::Marked;
                 }
@@ -449,9 +512,20 @@ impl<'a> Gate<'a> {
 
     /// After the classes: a `package-info` that is marked (an unmarked one is not looked for), then the module.
     fn beyond(&self, package: &str, source: bool) -> bool {
-        let name = if package.is_empty() { "package-info".to_string() } else { format!("{package}.package-info") };
-        let on_package = self.index.get(&name).is_some_and(|info| flag_marked(info) || self.mark_of(info.class_annotations.iter().map(String::as_str)) == Some(Mark::Marked));
-        on_package || if source { self.index.module_flags & flag::NULL_MARKED != 0 } else { self.index.module_marked(package) }
+        let name = if package.is_empty() {
+            "package-info".to_string()
+        } else {
+            format!("{package}.package-info")
+        };
+        let on_package = self.index.get(&name).is_some_and(|info| {
+            flag_marked(info) || self.mark_of(info.class_annotations.iter().map(String::as_str)) == Some(Mark::Marked)
+        });
+        on_package
+            || if source {
+                self.index.module_flags & flag::NULL_MARKED != 0
+            } else {
+                self.index.module_marked(package)
+            }
     }
 
     fn class_node(&self, name: &str) -> Option<Node<'a>> {
@@ -468,7 +542,15 @@ impl<'a> Gate<'a> {
     /// The members a type declaration writes directly.
     fn members(&self, class: Node<'a>) -> Vec<Node<'a>> {
         let body = class.child_by_field_name("body").map(children).unwrap_or_default();
-        body.into_iter().flat_map(|part| if part.kind() == "enum_body_declarations" { children(part) } else { vec![part] }).collect()
+        body.into_iter()
+            .flat_map(|part| {
+                if part.kind() == "enum_body_declarations" {
+                    children(part)
+                } else {
+                    vec![part]
+                }
+            })
+            .collect()
     }
 
     /// A field of the index: from this file's source, from another source file (left to the cross-file ticket), or from a class file.
@@ -487,12 +569,24 @@ impl<'a> Gate<'a> {
 
     /// Whether a method declaration's parameters erase to the types of an index method.
     fn same_parameters(&self, member: Node, method: &Method) -> bool {
-        let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-        let parameters = list.into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
+        let list = member
+            .child_by_field_name("parameters")
+            .map(named_children)
+            .unwrap_or_default();
+        let parameters = list
+            .into_iter()
+            .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
         parameters.zip(&method.parameters).all(|(parameter, wanted)| {
-            let written = parameter.child_by_field_name("type").or_else(|| named_children(parameter).into_iter().find(|part| part.kind() != "modifiers"));
-            let spread = parameter.kind() == "spread_parameter" || parameter.child_by_field_name("dimensions").is_some();
-            let found = written.and_then(|written| self.resolver.type_node(written)).map(|found| found.erased());
+            let written = parameter.child_by_field_name("type").or_else(|| {
+                named_children(parameter)
+                    .into_iter()
+                    .find(|part| part.kind() != "modifiers")
+            });
+            let spread =
+                parameter.kind() == "spread_parameter" || parameter.child_by_field_name("dimensions").is_some();
+            let found = written
+                .and_then(|written| self.resolver.type_node(written))
+                .map(|found| found.erased());
             match (found, spread) {
                 (Some(found), false) => found == *wanted,
                 (Some(found), true) => matches!(wanted, Type::Array(element) if **element == found) || found == *wanted,
@@ -503,7 +597,9 @@ impl<'a> Gate<'a> {
 
     pub(super) fn source_field(&self, class: &ClassInfo, name: &str) -> bool {
         let Some(declaration) = self.class_node(&class.name) else {
-            return self.elsewhere(&class.name, |other| other.source_field(class, name)).unwrap_or_else(|| self.guess());
+            return self
+                .elsewhere(&class.name, |other| other.source_field(class, name))
+                .unwrap_or_else(|| self.guess());
         };
         if let Some(found) = self.record_field(declaration, name) {
             return found;
@@ -511,12 +607,16 @@ impl<'a> Gate<'a> {
         for member in self.members(declaration) {
             match member.kind() {
                 "field_declaration" => {
-                    let named = declarators(member).into_iter().find(|part| part.child_by_field_name("name").is_some_and(|n| self.text(n) == name));
+                    let named = declarators(member)
+                        .into_iter()
+                        .find(|part| part.child_by_field_name("name").is_some_and(|n| self.text(n) == name));
                     if let Some(declarator) = named {
                         return self.variable(member, Some(declarator));
                     }
                 }
-                "enum_constant" if member.child_by_field_name("name").is_some_and(|n| self.text(n) == name) => return self.variable(member, None),
+                "enum_constant" if member.child_by_field_name("name").is_some_and(|n| self.text(n) == name) => {
+                    return self.variable(member, None);
+                }
                 _ => {}
             }
         }
@@ -525,7 +625,12 @@ impl<'a> Gate<'a> {
     }
 
     fn field_access(&self, access: Node) -> bool {
-        let (Some(field), Some(object)) = (access.child_by_field_name("field"), access.child_by_field_name("object")) else { return self.guess() };
+        let (Some(field), Some(object)) = (
+            access.child_by_field_name("field"),
+            access.child_by_field_name("object"),
+        ) else {
+            return self.guess();
+        };
         if field.kind() == "this" {
             return self.marked_around(access);
         }
@@ -542,9 +647,16 @@ impl<'a> Gate<'a> {
 
     /// `X.class`: the scope of `X`.
     fn class_literal(&self, literal: Node) -> bool {
-        let named = named_children(literal).into_iter().next().and_then(|written| self.resolver.type_node(written));
-        let Some(Type::Class(name, _)) = named else { return self.guess() };
-        let Some(info) = self.index.get(&name) else { return self.guess() };
+        let named = named_children(literal)
+            .into_iter()
+            .next()
+            .and_then(|written| self.resolver.type_node(written));
+        let Some(Type::Class(name, _)) = named else {
+            return self.guess();
+        };
+        let Some(info) = self.index.get(&name) else {
+            return self.guess();
+        };
         match self.class_node(&name).filter(|_| info.flags & flag::SOURCE != 0) {
             Some(declaration) => self.marked_around(declaration),
             None => self.marked_by_class(info, &[]),
@@ -556,8 +668,15 @@ impl<'a> Gate<'a> {
         if let Some(found) = self.resolver.resolve_call(call) {
             return vec![(found.declaring, found.method)];
         }
-        let Some(name) = call.child_by_field_name("name").map(|name| self.text(name)) else { return Vec::new() };
-        let count = call.child_by_field_name("arguments").map_or(0, |list| named_children(list).iter().filter(|part| !part.kind().ends_with("comment")).count());
+        let Some(name) = call.child_by_field_name("name").map(|name| self.text(name)) else {
+            return Vec::new();
+        };
+        let count = call.child_by_field_name("arguments").map_or(0, |list| {
+            named_children(list)
+                .iter()
+                .filter(|part| !part.kind().ends_with("comment"))
+                .count()
+        });
         let owners = match call.child_by_field_name("object") {
             Some(object) => match self.resolver.receiver(object) {
                 Some(Receiver::Value(kind)) => vec![kind.erased().name()],
@@ -566,13 +685,23 @@ impl<'a> Gate<'a> {
             },
             None => enclosing_types(self.scope, call),
         };
-        let fits = |method: &Method| method.parameters.len() == count || (method.varargs && count + 1 >= method.parameters.len());
-        owners.iter().flat_map(|owner| self.index.methods(owner, name)).filter(|(_, method)| fits(method)).map(|(info, method)| (info.name.clone(), method.clone())).collect()
+        let fits = |method: &Method| {
+            method.parameters.len() == count || (method.varargs && count + 1 >= method.parameters.len())
+        };
+        owners
+            .iter()
+            .flat_map(|owner| self.index.methods(owner, name))
+            .filter(|(_, method)| fits(method))
+            .map(|(info, method)| (info.name.clone(), method.clone()))
+            .collect()
     }
 
     fn call(&self, call: Node) -> bool {
         let candidates = self.candidates(call);
-        let answers: Vec<bool> = candidates.iter().map(|(class, method)| self.method(class, method)).collect();
+        let answers: Vec<bool> = candidates
+            .iter()
+            .map(|(class, method)| self.method(class, method))
+            .collect();
         self.agreed(&answers)
     }
 
@@ -585,7 +714,9 @@ impl<'a> Gate<'a> {
     }
 
     fn method(&self, class: &str, method: &Method) -> bool {
-        let Some(info) = self.index.get(class) else { return self.guess() };
+        let Some(info) = self.index.get(class) else {
+            return self.guess();
+        };
         if info.flags & flag::SOURCE != 0 {
             return self.source_method(info, method);
         }
@@ -600,20 +731,32 @@ impl<'a> Gate<'a> {
 
     pub(super) fn source_method(&self, class: &ClassInfo, method: &Method) -> bool {
         let Some(declaration) = self.class_node(&class.name) else {
-            return self.elsewhere(&class.name, |other| other.source_method(class, method)).unwrap_or_else(|| self.guess());
+            return self
+                .elsewhere(&class.name, |other| other.source_method(class, method))
+                .unwrap_or_else(|| self.guess());
         };
         let mut declared: Vec<Node> = self
             .members(declaration)
             .into_iter()
             .filter(|member| {
                 member.kind() == "method_declaration"
-                    && member.child_by_field_name("name").is_some_and(|n| self.text(n) == method.name)
-                    && member.child_by_field_name("parameters").map_or(0, |list| named_children(list).iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).count())
-                        == method.parameters.len()
+                    && member
+                        .child_by_field_name("name")
+                        .is_some_and(|n| self.text(n) == method.name)
+                    && member.child_by_field_name("parameters").map_or(0, |list| {
+                        named_children(list)
+                            .iter()
+                            .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+                            .count()
+                    }) == method.parameters.len()
             })
             .collect();
         if declared.len() > 1 {
-            let same: Vec<Node> = declared.iter().copied().filter(|member| self.same_parameters(*member, method)).collect();
+            let same: Vec<Node> = declared
+                .iter()
+                .copied()
+                .filter(|member| self.same_parameters(*member, method))
+                .collect();
             if !same.is_empty() {
                 declared = same;
             }
@@ -631,12 +774,21 @@ impl<'a> Gate<'a> {
 
 /// The index's null-marked flag, which it sets by simple name: not when the name it saw is another package's.
 fn flag_marked(info: &ClassInfo) -> bool {
-    let foreign = info.class_annotations.iter().any(|name| name.rsplit('.').next() == Some("NullMarked") && name != NULL_MARKED);
+    let foreign = info
+        .class_annotations
+        .iter()
+        .any(|name| name.rsplit('.').next() == Some("NullMarked") && name != NULL_MARKED);
     info.flags & flag::NULL_MARKED != 0 && !foreign
 }
 
 /// The nodes in which a pattern binding's scope is searched whole.
 fn member_scope(node: Node) -> bool {
-    matches!(node.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "static_initializer" | "field_declaration")
-        || (node.kind() == "block" && parent(node).is_some_and(|holder| holder.kind() == "class_body"))
+    matches!(
+        node.kind(),
+        "method_declaration"
+            | "constructor_declaration"
+            | "compact_constructor_declaration"
+            | "static_initializer"
+            | "field_declaration"
+    ) || (node.kind() == "block" && parent(node).is_some_and(|holder| holder.kind() == "class_body"))
 }

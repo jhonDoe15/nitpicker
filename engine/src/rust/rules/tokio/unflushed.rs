@@ -9,9 +9,21 @@ use crate::rust::rules::support::{View, arguments, callee, in_test, receiver, re
 
 const ID: &str = "no-unflushed-async-writer";
 
-const PASSES: &[&str] = &["unwrap", "expect", "map_err", "context", "with_context", "wrap_err", "wrap_err_with"];
+const PASSES: &[&str] = &[
+    "unwrap",
+    "expect",
+    "map_err",
+    "context",
+    "with_context",
+    "wrap_err",
+    "wrap_err_with",
+];
 
-const FILES: &[&str] = &["tokio::fs::File::create", "tokio::fs::File::create_new", "tokio::fs::File::from_std"];
+const FILES: &[&str] = &[
+    "tokio::fs::File::create",
+    "tokio::fs::File::create_new",
+    "tokio::fs::File::from_std",
+];
 
 const OPTIONS: &[&str] = &["tokio::fs::OpenOptions::new", "tokio::fs::File::options"];
 
@@ -85,7 +97,9 @@ fn copies(path: &str) -> bool {
 fn classify(view: &View, node: u32, uses: &mut Uses) {
     let Some(parent) = view.parent(node) else { return };
     if view.kind(parent) == "field_expression" && view.field(parent, "value") == Some(node) {
-        let call = view.parent(parent).filter(|call| view.field(*call, "function") == Some(parent));
+        let call = view
+            .parent(parent)
+            .filter(|call| view.field(*call, "function") == Some(parent));
         let method = call.and_then(|call| callee(view, call)).unwrap_or_default();
         match call {
             Some(call) if FINISHES.contains(&method) => uses.finishes.push(call),
@@ -96,7 +110,10 @@ fn classify(view: &View, node: u32, uses: &mut Uses) {
         return;
     }
     let mut at = node;
-    while let Some(outer) = view.parent(at).filter(|outer| view.kind(*outer) == "reference_expression") {
+    while let Some(outer) = view
+        .parent(at)
+        .filter(|outer| view.kind(*outer) == "reference_expression")
+    {
         at = outer;
     }
     let list = view.parent(at).filter(|list| view.kind(*list) == "arguments");
@@ -161,14 +178,20 @@ impl FileRule for UnflushedAsyncWriter {
         }
         let view = View::of(file);
         let bindings = view.bindings();
-        for binding in bindings.all().iter().filter(|binding| view.kind(binding.holder) == "let_declaration") {
+        for binding in bindings
+            .all()
+            .iter()
+            .filter(|binding| view.kind(binding.holder) == "let_declaration")
+        {
             if view.field(binding.holder, "pattern") != Some(binding.node) || in_test(&view, binding.holder) {
                 continue;
             }
             let Some(writer) = view.field(binding.holder, "value").and_then(|value| made(&view, value)) else {
                 continue;
             };
-            let Some(body) = bindings.body(binding.holder) else { continue };
+            let Some(body) = bindings.body(binding.holder) else {
+                continue;
+            };
             let uses = uses(&view, &bindings, binding, body.node);
             if let Some(last) = left_unfinished(&view, &bindings, &uses) {
                 report(&view, last, ID, message(&binding.name, writer), out);

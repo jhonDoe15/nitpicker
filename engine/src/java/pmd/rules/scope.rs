@@ -27,7 +27,10 @@ impl Scopes {
     /// Adds a scope that covers every path, for a rule whose patterns cannot be read: PMD applies its own
     /// patterns to the rule it is handed back, so covering more files than needed is safe.
     pub fn add_everywhere(&mut self) {
-        self.rules.push(Patterns { include: Vec::new(), exclude: Vec::new() });
+        self.rules.push(Patterns {
+            include: Vec::new(),
+            exclude: Vec::new(),
+        });
     }
 
     fn numbered(&mut self, patterns: &[String]) -> Result<Vec<usize>, regex::Error> {
@@ -46,8 +49,12 @@ impl Scopes {
     /// Per rule, in the order added: whether it runs on the file at `path`.
     pub fn covering(&self, path: &str) -> Vec<bool> {
         let mut answers = vec![None; self.distinct.len()];
-        let mut matches = |number: &usize| *answers[*number].get_or_insert_with(|| self.distinct[*number].is_match(path));
-        self.rules.iter().map(|rule| !rule.exclude.iter().any(&mut matches) || rule.include.iter().any(&mut matches)).collect()
+        let mut matches =
+            |number: &usize| *answers[*number].get_or_insert_with(|| self.distinct[*number].is_match(path));
+        self.rules
+            .iter()
+            .map(|rule| !rule.exclude.iter().any(&mut matches) || rule.include.iter().any(&mut matches))
+            .collect()
     }
 }
 
@@ -64,7 +71,9 @@ mod tests {
     fn answers_each_rule_and_compiles_each_pattern_once() {
         let mut scopes = Scopes::default();
         scopes.add(&rule(&[], &[".*Test\\.java"])).expect("exclude");
-        scopes.add(&rule(&[".*/KeptTest\\.java"], &[".*Test\\.java"])).expect("include");
+        scopes
+            .add(&rule(&[".*/KeptTest\\.java"], &[".*Test\\.java"]))
+            .expect("include");
         scopes.add(&rule(&[], &[])).expect("no pattern");
         assert!(scopes.add(&rule(&["("], &[])).is_err());
         scopes.add_everywhere();

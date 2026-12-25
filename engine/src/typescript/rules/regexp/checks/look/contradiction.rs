@@ -51,7 +51,11 @@ fn analyse(run: &mut Run, id: Id, look: Look, backward: bool) {
         return;
     }
     let looked = run.analysis.first_consumed(id, backward).to_look();
-    let search = Search { assertion: id, look: &looked, backward };
+    let search = Search {
+        assertion: id,
+        look: &looked,
+        backward,
+    };
     let pattern = run.pattern;
     let mut element = id;
     loop {
@@ -67,8 +71,11 @@ fn analyse(run: &mut Run, id: Id, look: Look, backward: bool) {
         }
         let elements = pattern.children(parent);
         let index = elements.iter().position(|at| *at == element).unwrap_or(0);
-        let following: Vec<Id> =
-            if backward { elements[..index].iter().rev().copied().collect() } else { elements[index + 1..].to_vec() };
+        let following: Vec<Id> = if backward {
+            elements[..index].iter().rev().copied().collect()
+        } else {
+            elements[index + 1..].to_vec()
+        };
         for next in following {
             if search.within(run, next) || !is_zero_length(pattern, next, run.flags) {
                 return;
@@ -179,7 +186,11 @@ impl Search<'_> {
             return true;
         }
         if disjoint(self.look, &run.analysis.first_char_after(id, self.backward)) {
-            let new_quant = quant_text(Quant { min: 1.0, max: node.max, greedy: Some(node.greedy) });
+            let new_quant = quant_text(Quant {
+                min: 1.0,
+                max: node.max,
+                greedy: Some(node.greedy),
+            });
             let (assertion, quant) = (run.mention(self.assertion), run.mention(id));
             let message = format!(
                 "The quantifier {quant} is always entered despite having a minimum of 0. This is because the \

@@ -31,7 +31,13 @@ impl Site {
     /// Markers are read from an element that is given away, not from what a function gives back when it is called.
     pub fn new(path: &str, around: Vec<String>, spot: &Spot, fixed: &Rc<HashSet<String>>) -> Site {
         let fixed = if spot.by_function { Rc::default() } else { fixed.clone() };
-        Site { path: path.into(), node: spot.node, around, placement: spot.placement, fixed }
+        Site {
+            path: path.into(),
+            node: spot.node,
+            around,
+            placement: spot.placement,
+            fixed,
+        }
     }
 }
 
@@ -71,14 +77,14 @@ fn is_constant_name(name: &str) -> bool {
 fn is_fixed_value(table: &NodeTable, value: u32) -> bool {
     match table.kind(value) {
         K::IDENTIFIER => is_constant_name(&text(table, value)),
-        K::PROPERTY_ACCESS_EXPRESSION => {
-            [table.child(value, "expression"), table.child(value, "name")].into_iter().all(|part| {
+        K::PROPERTY_ACCESS_EXPRESSION => [table.child(value, "expression"), table.child(value, "name")]
+            .into_iter()
+            .all(|part| {
                 part.is_some_and(|part| table.kind(part) == K::IDENTIFIER && is_component_name(&text(table, part)))
-            })
-        }
-        K::PREFIX_UNARY_EXPRESSION => {
-            table.child(value, "operand").is_some_and(|operand| table.kind(operand) == K::NUMERIC_LITERAL)
-        }
+            }),
+        K::PREFIX_UNARY_EXPRESSION => table
+            .child(value, "operand")
+            .is_some_and(|operand| table.kind(operand) == K::NUMERIC_LITERAL),
         kind => matches!(
             kind,
             K::STRING_LITERAL
@@ -91,14 +97,24 @@ fn is_fixed_value(table: &NodeTable, value: u32) -> bool {
 }
 
 fn is_fixed(table: &NodeTable, attribute: u32) -> bool {
-    let Some(value) = table.child(attribute, "initializer") else { return true };
-    let written = if table.kind(value) == K::JSX_EXPRESSION { table.child(value, "expression") } else { Some(value) };
-    written.map(|written| unwrap_expression(table, written)).is_some_and(|written| is_fixed_value(table, written))
+    let Some(value) = table.child(attribute, "initializer") else {
+        return true;
+    };
+    let written = if table.kind(value) == K::JSX_EXPRESSION {
+        table.child(value, "expression")
+    } else {
+        Some(value)
+    };
+    written
+        .map(|written| unwrap_expression(table, written))
+        .is_some_and(|written| is_fixed_value(table, written))
 }
 
 fn fixed_of(table: &NodeTable, opening: u32) -> HashSet<String> {
-    let attributes =
-        table.child(opening, "attributes").map(|attributes| table.listed(attributes, "properties")).unwrap_or_default();
+    let attributes = table
+        .child(opening, "attributes")
+        .map(|attributes| table.listed(attributes, "properties"))
+        .unwrap_or_default();
     let written = attributes
         .into_iter()
         .filter(|attribute| table.kind(*attribute) == K::JSX_ATTRIBUTE && is_fixed(table, *attribute));
@@ -122,7 +138,9 @@ fn tag_names_around(table: &NodeTable, node: u32, element: u32) -> Vec<u32> {
         K::JSX_SELF_CLOSING_ELEMENT | K::JSX_OPENING_ELEMENT => Some(outer),
         _ => None,
     });
-    tags.filter(|opening| *opening != element).filter_map(|opening| table.child(opening, "tagName")).collect()
+    tags.filter(|opening| *opening != element)
+        .filter_map(|opening| table.child(opening, "tagName"))
+        .collect()
 }
 
 /// The tag name of the nearest element around `node` that may read the props of what it is given.
@@ -137,7 +155,9 @@ pub fn components_around(table: &NodeTable, node: u32) -> Vec<String> {
     let names = outer.filter_map(|node| match table.kind(node) {
         K::FUNCTION_DECLARATION | K::FUNCTION_EXPRESSION | K::CLASS_DECLARATION => table.child(node, "name"),
         K::VARIABLE_DECLARATION => table.child(node, "name").filter(|_| {
-            let value = table.child(node, "initializer").map(|value| unwrap_expression(table, value));
+            let value = table
+                .child(node, "initializer")
+                .map(|value| unwrap_expression(table, value));
             value.is_some_and(|value| {
                 is_wrapper_call(table, value) || matches!(table.kind(value), K::ARROW_FUNCTION | K::FUNCTION_EXPRESSION)
             })
@@ -156,7 +176,10 @@ impl OpenRead {
     fn may_get(&self, site: &Site, known: &HashSet<String>) -> bool {
         let by_name = !self.reads.reads_all();
         (site.placement == Placement::Tested && self.loaders.contains(&*site.path))
-            || matches!(site.placement, Placement::Returned | Placement::Exported(_) | Placement::Held)
+            || matches!(
+                site.placement,
+                Placement::Returned | Placement::Exported(_) | Placement::Held
+            )
             || site.around.iter().any(|tag| {
                 self.components.contains(tag)
                     || ((by_name || self.components.is_empty()) && self.nearby.contains(tag))
@@ -173,7 +196,11 @@ impl Elements {
     pub fn place(&mut self, target: usize, path: &str, uses: &Uses, element: u32) {
         let fixed = Rc::new(fixed_of(uses.table, element));
         for spot in placements_of(uses, element) {
-            let given = |method| Given { target, method: (path.to_string(), method), fixed: fixed.clone() };
+            let given = |method| Given {
+                target,
+                method: (path.to_string(), method),
+                fixed: fixed.clone(),
+            };
             match spot.placement {
                 Placement::Method(method) => {
                     self.given.push(given(method));
@@ -183,7 +210,10 @@ impl Elements {
                 _ => {}
             }
             let around = tags_around(uses.table, spot.node, element);
-            self.sites.entry(target).or_default().push(Site::new(path, around, &spot, &fixed));
+            self.sites
+                .entry(target)
+                .or_default()
+                .push(Site::new(path, around, &spot, &fixed));
         }
     }
 
@@ -207,7 +237,10 @@ impl Elements {
                     is_component_name(tag) && (site.placement == Placement::Passed || !known.contains(tag))
                 });
             (by_library && site.fixed.contains(prop))
-                || self.open.iter().any(|read| read.reads.may_read(prop) && read.may_get(site, known))
+                || self
+                    .open
+                    .iter()
+                    .any(|read| read.reads.may_read(prop) && read.may_get(site, known))
         })
     }
 }

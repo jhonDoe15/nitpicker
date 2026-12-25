@@ -62,8 +62,14 @@ fn a_queue_is_not_told_to_become_a_set() {
 
 #[test]
 fn the_message_names_both_ways_out() {
-    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../languages/java/gradle/pmd-main-ruleset.xml");
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../languages/java/gradle/pmd-main-ruleset.xml"
+    );
     let ruleset = std::fs::read_to_string(file).expect("ruleset");
     let rule = ruleset.split(&format!("<rule name=\"{RULE}\"")).nth(1).expect("rule");
-    assert_eq!(rule.split("message=\"").nth(1).and_then(|text| text.split('"').next()), Some(MESSAGE));
+    assert_eq!(
+        rule.split("message=\"").nth(1).and_then(|text| text.split('"').next()),
+        Some(MESSAGE)
+    );
 }

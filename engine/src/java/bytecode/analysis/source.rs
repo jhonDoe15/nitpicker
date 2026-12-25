@@ -22,7 +22,10 @@ pub struct SourceValue {
 
 impl SourceValue {
     fn of(size: u8, at: usize) -> SourceValue {
-        SourceValue { size, producers: Producers::One(at as u32) }
+        SourceValue {
+            size,
+            producers: Producers::One(at as u32),
+        }
     }
 
     /// The node indices of the instructions that can have produced the value, ascending.
@@ -58,7 +61,10 @@ impl Interpreter for SourceInterpreter {
     type Value = SourceValue;
 
     fn new_value(&mut self, kind: Option<&str>) -> SourceValue {
-        SourceValue { size: kind.map_or(1, descriptor::size), producers: Producers::None }
+        SourceValue {
+            size: kind.map_or(1, descriptor::size),
+            producers: Producers::None,
+        }
     }
 
     fn new_operation(&mut self, at: usize, insn: &Insn) -> Analysed<SourceValue> {
@@ -84,10 +90,33 @@ impl Interpreter for SourceInterpreter {
         sized(size, at)
     }
 
-    fn binary_operation(&mut self, at: usize, insn: &Insn, _first: &SourceValue, _second: &SourceValue) -> Analysed<SourceValue> {
+    fn binary_operation(
+        &mut self,
+        at: usize,
+        insn: &Insn,
+        _first: &SourceValue,
+        _second: &SourceValue,
+    ) -> Analysed<SourceValue> {
         let wide = matches!(
             insn.opcode,
-            LALOAD | DALOAD | LADD | DADD | LSUB | DSUB | LMUL | DMUL | LDIV | DDIV | LREM | DREM | LSHL | LSHR | LUSHR | LAND | LOR | LXOR
+            LALOAD
+                | DALOAD
+                | LADD
+                | DADD
+                | LSUB
+                | DSUB
+                | LMUL
+                | DMUL
+                | LDIV
+                | DDIV
+                | LREM
+                | DREM
+                | LSHL
+                | LSHR
+                | LUSHR
+                | LAND
+                | LOR
+                | LXOR
         );
         sized(1 + u8::from(wide), at)
     }
@@ -110,10 +139,16 @@ impl Interpreter for SourceInterpreter {
         let size = first.size.min(second.size);
         let (mine, theirs) = (first.producers(), second.producers());
         if theirs.iter().all(|index| mine.binary_search(index).is_ok()) {
-            return SourceValue { size, producers: first.producers.clone() };
+            return SourceValue {
+                size,
+                producers: first.producers.clone(),
+            };
         }
         if mine.is_empty() {
-            return SourceValue { size, producers: second.producers.clone() };
+            return SourceValue {
+                size,
+                producers: second.producers.clone(),
+            };
         }
         let mut union = Vec::with_capacity(mine.len() + theirs.len());
         let (mut left, mut right) = (0, 0);
@@ -124,6 +159,9 @@ impl Interpreter for SourceInterpreter {
             right += usize::from(right < theirs.len() && theirs[right] == next);
             union.push(next);
         }
-        SourceValue { size, producers: Producers::Many(union.into()) }
+        SourceValue {
+            size,
+            producers: Producers::Many(union.into()),
+        }
     }
 }

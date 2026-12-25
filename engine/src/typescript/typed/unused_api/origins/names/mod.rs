@@ -26,11 +26,17 @@ pub struct Place {
 
 impl Place {
     pub fn at(&self, node: u32) -> Place {
-        Place { path: self.path.clone(), node }
+        Place {
+            path: self.path.clone(),
+            node,
+        }
     }
 
     pub fn of_handle(handle: &str) -> Option<Place> {
-        parse_handle(handle).map(|(node, _, path)| Place { path: path.into(), node })
+        parse_handle(handle).map(|(node, _, path)| Place {
+            path: path.into(),
+            node,
+        })
     }
 }
 
@@ -54,13 +60,17 @@ pub struct Names {
 /// The specifier of a module that `node` loads as a whole.
 fn loaded_module(table: &NodeTable, node: u32) -> Option<u32> {
     match table.kind(node) {
-        K::NAMESPACE_EXPORT => table.parent(node).and_then(|export| table.child(export, "moduleSpecifier")),
+        K::NAMESPACE_EXPORT => table
+            .parent(node)
+            .and_then(|export| table.child(export, "moduleSpecifier")),
         K::EXTERNAL_MODULE_REFERENCE => table.child(node, "expression"),
         K::CALL_EXPRESSION => {
             let callee = table.child(node, "expression")?;
             let loads = table.kind(callee) == K::IMPORT_KEYWORD
                 || (table.kind(callee) == K::IDENTIFIER && text(table, callee) == "require");
-            loads.then(|| table.listed(node, "arguments").first().copied()).flatten()
+            loads
+                .then(|| table.listed(node, "arguments").first().copied())
+                .flatten()
         }
         _ => None,
     }
@@ -69,7 +79,10 @@ fn loaded_module(table: &NodeTable, node: u32) -> Option<u32> {
 /// Whether a call gives an element more props or other children.
 fn is_clone(table: &NodeTable, node: u32) -> bool {
     table.kind(node) == K::CALL_EXPRESSION
-        && table.child(node, "expression").and_then(|callee| callee_name(table, callee)).as_deref()
+        && table
+            .child(node, "expression")
+            .and_then(|callee| callee_name(table, callee))
+            .as_deref()
             == Some("cloneElement")
         && table.listed(node, "arguments").len() > 1
 }
@@ -77,12 +90,17 @@ fn is_clone(table: &NodeTable, node: u32) -> bool {
 /// Whether a namespace is used as an object, and not only for one of its members.
 fn is_handed_on(table: &NodeTable, namespace: u32) -> bool {
     table.parent(namespace).is_some_and(|parent| {
-        !matches!(table.kind(parent), K::PROPERTY_ACCESS_EXPRESSION | K::QUALIFIED_NAME | K::TYPE_QUERY)
+        !matches!(
+            table.kind(parent),
+            K::PROPERTY_ACCESS_EXPRESSION | K::QUALIFIED_NAME | K::TYPE_QUERY
+        )
     })
 }
 
 fn is_closing(table: &NodeTable, name: u32) -> bool {
-    table.parent(name).is_some_and(|parent| table.kind(parent) == K::JSX_CLOSING_ELEMENT)
+    table
+        .parent(name)
+        .is_some_and(|parent| table.kind(parent) == K::JSX_CLOSING_ELEMENT)
 }
 
 impl Names {
@@ -104,15 +122,22 @@ impl Names {
                 K::IMPORT_CLAUSE => {
                     let local = table.child(node, "name");
                     let places = self.imported.entry(DEFAULT.to_string()).or_default();
-                    places.extend(local.map(|node| Place { path: path.clone(), node }));
+                    places.extend(local.map(|node| Place {
+                        path: path.clone(),
+                        node,
+                    }));
                 }
                 K::IMPORT_SPECIFIER => {
-                    let (Some(local), Some((name, _))) =
-                        (table.child(node, "name"), named("propertyName").or_else(|| named("name")))
-                    else {
+                    let (Some(local), Some((name, _))) = (
+                        table.child(node, "name"),
+                        named("propertyName").or_else(|| named("name")),
+                    ) else {
                         continue;
                     };
-                    self.imported.entry(name).or_default().push(Place { path: path.clone(), node: local });
+                    self.imported.entry(name).or_default().push(Place {
+                        path: path.clone(),
+                        node: local,
+                    });
                 }
                 K::EXPORT_SPECIFIER => {
                     if let (Some((own, _)), Some((other, _))) = (named("propertyName"), named("name")) {
@@ -130,24 +155,36 @@ impl Names {
                     namespaces.extend(named("name").map(|(name, _)| name).zip(specifier));
                 }
                 K::PROPERTY_ACCESS_EXPRESSION if !is_closing(&table, node) => {
-                    let root = table.child(node, "expression").filter(|root| table.kind(*root) == K::IDENTIFIER);
+                    let root = table
+                        .child(node, "expression")
+                        .filter(|root| table.kind(*root) == K::IDENTIFIER);
                     if root.is_some_and(|root| namespaces.contains_key(&text(&table, root)))
                         && let Some((name, _)) = named("name")
                     {
-                        self.members.entry(name).or_default().push(Place { path: path.clone(), node });
+                        self.members.entry(name).or_default().push(Place {
+                            path: path.clone(),
+                            node,
+                        });
                     }
                 }
                 _ => {}
             }
             if is_clone(&table, node) {
-                self.clones.push(Clone::new(Place { path: path.clone(), node }));
+                self.clones.push(Clone::new(Place {
+                    path: path.clone(),
+                    node,
+                }));
             }
             if let Some(specifier) = loaded_module(&table, node) {
                 self.open(analysis, &table.handle(specifier, &path))?;
             }
         }
         for (name, specifier) in namespaces {
-            if self.named_in(&table, &path, &name).iter().any(|node| is_handed_on(&table, *node)) {
+            if self
+                .named_in(&table, &path, &name)
+                .iter()
+                .any(|node| is_handed_on(&table, *node))
+            {
                 self.open(analysis, &table.handle(specifier, &path))?;
             }
         }
@@ -155,10 +192,13 @@ impl Names {
     }
 
     fn open(&mut self, analysis: &mut Analysis, specifier: &str) -> Result<(), String> {
-        let Some(module) = analysis.session.symbol_at(specifier)? else { return Ok(()) };
+        let Some(module) = analysis.session.symbol_at(specifier)? else {
+            return Ok(());
+        };
         for symbol in analysis.session.exports_of(&module)?.iter() {
             let resolved = analysis.session.resolved(Some(symbol.clone()))?;
-            self.opened.extend(resolved.iter().flat_map(|symbol| symbol.declarations.clone()));
+            self.opened
+                .extend(resolved.iter().flat_map(|symbol| symbol.declarations.clone()));
         }
         Ok(())
     }
@@ -194,13 +234,22 @@ impl Names {
         let own = name.map(|name| text(&table, name));
         let default = table.kind(declaration.node) == K::EXPORT_ASSIGNMENT
             || table.has_modifier(declaration.node, K::DEFAULT_KEYWORD);
-        let exported = self.names_of(own.iter().cloned().chain(default.then(|| DEFAULT.to_string())).collect());
+        let exported = self.names_of(
+            own.iter()
+                .cloned()
+                .chain(default.then(|| DEFAULT.to_string()))
+                .collect(),
+        );
         let mut found = Vec::new();
         if let Some(own) = &own {
             found.extend(self.local_uses(analysis, &declaration.path, own, &handle)?);
         }
-        let imported: Vec<Place> =
-            exported.iter().flat_map(|name| self.imported.get(name)).flatten().cloned().collect();
+        let imported: Vec<Place> = exported
+            .iter()
+            .flat_map(|name| self.imported.get(name))
+            .flatten()
+            .cloned()
+            .collect();
         for local in imported {
             let table = analysis.table(&local.path)?;
             if stands_for(analysis, &local, &handle)? {
@@ -236,7 +285,10 @@ impl Names {
         symbols_ahead(analysis, path, &table, named);
         let mut found = Vec::new();
         for node in named {
-            let place = Place { path: path.clone(), node: *node };
+            let place = Place {
+                path: path.clone(),
+                node: *node,
+            };
             if stands_for(analysis, &place, declaration)? {
                 found.push(place);
             }

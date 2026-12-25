@@ -1,11 +1,11 @@
 //! Writes the PMD-shaped tree of every file as text, to compare it with a dump made by PMD itself.
 use super::tree::{PmdTree, ROOT, Value};
+use super::xpath::eval::Machine;
 use crate::engine::source::SourceFile;
 use crate::engine::{FileRule, Project, finding::Finding};
+use crate::java::types::model::Type;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::Resolver;
-use super::xpath::eval::Machine;
-use crate::java::types::model::Type;
 use std::fmt::Write;
 
 pub struct TreeDump;
@@ -43,7 +43,13 @@ fn write_node(tree: &PmdTree, file: &SourceFile, id: u32, depth: usize, machine:
         if matches!(node.name, "MethodCall" | "ConstructorCall") {
             let written = machine.call_facts(id).map_or("!".to_string(), |call| {
                 let formals: Vec<String> = call.formals.iter().map(type_text).collect();
-                format!("{}{}{}({})", type_text(&call.qualifier), if call.exact { "=" } else { "<" }, call.name, formals.join(","))
+                format!(
+                    "{}{}{}({})",
+                    type_text(&call.qualifier),
+                    if call.exact { "=" } else { "<" },
+                    call.name,
+                    formals.join(",")
+                )
             });
             let _ = write!(out, " Sig={written}\u{1}");
         }
@@ -66,9 +72,13 @@ impl FileRule for TreeDump {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, _out: &mut Vec<Finding>) {
-        let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let Some(project) = project.downcast_ref::<JavaProject>() else {
+            return;
+        };
         let scope = &crate::java::types::scope::FileScope::of(file);
-        let Some(target) = crate::engine::settings::debug_value("tree-out") else { return };
+        let Some(target) = crate::engine::settings::debug_value("tree-out") else {
+            return;
+        };
         if crate::engine::settings::debugging("tree-sexp") {
             eprintln!("{}", file.tree.root_node().to_sexp());
         }

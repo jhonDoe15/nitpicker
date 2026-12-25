@@ -14,21 +14,30 @@ pub struct Built {
 
 /// The name without what sets its writing styles apart: `get_user`, `getUser` and `GET_USER` are one.
 pub fn plain(name: &str) -> String {
-    name.chars().filter(|letter| !matches!(letter, '_' | '-')).flat_map(char::to_lowercase).collect()
+    name.chars()
+        .filter(|letter| !matches!(letter, '_' | '-'))
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// Whether the name has several words, so another writing style of it can be told from an ordinary word.
 pub fn is_joined(name: &str) -> bool {
     let inner = name.trim_matches(['_', '-']);
     inner.contains(['_', '-'])
-        || inner.chars().zip(inner.chars().skip(1)).any(|(left, right)| left.is_lowercase() && right.is_uppercase())
+        || inner
+            .chars()
+            .zip(inner.chars().skip(1))
+            .any(|(left, right)| left.is_lowercase() && right.is_uppercase())
 }
 
 impl Built {
     pub fn add(&mut self, code: &str) {
         for (at, _) in code.match_indices("[<") {
             let rest = &code[at + 2..];
-            if let Some(end) = rest.find(">]").filter(|end| *end <= LONGEST_PASTE && !rest[..*end].contains("::")) {
+            if let Some(end) = rest
+                .find(">]")
+                .filter(|end| *end <= LONGEST_PASTE && !rest[..*end].contains("::"))
+            {
                 self.add_paste(&rest[..end]);
             }
         }
@@ -50,17 +59,25 @@ impl Built {
     }
 
     fn add_call(&mut self, rest: &str) {
-        let Some(call) = rest.trim_start().strip_prefix('(') else { return };
+        let Some(call) = rest.trim_start().strip_prefix('(') else {
+            return;
+        };
         let end = call.find(';').unwrap_or(call.len());
         let Some(text) = call[..end].split('"').nth(1) else {
-            return call[..end].split(|letter: char| !(letter.is_alphanumeric() || letter == '_')).for_each(|word| {
-                if word.starts_with('_') || word.ends_with('_') {
-                    self.add_part(word);
-                }
-            });
+            return call[..end]
+                .split(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
+                .for_each(|word| {
+                    if word.starts_with('_') || word.ends_with('_') {
+                        self.add_part(word);
+                    }
+                });
         };
         text.split('{').enumerate().for_each(|(index, piece)| {
-            let fixed = if index == 0 { piece } else { piece.split_once('}').map_or("", |(_, fixed)| fixed) };
+            let fixed = if index == 0 {
+                piece
+            } else {
+                piece.split_once('}').map_or("", |(_, fixed)| fixed)
+            };
             self.add_part(fixed);
         });
     }
@@ -79,6 +96,8 @@ impl Built {
     /// Whether a macro may build the name from one of the parts and a word it is given.
     pub fn may_be(&self, name: &str) -> bool {
         let fits = |name: &str, part: &str| name.starts_with(part) || name.ends_with(part);
-        self.parts.iter().any(|part| fits(name, part) || (self.converts && fits(&plain(name), &plain(part))))
+        self.parts
+            .iter()
+            .any(|part| fits(name, part) || (self.converts && fits(&plain(name), &plain(part))))
     }
 }

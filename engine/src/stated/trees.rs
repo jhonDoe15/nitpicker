@@ -12,7 +12,11 @@ fn literal(file: &SourceFile, node: Node) -> Option<String> {
     }
     let text = file.text_of(node);
     let inside = &text[text.find('"')? + 1..text.rfind('"')?];
-    Some(if node.kind() == "string_literal" { unescaped(inside) } else { inside.to_string() })
+    Some(if node.kind() == "string_literal" {
+        unescaped(inside)
+    } else {
+        inside.to_string()
+    })
 }
 
 fn unescaped(written: &str) -> String {
@@ -33,12 +37,19 @@ fn unescaped(written: &str) -> String {
 }
 
 fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(named_children).unwrap_or_default()
+    node.child_by_field_name("arguments")
+        .map(named_children)
+        .unwrap_or_default()
 }
 
 fn format(stated: &mut Stated, node: Node, pattern: String, flags: String) {
     let (line, column) = place(node);
-    stated.formats.push(Format { pattern, flags, line, column });
+    stated.formats.push(Format {
+        pattern,
+        flags,
+        line,
+        column,
+    });
 }
 
 fn java_values(file: &SourceFile, node: Node) -> Option<Vec<String>> {
@@ -70,7 +81,9 @@ fn java_annotation(file: &SourceFile, node: Node, stated: &mut Stated) {
         })
     };
     if let Some(pattern) = value_of("regexp").and_then(|value| literal(file, value)) {
-        let flags = value_of("flags").map(|flags| file.text_of(flags).to_string()).unwrap_or_default();
+        let flags = value_of("flags")
+            .map(|flags| file.text_of(flags).to_string())
+            .unwrap_or_default();
         format(stated, node, pattern, flags);
     }
 }
@@ -81,9 +94,12 @@ fn java_node(file: &SourceFile, node: Node, stated: &mut Stated) {
             let text = |field| node.child_by_field_name(field).map(|child| file.text_of(child));
             let given = arguments(node);
             let flags = match (text("object"), text("name"), given.len()) {
-                (Some("Pattern"), Some("compile"), _) => {
-                    Some(given.get(1).map(|flags| file.text_of(*flags).to_string()).unwrap_or_default())
-                }
+                (Some("Pattern"), Some("compile"), _) => Some(
+                    given
+                        .get(1)
+                        .map(|flags| file.text_of(*flags).to_string())
+                        .unwrap_or_default(),
+                ),
                 (Some("Pattern"), Some("matches"), 2) => Some(String::new()),
                 (Some("Pattern"), ..) | (None, ..) => None,
                 (_, Some("matches"), 1) | (_, Some("replaceAll" | "replaceFirst"), 2) | (_, Some("split"), 1 | 2) => {
@@ -97,16 +113,27 @@ fn java_node(file: &SourceFile, node: Node, stated: &mut Stated) {
         }
         "annotation" => java_annotation(file, node, stated),
         "variable_declarator" => {
-            let name = node.child_by_field_name("name").map(|name| file.text_of(name).to_string());
-            let values =
-                node.child_by_field_name("value").and_then(|value| java_values(file, value)).and_then(value_set);
+            let name = node
+                .child_by_field_name("name")
+                .map(|name| file.text_of(name).to_string());
+            let values = node
+                .child_by_field_name("value")
+                .and_then(|value| java_values(file, value))
+                .and_then(value_set);
             if let (Some(name), Some(values)) = (name, values) {
                 let (line, column) = place(node);
-                stated.restatements.push(Listed { name, values, line, column });
+                stated.restatements.push(Listed {
+                    name,
+                    values,
+                    line,
+                    column,
+                });
             }
         }
         "enum_declaration" => {
-            let name = node.child_by_field_name("name").map(|name| file.text_of(name).to_string());
+            let name = node
+                .child_by_field_name("name")
+                .map(|name| file.text_of(name).to_string());
             let constants: Vec<String> = node
                 .child_by_field_name("body")
                 .map(|body| {
@@ -120,7 +147,12 @@ fn java_node(file: &SourceFile, node: Node, stated: &mut Stated) {
                 .unwrap_or_default();
             if let (Some(name), Some(values)) = (name, value_set(constants)) {
                 let (line, column) = place(node);
-                stated.sources.push(Listed { name, values, line, column });
+                stated.sources.push(Listed {
+                    name,
+                    values,
+                    line,
+                    column,
+                });
             }
         }
         "import_declaration" => {
@@ -141,31 +173,49 @@ fn library(stated: &mut Stated, node: Node, module: String) {
 
 fn used_paths(file: &SourceFile, node: Node) -> Vec<String> {
     match node.kind() {
-        "use_list" => named_children(node).into_iter().flat_map(|child| used_paths(file, child)).collect(),
-        "use_as_clause" => node.child_by_field_name("path").map(|path| used_paths(file, path)).unwrap_or_default(),
+        "use_list" => named_children(node)
+            .into_iter()
+            .flat_map(|child| used_paths(file, child))
+            .collect(),
+        "use_as_clause" => node
+            .child_by_field_name("path")
+            .map(|path| used_paths(file, path))
+            .unwrap_or_default(),
         _ => vec![file.text_of(node).trim_start_matches("::").to_string()],
     }
 }
 
 fn rust_node(file: &SourceFile, node: Node, stated: &mut Stated) {
     if node.kind() == "use_declaration" {
-        for path in node.child_by_field_name("argument").map(|argument| used_paths(file, argument)).unwrap_or_default()
+        for path in node
+            .child_by_field_name("argument")
+            .map(|argument| used_paths(file, argument))
+            .unwrap_or_default()
         {
             library(stated, node, path);
         }
     }
     if node.kind() == "mod_item" {
-        let name = node.child_by_field_name("name").map(|name| file.text_of(name).to_string());
+        let name = node
+            .child_by_field_name("name")
+            .map(|name| file.text_of(name).to_string());
         stated.imports.extend(name);
     }
     if node.kind() != "call_expression" {
         return;
     }
-    let Some(function) = node.child_by_field_name("function").map(|function| file.text_of(function)) else { return };
+    let Some(function) = node
+        .child_by_field_name("function")
+        .map(|function| file.text_of(function))
+    else {
+        return;
+    };
     if function != "Regex::new" && !function.ends_with("::Regex::new") {
         return;
     }
-    let Some(first) = arguments(node).first().copied() else { return };
+    let Some(first) = arguments(node).first().copied() else {
+        return;
+    };
     let kind = if function.contains("bytes::") { "bytes" } else { "" };
     if let Some(pattern) = literal(file, first) {
         format(stated, node, pattern, kind.to_string());

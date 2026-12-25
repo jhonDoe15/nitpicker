@@ -8,16 +8,24 @@ use tree_sitter::Node;
 
 /// Whether javac drops `node` itself from the code of its holder.
 fn skips(context: &Context, holder: Node, node: Node) -> bool {
-    let is = |field: &str| holder.child_by_field_name(field).is_some_and(|part| part.id() == node.id());
+    let is = |field: &str| {
+        holder
+            .child_by_field_name(field)
+            .is_some_and(|part| part.id() == node.id())
+    };
     let left = || holder.child_by_field_name("left").and_then(|left| known(context, left));
     match holder.kind() {
-        "binary_expression" if is("right") => match holder.child_by_field_name("operator").map(|operator| operator.kind()) {
-            Some("&&") => left() == Some(false),
-            Some("||") => left() == Some(true),
-            _ => false,
-        },
+        "binary_expression" if is("right") => {
+            match holder.child_by_field_name("operator").map(|operator| operator.kind()) {
+                Some("&&") => left() == Some(false),
+                Some("||") => left() == Some(true),
+                _ => false,
+            }
+        }
         "if_statement" | "ternary_expression" => {
-            let test = holder.child_by_field_name("condition").and_then(|condition| known(context, condition));
+            let test = holder
+                .child_by_field_name("condition")
+                .and_then(|condition| known(context, condition));
             (is("consequence") && test == Some(false)) || (is("alternative") && test == Some(true))
         }
         _ => false,
@@ -45,7 +53,9 @@ pub fn dropped(context: &Context, node: Node, seen: &mut HashMap<usize, bool>) -
         }
     }
     for part in chain.into_iter().rev() {
-        let skipped = parent(part).filter(|holder| !boundary(*holder)).is_some_and(|holder| skips(context, holder, part));
+        let skipped = parent(part)
+            .filter(|holder| !boundary(*holder))
+            .is_some_and(|holder| skips(context, holder, part));
         above = above || skipped;
         seen.insert(part.id(), above);
     }

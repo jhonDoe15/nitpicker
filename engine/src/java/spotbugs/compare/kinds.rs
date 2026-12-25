@@ -41,7 +41,11 @@ pub fn of_call(found: &Call, instance: bool) -> Option<Kind> {
         return None;
     }
     if found.declaring == super::values::STRING {
-        return Some(if found.method.name == "intern" { Kind::Static } else { Kind::Dynamic });
+        return Some(if found.method.name == "intern" {
+            Kind::Static
+        } else {
+            Kind::Dynamic
+        });
     }
     (instance && found.method.name == "toString" && found.method.parameters.is_empty()).then_some(Kind::Dynamic)
 }
@@ -66,7 +70,10 @@ pub fn priority(left: Option<Kind>, right: Option<Kind>, public: bool) -> Option
     if sides.contains(&Some(Parameter)) {
         return Some((PARAMETER, if public { 1 } else { 2 }));
     }
-    let fixed = sides.iter().filter(|side| matches!(side, Some(Literal | Static))).count();
+    let fixed = sides
+        .iter()
+        .filter(|side| matches!(side, Some(Literal | Static)))
+        .count();
     match fixed {
         2 if sides == [Some(Literal), Some(Literal)] => None,
         1 => Some((STRINGS, 3)),

@@ -21,8 +21,23 @@ const SLICES: &[&str] = &["subList", "partition", "chunked", "windowed"];
 const PARTS: &[&str] = &["partition", "chunked", "windowed"];
 /// The calls that copy a collection or stream over it and keep its elements.
 pub(super) const COPIES: &[&str] = &[
-    "copyOf", "toList", "toSet", "toMutableList", "unmodifiableList", "asList", "copyOfRange", "stream", "map",
-    "filter", "distinct", "sorted", "collect", "boxed", "mapToObj", "mapToLong", "mapToInt",
+    "copyOf",
+    "toList",
+    "toSet",
+    "toMutableList",
+    "unmodifiableList",
+    "asList",
+    "copyOfRange",
+    "stream",
+    "map",
+    "filter",
+    "distinct",
+    "sorted",
+    "collect",
+    "boxed",
+    "mapToObj",
+    "mapToLong",
+    "mapToInt",
     "toArray",
 ];
 
@@ -45,12 +60,17 @@ impl LoopIo<'_> {
         index: usize,
     ) -> Option<Repeat<'f>> {
         let loops: Vec<Loop> = self.program.loops(flow).iter().cloned().collect();
-        let repeats =
-            |found: &&Loop| found.repeats(index) && !found.paging && !found.fixed && !found.attempt(index);
+        let repeats = |found: &&Loop| found.repeats(index) && !found.paging && !found.fixed && !found.attempt(index);
         let mut around = loops.iter().filter(repeats);
         let found = around.next()?.clone();
         let entered = self.entered.get(&flow.id).copied().unwrap_or(false);
-        (around.next().is_none() && !entered).then_some(Repeat { program: self.program, flow, origins, loops, found })
+        (around.next().is_none() && !entered).then_some(Repeat {
+            program: self.program,
+            flow,
+            origins,
+            loops,
+            found,
+        })
     }
 
     /// Whether the call runs in a lambda body run once per element, with no loop of its own around it, and the
@@ -66,11 +86,16 @@ impl LoopIo<'_> {
     ) -> bool {
         let parameters = descriptor::argument_count(&flow.def().desc);
         let last = |value: Option<Sources<'_>>| {
-            origins.identity(value).parameters.contains(flow.parameter_slot(parameters.saturating_sub(1)))
+            origins
+                .identity(value)
+                .parameters
+                .contains(flow.parameter_slot(parameters.saturating_sub(1)))
         };
         let entry_part = |value: Option<Sources<'_>>| {
             let part = |at: &u32| {
-                let call = flow.call(*at as usize).filter(|call| matches!(&*call.name, "getKey" | "getValue"));
+                let call = flow
+                    .call(*at as usize)
+                    .filter(|call| matches!(&*call.name, "getKey" | "getValue"));
                 let entry = call.is_some_and(|call| self.program.index.is_subtype(&call.owner, "java/util/Map$Entry"));
                 entry && last(flow.receiver(*at as usize))
             };
@@ -86,7 +111,10 @@ impl Repeat<'_> {
     pub(super) fn element(&self, value: Option<Sources<'_>>) -> bool {
         let taken = |value: Option<Sources<'_>>| {
             let terminals = self.origins.identity(value).terminals;
-            terminals.items().iter().any(|at| self.own(*at as usize) || self.strided(*at as usize))
+            terminals
+                .items()
+                .iter()
+                .any(|at| self.own(*at as usize) || self.strided(*at as usize))
         };
         copied(self.flow, self.origins, value, 0, &taken)
     }
@@ -99,7 +127,11 @@ impl Repeat<'_> {
     pub(super) fn slices(&self, index: usize, query: &[usize]) -> bool {
         let (flow, origins) = (self.flow, self.origins);
         let sliced = |value: Option<Sources<'_>>| origins.depends_on(value, |at| flow.calls_one_of(at, SLICES));
-        let apart = |at: usize| self.loops.iter().any(|other| other.contains(at) && !other.contains(index));
+        let apart = |at: usize| {
+            self.loops
+                .iter()
+                .any(|other| other.contains(at) && !other.contains(index))
+        };
         let only_slices = |at: usize| {
             !self.program.element(flow, at)
                 || self.part(at)
@@ -126,7 +158,12 @@ impl Repeat<'_> {
     fn part(&self, at: usize) -> bool {
         let (flow, origins) = (self.flow, self.origins);
         let made_by = |value: Option<Sources<'_>>, names: &[&str]| {
-            origins.identity(value).terminals.items().iter().any(|made| flow.calls_one_of(*made as usize, names))
+            origins
+                .identity(value)
+                .terminals
+                .items()
+                .iter()
+                .any(|made| flow.calls_one_of(*made as usize, names))
         };
         let iterator = |made: &u32| {
             flow.calls_one_of(*made as usize, &["iterator"]) && made_by(flow.receiver(*made as usize), PARTS)
@@ -163,7 +200,10 @@ impl Repeat<'_> {
                 flow.calls_one_of(test, &["hasNext"]) && tested.items() == iterator.items()
             }),
             "get" => self.counted(flow.argument(at, 0)),
-            _ => iterator.items().iter().any(|entry| self.taken(*entry as usize, through)),
+            _ => iterator
+                .items()
+                .iter()
+                .any(|entry| self.taken(*entry as usize, through)),
         }
     }
 
@@ -180,7 +220,11 @@ impl Repeat<'_> {
 
     /// Whether the smallest loop around the node is this one.
     fn innermost(&self, at: usize) -> bool {
-        let inner = self.loops.iter().filter(|other| other.contains(at)).min_by_key(|other| other.end - other.start);
+        let inner = self
+            .loops
+            .iter()
+            .filter(|other| other.contains(at))
+            .min_by_key(|other| other.end - other.start);
         inner.is_some_and(|inner| inner.start == self.found.start && inner.end == self.found.end)
     }
 }
@@ -199,7 +243,11 @@ fn copied(
     let terminals = origins.identity(value).terminals;
     let copy = |at: &u32| {
         let at = *at as usize;
-        let source = flow.operands(at).first().copied().filter(|_| depth < 6 && flow.calls_one_of(at, COPIES));
+        let source = flow
+            .operands(at)
+            .first()
+            .copied()
+            .filter(|_| depth < 6 && flow.calls_one_of(at, COPIES));
         source.is_some_and(|source| copied(flow, origins, Some(source), depth + 1, test))
     };
     terminals.items().iter().any(copy)

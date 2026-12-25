@@ -9,8 +9,19 @@ use std::sync::LazyLock;
 pub const CHUNK: u32 = 500;
 const MAX_SUFFIX: usize = 50;
 const SCOPE_BLOCKS: [&str; 13] = [
-    "FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "ClassDeclaration", "ClassExpression", "BlockStatement", "ForStatement",
-    "ForInStatement", "ForOfStatement", "CatchClause", "SwitchStatement", "StaticBlock", "Program",
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "ClassDeclaration",
+    "ClassExpression",
+    "BlockStatement",
+    "ForStatement",
+    "ForInStatement",
+    "ForOfStatement",
+    "CatchClause",
+    "SwitchStatement",
+    "StaticBlock",
+    "Program",
 ];
 const LOOP_HEADS: [&str; 3] = ["ForStatement", "ForInStatement", "ForOfStatement"];
 static TYPESCRIPT_FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.[cm]?tsx?$").expect("pattern"));
@@ -23,7 +34,10 @@ pub fn is_typescript_file(path: &str) -> bool {
 pub fn indent_of(text: &str, node: Node) -> String {
     let start = node.start() as usize;
     let line_start = text[..start].rfind('\n').map_or(0, |at| at + 1);
-    text[line_start..start].chars().take_while(|character| *character == ' ' || *character == '\t').collect()
+    text[line_start..start]
+        .chars()
+        .take_while(|character| *character == ' ' || *character == '\t')
+        .collect()
 }
 
 /// `spliced`: the text of `outer` with each edit's range replaced.
@@ -53,7 +67,11 @@ pub fn plural_of(name: &str) -> String {
         return format!("{}ies", &name[..name.len() - 1]);
     }
     let sibilant = ["s", "x", "ch", "sh"].iter().any(|ending| name.ends_with(ending));
-    if sibilant { format!("{name}es") } else { format!("{name}s") }
+    if sibilant {
+        format!("{name}es")
+    } else {
+        format!("{name}s")
+    }
 }
 
 /// A `for` loop has a scope of its own only when its head declares with `let`, `const` or `using`.
@@ -64,7 +82,8 @@ fn declares_lexically(looped: Node) -> bool {
 
 fn is_mapped_key(node: Node) -> bool {
     node.parent().is_some_and(|parent| {
-        parent.is("TSMappedType") || (parent.is("TSTypeParameter") && parent.parent().is_some_and(|holder| holder.is("TSMappedType")))
+        parent.is("TSMappedType")
+            || (parent.is("TSTypeParameter") && parent.parent().is_some_and(|holder| holder.is("TSMappedType")))
     })
 }
 
@@ -72,8 +91,12 @@ fn is_mapped_key(node: Node) -> bool {
 fn scope_block(node: Node) -> Option<Node> {
     std::iter::once(node).chain(node.ancestors()).find(|candidate| {
         let function_body = candidate.is("BlockStatement")
-            && candidate.parent().is_some_and(|parent| parent.node("body") == Some(*candidate) && is_function(parent));
-        SCOPE_BLOCKS.contains(&candidate.kind()) && !function_body && (!LOOP_HEADS.contains(&candidate.kind()) || declares_lexically(*candidate))
+            && candidate
+                .parent()
+                .is_some_and(|parent| parent.node("body") == Some(*candidate) && is_function(parent));
+        SCOPE_BLOCKS.contains(&candidate.kind())
+            && !function_body
+            && (!LOOP_HEADS.contains(&candidate.kind()) || declares_lexically(*candidate))
     })
 }
 
@@ -83,12 +106,18 @@ impl Ask<'_, '_, '_> {
             node.is("Identifier")
                 && node.name().is_some_and(|found| found == name)
                 && (is_mapped_key(node)
-                    || self.scopes.variable_named(node).is_some_and(|symbol| self.scopes.defs(symbol).iter().any(|definition| definition.name == node)))
+                    || self.scopes.variable_named(node).is_some_and(|symbol| {
+                        self.scopes
+                            .defs(symbol)
+                            .iter()
+                            .any(|definition| definition.name == node)
+                    }))
         })
     }
 
     fn is_taken(&self, sites: &[Node], name: &str) -> bool {
-        sites.iter().any(|site| self.scopes.find_by_name(name, *site).is_some()) || !self.scopes.through(name).is_empty()
+        sites.iter().any(|site| self.scopes.find_by_name(name, *site).is_some())
+            || !self.scopes.through(name).is_empty()
     }
 
     /// `freeName`: `base`, or `base2` and on, that no scope at the sites sees and no scope at or under `within`
@@ -96,7 +125,13 @@ impl Ask<'_, '_, '_> {
     pub fn free_name(&self, sites: &[Node], within: Node, base: &str) -> Option<String> {
         let block = scope_block(within)?;
         (0..MAX_SUFFIX)
-            .map(|index| if index == 0 { base.to_string() } else { format!("{base}{}", index + 1) })
+            .map(|index| {
+                if index == 0 {
+                    base.to_string()
+                } else {
+                    format!("{base}{}", index + 1)
+                }
+            })
             .find(|name| !(self.is_taken(sites, name) || self.declared_below(block, name)))
     }
 

@@ -38,7 +38,11 @@ impl Types {
     }
 
     fn first_parameter(&mut self, signature: &Signature) -> Option<Type> {
-        self.about("getParameterType", signature.id, json!({ "signature": signature.id, "index": 0 }))
+        self.about(
+            "getParameterType",
+            signature.id,
+            json!({ "signature": signature.id, "index": 0 }),
+        )
     }
 
     pub fn type_of_symbol(&mut self, symbol: &Symbol) -> Option<Type> {
@@ -46,11 +50,17 @@ impl Types {
     }
 
     fn callback_arguments(&mut self, thenable: &Type) -> Vec<Type> {
-        let Some(then) = self.property(thenable, "then") else { return Vec::new() };
-        let Some(then) = self.type_of_symbol(&then) else { return Vec::new() };
+        let Some(then) = self.property(thenable, "then") else {
+            return Vec::new();
+        };
+        let Some(then) = self.type_of_symbol(&then) else {
+            return Vec::new();
+        };
         let mut callbacks = Vec::new();
         for signature in self.call_signatures(&then) {
-            let Some(parameter) = self.first_parameter(&signature) else { continue };
+            let Some(parameter) = self.first_parameter(&signature) else {
+                continue;
+            };
             let parameter = self.non_nullable(&parameter).unwrap_or(parameter);
             callbacks.extend(self.parts(&parameter).iter().cloned());
         }
@@ -75,7 +85,11 @@ impl Types {
             return;
         }
         let thenable = kind.flags & THENABLE != 0 && depth < DEPTH;
-        let values = if thenable { self.callback_arguments(kind) } else { Vec::new() };
+        let values = if thenable {
+            self.callback_arguments(kind)
+        } else {
+            Vec::new()
+        };
         if values.is_empty() {
             found.push(kind.clone());
             return;

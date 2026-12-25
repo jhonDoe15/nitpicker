@@ -2,9 +2,9 @@
 //! literal does not open a type for the constructor detector), then PMD's Java CPD lexer with literals and
 //! identifiers anonymized: package and import statements, semicolons, `CPD-OFF` ... `CPD-ON` comments and
 //! `@SuppressWarnings("CPD-START")` ... `"CPD-END"` dropped, a constructor's name kept.
-use super::lexer::{lex, Kind, Lexed, Token};
 use super::errors::{lexical_error, malformed_escape};
-use super::text::{normalized, translated, Lines, Malformed, Translated};
+use super::lexer::{Kind, Lexed, Token, lex};
+use super::text::{Lines, Malformed, Translated, normalized, translated};
 
 pub struct Entry {
     /// Index into `FileTokens::requests`.
@@ -66,7 +66,10 @@ fn without_class_literals(mut text: Vec<u16>) -> Result<Vec<u16>, Malformed> {
         for _ in 0..5 {
             end = next_java_char(&text, end);
         }
-        let replacement: Vec<u16> = "const".encode_utf16().chain(std::iter::repeat_n(u16::from(b' '), end - start - 5)).collect();
+        let replacement: Vec<u16> = "const"
+            .encode_utf16()
+            .chain(std::iter::repeat_n(u16::from(b' '), end - start - 5))
+            .collect();
         text.splice(start..end, replacement);
     }
     Ok(text)
@@ -99,17 +102,32 @@ pub fn file_tokens(file: &str, source: &str, detector: Detector) -> Option<(Read
     let normal = normalized(source);
     let text = match without_class_literals(normal.clone()) {
         Ok(text) => text,
-        Err(malformed) => return Some((Read::Skipped(malformed_escape(file, &malformed, &Lines::new(&normal))?), detector)),
+        Err(malformed) => {
+            return Some((
+                Read::Skipped(malformed_escape(file, &malformed, &Lines::new(&normal))?),
+                detector,
+            ));
+        }
     };
     let lines = Lines::new(&text);
-    let Ok(mut translation) = translated(&text) else { return None };
+    let Ok(mut translation) = translated(&text) else {
+        return None;
+    };
     match lex(&translation.text) {
         Ok(lexed) => {
-            let (tokens, end) = Filter { detector, ..Filter::default() }.run(&lexed, &mut translation, &lines)?;
+            let (tokens, end) = Filter {
+                detector,
+                ..Filter::default()
+            }
+            .run(&lexed, &mut translation, &lines)?;
             Some((Read::Tokens(tokens), end))
         }
         Err(stopped) => {
-            let (_, end) = Filter { detector, ..Filter::default() }.run(&stopped.before, &mut translation, &lines)?;
+            let (_, end) = Filter {
+                detector,
+                ..Filter::default()
+            }
+            .run(&stopped.before, &mut translation, &lines)?;
             let message = lexical_error(file, &translation.text.clone(), &stopped.stop, &mut translation, &lines);
             Some((Read::Stopped(message), end))
         }
@@ -149,7 +167,11 @@ impl Detector {
     /// The state after a file that started fresh, when it starts from `self` instead (`self` fresh).
     pub fn then(&self, end: &Detector) -> Detector {
         Detector {
-            types: end.types.iter().map(|(depth, name)| (depth + self.depth, name.clone())).collect(),
+            types: end
+                .types
+                .iter()
+                .map(|(depth, name)| (depth + self.depth, name.clone()))
+                .collect(),
             depth: end.depth + self.depth,
             store_name: end.store_name,
             last_identifier: end.last_identifier.clone().or_else(|| self.last_identifier.clone()),
@@ -160,7 +182,12 @@ impl Detector {
 impl Filter {
     fn run(mut self, lexed: &Lexed, translation: &mut Translated, lines: &Lines) -> Option<(FileTokens, Detector)> {
         let text = translation.text.clone();
-        let mut out = FileTokens { entries: Vec::new(), requests: Vec::new(), names: Vec::new(), known: Default::default() };
+        let mut out = FileTokens {
+            entries: Vec::new(),
+            requests: Vec::new(),
+            names: Vec::new(),
+            known: Default::default(),
+        };
         for token in &lexed.tokens {
             for comment in &lexed.comments[token.comments.clone()] {
                 if comment.single_line && contains(&text[comment.start..comment.end], "NOPMD") {
@@ -228,7 +255,14 @@ impl Filter {
         }
     }
 
-    fn record(&mut self, text: &[u16], token: &Token, translation: &mut Translated, lines: &Lines, out: &mut FileTokens) {
+    fn record(
+        &mut self,
+        text: &[u16],
+        token: &Token,
+        translation: &mut Translated,
+        lines: &Lines,
+        out: &mut FileTokens,
+    ) {
         if is_operator(text, token, "(") {
             if let Some((_, name)) = self.detector.types.last() {
                 let Some(name) = name else {
@@ -261,7 +295,11 @@ impl Filter {
         let start = translation.to_input(token.start, true);
         let end = translation.to_input(token.end, false);
         let image = out.ask(shown);
-        out.entries.push(Entry { image, begin: lines.position(start, true), end: lines.position(end, false) });
+        out.entries.push(Entry {
+            image,
+            begin: lines.position(start, true),
+            end: lines.position(end, false),
+        });
     }
 
     fn detect(&mut self, token: &Token, text: &[u16], raw: String) {
@@ -280,7 +318,12 @@ impl Filter {
         } else if is_operator(text, token, "{") {
             self.detector.depth += 1;
         } else if is_operator(text, token, "}") {
-            if self.detector.types.last().is_some_and(|top| top.0 == self.detector.depth) {
+            if self
+                .detector
+                .types
+                .last()
+                .is_some_and(|top| top.0 == self.detector.depth)
+            {
                 self.detector.types.pop();
             }
             self.detector.depth -= 1;

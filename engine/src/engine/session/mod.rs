@@ -61,8 +61,13 @@ pub fn run(rest: &[String], kinds: Kinds) {
         }
     }
     let folder = arguments.required(folder, "--inbox");
-    kinds.iter().for_each(|units| units.check().unwrap_or_else(|problem| args::fail(&format!("session: {problem}"))));
-    std::fs::create_dir_all(&folder).unwrap_or_else(|problem| args::fail(&format!("session: cannot make {}: {problem}", folder.display())));
+    kinds.iter().for_each(|units| {
+        units
+            .check()
+            .unwrap_or_else(|problem| args::fail(&format!("session: {problem}")))
+    });
+    std::fs::create_dir_all(&folder)
+        .unwrap_or_else(|problem| args::fail(&format!("session: cannot make {}: {problem}", folder.display())));
     let mut budget = budget::Budget::new(budget_mb.map(|mb| mb << 20), kinds.len());
     let mut stats = stats::Stats::open(kinds);
     kinds.iter().for_each(|units| units.keep());
@@ -81,7 +86,13 @@ pub fn run(rest: &[String], kinds: Kinds) {
             if let Some(key) = &estimate.provides {
                 settled.remove(key);
             }
-            waiting.push(Waiting { kind, id, request, estimate, arrived: Instant::now() });
+            waiting.push(Waiting {
+                kind,
+                id,
+                request,
+                estimate,
+                arrived: Instant::now(),
+            });
             quiet_since = Instant::now();
         }
         if checks.due() {
@@ -101,7 +112,10 @@ pub fn run(rest: &[String], kinds: Kinds) {
         }
         let mut ended = false;
         while let Ok((request, result)) = finished.try_recv() {
-            let at = running.iter().position(|unit| unit.request == request).expect("a running unit");
+            let at = running
+                .iter()
+                .position(|unit| unit.request == request)
+                .expect("a running unit");
             let unit = running.remove(at);
             settled.extend(unit.estimate.provides.clone());
             if unit.wanted.ended() {
@@ -120,7 +134,9 @@ pub fn run(rest: &[String], kinds: Kinds) {
             stats.evicted(budget.relieve(kinds, head, &running, || named(&waiting, &running)));
         }
         while let Some(at) = waiting.iter().position(|unit| order::ready(unit, &settled)) {
-            let Some(footprint) = budget.admit(waiting[at].kind, &waiting[at].estimate, &running) else { break };
+            let Some(footprint) = budget.admit(waiting[at].kind, &waiting[at].estimate, &running) else {
+                break;
+            };
             let unit = waiting.remove(at);
             let in_flight = running.len() + 1;
             for other in &mut running {
@@ -134,7 +150,14 @@ pub fn run(rest: &[String], kinds: Kinds) {
             let caller = (folder.clone(), id.clone());
             let wanted = Wanted::until(move || callers::gone(&caller.0, &caller.1));
             if let Err(problem) = start(kinds[unit.kind], request.clone(), (wanted.clone(), done.clone())) {
-                open.answer(&id, &request, &Err::<(), _>(stop::Stop { status: args::USAGE, line: problem }));
+                open.answer(
+                    &id,
+                    &request,
+                    &Err::<(), _>(stop::Stop {
+                        status: args::USAGE,
+                        line: problem,
+                    }),
+                );
                 settled.extend(unit.estimate.provides);
                 continue;
             }
@@ -160,7 +183,11 @@ pub fn run(rest: &[String], kinds: Kinds) {
         if busy(&running) {
             quiet_since = Instant::now();
         } else {
-            let patience = if waiting.is_empty() { idle } else { idle.saturating_mul(WAITING_PATIENCE) };
+            let patience = if waiting.is_empty() {
+                idle
+            } else {
+                idle.saturating_mul(WAITING_PATIENCE)
+            };
             let over = finishing || quiet_since.elapsed() > Duration::from_secs(patience);
             if over && waiting.is_empty() {
                 break;
@@ -174,12 +201,27 @@ pub fn run(rest: &[String], kinds: Kinds) {
     let failed = open.finishing() && !finished_well(kinds, &open.plan());
     open.close();
     for (_, id, request) in open.take(&suffixes) {
-        open.answer(&id, &request, &Err::<(), _>(stop::Stop { status: args::USAGE, line: "the session ended".into() }));
+        open.answer(
+            &id,
+            &request,
+            &Err::<(), _>(stop::Stop {
+                status: args::USAGE,
+                line: "the session ended".into(),
+            }),
+        );
     }
     stats.session(served, started.elapsed());
     let peak = budget::peak().map_or_else(|| "unknown".into(), |peak| (peak >> 20).to_string());
-    let kept: Vec<String> = kinds.iter().map(|units| units.store_line()).filter(|line| !line.is_empty()).collect();
-    eprintln!("session: {served} units in {:.0} ms; {}; peak {peak} MB", started.elapsed().as_secs_f64() * 1e3, kept.join("; "));
+    let kept: Vec<String> = kinds
+        .iter()
+        .map(|units| units.store_line())
+        .filter(|line| !line.is_empty())
+        .collect();
+    eprintln!(
+        "session: {served} units in {:.0} ms; {}; peak {peak} MB",
+        started.elapsed().as_secs_f64() * 1e3,
+        kept.join("; ")
+    );
     if !running.is_empty() {
         eprintln!("session: ended with {} units still running", running.len());
     }
@@ -210,11 +252,18 @@ fn finished_well(kinds: Kinds, plan: &str) -> bool {
 /// The class path entries of every unit waiting or running.
 fn named(waiting: &[Waiting], running: &[Running]) -> HashSet<PathBuf> {
     let waiting = waiting.iter().map(|unit| &unit.estimate);
-    waiting.chain(running.iter().map(|unit| &unit.estimate)).flat_map(|estimate| estimate.entries.iter().cloned()).collect()
+    waiting
+        .chain(running.iter().map(|unit| &unit.estimate))
+        .flat_map(|estimate| estimate.entries.iter().cloned())
+        .collect()
 }
 
 /// Serves one unit on a thread and a worker pool of its own and sends its result back.
-fn start(units: &'static dyn Units, request: PathBuf, (wanted, done): (Arc<Wanted>, mpsc::Sender<Finished>)) -> Result<(), String> {
+fn start(
+    units: &'static dyn Units,
+    request: PathBuf,
+    (wanted, done): (Arc<Wanted>, mpsc::Sender<Finished>),
+) -> Result<(), String> {
     let work = move || {
         let result = stop::family(|| {
             cancel::enter(wanted.clone());
@@ -228,6 +277,10 @@ fn start(units: &'static dyn Units, request: PathBuf, (wanted, done): (Arc<Wante
         crate::release_freed_memory();
         let _ = done.send((request, result));
     };
-    let spawned = std::thread::Builder::new().stack_size(crate::engine::guard::STACK).spawn(work);
-    spawned.map(drop).map_err(|problem| format!("session: no unit thread: {problem}"))
+    let spawned = std::thread::Builder::new()
+        .stack_size(crate::engine::guard::STACK)
+        .spawn(work);
+    spawned
+        .map(drop)
+        .map_err(|problem| format!("session: no unit thread: {problem}"))
 }

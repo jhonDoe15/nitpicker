@@ -9,7 +9,9 @@ fn taken_props(table: &NodeTable, element: u32) -> Option<(u32, Reads)> {
     let name = table.child(element, "name")?;
     let key = table.child(element, "propertyName").unwrap_or(name);
     let holder = table.parent(element).and_then(|pattern| table.parent(pattern))?;
-    let own = table.child(holder, "initializer").is_some_and(|value| table.kind(value) == K::THIS_KEYWORD);
+    let own = table
+        .child(holder, "initializer")
+        .is_some_and(|value| table.kind(value) == K::THIS_KEYWORD);
     if own || table.child(element, "dotDotDotToken").is_some() || literal_key_name(table, key)? != "props" {
         return None;
     }
@@ -23,10 +25,14 @@ fn taken_props(table: &NodeTable, element: u32) -> Option<(u32, Reads)> {
 
 /// Whether an assignment gives the member a new value.
 fn is_written(table: &NodeTable, node: u32) -> bool {
-    let assignment = table.parent(node).filter(|parent| table.kind(*parent) == K::BINARY_EXPRESSION);
+    let assignment = table
+        .parent(node)
+        .filter(|parent| table.kind(*parent) == K::BINARY_EXPRESSION);
     assignment.is_some_and(|assignment| {
         table.child(assignment, "left") == Some(node)
-            && table.child(assignment, "operatorToken").is_some_and(|operator| table.kind(operator) == K::EQUALS_TOKEN)
+            && table
+                .child(assignment, "operatorToken")
+                .is_some_and(|operator| table.kind(operator) == K::EQUALS_TOKEN)
     })
 }
 
@@ -41,6 +47,8 @@ pub fn element_reads(table: &NodeTable, node: u32) -> Option<(u32, Reads)> {
         K::BINDING_ELEMENT => return taken_props(table, node),
         _ => return None,
     };
-    let owner = table.child(node, "expression").filter(|owner| table.kind(*owner) != K::THIS_KEYWORD)?;
+    let owner = table
+        .child(node, "expression")
+        .filter(|owner| table.kind(*owner) != K::THIS_KEYWORD)?;
     (named && !is_written(table, node)).then(|| (owner, object_reads(table, node)))
 }

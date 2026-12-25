@@ -43,7 +43,8 @@ fn compiler() -> Option<PathBuf> {
         _ => return None,
     };
     let name = if cfg!(windows) { "tsc.exe" } else { "tsc" };
-    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
     installed.is_file().then_some(installed)
 }
 
@@ -54,12 +55,26 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
 
 fn lint(compiler: &Path, name: &str) -> Vec<Row> {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/typescript-typed-immutable");
-    let list = std::env::temp_dir().join(format!("nitpicker-engine-typed-immutable-{name}-{}.tsv", std::process::id()));
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-typed-immutable-{name}-{}.json", std::process::id()));
-    let lines: Vec<String> = FILES.iter().map(|file| format!("{}\t{file}", fixture.join(file).display())).collect();
+    let list = std::env::temp_dir().join(format!(
+        "nitpicker-engine-typed-immutable-{name}-{}.tsv",
+        std::process::id()
+    ));
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-typed-immutable-{name}-{}.json",
+        std::process::id()
+    ));
+    let lines: Vec<String> = FILES
+        .iter()
+        .map(|file| format!("{}\t{file}", fixture.join(file).display()))
+        .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", "functional/prefer-immutable-types", "--files"])
+        .args([
+            "typescript-lint",
+            "--rules",
+            "functional/prefer-immutable-types",
+            "--files",
+        ])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -82,7 +97,9 @@ fn prefer_immutable_types_matches_the_plugin_rule_on_the_fixture_project() {
         eprintln!("no TypeScript 7 compiler installed; prefer-immutable-types not compared");
         return;
     };
-    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/typescript-typed-immutable.json"));
+    let text = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/typescript-typed-immutable.json"),
+    );
     let expected: Vec<Row> = serde_json::from_str(&text.expect("expected")).expect("json");
     assert_eq!(lint(&compiler, "compiler"), sorted(expected));
 }

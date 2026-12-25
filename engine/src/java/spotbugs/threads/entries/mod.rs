@@ -17,13 +17,13 @@ use super::{Method, PrivateCall};
 
 mod package_uses;
 
+use crate::engine::nodes::sitter::below_root;
 use crate::engine::source::{children, named_children, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use tree_sitter::Node;
-use crate::engine::nodes::sitter::below_root;
 
 pub struct Entries {
     /// Each method by its position in the class's methods: the positions of the entries it runs under.
@@ -38,14 +38,20 @@ impl Entries {
     /// Whether the two methods use a field on one thread: both under the same single job entry, and the field one
     /// only the job class's own code touches.
     pub fn one_thread(&self, first: usize, second: usize, field: &(String, String)) -> bool {
-        let [entry] = self.under[first].iter().copied().collect::<Vec<_>>()[..] else { return false };
+        let [entry] = self.under[first].iter().copied().collect::<Vec<_>>()[..] else {
+            return false;
+        };
         self.jobs.contains(&entry) && self.under[first] == self.under[second] && self.confined.contains(field)
     }
 }
 
 /// Every method its own entry and none a job: what SpotBugs assumes.
 pub fn alone(methods: &[Method]) -> Entries {
-    Entries { under: (0..methods.len()).map(|at| BTreeSet::from([at])).collect(), jobs: HashSet::new(), confined: HashSet::new() }
+    Entries {
+        under: (0..methods.len()).map(|at| BTreeSet::from([at])).collect(),
+        jobs: HashSet::new(),
+        confined: HashSet::new(),
+    }
 }
 
 const JOBS: [(&str, &str); 4] = [
@@ -60,14 +66,34 @@ const JOBS: [(&str, &str); 4] = [
 fn candidates<'a>(context: &Context<'a>, own: &str, methods: &[Method<'a>]) -> Vec<(usize, &'a str)> {
     let index = context.resolver.index;
     let job = |method: &Method<'a>| {
-        let name = method.declaration.child_by_field_name("name").map(|name| context.file.text_of(name))?;
-        let bare = method.declaration.child_by_field_name("parameters").is_some_and(|list| list.named_child_count() == 0);
-        (bare && JOBS.iter().any(|(job, kind)| name == *job && index.is_subtype(own, kind))).then_some(name)
+        let name = method
+            .declaration
+            .child_by_field_name("name")
+            .map(|name| context.file.text_of(name))?;
+        let bare = method
+            .declaration
+            .child_by_field_name("parameters")
+            .is_some_and(|list| list.named_child_count() == 0);
+        (bare
+            && JOBS
+                .iter()
+                .any(|(job, kind)| name == *job && index.is_subtype(own, kind)))
+        .then_some(name)
     };
-    methods.iter().enumerate().filter_map(|(at, method)| job(method).map(|name| (at, name))).collect()
+    methods
+        .iter()
+        .enumerate()
+        .filter_map(|(at, method)| job(method).map(|name| (at, name)))
+        .collect()
 }
 
-pub fn of<'a>(context: &Context<'a>, own: &str, body: Node<'a>, methods: &[Method<'a>], calls: &[PrivateCall<'a>]) -> Entries {
+pub fn of<'a>(
+    context: &Context<'a>,
+    own: &str,
+    body: Node<'a>,
+    methods: &[Method<'a>],
+    calls: &[PrivateCall<'a>],
+) -> Entries {
     let candidates = candidates(context, own, methods);
     // Code that may run on another thread inside the class, or a subclass that may call into it: no job at all.
     if candidates.is_empty() || spawns(body) || subclassed(context, own) {
@@ -75,23 +101,47 @@ pub fn of<'a>(context: &Context<'a>, own: &str, body: Node<'a>, methods: &[Metho
     }
     let scan = Scan::of(context, below_root(body, "program"));
     let index = context.resolver.index;
-    let reaching = |declaring: &Option<String>| declaring.as_ref().is_none_or(|declaring| declaring == own || index.is_subtype(own, declaring));
+    let reaching = |declaring: &Option<String>| {
+        declaring
+            .as_ref()
+            .is_none_or(|declaring| declaring == own || index.is_subtype(own, declaring))
+    };
     let jobs: HashSet<usize> = candidates
         .iter()
-        .filter(|(_, name)| !scan.referenced.contains(*name) && !scan.direct.iter().any(|(called, declaring)| called == name && reaching(declaring)))
+        .filter(|(_, name)| {
+            !scan.referenced.contains(*name)
+                && !scan
+                    .direct
+                    .iter()
+                    .any(|(called, declaring)| called == name && reaching(declaring))
+        })
         .map(|(at, _)| *at)
         .collect();
     if jobs.is_empty() {
         return alone(methods);
     }
-    let position: HashMap<usize, usize> = methods.iter().enumerate().map(|(at, method)| (method.declaration.id(), at)).collect();
+    let position: HashMap<usize, usize> = methods
+        .iter()
+        .enumerate()
+        .map(|(at, method)| (method.declaration.id(), at))
+        .collect();
     let counted: HashSet<usize> = calls.iter().map(|(_, _, node)| node.id()).collect();
-    let escaping = |name: &str| scan.referenced.contains(name) || scan.invoked.iter().any(|(id, called)| called == name && !counted.contains(id));
+    let escaping = |name: &str| {
+        scan.referenced.contains(name)
+            || scan
+                .invoked
+                .iter()
+                .any(|(id, called)| called == name && !counted.contains(id))
+    };
     let mut under: Vec<BTreeSet<usize>> = methods
         .iter()
         .enumerate()
         .map(|(at, method)| {
-            let name = method.declaration.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+            let name = method
+                .declaration
+                .child_by_field_name("name")
+                .map(|name| context.text(name))
+                .unwrap_or_default();
             let called = calls.iter().any(|(_, callee, _)| *callee == method.declaration.id());
             let inner = has_modifier(method.declaration, "private") && called && !escaping(name);
             if inner { BTreeSet::new() } else { BTreeSet::from([at]) }
@@ -108,7 +158,11 @@ pub fn of<'a>(context: &Context<'a>, own: &str, body: Node<'a>, methods: &[Metho
             changed |= under[to].len() != before;
         }
     }
-    Entries { under, jobs, confined: confined(context, own, body, &scan) }
+    Entries {
+        under,
+        jobs,
+        confined: confined(context, own, body, &scan),
+    }
 }
 
 /// Whether the class body holds a lambda, a method reference, an anonymous class or a local class.
@@ -117,9 +171,15 @@ pub fn spawns(body: Node) -> bool {
     walk(body, |node| {
         found |= match node.kind() {
             "lambda_expression" | "method_reference" => true,
-            "object_creation_expression" => node.child_by_field_name("body").is_some() || children(node).iter().any(|part| part.kind() == "class_body"),
+            "object_creation_expression" => {
+                node.child_by_field_name("body").is_some()
+                    || children(node).iter().any(|part| part.kind() == "class_body")
+            }
             kind if kind.ends_with("_declaration") && node.id() != body.id() => {
-                matches!(kind, "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") && node.parent().is_some_and(|parent| parent.kind() == "block")
+                matches!(
+                    kind,
+                    "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration"
+                ) && node.parent().is_some_and(|parent| parent.kind() == "block")
             }
             _ => false,
         };
@@ -130,22 +190,52 @@ pub fn spawns(body: Node) -> bool {
 /// Whether a class of the file extends the class: its own `run()` may then be called through `super`.
 fn subclassed(context: &Context, own: &str) -> bool {
     let index = context.resolver.index;
-    context.resolver.scope.names.values().any(|name| name != own && index.is_subtype(name, own))
+    context
+        .resolver
+        .scope
+        .names
+        .values()
+        .any(|name| name != own && index.is_subtype(name, own))
 }
 
 /// The class's private or package-private instance fields that the top-level class names only bare or on `this` inside
 /// the class body itself, and no other file of the package names: no other object's field and no code of another class
 /// can reach them.
 fn confined(context: &Context, own: &str, body: Node, scan: &Scan) -> HashSet<(String, String)> {
-    let open = |member: Node| ["public", "protected", "static"].iter().any(|modifier| has_modifier(member, modifier));
-    let fields = named_children(body).into_iter().filter(|member| member.kind() == "field_declaration" && !open(*member));
-    let declared = fields.flat_map(|member| declarators(member).into_iter().map(move |declarator| (has_modifier(member, "private"), declarator)));
-    let named = declared.filter_map(|(private, declarator)| declarator.child_by_field_name("name").map(|name| (private, context.text(name).to_string())));
-    let reached = |field: &String| scan.named.get(field).is_some_and(|uses| uses.iter().any(|(within, plain)| *within != body.id() || !plain));
+    let open = |member: Node| {
+        ["public", "protected", "static"]
+            .iter()
+            .any(|modifier| has_modifier(member, modifier))
+    };
+    let fields = named_children(body)
+        .into_iter()
+        .filter(|member| member.kind() == "field_declaration" && !open(*member));
+    let declared = fields.flat_map(|member| {
+        declarators(member)
+            .into_iter()
+            .map(move |declarator| (has_modifier(member, "private"), declarator))
+    });
+    let named = declared.filter_map(|(private, declarator)| {
+        declarator
+            .child_by_field_name("name")
+            .map(|name| (private, context.text(name).to_string()))
+    });
+    let reached = |field: &String| {
+        scan.named
+            .get(field)
+            .is_some_and(|uses| uses.iter().any(|(within, plain)| *within != body.id() || !plain))
+    };
     let kept: Vec<(bool, String)> = named.filter(|(_, field)| !reached(field)).collect();
-    let shared: Vec<&str> = kept.iter().filter(|(private, _)| !private).map(|(_, field)| field.as_str()).collect();
+    let shared: Vec<&str> = kept
+        .iter()
+        .filter(|(private, _)| !private)
+        .map(|(_, field)| field.as_str())
+        .collect();
     let touched = package_uses::touched(context, own, below_root(body, "program"), &shared);
-    kept.iter().filter(|(_, field)| !touched.contains(field)).map(|(_, field)| (own.to_string(), field.clone())).collect()
+    kept.iter()
+        .filter(|(_, field)| !touched.contains(field))
+        .map(|(_, field)| (own.to_string(), field.clone()))
+        .collect()
 }
 
 /// What the entry checks need from a whole top-level class, read in one walk.
@@ -169,13 +259,21 @@ thread_local! {
 
 impl Scan {
     fn of(context: &Context, top: Node) -> Rc<Scan> {
-        let file = (context.project.run, context.file.path.clone(), context.file.text.as_ptr() as usize);
+        let file = (
+            context.project.run,
+            context.file.path.clone(),
+            context.file.text.as_ptr() as usize,
+        );
         SCANS.with(|scans| {
             let mut scans = scans.borrow_mut();
             if scans.0 != file {
                 *scans = (file, HashMap::new());
             }
-            scans.1.entry(top.id()).or_insert_with(|| Rc::new(Scan::read(context, top))).clone()
+            scans
+                .1
+                .entry(top.id())
+                .or_insert_with(|| Rc::new(Scan::read(context, top)))
+                .clone()
         })
     }
 
@@ -187,23 +285,41 @@ impl Scan {
             match node.kind() {
                 "method_invocation" => {
                     let name = node.child_by_field_name("name").map(text).unwrap_or_default();
-                    let on_super = node.child_by_field_name("object").is_some_and(|object| object.kind() == "super");
+                    let on_super = node
+                        .child_by_field_name("object")
+                        .is_some_and(|object| object.kind() == "super");
                     if !on_super && JOBS.iter().any(|(job, _)| *job == name) {
-                        scan.direct.push((name.clone(), context.resolver.resolve_call(node).map(|call| call.declaring)));
+                        scan.direct.push((
+                            name.clone(),
+                            context.resolver.resolve_call(node).map(|call| call.declaring),
+                        ));
                     }
                     scan.invoked.push((node.id(), name));
                 }
-                "method_reference" => scan.referenced.extend(named_children(node).into_iter().filter(|part| part.kind() == "identifier").last().map(text)),
+                "method_reference" => scan.referenced.extend(
+                    named_children(node)
+                        .into_iter()
+                        .filter(|part| part.kind() == "identifier")
+                        .last()
+                        .map(text),
+                ),
                 "field_access" => {
-                    let on_this = node.child_by_field_name("object").is_some_and(|object| object.kind() == "this");
+                    let on_this = node
+                        .child_by_field_name("object")
+                        .is_some_and(|object| object.kind() == "this");
                     if let Some(field) = node.child_by_field_name("field") {
                         scan.named.entry(text(field)).or_default().push((within, on_this));
                     }
                 }
                 "identifier" => {
                     let named = node.parent().is_some_and(|parent| {
-                        let field = |name: &str| parent.child_by_field_name(name).is_some_and(|child| child.id() == node.id());
-                        (parent.kind() == "field_access" && field("field")) || (parent.kind() == "method_invocation" && field("name"))
+                        let field = |name: &str| {
+                            parent
+                                .child_by_field_name(name)
+                                .is_some_and(|child| child.id() == node.id())
+                        };
+                        (parent.kind() == "field_access" && field("field"))
+                            || (parent.kind() == "method_invocation" && field("name"))
                     });
                     if !named {
                         scan.named.entry(text(node)).or_default().push((within, true));
@@ -211,7 +327,11 @@ impl Scan {
                 }
                 _ => {}
             }
-            let inner = if matches!(node.kind(), "class_body" | "enum_body" | "interface_body") { node.id() } else { within };
+            let inner = if matches!(node.kind(), "class_body" | "enum_body" | "interface_body") {
+                node.id()
+            } else {
+                within
+            };
             pending.extend(children(node).into_iter().map(|child| (child, inner)));
         }
         scan

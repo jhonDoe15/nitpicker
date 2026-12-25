@@ -40,7 +40,9 @@ struct Bases {
 
 fn name_of(analysis: &mut Analysis, (path, member): &Node) -> Result<Option<String>, String> {
     let table = analysis.table(path)?;
-    let name = table.child(*member, "name").filter(|name| table.kind(*name) == K::IDENTIFIER);
+    let name = table
+        .child(*member, "name")
+        .filter(|name| table.kind(*name) == K::IDENTIFIER);
     Ok(name.map(|name| text(&table, name)))
 }
 
@@ -53,18 +55,25 @@ fn base_of(table: &NodeTable, class: u32) -> Option<u32> {
 }
 
 fn bases_of(analysis: &mut Analysis, class: &Node) -> Result<Bases, String> {
-    let mut found = Bases { classes: vec![class.clone()], is_open: false };
+    let mut found = Bases {
+        classes: vec![class.clone()],
+        is_open: false,
+    };
     let mut at = class.clone();
     loop {
         let table = analysis.table(&at.0)?;
-        let Some(base) = base_of(&table, at.1) else { return Ok(found) };
+        let Some(base) = base_of(&table, at.1) else {
+            return Ok(found);
+        };
         let symbol = match table.kind(base) {
             K::IDENTIFIER | K::PROPERTY_ACCESS_EXPRESSION => referenced_symbol(analysis, &at.0, &table, base)?,
             _ => None,
         };
         let declaration = symbol.and_then(|symbol| symbol.value_declaration.clone());
-        let place =
-            declaration.as_deref().and_then(parse_handle).map(|(node, kind, path)| (path.to_string(), node, kind));
+        let place = declaration
+            .as_deref()
+            .and_then(parse_handle)
+            .map(|(node, kind, path)| (path.to_string(), node, kind));
         match place {
             Some((path, node, K::CLASS_DECLARATION)) if analysis.input.files.contains_key(&path) => {
                 if found.classes.contains(&(path.clone(), node)) {
@@ -85,12 +94,20 @@ fn bases_of(analysis: &mut Analysis, class: &Node) -> Result<Bases, String> {
 pub fn inherited_member(analysis: &mut Analysis, path: &str, access: u32) -> Result<Option<Node>, String> {
     let table = analysis.table(path)?;
     let outer = std::iter::successors(table.parent(access), |node| table.parent(*node));
-    let class = outer.into_iter().find(|node| matches!(table.kind(*node), K::CLASS_DECLARATION | K::CLASS_EXPRESSION));
-    let (Some(class), Some(name)) = (class, callee_name(&table, access)) else { return Ok(None) };
+    let class = outer
+        .into_iter()
+        .find(|node| matches!(table.kind(*node), K::CLASS_DECLARATION | K::CLASS_EXPRESSION));
+    let (Some(class), Some(name)) = (class, callee_name(&table, access)) else {
+        return Ok(None);
+    };
     let bases = bases_of(analysis, &(path.to_string(), class))?;
     for (path, class) in bases.classes.into_iter().skip(1) {
         let table = analysis.table(&path)?;
-        let is_named = |member: &u32| table.child(*member, "name").is_some_and(|found| text(&table, found) == name);
+        let is_named = |member: &u32| {
+            table
+                .child(*member, "name")
+                .is_some_and(|found| text(&table, found) == name)
+        };
         if let Some(member) = table.listed(class, "members").into_iter().find(is_named) {
             return Ok(Some((path, member)));
         }
@@ -110,7 +127,12 @@ impl Methods {
             let mut later = Vec::new();
             for method in pending {
                 let given = found.follow(analysis, &method, &accesses)?;
-                later.extend(given.iter().filter(|given| !next.contains_key(*given) && **given != method).cloned());
+                later.extend(
+                    given
+                        .iter()
+                        .filter(|given| !next.contains_key(*given) && **given != method)
+                        .cloned(),
+                );
                 next.insert(method, given);
             }
             later.sort();
@@ -138,15 +160,24 @@ impl Methods {
         let class = table.parent(method.1).map(|class| (method.0.clone(), class));
         let bases = match class {
             Some(class) => bases_of(analysis, &class)?,
-            None => Bases { classes: Vec::new(), is_open: true },
+            None => Bases {
+                classes: Vec::new(),
+                is_open: true,
+            },
         };
         let mut places: Vec<Call> = Vec::new();
         let mut given = Vec::new();
-        let found = name.and_then(|name| accesses.get(&name)).map(Vec::as_slice).unwrap_or_default();
+        let found = name
+            .and_then(|name| accesses.get(&name))
+            .map(Vec::as_slice)
+            .unwrap_or_default();
         for in_file in found.chunk_by(|one, other| one.0 == other.0) {
             let path = &in_file[0].0;
             let table = analysis.table(path)?;
-            let named: Vec<u32> = in_file.iter().filter_map(|(_, access)| table.child(*access, "name")).collect();
+            let named: Vec<u32> = in_file
+                .iter()
+                .filter_map(|(_, access)| table.child(*access, "name"))
+                .collect();
             symbols_ahead(analysis, path, &table, &named);
             let nodes = walked(&table);
             let uses = Uses::new(&table, &nodes);
@@ -156,22 +187,45 @@ impl Methods {
                 }
                 let spots = match table.kind(*access) {
                     K::BINDING_ELEMENT => {
-                        vec![Spot { node: *access, placement: Placement::Returned, by_function: is_function }]
+                        vec![Spot {
+                            node: *access,
+                            placement: Placement::Returned,
+                            by_function: is_function,
+                        }]
                     }
-                    _ => placements_from(&uses, Start { node: *access, is_function, is_held: true }),
+                    _ => placements_from(
+                        &uses,
+                        Start {
+                            node: *access,
+                            is_function,
+                            is_held: true,
+                        },
+                    ),
                 };
                 for spot in spots {
                     let around = tags_around(&table, spot.node, *access);
                     match spot.placement {
                         Placement::Method(method) => given.push((path.clone(), method)),
-                        _ => places.push(Call { path: path.clone(), around, spot }),
+                        _ => places.push(Call {
+                            path: path.clone(),
+                            around,
+                            spot,
+                        }),
                     }
                 }
             }
         }
         if bases.is_open || (places.is_empty() && given.is_empty()) {
-            let spot = Spot { node: method.1, placement: Placement::Returned, by_function: is_function };
-            places.push(Call { path: method.0.clone(), around: Vec::new(), spot });
+            let spot = Spot {
+                node: method.1,
+                placement: Placement::Returned,
+                by_function: is_function,
+            };
+            places.push(Call {
+                path: method.0.clone(),
+                around: Vec::new(),
+                spot,
+            });
         }
         self.places.insert(method.clone(), places);
         Ok(given)
@@ -195,9 +249,12 @@ impl Methods {
 /// The name of the member that `const { name } = this` takes.
 fn name_taken_from_this(table: &NodeTable, element: u32) -> Option<String> {
     let declaration = table.parent(element).and_then(|pattern| table.parent(pattern))?;
-    let object =
-        table.child(declaration, "initializer").filter(|_| table.kind(declaration) == K::VARIABLE_DECLARATION)?;
-    let name = table.child(element, "propertyName").or_else(|| table.child(element, "name"))?;
+    let object = table
+        .child(declaration, "initializer")
+        .filter(|_| table.kind(declaration) == K::VARIABLE_DECLARATION)?;
+    let name = table
+        .child(element, "propertyName")
+        .or_else(|| table.child(element, "name"))?;
     (table.kind(object) == K::THIS_KEYWORD).then(|| text(table, name))
 }
 
@@ -231,10 +288,19 @@ fn may_call(analysis: &mut Analysis, path: &str, access: u32, method: &Node, bas
     if table.kind(access) == K::BINDING_ELEMENT {
         return Ok(true);
     }
-    let is_super = table.child(access, "expression").is_some_and(|object| table.kind(object) == K::SUPER_KEYWORD);
+    let is_super = table
+        .child(access, "expression")
+        .is_some_and(|object| table.kind(object) == K::SUPER_KEYWORD);
     let symbol = referenced_symbol(analysis, path, &table, access)?;
-    let Some(declarations) = symbol.map(|symbol| symbol.declarations.clone()).filter(|found| !found.is_empty()) else {
-        let inherited = if is_super { inherited_member(analysis, path, access)? } else { None };
+    let Some(declarations) = symbol
+        .map(|symbol| symbol.declarations.clone())
+        .filter(|found| !found.is_empty())
+    else {
+        let inherited = if is_super {
+            inherited_member(analysis, path, access)?
+        } else {
+            None
+        };
         return Ok(inherited.is_none_or(|inherited| inherited == *method));
     };
     for (node, _, path) in declarations.iter().filter_map(|declaration| parse_handle(declaration)) {

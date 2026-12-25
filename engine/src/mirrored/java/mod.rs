@@ -23,9 +23,7 @@ fn children(node: Node) -> Vec<Node> {
 
 pub fn parse(text: &str) -> Option<Tree> {
     let mut parser = Parser::new();
-    parser
-        .set_language(&tree_sitter_java::LANGUAGE.into())
-        .ok()?;
+    parser.set_language(&tree_sitter_java::LANGUAGE.into()).ok()?;
     parser.parse(text, None)
 }
 
@@ -41,8 +39,7 @@ impl<'a> Source<'a> {
     }
 
     fn field(&self, node: Node, name: &str) -> &'a str {
-        node.child_by_field_name(name)
-            .map_or("", |part| self.of(part))
+        node.child_by_field_name(name).map_or("", |part| self.of(part))
     }
 
     fn receiver(&self, call: Node, depth: usize) -> Expr {
@@ -58,9 +55,7 @@ impl<'a> Source<'a> {
         }
         let next = |one: Node| self.expression(one, depth + 1);
         match node.kind() {
-            "parenthesized_expression" => children(node)
-                .first()
-                .map_or(Expr::Unknown, |inner| next(*inner)),
+            "parenthesized_expression" => children(node).first().map_or(Expr::Unknown, |inner| next(*inner)),
             "binary_expression" | "unary_expression" | "ternary_expression" => Expr::Node(
                 format!("{}{}", node.kind(), self.field(node, "operator")),
                 children(node).into_iter().map(next).collect(),
@@ -98,14 +93,8 @@ impl<'a> Source<'a> {
         {
             let value = declarator
                 .child_by_field_name("value")
-                .map_or(Expr::Unknown, |value| {
-                    self.expression(value, 0).substituted(names)
-                });
-            let value = if value.size() > LIMIT {
-                Expr::Unknown
-            } else {
-                value
-            };
+                .map_or(Expr::Unknown, |value| self.expression(value, 0).substituted(names));
+            let value = if value.size() > LIMIT { Expr::Unknown } else { value };
             names.insert(self.field(declarator, "name").to_string(), value);
         }
         true
@@ -118,15 +107,10 @@ impl<'a> Source<'a> {
             return None;
         }
         let mut names = HashMap::new();
-        if !before
-            .iter()
-            .all(|statement| self.declared(*statement, &mut names))
-        {
+        if !before.iter().all(|statement| self.declared(*statement, &mut names)) {
             return None;
         }
-        let returned = self
-            .expression(*children(*last).first()?, 0)
-            .substituted(&names);
+        let returned = self.expression(*children(*last).first()?, 0).substituted(&names);
         if returned.size() > LIMIT {
             return None;
         }
@@ -145,9 +129,7 @@ impl<'a> Source<'a> {
     }
 
     fn arguments(&self, call: Node<'a>) -> Vec<Node<'a>> {
-        call.child_by_field_name("arguments")
-            .map(children)
-            .unwrap_or_default()
+        call.child_by_field_name("arguments").map(children).unwrap_or_default()
     }
 }
 
@@ -184,11 +166,7 @@ pub fn production(owner: &str, text: &str) -> Vec<(String, usize, Option<Method>
             let arity = node
                 .child_by_field_name("parameters")
                 .map_or(0, |list| children(list).len());
-            (
-                source.field(node, "name").to_string(),
-                arity,
-                source.method(node),
-            )
+            (source.field(node, "name").to_string(), arity, source.method(node))
         })
         .collect()
 }

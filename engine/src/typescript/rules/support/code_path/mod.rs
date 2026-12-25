@@ -10,10 +10,10 @@ mod state;
 mod tests;
 
 use super::view::{Node, Value};
-use analyzer::Event;
-pub use state::Ends;
-use segments::{Graph, SegmentId};
 use crate::typescript::rules::support::nodes::unparenthesized_type;
+use analyzer::Event;
+use segments::{Graph, SegmentId};
+pub use state::Ends;
 
 /// The events of a walk, in the order ESLint fires them. A segment event says whether the segment is reachable:
 /// `onCodePathSegmentStart` when it is, `onUnreachableCodePathSegmentStart` when not.
@@ -84,7 +84,12 @@ fn walk_as<'v>(root: Node<'v>, listener: &mut dyn Listener<'v>, bundled: bool) {
                 let node = view.at(index);
                 analyzer.enter(node);
                 pending.push(Step::Leave(index));
-                pending.extend(walked_children(node).into_iter().rev().map(|child| Step::Enter(child.index)));
+                pending.extend(
+                    walked_children(node)
+                        .into_iter()
+                        .rev()
+                        .map(|child| Step::Enter(child.index)),
+                );
             }
             Step::Leave(index) => analyzer.leave(view.at(index)),
         }

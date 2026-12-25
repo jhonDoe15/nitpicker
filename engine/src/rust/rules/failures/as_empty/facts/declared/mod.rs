@@ -15,10 +15,18 @@ const ON_FILES: &[&str] = &["fs::", "File::open", "OpenOptions"];
 
 pub fn key_of(view: &View, function: u32) -> Option<Key> {
     let name = view.text(view.field(function, "name")?).to_string();
-    let list = view.field(function, "parameters").map(|list| view.children(list).to_vec()).unwrap_or_default();
+    let list = view
+        .field(function, "parameters")
+        .map(|list| view.children(list).to_vec())
+        .unwrap_or_default();
     let is_method = list.first().is_some_and(|first| view.kind(*first) == "self_parameter");
     let path = declared(view, function);
-    Some(Key { path, name, count: list.len() - usize::from(is_method), is_method })
+    Some(Key {
+        path,
+        name,
+        count: list.len() - usize::from(is_method),
+        is_method,
+    })
 }
 
 fn may_fail(view: &View, body: u32) -> bool {

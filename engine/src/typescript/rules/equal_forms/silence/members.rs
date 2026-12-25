@@ -16,7 +16,11 @@ impl<'a> Reader<'a> {
         if optional || self.may_throw {
             kind = types.non_nullable(&kind)?;
         }
-        let kinds = if kind.flags & type_flags::UNION == 0 { vec![kind] } else { types.parts(&kind).to_vec() };
+        let kinds = if kind.flags & type_flags::UNION == 0 {
+            vec![kind]
+        } else {
+            types.parts(&kind).to_vec()
+        };
         (!kinds.is_empty() && kinds.iter().all(|kind| kind.flags & (MISSING | OPEN) == 0)).then_some(kinds)
     }
 
@@ -32,16 +36,22 @@ impl<'a> Reader<'a> {
     }
 
     pub(super) fn reads_member(&self, member: Node<'a>) -> bool {
-        let (Some(object), Some(property)) = (member.node("object"), member.node("property")) else { return false };
+        let (Some(object), Some(property)) = (member.node("object"), member.node("property")) else {
+            return false;
+        };
         if !self.is_present(member, object) {
             return false;
         }
-        let Some(owners) = self.owners(object, member.flag("optional")) else { return false };
+        let Some(owners) = self.owners(object, member.flag("optional")) else {
+            return false;
+        };
         if member.flag("computed") {
             return self.reads_element(object, property, &owners);
         }
         property.is("Identifier")
-            && property.name().is_some_and(|name| owners.iter().all(|owner| self.is_field(owner, &name)))
+            && property
+                .name()
+                .is_some_and(|name| owners.iter().all(|owner| self.is_field(owner, &name)))
     }
 
     /// A parameter that is a name, or takes named fields out of an object without defaults.
@@ -52,7 +62,9 @@ impl<'a> Reader<'a> {
         if !parameter.is("ObjectPattern") {
             return false;
         }
-        let Some(owners) = self.owners(parameter, false) else { return false };
+        let Some(owners) = self.owners(parameter, false) else {
+            return false;
+        };
         parameter.nodes("properties").into_iter().all(|property| {
             let plain = property.is("Property")
                 && !property.flag("computed")

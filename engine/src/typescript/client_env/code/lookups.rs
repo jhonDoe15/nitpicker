@@ -31,7 +31,12 @@ pub fn parameter(params: &FormalParameters, argument: usize) -> Option<SymbolId>
 }
 
 pub fn uses(module: &Module, symbol: SymbolId) -> Vec<NodeId> {
-    module.semantic.scoping().get_resolved_references(symbol).map(|each| each.node_id()).collect()
+    module
+        .semantic
+        .scoping()
+        .get_resolved_references(symbol)
+        .map(|each| each.node_id())
+        .collect()
 }
 
 /// The variable that holds each entry in turn when a list with the name is walked.
@@ -88,9 +93,18 @@ impl<'b> Live<'_, 'b> {
             }
             AstKind::CallExpression(call) => {
                 let start = self.module.span(id).start;
-                let argument = call.arguments.iter().position(|argument| argument.span().start == start);
+                let argument = call
+                    .arguments
+                    .iter()
+                    .position(|argument| argument.span().start == start);
                 if let Some(argument) = argument {
-                    self.ask(call, Asked { argument, ..asked.clone() });
+                    self.ask(
+                        call,
+                        Asked {
+                            argument,
+                            ..asked.clone()
+                        },
+                    );
                 }
             }
             _ => {}
@@ -117,7 +131,9 @@ impl<'b> Live<'_, 'b> {
                 AstKind::IdentifierReference(identifier) => self.module.initializer(identifier).map(|init| init.span()),
                 _ => None,
             });
-            std::iter::once(function).chain(named).any(|span| self.serves_browser(span, name))
+            std::iter::once(function)
+                .chain(named)
+                .any(|span| self.serves_browser(span, name))
         });
         second || itself || is_written(self.module, read)
     }
@@ -142,7 +158,14 @@ impl<'b> Live<'_, 'b> {
             return;
         };
         if let Some(symbol) = self.module.symbol(identifier) {
-            self.symbol(symbol, &Want { members, asked: Some(asked), ..Want::default() });
+            self.symbol(
+                symbol,
+                &Want {
+                    members,
+                    asked: Some(asked),
+                    ..Want::default()
+                },
+            );
         }
     }
 
@@ -151,7 +174,9 @@ impl<'b> Live<'_, 'b> {
         for (argument, given) in call.arguments.iter().enumerate() {
             let name = given.as_expression().and_then(literal).filter(|name| is_variable(name));
             let is_missing = |name: &String| {
-                [Source::Process, Source::ImportMeta].iter().any(|source| self.app.is_left_out(name, *source))
+                [Source::Process, Source::ImportMeta]
+                    .iter()
+                    .any(|source| self.app.is_left_out(name, *source))
                     || self.app.bundler == Bundler::Next && self.app.is_public(name)
             };
             let Some(name) = name.filter(is_missing) else {
@@ -159,11 +184,22 @@ impl<'b> Live<'_, 'b> {
             };
             let place = self.module.place(self.module.span(id));
             let file = self.module.parsed.path.to_string();
-            self.ask(call, Asked { file, place, argument, handed: Handed::Name(name) });
+            self.ask(
+                call,
+                Asked {
+                    file,
+                    place,
+                    argument,
+                    handed: Handed::Name(name),
+                },
+            );
         }
     }
 }
 
 fn is_variable(name: &str) -> bool {
-    !name.is_empty() && name.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '_')
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|letter| letter.is_ascii_alphanumeric() || letter == '_')
 }

@@ -11,14 +11,26 @@ use tree_sitter::Node;
 
 /// A local variable the compiler takes for a constant: `final`, of a primitive or `String` type, with a constant value.
 pub fn constant_local(context: &Context, identifier: Node) -> bool {
-    let Some(super::super::vars::Named::Variable(declarator)) = super::super::vars::named(context, identifier) else { return false };
-    let Some(declaration) = parent(declarator).filter(|declaration| declaration.kind() == "local_variable_declaration") else { return false };
-    let Some(value) = declarator.child_by_field_name("value") else { return false };
-    let typed = declaration.child_by_field_name("type").is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type") || context.text(kind) == "String");
+    let Some(super::super::vars::Named::Variable(declarator)) = super::super::vars::named(context, identifier) else {
+        return false;
+    };
+    let Some(declaration) = parent(declarator).filter(|declaration| declaration.kind() == "local_variable_declaration")
+    else {
+        return false;
+    };
+    let Some(value) = declarator.child_by_field_name("value") else {
+        return false;
+    };
+    let typed = declaration.child_by_field_name("type").is_some_and(|kind| {
+        matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type")
+            || context.text(kind) == "String"
+    });
     crate::java::helpers::has_modifier(declaration, "final")
         && typed
         && declarator.child_by_field_name("dimensions").is_none()
-        && (context.resolver.constant_string(value).is_some() || context.resolver.constant_number(value).is_some() || context.resolver.constant_boolean(value).is_some())
+        && (context.resolver.constant_string(value).is_some()
+            || context.resolver.constant_number(value).is_some()
+            || context.resolver.constant_boolean(value).is_some())
 }
 
 /// `fieldInitializerNullnessIfAvailable`: the value of a `static final` field's initializer written in this file.
@@ -30,9 +42,17 @@ pub fn initializer_value(context: &Context, class: &ClassInfo, field: &Field) ->
     let root = context.file.tree.root_node();
     let mut found = None;
     crate::engine::source::walk(root, |node| {
-        if found.is_none() && node.kind() == "variable_declarator" && node.child_by_field_name("name").is_some_and(|name| context.text(name) == field.name) {
-            let declaration = parent(node).filter(|declaration| matches!(declaration.kind(), "field_declaration" | "constant_declaration"));
-            let owner = declaration.and_then(|declaration| crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, declaration));
+        if found.is_none()
+            && node.kind() == "variable_declarator"
+            && node
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == field.name)
+        {
+            let declaration = parent(node)
+                .filter(|declaration| matches!(declaration.kind(), "field_declaration" | "constant_declaration"));
+            let owner = declaration.and_then(|declaration| {
+                crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, declaration)
+            });
             if owner.as_deref() == Some(class.name.as_str()) {
                 found = Some(node);
             }
@@ -44,7 +64,11 @@ pub fn initializer_value(context: &Context, class: &ClassInfo, field: &Field) ->
         return Some(Value::unsure(Nullness::Null));
     }
     let values = super::analysed(context, declarator)?;
-    values.by_node.get(&unwrap(value).id()).or_else(|| values.by_node.get(&value.id())).copied()
+    values
+        .by_node
+        .get(&unwrap(value).id())
+        .or_else(|| values.by_node.get(&value.id()))
+        .copied()
 }
 
 impl<'t> Flow<'_, 't> {
@@ -59,7 +83,9 @@ impl<'t> Flow<'_, 't> {
             if let Some(object) = object {
                 self.non_null(store, object, true);
             }
-            let named = node.child_by_field_name("name").is_some_and(|name| calls::tabled_name(context.text(name)));
+            let named = node
+                .child_by_field_name("name")
+                .is_some_and(|name| calls::tabled_name(context.text(name)));
             if named {
                 self.lose("run:1");
             }
@@ -68,9 +94,17 @@ impl<'t> Flow<'_, 't> {
         if let (false, Some(object)) = (call.method.is_static, object) {
             self.non_null(store, object, false);
         }
-        let local = |at: usize| arguments.get(at).copied().map(unwrap).filter(|argument| argument.kind() == "identifier" && matches!(paths::name(context, *argument), Name::Local(_)));
+        let local = |at: usize| {
+            arguments.get(at).copied().map(unwrap).filter(|argument| {
+                argument.kind() == "identifier" && matches!(paths::name(context, *argument), Name::Local(_))
+            })
+        };
         if let Some(position) = calls::required(&call) {
-            let at = if position < 0 { arguments.len() as i64 + position } else { position };
+            let at = if position < 0 {
+                arguments.len() as i64 + position
+            } else {
+                position
+            };
             if let Some(argument) = usize::try_from(at).ok().and_then(local) {
                 self.non_null(store, argument, false);
             }
@@ -90,7 +124,9 @@ impl<'t> Flow<'_, 't> {
             }
             let equals = call.method.name == "equals" && arguments.len() == 1 && arguments[0].kind() == "identifier";
             let object_typed = || match context.resolver.binding(arguments[0], context.text(arguments[0])) {
-                Some(crate::java::types::expr::Binding::Local(Some(Type::Class(name, _)))) => name == "java.lang.Object",
+                Some(crate::java::types::expr::Binding::Local(Some(Type::Class(name, _)))) => {
+                    name == "java.lang.Object"
+                }
                 _ => false,
             };
             if equals && local(0).is_some() && object_typed() {
@@ -128,9 +164,16 @@ impl<'t> Flow<'_, 't> {
         if calls::auto_value_accessor(context, node, call, arguments) {
             return Value::sure(Nullness::NonNull);
         }
-        let assumed = if calls::assumed_non_null(context.resolver.index, call) { Nullness::NonNull } else { Nullness::Nullable };
+        let assumed = if calls::assumed_non_null(context.resolver.index, call) {
+            Nullness::NonNull
+        } else {
+            Nullness::Nullable
+        };
         let unsure = calls::generic_result(call) && !inference::empty(context, node);
-        Value { nullness: assumed, unsure }
+        Value {
+            nullness: assumed,
+            unsure,
+        }
     }
 
     fn advance(&mut self, node: Node<'t>, store: &mut Store, tested: bool) {
@@ -139,13 +182,27 @@ impl<'t> Flow<'_, 't> {
         }
         let mut value = self.step(node, store, tested);
         self.before = Some((node.id(), value));
-        let guarded = node.kind() == "identifier" && crate::engine::source::ancestor(node, &["guard", "switch_block_statement_group", "switch_rule", "class_body", "lambda_expression"]).is_some_and(|around| around.kind() == "guard");
+        let guarded = node.kind() == "identifier"
+            && crate::engine::source::ancestor(
+                node,
+                &[
+                    "guard",
+                    "switch_block_statement_group",
+                    "switch_rule",
+                    "class_body",
+                    "lambda_expression",
+                ],
+            )
+            .is_some_and(|around| around.kind() == "guard");
         if guarded && self.context.resolver.type_of(node).is_none() {
             self.doubt(store, node, value);
         }
         if places::selected(self.context, node) {
             self.non_null(store, node, value.unsure);
-            value = Value { nullness: Nullness::NonNull, unsure: value.unsure };
+            value = Value {
+                nullness: Nullness::NonNull,
+                unsure: value.unsure,
+            };
         } else if places::selector(node) && self.context.resolver.type_of(node).is_none() {
             value = value.tainted(true);
             self.non_null(store, node, true);
@@ -153,22 +210,42 @@ impl<'t> Flow<'_, 't> {
         if self.unboxed(node, tested) {
             let unsure = value.unsure || self.unboxed_unsure(node);
             self.non_null(store, node, unsure);
-            value = Value { nullness: Nullness::NonNull, unsure };
+            value = Value {
+                nullness: Nullness::NonNull,
+                unsure,
+            };
         } else if self.unboxed_unsure(node) {
             self.non_null(store, node, true);
-            value = Value { nullness: value.nullness, unsure: true };
+            value = Value {
+                nullness: value.nullness,
+                unsure: true,
+            };
         }
-        if node.kind() == "assignment_expression" && matches!(self.context.resolver.type_of(node), Some(Type::Primitive(_))) {
-            value = Value { nullness: Nullness::NonNull, unsure: value.unsure };
+        if node.kind() == "assignment_expression"
+            && matches!(self.context.resolver.type_of(node), Some(Type::Primitive(_)))
+        {
+            value = Value {
+                nullness: Nullness::NonNull,
+                unsure: value.unsure,
+            };
         }
         if self.stringified(node) {
-            value = Value { nullness: Nullness::NonNull, unsure: value.unsure || self.context.resolver.type_of(node).is_none() };
+            value = Value {
+                nullness: Nullness::NonNull,
+                unsure: value.unsure || self.context.resolver.type_of(node).is_none(),
+            };
         }
-        if parent(node).is_some_and(|around| around.kind() == "lambda_expression" && around.child_by_field_name("body") == Some(node)) {
-            value = Value { nullness: Nullness::Nullable, unsure: value.unsure };
+        if parent(node).is_some_and(|around| {
+            around.kind() == "lambda_expression" && around.child_by_field_name("body") == Some(node)
+        }) {
+            value = Value {
+                nullness: Nullness::Nullable,
+                unsure: value.unsure,
+            };
         }
         if let Some(around) = parent(node).filter(|around| around.kind() == "enhanced_for_statement") {
-            let iterable = around.child_by_field_name("value") == Some(node) && !matches!(self.context.resolver.type_of(node), Some(Type::Array(_)));
+            let iterable = around.child_by_field_name("value") == Some(node)
+                && !matches!(self.context.resolver.type_of(node), Some(Type::Array(_)));
             if iterable {
                 self.non_null(store, node, false);
             }
@@ -180,8 +257,15 @@ impl<'t> Flow<'_, 't> {
             self.values.insert((around.id(), self.copy), raw);
         }
         if node.kind() == "switch_label" {
-            for constant in named_children(node).into_iter().filter(|part| !part.kind().contains("pattern") && part.kind() != "guard") {
-                let shown = if constant.kind() == "null_literal" { Nullness::Null } else { Nullness::NonNull };
+            for constant in named_children(node)
+                .into_iter()
+                .filter(|part| !part.kind().contains("pattern") && part.kind() != "guard")
+            {
+                let shown = if constant.kind() == "null_literal" {
+                    Nullness::Null
+                } else {
+                    Nullness::NonNull
+                };
                 self.values.insert((constant.id(), self.copy), Value::sure(shown));
             }
         }
@@ -203,7 +287,11 @@ impl<'t> Flow<'_, 't> {
         let joined = match above.kind() {
             "binary_expression" => operator == Some("+") && places::textual(context, above),
             "assignment_expression" => {
-                operator == Some("+=") && above.child_by_field_name("right") == Some(node) && above.child_by_field_name("left").is_some_and(|left| places::textual(context, left))
+                operator == Some("+=")
+                    && above.child_by_field_name("right") == Some(node)
+                    && above
+                        .child_by_field_name("left")
+                        .is_some_and(|left| places::textual(context, left))
             }
             _ => false,
         };
@@ -217,7 +305,11 @@ impl<'t> Flow<'_, 't> {
                 continue;
             }
             for node in &block.steps {
-                self.exact.extend(places::landings(self.context, &block.catches, &places::thrown(self.context, *node)));
+                self.exact.extend(places::landings(
+                    self.context,
+                    &block.catches,
+                    &places::thrown(self.context, *node),
+                ));
             }
         }
         let mut inputs: Vec<Option<Store>> = vec![None; count];
@@ -233,7 +325,9 @@ impl<'t> Flow<'_, 't> {
                 self.lose("run:2");
                 break;
             }
-            let Some(mut store) = inputs[block].clone() else { continue };
+            let Some(mut store) = inputs[block].clone() else {
+                continue;
+            };
             self.copy = self.cfg.blocks[block].copy;
             let mut reach = |inputs: &mut Vec<Option<Store>>, to: usize, store: &Store| {
                 if join(&mut inputs[to], store) && !queued[to] {
@@ -242,8 +336,19 @@ impl<'t> Flow<'_, 't> {
                 }
             };
             let catches = self.cfg.blocks[block].catches.clone();
-            let broad: std::collections::HashSet<usize> = catches.iter().flatten().filter(|handler| places::broad(self.context, handler)).map(|handler| handler.block).collect();
-            let doubtful = |store: &Store, handler: usize| -> Store { if broad.contains(&handler) { super::transfer::doubted(store, false) } else { store.clone() } };
+            let broad: std::collections::HashSet<usize> = catches
+                .iter()
+                .flatten()
+                .filter(|handler| places::broad(self.context, handler))
+                .map(|handler| handler.block)
+                .collect();
+            let doubtful = |store: &Store, handler: usize| -> Store {
+                if broad.contains(&handler) {
+                    super::transfer::doubted(store, false)
+                } else {
+                    store.clone()
+                }
+            };
             let steps = self.cfg.blocks[block].steps.clone();
             let test = match &self.cfg.blocks[block].exit {
                 Exit::Branch(test, _, _) => Some(test.id()),
@@ -251,7 +356,11 @@ impl<'t> Flow<'_, 't> {
             };
             for (position, node) in steps.iter().enumerate() {
                 let late = node.kind() == "array_access" && !written(*node);
-                let landings = if catches.is_empty() { Vec::new() } else { places::landings(self.context, &catches, &places::thrown(self.context, *node)) };
+                let landings = if catches.is_empty() {
+                    Vec::new()
+                } else {
+                    places::landings(self.context, &catches, &places::thrown(self.context, *node))
+                };
                 for handler in &broad {
                     let poison = !self.exact.contains(handler);
                     reach(&mut inputs, *handler, &super::transfer::doubted(&store, poison));
@@ -297,7 +406,10 @@ impl<'t> Flow<'_, 't> {
 fn body(unit: Node) -> Option<(Node, Option<Node>)> {
     match unit.kind() {
         "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "lambda_expression" => {
-            Some((unit.child_by_field_name("body")?, unit.child_by_field_name("parameters")))
+            Some((
+                unit.child_by_field_name("body")?,
+                unit.child_by_field_name("parameters"),
+            ))
         }
         "static_initializer" => Some((children(unit).into_iter().find(|part| part.kind() == "block")?, None)),
         "block" => Some((unit, None)),
@@ -314,14 +426,20 @@ fn start<'t>(flow: &mut Flow<'_, 't>, parameters: Option<Node<'t>>) -> Store {
         if !matches!(parameter.kind(), "formal_parameter" | "spread_parameter") {
             continue;
         }
-        let Some(declared) = calls::from_names(calls::declared_names(flow.context.file, parameter)) else { continue };
+        let Some(declared) = calls::from_names(calls::declared_names(flow.context.file, parameter)) else {
+            continue;
+        };
         flow.set(&mut store, paths::local(parameter.id()), Value::sure(declared));
     }
     store
 }
 
 pub fn analyse(context: &Context, unit: Node) -> Option<Values> {
-    let Some((body, parameters)) = body(unit) else { return Some(Values { by_node: HashMap::new() }) };
+    let Some((body, parameters)) = body(unit) else {
+        return Some(Values {
+            by_node: HashMap::new(),
+        });
+    };
     context.nullness.open.borrow_mut().insert(unit.id());
     let graph = cfg::build_either(context.file, body, &|switch| enhanced(context, switch).unwrap_or(false));
     let mut flow = Flow::new(context, graph);
@@ -338,7 +456,10 @@ pub fn analyse(context: &Context, unit: Node) -> Option<Values> {
     let mut by_node: HashMap<usize, Value> = HashMap::new();
     for ((node, _), value) in &flow.values {
         let value = value.tainted(flow.lost);
-        by_node.entry(*node).and_modify(|known| *known = known.lub(value)).or_insert(value);
+        by_node
+            .entry(*node)
+            .and_modify(|known| *known = known.lub(value))
+            .or_insert(value);
     }
     Some(Values { by_node })
 }
@@ -349,7 +470,11 @@ pub fn analyse(context: &Context, unit: Node) -> Option<Values> {
 /// unknown and nothing else tells.
 fn enhanced(context: &Context, switch: Node) -> Option<bool> {
     let parts: Vec<Node> = labels(switch).iter().flat_map(|label| named_children(*label)).collect();
-    if !statement(switch) || parts.iter().any(|part| part.kind().contains("pattern") || part.kind() == "null_literal") {
+    if !statement(switch)
+        || parts
+            .iter()
+            .any(|part| part.kind().contains("pattern") || part.kind() == "null_literal")
+    {
         return Some(true);
     }
     let selector = switch.child_by_field_name("condition").map(unwrap)?;
@@ -367,15 +492,29 @@ fn enhanced(context: &Context, switch: Node) -> Option<bool> {
 /// Whether the `switch` stands as a statement rather than giving a value.
 fn statement(switch: Node) -> bool {
     parent(switch).is_none_or(|around| match around.kind() {
-        "block" | "constructor_body" | "switch_block_statement_group" | "labeled_statement" | "expression_statement" | "program" => true,
-        "if_statement" | "while_statement" | "for_statement" | "enhanced_for_statement" | "do_statement" => around.child_by_field_name("condition") != Some(switch),
+        "block"
+        | "constructor_body"
+        | "switch_block_statement_group"
+        | "labeled_statement"
+        | "expression_statement"
+        | "program" => true,
+        "if_statement" | "while_statement" | "for_statement" | "enhanced_for_statement" | "do_statement" => {
+            around.child_by_field_name("condition") != Some(switch)
+        }
         _ => false,
     })
 }
 
 fn labels(switch: Node) -> Vec<Node> {
-    let cases: Vec<Node> = switch.child_by_field_name("body").map(named_children).unwrap_or_default();
-    cases.iter().flat_map(|case| named_children(*case)).filter(|part| part.kind() == "switch_label").collect()
+    let cases: Vec<Node> = switch
+        .child_by_field_name("body")
+        .map(named_children)
+        .unwrap_or_default();
+    cases
+        .iter()
+        .flat_map(|case| named_children(*case))
+        .filter(|part| part.kind() == "switch_label")
+        .collect()
 }
 
 /// A `switch` whose lowering depends on the selector's type, which the engine does not know.
@@ -383,7 +522,12 @@ fn undecided(context: &Context, body: Node) -> bool {
     let mut found = false;
     crate::engine::source::walk(body, |node| {
         if node.kind() == "switch_expression" && !found {
-            let defaulted = labels(node).iter().any(|label| label.child(0).is_some_and(|word| word.kind() == "default") || crate::engine::source::children(*label).iter().any(|part| part.kind() == "default"));
+            let defaulted = labels(node).iter().any(|label| {
+                label.child(0).is_some_and(|word| word.kind() == "default")
+                    || crate::engine::source::children(*label)
+                        .iter()
+                        .any(|part| part.kind() == "default")
+            });
             found = !defaulted && enhanced(context, node).is_none();
         }
     });
@@ -392,7 +536,9 @@ fn undecided(context: &Context, body: Node) -> bool {
 
 /// A `try` with a `catch` or `finally` clause.
 fn handled(try_statement: Node) -> bool {
-    named_children(try_statement).iter().any(|part| matches!(part.kind(), "catch_clause" | "finally_clause"))
+    named_children(try_statement)
+        .iter()
+        .any(|part| matches!(part.kind(), "catch_clause" | "finally_clause"))
 }
 
 /// Whether the resources of a `try`-with-resources are closed inside the body of an enclosing `try` with handlers: the
@@ -406,7 +552,10 @@ fn caught_outside(resources: Node, body: Node) -> bool {
         }
         if matches!(around.kind(), "try_statement" | "try_with_resources_statement") {
             let in_body = around.child_by_field_name("body") == Some(at) && handled(around);
-            let in_catch = at.kind() == "catch_clause" && named_children(around).iter().any(|part| part.kind() == "finally_clause");
+            let in_catch = at.kind() == "catch_clause"
+                && named_children(around)
+                    .iter()
+                    .any(|part| part.kind() == "finally_clause");
             if in_body || in_catch {
                 return true;
             }
@@ -423,6 +572,10 @@ fn written(access: Node) -> bool {
         node = around;
     }
     parent(node).is_some_and(|around| {
-        around.kind() == "assignment_expression" && around.child_by_field_name("left") == Some(node) && around.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "=")
+        around.kind() == "assignment_expression"
+            && around.child_by_field_name("left") == Some(node)
+            && around
+                .child_by_field_name("operator")
+                .is_some_and(|operator| operator.kind() == "=")
     })
 }

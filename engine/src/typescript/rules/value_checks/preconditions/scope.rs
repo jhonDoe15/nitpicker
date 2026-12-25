@@ -31,34 +31,57 @@ fn lower_first(word: &str) -> String {
 }
 
 fn is_local_value(scopes: &Scopes, at: Node, name: &str) -> bool {
-    let Some(symbol) = scopes.variable_by_name(name, at.start()) else { return false };
-    let Some(definition) = scopes.defs(symbol).into_iter().next() else { return false };
+    let Some(symbol) = scopes.variable_by_name(name, at.start()) else {
+        return false;
+    };
+    let Some(definition) = scopes.defs(symbol).into_iter().next() else {
+        return false;
+    };
     if definition.kind == DefKind::Parameter {
         return true;
     }
     if definition.kind != DefKind::Variable {
         return false;
     }
-    let Some((kind, block)) = scopes.scope_of(symbol) else { return false };
+    let Some((kind, block)) = scopes.scope_of(symbol) else {
+        return false;
+    };
     if kind == ScopeKind::Function {
         return true;
     }
-    let variable_scope = std::iter::once(block)
-        .chain(block.ancestors())
-        .find(|each| matches!(each.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" | "Program" | "StaticBlock" | "TSModuleDeclaration"));
-    variable_scope.is_some_and(|found| matches!(found.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression"))
+    let variable_scope = std::iter::once(block).chain(block.ancestors()).find(|each| {
+        matches!(
+            each.kind(),
+            "FunctionDeclaration"
+                | "FunctionExpression"
+                | "ArrowFunctionExpression"
+                | "Program"
+                | "StaticBlock"
+                | "TSModuleDeclaration"
+        )
+    });
+    variable_scope.is_some_and(|found| {
+        matches!(
+            found.kind(),
+            "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression"
+        )
+    })
 }
 
 fn is_member(at: Node, name: &str) -> bool {
     at.ancestors().any(|each| {
         each.is("ClassBody")
             && each.nodes("body").iter().any(|member| {
-                member.node("key").is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(name))
+                member
+                    .node("key")
+                    .is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(name))
             })
     })
 }
 
 pub fn named_in_scope(scopes: &Scopes, at: Node, message: &str) -> Option<String> {
     let word = subject_word(message)?;
-    [word.clone(), lower_first(&word)].into_iter().find(|name| !is_hook_name(name) && (is_local_value(scopes, at, name) || is_member(at, name)))
+    [word.clone(), lower_first(&word)]
+        .into_iter()
+        .find(|name| !is_hook_name(name) && (is_local_value(scopes, at, name) || is_member(at, name)))
 }

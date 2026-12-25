@@ -12,7 +12,9 @@ impl<'w> Case<'_, 'w> {
         if work.body.is_some() || work.is_followed || work.given.is_some() || self.is_script() {
             return None;
         }
-        let Callee::Method { thing, names } = self.world.callee(work.site) else { return None };
+        let Callee::Method { thing, names } = self.world.callee(work.site) else {
+            return None;
+        };
         let harm = match (thing.lib, names.as_slice()) {
             (Lib::PgPool, ["connect"]) if self.pool_waits(thing) => Harm::PoolConnectionLost { is_mysql: false },
             (Lib::MysqlPool, ["getConnection"]) if self.queues(thing) => Harm::PoolConnectionLost { is_mysql: true },
@@ -22,7 +24,11 @@ impl<'w> Case<'_, 'w> {
             }
             _ => return None,
         };
-        Some(Found { harm, site: work.site, names: self.world.called(work.site) })
+        Some(Found {
+            harm,
+            site: work.site,
+            names: self.world.called(work.site),
+        })
     }
 
     /// A script that ends by itself takes its connections with it.
@@ -45,8 +51,12 @@ impl<'w> Case<'_, 'w> {
         if thing.made.arguments().is_empty() {
             return true;
         }
-        let Some(options) = self.options(thing) else { return false };
-        let Some(own) = self.world.property(options, "connectionTimeoutMillis") else { return true };
+        let Some(options) = self.options(thing) else {
+            return false;
+        };
+        let Some(own) = self.world.property(options, "connectionTimeoutMillis") else {
+            return true;
+        };
         match (self.world.number(own), self.limit()) {
             (Some(own), Some(limit)) => own == 0.0 || own > limit,
             (Some(own), None) => own == 0.0,
@@ -58,22 +68,33 @@ impl<'w> Case<'_, 'w> {
     fn queues(&self, thing: Thing<'w>) -> bool {
         let refuses = |options| self.world.property(options, "waitForConnections").is_some();
         matches!(thing.made.kind(), AstKind::CallExpression(_))
-            && !thing.made.argument(0).and_then(|options| self.world.object(options)).is_some_and(refuses)
+            && !thing
+                .made
+                .argument(0)
+                .and_then(|options| self.world.object(options))
+                .is_some_and(refuses)
     }
 
     /// Whoever made the transport that the client connects through can close it.
     fn makes_transport(&self) -> bool {
-        self.work.site.arguments().into_iter().filter(|argument| argument.is_name()).all(|argument| {
-            let declared = argument.name().map(|name| name.declaration());
-            declared.is_some_and(|declared| matches!(declared.kind(), AstKind::VariableDeclarator(_)))
-        })
+        self.work
+            .site
+            .arguments()
+            .into_iter()
+            .filter(|argument| argument.is_name())
+            .all(|argument| {
+                let declared = argument.name().map(|name| name.declaration());
+                declared.is_some_and(|declared| matches!(declared.kind(), AstKind::VariableDeclarator(_)))
+            })
     }
 
     /// `this.clients.set(name, { client })`: other code can still close it.
     fn is_kept(&self, made: Name<'w>) -> bool {
         let site = self.work.site;
-        made.uses().into_iter().filter(|used| used.span().end < self.wait.at.span().start && !site.holds(*used)).any(
-            |used| {
+        made.uses()
+            .into_iter()
+            .filter(|used| used.span().end < self.wait.at.span().start && !site.holds(*used))
+            .any(|used| {
                 let around = used.up();
                 match around.kind() {
                     AstKind::ObjectProperty(_) | AstKind::ArrayExpression(_) => true,
@@ -84,8 +105,7 @@ impl<'w> Case<'_, 'w> {
                     }
                     _ => false,
                 }
-            },
-        )
+            })
     }
 
     /// `client = createClient(); return client;` in a helper: the module still has the client, and can close it.
@@ -117,12 +137,15 @@ impl<'w> Case<'_, 'w> {
     /// `try { await limited(client.connect()); } catch (error) { failure = error; } client.destroy();`
     fn is_closed_later(&self, made: Name<'w>) -> bool {
         let at = self.wait.at;
-        let handled = at.ancestors().take_while(|above| !above.is_function()).find_map(|above| match above.kind() {
-            AstKind::TryStatement(it) if above.to(it.block.as_ref()).holds(at) => {
-                Some((above, above.to(it.handler.as_ref()?.body.as_ref())))
-            }
-            _ => None,
-        });
+        let handled = at
+            .ancestors()
+            .take_while(|above| !above.is_function())
+            .find_map(|above| match above.kind() {
+                AstKind::TryStatement(it) if above.to(it.block.as_ref()).holds(at) => {
+                    Some((above, above.to(it.handler.as_ref()?.body.as_ref())))
+                }
+                _ => None,
+            });
         let Some((tried, handler)) = handled else { return false };
         self.world.exits(handler, None, None).falls
             && made.uses().into_iter().any(|used| {
@@ -133,10 +156,16 @@ impl<'w> Case<'_, 'w> {
 
     /// A client that the function made itself, so that nothing else can close it.
     fn is_own_client(&self, thing: Thing<'w>) -> bool {
-        let Some((client, _)) = self.work.site.callee().and_then(At::member) else { return false };
+        let Some((client, _)) = self.work.site.callee().and_then(At::member) else {
+            return false;
+        };
         let Some(name) = client.name() else { return false };
         let declared = name.declaration();
-        let is_local = self.work.site.function().is_some_and(|function| function.holds(declared));
+        let is_local = self
+            .work
+            .site
+            .function()
+            .is_some_and(|function| function.holds(declared));
         let limited = thing
             .made
             .argument(0)

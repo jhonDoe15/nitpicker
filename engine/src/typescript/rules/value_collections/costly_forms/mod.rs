@@ -69,7 +69,11 @@ fn sort_for_extreme(method: &str) -> String {
 pub fn no_costly_collection_form(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let text = context.file.text;
-    let module = Module { scopes, path: Path::new(context.file.path), imported: false };
+    let module = Module {
+        scopes,
+        path: Path::new(context.file.path),
+        imported: false,
+    };
     let mut found = Vec::new();
     for node in view.nodes() {
         if let Some((name, key)) = matches::nested_lookup::nested_lookup(&module, text, node) {
@@ -80,7 +84,11 @@ pub fn no_costly_collection_form(context: &mut Context) {
         }
         if node.is("VariableDeclarator") {
             if let Some((identifier, name, method)) = array_membership::array_membership(scopes, node) {
-                found.push((identifier, array_as_set(&name, &method), suggesting("useSet", set_fix(context, node))));
+                found.push((
+                    identifier,
+                    array_as_set(&name, &method),
+                    suggesting("useSet", set_fix(context, node)),
+                ));
             }
         } else if node.is("CallExpression") {
             if let Some((name, key)) = matches::list_as_map::list_as_map(&module, text, node) {
@@ -90,10 +98,18 @@ pub fn no_costly_collection_form(context: &mut Context) {
             let lookup = lookup::keyed_lookup(&module, text, node);
             if let Some(lookup) = lookup.as_ref().filter(|lookup| lookup.group) {
                 found.push((node, group_in_loop(&lookup.name, &lookup.key), Fixes::default()));
-            } else if let Some(message) = lookup.is_none().then(|| scans::membership_scan(&module, text, node)).flatten() {
+            } else if let Some(message) = lookup
+                .is_none()
+                .then(|| scans::membership_scan(&module, text, node))
+                .flatten()
+            {
                 found.push((node, message, Fixes::default()));
             } else if let Some(lookup) = lookup {
-                found.push((node, lookup_in_loop(&lookup.name, &lookup.method, &lookup.key), Fixes::default()));
+                found.push((
+                    node,
+                    lookup_in_loop(&lookup.name, &lookup.method, &lookup.key),
+                    Fixes::default(),
+                ));
             } else if let Some(method) = sorted_extreme::sorted_extreme(scopes, node) {
                 found.push((node, sort_for_extreme(&method), Fixes::default()));
             }

@@ -30,7 +30,10 @@ pub struct Effects {
 impl Effects {
     /// Code that cannot be followed. Nothing else is said about it, because it may do anything.
     fn unread() -> Effects {
-        Effects { is_unread: true, ..Effects::default() }
+        Effects {
+            is_unread: true,
+            ..Effects::default()
+        }
     }
 
     /// Everything it does can be followed.
@@ -99,7 +102,11 @@ impl Flow {
             Kind::Assign { target, .. } | Kind::Step(target) | Kind::Delete(target) => {
                 self.written(module, *target, found);
             }
-            Kind::Loop { turns: Turns::Of { waits: true, .. }, .. } | Kind::Await(_) => found.waits = true,
+            Kind::Loop {
+                turns: Turns::Of { waits: true, .. },
+                ..
+            }
+            | Kind::Await(_) => found.waits = true,
             Kind::Yield(_) => found.yields = true,
             Kind::Member { object, name } => self.accessed(module, *object, name, found),
             Kind::Unread(_) => found.is_unread = true,
@@ -155,8 +162,13 @@ impl Flow {
         if name != "test" && name != "exec" || matches!(self.world.module(module).kind(object), Kind::Literal(_)) {
             return false;
         }
-        let Meaning::Value(home, value) = self.world.meaning(module, object) else { return true };
-        !matches!(self.world.module(home).kind(value), Kind::Literal(Literal::Pattern { remembers: false }))
+        let Meaning::Value(home, value) = self.world.meaning(module, object) else {
+            return true;
+        };
+        !matches!(
+            self.world.module(home).kind(value),
+            Kind::Literal(Literal::Pattern { remembers: false })
+        )
     }
 
     fn call(&self, module: usize, id: Id, given: &[Item], found: &mut Effects) {
@@ -170,13 +182,18 @@ impl Flow {
                 if let Some(first) = given.first().filter(|_| runs_for_each(&name)) {
                     self.run(module, first, true, found);
                 } else {
-                    given.iter().filter(is_function).for_each(|item| self.run(module, item, true, found));
+                    given
+                        .iter()
+                        .filter(is_function)
+                        .for_each(|item| self.run(module, item, true, found));
                 }
             }
             Called::Global { name, does } => {
                 match does {
                     Does::Writes => {
-                        let first = given.first().map_or_else(Value::default, |item| self.value_at(module, item.value));
+                        let first = given
+                            .first()
+                            .map_or_else(Value::default, |item| self.value_at(module, item.value));
                         found.writes.extend(first.top);
                     }
                     Does::Varies => found.varies = true,
@@ -184,11 +201,17 @@ impl Flow {
                     Does::Nothing => {}
                 }
                 let callback = given.get(1).filter(|_| name == "Array.from");
-                callback.into_iter().for_each(|item| self.run(module, item, true, found));
+                callback
+                    .into_iter()
+                    .for_each(|item| self.run(module, item, true, found));
                 let written = given.iter().filter(is_function).filter(|_| callback.is_none());
                 written.for_each(|item| self.run(module, item, true, found));
             }
-            Called::Project { module: home, function, receiver } => {
+            Called::Project {
+                module: home,
+                function,
+                receiver,
+            } => {
                 self.called_function(module, id, given, (home, function), receiver, found);
             }
             Called::Class { module: home, class } => {
@@ -230,7 +253,9 @@ impl Flow {
         let mut summary = self.summary(to.0, to.1);
         let own_this = receiver.is_some_and(|object| matches!(self.world.module(module).kind(object), Kind::This));
         for root in std::mem::take(&mut summary.writes) {
-            found.writes.extend(self.seen_by_caller(module, id, to, receiver, root).top);
+            found
+                .writes
+                .extend(self.seen_by_caller(module, id, to, receiver, root).top);
         }
         if !own_this {
             summary.fields.clear();

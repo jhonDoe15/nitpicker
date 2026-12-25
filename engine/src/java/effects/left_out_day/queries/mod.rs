@@ -45,7 +45,11 @@ pub struct Queries<'a> {
 
 impl<'a> Queries<'a> {
     pub fn new(eval: &'a Eval<'a>) -> Queries<'a> {
-        Queries { eval, names: Names::new(eval), repositories: Repositories::new(eval.program) }
+        Queries {
+            eval,
+            names: Names::new(eval),
+            repositories: Repositories::new(eval.program),
+        }
     }
 
     pub fn ranges(&self, flow: &Rc<MethodFlow>) -> Vec<Range> {
@@ -66,14 +70,26 @@ impl<'a> Queries<'a> {
         for last in &limits {
             let Bound::Last { included } = last.bound else { continue };
             let of_the_last = |one: &&Limit| one.group == last.group && one.column.same(&last.column);
-            let starts = limits.iter().filter(|one| one.bound == Bound::First).filter(of_the_last);
-            let Some(first) = starts.min_by_key(|one| one.index.abs_diff(last.index)) else { continue };
+            let starts = limits
+                .iter()
+                .filter(|one| one.bound == Bound::First)
+                .filter(of_the_last);
+            let Some(first) = starts.min_by_key(|one| one.index.abs_diff(last.index)) else {
+                continue;
+            };
             let goes_on = |one: &Limit| one.bound == Bound::First && one.group != last.group && one.value == last.value;
             if limits.iter().any(|one| goes_on(one) && one.column.same(&last.column)) {
                 continue;
             }
             let (index, column) = (last.index, last.column.clone());
-            found.push(Range { flow: flow.clone(), index, column, start: first.value, end: last.value, included });
+            found.push(Range {
+                flow: flow.clone(),
+                index,
+                column,
+                start: first.value,
+                end: last.value,
+                included,
+            });
         }
         found
     }

@@ -13,10 +13,19 @@ fn found(text: &str) -> Vec<usize> {
 
 #[test]
 fn each_change_that_frees_or_moves_the_buffer_is_reported() {
-    for change in
-        ["v.push(x);", "v.extend_from_slice(&[x]);", "v.reserve(10);", "v.insert(0, x);", "drop(v);", "v = Vec::new();"]
-    {
-        assert_eq!(found(&format!("    {change}\n    let y = unsafe {{ *p }};")), [5], "{change}");
+    for change in [
+        "v.push(x);",
+        "v.extend_from_slice(&[x]);",
+        "v.reserve(10);",
+        "v.insert(0, x);",
+        "drop(v);",
+        "v = Vec::new();",
+    ] {
+        assert_eq!(
+            found(&format!("    {change}\n    let y = unsafe {{ *p }};")),
+            [5],
+            "{change}"
+        );
     }
     let said = messages(&DanglingRawPointer, &body("    v.push(x);\n    unsafe { *p };"));
     assert!(said[0].contains("`v.push(..)` on line 4"), "{said:?}");
@@ -54,7 +63,10 @@ fn uses_that_do_not_read_and_pointers_taken_again_pass() {
 
 #[test]
 fn a_change_in_one_branch_is_reported_when_the_use_follows() {
-    assert_eq!(found("    if x == 0 {\n        v.push(x);\n    }\n    unsafe { *p };"), [7]);
+    assert_eq!(
+        found("    if x == 0 {\n        v.push(x);\n    }\n    unsafe { *p };"),
+        [7]
+    );
 }
 
 #[test]

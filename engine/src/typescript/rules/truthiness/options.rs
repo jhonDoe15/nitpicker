@@ -47,7 +47,11 @@ pub fn options_of(setting: Option<&str>) -> Option<Options> {
 pub fn is_strict_null_checks(compiler_options: &serde_json::Value) -> bool {
     let strict = compiler_options["strict"].as_bool() == Some(true);
     let own = &compiler_options["strictNullChecks"];
-    if strict { own.as_bool() != Some(false) } else { own.as_bool() == Some(true) }
+    if strict {
+        own.as_bool() != Some(false)
+    } else {
+        own.as_bool() == Some(true)
+    }
 }
 
 const NUMBER_FORMS: &str = " Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. \
@@ -80,22 +84,39 @@ impl Problem {
 
     pub fn message(self, context: &str) -> String {
         match self {
-            Problem::Any => format!("Unexpected any value in {context}. An explicit comparison or type conversion is required."),
-            Problem::NullableBoolean => format!("Unexpected nullable boolean value in {context}. Please handle the nullish case explicitly."),
-            Problem::NullableEnum => {
-                format!("Unexpected nullable enum value in {context}. Please handle the nullish/zero/NaN cases explicitly.{NULLABLE_FORMS}")
+            Problem::Any => {
+                format!("Unexpected any value in {context}. An explicit comparison or type conversion is required.")
             }
-            Problem::NullableNumber => format!("Unexpected nullable number value in {context}: 0 reads as missing.{NULLABLE_FORMS}"),
-            Problem::NullableObject => format!("Unexpected nullable object value in {context}. An explicit null check is required."),
-            Problem::NullableString => format!("Unexpected nullable string value in {context}. Please handle the nullish/empty cases explicitly."),
+            Problem::NullableBoolean => {
+                format!("Unexpected nullable boolean value in {context}. Please handle the nullish case explicitly.")
+            }
+            Problem::NullableEnum => {
+                format!(
+                    "Unexpected nullable enum value in {context}. Please handle the nullish/zero/NaN cases explicitly.{NULLABLE_FORMS}"
+                )
+            }
+            Problem::NullableNumber => {
+                format!("Unexpected nullable number value in {context}: 0 reads as missing.{NULLABLE_FORMS}")
+            }
+            Problem::NullableObject => {
+                format!("Unexpected nullable object value in {context}. An explicit null check is required.")
+            }
+            Problem::NullableString => format!(
+                "Unexpected nullable string value in {context}. Please handle the nullish/empty cases explicitly."
+            ),
             Problem::Nullish => "Unexpected nullish value in conditional. The condition is always false.".to_string(),
             Problem::Number => format!("Unexpected number value in {context}: 0 and NaN read as false.{NUMBER_FORMS}"),
             Problem::Object => format!("Unexpected object value in {context}. The condition is always true."),
-            Problem::Other => format!("Unexpected value in conditional. A boolean expression is required.{OTHER_FORMS}"),
-            Problem::String => format!("Unexpected string value in {context}. An explicit empty string check is required."),
+            Problem::Other => {
+                format!("Unexpected value in conditional. A boolean expression is required.{OTHER_FORMS}")
+            }
+            Problem::String => {
+                format!("Unexpected string value in {context}. An explicit empty string check is required.")
+            }
         }
     }
 }
 
-pub const NO_STRICT_NULL_CHECK: &str = "This rule requires the `strictNullChecks` compiler option to be turned on to function correctly.";
+pub const NO_STRICT_NULL_CHECK: &str =
+    "This rule requires the `strictNullChecks` compiler option to be turned on to function correctly.";
 pub const ASYNC_PREDICATE: &str = "Predicate function should not be 'async'; expected a boolean return type.";

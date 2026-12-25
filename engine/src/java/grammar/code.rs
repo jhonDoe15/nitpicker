@@ -15,7 +15,10 @@ pub(super) struct Code<'t> {
 
 impl<'t> Code<'t> {
     pub(super) fn of(text: &'t str) -> Code<'t> {
-        Code { text, found: OnceCell::new() }
+        Code {
+            text,
+            found: OnceCell::new(),
+        }
     }
 
     pub(super) fn bytes(&self) -> &[bool] {
@@ -74,7 +77,10 @@ mod tests {
 
     /// The text with every byte that is no code as a `-`.
     fn shown(text: &str) -> String {
-        text.bytes().zip(code_bytes(text)).map(|(byte, code)| if code { char::from(byte) } else { '-' }).collect()
+        text.bytes()
+            .zip(code_bytes(text))
+            .map(|(byte, code)| if code { char::from(byte) } else { '-' })
+            .collect()
     }
 
     #[test]

@@ -1,14 +1,22 @@
 use crate::stated::blocks::parts::{At, Kind};
 use crate::stated::blocks::source::Source;
 
-const HOLDS: &[Kind] = &[Kind::DeclaredFunction, Kind::Class, Kind::Set, Kind::Change, Kind::Update];
+const HOLDS: &[Kind] = &[
+    Kind::DeclaredFunction,
+    Kind::Class,
+    Kind::Set,
+    Kind::Change,
+    Kind::Update,
+];
 
 pub fn value(source: &Source, statement: At) -> Option<At> {
     let tree = &source.tree;
     match tree.kind(statement) {
         Kind::Expression | Kind::Return => tree.child(statement, 0).map(|written| tree.bare(written)),
         Kind::Declaration => {
-            let mut declared = tree.children(statement).filter(|child| tree.kind(*child) == Kind::Declarator);
+            let mut declared = tree
+                .children(statement)
+                .filter(|child| tree.kind(*child) == Kind::Declarator);
             let only = declared.next().filter(|_| declared.next().is_none())?;
             tree.child(only, 1).map(|written| tree.bare(written))
         }
@@ -48,10 +56,19 @@ fn unread_call(source: &Source, statement: At) -> bool {
     let tree = &source.tree;
     let written = value(source, statement).filter(|_| tree.kind(statement) == Kind::Expression);
     let void = |written: &At| tree.kind(*written) == Kind::Void;
-    let called = written.map(|written| if void(&written) { tree.child(written, 0) } else { Some(written) });
+    let called = written.map(|written| {
+        if void(&written) {
+            tree.child(written, 0)
+        } else {
+            Some(written)
+        }
+    });
     called.flatten().is_some_and(|call| {
         let call = tree.bare(call);
-        let functions = || tree.own(call, &[Kind::Function]).filter(|at| tree.kind(*at) == Kind::Function);
+        let functions = || {
+            tree.own(call, &[Kind::Function])
+                .filter(|at| tree.kind(*at) == Kind::Function)
+        };
         tree.kind(call) == Kind::Call
             && !tree.own(call, &[Kind::Function]).any(|at| tree.is(at, HOLDS))
             && functions().all(|function| only_passes(source, function))
@@ -60,7 +77,9 @@ fn unread_call(source: &Source, statement: At) -> bool {
 
 fn only_passes(source: &Source, function: At) -> bool {
     let tree = &source.tree;
-    let Some(body) = tree.last_child(function) else { return false };
+    let Some(body) = tree.last_child(function) else {
+        return false;
+    };
     if tree.kind(body) == Kind::Block {
         return tree.child(body, 0).is_some() && tree.children(body).all(|inner| on(source, inner));
     }
@@ -73,7 +92,9 @@ pub fn on(source: &Source, statement: At) -> bool {
     if unread_call(source, statement) {
         return true;
     }
-    let Some(value) = value(source, statement) else { return false };
+    let Some(value) = value(source, statement) else {
+        return false;
+    };
     match tree.kind(value) {
         Kind::Function if tree.kind(statement) != Kind::Return => only_passes(source, value),
         Kind::Set => tree.children(value).all(|side| plain(source, side)),

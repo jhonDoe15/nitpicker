@@ -3,15 +3,15 @@
 //! result is the registry of targets with their members and the references found, as plain data; the Node
 //! side turns it into findings.
 mod element_types;
-mod imports;
-mod origins;
 mod given;
 mod holders;
+mod imports;
 mod loads;
 mod markers;
-mod packages;
 mod methods;
+mod origins;
 mod outside;
+mod packages;
 mod paths;
 mod placement;
 mod reads;
@@ -115,15 +115,29 @@ pub fn declared(analysis: &mut Analysis, handle: &str) -> Result<(Rc<NodeTable>,
 }
 
 fn is_generated(table: &NodeTable) -> bool {
-    static MARKER: std::sync::LazyLock<Regex> =
-        std::sync::LazyLock::new(|| Regex::new(r"(?i)@generated|auto-?generated|generated (?:by|from|file)|do not (?:edit|modify)").expect("pattern"));
+    static MARKER: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+        Regex::new(r"(?i)@generated|auto-?generated|generated (?:by|from|file)|do not (?:edit|modify)")
+            .expect("pattern")
+    });
     let source = table.source();
     MARKER.is_match(source.slice(0, source.units().min(1000)))
 }
 
 pub fn check(session: &mut Session, input: &Input) -> Result<Registry, String> {
-    let files: Vec<String> = session.files.iter().filter(|name| input.files.contains_key(*name) && !is_declaration_file(name)).cloned().collect();
-    let mut analysis = Analysis { session, input, files, owned: HashSet::new(), registry: Registry::default(), imports: imports::Imports::default() };
+    let files: Vec<String> = session
+        .files
+        .iter()
+        .filter(|name| input.files.contains_key(*name) && !is_declaration_file(name))
+        .cloned()
+        .collect();
+    let mut analysis = Analysis {
+        session,
+        input,
+        files,
+        owned: HashSet::new(),
+        registry: Registry::default(),
+        imports: imports::Imports::default(),
+    };
     for name in analysis.files.clone() {
         if input.files[&name].ownable && !is_generated(&*analysis.table(&name)?) {
             analysis.owned.insert(name);

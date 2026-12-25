@@ -36,8 +36,11 @@ impl<'m, 'b> Live<'m, 'b> {
         let elements = &class.body.body;
         let mut queue = vec![wanted.clone()];
         let mut seen = HashSet::new();
-        let mut taken: Vec<Span> =
-            elements.iter().filter(|element| is_setup(element)).map(|element| element.span()).collect();
+        let mut taken: Vec<Span> = elements
+            .iter()
+            .filter(|element| is_setup(element))
+            .map(|element| element.span())
+            .collect();
         let setup = taken.clone();
         for span in setup {
             queue.extend(self.used_by_itself(span));
@@ -46,12 +49,23 @@ impl<'m, 'b> Live<'m, 'b> {
             if !seen.insert(name.clone()) {
                 continue;
             }
-            let is_own = elements.iter().any(|element| name_of(element).as_deref() == Some(name.as_str()));
+            let is_own = elements
+                .iter()
+                .any(|element| name_of(element).as_deref() == Some(name.as_str()));
             if let Some(parent) = class.heritage.as_ref().filter(|_| !is_own) {
                 let members = vec![name.clone()];
-                self.value(&parent.expression, &Want { members, ..want.clone() });
+                self.value(
+                    &parent.expression,
+                    &Want {
+                        members,
+                        ..want.clone()
+                    },
+                );
             }
-            for element in elements.iter().filter(|element| name_of(element).as_deref() == Some(name.as_str())) {
+            for element in elements
+                .iter()
+                .filter(|element| name_of(element).as_deref() == Some(name.as_str()))
+            {
                 queue.extend(self.used_by_itself(element.span()));
                 taken.push(element.span());
             }
@@ -71,27 +85,38 @@ impl<'m, 'b> Live<'m, 'b> {
             Expression::Identifier(name) => class.id.as_ref().is_some_and(|id| id.name == name.name),
             other => matches!(other, Expression::ThisExpression(_)),
         };
-        class.body.body.iter().filter(|element| name_of(element).as_deref() == Some(wanted)).any(|element| {
-            let span = match element {
-                ClassElement::MethodDefinition(method) if method.r#static => method.span,
-                ClassElement::PropertyDefinition(property) if property.r#static => property.span,
-                _ => return false,
-            };
-            self.module.within(span).any(|(_, kind)| match kind {
-                AstKind::NewExpression(new) => is_class(&new.callee),
-                AstKind::StaticMemberExpression(member) => {
-                    is_class(&member.object) && self.gives_own(class, member.property.name.as_str(), seen)
-                }
-                _ => false,
+        class
+            .body
+            .body
+            .iter()
+            .filter(|element| name_of(element).as_deref() == Some(wanted))
+            .any(|element| {
+                let span = match element {
+                    ClassElement::MethodDefinition(method) if method.r#static => method.span,
+                    ClassElement::PropertyDefinition(property) if property.r#static => property.span,
+                    _ => return false,
+                };
+                self.module.within(span).any(|(_, kind)| match kind {
+                    AstKind::NewExpression(new) => is_class(&new.callee),
+                    AstKind::StaticMemberExpression(member) => {
+                        is_class(&member.object) && self.gives_own(class, member.property.name.as_str(), seen)
+                    }
+                    _ => false,
+                })
             })
-        })
     }
 
     /// `Cart.create().total()` and `Cart.shared.total()`: a static member that gives an object of its own class,
     /// and what is called on that.
     fn made(&mut self, class: &'b Class<'b>, wanted: &str, want: &Want) {
         if want.members.len() > 1 && self.gives_own(class, wanted, &mut HashSet::new()) {
-            self.class(class, &Want { members: want.members[1..].to_vec(), ..want.clone() });
+            self.class(
+                class,
+                &Want {
+                    members: want.members[1..].to_vec(),
+                    ..want.clone()
+                },
+            );
         }
     }
 

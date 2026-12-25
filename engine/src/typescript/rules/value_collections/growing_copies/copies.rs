@@ -54,18 +54,31 @@ pub fn collection_copy<'v>(module: &Module<'_, '_, 'v>, text: &str, copy: Node<'
     }
     let site = chained_write(copy).or_else(|| local_write(module, copy))?;
     let name = text_of(text, *source);
-    let grows = site.node("left").is_some_and(|left| text_of(text, left) == name) && grows_every_pass(module, text, site, false);
+    let grows = site.node("left").is_some_and(|left| text_of(text, left) == name)
+        && grows_every_pass(module, text, site, false);
     grows.then(|| (name.to_string(), format!("new {callee}")))
 }
 
 /// `joinedBytes`: the buffer that `Buffer.concat` joins to itself for every chunk.
 pub fn joined_bytes<'v>(module: &Module<'_, '_, 'v>, text: &str, call: Node<'v>) -> Option<String> {
-    let callee = call.node("callee").filter(|callee| member_name(*callee).as_deref() == Some("concat"))?;
-    let buffer = callee.node("object").filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Buffer"))?;
-    let parts = call.nodes("arguments").first().copied().filter(|parts| parts.is("ArrayExpression"))?;
+    let callee = call
+        .node("callee")
+        .filter(|callee| member_name(*callee).as_deref() == Some("concat"))?;
+    let buffer = callee
+        .node("object")
+        .filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Buffer"))?;
+    let parts = call
+        .nodes("arguments")
+        .first()
+        .copied()
+        .filter(|parts| parts.is("ArrayExpression"))?;
     let site = assigned_from(call)?;
     let name = text_of(text, site.node("left")?);
-    let keeps = parts.list("elements").into_iter().flatten().any(|part| text_of(text, part) == name);
+    let keeps = parts
+        .list("elements")
+        .into_iter()
+        .flatten()
+        .any(|part| text_of(text, part) == name);
     if !keeps || is_foreign_buffer(module, buffer) {
         return None;
     }
@@ -77,8 +90,12 @@ pub fn joined_bytes<'v>(module: &Module<'_, '_, 'v>, text: &str, call: Node<'v>)
 pub fn property_concat<'v>(module: &Module<'_, '_, 'v>, text: &str, site: Node<'v>) -> Option<Node<'v>> {
     let left = site.node("left").filter(|left| left.is("MemberExpression"))?;
     let right = site.node("right").filter(|right| right.is("CallExpression"))?;
-    let callee = right.node("callee").filter(|callee| member_name(*callee).as_deref() == Some("concat"))?;
-    let same = callee.node("object").is_some_and(|object| text_of(text, object) == text_of(text, left));
+    let callee = right
+        .node("callee")
+        .filter(|callee| member_name(*callee).as_deref() == Some("concat"))?;
+    let same = callee
+        .node("object")
+        .is_some_and(|object| text_of(text, object) == text_of(text, left));
     let plain = site.text("operator").as_deref() == Some("=");
     (plain && same && grows_every_pass(module, text, site, false)).then_some(left)
 }

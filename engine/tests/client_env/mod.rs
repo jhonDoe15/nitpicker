@@ -27,7 +27,8 @@ impl Case {
         text.push_str(code.trim_end());
         text.push('\n');
         let number = text.lines().count();
-        self.expected.extend(marked.split_whitespace().map(|name| format!("{file}:{number} {name}")));
+        self.expected
+            .extend(marked.split_whitespace().map(|name| format!("{file}:{number} {name}")));
     }
 }
 
@@ -36,8 +37,13 @@ impl Case {
 /// `package.json` of its own, a case is a Next.js app.
 fn read(cases: &str, wanted: &str) -> Case {
     let mut case = Case::default();
-    let of_case = cases.lines().skip_while(|line| line.strip_prefix("=== ") != Some(wanted)).skip(1);
-    of_case.take_while(|line| !line.starts_with("=== ")).for_each(|line| case.add(line));
+    let of_case = cases
+        .lines()
+        .skip_while(|line| line.strip_prefix("=== ") != Some(wanted))
+        .skip(1);
+    of_case
+        .take_while(|line| !line.starts_with("=== "))
+        .for_each(|line| case.add(line));
     assert!(!case.files.is_empty(), "no case `{wanted}`");
     if case.files.iter().all(|(file, _)| file != "package.json") {
         case.files.push(("package.json".to_string(), NEXT.to_string()));
@@ -46,7 +52,10 @@ fn read(cases: &str, wanted: &str) -> Case {
 }
 
 fn is_script(file: &str) -> bool {
-    Path::new(file).extension().and_then(|ending| ending.to_str()).is_some_and(|ending| SCRIPTS.contains(&ending))
+    Path::new(file)
+        .extension()
+        .and_then(|ending| ending.to_str())
+        .is_some_and(|ending| SCRIPTS.contains(&ending))
 }
 
 fn answered(files: &[(String, String)]) -> Value {
@@ -58,7 +67,11 @@ fn answered(files: &[(String, String)]) -> Value {
         std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
         std::fs::write(path, text).expect("fixture");
     }
-    let listed: Vec<&str> = files.iter().map(|(file, _)| file.as_str()).filter(|file| is_script(file)).collect();
+    let listed: Vec<&str> = files
+        .iter()
+        .map(|(file, _)| file.as_str())
+        .filter(|file| is_script(file))
+        .collect();
     std::fs::write(root.join("files.txt"), listed.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["undefined-client-env", "--project"])
@@ -86,7 +99,10 @@ pub fn findings(cases: &str, name: &str) -> Vec<Value> {
 fn variable(finding: &Value) -> String {
     let message = finding["message"].as_str().expect("message");
     let mut quoted = message.split('`').skip(1).step_by(2);
-    let name = quoted.find(|name| name.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '_'));
+    let name = quoted.find(|name| {
+        name.chars()
+            .all(|letter| letter.is_ascii_alphanumeric() || letter == '_')
+    });
     name.unwrap_or(message).to_string()
 }
 
@@ -94,7 +110,12 @@ fn variable(finding: &Value) -> String {
 pub fn assert_case(cases: &str, name: &str) {
     let mut expected = read(cases, name).expected;
     let place = |found: &Value| {
-        format!("{}:{} {}", found["file"].as_str().expect("file"), found["line"], variable(found))
+        format!(
+            "{}:{} {}",
+            found["file"].as_str().expect("file"),
+            found["line"],
+            variable(found)
+        )
     };
     let mut found: Vec<String> = findings(cases, name).iter().map(place).collect();
     expected.sort();

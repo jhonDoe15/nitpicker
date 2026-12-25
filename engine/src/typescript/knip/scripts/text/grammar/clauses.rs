@@ -7,7 +7,9 @@ const UNARY_TESTS: [&str; 26] = [
     "-o", "-N", "-S", "-L", "-G", "-O", "-R",
 ];
 
-const BINARY_TESTS: [&str; 12] = ["==", "!=", "=", "-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-nt", "-ot", "-ef"];
+const BINARY_TESTS: [&str; 12] = [
+    "==", "!=", "=", "-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-nt", "-ot", "-ef",
+];
 
 impl Parser<'_> {
     /// `case word in (pattern | pattern) list ;; … esac`, items ended by `;;`, `;&` or `;;&` (the last one may end
@@ -72,7 +74,9 @@ impl Parser<'_> {
     }
 
     fn operand(&mut self) -> Option<&'static str> {
-        let word = self.peek_word().filter(|word| !matches!(*word, "!" | "[[" | "]]" | "=~"))?;
+        let word = self
+            .peek_word()
+            .filter(|word| !matches!(*word, "!" | "[[" | "]]" | "=~"))?;
         let unary = UNARY_TESTS.iter().find(|op| **op == word).copied().unwrap_or("");
         self.at += 1;
         Some(unary)

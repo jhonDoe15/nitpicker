@@ -100,7 +100,10 @@ impl<'a, 'r> Covered<'a, 'r> {
         if !self.omit_right {
             return nodes.to_vec();
         }
-        let keep = nodes.iter().rposition(|node| !matches!(**node, Norm::Optional(..))).map_or(0, |at| at + 1);
+        let keep = nodes
+            .iter()
+            .rposition(|node| !matches!(**node, Norm::Optional(..)))
+            .map_or(0, |at| at + 1);
         nodes[..keep].to_vec()
     }
 
@@ -178,5 +181,8 @@ fn decrement(id: Id, max: f64, by: f64) -> Option<Rc<Norm>> {
     if max <= by {
         return None;
     }
-    Some(Rc::new(Norm::Optional(id, if max == f64::INFINITY { max } else { max - by })))
+    Some(Rc::new(Norm::Optional(
+        id,
+        if max == f64::INFINITY { max } else { max - by },
+    )))
 }

@@ -20,7 +20,10 @@ fn resource<'a>(context: &Context, usage: Node<'a>) -> Option<Node<'a>> {
     std::iter::successors(parent(usage), |node| parent(*node))
         .filter_map(|node| node.child_by_field_name("resources"))
         .flat_map(named_children)
-        .find(|item| item.child_by_field_name("name").is_some_and(|key| context.text(key) == name))?
+        .find(|item| {
+            item.child_by_field_name("name")
+                .is_some_and(|key| context.text(key) == name)
+        })?
         .child_by_field_name("value")
 }
 
@@ -53,7 +56,8 @@ fn wraps(context: &Context, node: Node) -> bool {
     if node.kind() != "explicit_constructor_invocation" {
         return creates(context, node, "java.io.ObjectOutputStream");
     }
-    node.child_by_field_name("constructor").is_some_and(|word| word.kind() == "super")
+    node.child_by_field_name("constructor")
+        .is_some_and(|word| word.kind() == "super")
         && context
             .resolver
             .resolve_delegation(node)
@@ -90,11 +94,19 @@ pub fn check(context: &Context, methods: &[Compiled]) {
                 continue;
             }
             let args = arguments(node);
-            if let [stream] = args.as_slice() && appending(context, *stream) {
+            if let [stream] = args.as_slice()
+                && appending(context, *stream)
+            {
                 let label = &method.label;
                 let message = format!("Doomed attempt to append to an object output stream in {label}");
                 context.report_listed(
-                    APPEND, node, context.line(node), message, place::function(label), 1, vec![label.clone()],
+                    APPEND,
+                    node,
+                    context.line(node),
+                    message,
+                    place::function(label),
+                    1,
+                    vec![label.clone()],
                 );
             }
         }

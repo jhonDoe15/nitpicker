@@ -28,7 +28,9 @@ const TYPE_LEAKS: u32 = flags::INTERFACE | flags::TYPE_ALIAS;
 
 fn is_handler_signature(types: &mut Types, signature: &Signature) -> bool {
     for parameter in types.parameters_of(signature) {
-        let Some(kind) = types.type_of_symbol(&parameter) else { continue };
+        let Some(kind) = types.type_of_symbol(&parameter) else {
+            continue;
+        };
         if infrastructure_in(types, &kind).iter().any(Infrastructure::is_request) {
             return true;
         }
@@ -52,9 +54,15 @@ fn callable_members(types: &mut Types, kind: &Type) -> Vec<Member> {
         if property.name == "prototype" || !types.is_project_declared(&property) || !types.is_public(&property) {
             continue;
         }
-        let signatures = types.type_of_symbol(&property).map(|kind| types.call_signatures(&kind)).unwrap_or_default();
+        let signatures = types
+            .type_of_symbol(&property)
+            .map(|kind| types.call_signatures(&kind))
+            .unwrap_or_default();
         if !signatures.is_empty() {
-            members.push(Member { name: property.name.clone(), signatures });
+            members.push(Member {
+                name: property.name.clone(),
+                signatures,
+            });
         }
     }
     members
@@ -65,7 +73,10 @@ fn member_leaks(types: &mut Types, members: &[Member], scope: &Scope) -> Vec<Lea
     for Member { name, signatures } in members {
         for signature in signatures {
             for found in signature_leaks(types, signature, scope.allow_transport) {
-                leaks.push(Leak { member: format!("{}.{name}", scope.label), found });
+                leaks.push(Leak {
+                    member: format!("{}.{name}", scope.label),
+                    found,
+                });
             }
         }
     }
@@ -73,30 +84,63 @@ fn member_leaks(types: &mut Types, members: &[Member], scope: &Scope) -> Vec<Lea
 }
 
 fn is_factory(types: &mut Types, signature: &Signature) -> bool {
-    let Some(returns) = types.return_type(signature) else { return false };
-    if returns.flags & type_flags::OBJECT == 0 || types.awaited_parts(&returns).iter().map(|part| part.id).ne([returns.id]) {
+    let Some(returns) = types.return_type(signature) else {
+        return false;
+    };
+    if returns.flags & type_flags::OBJECT == 0
+        || types
+            .awaited_parts(&returns)
+            .iter()
+            .map(|part| part.id)
+            .ne([returns.id])
+    {
         return false;
     }
-    !types.is_array_like(&returns) && types.call_signatures(&returns).is_empty() && infrastructure_in(types, &returns).is_empty()
+    !types.is_array_like(&returns)
+        && types.call_signatures(&returns).is_empty()
+        && infrastructure_in(types, &returns).is_empty()
 }
 
 fn function_leaks(types: &mut Types, signatures: &[Signature], label: &str) -> Vec<Leak> {
     let mut leaks = Vec::new();
     for signature in signatures {
         if is_factory(types, signature) {
-            let members = types.return_type(signature).map(|returns| callable_members(types, &returns)).unwrap_or_default();
-            leaks.extend(member_leaks(types, &members, &Scope { label: &format!("{label}()"), allow_transport: false }));
+            let members = types
+                .return_type(signature)
+                .map(|returns| callable_members(types, &returns))
+                .unwrap_or_default();
+            leaks.extend(member_leaks(
+                types,
+                &members,
+                &Scope {
+                    label: &format!("{label}()"),
+                    allow_transport: false,
+                },
+            ));
         } else {
-            leaks.extend(signature_leaks(types, signature, false).into_iter().map(|found| Leak { member: label.to_string(), found }));
+            leaks.extend(signature_leaks(types, signature, false).into_iter().map(|found| Leak {
+                member: label.to_string(),
+                found,
+            }));
         }
     }
     leaks
 }
 
 fn class_leaks(types: &mut Types, symbol: &Symbol, label: &str) -> Vec<Leak> {
-    let allow_transport = types.class_declarations(symbol).first().cloned().is_some_and(|declaration| is_nest_controller(types, &declaration));
-    let instance = types.declared_type_of(symbol).map(|kind| callable_members(types, &kind)).unwrap_or_default();
-    let statics = types.type_of_symbol(symbol).map(|kind| callable_members(types, &kind)).unwrap_or_default();
+    let allow_transport = types
+        .class_declarations(symbol)
+        .first()
+        .cloned()
+        .is_some_and(|declaration| is_nest_controller(types, &declaration));
+    let instance = types
+        .declared_type_of(symbol)
+        .map(|kind| callable_members(types, &kind))
+        .unwrap_or_default();
+    let statics = types
+        .type_of_symbol(symbol)
+        .map(|kind| callable_members(types, &kind))
+        .unwrap_or_default();
     let mut leaks = member_leaks(types, &instance, &Scope { label, allow_transport });
     for Member { name, signatures } in &statics {
         leaks.extend(function_leaks(types, signatures, &format!("{label}.{name}")));
@@ -108,12 +152,23 @@ fn type_leaks(types: &mut Types, kind: &Type, label: &str) -> Vec<Leak> {
     let signatures = types.call_signatures(kind);
     let mut leaks = function_leaks(types, &signatures, label);
     let members = callable_members(types, kind);
-    leaks.extend(member_leaks(types, &members, &Scope { label, allow_transport: false }));
+    leaks.extend(member_leaks(
+        types,
+        &members,
+        &Scope {
+            label,
+            allow_transport: false,
+        },
+    ));
     leaks
 }
 
 fn variable_leaks(types: &mut Types, kind: &Type, label: &str) -> Vec<Leak> {
-    let parts = if kind.flags & type_flags::UNION != 0 { types.parts(kind).to_vec() } else { vec![kind.clone()] };
+    let parts = if kind.flags & type_flags::UNION != 0 {
+        types.parts(kind).to_vec()
+    } else {
+        vec![kind.clone()]
+    };
     let mut held = Vec::new();
     for part in &parts {
         held.extend(type_symbols(types, part).iter().filter_map(symbol_infrastructure));
@@ -121,7 +176,12 @@ fn variable_leaks(types: &mut Types, kind: &Type, label: &str) -> Vec<Leak> {
     if held.is_empty() {
         return type_leaks(types, kind, label);
     }
-    held.into_iter().map(|found| Leak { member: label.to_string(), found }).collect()
+    held.into_iter()
+        .map(|found| Leak {
+            member: label.to_string(),
+            found,
+        })
+        .collect()
 }
 
 fn symbol_leaks(types: &mut Types, symbol: &Symbol, label: &str) -> Vec<Leak> {
@@ -138,7 +198,10 @@ fn symbol_leaks(types: &mut Types, symbol: &Symbol, label: &str) -> Vec<Leak> {
     if symbol.flags & TYPE_LEAKS == 0 {
         return Vec::new();
     }
-    types.declared_type_of(symbol).map(|kind| type_leaks(types, &kind, label)).unwrap_or_default()
+    types
+        .declared_type_of(symbol)
+        .map(|kind| type_leaks(types, &kind, label))
+        .unwrap_or_default()
 }
 
 fn is_namespace(symbol: &Symbol) -> bool {
@@ -154,7 +217,9 @@ pub fn export_leaks(types: &mut Types, exported: &Rc<Symbol>) -> Vec<Leak> {
     while at < pending.len() {
         let (entry, label) = pending[at].clone();
         at += 1;
-        let Some(symbol) = types.resolved_symbol(entry) else { continue };
+        let Some(symbol) = types.resolved_symbol(entry) else {
+            continue;
+        };
         if !seen.insert(symbol.id) {
             continue;
         }

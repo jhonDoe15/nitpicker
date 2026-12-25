@@ -38,8 +38,14 @@ struct Uses<'j, 'f> {
 
 impl Judge<'_> {
     pub fn can_share(&self, call: Id, turn: &Turn) -> bool {
-        let mut uses =
-            Uses { judge: self, module: 0, region: turn.node, giver: None, is_given_back: false, seen: HashSet::new() };
+        let mut uses = Uses {
+            judge: self,
+            module: 0,
+            region: turn.node,
+            giver: None,
+            is_given_back: false,
+            seen: HashSet::new(),
+        };
         uses.is_read(call)
     }
 
@@ -75,7 +81,11 @@ impl Judge<'_> {
             is_given_back: false,
             seen: HashSet::new(),
         };
-        symbols.collect::<Vec<_>>().into_iter().all(|symbol| uses.variable(symbol)).then_some(uses.is_given_back)
+        symbols
+            .collect::<Vec<_>>()
+            .into_iter()
+            .all(|symbol| uses.variable(symbol))
+            .then_some(uses.is_given_back)
     }
 }
 
@@ -97,7 +107,10 @@ impl Uses<'_, '_> {
         let code = self.judge.world().module(self.module);
         let filled = (0..code.symbols.len())
             .filter(|symbol| code.symbols[*symbol].sources.iter().any(|source| wanted(&source.from)));
-        filled.collect::<Vec<_>>().into_iter().all(|symbol| self.variable(symbol))
+        filled
+            .collect::<Vec<_>>()
+            .into_iter()
+            .all(|symbol| self.variable(symbol))
     }
 
     fn has_plain_elements(&self, id: Id) -> bool {
@@ -118,9 +131,11 @@ impl Uses<'_, '_> {
         let code = world.module(self.module);
         let above = code.parent(id);
         match code.kind(above) {
-            Kind::Binary { operator: Operator::Same | Operator::Different, left, right } => {
-                world.is_plain(self.module, if *left == id { *right } else { *left })
-            }
+            Kind::Binary {
+                operator: Operator::Same | Operator::Different,
+                left,
+                right,
+            } => world.is_plain(self.module, if *left == id { *right } else { *left }),
             Kind::List(_) | Kind::Not(_) | Kind::Unary(_) | Kind::Binary { .. } | Kind::Template(_) => true,
             Kind::If { .. } | Kind::Switch { .. } => true,
             Kind::Loop { turns, .. } => match turns {
@@ -202,7 +217,9 @@ impl Uses<'_, '_> {
 
     fn argument(&mut self, id: Id, call: Id, given: &[Item]) -> bool {
         let world = self.judge.world();
-        let Some(place) = given.iter().position(|item| item.value == id) else { return false };
+        let Some(place) = given.iter().position(|item| item.value == id) else {
+            return false;
+        };
         if given[place].spread && self.has_plain_elements(id) {
             return true;
         }
@@ -243,7 +260,10 @@ impl Uses<'_, '_> {
             self.is_given_back = true;
             return true;
         }
-        match world.handed_to(self.module, function).map(|(call, _)| world.called(self.module, call)) {
+        match world
+            .handed_to(self.module, function)
+            .map(|(call, _)| world.called(self.module, call))
+        {
             Some(Called::Method { name, .. }) => TESTS.contains(&name.as_str()),
             _ => false,
         }

@@ -22,11 +22,19 @@ pub fn uncalled_circles(callers: &[Option<Vec<usize>>]) -> Vec<Vec<usize>> {
             }
             circle_of[method] = circles.len() - 1;
             circles[circle_of[method]].push(method);
-            pending.extend(calls[method].iter().filter(|called| !is_called[**called] && circle_of[**called] == NONE));
+            pending.extend(
+                calls[method]
+                    .iter()
+                    .filter(|called| !is_called[**called] && circle_of[**called] == NONE),
+            );
         }
     }
     let is_closed = |circle: &Vec<usize>| {
-        circle.iter().all(|method| callers_of(*method).iter().all(|caller| circle_of[*caller] == circle_of[*method]))
+        circle.iter().all(|method| {
+            callers_of(*method)
+                .iter()
+                .all(|caller| circle_of[*caller] == circle_of[*method])
+        })
     };
     circles.retain(is_closed);
     circles.iter_mut().for_each(|circle| circle.sort_unstable());
@@ -91,7 +99,9 @@ mod tests {
             Some(vec![8, 0]),
         ];
         assert_eq!(
-            uncalled_circles(&callers).into_iter().collect::<std::collections::BTreeSet<_>>(),
+            uncalled_circles(&callers)
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>(),
             [vec![0], vec![2, 3], vec![7]].into()
         );
     }
@@ -99,7 +109,9 @@ mod tests {
     #[test]
     fn a_long_chain_and_a_dense_circle_end_quickly() {
         let started = std::time::Instant::now();
-        let chain: Vec<_> = (0..100_000_usize).map(|at| Some(at.checked_sub(1).into_iter().collect())).collect();
+        let chain: Vec<_> = (0..100_000_usize)
+            .map(|at| Some(at.checked_sub(1).into_iter().collect()))
+            .collect();
         assert_eq!(uncalled_circles(&chain), [vec![0]]);
         let ring: Vec<_> = (0..1_000).map(|_| Some((0..1_000).collect())).collect();
         assert_eq!(uncalled_circles(&ring).len(), 1);

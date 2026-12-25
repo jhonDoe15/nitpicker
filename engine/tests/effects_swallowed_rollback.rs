@@ -12,13 +12,24 @@ const REPORTED: &str = "// reported";
 
 fn run(command: &mut Command) {
     let done = command.output().unwrap_or_else(|error| panic!("{command:?}: {error}"));
-    assert!(done.status.success(), "{command:?}\n{}", String::from_utf8_lossy(&done.stderr));
+    assert!(
+        done.status.success(),
+        "{command:?}\n{}",
+        String::from_utf8_lossy(&done.stderr)
+    );
 }
 
 fn sources(folder: &str) -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/swallowed_rollback").join(folder);
-    let files = walkdir::WalkDir::new(root).into_iter().filter_map(Result::ok).map(walkdir::DirEntry::into_path);
-    files.filter(|file| file.extension().is_some_and(|extension| extension == "java")).collect()
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/swallowed_rollback")
+        .join(folder);
+    let files = walkdir::WalkDir::new(root)
+        .into_iter()
+        .filter_map(Result::ok)
+        .map(walkdir::DirEntry::into_path);
+    files
+        .filter(|file| file.extension().is_some_and(|extension| extension == "java"))
+        .collect()
 }
 
 fn report() -> Vec<Value> {
@@ -26,7 +37,10 @@ fn report() -> Vec<Value> {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("work folder");
     let (stubs, cases) = (root.join("stubs"), root.join("cases"));
-    run(Command::new("javac").args(["-proc:none", "-d"]).arg(&stubs).args(sources("stubs")));
+    run(Command::new("javac")
+        .args(["-proc:none", "-d"])
+        .arg(&stubs)
+        .args(sources("stubs")));
     run(Command::new("javac")
         .args(["-g", "-proc:none", "-cp"])
         .arg(&stubs)
@@ -37,10 +51,17 @@ fn report() -> Vec<Value> {
     let text = format!("main {}\nclasspath {}\n", cases.display(), stubs.display());
     std::fs::write(&input, text).expect("input");
     let mut engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    run(engine.args(["effects", "--input"]).arg(&input).arg("--output").arg(&output));
+    run(engine
+        .args(["effects", "--input"])
+        .arg(&input)
+        .arg("--output")
+        .arg(&output));
     let report: Value = serde_json::from_str(&std::fs::read_to_string(&output).expect("report")).expect("json");
     let violations = report["violations"].as_array().expect("rows").iter();
-    violations.filter(|row| row["rule"] == "SwallowedRollback").cloned().collect()
+    violations
+        .filter(|row| row["rule"] == "SwallowedRollback")
+        .cloned()
+        .collect()
 }
 
 fn rows() -> &'static [Value] {
@@ -61,8 +82,13 @@ fn camel(name: &str) -> String {
 
 /// Whether a file of the cases declares the method, so that a silent case cannot pass because its name is wrong.
 fn declared(class: &str, name: &str) -> bool {
-    let file = sources("cases").into_iter().find(|file| file.ends_with(format!("{class}.java"))).expect("class");
-    std::fs::read_to_string(file).expect("case").contains(&format!(" {name}("))
+    let file = sources("cases")
+        .into_iter()
+        .find(|file| file.ends_with(format!("{class}.java")))
+        .expect("class");
+    std::fs::read_to_string(file)
+        .expect("case")
+        .contains(&format!(" {name}("))
 }
 
 /// One test per method of a class of the cases, with the number of findings in it.
@@ -141,7 +167,12 @@ fn each_finding_is_at_the_first_call_that_marks_the_transaction_and_nowhere_else
         lines.map(|(at, _)| (name.clone(), at as u64 + 1)).collect::<Vec<_>>()
     };
     let expected: BTreeSet<_> = sources("cases").into_iter().flat_map(marked).collect();
-    let place = |row: &Value| (row["fileName"].as_str().unwrap_or("").to_string(), row["line"].as_u64().unwrap_or(0));
+    let place = |row: &Value| {
+        (
+            row["fileName"].as_str().unwrap_or("").to_string(),
+            row["line"].as_u64().unwrap_or(0),
+        )
+    };
     let found: Vec<_> = rows().iter().map(place).collect();
     assert_eq!(found.iter().cloned().collect::<BTreeSet<_>>(), expected);
     assert_eq!(found.len(), expected.len(), "a line is reported once: {found:?}");
@@ -151,7 +182,9 @@ fn each_finding_is_at_the_first_call_that_marks_the_transaction_and_nowhere_else
 /// marks it, and the exception the catch names.
 fn facts(method: &str) -> [Value; 4] {
     let found = of(method);
-    let [row] = found[..] else { panic!("{method}: {found:?}") };
+    let [row] = found[..] else {
+        panic!("{method}: {found:?}")
+    };
     ["scope", "transaction", "path", "caught"].map(|key| row[key].clone())
 }
 
@@ -167,7 +200,11 @@ fn a_row_names_the_transaction_the_call_and_the_caught_exception() {
     own("loopThatSkipsBadItems", &["Catalog.add()"], "Exception");
     own("severalCallsOneCatch", &["Catalog.check()"], "Exception");
     own("repositorySaveInLoop", &["Items.save()"], "Exception");
-    own("duplicateReadAgain", &["Items.saveAndFlush()"], "DataIntegrityViolationException");
+    own(
+        "duplicateReadAgain",
+        &["Items.saveAndFlush()"],
+        "DataIntegrityViolationException",
+    );
     own("entityManagerFlush", &["EntityManager.persist()"], "RuntimeException");
 }
 
@@ -175,7 +212,10 @@ fn a_row_names_the_transaction_the_call_and_the_caught_exception() {
 #[test]
 fn a_row_names_the_handler_that_goes_on() {
     let caught = |name: &str| facts(&format!("ReportedMore.{name}"))[3].clone();
-    assert_eq!(caught("oneHandlerForTwoExceptions"), "InvalidItem | IllegalStateException");
+    assert_eq!(
+        caught("oneHandlerForTwoExceptions"),
+        "InvalidItem | IllegalStateException"
+    );
     assert_eq!(caught("twoHandlersThatGoOn"), "InvalidItem");
     assert_eq!(caught("secondHandlerGoesOn"), "DataAccessException");
 }
@@ -189,10 +229,22 @@ fn a_method_that_only_supports_a_transaction_names_the_one_that_opened_it() {
 #[test]
 fn the_path_goes_on_to_the_call_whose_proxy_marks_the_transaction() {
     let path = |method: &str| facts(method)[2].clone();
-    assert_eq!(path("Reported.throughPlainBean"), json!(["Attempts.forward()", "Catalog.check()"]));
-    assert_eq!(path("Reported.ownMethodThatSaves"), json!(["Reported.saveOwn()", "Items.save()"]));
-    assert_eq!(path("ReportedMore.defaultTemplateJoins"), json!(["TransactionTemplate.executeWithoutResult()"]));
-    assert_eq!(path("Reported.noRollbackForAroundRepository"), json!(["Catalog.addSoftly()", "Items.save()"]));
+    assert_eq!(
+        path("Reported.throughPlainBean"),
+        json!(["Attempts.forward()", "Catalog.check()"])
+    );
+    assert_eq!(
+        path("Reported.ownMethodThatSaves"),
+        json!(["Reported.saveOwn()", "Items.save()"])
+    );
+    assert_eq!(
+        path("ReportedMore.defaultTemplateJoins"),
+        json!(["TransactionTemplate.executeWithoutResult()"])
+    );
+    assert_eq!(
+        path("Reported.noRollbackForAroundRepository"),
+        json!(["Catalog.addSoftly()", "Items.save()"])
+    );
 }
 
 #[test]

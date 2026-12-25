@@ -6,8 +6,12 @@ use crate::typescript::types::tables::kind as K;
 use std::cell::OnceCell;
 use std::collections::HashMap;
 
-pub const ASSIGNING: [u32; 4] =
-    [K::EQUALS_TOKEN, K::AMPERSAND_AMPERSAND_EQUALS_TOKEN, K::BAR_BAR_EQUALS_TOKEN, K::QUESTION_QUESTION_EQUALS_TOKEN];
+pub const ASSIGNING: [u32; 4] = [
+    K::EQUALS_TOKEN,
+    K::AMPERSAND_AMPERSAND_EQUALS_TOKEN,
+    K::BAR_BAR_EQUALS_TOKEN,
+    K::QUESTION_QUESTION_EQUALS_TOKEN,
+];
 
 pub struct Uses<'t> {
     pub table: &'t NodeTable,
@@ -39,22 +43,33 @@ pub fn contains(table: &NodeTable, outer: u32, inner: u32) -> bool {
 
 /// The function whose variable `name` declares, when it is the name of a local variable or function.
 fn declared_in(table: &NodeTable, name: u32) -> Option<u32> {
-    let declaration = table.parent(name).filter(|parent| table.child(*parent, "name") == Some(name))?;
-    matches!(table.kind(declaration), K::VARIABLE_DECLARATION | K::FUNCTION_DECLARATION)
-        .then(|| function_around(table, declaration))
+    let declaration = table
+        .parent(name)
+        .filter(|parent| table.child(*parent, "name") == Some(name))?;
+    matches!(
+        table.kind(declaration),
+        K::VARIABLE_DECLARATION | K::FUNCTION_DECLARATION
+    )
+    .then(|| function_around(table, declaration))
 }
 
 fn is_html_tag(table: &NodeTable, name: u32) -> bool {
     table.parent(name).is_some_and(|element| {
-        matches!(table.kind(element), K::JSX_OPENING_ELEMENT | K::JSX_CLOSING_ELEMENT | K::JSX_SELF_CLOSING_ELEMENT)
-            && table.child(element, "tagName") == Some(name)
+        matches!(
+            table.kind(element),
+            K::JSX_OPENING_ELEMENT | K::JSX_CLOSING_ELEMENT | K::JSX_SELF_CLOSING_ELEMENT
+        ) && table.child(element, "tagName") == Some(name)
     }) && text(table, name).starts_with(|first: char| first.is_ascii_lowercase())
 }
 
 /// The value that an assignment to the variable at `node` gives it.
 fn assigned_at(table: &NodeTable, node: u32) -> Option<u32> {
-    let assignment = table.parent(node).filter(|parent| table.kind(*parent) == K::BINARY_EXPRESSION)?;
-    let operator = table.child(assignment, "operatorToken").map(|operator| table.kind(operator));
+    let assignment = table
+        .parent(node)
+        .filter(|parent| table.kind(*parent) == K::BINARY_EXPRESSION)?;
+    let operator = table
+        .child(assignment, "operatorToken")
+        .map(|operator| table.kind(operator));
     let is_assigned = operator.is_some_and(|operator| ASSIGNING.contains(&operator));
     (is_assigned && table.child(assignment, "left") == Some(node)).then(|| table.child(assignment, "right"))?
 }
@@ -75,13 +90,20 @@ fn is_exported(table: &NodeTable, name: u32) -> bool {
 
 impl<'t> Uses<'t> {
     pub fn new(table: &'t NodeTable, nodes: &'t [u32]) -> Uses<'t> {
-        Uses { table, nodes, by_name: OnceCell::new() }
+        Uses {
+            table,
+            nodes,
+            by_name: OnceCell::new(),
+        }
     }
 
     fn named(&self, name: &str) -> &[u32] {
         let index = self.by_name.get_or_init(|| {
             let mut index: HashMap<String, Vec<u32>> = HashMap::new();
-            let exports = self.nodes.iter().filter(|node| self.table.kind(**node) == K::EXPORT_DECLARATION);
+            let exports = self
+                .nodes
+                .iter()
+                .filter(|node| self.table.kind(**node) == K::EXPORT_DECLARATION);
             let exported = exports.flat_map(|node| below(self.table, *node));
             for node in self.nodes.iter().copied().chain(exported) {
                 if self.table.kind(node) == K::IDENTIFIER {
@@ -108,7 +130,9 @@ impl<'t> Uses<'t> {
         let declaration = self.declaration_of(at).and_then(|(name, _)| self.table.parent(name));
         let first = declaration.and_then(|declaration| self.table.child(declaration, "initializer"));
         let later = self.of_variable(at).unwrap_or_default();
-        let mut values = first.into_iter().chain(later.into_iter().filter_map(|use_| assigned_at(self.table, use_)));
+        let mut values = first
+            .into_iter()
+            .chain(later.into_iter().filter_map(|use_| assigned_at(self.table, use_)));
         let is_new = |value| self.table.kind(unwrap_expression(self.table, value)) == K::ARRAY_LITERAL_EXPRESSION;
         values.next().is_some_and(is_new) && values.all(is_new)
     }

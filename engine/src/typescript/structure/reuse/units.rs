@@ -6,7 +6,8 @@ use crate::typescript::ParsedFile;
 use crate::typescript::tree::Tree;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
-    ClassType, Expression, FunctionType, MethodDefinitionKind, PropertyKey, PropertyKind, TSAccessibility, TSTypeAnnotation, VariableDeclarationKind,
+    ClassType, Expression, FunctionType, MethodDefinitionKind, PropertyKey, PropertyKind, TSAccessibility,
+    TSTypeAnnotation, VariableDeclarationKind,
 };
 use oxc_span::GetSpan;
 use std::collections::{HashMap, HashSet};
@@ -25,7 +26,11 @@ struct Root<'a> {
 }
 
 fn joined(parent: &str, part: &str) -> String {
-    if parent.is_empty() { part.to_string() } else { format!("{parent}.{part}") }
+    if parent.is_empty() {
+        part.to_string()
+    } else {
+        format!("{parent}.{part}")
+    }
 }
 
 fn key_text(file: &ParsedFile, key: &PropertyKey, computed: bool) -> String {
@@ -33,7 +38,9 @@ fn key_text(file: &ParsedFile, key: &PropertyKey, computed: bool) -> String {
     if computed {
         let text = file.text;
         let open = text[..span.start as usize].rfind('[').unwrap_or(span.start as usize);
-        let close = text[span.end as usize..].find(']').map_or(span.end as usize, |at| span.end as usize + at + 1);
+        let close = text[span.end as usize..]
+            .find(']')
+            .map_or(span.end as usize, |at| span.end as usize + at + 1);
         return text[open..close].to_string();
     }
     match key {
@@ -46,25 +53,43 @@ fn key_text(file: &ParsedFile, key: &PropertyKey, computed: bool) -> String {
 fn string_like(file: &ParsedFile, expression: Option<&Expression>) -> String {
     match expression {
         Some(Expression::StringLiteral(literal)) => file.halves.quoted(&file.halves.string(literal.value)),
-        Some(Expression::TemplateLiteral(template)) if template.expressions.is_empty() => {
-            file.halves.quoted(&template.quasis.first().map(|quasi| file.halves.template(quasi)).unwrap_or_default())
-        }
+        Some(Expression::TemplateLiteral(template)) if template.expressions.is_empty() => file.halves.quoted(
+            &template
+                .quasis
+                .first()
+                .map(|quasi| file.halves.template(quasi))
+                .unwrap_or_default(),
+        ),
         _ => String::new(),
     }
 }
 
 fn call_label(callee: &str, argument: String) -> String {
     let callee: String = callee.chars().filter(|character| !is_space(*character)).collect();
-    let plain = !callee.is_empty() && callee.chars().all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '$' | '.' | '#'));
+    let plain = !callee.is_empty()
+        && callee
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '$' | '.' | '#'));
     format!("{}({argument})", if plain { callee.as_str() } else { "call" })
 }
 
 fn label_of(file: &ParsedFile, kind: AstKind, parent: &str) -> String {
     match kind {
-        AstKind::Function(function) if matches!(function.r#type, FunctionType::FunctionDeclaration | FunctionType::TSDeclareFunction) => {
-            function.id.as_ref().map_or("default".to_string(), |id| id.name.to_string())
+        AstKind::Function(function)
+            if matches!(
+                function.r#type,
+                FunctionType::FunctionDeclaration | FunctionType::TSDeclareFunction
+            ) =>
+        {
+            function
+                .id
+                .as_ref()
+                .map_or("default".to_string(), |id| id.name.to_string())
         }
-        AstKind::Class(class) if class.r#type == ClassType::ClassDeclaration => class.id.as_ref().map_or("default".to_string(), |id| id.name.to_string()),
+        AstKind::Class(class) if class.r#type == ClassType::ClassDeclaration => class
+            .id
+            .as_ref()
+            .map_or("default".to_string(), |id| id.name.to_string()),
         AstKind::VariableDeclarator(declarator) => {
             let span = declarator.id.span();
             file.slice(span.start, span.end).to_string()
@@ -72,18 +97,28 @@ fn label_of(file: &ParsedFile, kind: AstKind, parent: &str) -> String {
         AstKind::CallExpression(call) => {
             let span = call.callee.span();
             let first = call.arguments.first().and_then(|argument| argument.as_expression());
-            joined(parent, &call_label(file.slice(span.start, span.end), string_like(file, first)))
+            joined(
+                parent,
+                &call_label(file.slice(span.start, span.end), string_like(file, first)),
+            )
         }
-        AstKind::ImportExpression(import) => joined(parent, &call_label("import", string_like(file, Some(&import.source)))),
+        AstKind::ImportExpression(import) => {
+            joined(parent, &call_label("import", string_like(file, Some(&import.source))))
+        }
         AstKind::ObjectProperty(property) if !property.shorthand => {
             let prefix = match property.kind {
                 PropertyKind::Get => "get ",
                 PropertyKind::Set => "set ",
                 PropertyKind::Init => "",
             };
-            joined(parent, &format!("{prefix}{}", key_text(file, &property.key, property.computed)))
+            joined(
+                parent,
+                &format!("{prefix}{}", key_text(file, &property.key, property.computed)),
+            )
         }
-        AstKind::AssignmentTargetPropertyProperty(property) => joined(parent, &key_text(file, &property.name, property.computed)),
+        AstKind::AssignmentTargetPropertyProperty(property) => {
+            joined(parent, &key_text(file, &property.name, property.computed))
+        }
         AstKind::PropertyDefinition(property) => joined(parent, &key_text(file, &property.key, property.computed)),
         AstKind::AccessorProperty(property) => joined(parent, &key_text(file, &property.key, property.computed)),
         AstKind::MethodDefinition(method) => {
@@ -103,10 +138,18 @@ fn label_of(file: &ParsedFile, kind: AstKind, parent: &str) -> String {
 }
 
 fn constant(tree: &Tree, index: u32) -> bool {
-    let Some(declarator) = tree.parent(index).filter(|parent| matches!(tree.kind(*parent), AstKind::VariableDeclarator(_))) else { return false };
+    let Some(declarator) = tree
+        .parent(index)
+        .filter(|parent| matches!(tree.kind(*parent), AstKind::VariableDeclarator(_)))
+    else {
+        return false;
+    };
     match tree.parent(declarator).map(|parent| tree.kind(parent)) {
         Some(AstKind::VariableDeclaration(declaration)) => {
-            matches!(declaration.kind, VariableDeclarationKind::Const | VariableDeclarationKind::AwaitUsing)
+            matches!(
+                declaration.kind,
+                VariableDeclarationKind::Const | VariableDeclarationKind::AwaitUsing
+            )
         }
         _ => false,
     }
@@ -114,36 +157,76 @@ fn constant(tree: &Tree, index: u32) -> bool {
 
 fn root_at<'a>(tree: &Tree<'a>, index: u32, label: &str) -> Option<Root<'a>> {
     let node = &tree.nodes[index as usize];
-    let label = if label.is_empty() { "<anonymous>".to_string() } else { label.to_string() };
+    let label = if label.is_empty() {
+        "<anonymous>".to_string()
+    } else {
+        label.to_string()
+    };
     let own = (node.start, node.end);
     let child = |function: &oxc_ast::ast::Function| {
-        tree.children(index).find(|child| matches!(tree.kind(*child), AstKind::Function(found) if std::ptr::eq(found, function)))
+        tree.children(index)
+            .find(|child| matches!(tree.kind(*child), AstKind::Function(found) if std::ptr::eq(found, function)))
     };
     match node.kind {
         AstKind::MethodDefinition(method) if method.value.body.is_some() => {
-            let start = method.decorators.first().map_or(own.0, |decorator| decorator.span.start.min(own.0));
-            let private = method.accessibility == Some(TSAccessibility::Private) || matches!(method.key, PropertyKey::PrivateIdentifier(_));
+            let start = method
+                .decorators
+                .first()
+                .map_or(own.0, |decorator| decorator.span.start.min(own.0));
+            let private = method.accessibility == Some(TSAccessibility::Private)
+                || matches!(method.key, PropertyKey::PrivateIdentifier(_));
             let is_final = method.kind == MethodDefinitionKind::Method && private;
-            Some(Root { index, span: (start, own.1), label, lambda: Lambda::Function(&method.value), function: child(&method.value)?, is_final })
+            Some(Root {
+                index,
+                span: (start, own.1),
+                label,
+                lambda: Lambda::Function(&method.value),
+                function: child(&method.value)?,
+                is_final,
+            })
         }
-        AstKind::ObjectProperty(property) if property.method || property.kind != PropertyKind::Init => match &property.value {
-            Expression::FunctionExpression(function) if function.body.is_some() => {
-                Some(Root { index, span: own, label, lambda: Lambda::Function(function), function: child(function)?, is_final: false })
+        AstKind::ObjectProperty(property) if property.method || property.kind != PropertyKind::Init => {
+            match &property.value {
+                Expression::FunctionExpression(function) if function.body.is_some() => Some(Root {
+                    index,
+                    span: own,
+                    label,
+                    lambda: Lambda::Function(function),
+                    function: child(function)?,
+                    is_final: false,
+                }),
+                _ => None,
             }
-            _ => None,
-        },
+        }
         AstKind::Function(function) if function.body.is_some() => {
             let is_final = function.r#type == FunctionType::FunctionDeclaration || constant(tree, index);
             let exported = tree.parent(index).filter(|parent| {
-                matches!(tree.kind(*parent), AstKind::ExportDeclaration(_) | AstKind::ExportDefaultDeclaration(_))
-                    && function.r#type == FunctionType::FunctionDeclaration
+                matches!(
+                    tree.kind(*parent),
+                    AstKind::ExportDeclaration(_) | AstKind::ExportDefaultDeclaration(_)
+                ) && function.r#type == FunctionType::FunctionDeclaration
             });
-            let own = (exported.map_or(own.0, |parent| tree.nodes[parent as usize].start), own.1);
-            Some(Root { index, span: own, label, lambda: Lambda::Function(function), function: index, is_final })
+            let own = (
+                exported.map_or(own.0, |parent| tree.nodes[parent as usize].start),
+                own.1,
+            );
+            Some(Root {
+                index,
+                span: own,
+                label,
+                lambda: Lambda::Function(function),
+                function: index,
+                is_final,
+            })
         }
-        AstKind::ArrowFunctionExpression(arrow) => {
-            Some(Root { index, span: own, label, lambda: Lambda::Arrow(arrow), function: index, is_final: constant(tree, index) })
-        }
+        AstKind::ArrowFunctionExpression(arrow) => Some(Root {
+            index,
+            span: own,
+            label,
+            lambda: Lambda::Arrow(arrow),
+            function: index,
+            is_final: constant(tree, index),
+        }),
         _ => None,
     }
 }
@@ -189,7 +272,8 @@ fn bound_names<'a>(tree: &Tree<'a>, root: &Root<'a>) -> HashSet<&'a str> {
                         | AstKind::BindingRestElement(_),
                     ) => true,
                     Some(AstKind::Function(function)) => {
-                        parent != Some(root.function) && !matches!(function.r#type, FunctionType::TSEmptyBodyFunctionExpression)
+                        parent != Some(root.function)
+                            && !matches!(function.r#type, FunctionType::TSEmptyBodyFunctionExpression)
                     }
                     Some(AstKind::Class(class)) => class.r#type == ClassType::ClassDeclaration,
                     _ => false,
@@ -225,10 +309,17 @@ pub fn units(file: &ParsedFile, tree: &Tree, display: &str, imported: &HashMap<S
     roots(file, tree)
         .into_iter()
         .map(|root| {
-            let trees = Trees { file, bound: bound_names(tree, &root), imported };
+            let trees = Trees {
+                file,
+                bound: bound_names(tree, &root),
+                imported,
+            };
             let mut parts = vec![trees.type_of(return_type(&root.lambda))];
             parts.extend(trees.lambda_parts(&root.lambda, root.span));
-            let tree = TreeNode { value: root.lambda.modifiers(), ..trees.at("function", root.span, parts) };
+            let tree = TreeNode {
+                value: root.lambda.modifiers(),
+                ..trees.at("function", root.span, parts)
+            };
             let tokens = token_count(file.slice(root.span.0, root.span.1), QUOTES);
             Unit::of(display, names.next(root.label), tokens, root.is_final, tree)
         })

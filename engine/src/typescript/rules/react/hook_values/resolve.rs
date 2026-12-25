@@ -1,10 +1,10 @@
 //! The function a name stands for, followed through imports and re-exports of project files, and whether what it
 //! returns is new on every call.
-use crate::typescript::rules::support::nodes::is_hook_name;
 use super::freshness::{Kind, Want, returned};
 use super::returns::{self, Callable};
 use crate::typescript::ParsedFile;
 use crate::typescript::resolve::{Modules, note_unread, with_side_parsed};
+use crate::typescript::rules::support::nodes::is_hook_name;
 use oxc_ast::ast::{
     Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier, ModuleExportName, Program,
     Statement,
@@ -65,23 +65,32 @@ fn declared<'b, 'a>(module: Module<'b, 'a>, name: &str, exported: bool) -> Optio
             }
             _ => None,
         },
-        other => other.as_declaration().filter(|_| !exported).and_then(|found| declaration(found, name)),
+        other => other
+            .as_declaration()
+            .filter(|_| !exported)
+            .and_then(|found| declaration(found, name)),
     })
 }
 
 fn imported<'b>(module: Module<'b, '_>, name: &str) -> Option<(&'b str, &'b str)> {
     module.program.body.iter().find_map(|statement| {
-        let Statement::ImportDeclaration(import) = statement else { return None };
+        let Statement::ImportDeclaration(import) = statement else {
+            return None;
+        };
         let source = import.source.value.as_str()?;
-        import.specifiers.iter().flatten().find_map(|specifier| match specifier {
-            ImportDeclarationSpecifier::ImportSpecifier(each) if each.local.name == name => {
-                Some((source, export_name(&each.imported)?))
-            }
-            ImportDeclarationSpecifier::ImportDefaultSpecifier(each) if each.local.name == name => {
-                Some((source, "default"))
-            }
-            _ => None,
-        })
+        import
+            .specifiers
+            .iter()
+            .flatten()
+            .find_map(|specifier| match specifier {
+                ImportDeclarationSpecifier::ImportSpecifier(each) if each.local.name == name => {
+                    Some((source, export_name(&each.imported)?))
+                }
+                ImportDeclarationSpecifier::ImportDefaultSpecifier(each) if each.local.name == name => {
+                    Some((source, "default"))
+                }
+                _ => None,
+            })
     })
 }
 
@@ -112,7 +121,16 @@ fn from_file(module: Module, source: &str, name: &str, want: &Want, depth: usize
         return None;
     };
     let read = |parsed: &ParsedFile| {
-        exported(Module { path: &path, program: parsed.program }, name, want, depth, &mut *seen)
+        exported(
+            Module {
+                path: &path,
+                program: parsed.program,
+            },
+            name,
+            want,
+            depth,
+            &mut *seen,
+        )
     };
     with_side_parsed(&path, &text, read).unwrap_or_else(|| {
         note_unread(&file);
@@ -148,13 +166,19 @@ fn exported(module: Module, name: &str, want: &Want, depth: usize, seen: &mut Se
     for statement in &module.program.body {
         match statement {
             Statement::ExportNamedDeclaration(export) => {
-                let found = export.specifiers.iter().find(|each| export_name(&each.exported) == Some(name));
+                let found = export
+                    .specifiers
+                    .iter()
+                    .find(|each| export_name(&each.exported) == Some(name));
                 if let Some(found) = found {
                     return local(module, export_name(&found.local)?, want, depth + 1, seen);
                 }
             }
             Statement::ExportFromDeclaration(export) => {
-                let found = export.specifiers.iter().find(|each| export_name(&each.exported) == Some(name));
+                let found = export
+                    .specifiers
+                    .iter()
+                    .find(|each| export_name(&each.exported) == Some(name));
                 if let Some(found) = found {
                     let source = export.source.value.as_str()?;
                     return from_file(module, source, export_name(&found.local)?, want, depth + 1, seen);
@@ -167,7 +191,9 @@ fn exported(module: Module, name: &str, want: &Want, depth: usize, seen: &mut Se
         return returned(module, found?, want, depth + 1);
     }
     module.program.body.iter().find_map(|statement| {
-        let Statement::ExportAllDeclaration(export) = statement else { return None };
+        let Statement::ExportAllDeclaration(export) = statement else {
+            return None;
+        };
         let source = export.source.value.as_str().filter(|_| export.exported.is_none())?;
         from_file(module, source, name, want, depth + 1, seen)
     })
@@ -178,5 +204,13 @@ pub fn hook(file: &ParsedFile, hook: &str, want: &Want) -> Option<Kind> {
     if !is_hook_name(hook) {
         return None;
     }
-    named(Module { path: file.path, program: file.program }, hook, want, 0)
+    named(
+        Module {
+            path: file.path,
+            program: file.program,
+        },
+        hook,
+        want,
+        0,
+    )
 }

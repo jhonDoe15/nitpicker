@@ -12,7 +12,10 @@ use std::process::Command;
 fn findings(check: &str, file: &str) -> Vec<(u64, String)> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/errorprone-concurrency");
     // Two tests read the same check from different files at once, so the report path names the file too.
-    let out = std::env::temp_dir().join(format!("nitpicker-ep-concurrency-{}-{check}-{file}.json", std::process::id()));
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-ep-concurrency-{}-{check}-{file}.json",
+        std::process::id()
+    ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&fixtures)
         .args(["--rules", "_ErrorProne", "--out"])
@@ -24,9 +27,16 @@ fn findings(check: &str, file: &str) -> Vec<(u64, String)> {
     let _ = std::fs::remove_file(&out);
     let report: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
     let listed = report["findings"].as_array().cloned().unwrap_or_default();
-    let ours = listed.iter().filter(|finding| finding["rule"] == check && finding["file"].as_str().is_some_and(|at| at.ends_with(file)));
+    let ours = listed
+        .iter()
+        .filter(|finding| finding["rule"] == check && finding["file"].as_str().is_some_and(|at| at.ends_with(file)));
     let mut found: Vec<(u64, String)> = ours
-        .map(|finding| (finding["line"].as_u64().unwrap_or_default(), finding["message"].as_str().unwrap_or_default().to_string()))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().unwrap_or_default(),
+                finding["message"].as_str().unwrap_or_default().to_string(),
+            )
+        })
         .collect();
     found.sort();
     if !status.success() {
@@ -46,7 +56,12 @@ fn findings(check: &str, file: &str) -> Vec<(u64, String)> {
 fn interrupted_exception_swallowed_skips_harmless_catches_and_ranks_loops() {
     let found = findings("InterruptedExceptionSwallowed", "Interrupts.java");
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
-    assert_eq!(lines, vec![37, 52, 65, 85, 95, 105, 115, 124, 133, 142, 151, 160, 170, 180, 192, 242, 251]);
+    assert_eq!(
+        lines,
+        vec![
+            37, 52, 65, 85, 95, 105, 115, 124, 133, 142, 151, 160, 170, 180, 192, 242, 251
+        ]
+    );
     let said = |line: u64, text: &str| found.iter().any(|(at, message)| *at == line && message.contains(text));
     assert!(said(65, "stops on the interrupt flag") && said(142, "stops on the interrupt flag"));
     assert!(said(115, "flag of its own") && said(124, "flag of its own") && said(133, "flag of its own"));
@@ -127,5 +142,8 @@ class T {
 #[test]
 fn future_return_value_ignored_skips_play_job_launches() {
     let files = [("play/jobs/Job.java", PLAY_JOB), ("e/T.java", LAUNCHES)];
-    assert_eq!(errorprone_lines::lines("FutureReturnValueIgnored", &files, &[]), vec![25, 26, 27, 30]);
+    assert_eq!(
+        errorprone_lines::lines("FutureReturnValueIgnored", &files, &[]),
+        vec![25, 26, 27, 30]
+    );
 }

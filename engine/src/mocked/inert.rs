@@ -10,17 +10,12 @@ impl<'a> Source<'a> {
             "identifier" | "class_literal" | "true" | "false" => true,
             "field_access" => self.constant(node),
             "object_creation_expression" => {
-                !children(node)
-                    .iter()
-                    .any(|part| part.kind() == "class_body")
+                !children(node).iter().any(|part| part.kind() == "class_body")
                     && self.arguments(node).into_iter().all(|one| self.inert(one))
             }
             "method_invocation" => {
                 MATCHERS.contains(&self.field(node, "name"))
-                    && matches!(
-                        self.field(node, "object"),
-                        "" | "Mockito" | "ArgumentMatchers"
-                    )
+                    && matches!(self.field(node, "object"), "" | "Mockito" | "ArgumentMatchers")
             }
             kind => kind.ends_with("_literal"),
         }
@@ -41,9 +36,9 @@ impl<'a> Source<'a> {
             && matches!(self.field(before, "name"), "when" | "given")
             && self.inert_arguments(call);
         let done = self.field(before, "name") == "when"
-            && before.child_by_field_name("object").is_some_and(|first| {
-                self.field(first, "name") == "doReturn" && self.inert_arguments(first)
-            });
+            && before
+                .child_by_field_name("object")
+                .is_some_and(|first| self.field(first, "name") == "doReturn" && self.inert_arguments(first));
         returned || done
     }
 
@@ -60,10 +55,7 @@ impl<'a> Source<'a> {
         let object = self.field(call, "object");
         let object = object.strip_prefix("this.").unwrap_or(object);
         let name = self.field(call, "name");
-        let harmless = !built.contains(object)
-            || ["set", "add", "put"]
-                .iter()
-                .any(|verb| name.starts_with(verb));
+        let harmless = !built.contains(object) || ["set", "add", "put"].iter().any(|verb| name.starts_with(verb));
         owned.contains(object) && harmless && self.inert_arguments(call)
     }
 
@@ -74,32 +66,24 @@ impl<'a> Source<'a> {
         built: &HashSet<&'a str>,
         checked: &HashSet<usize>,
     ) -> bool {
-        children(body)
-            .into_iter()
-            .all(|statement| match statement.kind() {
-                "line_comment" | "block_comment" => true,
-                "local_variable_declaration" => children(statement)
-                    .into_iter()
-                    .filter_map(|part| part.child_by_field_name("value"))
-                    .all(|value| {
-                        self.inert(value)
-                            || value.kind() == "method_invocation"
-                                && (self.creates_mock(value)
-                                    || self.step(value, owned, built, checked))
-                    }),
-                "expression_statement" => children(statement).into_iter().all(|call| {
-                    call.kind() == "method_invocation" && self.step(call, owned, built, checked)
+        children(body).into_iter().all(|statement| match statement.kind() {
+            "line_comment" | "block_comment" => true,
+            "local_variable_declaration" => children(statement)
+                .into_iter()
+                .filter_map(|part| part.child_by_field_name("value"))
+                .all(|value| {
+                    self.inert(value)
+                        || value.kind() == "method_invocation"
+                            && (self.creates_mock(value) || self.step(value, owned, built, checked))
                 }),
-                _ => false,
-            })
+            "expression_statement" => children(statement)
+                .into_iter()
+                .all(|call| call.kind() == "method_invocation" && self.step(call, owned, built, checked)),
+            _ => false,
+        })
     }
 
-    pub(super) fn hands_out(
-        &self,
-        root: Node<'a>,
-        mocks: &HashSet<&'a str>,
-        injected: &[&'a str],
-    ) -> bool {
+    pub(super) fn hands_out(&self, root: Node<'a>, mocks: &HashSet<&'a str>, injected: &[&'a str]) -> bool {
         let mut found = false;
         Self::walk(root, 0, &mut |node| {
             if node.kind() != "method_invocation" {
@@ -115,21 +99,9 @@ impl<'a> Source<'a> {
             let known = stubbed
                 || object == "Mockito"
                 || injected.contains(&object)
-                || [
-                    "when",
-                    "given",
-                    "verify",
-                    "reset",
-                    "verifyNoInteractions",
-                    "doReturn",
-                ]
-                .contains(&name)
+                || ["when", "given", "verify", "reset", "verifyNoInteractions", "doReturn"].contains(&name)
                 || name.starts_with("assert");
-            found |= !known
-                && self
-                    .arguments(node)
-                    .iter()
-                    .any(|one| mocks.contains(self.of(*one)));
+            found |= !known && self.arguments(node).iter().any(|one| mocks.contains(self.of(*one)));
         });
         found
     }

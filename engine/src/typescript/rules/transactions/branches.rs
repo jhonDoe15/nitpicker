@@ -29,17 +29,26 @@ fn exits_before(earlier: Node, later: Node) -> bool {
     earlier.ancestors().any(|node| {
         node.is("IfStatement")
             && node.end() <= later.start()
-            && [node.node("consequent"), node.node("alternate")].into_iter().flatten().any(|branch| branch.contains(earlier) && ends_in_exit(Some(branch)))
+            && [node.node("consequent"), node.node("alternate")]
+                .into_iter()
+                .flatten()
+                .any(|branch| branch.contains(earlier) && ends_in_exit(Some(branch)))
     })
 }
 
 /// `inExclusiveBranches`.
 pub fn in_exclusive_branches(left: Node, right: Node) -> bool {
-    let (earlier, later) = if left.start() <= right.start() { (left, right) } else { (right, left) };
+    let (earlier, later) = if left.start() <= right.start() {
+        (left, right)
+    } else {
+        (right, left)
+    };
     if exits_before(earlier, later) {
         return true;
     }
-    let Some(ancestor) = common_ancestor(left, right) else { return false };
+    let Some(ancestor) = common_ancestor(left, right) else {
+        return false;
+    };
     let branches: Vec<Node> = branches_of(ancestor).into_iter().flatten().collect();
     let left_branch = branches.iter().find(|branch| branch.contains(left));
     let right_branch = branches.iter().find(|branch| branch.contains(right));

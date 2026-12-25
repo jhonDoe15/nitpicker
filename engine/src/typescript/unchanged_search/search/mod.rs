@@ -42,7 +42,10 @@ fn goes_deeper(steps: u8) -> bool {
 
 impl<'f> Searches<'f> {
     pub fn new(flow: &'f Flow) -> Searches<'f> {
-        Searches { flow, known: RefCell::default() }
+        Searches {
+            flow,
+            known: RefCell::default(),
+        }
     }
 
     /// The nodes that run when a piece of code runs, with the callbacks that list methods take.
@@ -56,7 +59,10 @@ impl<'f> Searches<'f> {
                 if let Kind::Function(function) = code.kind(id)
                     && id != region
                     && let Some((call, _)) = self.flow.world.handed_to(module, *function)
-                    && matches!(self.flow.world.called(module, call), Called::Method { .. } | Called::Global { .. })
+                    && matches!(
+                        self.flow.world.called(module, call),
+                        Called::Method { .. } | Called::Global { .. }
+                    )
                 {
                     left.push(id);
                 }
@@ -78,22 +84,46 @@ impl<'f> Searches<'f> {
         let code = world.module(module);
         let mut found = Vec::new();
         for id in self.running(module, code.function(function).node) {
-            let Kind::Call { given, .. } = code.kind(id) else { continue };
+            let Kind::Call { given, .. } = code.kind(id) else {
+                continue;
+            };
             match world.called(module, id) {
-                Called::Project { module: home, function, receiver } => {
+                Called::Project {
+                    module: home,
+                    function,
+                    receiver,
+                } => {
                     let trail = |(index, item): (usize, &Item)| {
                         let trails = self.flow.trails(module, item.value);
-                        (index, item.value, if item.spread { after(trails, EACH) } else { trails })
+                        (
+                            index,
+                            item.value,
+                            if item.spread { after(trails, EACH) } else { trails },
+                        )
                     };
                     let given = given.iter().enumerate().map(trail).collect();
-                    found.push(Passed { to: (home, function), call: Some(id), receiver, given });
+                    found.push(Passed {
+                        to: (home, function),
+                        call: Some(id),
+                        receiver,
+                        given,
+                    });
                 }
                 Called::Method { object, name } if runs_for_each(&name) => {
-                    let named = given.first().filter(|item| !matches!(code.kind(item.value), Kind::Function(_)));
-                    let Some(to) = named.and_then(|item| self.flow.callback(module, item.value)) else { continue };
+                    let named = given
+                        .first()
+                        .filter(|item| !matches!(code.kind(item.value), Kind::Function(_)));
+                    let Some(to) = named.and_then(|item| self.flow.callback(module, item.value)) else {
+                        continue;
+                    };
                     let place = usize::from(name.starts_with("reduce"));
                     let element = after(self.flow.trails(module, object), EACH);
-                    found.push(Passed { to, call: None, receiver: None, given: vec![(place, object, element)] });
+                    found.push(Passed {
+                        to,
+                        call: None,
+                        receiver: None,
+                        given: vec![(place, object, element)],
+                    });
                 }
                 _ => {}
             }
@@ -124,38 +154,55 @@ impl<'f> Searches<'f> {
 
     /// The search of a function that this one calls with something it was given.
     fn inner(&self, target: Target) -> Option<Search> {
-        self.passed(target).into_iter().filter(|passed| passed.to != target).find_map(|passed| {
-            let inner = self.of(passed.to)?;
-            let from = |origin: &Origin| -> Trails {
-                match origin {
-                    Origin::Parameter(home, function, index) if (*home, *function) == passed.to => {
-                        let given = passed.given.iter().find(|(place, ..)| place == index);
-                        given.map_or_else(Trails::new, |(_, _, trails)| trails.clone())
+        self.passed(target)
+            .into_iter()
+            .filter(|passed| passed.to != target)
+            .find_map(|passed| {
+                let inner = self.of(passed.to)?;
+                let from = |origin: &Origin| -> Trails {
+                    match origin {
+                        Origin::Parameter(home, function, index) if (*home, *function) == passed.to => {
+                            let given = passed.given.iter().find(|(place, ..)| place == index);
+                            given.map_or_else(Trails::new, |(_, _, trails)| trails.clone())
+                        }
+                        Origin::This => match passed.receiver {
+                            Some(object) => self.flow.trails(target.0, object),
+                            None => Trails::new(),
+                        },
+                        other => Trails::from([Trail {
+                            origin: *other,
+                            steps: 0,
+                        }]),
                     }
-                    Origin::This => match passed.receiver {
-                        Some(object) => self.flow.trails(target.0, object),
-                        None => Trails::new(),
-                    },
-                    other => Trails::from([Trail { origin: *other, steps: 0 }]),
-                }
-            };
-            let over = inner.over.iter().flat_map(from).map(|trail| trail.origin);
-            let over: BTreeSet<Origin> = over.filter(|origin| self.can_grow(origin)).collect();
-            (!over.is_empty()).then_some(Search { by: inner.by, over })
-        })
+                };
+                let over = inner.over.iter().flat_map(from).map(|trail| trail.origin);
+                let over: BTreeSet<Origin> = over.filter(|origin| self.can_grow(origin)).collect();
+                (!over.is_empty()).then_some(Search { by: inner.by, over })
+            })
     }
 
     /// Whether a call searches something that can grow, and which function does it.
     pub fn at(&self, module: usize, call: Id) -> Option<(Target, Search)> {
         let world = &self.flow.world;
-        let Called::Project { module: home, function, receiver } = world.called(module, call) else { return None };
+        let Called::Project {
+            module: home,
+            function,
+            receiver,
+        } = world.called(module, call)
+        else {
+            return None;
+        };
         let code = world.module(module);
-        let Kind::Call { given, .. } = code.kind(call) else { return None };
+        let Kind::Call { given, .. } = code.kind(call) else {
+            return None;
+        };
         let search = self.of((home, function))?;
         let grows = search.over.iter().any(|origin| match origin {
             Origin::Parameter(of, by, index) if (*of, *by) == (home, function) => match given.get(*index) {
                 Some(item) => !world.is_fixed(module, item.value),
-                None => given.iter().any(|item| item.spread && !world.is_fixed(module, item.value)),
+                None => given
+                    .iter()
+                    .any(|item| item.spread && !world.is_fixed(module, item.value)),
             },
             Origin::This => receiver.is_some_and(|object| !world.is_fixed(module, object)),
             _ => true,
