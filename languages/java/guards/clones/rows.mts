@@ -32,6 +32,10 @@ function linesOfMembers(side: OutlinedWindow, isWanted: (member: Member) => bool
 
 type Rows = { readonly texts: readonly string[]; readonly holdsLiterals: boolean };
 
+function isRow(text: string, declared: boolean): boolean {
+  return declared || REGISTRATION.test(text) || CALL_OPENING.test(text);
+}
+
 function rowsOf(side: OutlinedWindow): Rows | undefined {
   const headers = linesOfMembers(side, ({ kind }) => kind === 'header');
   const declarations = linesOfMembers(side, isRowMember);
@@ -45,12 +49,7 @@ function rowsOf(side: OutlinedWindow): Rows | undefined {
       continue;
     }
     const isLiteral = LITERAL_ROW.test(text);
-    if (!(
-      isLiteral ||
-      declarations.has(line) ||
-      REGISTRATION.test(text) ||
-      CALL_OPENING.test(text)
-    )) {
+    if (!(isLiteral || isRow(text, declarations.has(line)))) {
       return undefined;
     }
     holdsLiterals ||= isLiteral;

@@ -20,9 +20,10 @@ function readNoFile(report: unknown): boolean {
 
 function expectedFiles(projectRoot: string, config: JscpdConfig): string[] {
   const ignored = listOf(config['ignore']).map((glob) => globMatcher(textOf(glob)));
-  const extensions = listOf(config['format']).flatMap(
-    (format) => FORMAT_EXTENSIONS[textOf(format)] ?? [],
-  );
+  const formats = new Set(listOf(config['format']).map(textOf));
+  const extensions = Object.entries(FORMAT_EXTENSIONS)
+    .filter(([format]) => formats.has(format))
+    .flatMap(([, names]) => names);
   return sourceFilesUnder(projectRoot, config.path, extensions).filter(
     (file) =>
       !ignored.some((pattern) => pattern.test(file)) &&

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { javascriptUnits } from '../../near-duplicates/test-support/javascript.mts';
+import { localValueAdvice } from './local-values.mts';
 import { nearDuplicateFindings } from './near-duplicates.mts';
+import type { NearSide } from './near-types.mts';
+import { required } from '../../values/required.mts';
 
 const PASSED =
   'Extract one function that takes the differing values as parameters, and call it from both places.';
@@ -13,7 +16,7 @@ function functionOf(signature: string, body: string): string {
   return `function ${signature} {\n${body}\n}\n`;
 }
 
-function adviceFor(source: string): string {
+function messagesFor(source: string): string[] {
   const units = javascriptUnits(source, { file: 'src/copies.js' }).map(
     ({ file, name, start, end, tree }) => ({
       file,
@@ -26,7 +29,11 @@ function adviceFor(source: string): string {
     }),
   );
   const context = { analyzerName: 'reuse', isExcepted: () => false };
-  const messages = nearDuplicateFindings(units, context).map(({ message }) => message);
+  return nearDuplicateFindings(units, context).map(({ message }) => message);
+}
+
+function adviceFor(source: string): string {
+  const messages = messagesFor(source);
   expect(messages).toHaveLength(1);
   return messages.join('').replace(/^.*?\. (?=Extract )| If this is intended.*$/gu, '');
 }
@@ -114,6 +121,16 @@ describe('the advice for values that a caller cannot pass', () => {
     expect(advice).toBe(asFunction('total'));
   });
 
+  it('asks for no function where the copies differ in no value', () => {
+    const messages = messagesFor(
+      functionOf('zoomIn(elements, state)', zoom('state.zoom')) +
+        functionOf('zoomOut(elements, state)', zoom('state.zoom')),
+    );
+
+    expect(messages).toHaveLength(1);
+    expect(messages.join('')).not.toContain('as a function');
+  });
+
   it('keeps the short advice where the value reads only parameters, which the caller has', () => {
     const advice = adviceFor(
       functionOf('zoomIn(elements, state)', zoom('state.zoom + STEP')) +
@@ -130,5 +147,36 @@ describe('the advice for values that a caller cannot pass', () => {
     );
 
     expect(advice).toBe(PASSED);
+  });
+});
+
+function unitOf(source: string): NearSide {
+  const [unit] = javascriptUnits(source, { file: 'src/copies.js' });
+  return { ...required(unit, 'a unit'), tokens: 10, final: false, side: 0 };
+}
+
+function bodyOf({ tree }: NearSide): NearSide['tree'] {
+  return required(tree.children.at(-1), 'a body');
+}
+
+function adviceAbout(body: string, copy: NearSide): string {
+  const read = bodyOf(unitOf(`function read(rows) {\n  ${body}\n}\n`));
+  return localValueAdvice([{ a: read, b: read, passable: true }], [copy]);
+}
+
+describe('the names a differing value declares or a copy passes in', () => {
+  const caller = unitOf('function open(rows) {\n  return rows;\n}\n');
+
+  it('leaves out the error that the value catches itself', () => {
+    const body = 'try { return rows[0]; } catch (error) { return error; }';
+
+    expect(adviceAbout(body, caller)).toBe('');
+  });
+
+  it('counts no parameter of a copy that is not a function', () => {
+    const block = { ...caller, tree: bodyOf(caller) };
+
+    expect(adviceAbout('return rows;', block)).toContain('reads rows as a function');
+    expect(adviceAbout('return rows;', caller)).toBe('');
   });
 });
