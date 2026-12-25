@@ -7,10 +7,10 @@ import {
   scope,
   sourceFile,
   type Loose,
-} from '../../spring-test-facts.mts';
+} from '../../test-support/spring-test-facts.mts';
 import { listOf } from '../../../../../../../../shared/values/readers.mts';
 import { collectionFetches } from '../fetches.mts';
-import { annotation, imported, reportedBy } from './data-findings.mts';
+import { annotation, imported, reportedBy } from './test-support/data-findings.mts';
 
 const PERSISTENCE = 'jakarta.persistence';
 const DATA = 'org.springframework.data.jpa.repository';

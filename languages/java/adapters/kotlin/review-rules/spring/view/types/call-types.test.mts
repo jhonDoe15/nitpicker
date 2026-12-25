@@ -7,7 +7,7 @@ import {
   parameter,
   springViews,
   type Loose,
-} from '../../spring-test-facts.mts';
+} from '../../test-support/spring-test-facts.mts';
 
 const ITEMS = 'List<Item>';
 const ANY_LIST = 'List<Any>';

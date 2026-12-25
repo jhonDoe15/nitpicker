@@ -1,0 +1,304 @@
+## the head is found at once
+    void head(PriorityQueue<Node> queue) {
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                queue.add(next);
+            }
+            queue.remove(queue.peek());
+        }
+    }
+## the head was read into a variable before
+    void peeked(PriorityQueue<Node> queue) {
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                queue.add(next);
+            }
+            Node head = queue.element();
+            if (head.cost == node.cost) {
+                queue.remove(head);
+            }
+        }
+    }
+## the search ends the work
+    boolean reaches(Node start, Node goal) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                queue.add(next);
+            }
+            if (node == goal) {
+                return queue.contains(start);
+            }
+        }
+        return false;
+    }
+## before and after the loop
+    void around(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        use(queue.contains(start));
+        while (!queue.isEmpty()) {
+            for (Node next : queue.poll().next) {
+                queue.add(next);
+            }
+        }
+        use(queue.contains(start));
+    }
+## a set beside the queue answers
+    void beside(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        Set<Node> waiting = new HashSet<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            waiting.remove(node);
+            for (Node next : node.next) {
+                if (!waiting.contains(next)) {
+                    waiting.add(next);
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## a sorted set as the queue
+    void sorted(Node start) {
+        TreeSet<Node> queue = new TreeSet<>(BY_COST);
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.pollFirst();
+            for (Node next : node.next) {
+                queue.remove(next);
+                next.cost = node.cost + 1;
+                queue.add(next);
+            }
+        }
+    }
+## a linked set as the queue
+    void ordered(Node start) {
+        LinkedHashSet<Node> queue = new LinkedHashSet<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.removeFirst();
+            for (Node next : node.next) {
+                if (!queue.contains(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## a queue of its own class may find an element at once
+    static class IndexedHeap extends PriorityQueue<Node> {
+        private final Set<Node> inside = new HashSet<>();
+
+        @Override
+        public boolean contains(Object node) {
+            return inside.contains(node);
+        }
+    }
+
+    void indexed(Node start) {
+        IndexedHeap heap = new IndexedHeap();
+        PriorityQueue<Node> same = new IndexedHeap();
+        heap.add(start);
+        while (!heap.isEmpty()) {
+            Node node = heap.poll();
+            same.poll();
+            for (Node next : node.next) {
+                if (!heap.contains(next) && !same.contains(next)) {
+                    heap.add(next);
+                    same.add(next);
+                }
+            }
+        }
+    }
+## a queue whose class is not known here
+    void unknown(Queue<Node> queue) {
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                if (!queue.contains(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## the queue belongs to another object
+    static class Lane {
+        final ArrayDeque<Node> queue = new ArrayDeque<>();
+    }
+
+    void lanes(Node start, List<Lane> lanes) {
+        ArrayDeque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Lane lane : lanes) {
+                queue.add(node);
+                use(lane.queue.contains(node));
+            }
+        }
+    }
+## removed later, when a job is cancelled
+    void cancelled(Node start, ExecutorService executor) {
+        ConcurrentLinkedQueue<Node> queue = new ConcurrentLinkedQueue<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                queue.add(next);
+                executor.submit(() -> queue.remove(next));
+            }
+        }
+    }
+## taken back only after a failure
+    void failed(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                queue.add(next);
+                try {
+                    use(next);
+                } catch (IllegalStateException e) {
+                    queue.remove(next);
+                }
+            }
+        }
+    }
+## an assertion that production does not run
+    void asserted(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            for (Node next : node.next) {
+                assert !queue.contains(next);
+                queue.add(next);
+            }
+        }
+    }
+## a list that is read by position
+    void positions(LinkedList<Integer> queue, Node start, int index) {
+        while (!queue.isEmpty()) {
+            int id = queue.poll();
+            queue.remove(index);
+            queue.remove(start.id);
+            for (Node next : start.next) {
+                queue.add(next.id + id);
+            }
+        }
+    }
+## the next level is a list that this loop never takes from
+    void frontier(Node start) {
+        Deque<Node> level = new ArrayDeque<>(List.of(start));
+        while (!level.isEmpty()) {
+            Deque<Node> below = new ArrayDeque<>();
+            for (Node node : level) {
+                for (Node next : node.next) {
+                    if (!below.contains(next)) {
+                        below.add(next);
+                    }
+                }
+            }
+            level = below;
+        }
+    }
+## outdated entries are skipped, and a new entry is offered
+    record Entry(Node node, int cost) {}
+
+    void skipped(Node start) {
+        PriorityQueue<Entry> queue = new PriorityQueue<>(Comparator.comparingInt(Entry::cost));
+        queue.add(new Entry(start, 0));
+        while (!queue.isEmpty()) {
+            Entry entry = queue.poll();
+            if (entry.cost() > entry.node().cost) {
+                continue;
+            }
+            for (Edge edge : entry.node().edges) {
+                int cost = entry.cost() + edge.cost();
+                if (cost < edge.to().cost) {
+                    edge.to().cost = cost;
+                    queue.add(new Entry(edge.to(), cost));
+                }
+            }
+        }
+    }
+## a scheduler removes one job on request
+    private final PriorityBlockingQueue<Node> jobs = new PriorityBlockingQueue<>();
+
+    boolean cancel(Node job) {
+        return jobs.remove(job);
+    }
+
+    void run() throws InterruptedException {
+        while (true) {
+            Node job = jobs.take();
+            for (Node next : job.next) {
+                jobs.add(next);
+            }
+        }
+    }
+## a queue without a name for its class
+    void anonymous(Node start) {
+        Set<Node> inside = new HashSet<>();
+        Queue<Node> queue = new ArrayDeque<>() {
+            @Override
+            public boolean contains(Object node) {
+                return inside.contains(node);
+            }
+        };
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            for (Node next : queue.poll().next) {
+                if (!queue.contains(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## the queue is replaced by one from outside
+    void replaced(Queue<Node> given) {
+        Queue<Node> queue = new ArrayDeque<>();
+        if (given != null) {
+            queue = given;
+        }
+        while (!queue.isEmpty()) {
+            for (Node next : queue.poll().next) {
+                if (!queue.contains(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+    }
+## a parameter hides the field
+    private final Deque<Node> open = new ArrayDeque<>();
+
+    void hidden(TreeSet<Node> open) {
+        while (!open.isEmpty()) {
+            for (Node next : open.pollFirst().next) {
+                if (!open.contains(next)) {
+                    open.add(next);
+                }
+            }
+        }
+    }
+## a labelled break ends the whole search
+    void labelled(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        search:
+        while (!queue.isEmpty()) {
+            for (Node next : queue.poll().next) {
+                queue.add(next);
+                if (next.open) {
+                    queue.remove(next);
+                    break search;
+                }
+            }
+        }
+    }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fn, klass, property } from '../spring-test-facts.mts';
-import { annotation, invocation, memberScopes, reported } from '../rules/unit/rule-facts.mts';
+import { fn, klass, property } from '../test-support/spring-test-facts.mts';
+import {
+  annotation,
+  invocation,
+  memberScopes,
+  reported,
+} from '../rules/unit/test-support/rule-facts.mts';
 
 const COMPONENT = annotation('org.springframework.stereotype.Component');
 

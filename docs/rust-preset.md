@@ -320,9 +320,27 @@ and the preset applies the limits of the other presets: more than 50 lines, 15 s
 nesting deeper than 2, more than 3 parameters (`self` does not count, like the Java and Go receiver) and cyclomatic complexity above 15 (every branch, loop, `&&`, `||`, match arm past the first and guard)
 (`structure/function-lines-limit`, `function-statements-limit`, `function-control-nesting-limit`,
 `function-parameters-limit`, `function-complexity-limit`), with the same exceptions. Near-duplicate
-functions are found with the shared proofs (`structure/near-duplicate`). Both need the engine: with
+functions are found with the shared proofs (`structure/near-duplicate`), exact copies included, since
+no other Rust check reports those. Both need the engine: with
 `NITPICKER_ENGINE=off` or no engine binary for the platform, the run says so in a notice and does
 not check them.
+
+`near-duplicate` compares a called name, constant or type by the item it stands for, not by its
+spelling. The same helper under two paths is no difference, and helpers of the same name in two
+modules are two, unless their definitions are equal. The same holds for `self.x()` and `Self::x` when
+the type declares `x` in an `impl` block without a trait in the same module. A name from a glob import
+or a macro is compared by its spelling, and so is a method of a trait. These pairs are not reported:
+
+- Functions that use one name for different items, or whose signatures do. Equal lines around such a
+  use are still reported when they are long enough on their own.
+- Queries on two tables, or on two columns of one table, of a `table!` schema module. For a
+  schema the engine cannot read, one of the two functions has to name the `table` of the module.
+- `From`, `TryFrom` and `Into` methods that convert different types. Two conversions from one type
+  into types of the project are still compared.
+- Functions that only hand their arguments on to another function, or only copy or convert the
+  fields of one value.
+- Functions in `examples/` and in `build.rs`, which cannot share code with the crate, and in
+  generated files.
 
 ## Conditions
 

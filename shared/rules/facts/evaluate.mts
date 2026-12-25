@@ -111,6 +111,7 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     nearDuplicateFindings(unitsOf(facts), context, {
       proveLogic: proveSameLogicWith(solverAnswers()),
       withoutEngine: options.withoutEngine === 'notice' ? 'notice' : 'javascript',
+      exactCopies: options.exactCopies === 'reported' ? 'reported' : 'left-to-duplicate-clone',
     }),
   'decided-condition': ({ facts, context, options }) =>
     decidedAhead(
