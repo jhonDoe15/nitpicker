@@ -1,0 +1,74 @@
+=== an Express shop with right and wrong routes in one file
+--- server/index.ts
+import express, { type Request, type Response } from 'express';
+import Razorpay from 'razorpay';
+import Stripe from 'stripe';
+import { db } from './db';
+import { requireUser } from './session';
+const app = express();
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2024-06-20' });
+const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_ID!, key_secret: process.env.RAZORPAY_SECRET! });
+const SHIPPING = { standard: 499, express: 1499 };
+const currency = 'usd';
+app.use(express.json());
+
+app.get('/api/products', async (req: Request, res: Response) => {
+  const limit = Number(req.query.limit ?? 20);
+  res.json(await db.product.findMany({ take: limit }));
+});
+
+app.post('/api/products/:id/buy', requireUser, async (req: Request, res: Response) => {
+  const product = await db.product.findUnique({ where: { id: req.params.id } });
+  if (!product) {
+    return res.status(404).json({ message: 'Not found' });
+  }
+  const amount = product.price * Number(req.body.quantity) + SHIPPING[req.body.shipping];
+  const intent = await stripe.paymentIntents.create({ amount, currency, metadata: { productId: product.id } });
+  return res.json({ clientSecret: intent.client_secret });
+});
+
+app.post('/api/cart/buy', requireUser, async (req: Request, res: Response) => {
+  const { items, shipping, total } = req.body;
+  if (!Array.isArray(items) || items.length === 0 || total <= 0) {
+    return res.status(400).json({ message: 'The cart is empty' });
+  }
+  const amount = Math.round(total * 100) + SHIPPING[shipping];
+  const order = await db.order.create({ data: { userId: req.user.id, total, items: { create: items } } });
+  const intent = await stripe.paymentIntents.create({ amount: «amount», currency, metadata: { orderId: order.id } });
+  return res.json({ clientSecret: intent.client_secret });
+});
+
+app.post('/api/cart/razorpay', requireUser, async (req: Request, res: Response) => {
+  const { items, total } = req.body;
+  const products = await db.product.findMany({ where: { id: { in: items.map((item) => item.id) } } });
+  const prices = new Map(products.map((product) => [product.id, product.price]));
+  const expected = items.reduce((sum, item) => sum + prices.get(item.id) * item.quantity, 0);
+  if (expected !== total) {
+    return res.status(409).json({ message: 'A price has changed' });
+  }
+  return res.json(await razorpay.orders.create({ amount: total * 100, currency: 'INR' }));
+});
+
+app.post('/api/courses/razorpay', requireUser, async (req: Request, res: Response) => {
+  const { courseId, amount } = req.body;
+  const course = await db.course.findUnique({ where: { id: courseId } });
+  if (!course) {
+    return res.status(404).json({ message: 'Not found' });
+  }
+  const options = { amount: «amount * 100», currency: 'INR', receipt: `course_${courseId}` };
+  return res.json(await razorpay.orders.create(options));
+});
+
+app.post('/api/tips', requireUser, async (req: Request, res: Response) => {
+  const { orderId, amount } = req.body;
+  const intent = await stripe.paymentIntents.create({ amount, currency, metadata: { orderId } });
+  res.json({ clientSecret: intent.client_secret });
+});
+
+app.post('/api/orders/:id/refund', requireUser, async (req: Request, res: Response) => {
+  const order = await db.order.findUnique({ where: { id: req.params.id } });
+  await stripe.refunds.create({ payment_intent: order.paymentId, amount: req.body.price });
+  res.sendStatus(204);
+});
+
+app.listen(3000);

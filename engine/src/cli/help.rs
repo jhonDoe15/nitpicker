@@ -198,6 +198,8 @@ nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --f
 nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>"),
     internal("unrounded-cents", "prices turned into cents without rounding (not built yet)", "\
 nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
+    internal("payment-amount-from-request", "payments whose amount the caller of a route sets", "\
+nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("work-outlives-timeout", "work that goes on after its timeout and does harm", "\

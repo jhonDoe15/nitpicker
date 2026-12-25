@@ -1,4 +1,5 @@
-//! A rule ready to run. A request parses each of its rules once, and every worker thread runs a copy of the result.
+//! A rule ready to run. Each rule of a kept set (`prepared`) is parsed once, and every worker thread runs a
+//! copy of the result.
 use super::super::coded;
 use super::super::xpath::parse::Expr;
 use super::super::xpath::value::{Bound, Env, Item, Seq};
