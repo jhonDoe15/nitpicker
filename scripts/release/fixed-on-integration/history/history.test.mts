@@ -39,6 +39,7 @@ beforeAll(() => {
     'rewritten',
   );
   commit('Squashed title (#1) (#8)');
+  commit('Follow-up to it (#8)');
   commits.main = commit('Merge pull request #9 from o/not-a-merge');
   git(origin, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   git(origin, 'checkout', '-q', '-b', 'topic');
@@ -84,6 +85,7 @@ describe('local history', () => {
   it.each([
     ['a merge of its branch', pullRequest(5, 'gone', 'Any', 'claude/five'), true],
     ['a commit with its title and number', pullRequest(8, 'gone', 'Squashed title (#1)'), true],
+    ['a later commit with its title and number', pullRequest(8, 'gone', 'Follow-up to it'), true],
     ['only a merge of another branch', pullRequest(5, 'gone', 'Any', 'claude/other'), false],
     ['only another title with its number', pullRequest(8, 'gone', 'Different'), false],
     ['only its title with another number', pullRequest(2, 'gone', 'Squashed title'), false],
