@@ -89,6 +89,19 @@ describe('Kotlin trees for near-duplicate detection', () => {
     ]);
   });
 
+  it('reads a type written with its package as the imported one', () => {
+    const imported = 'import java.util.Objects\nfun f(a: Any) = Objects.hash(a)\n';
+    const written = 'fun f(a: Any) = java.util.Objects.hash(a)\n';
+    const own = 'fun f(java: Shop) = java.util.Objects.hash(java)\n';
+    const [first, second, third] = [imported, written, own].map((text) =>
+      namesIn(present(unitsOf(text, 'A.kt')[0]).tree),
+    );
+
+    expect(first).toEqual(['a', 'java.util.Objects']);
+    expect(second).toEqual(first);
+    expect(third).toEqual(['java']);
+  });
+
   it('reports a type-only difference as type parameters', () => {
     expect(holes(findingFor('maxFloat'))).toEqual([
       ['type', 'Double', 'Float'],

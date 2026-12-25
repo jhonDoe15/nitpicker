@@ -133,6 +133,11 @@ fn has_word(text: &str, word: &str) -> bool {
     })
 }
 
+/// Whether `name` is an identifier whose first letter passes `first`.
+fn starts_with(name: &str, first: impl Fn(char) -> bool) -> bool {
+    name.starts_with(first) && name.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '_')
+}
+
 #[derive(Default)]
 struct MemberNames {
     fields: Vec<String>,
@@ -195,6 +200,18 @@ impl Names<'_> {
         }
         let value = self.scope.fields.get(name).or_else(|| self.file.imported.get(name)).cloned().unwrap_or_else(|| name.to_string());
         TreeNode { kind: "name", value: Some(value), binding: Some("free"), text: Some(name.to_string()), unstable: self.is_unstable(name).then_some(true), ..TreeNode::default() }
+    }
+
+    /// The name of the type that `written` spells out with its package, unless it starts at a name of the unit.
+    pub fn qualified_type(&self, written: &str) -> Option<String> {
+        let name = stripped(written);
+        let (path, simple) = name.rsplit_once('.')?;
+        let (root, packages) = path.split_once('.')?;
+        let is_written = starts_with(root, |first| first.is_ascii_lowercase())
+            && starts_with(simple, |first| first.is_ascii_uppercase())
+            && packages.split('.').all(|part| starts_with(part, |first| first.is_ascii_lowercase()) && !part.contains(|letter: char| letter.is_ascii_uppercase()));
+        let is_own = self.bound.contains(root) || self.scope.fields.contains_key(root);
+        (is_written && !is_own).then_some(name)
     }
 
     /// The tree node of a method called without a receiver, without its place.
