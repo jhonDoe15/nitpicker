@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { coverageMetricFinding } from '../../../../shared/ingest/report-records.mts';
 import { ingestCoverageJson } from './coverage-json.mts';
-import { baseMoves, comparisonKey } from './test-support/comparison-views.mts';
+import { baseMoves, comparisonKey } from '../../../../core/diff/comparison/fingerprint.mts';
 
 const report = readFileSync(path.join(import.meta.dirname, '..', 'fixtures/coverage.json'), 'utf8');
 

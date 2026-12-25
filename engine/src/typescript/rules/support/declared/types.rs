@@ -34,12 +34,12 @@ fn past_element(mut steps: Vec<Step>) -> Option<Vec<Step>> {
 }
 
 /// `patternRoute`: from a declared name or pattern to its type, the pattern around it or the value it takes apart.
-fn pattern_route<'s>(imported: bool, node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<Step>)> {
+fn pattern_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<Step>)> {
     let stated = node.node("typeAnnotation").filter(|_| !node.is("AssignmentPattern"));
     if let Some(stated) = stated.and_then(|stated| stated.node("typeAnnotation")) {
         return Some((stated, steps));
     }
-    let parent = node.parent().filter(|_| !imported)?;
+    let parent = node.parent()?;
     match parent.kind() {
         "AssignmentPattern" => Some((parent, steps)),
         "Property" => Some((parent.parent()?, toward(key_of(parent).map(Step::Member), steps)?)),
@@ -58,7 +58,7 @@ fn pattern_route<'s>(imported: bool, node: Node<'s>, steps: Vec<Step>) -> Option
 }
 
 /// The next node in the same file, for the kinds that do not name a declaration.
-fn local_route<'s>(imported: bool, node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<Step>)> {
+fn local_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<Step>)> {
     match node.kind() {
         "TSArrayType" => Some((node.node("elementType")?, past_element(steps)?)),
         "TSTypeOperator" => {
@@ -82,7 +82,7 @@ fn local_route<'s>(imported: bool, node: Node<'s>, steps: Vec<Step>) -> Option<(
             Some((value, steps[1..].to_vec()))
         }
         "MemberExpression" => Some((node.node("object")?, toward(member_step(node), steps)?)),
-        "ArrayPattern" | "AssignmentPattern" | "ObjectPattern" => pattern_route(imported, node, steps),
+        "ArrayPattern" | "AssignmentPattern" | "ObjectPattern" => pattern_route(node, steps),
         "TSAsExpression" => {
             let kept = if is_const_assertion(node) { "expression" } else { "typeAnnotation" };
             Some((node.node(kept)?, steps))
@@ -126,7 +126,7 @@ fn reference(module: Module, node: Node, steps: Vec<Step>, visit: Visit) -> Opti
 fn named(module: Module, node: Node, steps: &[Step], visit: Visit) {
     declaration_of(module, node, &mut |declared| match declared {
         Declared::Here(module, definition) => {
-            if let Some((node, steps)) = pattern_route(module.imported, definition.name, steps.to_vec()) {
+            if let Some((node, steps)) = pattern_route(definition.name, steps.to_vec()) {
                 visit(module, node, steps);
             }
         }
@@ -151,7 +151,7 @@ fn next(module: Module, node: Node, steps: Vec<Step>, visit: Visit) -> Option<St
             });
         }
         _ => {
-            let (node, steps) = local_route(module.imported, node, steps)?;
+            let (node, steps) = local_route(node, steps)?;
             visit(module, node, steps);
         }
     }

@@ -1,4 +1,4 @@
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 

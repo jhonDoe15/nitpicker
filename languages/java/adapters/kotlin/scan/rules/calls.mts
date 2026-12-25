@@ -7,7 +7,8 @@ import {
 import { isCompositionRoot, literalAt, literalsIn } from '../kotlin-source.mts';
 import { logCalls } from '../log-calls.mts';
 import { operands } from '../logging/log-format-rules.mts';
-import { isConstantExpression, templatePieces } from '../security/sql-values.mts';
+import { isConstantExpression } from '../security/sql-values.mts';
+import { templatePieces } from '../security/sql-templates.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { ReportedCall } from '../log-calls.mts';
 import type { Span } from '../typed/rule-shapes.mts';

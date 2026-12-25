@@ -1,15 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { inModule as inModuleUntyped } from '../../builds/paths/module-path.mts';
-import {
-  kotlinModules as kotlinModulesUntyped,
-  readKotlinMetrics as readKotlinMetricsUntyped,
-} from '../kotlin/kotlin-metrics.mts';
-import { outerClass as outerClassUntyped, packageOf } from '../../ingest/class-names.mts';
+import { inModule } from '../../builds/paths/module-path.mts';
+import { kotlinModules, readKotlinMetrics } from '../kotlin/kotlin-metrics.mts';
+import { outerClass, packageOf } from '../../ingest/class-names.mts';
 import { parseJdeps } from '../metrics/java-coupling.mts';
-import type { Metrics } from '../kotlin/kotlin-metrics.mts';
-import type { KotlinModules } from '../metrics/java-coupling-types.mts';
-import { readDeclarations as readDeclarationsUntyped } from '../review-rules/source-declarations.mts';
+import { readDeclarations } from '../review-rules/source-declarations.mts';
 import type {
   ClassEdge,
   ClassEntry,
@@ -26,15 +21,6 @@ type ProjectRead = {
   readonly names: string[];
   readonly classes: ClassEntry[];
 };
-
-const inModule: (modulePath: string | undefined, relativePath: string) => string = inModuleUntyped;
-const readKotlinMetrics: (reportRoot: string) => Metrics = readKotlinMetricsUntyped;
-const kotlinModules: (metrics: Metrics) => KotlinModules = kotlinModulesUntyped;
-const outerClass: (className: string) => string = outerClassUntyped;
-const readDeclarations: (
-  projectRoot: string,
-  roots: readonly string[],
-) => ReadonlyMap<string, { readonly file: string }> = readDeclarationsUntyped;
 
 const MAIN_EDGES = 'jdeps.txt';
 const MAIN_CLASSES = 'jdeps-classes.txt';

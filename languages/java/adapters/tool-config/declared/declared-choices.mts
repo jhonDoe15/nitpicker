@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  ignoredConfigNotice as untypedIgnoredConfigNotice,
-  precedenceLayers as untypedPrecedenceLayers,
+  ignoredConfigNotice,
+  precedenceLayers as layersOf,
 } from '../../../../../shared/conventions/tool-precedence.mts';
 import { fieldOf, messageOf, textOf } from '../../../../../shared/values/readers.mts';
 import type {
@@ -21,12 +21,9 @@ import { PIT } from './pit-declared.mts';
 import { SPOTBUGS } from './spotbugs-declared.mts';
 import { TESTS } from './test-retries-declared.mts';
 
-const layersOf: (precedence?: string[]) => PrecedenceLayers = untypedPrecedenceLayers;
 function precedenceLayers(precedence: readonly string[] | undefined): PrecedenceLayers {
   return layersOf(precedence === undefined ? undefined : [...precedence]);
 }
-
-const ignoredConfigNotice: (ignored: string, tool: string) => string = untypedIgnoredConfigNotice;
 
 type DeclaredTool = (typeof BUILD_DECLARED_TOOLS)[number];
 

@@ -1,7 +1,7 @@
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { PARAMETER_MUTATION } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { closingIndex, splitArguments } from '../kotlin-source.mts';
 import { enclosingOpens, hasModifier, isMemberLevel } from './declarations.mts';
 import type { Range, Scanned, Subjected } from '../typed/scan-shapes.mts';

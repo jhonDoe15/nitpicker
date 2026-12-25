@@ -5,7 +5,7 @@ import {
   type JavaSource,
   type Member,
 } from '../../source-facts/java-model.mts';
-import { escapeRegExp as escapeRegExpUntyped } from '../../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type { SourceIndex } from '../../source-facts/source-index.mts';
 import {
   classTable,
@@ -14,13 +14,15 @@ import {
   type Located,
   type Resolved,
 } from './class-lineage.mts';
-import { PARENTHESES, balancedEnd, callShape, isClosedMember } from './call-shape.mts';
+import {
+  PARENTHESES,
+  balancedEnd,
+} from '../../../../../../shared/source-text/brackets/balanced.mts';
+import { callShape, isClosedMember } from './call-shape.mts';
 import { ABSENT, LISTED, NOT_A_LOCAL, RETURNS } from './results/step-names.mts';
 import { runsLambda, soleLocal } from './jdk-functions.mts';
 import { playOneCalls } from './play-one.mts';
 import { branchEnds, guardAt, owners, statements, topLevel } from './type-text.mts';
-
-const escapeRegExp: (value: string) => string = escapeRegExpUntyped;
 
 const TYPE = String.raw`[A-Za-z_$][\w$.]*(?:\s*<[^;{}=]*>)?(?:\s*\[\s*\])*`;
 const LAMBDA = String.raw`\s*(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*->\s*\{`;

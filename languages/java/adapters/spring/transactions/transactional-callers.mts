@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { escapeRegExp } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import {
   offsetOf,
   pathInside,

@@ -24,9 +24,6 @@ import {
 type BodyFinding = JavaFinding & {
   readonly location: { readonly line: number; readonly column: number };
 };
-
-const readSourceText: (projectRoot: string) => (file: string) => string | undefined =
-  sourceTextReader;
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const maven = process.env['NITPICKER_MAVEN'];
@@ -97,7 +94,7 @@ function reportedViolations(reportDir: string, projectRoot: string): string[] {
     withoutUnconstrainedBodies(findings, {
       projectRoot,
       roots: [SOURCE_ROOT],
-      readText: readSourceText(projectRoot),
+      readText: sourceTextReader(projectRoot),
     }),
     { projectRoot, sourceRoots: [SOURCE_ROOT] },
   )

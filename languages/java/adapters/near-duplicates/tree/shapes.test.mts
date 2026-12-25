@@ -38,6 +38,21 @@ describe('the shapes of Java code', () => {
       'try (R r = o()) { go(); }',
       'block(statement=try(declare(type=R name=r call(name=#o())) block(evaluate(call(name=#go())))))',
     ],
+    [
+      'java.util.Objects.hash(a);',
+      'block(evaluate(call(member=hash(name=java.util.Objects) name=a)))',
+    ],
+    [
+      'Shop shop = s(); shop.part.Size.go();',
+      'block(declare(type=Shop name=shop call(name=#s())) ' +
+        'evaluate(call(member=go(member=Size(member=part(name=shop))))))',
+    ],
+    ['a.Size.go();', 'block(evaluate(call(member=go(member=Size(name=a)))))'],
+    ['this.shop.Size.go();', 'block(evaluate(call(member=go(member=Size(member=shop(this))))))'],
+    [
+      'super.shop.Size.go();',
+      'block(evaluate(call(member=go(member=Size(member=shop(name=super))))))',
+    ],
   ])('converts %s', (statement, shape) => {
     expect(bodyOf(statement)).toBe(shape);
   });

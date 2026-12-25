@@ -7,9 +7,9 @@ import {
   gate,
   newFindings,
   removeWorkspace,
-  rustRepository,
+  committedRepository,
   toolErrors,
-} from './test-support/rust-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import {
   CRATE_FILES,
   FEATURE_CHANGE,
@@ -62,11 +62,11 @@ describe.skipIf(!rustE2eEnabled)('Rust preset source-only runs', () => {
 
   beforeAll(() => {
     workspace = createWorkspace();
-    sourceOnly = rustRepository(workspace, SOURCE_ONLY_CRATE_FILES);
+    sourceOnly = committedRepository(workspace, SOURCE_ONLY_CRATE_FILES);
     commitBranch(sourceOnly, 'wide', WIDE_CHANGE);
     commitBranch(sourceOnly, 'green', GREEN_CHANGE);
     commitBranch(sourceOnly, 'features', FEATURE_CHANGE);
-    full = rustRepository(workspace, CRATE_FILES);
+    full = committedRepository(workspace, CRATE_FILES);
     commitBranch(full, 'wide', WIDE_CHANGE);
   });
 

@@ -6,10 +6,10 @@ import {
   usePmdProbe,
 } from '../../test-support/pmd/pmd-probe.mts';
 import type { JavaFinding } from '../../../typed/java-values.mts';
-import { appendSentence, exceptionRoute } from '../../test-support/views/java-e2e-views.mts';
-import { REUSABLE_OBJECT_RULE as REUSABLE_OBJECT_RULE_UNTYPED } from '../../../../catalog/rules/review-rule-names.mts';
+import { appendSentence } from '../../../../../../shared/messages/exception-sentence.mts';
+import { exceptionRoute } from '../../test-support/views/java-e2e-views.mts';
+import { REUSABLE_OBJECT_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { REUSABLE_OBJECT_MESSAGE } from '../../../kotlin/review-rules/main/reusable-objects/test-support/reusable-object-texts.mts';
-const REUSABLE_OBJECT_RULE: string = REUSABLE_OBJECT_RULE_UNTYPED;
 
 function byText(left: string, right: string): number {
   return left.localeCompare(right);

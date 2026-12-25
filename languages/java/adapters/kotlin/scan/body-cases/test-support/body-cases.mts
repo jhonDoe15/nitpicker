@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, scanKotlinSource } from '../../typed/typed-scan.mts';
+import type { Check, Ruled } from '../../typed/scan-shapes.mts';
+import { scanKotlinSource } from '../../kotlin-source.mts';
 
 type Case = [string, string];
 

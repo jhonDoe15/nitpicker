@@ -1,7 +1,7 @@
 import {
-  ignoredConfigNotice as untypedNotice,
-  missingProjectConfig as untypedMissing,
-  precedenceLayers as untypedLayers,
+  ignoredConfigNotice,
+  missingProjectConfig,
+  precedenceLayers,
 } from '../../../../../shared/conventions/tool-precedence.mts';
 import { toolLayers } from '../../project-tools/layers/project-tool-layers.mts';
 import { readPytestOptions, shellWords } from '../pytest-pins.mts';
@@ -10,13 +10,6 @@ import type { NitpickerConfig } from '../../../../../shared/values/config-types.
 import type { ToolContext } from '../../project-tools/typed/tool-types.mts';
 
 type Retries = Readonly<Record<string, number>>;
-
-const ignoredConfigNotice: (ignored: string, tool: string) => string = untypedNotice;
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissing;
-const precedenceLayers: (precedence: string[] | undefined) => {
-  usesProject: boolean;
-  nitpickerFirst: boolean;
-} = untypedLayers;
 
 const TESTS_TOOL = 'tests';
 export const CONFIG_RETRIES_ENVIRONMENT = 'NITPICKER_CONFIG_RETRIES';

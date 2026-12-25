@@ -1,15 +1,11 @@
 import { KOTLIN_LISTED_RULES } from '../../../catalog/kotlin/rules/kotlin-rule-list.mts';
 import { DETEKT_RULE } from '../../../catalog/kotlin/kotlin-exceptions.mts';
-import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import {
-  appendSentence as untypedAppendSentence,
-  hasExceptionRoute as untypedHasExceptionRoute,
+  appendSentence,
+  hasExceptionRoute,
 } from '../../../../../shared/messages/exception-sentence.mts';
 import { type RuleFinding, withAllowedForm } from './kotlin-rules.mts';
-
-const exceptionHint: (rule: string, path: string) => string = untypedExceptionHint;
-const appendSentence: (message: string, sentence: string) => string = untypedAppendSentence;
-const hasExceptionRoute: (message: string) => boolean = untypedHasExceptionRoute;
 
 const LISTED_RULES = new Set(KOTLIN_LISTED_RULES);
 

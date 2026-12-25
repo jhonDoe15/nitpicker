@@ -1,21 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { filesUnder as untypedFilesUnder } from '../../../../shared/filesystem.mts';
-import { containedPath as untypedContainedPath } from '../../../../shared/paths/contained-path.mts';
+import { filesUnder } from '../../../../shared/filesystem.mts';
+import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { BUILD_LOGIC_FOLDERS } from './kotlin-plugin.mts';
-
-const filesUnder: (
-  root: string,
-  options: {
-    readonly skipDirectory: (absolute: string, entry: { readonly name: string }) => boolean;
-  },
-) => Iterable<string> = untypedFilesUnder;
-const containedPath: (
-  root: string,
-  relative: string,
-  options: { readonly outside: (relative: string) => string },
-) => string = untypedContainedPath;
 
 export const GRADLE_SETTINGS = ['settings.gradle', 'settings.gradle.kts'];
 const INCLUDE_BUILD = /includeBuild(?:\s*\(\s*(?:file\s*\(\s*)?|\s+)["']([^"']+)["']/gu;

@@ -101,6 +101,63 @@ let $clientTypes := function($r) {
                  [parent::ArgumentList/parent::MethodCall[@MethodName = ('forEach', 'map')]]
                  [$partitioned(parent::ArgumentList/parent::MethodCall/*[1])]))
     },
+    $views := ('stream', 'parallelStream', 'entrySet', 'keySet', 'values', 'filter', 'map', 'sorted', 'distinct', 'toList'),
+    $listedIn := function($s) {
+      let $root := ($chain($s)[not(self::MethodCall[@MethodName = $views][not(*[1][self::TypeExpression])])])[1],
+          $given := $root/self::MethodCall[@MethodName = 'stream'][*[1][self::TypeExpression]]/ArgumentList[@Size = 1]/*[1],
+          $counted := $root/self::MethodCall[@MethodName = 'range'][*[1][self::TypeExpression]]/ArgumentList/*[2]
+                        /(self::MethodCall[@MethodName = 'size'] | self::FieldAccess[@Name = 'length'])/*[1]
+      return ($root/self::VariableAccess, $root/self::FieldAccess[*[1][self::ThisExpression]], $given, $counted)
+    },
+    $inits := function($n) {
+      for $name in $n[self::VariableAccess or self::FieldAccess]/@Name
+      return $n/ancestor::CompilationUnit//VariableDeclarator[VariableId/@Name = $name]/*[2]
+    },
+    $within := function($value, $most) {
+      exists($value/self::NumericLiteral[@ValueAsInt > 1 and @ValueAsInt <= $most])
+    },
+    $allows := function($limit, $most) {
+      not($mentionsSize($limit))
+      and ($within($limit, $most)
+           or exists($limit[self::VariableAccess or self::FieldAccess or self::MethodCall][not(@Name = 'MAX_VALUE')])
+              and (every $init in $inits($limit) satisfies exists($init/self::MethodCall) or $within($init, $most)))
+    },
+    $measures := function($n, $name) {
+      exists($n/(self::MethodCall[@MethodName = 'size'] | self::FieldAccess[@Name = 'length'])
+               /*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $name])
+    },
+    $limits := function($condition, $name) {
+      some $c in $condition/descendant-or-self::InfixExpression
+        [every $a in ancestor::*[ancestor-or-self::* intersect $condition]
+           satisfies exists($a/self::InfixExpression[@Operator = '||'])]
+      satisfies
+        $c/@Operator = '>' and $measures($c/*[1], $name) and $allows($c/*[2], 100)
+        or $c/@Operator = '>=' and $measures($c/*[1], $name) and $allows($c/*[2], 101)
+        or $c/@Operator = '<' and $measures($c/*[2], $name) and $allows($c/*[1], 100)
+        or $c/@Operator = '<=' and $measures($c/*[2], $name) and $allows($c/*[1], 101)
+    },
+    $exits := function($then) {
+      exists($then/(self::ThrowStatement | self::ReturnStatement
+                    | self::Block/*[last()][self::ThrowStatement or self::ReturnStatement]))
+    },
+    $growth := '^(add|put|offer|push|insert|compute|merge)',
+    $writes := function($n, $name) {
+      exists($n/self::AssignmentExpression[*[1]/@Name = $name])
+      or exists($n/self::VariableId[@Name = $name])
+      or exists($n/(self::MethodCall | self::MethodReference)[matches(@MethodName, $growth)]
+                 [*[1][self::VariableAccess or self::FieldAccess]/@Name = $name])
+      or exists($n/self::MethodCall[@MethodName = 'addAll']/ArgumentList[@Size > 1]/*[1][@Name = $name])
+    },
+    $writtenAfter := function($if, $name) {
+      some $n in $if/ancestor-or-self::*[ancestor::MethodDeclaration or ancestor::ConstructorDeclaration]
+                    /(self::IfStatement[. is $if]/*[3] | following-sibling::*)/descendant-or-self::*
+      satisfies $writes($n, $name)
+    },
+    $checked := function($anchor, $source) {
+      some $name in $listedIn($source)/@Name satisfies
+        (some $if in $anchor/ancestor-or-self::*[parent::Block]/preceding-sibling::IfStatement
+         satisfies $exits($if/*[2]) and $limits($if/*[1], $name) and not($writtenAfter($if, $name)))
+    },
     $collection := function($r) {
       $r[pmd-java:typeIs('java.util.Collection') or pmd-java:typeIs('java.util.Map')
          or pmd-java:typeIs('java.lang.Iterable') or pmd-java:typeIs('java.util.stream.BaseStream')]
@@ -113,17 +170,23 @@ let $clientTypes := function($r) {
         'window', 'windowTimeout', 'windowUntil', 'windowWhile', 'collectList', 'collectMap', 'reduce')])
       or $sized($s, ('take', 'limitRequest'))
     },
+    $keepsCount := function($s) {
+      every $step in $chain($s)/self::MethodCall[not(*[1][self::TypeExpression])] satisfies
+        $step/@MethodName = ('filter', 'map', 'mapNotNull', 'distinct', 'distinctUntilChanged', 'sort', 'take', 'skip',
+          'doOnNext', 'delayElements', 'publishOn', 'subscribeOn', 'filterWhen', 'index')
+    },
     $fromCollection := function($s) {
       not($grouped($s))
       and exists($chain($s)/self::MethodCall[@MethodName = ('fromIterable', 'fromStream', 'fromArray')]
             [*[1][self::TypeExpression][pmd-java:typeIs('reactor.core.publisher.Flux')]]
             [ArgumentList/@Size = 1]
-            [not($fixedChain(ArgumentList/*[1])) and not($chunkVariable(ArgumentList/*[1]))])
+            [not($fixedChain(ArgumentList/*[1])) and not($chunkVariable(ArgumentList/*[1]))]
+            [not($checked(ArgumentList/*[1], ArgumentList/*[1]) and $keepsCount($s))])
     },
     $perElement := function($e) {
       exists($chain($e)/self::MethodCall[@MethodName = ('map', 'flatMap', 'mapToObj')][$collection(*[1])]
                [$worker(ArgumentList/*[1])])
-      and not($fixedChain($e)) and not($chunkVariable($e))
+      and not($fixedChain($e)) and not($chunkVariable($e)) and not($checked($e, $e))
     }
 return (
   //MethodCall[@MethodName = ('flatMap', 'flatMapSequential')][ArgumentList/@Size = 1]

@@ -1,6 +1,6 @@
 import { readPitMutators } from '../../../catalog/java-build.mts';
 import { childAt, type XmlElement } from '../../../../../shared/ingest/report-records.mts';
-import { missingProjectConfig as untypedMissingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
+import { missingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
 import { mavenTextsOf } from '../../../builds/narrowing/maven-sources.mts';
 import {
   declarationText,
@@ -10,7 +10,7 @@ import {
   quotedStrings,
 } from './declared-build.mts';
 import { textOf, textsOf } from '../../../../../shared/values/readers.mts';
-import { largest as untypedLargest } from '../../../../../shared/lists/items.mjs';
+import { largest } from '../../../../../shared/lists/items.mjs';
 import type {
   ChoiceContext,
   DeclaredBuild,
@@ -29,9 +29,6 @@ const ARG_LINE = 'argLine';
 const THREADS = 'threads';
 const JVM_ARGS = 'jvmArgs';
 const TIMEOUT_CONST = 'timeoutConst';
-
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
-const largest: (values: readonly (string | number)[]) => number = untypedLargest;
 type Scalar = string | number;
 type PitValue = number | string[];
 

@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import type { SourceCode } from '../typed/node-views.mts';
+import type { FileContext } from '../typed/node-views.mts';
 import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import {
   isCallback,
@@ -118,7 +118,7 @@ function isOwnReducerSpread(
 }
 
 function reducingSite(
-  sourceCode: SourceCode,
+  context: FileContext,
   fn: FunctionNode,
   spread: TSESTree.SpreadElement,
 ): { call: ReturnType<typeof inlineReduce>; callback: { callback?: Callback } } {
@@ -126,21 +126,23 @@ function reducingSite(
   if (inline !== undefined && isCallback(fn)) {
     return { call: inline, callback: { callback: fn } };
   }
-  const call = addsEntry(sourceCode, spread.parent) ? namedReduceCall(sourceCode, fn) : undefined;
+  const call = addsEntry(context.sourceCode, spread.parent)
+    ? namedReduceCall(context, fn)
+    : undefined;
   return { call, callback: {} };
 }
 
 export function reduceReport(
   definition: ParameterDefinition,
   spread: TSESTree.SpreadElement,
-  sourceCode: SourceCode,
+  context: FileContext,
 ): Report | undefined {
   const fn = definition.node;
   if (!(isFunction(fn) && isOwnReducerSpread(definition, spread))) {
     return undefined;
   }
-  const { call, callback } = reducingSite(sourceCode, fn, spread);
-  if (call === undefined || (isCallback(fn) && iteratesFixedList(sourceCode, fn))) {
+  const { call, callback } = reducingSite(context, fn, spread);
+  if (call === undefined || (isCallback(fn) && iteratesFixedList(context, fn))) {
     return undefined;
   }
   return { kind: reduceKind(call), descriptor: { node: spread }, ...callback, primary: false };

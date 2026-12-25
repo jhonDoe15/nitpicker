@@ -1,7 +1,8 @@
 import type { FixRecipe, RecipeFix } from '../../../../../core/fix/typed/fix-types.mts';
 import { exceptedOf, GENERATED } from '../logic/tree-fix-recipe.mts';
 import { sourceOf, type Source, type SpanEdit } from '../source/java-source.mts';
-import { lineOf, splitTopLevel } from '../source/java-text.mts';
+import { lineAt } from '../../../../../shared/conventions/lines.mts';
+import { splitTopLevel } from '../source/java-text.mts';
 import { callsOf, type Call, type Found } from './http-calls.mts';
 import { connectionFixes } from './http-connections.mts';
 
@@ -98,7 +99,7 @@ function jaxRsFixes(source: Source): Found[] {
 }
 
 function noteAt(source: Source, at: number, reason: string): string {
-  return `pmd/${RULE} in ${source.path}:${String(lineOf(source.text, at))}: left as is, ${reason}`;
+  return `pmd/${RULE} in ${source.path}:${String(lineAt(source.text, at))}: left as is, ${reason}`;
 }
 
 function apacheNotes(source: Source): string[] {
@@ -128,7 +129,7 @@ function planSource(source: Source): { readonly fixes: RecipeFix[]; readonly not
     ...connectionFixes(source),
   ];
   const fixes = all.map(({ edits, at }) => ({
-    finding: { tool: 'pmd', rule: RULE, path: source.path, line: lineOf(source.text, at) },
+    finding: { tool: 'pmd', rule: RULE, path: source.path, line: lineAt(source.text, at) },
     edits: edits.map((edit) => ({ type: 'replace', path: source.path, ...edit }) as const),
   }));
   return { fixes, notes: [...assignedNotes(source), ...apacheNotes(source)] };

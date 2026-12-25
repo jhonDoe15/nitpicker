@@ -1,9 +1,9 @@
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
-import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
+import { createIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { closingIndex } from '../scan/kotlin-source.mts';
 import { LITERAL_MARK, maskKotlinSource } from '../../../source/kotlin/kotlin-literals.mts';
@@ -13,14 +13,10 @@ import {
   isUnusedCodeSuppression,
   SUPPRESSION_RULE,
 } from './kotlin-rules.mts';
-import { projectFilePaths as untypedProjectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 
 type Annotation = { code: string; start: number; end: number };
 type Use = { token: string; annotation: Annotation };
-
-const exceptionHint: (rule: string, path: string) => string = untypedExceptionHint;
-const createIdentityCounter: () => (identity: string) => string = untypedCreateIdentityCounter;
-const projectFilePaths: (root: string) => string[] = untypedProjectFilePaths;
 
 const SUPPRESS_ANNOTATION =
   /@\[?(?:\w+:)?(?:(?:kotlin|java\.lang)\.)?Suppress(?:Warnings)?\s*\(((?:"[^"]*"|[^")])*)\)/g;

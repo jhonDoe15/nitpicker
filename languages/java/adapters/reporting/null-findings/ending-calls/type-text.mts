@@ -1,15 +1,11 @@
 import { closing, lineText, offsetOfLine } from '../../source-facts/java-model.mts';
-import { escapeRegExp as escapeRegExpUntyped } from '../../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import {
-  PARENTHESES as PARENTHESES_UNTYPED,
-  balancedEnd as balancedEndUntyped,
+  PARENTHESES,
+  balancedEnd,
 } from '../../../../../../shared/source-text/brackets/balanced.mts';
 
-const escapeRegExp: (value: string) => string = escapeRegExpUntyped;
-const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
 const IF_KEYWORD = /\bif\s*\(/gu;
-const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
-  balancedEndUntyped;
 
 const TYPE_HEADER = /(?<![\w$.])(?:class|interface|enum|record)\s+[A-Za-z_$]/u;
 const ANONYMOUS = /\bnew\s+[\w$.]+(?:\s*<[^;{}()]*>)?\s*$/u;

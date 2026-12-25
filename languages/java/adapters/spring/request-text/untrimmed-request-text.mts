@@ -19,7 +19,7 @@ import {
 } from './lookup-calls.mts';
 import type { SpringProblem } from '../typed/spring-types.mts';
 import type { HandlerParameter, HelperInfo, Occurrence, SourceFile } from './request-types.mts';
-import { escapeRegExp } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 const SOURCE_EXTENSIONS = ['.java', '.kt'];
 const TRIMMER = /\bStringTrimmerEditor\b/u;

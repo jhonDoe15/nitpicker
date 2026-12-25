@@ -1,19 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { findNearDuplicates as untypedFindNearDuplicates } from '../../../../shared/near-duplicates/engine.mts';
-import { nearDuplicateFindings as untypedNearDuplicateFindings } from '../../../../shared/rules/near-duplicates/near-duplicates.mts';
+import { findNearDuplicates } from '../../../../shared/near-duplicates/engine.mts';
+import { nearDuplicateFindings } from '../../../../shared/rules/near-duplicates/near-duplicates.mts';
 import { type GoParse, goParser, inPackage } from './test-support/parse-go.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
-import type { GoUnit } from './types/go-types.mts';
-
-const nearDuplicateFindings: (
-  units: readonly GoUnit[],
-  context: {
-    readonly analyzerName: string;
-    readonly isExcepted: () => boolean;
-    readonly roleOf: () => string;
-  },
-) => { message: string }[] = untypedNearDuplicateFindings;
-const findNearDuplicates: (units: readonly GoUnit[]) => object[] = untypedFindNearDuplicates;
 
 let parse: GoParse;
 
@@ -25,7 +14,6 @@ function messages(...lines: readonly string[]) {
   return nearDuplicateFindings(parse(inPackage(...lines)), {
     analyzerName: 'facts',
     isExcepted: () => false,
-    roleOf: () => 'production',
   }).map(({ message }) => message.split('. ')[0]);
 }
 
@@ -159,7 +147,6 @@ describe('near-duplicate on Go', () => {
     const [found] = nearDuplicateFindings(units, {
       analyzerName: 'facts',
       isExcepted: () => false,
-      roleOf: () => 'production',
     });
 
     expect(found?.message).toBe(

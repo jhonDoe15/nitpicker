@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../catalog/java-build.mts';
+import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { collectJavaFindings } from '../../java-diff.mts';
 import {
   ARCHUNIT_FINDING,
@@ -15,8 +15,6 @@ import {
   useFrameworkProjects,
   withRuleClassOf,
 } from '../__tests__/test-frameworks-project.mts';
-
-const INIT_SCRIPT: string = INIT_SCRIPT_UNTYPED;
 
 describe.skipIf(!enabled)('Java preset on JUnit and ArchUnit test frameworks', () => {
   const { projectOf, findingsOf } = useFrameworkProjects();

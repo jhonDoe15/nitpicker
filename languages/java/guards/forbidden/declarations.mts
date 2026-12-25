@@ -1,4 +1,4 @@
-import { escapeRegExp as untypedEscape } from '../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { lineAt } from '../../../../shared/conventions/lines.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import type { DeclaredUse, ForbiddenUse, TextOf } from './forbidden-types.mts';
@@ -16,9 +16,6 @@ import { largest } from '../../../../shared/lists/lists.mts';
 type Naming = RegExp;
 type MethodOptions = { readonly naming: Naming; readonly constructor: boolean };
 type Candidate = { readonly index: number; readonly types: string[] };
-
-const escapeRegExp: (value: string) => string = untypedEscape;
-const lineOfIndex: (text: string, index: number) => number = lineAt;
 
 const FIELD_KINDS = new Set(['field', 'record component']);
 const DECLARATION_END = /^(?:\{|;|throws\b|default\b)/;
@@ -128,7 +125,7 @@ function classLine(className: string, text: string): number | undefined {
   const index = parts
     .map((_, dropped) => ownClassIndex(parts.slice(0, parts.length - dropped).join('$'), text))
     .find((found) => found !== undefined);
-  return index === undefined ? undefined : lineOfIndex(text, index);
+  return index === undefined ? undefined : lineAt(text, index);
 }
 
 function isSynthetic(use: DeclaredUse): boolean {
@@ -192,9 +189,7 @@ function declarationPlacer(read: TextOf): (use: DeclaredUse) => ForbiddenUse {
     const indexes = text === undefined ? [] : declarationIndexes(use, text);
     const index = indexes.find((candidate) => !taken.has(`${use.file}\0${String(candidate)}`));
     taken.add(`${use.file}\0${String(index)}`);
-    return index === undefined || text === undefined
-      ? use
-      : { ...use, line: lineOfIndex(text, index) };
+    return index === undefined || text === undefined ? use : { ...use, line: lineAt(text, index) };
   };
 }
 

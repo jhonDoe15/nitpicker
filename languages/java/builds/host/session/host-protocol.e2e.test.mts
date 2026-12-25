@@ -2,7 +2,7 @@ import { Worker } from 'node:worker_threads';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { javaCommand } from '../../../maven/programs/java-command.mts';
+import { javaCommand } from '../../../maven/maven-command.mts';
 import { hostedToolSpawn } from '../client/host-tools.mts';
 import { TRACE_VARIABLE } from '../config/host-environment.config.mts';
 import { READY, BUSY, hostPid, isHostProcess, hostFile } from '../config/host-files.mts';

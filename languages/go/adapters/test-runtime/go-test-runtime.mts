@@ -1,15 +1,15 @@
-import { EDGE_KINDS } from '../../../../shared/rules/test-runtime/classify.mts';
+import {
+  EDGE_KINDS,
+  classifyTestRuntime,
+} from '../../../../shared/rules/test-runtime/classify.mts';
 import {
   TEST_RUNTIME_ANALYZER,
   isEndToEndPath,
 } from '../../../../shared/rules/test-runtime/scope.mts';
 import { moduleFileText } from '../execution/go-module.mts';
-import {
-  classifyTestRuntime,
-  evaluateTestRuntime,
-  hash,
-  testRuntimeReport,
-} from '../typed/shared-readers.mts';
+import { evaluateTestRuntime } from '../../../../shared/rules/test-runtime/evaluate.mts';
+import { hash } from '../../../../shared/rules/finding-parts.mts';
+import { testRuntimeReport } from '../typed/shared-readers.mts';
 import type { FindingRow, GoFacts, NamedTests } from '../go-types.mts';
 import type { RuntimeReport } from '../typed/shared-readers.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';

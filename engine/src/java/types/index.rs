@@ -3,6 +3,7 @@ use super::classfile;
 use super::model::{ClassInfo, Field, Method, OBJECT, Type, flag};
 use super::wildcard_names::{ClassFileNames, WildcardNames};
 use rayon::prelude::*;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -41,9 +42,9 @@ enum Slot {
 pub struct TypeIndex {
     classes: ClassNames,
     /// Ancestors per class, kept once the index no longer changes.
-    lineages: std::sync::RwLock<HashMap<String, std::sync::Arc<Vec<String>>>>,
+    lineages: std::sync::RwLock<FxHashMap<String, std::sync::Arc<Vec<String>>>>,
     /// The same for the SpotBugs view (`lineage_seen`): a hidden ancestor is listed and not expanded.
-    lineages_seen: std::sync::RwLock<HashMap<String, std::sync::Arc<Vec<String>>>>,
+    lineages_seen: std::sync::RwLock<FxHashMap<String, std::sync::Arc<Vec<String>>>>,
     /// What each constant field came to, by owner, name and how deep it was asked, kept like the ancestors: a
     /// constant that uses the one before twice would otherwise be folded twice as often with every step.
     pub(super) folded_fields: std::sync::RwLock<HashMap<(String, String, usize), Option<super::guards::Value>>>,
@@ -558,7 +559,7 @@ impl TypeIndex {
     }
 
     fn walk_up(&self, name: &str, view: bool) -> Vec<String> {
-        let mut seen = HashSet::new();
+        let mut seen = FxHashSet::default();
         let mut queue = std::collections::VecDeque::from([name.to_string()]);
         let mut order = Vec::new();
         if name.contains('&') {
@@ -663,6 +664,9 @@ impl TypeIndex {
     }
 
     fn bindings(&self, info: &ClassInfo, arguments: &[Type]) -> HashMap<String, Type> {
+        if info.type_parameters.is_empty() {
+            return HashMap::new();
+        }
         let raw = arguments.len() != info.type_parameters.len();
         let given = |position: usize| arguments.get(position).filter(|given| !raw && **given != Type::Wildcard);
         let written: HashMap<String, Type> = info

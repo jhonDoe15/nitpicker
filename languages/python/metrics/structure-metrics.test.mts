@@ -2,9 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { STRUCTURE_REPORT } from '../adapters/analysis/python-structure.mts';
+import {
+  STRUCTURE_REPORT,
+  readPythonStructureFindings,
+} from '../adapters/analysis/python-structure.mts';
 import { createMetrics, pythonUsable, script } from './test-support/metrics-project.mts';
-import { readPythonStructureFindings } from './typed/metric-views.mts';
 import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 
 const { directory: scratchDirectory, cleanup, field, functionsOf, metricsOf } = createMetrics();

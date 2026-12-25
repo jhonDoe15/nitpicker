@@ -5,9 +5,9 @@ import {
   gate,
   newFindings,
   removeWorkspace,
-  rustRepository,
+  committedRepository,
   toolErrors,
-} from './test-support/rust-e2e-support.mts';
+} from '../../../../core/test-support/gate-repository.mts';
 import {
   CRATE_FILES,
   FAILING_PRICE,
@@ -28,7 +28,7 @@ describe.skipIf(!rustE2eEnabled)('Rust preset tests, coverage, mutation and depe
 
   beforeAll(() => {
     workspace = createWorkspace();
-    crate = rustRepository(workspace, CRATE_FILES);
+    crate = committedRepository(workspace, CRATE_FILES);
     commitBranch(crate, 'failing', { 'src/price.rs': FAILING_PRICE });
     commitBranch(crate, 'uncovered', {
       'src/lib.rs': 'pub mod price;\npub mod rounding;\n',

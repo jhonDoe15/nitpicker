@@ -22,7 +22,8 @@ import { readJavaStructureFindings } from '../metrics/java-structure.mts';
 import { testRunFindings } from '../test-runs/test-run-findings.mts';
 import { readClassLimitFindings } from '../size/class-limits.mts';
 import { modulesUnitLocator, sourceTextReader } from './function-locator.mts';
-import { checkstyleFindings, formatFindings, withoutRefutedFormat } from './format-findings.mts';
+import { checkstyleFindings, formatFindings } from './format-findings.mts';
+import { withoutRefutedFormat } from './skips/refuted-formatter.mts';
 import { withoutMainMethodFindings } from './entry-point/main-method.mts';
 import { readDocCommentFindings } from '../doc-comments/doc-comment-findings.mts';
 import { sarifFindings } from './sarif/sarif-reports.mts';
@@ -56,6 +57,7 @@ import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
 import { withoutOutsideAccess } from './field-findings/outside-access.mts';
 import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
 import type { StartupFacts } from './startup-state/startup-only.mts';
+
 export { lazyStartupFacts } from './startup-state/startup-only.mts';
 import {
   listsOf,

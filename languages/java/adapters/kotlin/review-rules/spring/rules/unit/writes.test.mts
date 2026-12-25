@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  fn,
-  klass,
-  parameter,
-  property,
-  scope,
-  type Loose,
-} from '../../test-support/spring-test-facts.mts';
+import { fn, klass, parameter, property, type Loose } from '../../../test-support/loose-facts.mts';
+import { scope } from '../../test-support/spring-test-facts.mts';
 import { invocation, memberScopes, reported } from './test-support/rule-facts.mts';
 
 const RUN_UPDATE = 'executeUpdate';

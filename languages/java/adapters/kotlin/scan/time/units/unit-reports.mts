@@ -1,29 +1,17 @@
 import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { TIME_UNIT_RULE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import {
-  argumentUnitOfCallName as untypedArgumentUnitOfCallName,
-  conversionExample as untypedConversionExample,
-  unitFactor as untypedUnitFactor,
-  unitLabel as untypedUnitLabel,
-  unitOfName as untypedUnitOfName,
+  argumentUnitOfCallName,
+  conversionExample,
+  unitFactor,
+  unitLabel,
+  unitOfName,
 } from '../../../../../../../shared/naming/time-units/unit-names.mts';
-import { unitMessage as untypedUnitMessage } from '../../../../../../../shared/naming/time-units/unit-messages.mts';
+import { unitMessage } from '../../../../../../../shared/naming/time-units/unit-messages.mts';
 import type { CallInfo, UnitArgument, UnitBase, UnitToken, UnitValue } from './unit-shapes.mts';
 
 type Values = Record<string, string>;
 type ReportRequest = { offset: number; kind: string; values: Values };
-
-const argumentUnitOfCallName: (name: string) => string | undefined = untypedArgumentUnitOfCallName;
-const conversionExample: (
-  value: string,
-  from: string | undefined,
-  to: string | undefined,
-) => string = untypedConversionExample;
-const unitFactor: (left: string | undefined, right: string | undefined) => number =
-  untypedUnitFactor;
-const unitLabel: (unit: string | undefined) => string = untypedUnitLabel;
-const unitOfName: (name: string) => string | undefined = untypedUnitOfName;
-const unitMessage: (kind: string, values: Values) => string = untypedUnitMessage;
 
 const MAX_TEXT = 40;
 const ELLIPSIS = '...';

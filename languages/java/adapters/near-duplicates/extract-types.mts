@@ -72,7 +72,7 @@ export type AlignHole = ValueHole | TypeHole;
 export type FieldInfo = { readonly type: string | undefined; readonly isFinal: boolean };
 type FieldInfos = ReadonlyMap<string, FieldInfo>;
 
-export type BindingState = {
+type BindingState = {
   readonly forward: Map<string, string>;
   readonly backward: Map<string, string>;
 };

@@ -2,21 +2,15 @@ import { textAt } from '../../reuse/source/jvm-members.mts';
 import { QUERY_TEXT_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { forward, startsNewLine } from '../max-value-sums/source/source-file.mts';
 import {
-  isFullQuery as untypedIsFullQuery,
-  queryProblemMessage as untypedMessage,
-  queryTextProblem as untypedProblem,
-  runTogether as untypedRunTogether,
+  isFullQuery,
+  queryProblemMessage,
+  queryTextProblem,
+  runTogether,
 } from '../../../../../shared/rules/query-text/query-text.mts';
 import { chainFrom, chainText, stringText } from './chains.mts';
 import type { ChainOperand } from './chains.mts';
 import type { BareSource, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 import type { MinedItem, MinedRule, QueryProblem } from '../review-types.mts';
-
-const isFullQuery: (text: string) => boolean = untypedIsFullQuery;
-const queryProblemMessage: (problem: QueryProblem) => string = untypedMessage;
-const queryTextProblem: (text: string, options: { complete: boolean }) => QueryProblem | undefined =
-  untypedProblem;
-const runTogether: (left: string, right: string) => QueryProblem | undefined = untypedRunTogether;
 
 export const QUERY_TEXT_EXCEPTION_RULE = `pmd/${QUERY_TEXT_RULE}`;
 

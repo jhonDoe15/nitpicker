@@ -1,18 +1,10 @@
-import { isExplainedCycle as untypedIsExplainedCycle } from '../../../shared/graph/explained-cycles.mts';
-import { listed as untypedListed } from '../../../shared/rules/features/feature-boundaries.mts';
+import { isExplainedCycle } from '../../../shared/graph/explained-cycles.mts';
+import { listed } from '../../../shared/rules/features/feature-boundaries.mts';
 import { RULE_IDS } from '../../../shared/policy.mts';
 import type { Finding } from '../../../shared/values/findings.mts';
-import type {
-  CycleEdge,
-  CycleFeatures,
-  CycleGraph,
-  ExplainedCycleCheck,
-  FileEdge,
-} from './typed/cycle-types.mts';
+import type { CycleEdge, CycleFeatures, CycleGraph, FileEdge } from './typed/cycle-types.mts';
 import { required } from '../../../shared/logic/typed/term-parts.mts';
 
-const isExplainedCycle: ExplainedCycleCheck = untypedIsExplainedCycle;
-const listed: (items: readonly string[]) => string = untypedListed;
 const PACKAGE_CYCLE_RULE: string = RULE_IDS.packageCycle;
 
 type Adjacency = ReadonlyMap<string, readonly string[]>;

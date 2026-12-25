@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
-  slowTestBudget as untypedBudget,
-  slowTestFindings as untypedFindings,
+  slowTestBudget,
+  slowTestFindings,
 } from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
 import { insideProject, readProjectFile } from '../../libraries/project-files.mts';
 import { listOtherModules } from '../analysis/python-sources.mts';
@@ -23,16 +23,6 @@ import type {
 type Attempt<Value> =
   | { readonly value: Value; readonly notice?: undefined }
   | { readonly notice: IngestedFinding; readonly value?: undefined };
-
-const slowTestBudget: (limits: unknown) => Budget = untypedBudget;
-const slowTestFindings: (request: {
-  tool: string;
-  language: string;
-  advice: string;
-  test: { path: string; name: string; identity: string; seconds: number; line?: number };
-  integration: boolean;
-  limits: unknown;
-}) => IngestedFinding[] = untypedFindings;
 
 const SLOW_TEST_TOOL = 'test-runtime';
 const INTEGRATION_FOLDERS = new Set(['integration', 'integration_tests', 'e2e', 'end_to_end']);

@@ -3,7 +3,7 @@ import {
   URI_CREATE_DYNAMIC,
 } from '../../../catalog/kotlin/rules/source-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import { withoutSpringCoveredReads as filterUntyped } from './covered-reads.mts';
+import { withoutSpringCoveredReads } from './covered-reads.mts';
 
 type Candidate = {
   readonly tool: string;
@@ -11,8 +11,6 @@ type Candidate = {
   readonly path: string;
   readonly location: { readonly line: number };
 };
-
-const withoutSpringCoveredReads: (findings: readonly Candidate[]) => Candidate[] = filterUntyped;
 
 function finding(tool: string, rule: string, file: string, line: number): Candidate {
   return { tool, rule, path: file, location: { line } };

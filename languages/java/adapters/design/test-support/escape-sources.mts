@@ -1,12 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { resolveInside as resolveInsideUntyped } from '../../../../../shared/conventions/read-inside.mts';
+import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 
 type Side = { readonly root: string; readonly package: string };
 type Sides = { readonly owner: Side; readonly caller: Side };
-
-const resolveInside: (root: string, relative: string) => string | undefined = resolveInsideUntyped;
 
 function write(root: string, file: string, text: string): void {
   const full = resolveInside(root, file);

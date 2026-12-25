@@ -1,10 +1,7 @@
-import { readJvmUnits as untypedReadJvmUnits } from '../../near-duplicates/jvm-trees.mts';
+import { readJvmUnits } from '../../near-duplicates/jvm-trees.mts';
 import type { EngineJavaFile } from './engine-units.mts';
 
 type UnitRecord = Readonly<Record<string, unknown>>;
-
-const readJvmUnits: (projectRoot: string, files: readonly string[]) => UnitRecord[] =
-  untypedReadJvmUnits;
 
 function readUnits(projectRoot: string, files: readonly string[]): Map<unknown, UnitRecord[]> {
   const read = new Map<unknown, UnitRecord[]>();

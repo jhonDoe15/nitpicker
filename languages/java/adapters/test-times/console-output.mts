@@ -4,7 +4,7 @@ import {
   parseXml,
   type XmlElement,
 } from '../../../../shared/ingest/report-records.mts';
-import { pathInside as pathInsideUntyped } from '../review-rules/java-sources.mts';
+import { pathInside } from '../review-rules/java-sources.mts';
 import { TEST_RESULTS_DIRECTORY } from './slow-tests.mts';
 import { testClassLocator } from './sources/test-class-sources.mts';
 
@@ -13,8 +13,6 @@ type ConsoleEntry = {
   readonly test: string;
   readonly messages: string[];
 };
-
-const pathInside: (base: string, relative: string) => string = pathInsideUntyped;
 
 const REDIRECTED_OUTPUT = /^(.+)-output\.txt$/u;
 const LOG_LEVEL = /(?:^|[\s[|])(?:WARN|WARNING|ERROR|FATAL|SEVERE)(?=[\s\]|:])/u;

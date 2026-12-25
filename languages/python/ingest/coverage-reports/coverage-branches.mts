@@ -1,21 +1,14 @@
 import { MINIMUM_BRANCH_COVERAGE } from '../../../../shared/policy.mts';
 import { branchCoverageFindings } from '../../../../shared/rules/test-quality/branch-coverage.mts';
-import { enclosingFunctionName as untypedEnclosingName } from '../../../../shared/rules/finding-parts.mts';
+import { enclosingFunctionName } from '../../../../shared/rules/finding-parts.mts';
 import { hashIdentity } from '../../../../shared/ingest/report-records.mts';
-import { formatAgnosticText as untypedFormatText } from '../../../../shared/source-text/format-tokens.mts';
-import { reportedPath } from './coverage-paths.mts';
+import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
+import { projectPath } from '../type-check.mts';
 import { leadingSpaces } from '../../../../shared/conventions/lines.mts';
 import type { FindingsResult, IngestOptions } from '../typed/ingest-types.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { isFileTable } from '../typed/coverage-types.mts';
 import type { Arc, CoverageFileData } from '../typed/coverage-types.mts';
-
-const formatAgnosticText: (text: string, path: string | undefined) => string = untypedFormatText;
-const enclosingFunctionName: (
-  functions: readonly unknown[],
-  path: string | undefined,
-  line: number,
-) => string | undefined = untypedEnclosingName;
 
 type Outcomes = {
   taken: number;
@@ -44,7 +37,7 @@ export function ingestCoverageBranches(text: string, options: IngestOptions = {}
   const minimum = options.minimum ?? MINIMUM_BRANCH_COVERAGE;
   const roots = options.roots ?? [undefined];
   const findings = Object.entries<CoverageFileData>(files).flatMap(([file, data]) => {
-    const filePath = reportedPath(file, roots);
+    const filePath = projectPath(file, roots);
     const source = filePath === undefined ? undefined : options.sourceText?.(filePath);
     return source === undefined
       ? []

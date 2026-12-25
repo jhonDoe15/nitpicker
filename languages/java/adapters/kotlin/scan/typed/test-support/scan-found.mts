@@ -1,11 +1,5 @@
-import {
-  type Check,
-  type Located,
-  type Ruled,
-  type Subjected,
-  lineOf,
-  scanKotlinSource,
-} from '../typed-scan.mts';
+import type { Check, Located, Ruled, Subjected } from '../scan-shapes.mts';
+import { lineOf, scanKotlinSource } from '../../kotlin-source.mts';
 
 export function foundRuleLines(check: Check<Ruled>, source: string): (string | number)[][] {
   const scanned = scanKotlinSource(source);

@@ -90,6 +90,13 @@
   ],
   "computedImports": [
     {
+      "file": "languages/java/builds/reuse-ahead/reuse-ahead.integration.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(process.argv[1])"],
+      "loads": ["languages/java/builds/reuse-ahead/reuse-ahead.mts"],
+      "reason": "A script held in a string literal; the test runs it in a process of its own and passes it this one module."
+    },
+    {
       "file": "languages/typescript/preset/eslint-plugin/rules/lifecycles/memo/keyed/keyed-rejections.test.mts",
       "kind": "not-a-call",
       "calls": ["import(name)"],

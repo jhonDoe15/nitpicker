@@ -2,7 +2,8 @@ import { RUFF_CONFIG } from '../catalog/ruff-config-file.mts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { isStableRuffRule, ruffSelection } from './test-support/ruff-select.mts';
+import { isStableRule } from '../adapters/configuration/python-ruff-config.mts';
+import { ruffSelection } from './test-support/ruff-select.mts';
 import { installedRuffRules } from './test-support/installed-ruff-rules.mts';
 
 const enabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
@@ -48,7 +49,7 @@ const DECLINED = new Set([
 
 function stableCodesOfListedGroups() {
   return installedRuffRules(ruff)
-    .filter((rule) => LISTED_GROUPS.test(rule.code) && isStableRuffRule(rule))
+    .filter((rule) => LISTED_GROUPS.test(rule.code) && isStableRule(rule))
     .map((rule) => rule.code);
 }
 

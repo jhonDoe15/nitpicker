@@ -5,7 +5,7 @@ import { guardRuleEntries } from './guards/guard-rules.mts';
 import { detektEntries } from './kotlin/detekt-rules.mts';
 import { kotlinNitpickerEntries } from './kotlin/source-rules.mts';
 import { jvmNitpickerEntries } from './nitpicker-rules.mts';
-import type { RuleEntry } from './typed/entry-views.mts';
+import type { RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
 import { kotlinReviewEntries, leftOutPmdRules, ownPmdEntry, ownPmdRules } from './pmd-rules.mts';
 
 export function jvmRuleEntries(): RuleEntry[] {

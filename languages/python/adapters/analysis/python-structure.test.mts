@@ -7,7 +7,6 @@ import {
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
 import { createScratch } from '../test-support/scratch.mts';
-import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -26,9 +25,6 @@ import { failureOf } from '../test-support/runs/failure-of.mts';
 
 type Row = Readonly<Record<string, unknown>>;
 type Files = Readonly<Record<string, string>>;
-
-const readFindings: (reportRoot: string, projectRoot: string) => IngestedFinding[] =
-  readPythonStructureFindings;
 
 const { gitCheckout } = useGitCheckouts();
 
@@ -94,7 +90,7 @@ describe('reading the structure report', () => {
   function findingsFor(entries: readonly Row[], files?: Files) {
     const { root, reportRoot } = project(files);
     writeFileSync(path.join(reportRoot, STRUCTURE_REPORT), JSON.stringify(entries));
-    return readFindings(reportRoot, root);
+    return readPythonStructureFindings(reportRoot, root);
   }
 
   it('reports only the limit violations, with the shared messages', () => {

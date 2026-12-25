@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseAnalyzerReport } from '../../../core/diff/comparison/finding-schema.mts';
 import { ingestArchunit } from './archunit.mts';
 import { ingestCheckstyle } from './formatting/checkstyle.mts';
-import {
-  decodeEntities as untypedDecodeEntities,
-  parseXml,
-} from '../../../shared/ingest/report-records.mts';
+import { decodeEntities, parseXml } from '../../../shared/ingest/report-records.mts';
 import { ingestJacoco } from './coverage-reports/jacoco.mts';
 import { ingestPit } from './pit.mts';
 import { fixture, resolveJavaPath, resolveMainPath } from './__tests__/ingest-fixtures.mts';
@@ -18,8 +15,6 @@ type Format = {
   readonly ingest: (text: string) => { readonly findings: readonly unknown[] };
   readonly count: number;
 };
-
-const decodeEntities: (text: string) => string = untypedDecodeEntities;
 
 // Simulates edits above every finding: all line numbers in the report move down.
 const SHIFT = 17;

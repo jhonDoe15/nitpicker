@@ -27,8 +27,6 @@ function readDuplicates(
 ): unknown {
   return callUntyped(readDuplicateFindings, reportRoot, options);
 }
-const parseReport: (value: unknown, name: string) => { findings: readonly unknown[] } =
-  parseAnalyzerReport;
 function compare(input: {
   baseFindings: readonly unknown[];
   headFindings: readonly unknown[];
@@ -98,7 +96,7 @@ function snapshotFindings(reports: Reports): readonly unknown[] {
       }),
     ),
   ];
-  return parseReport({ findings }, 'java').findings;
+  return parseAnalyzerReport({ findings }, 'java').findings;
 }
 
 function compared(base: Reports, head: Reports, changedLines: Changes = {}) {
