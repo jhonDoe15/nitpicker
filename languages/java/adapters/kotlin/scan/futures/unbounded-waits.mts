@@ -6,6 +6,7 @@ import {
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { EVIDENCE_CALLS } from './evidence-calls.mts';
 import { closingIndex } from '../kotlin-source.mts';
+import { publisherIsLimited } from '../limits/publisher-limits.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
@@ -142,9 +143,16 @@ function chainBefore(code: string, offset: number): string {
   return lines.slice(first).join('\n');
 }
 
+function blockedExpression(code: string, offset: number): string {
+  return textOf(
+    chainBefore(code, offset)
+      .split(/(?<![=!<>])=(?!=)|\breturn\b/)
+      .at(-1),
+  );
+}
+
 function isPublisher(code: string, offset: number, publishers: Set<string>): boolean {
-  const chain = chainBefore(code, offset);
-  const expression = textOf(chain.split(/(?<![=!<>])=(?!=)|\breturn\b/).at(-1));
+  const expression = blockedExpression(code, offset);
   const root = /^\s*([A-Za-z_]\w*)/.exec(expression)?.[1];
   return (root !== undefined && publishers.has(root)) || PUBLISHER_CHAIN.test(expression);
 }
@@ -159,6 +167,7 @@ export function reactorBlocksWithoutTimeout(scanned: Scanned): Hit[] {
   );
   return [...code.matchAll(REACTOR_BLOCK)]
     .filter(({ index }) => isPublisher(code, index, publishers))
+    .filter(({ index }) => !publisherIsLimited(code, blockedExpression(code, index), index))
     .map(({ index }) => ({ rule: REACTOR_BLOCK_WITHOUT_TIMEOUT, offset: index }));
 }
 
