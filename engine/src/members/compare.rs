@@ -17,13 +17,15 @@ struct Grown<'r> {
 }
 
 fn grown<'r>(base: &'r [ClosedSet], head: &'r [ClosedSet]) -> Vec<Grown<'r>> {
-    let mut old: HashMap<(&str, &str), Vec<&ClosedSet>> = HashMap::new();
+    type Key<'r> = (&'r str, &'r str, &'r Option<String>);
+    let mut old: HashMap<Key, Vec<&ClosedSet>> = HashMap::new();
     for set in base {
-        old.entry((&set.file, &set.name)).or_default().push(set);
+        old.entry((&set.file, &set.name, &set.tag)).or_default().push(set);
     }
     let mut found = Vec::new();
     for now in head {
-        let Some([before]) = old.get(&(now.file.as_str(), now.name.as_str())).map(Vec::as_slice) else { continue };
+        let key = (now.file.as_str(), now.name.as_str(), &now.tag);
+        let Some([before]) = old.get(&key).map(Vec::as_slice) else { continue };
         let added: Vec<String> =
             now.members.iter().filter(|member| !before.members.contains(member)).cloned().collect();
         if !added.is_empty() && before.members.len() > 1 {
@@ -43,7 +45,8 @@ pub fn findings(base: &Read, head: &Read, root: &Path) -> Vec<Finding> {
                 && switch.named.iter().all(|name| now.members.contains(name))
                 && !switch.is_shared
                 && !switch.is_loud()
-                && !switch.passes_on();
+                && !switch.passes_on()
+                && (now.tag.is_none() || !switch.passes_on_holder());
             if !candidate {
                 continue;
             }

@@ -6795,6 +6795,636 @@
   54
  ],
  [
+  "unbounded-fan-out/311.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `group` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  54
+ ],
+ [
+  "unbounded-fan-out/312.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `batch` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  54
+ ],
+ [
+  "unbounded-fan-out/313.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  7,
+  "Promise.all starts fetch() for every element of `parts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  52
+ ],
+ [
+  "unbounded-fan-out/314.ts",
+  "nitpicker/unbounded-fan-out",
+  8,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  8,
+  27
+ ],
+ [
+  "unbounded-fan-out/315.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  7,
+  "Promise.all starts fetch() for every element of `orders` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/316.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  7,
+  "Promise.all starts fetch() for every element of `orders` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/317.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.keys(files)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  74
+ ],
+ [
+  "unbounded-fan-out/433.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  7,
+  "Promise.all starts fetch() for every element of `others` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  27
+ ],
+ [
+  "unbounded-fan-out/434.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  27
+ ],
+ [
+  "unbounded-fan-out/435.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  105
+ ],
+ [
+  "unbounded-fan-out/436.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/437.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/438.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/439.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/440.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/441.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/442.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  39,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  83
+ ],
+ [
+  "unbounded-fan-out/443.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  39,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  83
+ ],
+ [
+  "unbounded-fan-out/444.ts",
+  "nitpicker/unbounded-fan-out",
+  5,
+  7,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  5,
+  27
+ ],
+ [
+  "unbounded-fan-out/445.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/446.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  11,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  31
+ ],
+ [
+  "unbounded-fan-out/446.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/447.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/448.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/449.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  11,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  31
+ ],
+ [
+  "unbounded-fan-out/449.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/450.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  11,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  31
+ ],
+ [
+  "unbounded-fan-out/450.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/451.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  11,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  31
+ ],
+ [
+  "unbounded-fan-out/451.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/452.ts",
+  "nitpicker/unbounded-fan-out",
+  6,
+  11,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  6,
+  31
+ ],
+ [
+  "unbounded-fan-out/452.ts",
+  "nitpicker/unbounded-fan-out",
+  9,
+  7,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  9,
+  27
+ ],
+ [
+  "unbounded-fan-out/453.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `await store.find({ take: undefined })` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  86
+ ],
+ [
+  "unbounded-fan-out/454.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `await store.find({ where: { limit: 5 } })` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  90
+ ],
+ [
+  "unbounded-fan-out/455.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `the collection` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  106
+ ],
+ [
+  "unbounded-fan-out/456.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `lodash.take(urls, count)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  71
+ ],
+ [
+  "unbounded-fan-out/457.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `await config.repository.findAll()` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  82
+ ],
+ [
+  "unbounded-fan-out/458.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `process.argv` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  59
+ ],
+ [
+  "unbounded-fan-out/459.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `Array.from()` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  59
+ ],
+ [
+  "unbounded-fan-out/460.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `config.getConfig(\"a\")[name](\"b\")` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  79
+ ],
+ [
+  "unbounded-fan-out/461.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `the collection` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  100
+ ],
+ [
+  "unbounded-fan-out/462.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `rows` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/463.ts",
+  "nitpicker/unbounded-fan-out",
+  1,
+  7,
+  "Promise.all starts fetch() for every element of `config.hosts ?? hosts` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  1,
+  70
+ ],
+ [
+  "unbounded-fan-out/464.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-fan-out/465.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-fan-out/466.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-fan-out/467.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-fan-out/468.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  68
+ ],
+ [
+  "unbounded-fan-out/469.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  68
+ ],
+ [
+  "unbounded-fan-out/470.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  9,
+  "Promise.all starts fetch() for every element of `Object.values(form)` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  68
+ ],
+ [
+  "unbounded-fan-out/471.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/472.ts",
+  "nitpicker/unbounded-fan-out",
+  2,
+  9,
+  "Promise.all starts fetch() for every element of `rows` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  2,
+  53
+ ],
+ [
+  "unbounded-fan-out/515.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/516.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/517.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/518.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/519.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/520.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/521.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/522.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/524.ts",
+  "nitpicker/unbounded-fan-out",
+  3,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  3,
+  55
+ ],
+ [
+  "unbounded-fan-out/525.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/526.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `users` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  58
+ ],
+ [
+  "unbounded-fan-out/527.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `users` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  58
+ ],
+ [
+  "unbounded-fan-out/528.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  9,
+  "Promise.all starts fetch() for every element of `users` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  58
+ ],
+ [
+  "unbounded-fan-out/535.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/536.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/537.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/538.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
+  "unbounded-fan-out/539.ts",
+  "nitpicker/unbounded-fan-out",
+  4,
+  11,
+  "Promise.all starts fetch() for every element of `part` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+  4,
+  55
+ ],
+ [
   "unbounded-reactive-fan-out/38.ts",
   "nitpicker/unbounded-reactive-fan-out",
   2,
@@ -7783,5 +8413,275 @@
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   69,
   72
+ ],
+ [
+  "no-per-call-registration/10-x.ts",
+  "nitpicker/no-add-only-collection",
+  1,
+  16,
+  "this.items only grows: onChange() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.items.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  1,
+  59
+ ],
+ [
+  "no-per-call-registration/11-x.ts",
+  "nitpicker/no-add-only-collection",
+  1,
+  16,
+  "this.seen only grows: onChange() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.seen.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  1,
+  58
+ ],
+ [
+  "no-add-only-collection/14.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  57
+ ],
+ [
+  "no-add-only-collection/15.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  74
+ ],
+ [
+  "no-add-only-collection/open-array-of-words.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.length` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  55
+ ],
+ [
+  "no-add-only-collection/open-callbacks.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  50
+ ],
+ [
+  "no-add-only-collection/open-class-or-text.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  65
+ ],
+ [
+  "no-add-only-collection/open-index-signature.ts",
+  "nitpicker/no-add-only-collection",
+  6,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  6,
+  59
+ ],
+ [
+  "no-add-only-collection/open-settings-method.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: settleSession() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  54
+ ],
+ [
+  "no-add-only-collection/open-unread-import.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  52
+ ],
+ [
+  "no-add-only-collection/open-lists-as-keys.ts",
+  "nitpicker/no-add-only-collection",
+  2,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  2,
+  65
+ ],
+ [
+  "no-add-only-collection/open-field.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  51
+ ],
+ [
+  "no-add-only-collection/open-keys-of-a-stated-record.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  60
+ ],
+ [
+  "no-add-only-collection/open-keys-of-an-asserted-record.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  60
+ ],
+ [
+  "no-add-only-collection/open-own-class-name.ts",
+  "nitpicker/no-add-only-collection",
+  7,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  7,
+  46
+ ],
+ [
+  "no-add-only-collection/open-own-type-name.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  45
+ ],
+ [
+  "no-add-only-collection/open-template.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  60
+ ],
+ [
+  "no-add-only-collection/open-type-of-a-text.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  53
+ ],
+ [
+  "no-add-only-collection/open-type-of-a-variable.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  53
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-checked-list.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  63
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-plain-list.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  63
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-stated-list.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  63
+ ],
+ [
+  "no-add-only-collection/open-field-of-any-name.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  53
+ ],
+ [
+  "no-add-only-collection/open-missing-field.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  53
+ ],
+ [
+  "no-add-only-collection/open-elements-of-a-type.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  54
+ ],
+ [
+  "no-add-only-collection/open-keys-of-a-library-constant.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  60
+ ],
+ [
+  "no-add-only-collection/open-class-beside-an-interface.ts",
+  "nitpicker/no-add-only-collection",
+  7,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  7,
+  52
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-made-object.ts",
+  "nitpicker/no-add-only-collection",
+  5,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  5,
+  52
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-plain-object.ts",
+  "nitpicker/no-add-only-collection",
+  4,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  4,
+  82
+ ],
+ [
+  "no-add-only-collection/open-values-of-a-spread-object.ts",
+  "nitpicker/no-add-only-collection",
+  6,
+  3,
+  "this.known only grows: open() adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `this.known.size` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set.",
+  6,
+  82
  ]
 ]

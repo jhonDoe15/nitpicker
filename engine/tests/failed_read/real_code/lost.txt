@@ -1,0 +1,107 @@
+=== the state is merged by hand
+--- src/state.ts
+import { client } from './client';
+const readState = async (id: string) => {
+  try {
+    const { state } = await client.getState({ name: 'credentials', id });
+    return state.payload ?? {};
+  } catch {
+    return «{}»;
+  }
+};
+export const patchState = async (id: string, patch: object) => {
+  const current = await readState(id);
+  await client.setState({ name: 'credentials', id, payload: { ...current, ...patch } });
+};
+=== the empty object of the declaration is stored
+--- src/registration.ts
+import { registration } from './registration-store';
+export async function enable() {
+  let existing: Record<string, unknown> = {};
+  try {
+    const info = await registration.getInfo();
+    if (info) existing = JSON.parse(info);
+  } «catch» {}
+  existing.isEnabled = true;
+  await registration.setInfo(JSON.stringify(existing));
+}
+=== the storage of a device is no stored state of others
+--- src/drafts.ts
+import { storage } from './storage';
+export async function remember(scope: string) {
+  const scopes = await storage.getItem('scopes').catch(() => []);
+  await storage.setItem('scopes', [...scopes, scope]);
+}
+=== the older ones are removed by the next run
+--- src/logins.ts
+import { listLogins, deleteLogin, saveLogin } from './logins-store';
+export async function keep(id: string) {
+  await saveLogin(id);
+  const saved = await listLogins().catch(() => []);
+  const older = saved.filter((login) => login.id !== id);
+  await Promise.all(older.map((login) => deleteLogin(login.id)));
+  return true;
+}
+=== a stored id is replaced through the lookup of the same id
+--- src/installation.ts
+import { randomUUID } from 'node:crypto';
+import { settings } from './settings';
+export async function installationId() {
+  const stored = await settings.get('installation').catch(() => «null»);
+  if (stored) return stored.value;
+  const value = randomUUID();
+  await settings.set('installation', { value });
+  return value;
+}
+=== an upload that starts at zero again
+--- src/upload.js
+import { request } from './request.js';
+export async function upload(file, url) {
+  let offset = 0;
+  let target = '';
+  try {
+    const found = await request.call(this, url, { method: 'HEAD' });
+    offset = Number(found.headers.offset);
+    target = url;
+  } catch (error) {}
+  if (offset === 0) {
+    const made = await request.call(this, url, { method: 'POST', body: file });
+    target = made.headers.location;
+  }
+  return target;
+}
+=== the settings come from a file through a helper
+--- src/client.ts
+import { join } from 'node:path';
+import { readSharedConfigFile, writeSharedConfigFile } from './files';
+export const readConfig = (name: string) => readSharedConfigFile(join('home', name));
+export const writeConfig = (name: string, value: object) => writeSharedConfigFile(join('home', name), value);
+--- src/preferences.ts
+import { readConfig, writeConfig } from './client';
+export async function setTheme(theme: string) {
+  const config = await readConfig('preferences').catch(() => ({}));
+  await writeConfig('preferences', { ...config, theme });
+}
+=== the old tools are removed only if there are some
+--- src/tools.ts
+import { listTools, deleteTool, createTool } from './tools-api';
+export async function register(names: string[]) {
+  const existingTools = await listTools().catch(() => «[]»);
+  if (existingTools.length > 0) {
+    const results = await Promise.allSettled(existingTools.map((tool) => deleteTool(tool.id)));
+    console.log(`Deleted ${results.length} tools`);
+  } else {
+    console.log('No tools');
+  }
+  await Promise.all(names.map((name) => createTool(name)));
+}
+=== a loop in the branch that nothing found skips
+--- src/tools.ts
+import { listTools, deleteTool, createTool } from './tools-api';
+export async function register(name: string) {
+  const existingTools = await listTools().catch(() => «null»);
+  if (existingTools?.length) {
+    for (const tool of existingTools) await deleteTool(tool.id);
+  }
+  await createTool(name);
+}

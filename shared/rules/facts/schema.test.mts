@@ -65,7 +65,7 @@ describe('facts schema', () => {
     (file) => {
       expect(() => validateFacts({ modules: [{ file, role: 'production' }] })).toThrow(
         new TypeError(
-          `facts.modules[0].file is ${JSON.stringify(file)}: paths are project-relative with "/" separators, without "./", ".." or a trailing "/"; see "Facts schema" in docs/internals.md`,
+          `facts.modules[0].file is ${JSON.stringify(file)}: paths are project-relative with "/" separators, without "./", ".." or a trailing "/"; see "Facts schema" in docs/internals/shared/facts.md`,
         ),
       );
     },
@@ -101,7 +101,7 @@ describe('facts schema', () => {
       validateFacts({ modules: [{ file: 'a.py', role: 'production' }], ...lists }),
     ).toThrow(
       new TypeError(
-        `${problem}, which is not in facts.modules: list that file in modules, or leave the ${noun} out; see "Facts schema" in docs/internals.md`,
+        `${problem}, which is not in facts.modules: list that file in modules, or leave the ${noun} out; see "Facts schema" in docs/internals/shared/facts.md`,
       ),
     );
   });
