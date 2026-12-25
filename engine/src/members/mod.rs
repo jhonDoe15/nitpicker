@@ -1,15 +1,17 @@
 //! `new-member-hits-default`: a change adds a member to an enum or a union, and a switch that named every earlier
 //! member sends it to its `default`. Neither the compiler nor an exhaustiveness check says so, because there is one.
+mod chain;
 mod compare;
 mod java;
 mod model;
 mod over;
 mod typescript;
+mod wording;
 
 use crate::cli::args;
 use crate::engine::report::{self, Reason};
 use crate::stated::facts::{is_generated, is_test};
-use compare::{Finding, findings};
+use compare::findings;
 use model::Read;
 use rayon::prelude::*;
 use serde_json::{Map, Value, json};
@@ -46,11 +48,12 @@ fn read(root: &Path, (name, text): &(String, String)) -> Result<Read, Value> {
     read.map_err(|why| lost(&why))?.ok_or_else(|| lost("cannot parse"))
 }
 
-/// A file without any of these declares nothing, passes nothing on and has no switch.
-const HOLDS: [&str; 7] = ["enum ", "type ", "class ", "interface ", "record ", "switch", "export "];
+/// A file without any of these declares nothing, passes nothing on and decides nothing.
+const HOLDS: [&str; 10] =
+    ["enum ", "type ", "class ", "interface ", "record ", "switch", "export ", "if (", "if(", " ? "];
 
 fn declares(text: &str) -> bool {
-    text.contains("enum ") || text.contains("type ")
+    text.contains("enum ") || text.contains("type ") || text.contains("sealed ")
 }
 
 /// Reads the files that may declare a set or switch over one.
@@ -79,23 +82,6 @@ fn all(root: &Path, files: &[(String, String)], hand_backs: &mut Vec<Value>) -> 
 fn touches_a_set(base: &Files, head: &Files) -> bool {
     let old: HashMap<&str, &str> = base.iter().map(|(name, text)| (name.as_str(), text.as_str())).collect();
     head.iter().any(|(name, text)| old.get(name.as_str()).is_some_and(|old| old != text) && declares(text))
-}
-
-fn message(finding: &Finding) -> String {
-    let added = finding.added.iter().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ");
-    let (name, java) = (&finding.added[0], finding.switch.file.ends_with(".java"));
-    let case = match &finding.switch.owner {
-        _ if java => format!("case {name}"),
-        Some(owner) => format!("case {owner}.{name}"),
-        None => format!("case '{name}'"),
-    };
-    let reject = if java { "throw" } else { "call an `assertNever` helper" };
-    format!(
-        "This change adds {added} to `{}`, and this switch, which names every earlier member, sends it to its \
-         `default` without a word. Add a `{case}`, also when the default is right for it (`{case}: default:`), and let \
-         the default {reject} so that the next member is noticed.",
-        finding.set
-    )
 }
 
 pub fn run(args: &[String]) {
@@ -128,7 +114,7 @@ pub fn run(args: &[String]) {
         .iter()
         .map(|one| {
             let place = (one.switch.line, one.switch.column);
-            report::finding(&one.switch.file, RULE, place, None, &message(one), Map::new())
+            report::finding(&one.switch.file, RULE, place, None, &wording::message(one), Map::new())
         })
         .collect();
     let output = report::facts(PASS, hand_backs, json!({ "findings": rows }));

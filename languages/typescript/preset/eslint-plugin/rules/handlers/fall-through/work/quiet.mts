@@ -27,9 +27,11 @@ const METRIC_OBJECTS = new Set(['metrics', 'statsd', 'telemetry']);
 const CLEAN_UPS = new Set([
   'release',
   'close',
+  'closeSync',
   'end',
   'off',
   'removeListener',
+  'removeAllListeners',
   'removeEventListener',
   '$disconnect',
   'endSession',

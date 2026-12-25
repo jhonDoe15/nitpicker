@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf } from '../../../typed/node-views.mts';
 import { enclosingFunction } from '../../../typed/syntax-views.mts';
 import { isAnyAnswer, type Answer } from '../answers/answers.mts';
-import { isPosition } from '../answers/options.mts';
+import { isPosition, isSettling } from '../answers/options.mts';
 import { begins } from '../answers/response.mts';
 import type { Branch } from '../branches.mts';
 import { assignedFact, repeats, verdictOf } from '../conditions.mts';
@@ -59,15 +59,19 @@ export function takeBack(states: States): States {
   return states.map((state) => (state.stage === 'handed' ? { ...state, stage: 'open' } : state));
 }
 
+function belongsToTest({ file, answer, branch }: Run, expression: TSESTree.Node): boolean {
+  return isPosition(file, branch, expression) || isSettling(file, { branch, answer }, expression);
+}
+
 function countWork(
   run: Run,
   at: { readonly statement: TSESTree.Node; readonly expression: TSESTree.Node },
   states: States,
 ): void {
-  if (!run.isCounting || run.quiet > 0 || isPosition(run.file, run.branch, at.expression)) {
+  const { file, answer, met } = run;
+  if (!run.isCounting || run.quiet > 0 || belongsToTest(run, at.expression)) {
     return;
   }
-  const { file, answer, met } = run;
   for (const state of states.filter(({ stage }) => stage === 'answered')) {
     const look = { file, answer, state };
     if (hasWork(look, at.expression)) {

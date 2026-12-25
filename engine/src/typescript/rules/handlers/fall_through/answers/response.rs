@@ -53,6 +53,17 @@ pub fn only_closes<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
             .is_some_and(|object| file.is_response(bare(object)))
 }
 
+/// `deferred.reject(..)`: the answer of a function that gives a promise to the callers without a callback.
+pub fn settles_deferred(call: Node) -> bool {
+    let object = call.node("callee").and_then(|callee| callee.node("object")).map(bare);
+    let name = object.and_then(|object| named_member(object).or(object.name().map(|name| name.into_owned())));
+    matches!(method(call).as_deref(), Some("resolve" | "reject"))
+        && name.is_some_and(|name| {
+            let name = name.to_ascii_lowercase();
+            name.ends_with("deferred") || name.ends_with("defer")
+        })
+}
+
 /// `res.destroy()` ends the response without an answer.
 pub fn breaks_off<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
     method(call).as_deref() == Some("destroy")
