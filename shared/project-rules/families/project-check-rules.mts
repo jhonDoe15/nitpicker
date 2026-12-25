@@ -126,7 +126,7 @@ function paymentAmountRule(id: string): RuleEntry {
     id,
     ...IN_SCRIPTS,
     limit:
-      'report-only: an amount that a server handler takes from the request, followed through the project to a Stripe, PayPal, Razorpay or Mercado Pago payment, where the request shows that something is bought (a value named like a price, an entry of a list, or the id or name of a product, order or plan); amounts the buyer may choose (donations, tips, gift cards, top-ups), values compared with a price or limit the server knows, routes that only staff or a signed caller can use, and code the rule cannot read are left alone',
+      'report-only: an amount that a server handler takes from the request, followed through the project to a Stripe, PayPal, Razorpay or Mercado Pago payment, where the request shows that something is bought (a value named like a price, one computed with a stored price, an entry of a list, or the id or name of a product, order or plan); amounts the buyer may choose (donations, tips, gift cards, top-ups), values compared with a price or limit the server knows, routes that only staff or a signed caller can use, and code the rule cannot read are left alone',
   };
 }
 

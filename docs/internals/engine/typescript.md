@@ -574,20 +574,21 @@ forms.
 `nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>` reads the listed files that
 are not tests, and of those only the ones that name a payment call or import, also indirectly, a file that does. A
 handler runs only when the names in it lead to a payment call or provider package. It
-starts at each server handler (Next.js route handlers, pages API routes and server actions, Express, Fastify, Hono,
+starts at each server handler (any function that takes `(req, res)` or a `Request`, Next.js route handlers, pages API routes and server actions, Express, Fastify, Hono,
 SvelteKit and Nitro handlers, NestJS methods with `@Body`, `@Query` or `@Param`, tRPC procedures), follows what the
 handler takes from the request through the project, and records each amount that reaches a payment of Stripe, PayPal,
 Razorpay or Mercado Pago.
 
 An amount is reported when the request shows that something is bought: the value is named like a price in the request
 (`price`, `total`, `subtotal`, `cost`, `fare`, `fee`, `unit_amount`; the name of a local variable does not count), it
-is an entry of a list, or the handler reads the id or name of a
-product, item, cart, order, booking, reservation, course, ticket, plan, package, room, service, SKU or variant.
+is computed together with a price the server stores, is an entry of a list, or the handler reads a property of the
+request whose name holds one of these words: product, item, cart, order, booking, reservation, course, ticket, plan,
+package, room, service, SKU or variant.
 
 It stays silent when:
 
 - the buyer may choose the amount (donation, tip, gift card, wallet, top-up, deposit, contribution, pledge, sponsor,
-  gratuity, fundraiser, charity, tithe, zakat, bid, investment, a card reader), said by a route, a name, a text or a key of the payment call. The
+  gratuity, fundraiser, charity, tithe, zakat, bid, coffee, recharge, added funds, investment, a card reader), said by a route, a name, a text or a key of the payment call. The
   single word `bid`, a `...walletAddress` and a party's wallet such as `buyerWallet` are ids and addresses, not choices;
 - the value is compared with something the server knows: a stored record, a literal it must equal, a list, a schema of
   literals, a zod `refine`, `superRefine` or `transform` that does so, a price used in a query's `where`;
@@ -617,8 +618,9 @@ Known limits:
   reported. So are "pay what you want" and a prepaid card reload when nothing else says the buyer chooses.
 - zod `.check(...)` and a checked schema handed to `.and(...)` or `.pipe(...)`, a comparison inside a tagged SQL text
   and a server total from an async generator are not read, so the value is still reported.
-  A finding sits on the amount property of the payment, or on the argument in the route when the route hands the value to
-  a function of the project that pays.
+
+A finding sits on the amount property of the payment, or on the argument in the route when the route hands the value to
+a function of the project that pays.
 
 ### Following values (`engine/src/typescript/value_flow/`)
 
