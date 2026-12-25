@@ -23,7 +23,10 @@ import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
 const MODULE_INFO = 'module-info.class';
 
-type Classes = { readonly mainClasses: readonly string[]; readonly testClasses: readonly string[] };
+type Classes = {
+  readonly mainClasses: ReadonlySet<string>;
+  readonly testClasses: ReadonlySet<string>;
+};
 type Edges = { readonly main: string; readonly test: string };
 type JdepsRun = {
   readonly command: string;
@@ -77,12 +80,12 @@ function linesOf(selected: readonly string[]): string {
 }
 
 export function splitJdepsEdges(text: string, { mainClasses, testClasses }: Classes): Edges {
-  const main = new Set(mainClasses);
-  const test = new Set(testClasses);
   const edges = text.split(/\r?\n/u).filter((line) => EDGE.test(line));
   return {
-    main: linesOf(edges.filter((line) => main.has(sourceOf(line)))),
-    test: linesOf(edges.filter((line) => !main.has(sourceOf(line)) && test.has(sourceOf(line)))),
+    main: linesOf(edges.filter((line) => mainClasses.has(sourceOf(line)))),
+    test: linesOf(
+      edges.filter((line) => !mainClasses.has(sourceOf(line)) && testClasses.has(sourceOf(line))),
+    ),
   };
 }
 
@@ -198,7 +201,7 @@ export function writeJdepsReports({
   ];
   writeEdges(
     { command, cwd, directories, reportDir, spawn, environment },
-    { mainClasses, testClasses },
+    { mainClasses: new Set(mainClasses), testClasses: new Set(testClasses) },
   );
   writeFileSync(
     path.join(reportDir, 'jdeps-classes.txt'),

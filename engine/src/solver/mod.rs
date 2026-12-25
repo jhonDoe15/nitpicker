@@ -15,6 +15,7 @@ pub(crate) mod questions;
 mod search;
 pub mod table;
 pub mod theory;
+mod work;
 
 use crate::typescript::rules::logic_terms::Term;
 use formula::encode::Encoding;
@@ -28,6 +29,7 @@ use search::Search;
 use std::collections::HashSet;
 use std::rc::Rc;
 use theory::{Constraint, Linear, Outcome};
+use work::{parts_within, Budget, Work, WORK_LIMIT};
 
 const STEP_BUDGET: u64 = 200_000;
 const PRODUCT_ROUNDS: usize = 12;
@@ -68,17 +70,6 @@ pub enum Counterexample {
     Found(String),
     Impossible,
     Unsettled,
-}
-
-pub struct Budget {
-    left: u64,
-}
-
-impl Budget {
-    pub fn spend(&mut self) -> bool {
-        self.left = self.left.saturating_sub(1);
-        self.left > 0
-    }
 }
 
 fn broken(definitions: &[Definition], model: &[Rational], used: &HashSet<usize>) -> Vec<Definition> {
@@ -157,8 +148,8 @@ fn step_weight(encoding: &Encoding) -> u64 {
 
 type Answer = (Outcome, Option<Model>);
 
-fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool) -> Result<Answer, Refusal> {
-    let mut lowering = Lowering::new(&encoding.whole);
+fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, work: &Work) -> Result<Answer, Refusal> {
+    let mut lowering = Lowering::new(&encoding.whole, work);
     let mut roots = Vec::new();
     for fact in facts {
         roots.push(lowering.lowered(fact, true)?);
@@ -166,7 +157,7 @@ fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: boo
     roots.push(lowering.lowered(asked, holds)?);
     let weight = step_weight(encoding);
     let base = if encoding.has_vectors() { VECTOR_BUDGET } else { STEP_BUDGET };
-    let mut budget = Budget { left: base / weight };
+    let mut budget = Budget { left: base / weight, work };
     let mut seen = HashSet::new();
     for round in 0..PRODUCT_ROUNDS {
         if round == 1 {
@@ -208,30 +199,40 @@ fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: boo
 
 /// Questions about fixed-width numbers are read as bits first, which answers most of them and fast; the search over
 /// sums takes what is left, and every question without them.
-fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool) -> Result<Answer, Refusal> {
+fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, work: &Work) -> Result<Answer, Refusal> {
     if encoding.has_vectors() {
         let answer = bits::answered(encoding, facts, asked, holds, BIT_STEPS);
         if answer.0 != Outcome::Unknown {
             return Ok(answer);
         }
     }
-    by_sums(encoding, facts, asked, holds)
+    by_sums(encoding, facts, asked, holds, work)
 }
 
 type Question = (Encoding, Vec<Rc<Bool>>, Rc<Bool>);
 
-fn question(conditions: &[Term], query: &Term, options: Options) -> Result<Question, Refusal> {
+fn question(conditions: &[Term], query: &Term, options: Options, work: &Work) -> Result<Question, Refusal> {
+    let asked_about = conditions.iter().chain([query]);
+    work.charge_terms(asked_about.map(|term| parts_within(term).1).sum());
+    if work.is_spent() {
+        return Err(Refusal::TooMuchWork);
+    }
     let mut encoding = Encoding::new(options);
     let path = conditions.iter().map(|condition| encoding.truth(condition)).collect::<Result<Vec<Rc<Bool>>, Refusal>>()?;
     let asked = encoding.truth(query)?;
+    work.charge_terms(encoding.pairs_of_literals().count());
+    if work.is_spent() {
+        return Err(Refusal::TooMuchWork);
+    }
     let facts: Vec<Rc<Bool>> = encoding.distinct_literals().into_iter().chain(encoding.facts.iter().cloned()).chain(path).collect();
     Ok((encoding, facts, asked))
 }
 
 fn decided(conditions: &[Term], query: &Term, options: Options) -> Result<Verdict, Refusal> {
-    let (encoding, facts, asked) = question(conditions, query, options)?;
-    let (can_hold, _) = satisfiable(&encoding, &facts, &asked, true)?;
-    let (can_fail, _) = satisfiable(&encoding, &facts, &asked, false)?;
+    let work = Work::new(WORK_LIMIT);
+    let (encoding, facts, asked) = question(conditions, query, options, &work)?;
+    let (can_hold, _) = satisfiable(&encoding, &facts, &asked, true, &work)?;
+    let (can_fail, _) = satisfiable(&encoding, &facts, &asked, false, &work)?;
     Ok(match (can_hold, can_fail) {
         (Outcome::Unsatisfiable, Outcome::Unsatisfiable) => Verdict::Unreachable,
         (_, Outcome::Unsatisfiable) => Verdict::True,
@@ -246,14 +247,15 @@ pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
 }
 
 fn explained(conditions: &[Term], query: &Term, options: Options) -> Result<Counterexample, Refusal> {
-    let (encoding, facts, asked) = question(conditions, query, options)?;
-    let (outcome, found) = satisfiable(&encoding, &facts, &asked, false)?;
+    let work = Work::new(WORK_LIMIT);
+    let (encoding, facts, asked) = question(conditions, query, options, &work)?;
+    let (outcome, found) = satisfiable(&encoding, &facts, &asked, false, &work)?;
     if outcome == Outcome::Unsatisfiable {
         return Ok(Counterexample::Impossible);
     }
     let text = found
         .or_else(|| model::sampled(outcome, &encoding, &facts, &asked))
-        .map(|model| model::simplified(&encoding, &facts, &asked, model))
+        .map(|model| model::simplified(&encoding, &facts, &asked, model, &work))
         .and_then(|model| model::explained(&encoding, &facts, &asked, &model));
     Ok(text.map_or(Counterexample::Unsettled, Counterexample::Found))
 }

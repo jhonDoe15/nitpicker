@@ -41,7 +41,9 @@ export function propertyValue(
   return isKnown && property?.kind === 'init' ? property.value : undefined;
 }
 
-export function isConstAssertion({ typeAnnotation }: TSESTree.TSAsExpression): boolean {
+export function isConstAssertion({
+  typeAnnotation,
+}: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion): boolean {
   return (
     typeAnnotation.type === AST_NODE_TYPES.TSTypeReference &&
     nameOf(typeAnnotation.typeName) === 'const'

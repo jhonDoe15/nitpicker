@@ -1,7 +1,7 @@
 pub(crate) mod canonical;
 pub(crate) mod keys;
 pub(crate) mod search;
-mod text;
+pub mod text;
 pub(crate) mod tree;
 pub mod units;
 

@@ -9,6 +9,7 @@ import {
   contains,
   variableNamed,
 } from '../../analysis/ancestry/ancestry.mts';
+import { mapsOneValue } from './matches/single-values.mts';
 import { chainOf, depthFirst } from '../../../../../../../shared/traversal.mts';
 
 export { memberName, unwrapped };
@@ -102,7 +103,7 @@ function receivingMethod(fn: TSESTree.Node): string | undefined {
     call?.type === AST_NODE_TYPES.CallExpression && args.includes(argument)
       ? calledMember(call)
       : undefined;
-  return member && memberName(member);
+  return member && !mapsOneValue(member) ? memberName(member) : undefined;
 }
 
 export function callbackRole(fn: TSESTree.Node): Role | undefined {

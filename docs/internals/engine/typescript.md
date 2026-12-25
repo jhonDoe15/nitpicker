@@ -628,3 +628,44 @@ This is an interpreter over the syntax tree that other rules can use. It loads m
 runs a function with values of the rule's choosing, follows calls between files of the project up to a fixed depth and
 number of steps, and keeps for each value where in the request it came from and whether the server stored it. A rule
 implements `Rules` to see calls, comparisons, unreadable calls and the names that are read.
+
+## Tables built again for every item (`engine/src/typescript/rules/value_collections/costly_forms/tables/`)
+
+`no-costly-collection-form` reports a `Map`, a `Set` or a grouped object that is made again for every item from a list
+that stays the same. The ESLint half is `eslint-plugin/rules/collections/costly-forms/tables/`, file for file.
+
+- What counts as a table: `new Map`, `new Set`, `Map.groupBy`, `Object.groupBy` and `Object.fromEntries`, made from one
+  list, with steps such as `map` or `filter` in between. It must only be searched (`get`, `has`, a read by key). One
+  that grows or is handed on is state of its own.
+- When it repeats: in a loop or an iterating callback, or in a function of the file that is called there, also through
+  up to 20 functions in between. The callers are remembered, so a function is judged once however many ways lead to it.
+- What must stay the same: every parameter and every name of the code around that the table is made from, and what the
+  functions of the file read that filter or map its items. A list that any of its names replaces, hands to a function
+  that changes it, or calls a method of that is not known to only read (`READING`), is a new list for the next item.
+  So is one whose owner has such a method called (`store.load()`), is written by `Object.assign`, or is given to a
+  function of another file for its effect alone. A member of `this` or of a global object, `Math.random()` and a
+  member that a `while` loop waits for are never known to stay the same.
+- Lists that are short for certain are left alone, and so are loops with a fixed number of turns.
+
+`Effect.map`, `Option.flatMap` and the like (`SINGLE_VALUES`) run their function once, so they are no loop for any rule
+that asks for the role of a callback. A loop around such a step still repeats what is in it.
+
+It does not follow a function that another file calls in a loop.
+
+## Lists that a name, a member or a result holds (`engine/src/typescript/rules/support/declared/arrays/`)
+
+`no-partial-output-assertion` accepts `toContain` on a list. Without type information it follows the subject to the
+place that says so: a stated type, a literal, or a function's stated or returned value, in this file or in one it
+imports. The way from the subject to the list is kept as steps (a member or an item), so `report.rows[0].ids` is looked
+up in the type of `report`. It reads interfaces with what they extend, joined types, `Record`, index signatures, and the
+built-in types whose members stay the same (`Partial`, `Pick`, `Readonly` and so on). A type assertion counts for what
+it states, else for the value under it. Both sides of `??` and `||` must be lists.
+
+`Omit` and `Pick` hide the members that their written keys leave out. When there are several places to look (the types
+an interface extends, an assertion and its value), one that fails leaves no trace for the next (`tried`).
+
+A `let` keeps the type of its first value in TypeScript, so it counts as the list it starts as. In a JavaScript file a
+variable that is set again may hold anything and is reported.
+
+Lines of a text are not a list here: a function that splits text for the member that is asked for, also through other
+names, is still reported, whatever its stated type is. An `export * as name` is not followed.
