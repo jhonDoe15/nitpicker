@@ -1,12 +1,14 @@
 import type { TSESTree } from '@typescript-eslint/utils';
-import { appendAll } from '../../../../../../../../shared/lists/lists.mts';
+import { chainOf } from '../../../../../../../../shared/traversal.mts';
 import { ELEMENT, type Step } from '../member-steps.mts';
 import type { Place } from '../source-modules.mts';
+
+export const OTHER = 'other';
 
 export type Candidate = Place & { readonly awaited: boolean; readonly steps: readonly Step[] };
 export type Shape =
   | 'array'
-  | 'other'
+  | typeof OTHER
   | { readonly all: readonly Candidate[] }
   | { readonly first: readonly Candidate[] };
 
@@ -17,18 +19,20 @@ type Trial = {
   readonly found: boolean;
 };
 
+type Search = { readonly trials: readonly Trial[]; readonly left: number };
+
 const MAX_CANDIDATES = 200;
 
 export function shapeOfAll(candidate: Candidate, nodes: readonly TSESTree.Node[]): Shape {
-  return nodes.length === 0 ? 'other' : { all: nodes.map((node) => ({ ...candidate, node })) };
+  return nodes.length === 0 ? OTHER : { all: nodes.map((node) => ({ ...candidate, node })) };
 }
 
 export function shapeOf(
   candidate: Candidate,
-  node: TSESTree.Node | null | undefined,
+  node: TSESTree.Node | undefined,
   steps = candidate.steps,
 ): Shape {
-  return node === null || node === undefined ? 'other' : { all: [{ ...candidate, node, steps }] };
+  return node === undefined ? OTHER : { all: [{ ...candidate, node, steps }] };
 }
 
 export function listShape(candidate: Candidate, items: readonly TSESTree.Node[]): Shape {
@@ -36,7 +40,7 @@ export function listShape(candidate: Candidate, items: readonly TSESTree.Node[])
   if (step === undefined) {
     return 'array';
   }
-  return step === ELEMENT ? shapeOfAll({ ...candidate, steps }, items) : 'other';
+  return step === ELEMENT ? shapeOfAll({ ...candidate, steps }, items) : OTHER;
 }
 
 function wayOf({ awaited, steps }: Candidate): string {
@@ -44,7 +48,7 @@ function wayOf({ awaited, steps }: Candidate): string {
 }
 
 function trialsAfter(shape: Shape, trial: Trial): Trial[] {
-  if (shape === 'other') {
+  if (shape === OTHER) {
     return [];
   }
   if (shape === 'array') {
@@ -74,13 +78,15 @@ export function isEveryWayArray(
   start: Candidate,
   stepFrom: (candidate: Candidate) => Shape,
 ): boolean {
-  const trials: Trial[] = [{ pending: [start], seen: new Map(), found: false }];
-  for (let left = MAX_CANDIDATES; left > 0; left -= 1) {
-    const trial = trials.pop();
-    if (trial === undefined || trial.pending.length === 0) {
-      return trial?.found === true;
-    }
-    appendAll(trials, nextTrials(trial, stepFrom).reverse());
-  }
-  return false;
+  const first: Search = {
+    trials: [{ pending: [start], seen: new Map(), found: false }],
+    left: MAX_CANDIDATES,
+  };
+  const last = chainOf(first, ({ trials: [trial, ...others], left }) =>
+    trial === undefined || trial.pending.length === 0 || left === 0
+      ? undefined
+      : { trials: [...nextTrials(trial, stepFrom), ...others], left: left - 1 },
+  ).at(-1);
+  const trial = last?.trials[0];
+  return trial?.found === true && trial.pending.length === 0;
 }

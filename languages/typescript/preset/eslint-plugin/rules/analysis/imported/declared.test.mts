@@ -25,7 +25,7 @@ function reportedLines(rule: unknown, file: string, folder = FIXTURES): string[]
     .verify(
       text,
       {
-        files: ['**/*.ts'],
+        files: ['**/*.{js,ts}'],
         languageOptions: { parser },
         plugins: { own: { rules: { checked: ruleModule(rule) } } },
         rules: { 'own/checked': 'error' },
@@ -69,6 +69,12 @@ it('follows members, items and results to the types and values that hold a list'
   expect(reportedLines(partialOutput, file)).toEqual(
     linesBetween(file, 'export async function reported'),
   );
+});
+
+it('knows no type for a variable that a JavaScript file sets again', () => {
+  expect(reportedLines(partialOutput, 'lists/untyped.test.js')).toEqual([
+    "expect(out).toContain('a');",
+  ]);
 });
 
 it('gives up on a name behind more than a hundred files of export *', () => {

@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { isFunctionNode } from '../../constant-resolution.mts';
+import { findVariable, isFunctionNode } from '../../constant-resolution.mts';
 import { buildsArray } from '../../static-shapes.mts';
 import type { FileContext } from '../../../typed/node-views.mts';
 import type { FunctionNode } from '../../../typed/syntax-views.mts';
@@ -9,6 +9,7 @@ import { functionAt } from '../source-modules.mts';
 import {
   isEveryWayArray,
   listShape,
+  OTHER,
   shapeOf,
   shapeOfAll,
   type Candidate,
@@ -17,20 +18,20 @@ import {
 import { makesLines, returnedValues } from './function-lists.mts';
 import { typeShape } from './type-shapes.mts';
 
+const UNTYPED_FILE = /\.(?:[cm]?js|jsx)$/u;
+
 function routeShape(candidate: Candidate, route: Route | undefined): Shape {
-  return route === undefined ? 'other' : { all: [{ ...candidate, ...route }] };
+  return route === undefined ? OTHER : { all: [{ ...candidate, ...route }] };
 }
 
 function returnedShape(candidate: Candidate, called: FunctionNode): Shape {
   if (called.generator || makesLines(called.body, candidate.steps[0])) {
-    return 'other';
+    return OTHER;
   }
   if (called.returnType !== undefined) {
     return shapeOf(candidate, called.returnType.typeAnnotation);
   }
-  return called.async && !candidate.awaited
-    ? 'other'
-    : shapeOfAll(candidate, returnedValues(called));
+  return called.async && !candidate.awaited ? OTHER : shapeOfAll(candidate, returnedValues(called));
 }
 
 function callShape(candidate: Candidate, call: TSESTree.CallExpression): Shape {
@@ -40,7 +41,7 @@ function callShape(candidate: Candidate, call: TSESTree.CallExpression): Shape {
   const called = functionAt(candidate.module, call.callee);
   return called !== undefined && isFunctionNode(called.node)
     ? returnedShape({ ...candidate, module: called.module }, called.node)
-    : 'other';
+    : OTHER;
 }
 
 function memberShape(candidate: Candidate, member: TSESTree.MemberExpression): Shape {
@@ -49,9 +50,7 @@ function memberShape(candidate: Candidate, member: TSESTree.MemberExpression): S
     return routeShape(candidate, route);
   }
   const step = memberStep(member);
-  return step === undefined
-    ? 'other'
-    : shapeOf(candidate, member.object, [step, ...candidate.steps]);
+  return step === undefined ? OTHER : shapeOf(candidate, member.object, [step, ...candidate.steps]);
 }
 
 function assertedShape(
@@ -76,7 +75,7 @@ function wrappedShape(candidate: Candidate): Shape {
     node.type === AST_NODE_TYPES.TSNonNullExpression ||
     node.type === AST_NODE_TYPES.TSSatisfiesExpression
     ? shapeOf(candidate, node.expression)
-    : 'other';
+    : OTHER;
 }
 
 function choiceShape(candidate: Candidate): Shape {
@@ -89,10 +88,20 @@ function choiceShape(candidate: Candidate): Shape {
     : wrappedShape(candidate);
 }
 
+function isSetAnewUntyped(module: FileContext, name: TSESTree.Identifier): boolean {
+  const references = findVariable(module, name, name.name)?.references ?? [];
+  return (
+    UNTYPED_FILE.test(module.filename) &&
+    references.some((reference) => reference.isWrite() && reference.init !== true)
+  );
+}
+
 function namedShape(candidate: Candidate): Shape {
-  const { node } = candidate;
+  const { module, node } = candidate;
   if (node.type === AST_NODE_TYPES.Identifier) {
-    return routeShape(candidate, nameRoute(candidate, node));
+    return isSetAnewUntyped(module, node)
+      ? OTHER
+      : routeShape(candidate, nameRoute(candidate, node));
   }
   if (node.type === AST_NODE_TYPES.MemberExpression) {
     return memberShape(candidate, node);

@@ -2,16 +2,21 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf } from '../../../typed/node-views.mts';
 import { EMPTY_TYPES, LIST_TYPE_NAMES, memberKey } from '../declared-types.mts';
 import { declarationAt } from '../source-modules.mts';
-import { listShape, shapeOf, shapeOfAll, type Candidate, type Shape } from './candidates.mts';
+import {
+  listShape,
+  OTHER,
+  shapeOf,
+  shapeOfAll,
+  type Candidate,
+  type Shape,
+} from './candidates.mts';
 
 type ObjectType =
   TSESTree.TSInterfaceDeclaration | TSESTree.TSIntersectionType | TSESTree.TSTypeLiteral;
 
 const SAME_MEMBERS: ReadonlySet<string | undefined> = new Set([
   'NonNullable',
-  'Omit',
   'Partial',
-  'Pick',
   'Readonly',
   'Required',
 ]);
@@ -19,7 +24,7 @@ const SAME_MEMBERS: ReadonlySet<string | undefined> = new Set([
 function namedType(candidate: Candidate, name: TSESTree.Node): Shape {
   const named = declarationAt(candidate.module, name, 'type');
   if (named === undefined) {
-    return 'other';
+    return OTHER;
   }
   const { module, definition } = named;
   if (definition.node.type === AST_NODE_TYPES.TSTypeAliasDeclaration) {
@@ -27,11 +32,31 @@ function namedType(candidate: Candidate, name: TSESTree.Node): Shape {
   }
   return definition.node.type === AST_NODE_TYPES.TSInterfaceDeclaration
     ? shapeOf({ ...candidate, module }, definition.node)
-    : 'other';
+    : OTHER;
 }
 
 function isSameValue({ awaited }: Candidate, name: string | undefined, count: number): boolean {
   return SAME_MEMBERS.has(name) || (name === 'Promise' && awaited && count === 1);
+}
+
+function keyNames(keys: TSESTree.TypeNode): readonly string[] | undefined {
+  const parts = keys.type === AST_NODE_TYPES.TSUnionType ? keys.types : [keys];
+  const names = parts
+    .map((part) => (part.type === AST_NODE_TYPES.TSLiteralType ? part.literal : undefined))
+    .map((literal) => (literal?.type === AST_NODE_TYPES.Literal ? literal.value : undefined))
+    .filter((value) => typeof value === 'string');
+  return names.length === parts.length ? names : undefined;
+}
+
+function chosenShape(
+  candidate: Candidate,
+  { isKept, of, keys }: { isKept: boolean; of: TSESTree.TypeNode; keys: TSESTree.TypeNode },
+): Shape {
+  const [step] = candidate.steps;
+  const names = keyNames(keys);
+  return typeof step === 'string' && names !== undefined && names.includes(step) !== isKept
+    ? OTHER
+    : shapeOf(candidate, of);
 }
 
 function referenceShape(
@@ -46,7 +71,10 @@ function referenceShape(
   }
   if (name === 'Record' && value !== undefined) {
     const [step, ...steps] = candidate.steps;
-    return step === undefined ? 'other' : shapeOf(candidate, value, steps);
+    return step === undefined ? OTHER : shapeOf(candidate, value, steps);
+  }
+  if ((name === 'Omit' || name === 'Pick') && first !== undefined && value !== undefined) {
+    return chosenShape(candidate, { isKept: name === 'Pick', of: first, keys: value });
   }
   return first !== undefined && isSameValue(candidate, name, given.length)
     ? shapeOf(candidate, first)
@@ -68,7 +96,7 @@ function memberTypeShape(
   return member.type === AST_NODE_TYPES.TSPropertySignature ||
     member.type === AST_NODE_TYPES.TSIndexSignature
     ? shapeOf(candidate, member.typeAnnotation?.typeAnnotation, steps)
-    : 'other';
+    : OTHER;
 }
 
 function outerTypes(node: ObjectType): readonly TSESTree.Node[] {
@@ -81,7 +109,7 @@ function outerTypes(node: ObjectType): readonly TSESTree.Node[] {
 function objectShape(candidate: Candidate, node: ObjectType): Shape {
   const [name, ...steps] = candidate.steps;
   if (typeof name !== 'string') {
-    return 'other';
+    return OTHER;
   }
   const stated = statedMembers(node);
   const member =
@@ -107,7 +135,7 @@ function objectTypeShape(candidate: Candidate): Shape | undefined {
 function markedShape(candidate: Candidate): Shape | undefined {
   const { node } = candidate;
   if (node.type === AST_NODE_TYPES.TSTypeOperator) {
-    return node.operator === 'readonly' ? shapeOf(candidate, node.typeAnnotation) : 'other';
+    return node.operator === 'readonly' ? shapeOf(candidate, node.typeAnnotation) : OTHER;
   }
   return node.type === AST_NODE_TYPES.TSUnionType
     ? shapeOfAll(

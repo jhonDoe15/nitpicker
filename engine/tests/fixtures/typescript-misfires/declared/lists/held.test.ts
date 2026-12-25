@@ -1,5 +1,6 @@
 import type { Either, Extended, Hiding, Indexed, Joined, Kept, Lists, Loop, Row, Tables, Texts } from './held';
-import { cutHere, cutOf, loaded, reportOf, row, rows, table, written } from './held';
+import type { Both, Chosen, Replaced, Rest, Text, Unknown, Without } from './held';
+import { cutElsewhere, cutHere, cutLater, cutOf, cutThrough, cutTwice, cutUnset, loaded, reportOf, row, rows, table, written } from './held';
 
 export function typed(extended: Extended, joined: Joined, kept: Kept, tables: Tables) {
   expect(row.ids).toContain('a');
@@ -37,6 +38,13 @@ export async function results(values: unknown, given?: Row) {
   }
 }
 
+export function chosen(rest: Rest, unknown: Unknown<'title'>, pair: [string, string]) {
+  expect(pair).toContain('a');
+  expect(rest.ids).toContain('a');
+  expect(unknown.ids).toContain('a');
+  expect(cutElsewhere('a').ids).toContain('a');
+}
+
 export async function reported(values: any, hiding: Hiding, texts: Texts, indexed: Indexed, lists: Lists, loop: Loop, either: Either) {
   expect(row.title).toContain('a');
   expect(row.gone).toContain('a');
@@ -60,4 +68,17 @@ export async function reported(values: any, hiding: Hiding, texts: Texts, indexe
   expect((values as Texts).a).toContain('a');
   expect(values.ids ?? []).toContain('a');
   expect(values && row.ids).toContain('a');
+}
+
+export function replaced(own: Replaced, kept: Chosen, without: Without, both: Both, text: Text, isList: boolean) {
+  expect(own.ids).toContain('a');
+  expect(kept.ids).toContain('a');
+  expect(without.ids).toContain('a');
+  expect(both.ids ?? []).toContain('a');
+  expect(isList ? ['a'] : (text as Text)).toContain('a');
+  expect(cutThrough('a').ids).toContain('a');
+  expect(cutLater('a').ids).toContain('a');
+  expect(cutTwice('a').ids).toContain('a');
+  expect(cutUnset('a').ids).toContain('a');
+  expect(table).toContain('a');
 }

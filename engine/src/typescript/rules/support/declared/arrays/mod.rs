@@ -1,20 +1,23 @@
 //! `analysis/imported/declared-arrays.mts`: whether an expression is a list by the types, constants and functions it
 //! names, in this file or in the ones it imports from.
+mod function_lists;
+
 use super::members::{Step, is_const_assertion, key_of, member_step, property_value};
 use super::types::{pattern_route, pushed};
 use super::{Answers, Declared, Import, Module, annotation_of, declaration_of, namespace_import, wanted_import};
-use crate::typescript::rules::security_values::is_function_node;
+use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_checks::builds_array;
+use function_lists::{makes_lines, own_nodes};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
 const MAX_CANDIDATES: usize = 200;
 /// Types whose members have the types of the members of their first argument.
-const SAME_MEMBERS: [&str; 6] = ["NonNullable", "Omit", "Partial", "Pick", "Readonly", "Required"];
+const SAME_MEMBERS: [&str; 4] = ["NonNullable", "Partial", "Readonly", "Required"];
 
 /// What is asked of a name.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -58,6 +61,7 @@ static ANSWERS: LazyLock<Answers<Question, Shape>> = LazyLock::new(Answers::defa
 #[derive(Default)]
 struct Search {
     seen: HashSet<(PathBuf, u32, Way)>,
+    asked: usize,
 }
 
 fn question(module: Module, identifier: Node, role: Role, way: &Way) -> Option<Question> {
@@ -65,38 +69,38 @@ fn question(module: Module, identifier: Node, role: Role, way: &Way) -> Option<Q
     Some((folder.to_path_buf(), wanted_import(module, identifier)?, role, way.clone()))
 }
 
-fn splits_text(node: Node) -> bool {
-    node.is("MemberExpression") && node.node("property").is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some("split"))
+/// Whether the keys of an `Omit` or a `Pick` name the member; nothing when they are not all written out.
+fn names_key(keys: Node, step: &Step) -> Option<bool> {
+    let Step::Member(name) = step else { return None };
+    let keys = unparenthesized_type(keys);
+    let parts = if keys.is("TSUnionType") { keys.nodes("types") } else { vec![keys] };
+    let written = |part: &Node| {
+        let literal = part.node("literal").filter(|literal| part.is("TSLiteralType") && literal.is("Literal"))?;
+        matches!(literal.get("value"), Value::Text(..)).then(|| literal.text("value").unwrap_or_default().into_owned())
+    };
+    let names: Option<Vec<String>> = parts.iter().map(written).collect();
+    names.map(|names| names.contains(name))
 }
 
-/// Whether the body splits a text for the list: for a member, where the member or a name like it is set.
-fn makes_lines(body: Node, step: Option<&Step>) -> bool {
-    let mut nodes = std::iter::once(body).chain(body.subtree());
-    let Some(Step::Member(name)) = step else { return nodes.any(splits_text) };
-    nodes.any(|node| {
-        let value = match node.kind() {
-            "Property" => node.node("value").filter(|_| key_of(node).as_deref() == Some(name)),
-            "VariableDeclarator" => node.node("init").filter(|_| name_of(node.node("id")).as_deref() == Some(name)),
-            _ => None,
-        };
-        value.is_some_and(|value| std::iter::once(value).chain(value.subtree()).any(splits_text))
-    })
-}
-
-/// The nodes of a function's body that are in no function nested in it.
-fn own_nodes(body: Node) -> Vec<Node> {
-    let mut nodes = vec![body];
-    let mut index = 0;
-    while index < nodes.len() {
-        if index == 0 || !is_function_node(nodes[index]) {
-            nodes.extend(nodes[index].children());
-        }
-        index += 1;
-    }
-    nodes
+/// Whether a name without a type is set again in a file whose language states none.
+fn is_set_anew_untyped(module: Module, name: Node) -> bool {
+    let untyped = module.path.extension().is_some_and(|extension| ["cjs", "js", "jsx", "mjs"].iter().any(|kind| extension == *kind));
+    let Some(symbol) = Some(name).filter(|_| untyped).and_then(|name| variable_of(module.scopes, name)) else { return false };
+    let declared: Vec<Node> = module.scopes.defs(symbol).iter().map(|definition| definition.name).collect();
+    module.scopes.references(symbol).iter().any(|reference| reference.write && !declared.contains(&reference.identifier))
 }
 
 impl Search {
+    /// One of several ways to find a list: one that fails leaves nothing behind for the others.
+    fn tried(&mut self, attempt: impl FnOnce(&mut Search) -> Shape) -> Shape {
+        let seen = self.seen.clone();
+        let shape = attempt(self);
+        if shape.is_none() {
+            self.seen = seen;
+        }
+        shape
+    }
+
     fn all(&mut self, module: Module, nodes: &[Node], way: &Way) -> Shape {
         let mut found = if nodes.is_empty() { None } else { Some(false) };
         for node in nodes {
@@ -118,6 +122,10 @@ impl Search {
             ("Promise", [argument]) if way.awaited => self.shape(module, *argument, way),
             ("Array" | "ReadonlyArray", _) => self.list(module, &arguments, way),
             ("Record", [_, value]) => self.shape(module, *value, &way.along(way.steps.split_first()?.1.to_vec())),
+            (text @ ("Omit" | "Pick"), [argument, keys, ..]) => {
+                let left_out = way.steps.first().and_then(|step| names_key(*keys, step)).is_some_and(|named| named != (text == "Pick"));
+                if left_out { None } else { self.shape(module, *argument, way) }
+            }
             (text, [argument, ..]) if SAME_MEMBERS.contains(&text) => self.shape(module, *argument, way),
             _ => self.named(module, name, Role::Type, way),
         }
@@ -188,25 +196,26 @@ impl Search {
             let stated = annotation_of(*member).filter(|_| !member.is("TSMethodSignature"))?;
             return self.shape(module, stated, &way.along(rest.to_vec()));
         }
-        let joined = node.nodes("types").into_iter().find_map(|part| self.shape(module, part, way));
-        let extended = node.nodes("extends").into_iter().filter_map(|part| part.node("expression"));
-        joined.or_else(|| extended.into_iter().find_map(|part| self.named(module, part, Role::Type, way)))
+        let joined = node.nodes("types").into_iter().find_map(|part| self.tried(|search| search.shape(module, part, way)));
+        let mut extended = node.nodes("extends").into_iter().filter_map(|part| part.node("expression"));
+        joined.or_else(|| extended.find_map(|part| self.tried(|search| search.named(module, part, Role::Type, way))))
     }
 
     /// What a type assertion says, or the value under it when the type says nothing.
     fn asserted(&mut self, module: Module, node: Node, way: &Way) -> Shape {
         let stated = node.node("typeAnnotation").filter(|_| !is_const_assertion(node));
-        let shape = stated.and_then(|stated| self.shape(module, stated, way));
+        let shape = stated.and_then(|stated| self.tried(|search| search.shape(module, stated, way)));
         shape.or_else(|| self.shape(module, node.node("expression")?, way))
     }
 
     fn shape(&mut self, module: Module, node: Node, way: &Way) -> Shape {
         let node = unparenthesized_type(node);
+        self.asked += 1;
+        if self.asked > MAX_CANDIDATES {
+            return None;
+        }
         if !self.seen.insert((module.path.to_path_buf(), node.index, way.clone())) {
             return Some(false);
-        }
-        if self.seen.len() > MAX_CANDIDATES {
-            return None;
         }
         match node.kind() {
             "TSArrayType" => self.list(module, &[node.node("elementType")?], way),
@@ -230,6 +239,7 @@ impl Search {
                 let (node, steps) = pattern_route(node, way.steps.clone())?;
                 self.shape(module, node, &way.along(steps))
             }
+            "Identifier" if is_set_anew_untyped(module, node) => None,
             "Identifier" => self.named(module, node, Role::Value, way),
             "MemberExpression" if namespace_import(module, node).is_some() => self.named(module, node, Role::Value, way),
             "MemberExpression" => self.shape(module, node.node("object")?, &way.through(member_step(node)?)),
