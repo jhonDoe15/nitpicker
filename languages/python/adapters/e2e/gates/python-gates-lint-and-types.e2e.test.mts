@@ -22,6 +22,8 @@ import {
   anyString,
   enforceable,
   EXCEPTION_HINT,
+  exceptionRoutes,
+  pythonExceptionRoute,
   reportedLines,
   withoutMutants,
 } from '../test-support/python-gate-support.mts';
@@ -118,6 +120,10 @@ describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end
         '[mypy/no-untyped-def]',
       EXCEPTION_HINT,
     ]);
+    expect(exceptionRoutes(violation)).toEqual([
+      pythonExceptionRoute('F401', 'src/demo/bad.py:1:8'),
+      pythonExceptionRoute('no-untyped-def', 'src/demo/bad.py:4:1'),
+    ]);
   });
   it('fails a new type error found by mypy, strict by default, and keeps the legacy ones baselined', async () => {
     const result = await gate(project, 'type-error');
@@ -130,6 +136,9 @@ describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end
       'line 2: Incompatible return value type (got "int", expected "str"). ' +
         'Fix the type; inline ignores are banned. [mypy/return-value]',
       EXCEPTION_HINT,
+    ]);
+    expect(exceptionRoutes(result)).toEqual([
+      pythonExceptionRoute('return-value', 'src/demo/typed.py:2:12'),
     ]);
   });
   it('reports line coverage as a descriptive finding', () => {

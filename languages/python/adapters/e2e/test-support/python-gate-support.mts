@@ -2,6 +2,8 @@ import { expect } from 'vitest';
 import type { Finding, GateResult, Sarif } from './python-e2e-types.mts';
 import { summarize } from './python-e2e-support.mts';
 
+const ROUTE_START = 'If this is intended';
+
 export function enforceable(result: Pick<GateResult, 'json'>): string[] {
   return summarize(
     result
@@ -31,6 +33,28 @@ export function reportedLines(text: string): string[] {
     .slice(0, end)
     .filter((row) => !(isCountLine(row) || isMutantRow(row)))
     .map((row) => row.trim());
+}
+
+export function exceptionRoutes(result: Pick<GateResult, 'json'>): string[] {
+  return result
+    .json('new-findings.json')
+    .filter(({ classification, tool }) => classification === 'enforceable' && tool !== 'mutmut')
+    .filter(({ message }) => message.includes(ROUTE_START))
+    .map(({ path, location, message }) =>
+      [path, location.line, location.column]
+        .filter((part) => part !== undefined)
+        .join(':')
+        .concat(' ', message.slice(message.indexOf(ROUTE_START))),
+    )
+    .sort();
+}
+
+export function pythonExceptionRoute(rule: string, place: string): string {
+  const [file = ''] = place.split(':');
+  return (
+    `${place} ${ROUTE_START}, add {"rule":"${rule}","paths":["${file}"],"reason":"..."} ` +
+    'to "python.exceptions" in nitpicker.config.json.'
+  );
 }
 
 export const EXCEPTION_HINT =

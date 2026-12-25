@@ -10,6 +10,8 @@ import {
   GATE_PACKAGES,
   enforceable,
   EXCEPTION_HINT,
+  exceptionRoutes,
+  pythonExceptionRoute,
   reportedLines,
   withoutMutants,
 } from '../test-support/python-gate-support.mts';
@@ -73,6 +75,9 @@ describe.skipIf(!pythonE2eEnabled)('Python preset type checker configuration end
         'Remove the decorator and annotate the code so the checker can verify it. ' +
         '[python-rules/no-type-check]',
       EXCEPTION_HINT,
+    ]);
+    expect(exceptionRoutes(result)).toEqual([
+      pythonExceptionRoute('no-type-check', 'src/demo/hidden.py:5'),
     ]);
   });
 });

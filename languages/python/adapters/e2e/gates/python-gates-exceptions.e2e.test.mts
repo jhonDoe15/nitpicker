@@ -5,6 +5,8 @@ import {
   GATE_PACKAGES,
   enforceable,
   EXCEPTION_HINT,
+  exceptionRoutes,
+  pythonExceptionRoute,
   reportedLines,
   withoutMutants,
 } from '../test-support/python-gate-support.mts';
@@ -60,6 +62,11 @@ describe.skipIf(!pythonE2eEnabled)('Python preset one-way rules and exceptions e
       'line 11: `os.path.join()` should be replaced by `Path` with `/` operator. ' +
         'Use `pathlib.Path`: `Path(a) / b`, `path.read_text()`, `path.exists()`. [ruff/PTH118]',
       EXCEPTION_HINT,
+    ]);
+    expect(exceptionRoutes(result)).toEqual([
+      pythonExceptionRoute('PTH118', 'src/demo/rules.py:11:12'),
+      pythonExceptionRoute('no-inline-suppression', 'src/demo/rules.py:14'),
+      pythonExceptionRoute('frozen-dataclass', 'src/demo/rules.py:6'),
     ]);
   });
   it('passes the same code when exceptions lift its rules', async () => {
