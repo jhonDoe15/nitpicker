@@ -88,7 +88,7 @@ function commitBase(root: string, files: FileMap, baseRef: string | undefined): 
 
 type GitRepositoryOptions = { readonly prefix?: string; readonly baseRef?: string };
 
-type GitRepository = {
+export type GitRepository = {
   readonly root: string;
   readonly baseSha: string;
   readonly baseRef: string | undefined;

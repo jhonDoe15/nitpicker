@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { fixWorkingTree } from '../../../../core/fix/run-fix.mts';
 import { fakePythonTools } from '../test-support/fake-python-fix.mts';
 import type { FakePythonTools } from '../test-support/fake-python-fix.mts';
+import { fixOptions } from '../../../../core/fix/test-support/fix-options.mts';
 import {
-  fixOptions,
   fixtureGit,
   useGitFixtures,
-  writeFiles,
-} from '../../../../core/fix/test-support/git-fixtures.mts';
-import type { GitRepository } from '../../../../core/fix/test-support/git-fixtures.mts';
+} from '../../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
+import type { GitRepository } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { reviewCodesSelected } from '../typed/fix-views.mts';
 import { REVIEW_CODES } from '../../catalog/rules/review-rules.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';

@@ -1,6 +1,9 @@
 import {
   EDGE_KINDS,
+  type TestRuntimeReportShape,
+  type TestRuntimeResult,
   classifyTestRuntime,
+  testRuntimeReport,
 } from '../../../../shared/rules/test-runtime/classify.mts';
 import {
   TEST_RUNTIME_ANALYZER,
@@ -9,9 +12,7 @@ import {
 import { moduleFileText } from '../execution/go-module.mts';
 import { evaluateTestRuntime } from '../../../../shared/rules/test-runtime/evaluate.mts';
 import { hash } from '../../../../shared/rules/finding-parts.mts';
-import { testRuntimeReport } from '../typed/shared-readers.mts';
 import type { FindingRow, GoFacts, NamedTests } from '../go-types.mts';
-import type { RuntimeReport } from '../typed/shared-readers.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 const TEST_MAIN = 'TestMain';
@@ -27,7 +28,7 @@ function runtimeEdges(imports: GoFacts['imports']) {
 export function goTestRuntimeReport(
   facts: Pick<GoFacts, 'modules' | 'imports'>,
   report: NamedTests,
-): RuntimeReport {
+): TestRuntimeReportShape<TestRuntimeResult> {
   const production = new Set(
     facts.modules.filter(({ role }) => role === 'production').map(({ file }) => file),
   );

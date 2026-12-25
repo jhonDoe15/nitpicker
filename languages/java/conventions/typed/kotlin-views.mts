@@ -7,12 +7,13 @@ import { detektConfigOf, resolveKotlinTools } from '../../adapters/kotlin/kotlin
 import {
   declaredKtfmtStyle,
   detectFormatter,
-  isMavenFacts,
   kotlinFilesFromSource,
   kotlinFilesOf,
   KTFMT_STYLE_INDENTATION,
 } from '../../adapters/kotlin/style/kotlin-build-text.mts';
 import { kotlinSummary } from '../../adapters/kotlin/style/kotlin-format-advice.mts';
+
+export { isMavenFacts as isMaven } from '../../adapters/kotlin/style/kotlin-build-text.mts';
 
 export type ToolRequest = {
   readonly formatter: string | undefined;
@@ -46,10 +47,6 @@ export function kotlinSummaryOf(tools: unknown, conventions: unknown): string[] 
 
 export function ktfmtIndentation(style: string | undefined): string | undefined {
   return optionalText(fieldOf(KTFMT_STYLE_INDENTATION, style ?? ''));
-}
-
-export function isMaven(facts: unknown): boolean {
-  return isMavenFacts(facts);
 }
 
 export function mavenFormatter(facts: unknown): string | undefined {
