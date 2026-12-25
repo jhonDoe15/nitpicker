@@ -43,7 +43,7 @@ const CHANNELS: &[&str] = &[
 ];
 
 /// The path of the function a call calls, when it is one of `std` or `tokio`.
-fn path_of(view: &View, call: u32) -> Option<String> {
+pub fn path_of(view: &View, call: u32) -> Option<String> {
     if view.kind(call) != "call_expression" || receiver(view, call).is_some() {
         return None;
     }

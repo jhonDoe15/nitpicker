@@ -1,4 +1,8 @@
+mod collections;
+mod depends;
+
 use super::test_calls::{callback_owner, enclosing_function, is_suite_call};
+use collections::shared_constants;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashSet;
@@ -66,7 +70,7 @@ fn is_top_level_or_suite_level(declaration: Node) -> bool {
 }
 
 pub fn check(context: &mut Context) {
-    let Some((view, _)) = context.estree else { return };
+    let Some((view, scopes)) = context.estree else { return };
     let mut reset = HashSet::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
         reset_names(call, &mut reset);
@@ -89,6 +93,12 @@ pub fn check(context: &mut Context) {
                 found.push((declarator.start(), declarator.end(), message));
             }
         }
+    }
+    for (declarator, name) in shared_constants(view, scopes, &reset) {
+        let message = format!(
+            "Shared mutable state makes tests depend on their order, and a constant can still be changed. Keep `{name}` inside the test, or create it again in `beforeEach`."
+        );
+        found.push((declarator.start(), declarator.end(), message));
     }
     for (start, end, message) in found {
         context.report_range(RULE, start, Some(end), message);

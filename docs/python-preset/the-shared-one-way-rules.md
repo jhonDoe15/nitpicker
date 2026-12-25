@@ -943,7 +943,7 @@ self.items.append(item)`), also through a package `__init__` that re-exports it 
   flag that is only passed on or stored are not reported. A module function named `set_up_db` or
   `from_config` is checked. A method that overrides a base class without `@override` is reported;
   mark it `@override` (`typing_extensions.override` before Python 3.12). The finding names the
-  class: `Mailer.deliver(urgent)`. The [parameter rules table](../internals.md#parameter-rules-across-presets)
+  class: `Mailer.deliver(urgent)`. The [parameter rules table](../internals/shared/rules.md#parameter-rules-across-presets)
   compares the presets.
 - Unused arguments (ruff `ARG001`-`ARG005`) skip names that start with `_`, `*args` and `**kwargs`,
   `@override` and `@abstractmethod` methods, `@overload`, dunder methods other than `__init__`,

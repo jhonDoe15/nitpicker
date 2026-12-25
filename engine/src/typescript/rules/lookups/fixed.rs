@@ -4,19 +4,19 @@ use crate::typescript::rules::fan_out::resolve::{Env, member_name, name_of, skip
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 
-const CHUNKERS: [&str; 8] = ["chunk", "chunked", "chunks", "splitEvery", "cluster", "batch", "batches", "inGroupsOf"];
+pub const CHUNKERS: [&str; 8] = ["chunk", "chunked", "chunks", "splitEvery", "cluster", "batch", "batches", "inGroupsOf"];
 const KEEPS_SIZE: [&str; 9] = ["filter", "map", "sort", "toSorted", "reverse", "toReversed", "flat", "fill", "keys"];
 const OBJECT_VIEWS: [&str; 3] = ["keys", "values", "entries"];
 const SIZES: [&str; 2] = ["length", "size"];
 const ARRAY: &str = "Array";
 const MAX_DEPTH: usize = 6;
 
-enum Step<'v> {
+pub enum Step<'v> {
     Done(bool),
     Next(Vec<Option<Node<'v>>>),
 }
 
-fn explicit_size(node: Node) -> bool {
+pub fn explicit_size(node: Node) -> bool {
     !node.descendants().into_iter().any(|child| child.is("MemberExpression") && member_name(child).is_some_and(|name| SIZES.contains(&name.as_str())))
 }
 
@@ -30,7 +30,7 @@ fn numeric_parts(target: Node) -> Option<Vec<Node>> {
     target.is("BinaryExpression").then(|| target.node("left").into_iter().chain(target.node("right")).collect())
 }
 
-fn chunker_name(call: Node) -> Option<String> {
+pub fn called_name(call: Node) -> Option<String> {
     let callee = call.node("callee")?;
     if callee.is("Identifier") {
         return name_of(Some(callee));
@@ -56,7 +56,7 @@ pub struct Fixed<'e, 's, 'a, 'v> {
 }
 
 impl<'v> Fixed<'_, '_, '_, 'v> {
-    fn numeric(&self, node: Node<'v>) -> bool {
+    pub fn numeric(&self, node: Node<'v>) -> bool {
         let mut pending = vec![(Some(node), 0)];
         let mut at = 0;
         while at < pending.len() {
@@ -70,7 +70,7 @@ impl<'v> Fixed<'_, '_, '_, 'v> {
         true
     }
 
-    fn resolved_value(&self, node: Option<Node<'v>>) -> Option<Node<'v>> {
+    pub fn resolved_value(&self, node: Option<Node<'v>>) -> Option<Node<'v>> {
         let mut seen = vec![node.map(skipped)?];
         loop {
             let current = *seen.last()?;
@@ -102,14 +102,14 @@ impl<'v> Fixed<'_, '_, '_, 'v> {
         value.is_some_and(explicit_size)
     }
 
-    fn count_of(&self, node: Option<Node<'v>>) -> bool {
+    pub fn count_of(&self, node: Option<Node<'v>>) -> bool {
         self.resolved_value(node).is_some_and(explicit_size)
     }
 
     fn is_chunk_call(&self, node: Node<'v>) -> bool {
         let Some(target) = self.env.resolve_constant(Some(skipped(node))).filter(|target| target.is("CallExpression")) else { return false };
         let size = target.nodes("arguments").get(1).copied();
-        chunker_name(target).is_some_and(|name| CHUNKERS.contains(&name.as_str())) && size.is_some_and(explicit_size)
+        called_name(target).is_some_and(|name| CHUNKERS.contains(&name.as_str())) && size.is_some_and(explicit_size)
     }
 
     fn is_chunk_variable(&self, identifier: Node<'v>) -> bool {
@@ -165,16 +165,25 @@ impl<'v> Fixed<'_, '_, '_, 'v> {
 
     /// `isFixedCollection`.
     pub fn is_fixed(&self, node: Node<'v>) -> bool {
+        self.is_fixed_or(node, &|_| Step::Done(false))
+    }
+
+    /// `isFixedCollection` with a `stepBeyond`, asked first at every value the walk reaches.
+    pub fn is_fixed_or(&self, node: Node<'v>, step_beyond: &dyn Fn(Node<'v>) -> Step<'v>) -> bool {
         let mut pending = vec![(Some(node), 0)];
         let mut at = 0;
         while at < pending.len() {
-            let (node, depth) = pending[at].clone();
+            let (node, depth) = pending[at];
             at += 1;
-            let target = self.resolved_value(node).filter(|_| depth <= MAX_DEPTH);
-            match target.map(|target| self.fixed_step(target)) {
-                None | Some(Step::Done(false)) => return false,
-                Some(Step::Done(true)) => {}
-                Some(Step::Next(next)) => pending.extend(next.into_iter().map(|next| (next, depth + 1))),
+            let Some(target) = self.resolved_value(node).filter(|_| depth <= MAX_DEPTH) else { return false };
+            let step = match step_beyond(target) {
+                Step::Done(false) => self.fixed_step(target),
+                step => step,
+            };
+            match step {
+                Step::Done(false) => return false,
+                Step::Done(true) => {}
+                Step::Next(next) => pending.extend(next.into_iter().map(|next| (next, depth + 1))),
             }
         }
         true
