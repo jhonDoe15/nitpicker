@@ -119,3 +119,10 @@ fn a_default_in_disguise_is_reported() {
 fn what_a_catch_does_not_own_is_not_a_log() {
     assert_marked("fetched-and-flags.ts");
 }
+
+/// A failure answer right after the `try` tells the caller, so an empty or log-only catch before it is not silent. A
+/// default, a success and a failure that comes only later or only sometimes are still swallowed.
+#[test]
+fn a_failure_answer_after_the_try_is_silent() {
+    assert_marked("failure-after.ts");
+}
