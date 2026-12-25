@@ -1,0 +1,93 @@
+## error-handler-typed-by-its-variable.ts
+import type { ErrorRequestHandler } from 'express';
+
+export const onError: ErrorRequestHandler = (error, request, response, next) => {
+  response.status(500).json({ path: request.path, message: String(error) });
+  next();
+};
+## error-handler-given-to-use.ts
+import express from 'express';
+
+export const app = express();
+app.use((error, request, response, next) => {
+  response.status(500).json({ path: request.path, message: String(error) });
+  next();
+});
+## error-handler-as-function-expression.ts
+import { app } from './app';
+
+app.use(function onError(error, request, response, next) {
+  response.status(500).end(String(error) + request.path);
+  next();
+});
+## error-handler-with-its-types-written-out.ts
+import type { NextFunction, Request, Response } from 'express';
+
+export function onError(error: Error, request: Request, response: Response, next: NextFunction): void {
+  response.status(500).json({ path: request.path, message: error.message });
+  next();
+}
+## error-handler-with-next-renamed-on-import.ts
+import { type NextFunction as Next, type Request, type Response } from 'express';
+
+export const onError = (error: Error, request: Request, response: Response, done: Next): void => {
+  response.status(500).json({ path: request.path, message: error.message });
+  done();
+};
+## variable-typed-while-its-parameters-are-typed-too.ts
+import type { ErrorRequestHandler, Request, Response, NextFunction } from 'express';
+
+export const onError: ErrorRequestHandler = (error: Error, request: Request, response: Response, next: NextFunction) => {
+  response.status(500).json({ path: request.path, message: error.message });
+  next();
+};
+## reduce-with-the-whole-list.ts
+export const mean = (values: readonly number[]): number =>
+  values.reduce((sum, value, index, all) => (index === all.length - 1 ? (sum + value) / all.length : sum + value), 0);
+## reduce-in-a-script.js
+export const mean = (values) =>
+  values.reduce((sum, value, index, all) => (index === all.length - 1 ? (sum + value) / all.length : sum + value), 0);
+## reduce-right.ts
+export const joined = (words: readonly string[]): string =>
+  words.reduceRight((text, word, index, all) => (index === all.length - 1 ? word : `${word} ${text}`), '');
+## type-from-a-package.ts
+import type { ScaleLinear, ValueFn } from 'd3';
+
+export const position: ValueFn<SVGCircleElement, number, string> = function (value, index, nodes, scale) {
+  return `${scale(value)}${index}${nodes.length}`;
+};
+export type Scale = ScaleLinear<number, number>;
+## method-of-an-object-with-a-type.ts
+import type { Plugin } from 'vite';
+
+export const plugin: Plugin = {
+  name: 'sizes',
+  generate(options, bundle, isWrite, meta) {
+    return isWrite ? [options, bundle, meta] : undefined;
+  },
+};
+## property-of-an-object-given-to-a-call.ts
+import { createTable } from 'table-kit';
+
+export const table = createTable({
+  renderCell: (row, column, value, isLast) => `${row}${column}${value}${isLast ? '.' : ','}`,
+});
+## replace-with-groups.ts
+export const swapped = (text: string): string =>
+  text.replace(/(\w+) (\w+)/u, (whole, first, second, offset) => (offset > 0 ? whole : `${second} ${first}`));
+## class-property-typed-by-a-package.ts
+import type { ErrorRequestHandler } from 'express';
+
+export class Errors {
+  readonly handle: ErrorRequestHandler = (error, request, response, next) => {
+    response.status(500).json({ path: request.path, message: String(error) });
+    next();
+  };
+}
+## type-checked-with-satisfies.ts
+import type { ErrorRequestHandler } from 'express';
+
+export const onError = ((error, request, response, next) => {
+  response.status(500).json({ path: request.path, message: String(error) });
+  next();
+}) satisfies ErrorRequestHandler;
