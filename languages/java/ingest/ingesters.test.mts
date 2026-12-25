@@ -200,9 +200,20 @@ describe('archunit', () => {
       ],
     ]);
     expect(findings[0]?.message).toEqual(
-      'ArchUnit rule services_do_not_use_dao violated by demo.service.OrderService (3 violations): Constructor <demo.service.OrderService.<init>(demo.dao.OrderDao)> has parameter of type <demo.dao.OrderDao>',
+      "ArchUnit rule services_do_not_use_dao violated by demo.service.OrderService (3 violations): Constructor <demo.service.OrderService.<init>(demo.dao.OrderDao)> has parameter of type <demo.dao.OrderDao>. The rule: no classes that reside in a package '..service..' should depend on classes that reside in a package '..dao..'",
     );
     expect(findings[0]?.message).not.toMatch(/\.java:\d/);
+  });
+
+  it('points at the line of the first violation when that line is known', () => {
+    const violation = (line: number) =>
+      `<testsuite name="demo.ArchTest"><testcase name="r" classname="demo.ArchTest"><failure message="Method &lt;demo.Calc.a()&gt; calls method &lt;demo.B.b()&gt; in (Calc.java:${String(line)})&#10;Method &lt;demo.Calc.c()&gt; calls method &lt;demo.B.b()&gt; in (Calc.java:9)"/></testcase></testsuite>`;
+    const locations = [21, 0].map(
+      (line) =>
+        ingestArchunit(violation(line), { resolvePath: resolveJavaPath }).findings[0]?.location,
+    );
+
+    expect(locations).toEqual([{ line: 21 }, undefined]);
   });
 
   it('passes the Kotlin or Groovy file a violation names to the path resolver', () => {

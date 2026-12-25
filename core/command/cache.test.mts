@@ -76,8 +76,8 @@ describe('findings cache', () => {
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]
 Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `),
     );
@@ -201,8 +201,8 @@ describe('remote findings cache', () => {
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]
 Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `),
       );
@@ -310,8 +310,8 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Fixture finding
-    src/main/new.ts:1:4
+  src/main/new.ts
+    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]
 Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `),
       );

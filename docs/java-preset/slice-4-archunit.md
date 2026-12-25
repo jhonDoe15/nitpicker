@@ -30,7 +30,10 @@ comma-separated>` changes that. Those classes are excluded from the regular `tes
 - **Identity.** Rule: the test case name (the `@ArchTest` field or method name). Identity: the
   fully qualified offending class (nested classes as `a.B$C`). Line numbers (`in (B.java:12)`), the
   number of violations and the violation text never take part, so edits above a violation keep it
-  baselined. The message carries the count and the first violation, without its line.
+  baselined. The message carries the count, the first violation (its line is the
+  finding's `location`) and the rule's own text, with its `because` reason. When the rule is about packages, layers,
+  slices or modules and the offending class is outside of the feature it reaches into, the message
+  also names a class one package up that already uses the target and has a public method (`public-users.mts`), as the way in.
 - **Failures that are not violations.** A failed or errored test case without ArchUnit violation
   lines (the rule could not run, classes could not be imported) becomes one enforceable
   `test-failure` finding for that rule, identity `<test class>:test-failure`.

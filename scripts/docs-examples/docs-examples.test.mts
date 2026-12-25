@@ -21,12 +21,12 @@ describe('the output blocks of the documentation', () => {
     expect(applyExamples(text), 'run npm run gen:checks to update docs/examples.md').toBe(text);
   });
 
-  it('shows the failing sample in the grouped layout, once per rule', () => {
+  it('shows the failing sample by file and function, with one line for each finding', () => {
     const sample = EXAMPLE_BLOCKS['typescript-failing']?.text ?? '';
     expect(sample.split('\n').filter((line) => line.includes('by area:'))).toEqual([
       '  by area: lint 3 · mutation 1',
     ]);
-    expect(sample.match(/If this is intended, add/gu)).toHaveLength(4);
+    expect(sample.match(/^ +line \d+: /gmu)).toHaveLength(4);
   });
 
   it('renders every marker, so none is left unmatched', () => {
