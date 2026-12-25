@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { byCodeUnits } from '../../../../core/scope/mutation-scope.mts';
 import { compareFindings } from '../../../../core/diff/comparison/compare.mts';
 import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
@@ -452,6 +452,18 @@ function reactor(
 }
 
 describe('readModuleReport', () => {
+  it('waits for the duplicates that another process looks for', () => {
+    const root = mavenProject();
+    const awaitDuplicates = vi.fn();
+
+    readModuleReport(root, [path.join(root, 'app'), path.join(root, 'core')], {
+      reportDirectory: REPORT_DIRECTORY,
+      awaitDuplicates,
+    });
+
+    expect(awaitDuplicates).toHaveBeenCalledOnce();
+  });
+
   it('returns the imports between the Maven modules with module-prefixed paths', () => {
     const root = mavenProject();
     write(

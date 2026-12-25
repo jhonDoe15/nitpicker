@@ -4,13 +4,12 @@ import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   engineLaunch,
-  runEngineSync,
+  type EngineHooks,
   type EngineEnvironment,
   type EngineHandle,
 } from '../../../../shared/engine/engine-run.mts';
 import { sessionsTurnedOff } from '../../../../shared/engine/module/session/build-sessions.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
-import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { messageOf } from '../../../../shared/values/readers.mts';
 
 export const INDEX_REPORT = 'build-index.json';
@@ -70,7 +69,7 @@ export function warnOnFailure(index: () => void): void {
   }
 }
 
-export type Runner = typeof runEngineSync;
+export type Runner = NonNullable<EngineHooks['run']>;
 export type IndexJoin = () => void;
 
 function joined(folder: string, wait: EngineHandle): IndexJoin {
@@ -100,19 +99,10 @@ export function startIndexBuild(
   try {
     mkdirSync(path.dirname(build.report), { recursive: true });
     writeInbox(folder, build);
-    const launch = engineLaunch(engine === undefined ? {} : { run: engine }, 'detached');
+    const launch = engineLaunch({ run: engine }, 'detached');
     return joined(folder, launch(['session', '--inbox', folder], { binary, environment }));
   } catch (error) {
     rmSync(folder, { recursive: true, force: true });
     throw error;
   }
-}
-
-export function indexBuild(
-  build: BuildIndex,
-  environment: EngineEnvironment,
-  engine: Runner = (argumentList, options) =>
-    runEngineSync(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS }),
-): void {
-  startIndexBuild(build, environment, engine)();
 }

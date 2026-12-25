@@ -6,7 +6,7 @@ import { parseJson } from '../../../../shared/values/readers.mts';
 import { startGradleIndex } from './gradle-index.mts';
 import { indexMavenBuild } from './maven-index.mts';
 import { settledByIndex } from './settle.mts';
-import { INDEX_REPORT, indexBuild, type Runner } from './index-run.mts';
+import { INDEX_REPORT, startIndexBuild, type Runner } from './index-run.mts';
 
 type Sent = { readonly runs: { requests: string[]; plan: string }[]; status: number };
 const sent: Sent = { runs: [], status: 0 };
@@ -37,7 +37,7 @@ beforeEach(() => {
   sent.status = 0;
 });
 
-describe('indexBuild', () => {
+describe('startIndexBuild', () => {
   const module = (root: string) => ({
     id: ':app',
     needs: [':lib'],
@@ -61,7 +61,7 @@ describe('indexBuild', () => {
       { id: ':app', needs: [':lib'] },
     ];
 
-    indexBuild({ planned, modules: [module(root)], report }, environmentIn(root), engine);
+    startIndexBuild({ planned, modules: [module(root)], report }, environmentIn(root), engine)();
 
     expect(sentRequests()).toEqual([
       {
@@ -90,11 +90,11 @@ describe('indexBuild', () => {
     const root = projectWith({ engine: '', [INDEX_REPORT]: '{}' });
     const report = path.join(root, INDEX_REPORT);
 
-    indexBuild(
+    startIndexBuild(
       { planned: [], modules: [module(root)], report },
       { ...environmentIn(root), ...extra },
       engine,
-    );
+    )();
 
     expect(sent.runs).toEqual([]);
     expect(existsSync(report)).toBe(false);
@@ -105,11 +105,11 @@ describe('indexBuild', () => {
     const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     sent.status = 2;
 
-    indexBuild(
+    startIndexBuild(
       { planned: [], modules: [module(root)], report: path.join(root, 'r.json') },
       environmentIn(root),
       engine,
-    );
+    )();
 
     expect(warning).toHaveBeenCalledWith('the build index was not written: broken');
     warning.mockRestore();

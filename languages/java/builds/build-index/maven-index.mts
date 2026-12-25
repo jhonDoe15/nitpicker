@@ -6,7 +6,7 @@ import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts'
 import { MAVEN_REPORT_DIRECTORY, type MavenModule } from '../../maven/typed/maven-values.mts';
 import {
   INDEX_REPORT,
-  indexBuild,
+  startIndexBuild,
   warnOnFailure,
   type IndexModule,
   type PlannedModule,
@@ -114,7 +114,7 @@ function sendMavenBuild(build: MavenBuild, { report, environment, engine }: Send
     id: `profile:${id}`,
     needs: everyId,
   }));
-  indexBuild(
+  startIndexBuild(
     {
       planned: [...build.built.map(planned), ...inactive],
       modules: build.checked.map((module) => moduleOf(module, planned(module))),
@@ -122,7 +122,7 @@ function sendMavenBuild(build: MavenBuild, { report, environment, engine }: Send
     },
     environment,
     engine,
-  );
+  )();
 }
 
 export function indexMavenBuild(

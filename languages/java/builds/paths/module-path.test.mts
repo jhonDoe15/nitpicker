@@ -107,6 +107,13 @@ describe('ownFilesOf', () => {
     expect(isOwn(file)).toBe(own);
   });
 
+  it('knows the other roots of a project in the root folder of the file system', () => {
+    const { root } = path.parse(import.meta.dirname);
+    const isOwn = ownFilesOf(root, ['tests'])('.');
+
+    expect([isOwn('tests/T.java'), isOwn('demo/A.java')]).toEqual([false, true]);
+  });
+
   it('resolves each root of a large build a fixed number of times', () => {
     const roots = Array.from({ length: 300 }, (_, at) => `module-${String(at)}/src/main/java`);
     const resolved = vi.spyOn(path, 'resolve');

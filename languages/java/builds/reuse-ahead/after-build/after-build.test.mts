@@ -1,8 +1,11 @@
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readKotlinDuplicateFindings } from '../../../adapters/kotlin/kotlin-duplicates.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
 } from '../../../adapters/reuse/test-support/reuse-projects.mts';
+import { callUntyped, findingsOf } from '../../../adapters/typed/java-values.mts';
 import type * as ReuseAhead from '../reuse-ahead.mts';
 import { afterBuildRun, startAfterBuild } from './after-build.mts';
 
@@ -16,6 +19,7 @@ vi.mock('../reuse-ahead.mts', async (importOriginal) => {
 
 const { project } = createReuseProjects();
 const { stopReuseAhead } = await import('../reuse-ahead.mts');
+const KOTLIN_ROOT = 'src/main/kotlin';
 const RESOURCES = 'src/main/resources';
 const OPTIONS = { resourceRoots: [RESOURCES], sourceRoots: [JAVA_ROOT] };
 
@@ -64,6 +68,27 @@ describe('a part of the report computed after the build', () => {
     startAfterBuild('spring', inputs, { aside: true })();
 
     expect(ahead.takeAhead).not.toHaveBeenCalled();
+  });
+
+  it('looks for duplicates in the Kotlin sources of the Kotlin preset', () => {
+    const lines = Array.from(
+      { length: 12 },
+      (_, at) => `  println(first${String(at)} + ${String(at)})`,
+    );
+    const copy = (name: string) => `package shop\n\nfun ${name}() {\n${lines.join('\n')}\n}\n`;
+    const projectRoot = project({
+      [`${KOTLIN_ROOT}/shop/One.kt`]: copy('one'),
+      [`${KOTLIN_ROOT}/shop/Two.kt`]: copy('two'),
+    });
+    const reportRoot = path.join(projectRoot, 'build/nitpicker');
+    const manifest = { sourceRoots: [], kotlinSourceRoots: [KOTLIN_ROOT] };
+    const clones = (preset: string) => {
+      startAfterBuild('duplicates', { projectRoot, policy: { preset }, reportRoot, manifest })();
+      return findingsOf(callUntyped(readKotlinDuplicateFindings, reportRoot, projectRoot));
+    };
+
+    expect(clones('java')).toEqual([]);
+    expect(clones('kotlin').map(({ rule }) => rule)).toContain('duplicate-clone');
   });
 
   it('gets a process of its own only in a project with many sources', () => {
