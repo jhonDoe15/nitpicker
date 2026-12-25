@@ -43,7 +43,10 @@ import {
   javaPolicyOf,
 } from './typed/java-values.mts';
 import { runAdapterMain } from '../../../shared/processes/adapter-main.mts';
-import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
+import {
+  isProgramError,
+  withInternalFrames,
+} from '../../../shared/messages/crashes/internal-error.mts';
 import { largest } from '../../../shared/lists/lists.mts';
 import { headOf } from '../../../shared/messages/cut/head-of.mts';
 
@@ -64,7 +67,6 @@ type JavaSnapshot = {
 export const GRADLE_FAILURE_RULE = 'gradle-failure';
 export const MAVEN_FAILURE_RULE = 'maven-failure';
 export const INTERNAL_ERROR_RULE = 'internal-error';
-const INTERNAL_ERRORS = [TypeError, RangeError, ReferenceError, SyntaxError];
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_TESTS_FAILED_LENGTH = 40_000;
 const PIT_RESERVE_MS = 2 * MINUTE_MS;
@@ -219,15 +221,11 @@ function hasFailures(error: unknown): boolean {
   );
 }
 
-function isInternalError(error: unknown): boolean {
-  return INTERNAL_ERRORS.some((type) => error instanceof type);
-}
-
 function failureRule(error: unknown, projectRoot: string, buildTool: unknown): string {
   if (hasFailures(error)) {
     return TESTS_FAILED_RULE;
   }
-  if (isInternalError(error)) {
+  if (isProgramError(error)) {
     return INTERNAL_ERROR_RULE;
   }
   return detectJavaBuild(projectRoot, optionalText(buildTool)) === 'maven'

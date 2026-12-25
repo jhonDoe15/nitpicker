@@ -12,6 +12,12 @@ export const INTERNAL_ERROR_REPORT =
   '  This is a bug in nitpicker, not in the project. Please report it with the lines above: ' +
   'https://github.com/jhonDoe15/nitpicker/issues';
 
+const PROGRAM_ERRORS = [TypeError, RangeError, ReferenceError, SyntaxError];
+
+export function isProgramError(error: unknown): boolean {
+  return PROGRAM_ERRORS.some((type) => error instanceof type);
+}
+
 const ENGINE_MESSAGES = [
   /^Maximum call stack size exceeded$/u,
   /^Invalid (?:array|string|typed array) length$/u,

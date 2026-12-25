@@ -35,6 +35,7 @@ import { childLifetimeFindings } from './coroutines/resource-lifetime.mts';
 import { suspendCleanupFindings } from './coroutines/suspend-cleanup.mts';
 import { productionTypeResolver } from './production-types.mts';
 import { findingFactory } from './finding/review-finding.mts';
+import { crashContained } from './finding/rule-crash.mts';
 import { springFindings } from './spring/spring-findings.mts';
 import { relaxedMockFindings } from './tests/mocks/relaxed-mocks.mts';
 import { subjectMockFindings } from './tests/mocks/subject-mocks.mts';
@@ -99,58 +100,66 @@ function honestyFindings(
   });
 }
 
-const COLLECTION_RULES: ((files: KotlinFile[], options: Required<RuleOptions>) => Finding[])[] = [
-  recursiveMapUpdateFindings,
-  streamedRowsFindings,
-  reusableObjectFindings,
-];
+type RuleRun = readonly [checks: string, run: () => Finding[]];
 
-export function readKotlinReviewFindings(context: ReviewContext): Finding[] {
+function ruleRuns(context: ReviewContext, finding: FindingFactory): RuleRun[] {
   const { manifest, projectRoot, reportRoot } = context;
   const { own, projectFiles, javaRoots, build } = projectView(context);
-  const finding = findingFactory();
-  const honesty = honestyFindings(context, finding);
-  if (own.length === 0) {
-    return honesty;
-  }
   const isProduction = productionTypeResolver({ files: projectFiles, projectRoot, javaRoots });
+  const declared = { finding, declaredIn: projectFiles };
+  const awaitility = (): boolean => hasAwaitility({ manifest, projectRoot });
   return [
-    ...testWaitFindings(own, {
-      finding,
-      awaitility: hasAwaitility({ manifest, projectRoot }),
-      isProduction,
-      declaredIn: projectFiles,
-    }),
-    ...honesty,
-    ...subjectMockFindings(own, { finding, projectRoot, projectFiles, isProduction }),
-    ...relaxedMockFindings(own, { finding, projectRoot, isProduction }),
-    ...springContextFindings(own, { finding }),
-    ...springFindings(own, { ...context, finding, projectFiles, javaRoots }),
-    ...blockingFindings(own, { finding, declaredIn: projectFiles, projectRoot, javaRoots }),
-    ...enumPredicateFindings(own, { finding, projectRoot, declaredIn: projectFiles }),
-    ...forwardingWrapperFindings(own, { finding, declaredIn: projectFiles }),
-    ...methodAliasFindings(own, { finding }),
-    ...singularPluralFindings(own, { finding }),
-    ...timeoutFindings(own, { finding }),
-    ...suspendedUpdateFindings(own, { finding, declaredIn: projectFiles }),
-    ...swallowedHandlerFindings(own, { finding, declaredIn: projectFiles }),
-    ...lockOrderFindings(own, { finding, declaredIn: projectFiles }),
-    ...fieldLockingFindings(own, { finding, declaredIn: projectFiles }),
-    ...suspendCleanupFindings(own, { finding, declaredIn: projectFiles }),
-    ...childLifetimeFindings(own, { finding }),
-    ...serviceLookupFindings(own, { finding, declaredIn: projectFiles }),
-    ...validationTargetFindings(own, { finding }),
-    ...loadEffectFindings(own, { finding, declaredIn: projectFiles }),
-    ...unboundedPoolFindings(own, { finding }),
-    ...COLLECTION_RULES.flatMap((rule) => rule(own, { finding, declaredIn: projectFiles })),
-    ...kotlinDesignFindings(reportRoot, { environment: context.environment }),
-    ...generatedMemberFindings(own, { finding, declaredIn: projectFiles }),
-    ...unusedOptionFindings(own, {
-      finding,
-      build,
-      reportRoot,
-      serialization: manifest['kotlinSerialization'] === true,
-      mentionedInJava: javaMentions(projectRoot, [manifest]),
-    }),
+    [
+      'test wait',
+      () => testWaitFindings(own, { ...declared, awaitility: awaitility(), isProduction }),
+    ],
+    ['test honesty', () => honestyFindings(context, finding)],
+    [
+      'subject mock',
+      () => subjectMockFindings(own, { finding, projectRoot, projectFiles, isProduction }),
+    ],
+    ['relaxed mock', () => relaxedMockFindings(own, { finding, projectRoot, isProduction })],
+    ['Spring test context', () => springContextFindings(own, { finding })],
+    ['Spring', () => springFindings(own, { ...context, finding, projectFiles, javaRoots })],
+    ['blocking call', () => blockingFindings(own, { ...declared, projectRoot, javaRoots })],
+    ['enum predicate', () => enumPredicateFindings(own, { ...declared, projectRoot })],
+    ['forwarding wrapper', () => forwardingWrapperFindings(own, declared)],
+    ['method alias', () => methodAliasFindings(own, { finding })],
+    ['singular and plural name', () => singularPluralFindings(own, { finding })],
+    ['timeout', () => timeoutFindings(own, { finding })],
+    ['suspended update', () => suspendedUpdateFindings(own, declared)],
+    ['swallowed handler', () => swallowedHandlerFindings(own, declared)],
+    ['lock order', () => lockOrderFindings(own, declared)],
+    ['field locking', () => fieldLockingFindings(own, declared)],
+    ['suspending cleanup', () => suspendCleanupFindings(own, declared)],
+    ['child lifetime', () => childLifetimeFindings(own, { finding })],
+    ['service lookup', () => serviceLookupFindings(own, declared)],
+    ['validation target', () => validationTargetFindings(own, { finding })],
+    ['load effect', () => loadEffectFindings(own, declared)],
+    ['thread pool', () => unboundedPoolFindings(own, { finding })],
+    ['recursive map update', () => recursiveMapUpdateFindings(own, declared)],
+    ['streamed rows', () => streamedRowsFindings(own, declared)],
+    ['reusable object', () => reusableObjectFindings(own, declared)],
+    ['design', () => kotlinDesignFindings(reportRoot, { environment: context.environment })],
+    ['generated member', () => generatedMemberFindings(own, declared)],
+    [
+      'unused option',
+      () =>
+        unusedOptionFindings(own, {
+          finding,
+          build,
+          reportRoot,
+          serialization: manifest['kotlinSerialization'] === true,
+          mentionedInJava: javaMentions(projectRoot, [manifest]),
+        }),
+    ],
   ];
+}
+
+export function readKotlinReviewFindings(context: ReviewContext): Finding[] {
+  const finding = findingFactory();
+  if (projectView(context).own.length === 0) {
+    return crashContained('test honesty', () => honestyFindings(context, finding));
+  }
+  return ruleRuns(context, finding).flatMap(([checks, run]) => crashContained(checks, run));
 }
