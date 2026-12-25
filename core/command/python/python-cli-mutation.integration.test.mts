@@ -59,6 +59,7 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
         symbol: 'value',
         anchor: { key: stringMatching(/^mutant:/u), requireUnchangedLine: true },
         location: { line: 5 },
+        enclosingFunction: { name: 'value', startLine: 4, endLine: 5 },
       },
     ]);
   });
@@ -90,6 +91,7 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
         symbol: 'value',
         anchor: { key: stringMatching(/^mutant:/u), requireUnchangedLine: true },
         location: { line: 5 },
+        enclosingFunction: { name: 'value', startLine: 4, endLine: 5 },
       },
     ]);
   });

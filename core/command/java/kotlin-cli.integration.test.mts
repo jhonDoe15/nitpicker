@@ -139,6 +139,7 @@ describe('nitpicker with "preset": "kotlin"', () => {
         classification: 'enforceable',
         anchor: { key: 'branch:branch-source:ba1af4e1a45c346d', requireUnchangedLine: true },
         location: { line: 5 },
+        enclosingFunction: { name: 'surcharge', startLine: 5, endLine: 5 },
       },
     ]);
   });
@@ -194,6 +195,7 @@ describe('nitpicker with "preset": "kotlin"', () => {
           requireUnchangedLine: true,
         },
         location: { line: 3 },
+        enclosingFunction: { name: 'fee', startLine: 3, endLine: 3 },
       },
     ]);
   });
