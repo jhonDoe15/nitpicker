@@ -21,12 +21,12 @@
       ]
     },
     {
-      "name": "xchart-day-labels",
+      "name": "xchart-share-labels",
       "kind": "seeded",
       "repo": "https://github.com/knowm/XChart",
       "commit": "52dc7126259c6ee0fa91a1923a3ae1112ac64342",
       "files": ["xchart/src/main/java/org/knowm/xchart/CSVImporter.java"],
-      "patch": "day-labels.patch",
+      "patch": "share-labels.patch",
       "at": [
         {
           "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",

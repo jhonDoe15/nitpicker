@@ -7,10 +7,10 @@ index bc734259..365df1db 100644
      }
    }
 +
-+  static java.util.List<String> dayLabels(java.util.List<java.util.Date> days) {
++  static java.util.List<String> shareLabels(java.util.List<Double> shares) {
 +    java.util.List<String> labels = new java.util.ArrayList<>();
-+    for (java.util.Date day : days) {
-+      labels.add(new java.text.SimpleDateFormat("yyyy-MM-dd").format(day));
++    for (Double share : shares) {
++      labels.add(java.text.NumberFormat.getPercentInstance(java.util.Locale.US).format(share));
 +    }
 +    return labels;
 +  }

@@ -42,3 +42,43 @@
             use(SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI).newSchema(schema)); // reported
         }
     }
+## sax do while
+    void f(Iterator<java.io.File> it) throws Exception {
+        do {
+            SAXParserFactory.newInstance().newSAXParser().parse(it.next(), new org.xml.sax.helpers.DefaultHandler()); // reported
+        } while (it.hasNext());
+    }
+## nested, outer locale
+    void f(List<Locale> ls, List<Order> os) {
+        for (Locale l : ls) {
+            for (Order o : os) {
+                use(NumberFormat.getInstance(l).format(o.total())); // reported
+            }
+        }
+    }
+## IntStream
+    List<String> f(int n, Date d) {
+        return IntStream.range(0, n).mapToObj(i -> new SimpleDateFormat("HH:mm", Locale.US).format(d)).toList(); // reported
+    }
+## static constant pattern
+    static final String P = "yyyy";
+    void f(List<Order> os) {
+        for (Order o : os) {
+            use(new SimpleDateFormat(P).format(o.paidAt())); // reported
+        }
+    }
+## xml input factory
+    void f(List<java.io.InputStream> is) throws Exception {
+        for (java.io.InputStream i : is) {
+            use(javax.xml.stream.XMLInputFactory.newFactory().createXMLStreamReader(i)); // reported
+        }
+    }
+## lenient set each turn
+    void f(List<Order> os) {
+        for (Order o : os) {
+            SimpleDateFormat s = new SimpleDateFormat("yyyy"); // reported
+            s.setLenient(false);
+            s.setTimeZone(TimeZone.getTimeZone("UTC"));
+            use(s.format(o.paidAt()));
+        }
+    }

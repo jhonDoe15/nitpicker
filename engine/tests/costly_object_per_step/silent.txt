@@ -64,3 +64,118 @@
     Runnable later(Order order) {
         return () -> use(NumberFormat.getCurrencyInstance(Locale.US).format(order.total()));
     }
+## own class
+    static class NumberFormat { static NumberFormat getInstance() { return null; } String format(double d) { return ""; } }
+    void f(List<Order> os) {
+        for (Order o : os) {
+            use(NumberFormat.getInstance().format(o.total()));
+        }
+    }
+## anonymous
+    void f(List<Order> os) {
+        for (Order o : os) {
+            use(new Object() { String s() { return NumberFormat.getInstance().format(o.total()); } });
+        }
+    }
+## loop ends
+    String f(Iterator<Order> os) {
+        while (true) {
+            Order o = os.next();
+            String s = NumberFormat.getInstance().format(o.total());
+            return s;
+        }
+    }
+## parallel stream
+    List<String> f(List<Order> os) {
+        return os.parallelStream().map(o -> NumberFormat.getPercentInstance().format(o.total())).toList();
+    }
+## parallel()
+    List<String> f(List<Order> os) {
+        return os.stream().parallel().map(o -> NumberFormat.getPercentInstance().format(o.total())).toList();
+    }
+## pattern from result set
+    void f(java.sql.ResultSet rs) throws Exception {
+        while (rs.next()) {
+            use(new SimpleDateFormat(rs.getString("pattern")).format(rs.getDate(1)));
+        }
+    }
+## pattern from reader
+    void f(java.io.BufferedReader r, Date d) throws Exception {
+        while (r.ready()) {
+            use(new SimpleDateFormat(r.readLine()).format(d));
+        }
+    }
+## set up differently per element
+    void f(List<Order> os) {
+        for (Order o : os) {
+            NumberFormat n = NumberFormat.getInstance(Locale.US);
+            if (o.total() > 1000) {
+                n.setMaximumFractionDigits(0);
+            }
+            use(n.format(o.total()));
+        }
+    }
+## waits between turns
+    volatile boolean running;
+    void f() throws Exception {
+        while (running) {
+            Thread.sleep(60000);
+            use(NumberFormat.getInstance().format(Math.random()));
+        }
+    }
+## cached per key
+    void f(List<Order> os, Map<String, String> cache) {
+        for (Order o : os) {
+            use(cache.computeIfAbsent(o.id(), k -> NumberFormat.getInstance().format(o.total())));
+        }
+    }
+## executor
+    void f(List<Order> os, java.util.concurrent.ExecutorService ex) {
+        for (Order o : os) {
+            ex.submit(() -> use(NumberFormat.getInstance().format(o.total())));
+        }
+    }
+## thread per turn
+    void f(List<Order> os) {
+        for (Order o : os) {
+            NumberFormat n = NumberFormat.getInstance();
+            new Thread(() -> use(n.format(o.total()))).start();
+        }
+    }
+## outer index moves by a method
+    int at;
+    String nextPattern() { return "p" + at++; }
+    void f(List<Order> os) {
+        for (Order o : os) {
+            use(new SimpleDateFormat(nextPattern()).format(o.paidAt()));
+        }
+    }
+## enum values loop constant
+    enum Kind { A, B }
+    void f(double d) {
+        for (Kind k : Kind.values()) {
+            use(NumberFormat.getInstance().format(d));
+        }
+    }
+## format in first branch once
+    void f(List<Order> os) {
+        for (int i = 0; i < os.size(); i++) {
+            if (i == 0) {
+                use(NumberFormat.getInstance().format(os.get(i).total()));
+            }
+        }
+    }
+## local reused then escapes via chain
+    void f(List<Order> os, List<Object> kept) {
+        for (Order o : os) {
+            NumberFormat n = NumberFormat.getInstance();
+            NumberFormat m = n;
+            kept.add(m);
+        }
+    }
+## kept format through a cast or parens
+    void f(List<Order> os, List<Object> kept) {
+        for (Order o : os) {
+            kept.add((Object) NumberFormat.getInstance());
+        }
+    }

@@ -8,7 +8,7 @@
     "false": 0,
     "debatable": 1,
     "same": 0,
-    "unrelated": 4,
+    "unrelated": 2,
     "other": 0,
     "unjudged": 0
   },
@@ -65,12 +65,12 @@
       "unread": []
     },
     {
-      "name": "xchart-day-labels",
+      "name": "xchart-share-labels",
       "kind": "seeded",
       "total": 1,
       "findings": [
         {
-          "key": "979462f213fd",
+          "key": "451cebc024ef",
           "rule": "CostlyObjectPerStep",
           "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
           "line": 281,
@@ -81,35 +81,19 @@
       "after": [],
       "today": [
         {
-          "key": "32d8f3efdfb9",
-          "rule": "DefaultLocale",
-          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
-          "line": 281,
-          "message": "[DefaultLocale] Implicit use of the JVM default locale, which can result in differing behaviour between JVM executions.\n  Did you mean 'labels.add(new java.text.SimpleDateFormat(\"yyyy-MM-dd\", Locale.ROOT).format(day));' or 'labels.add(new java.text.SimpleDateFormat(\"yyyy-MM-dd\", Locale.getDefault()).format(day));' or 'labels.add(new java.text.SimpleDateFormat(\"yyyy-MM-dd\", Locale.getDefault(FORMAT)).format(day));'?",
-          "verdict": "unrelated"
-        },
-        {
-          "key": "462650b53cd8",
-          "rule": "LegacyCalendarApi",
-          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
-          "line": 281,
-          "message": "Calendar.getInstance() and new GregorianCalendar() without a time zone, and new SimpleDateFormat(...) without setTimeZone, read the default time zone and are not thread-safe. Use java.time with an explicit zone: Instant, or ZonedDateTime.now(clock), and a DateTimeFormatter with withZone(zone).",
-          "verdict": "unrelated"
-        },
-        {
-          "key": "09a28179800e",
-          "rule": "SimpleDateFormatNeedsLocale",
-          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
-          "line": 281,
-          "message": "When instantiating a SimpleDateFormat object, specify a Locale",
-          "verdict": "unrelated"
-        },
-        {
-          "key": "b1d523e46f03",
+          "key": "105a97c044ad",
           "rule": "UnnecessarilyFullyQualified",
           "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
           "line": 281,
-          "message": "[UnnecessarilyFullyQualified] The fully qualified name 'java.text.SimpleDateFormat' is unambiguous to the compiler if imported, prefer using the name 'SimpleDateFormat'.\n  Did you mean 'labels.add(new SimpleDateFormat(\"yyyy-MM-dd\").format(day));'?",
+          "message": "[UnnecessarilyFullyQualified] The fully qualified name 'java.text.NumberFormat' is unambiguous to the compiler if imported, prefer using the name 'NumberFormat'.\n  Did you mean 'labels.add(NumberFormat.getPercentInstance(java.util.Locale.US).format(share));'?",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "2356bffa8ea5",
+          "rule": "UnnecessarilyFullyQualified",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 281,
+          "message": "[UnnecessarilyFullyQualified] The fully qualified name 'java.util.Locale' is unambiguous to the compiler if imported, prefer using the name 'Locale'.\n  Did you mean 'labels.add(java.text.NumberFormat.getPercentInstance(Locale.US).format(share));'?",
           "verdict": "unrelated"
         }
       ],

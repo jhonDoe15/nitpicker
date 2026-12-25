@@ -52,3 +52,71 @@
         users.forEach(user -> text[0] += user.name()); // reported
         return text[0];
     }
+## block lambda reduce
+    String f(List<String> xs) {
+        return xs.stream().reduce("", (a, b) -> { return a + b; }); // reported
+    }
+## prefix concat
+    String f(List<User> users) {
+        String text = "";
+        for (User u : users) {
+            text = u.name().concat(text); // reported
+        }
+        return text;
+    }
+## separator conditional reduce
+    String f(List<String> xs) {
+        return xs.stream().reduce("", (a, b) -> a.isEmpty() ? b : a + "," + b); // reported
+    }
+## reset in outer loop
+    void f(List<List<String>> groups) {
+        String text = "";
+        for (List<String> g : groups) {
+            text = "";
+            for (String x : g) {
+                text = text.concat(x); // reported
+            }
+            use(text);
+        }
+    }
+## array words loop
+    String f(java.io.BufferedReader r) throws Exception {
+        String[] text = {"", ""};
+        String line;
+        while ((line = r.readLine()) != null) {
+            text[1] += line; // reported
+        }
+        return text[1];
+    }
+## method reference on instance in stream step
+    String f(List<String> xs) {
+        String[] text = {""};
+        xs.stream().filter(x -> !x.isEmpty()).forEach(x -> { text[0] = text[0].concat(x); }); // reported
+        return text[0];
+    }
+## reversed reduce
+    String f(List<String> xs) {
+        return xs.stream().reduce("", (a, b) -> b + a); // reported
+    }
+## computed once under flag then return after inner loop
+    String f(List<String> xs) {
+        String text = "";
+        for (String x : xs) {
+            if (x.isEmpty()) {
+                continue;
+            }
+            text = text.concat(x); // reported
+        }
+        return text;
+    }
+## array in switch within loop breaking switch
+    String f(List<String> xs) {
+        String[] out = {"", ""};
+        for (String x : xs) {
+            switch (x.length()) {
+                case 0: out[0] += x; break; // reported
+                default: use(x);
+            }
+        }
+        return out[0];
+    }

@@ -18,35 +18,69 @@ let $loops := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatemen
                 | self::ArrayInitializer | self::ArrayAllocation/ArrayInitializer
                 | self::MethodCall[@MethodName = 'values'][ArgumentList/@Size = 0][*[1][self::TypeExpression]]])
     },
+    $fixedList := function($e) {
+      $literalList($e)
+      or (some $name in $e/self::VariableAccess/@Name
+          satisfies (some $value in $e/ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody]
+                       /FieldDeclaration[@Static = true()][@Final = true()]
+                       /VariableDeclarator[VariableId/@Name = $name]/*[2]
+                     satisfies $literalList($value)))
+    },
+    $fixedSource := function($chain) {
+      some $step in ($chain, $chain/*[1], $chain/*[1]/*[1], $chain/*[1]/*[1]/*[1])
+      satisfies ($fixedList($step)
+                 or $fixedList($step/self::MethodCall[@MethodName = ('stream', 'of')]/ArgumentList[@Size = 1]/*[1]))
+    },
     $isStep := function($lambda) {
       exists($lambda/parent::ArgumentList/parent::MethodCall[@MethodName = $steps]
         [*[1][pmd-java:typeIs('java.util.stream.BaseStream') or pmd-java:typeIs('java.lang.Iterable')
               or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')]])
     },
     $few := function($repeat) {
-      if ($repeat/self::ForeachStatement) then $literalList($repeat/*[2])
+      if ($repeat/self::ForeachStatement) then $fixedList($repeat/*[2])
       else if ($repeat/self::ForStatement)
         then exists($repeat/InfixExpression[@Operator = ('<', '<=')]/*[2][self::NumericLiteral[number(@Image) <= 10]])
       else if ($repeat/self::LambdaExpression)
-        then (let $chain := $repeat/parent::ArgumentList/parent::MethodCall/*[1]
-              return $literalList($chain) or $literalList($chain/*[1]))
+        then $fixedSource($repeat/parent::ArgumentList/parent::MethodCall/*[1])
       else false()
     },
     $escapes := function($use) {
       exists($use/parent::ArgumentList | $use/parent::ReturnStatement | $use/parent::LambdaExpression
              | $use/parent::ArrayInitializer | $use/parent::ConditionalExpression
-             | $use/parent::AssignmentExpression)
+             | $use/parent::AssignmentExpression | $use/parent::CastExpression)
     },
     $kept := function($node, $repeat) {
       $escapes($node)
       or (some $local in $node/parent::VariableDeclarator/VariableId/@Name
-          satisfies (some $use in $repeat//VariableAccess[@Name = $local] satisfies $escapes($use)))
+          satisfies (some $use in $repeat//VariableAccess[@Name = $local]
+                     satisfies ($escapes($use) or exists($use/parent::VariableDeclarator)
+                                or exists($use/ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration]
+                                            [ancestor::*[. is $repeat]])
+                                or (exists($use/parent::MethodCall[starts-with(@MethodName, 'set')])
+                                    and exists($use/ancestor::*[self::IfStatement or self::SwitchStatement
+                                                 or self::ConditionalExpression or local-name() = $loops]
+                                                 [ancestor::*[. is $repeat]])))))
     },
     $varies := function($node, $repeat) {
       let $inner := ($repeat//VariableId/@Name, $repeat//AssignmentExpression/*[1]/@Name,
                      $repeat//UnaryExpression[@Operator = ('++', '--')]/*[1]/@Name)
       return exists($node/ArgumentList//(VariableAccess | FieldAccess[*[1][self::ThisExpression]])[@Name = $inner])
-        or exists($node/ArgumentList//MethodCall[@MethodName = ('next', 'poll', 'pop', 'take', 'remove', 'nextElement')])
+        or exists($node/ArgumentList//MethodCall
+                    [empty(self::*[@MethodName = ('forLanguageTag', 'getTimeZone', 'getDefault', 'of')]
+                             [*[1][self::TypeExpression]])])
+    },
+    $waits := function($repeat) {
+      exists($repeat//MethodCall[@MethodName = ('sleep', 'take', 'await', 'wait', 'acquire')])
+    },
+    $parallel := function($node) {
+      some $call in $node/ancestor::LambdaExpression/parent::ArgumentList/parent::MethodCall
+      satisfies exists($call/descendant-or-self::MethodCall[@MethodName = ('parallel', 'parallelStream')])
+    },
+    $once := function($node) {
+      exists($node/ancestor::IfStatement
+               [*[1][self::InfixExpression[@Operator = '=='][*[2][self::NumericLiteral]]
+                     /*[1]/@Name = $node/ancestor::ForStatement/ForInit//VariableId/@Name]]
+               [exists(*[2]/descendant-or-self::*[. is $node])])
     }
 return (
   //MethodCall[starts-with(@MethodName, 'get') and ends-with(@MethodName, 'Instance')]
@@ -66,7 +100,8 @@ return (
     and empty($repeat/self::ForeachStatement/*[2]/descendant-or-self::*[. is $node])
     and empty(ancestor::*[self::CatchClause or self::AnonymousClassDeclaration or self::ClassDeclaration]
                 [ancestor::*[. is $repeat]])
-    and not($few($repeat)) and not($varies($node, $repeat)) and not($kept($node, $repeat))]
+    and not($few($repeat)) and not($varies($node, $repeat)) and not($kept($node, $repeat))
+    and not($waits($repeat)) and not($parallel($node)) and not($once($node))]
   [not(nitpicker:leavesLoops())]
 ]]></value>
       </property>

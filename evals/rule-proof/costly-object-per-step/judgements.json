@@ -1,4 +1,16 @@
 {
+  "451cebc024ef": {
+    "verdict": "true",
+    "reason": "The added loop builds the same percent format for every share."
+  },
+  "105a97c044ad": {
+    "verdict": "unrelated",
+    "reason": "It is about the locale, time zone or import of the format, not about building it on every turn."
+  },
+  "2356bffa8ea5": {
+    "verdict": "unrelated",
+    "reason": "It is about the locale, time zone or import of the format, not about building it on every turn."
+  },
   "4aa443ade8ff": {
     "verdict": "true",
     "reason": "The same percent format is built again for every key of the dataset."
@@ -10,25 +22,5 @@
   "f2c4fae699f8": {
     "verdict": "debatable",
     "reason": "The loop runs over a constant array of eight entries that is declared in another file, so the saving is small."
-  },
-  "979462f213fd": {
-    "verdict": "true",
-    "reason": "The added loop builds the same date format for every day."
-  },
-  "32d8f3efdfb9": {
-    "verdict": "unrelated",
-    "reason": "It is about the locale, time zone or import of the format, not about building it on every turn."
-  },
-  "462650b53cd8": {
-    "verdict": "unrelated",
-    "reason": "It is about the locale, time zone or import of the format, not about building it on every turn."
-  },
-  "09a28179800e": {
-    "verdict": "unrelated",
-    "reason": "It is about the locale, time zone or import of the format, not about building it on every turn."
-  },
-  "b1d523e46f03": {
-    "verdict": "unrelated",
-    "reason": "It is about the locale, time zone or import of the format, not about building it on every turn."
   }
 }
