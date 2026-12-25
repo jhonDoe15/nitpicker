@@ -1,9 +1,12 @@
 //! `no-vec-front-shift-in-loop` (#3995): `v.remove(0)` or `v.insert(0, x)` inside a loop, on a vector declared
 //! outside it: a work list drained from the front, or leading items stripped or prepended one at a time. Each call
 //! shifts every element, so n passes cost O(n^2). clippy's `manual_while_let_some` only covers `pop()`.
+use super::passes::leaving::repeating_loop;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::support::{LOOPS, View, arguments, bound_within, callee, declaration, in_test, receiver, report};
+use crate::rust::rules::support::{
+    Origin, View, arguments, bound_within, callee, declaration, in_test, origin, receiver, report,
+};
 
 /// The rule id, as `rust-rules/<id>` names it.
 pub const ID: &str = "no-vec-front-shift-in-loop";
@@ -19,20 +22,6 @@ fn front_shift(view: &View, call: u32) -> bool {
     let given = arguments(view, call);
     let at_front = given.first().is_some_and(|first| view.kind(*first) == "integer_literal" && view.text(*first) == "0");
     at_front && matches!((callee(view, call), given.len()), (Some("remove"), 1) | (Some("insert"), 2))
-}
-
-/// The innermost loop that runs a node on each pass: its body or condition, a closure in them included. The
-/// collection a `for` walks is read once, so a node there belongs to the loops around that `for`.
-fn enclosing_loop(view: &View, node: u32) -> Option<u32> {
-    let mut at = node;
-    while let Some(outer) = view.parent(at).filter(|outer| view.kind(*outer) != "function_item") {
-        let walked_once = view.kind(outer) == "for_expression" && view.nodes[at as usize].field == Some("value");
-        if LOOPS.contains(&view.kind(outer)) && !walked_once {
-            return Some(outer);
-        }
-        at = outer;
-    }
-    None
 }
 
 /// The variable a receiver hangs off: `v` of `v` or `v.items.list`, `self` of `self.queue`. A receiver read from an
@@ -51,12 +40,41 @@ fn skipped_type(view: &View, variable: u32) -> bool {
     declaration(view, variable, view.text(variable)).is_some_and(|holder| written(holder).iter().any(|text| SKIPPED.iter().any(|name| text.contains(name))))
 }
 
+/// Whether the pass gives the variable another value that is not made from it, or the element that the call took out of
+/// a list that hangs off it: the next pass then shifts another list. Only an assignment that every pass runs counts.
+fn moves_on(view: &View, pass: u32, call: u32, on: u32, variable: u32) -> bool {
+    let name = view.text(variable);
+    let names_it = |source: u32| {
+        view.below(source).any(|node| matches!(view.kind(node), "identifier" | "self") && view.text(node) == name)
+    };
+    let is_other = |right: u32| {
+        let taken = on != variable && view.below(right).contains(&call);
+        let source = if view.kind(right) == "identifier" { value_in(view, pass, right).unwrap_or(right) } else { right };
+        taken || !names_it(source) || (on != variable && source == call)
+    };
+    let body = view.field(pass, "body");
+    let statements = body.map(|body| view.children(body)).unwrap_or_default();
+    statements.iter().filter_map(|statement| view.children(*statement).first()).any(|set| {
+        view.kind(*set) == "assignment_expression"
+            && view.field(*set, "left").is_some_and(|left| view.text(left) == name)
+            && view.field(*set, "right").is_some_and(is_other)
+    })
+}
+
+/// The value that a name was bound to inside the pass.
+fn value_in(view: &View, pass: u32, name: u32) -> Option<u32> {
+    match origin(view, name, view.text(name)) {
+        Origin::Value(value) if view.below(pass).contains(&value) => Some(value),
+        _ => None,
+    }
+}
+
 fn check_call(view: &View, call: u32, out: &mut Vec<Finding>) {
     let Some(on) = receiver(view, call) else { return };
     let Some(variable) = root(view, on) else { return };
-    let Some(pass) = enclosing_loop(view, call) else { return };
+    let Some(pass) = repeating_loop(view, call) else { return };
     let fresh = view.kind(variable) == "identifier" && bound_within(view, pass, variable, view.text(variable));
-    if fresh || on == variable && skipped_type(view, variable) {
+    if fresh || moves_on(view, pass, call, on, variable) || on == variable && skipped_type(view, variable) {
         return;
     }
     let message = format!(
