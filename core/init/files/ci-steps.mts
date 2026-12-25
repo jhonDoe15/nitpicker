@@ -49,6 +49,7 @@ const PNPM_BY_LOCKFILE: readonly (readonly [string, number])[] = [
 ];
 const LOCKFILE_VERSION = /^lockfileVersion:\s*['"]?(?<version>[\d.]+)/mu;
 const JAVA_VERSION = 21;
+const RUST_TOOLCHAIN = 'rustup toolchain install';
 const RUST_COMPONENTS = 'rustup component add clippy rustfmt llvm-tools-preview';
 const CARGO_TOOLS =
   'cargo-llvm-cov@0.9.4,cargo-nextest,cargo-mutants,cargo-deny@0.22.3,cargo-machete';
@@ -216,7 +217,7 @@ const FAMILY_STEPS: Readonly<
   }),
   rust: () => ({
     environment: step('taiki-e/install-action@v2.77.0', { tool: CARGO_TOOLS }),
-    install: run(RUST_COMPONENTS),
+    install: [RUST_TOOLCHAIN, RUST_COMPONENTS].flatMap((command) => run(command)),
   }),
   jvm: () => ({
     environment: step('actions/setup-java@v6.1.0', {

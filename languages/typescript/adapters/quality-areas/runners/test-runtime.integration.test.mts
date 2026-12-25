@@ -52,10 +52,20 @@ describe('a test of a sibling workspace package', () => {
         'project/test/path.test.ts': "import { a } from '../../app/src/a';\na();\n",
         'project/test/name.test.ts': "import { a } from 'app';\na();\n",
         'project/test/none.test.ts': 'export {};\n',
+        'exp/package.json':
+          '{"name":"exp","exports":{".":"./src/index.ts","./wild/*":"./src/*.ts"}}',
+        'exp/src/index.ts': 'export function b() {}\n',
+        'project/test/exports.test.ts': "import { b } from 'exp';\nb();\n",
+        'project/test/wildcard.test.ts': "import { b } from 'exp/wild/index';\nb();\n",
+        'test-utils/package.json': '{"name":"test-utils","main":"src/index.ts"}',
+        'test-utils/src/index.ts': 'export function c() {}\n',
+        'project/test/utils.test.ts': "import { c } from 'test-utils';\nc();\n",
       },
     });
     mkdirSync(path.join(project.directory, 'project/node_modules'));
-    symlinkSync('../../app', path.join(project.directory, 'project/node_modules/app'));
+    for (const name of ['app', 'exp', 'test-utils']) {
+      symlinkSync(`../../${name}`, path.join(project.directory, 'project/node_modules', name));
+    }
 
     const findings = await inProject(
       { ...project, options: { ...project.options, policyRoot: process.cwd() } },
@@ -63,6 +73,9 @@ describe('a test of a sibling workspace package', () => {
     );
 
     const reported = findings.filter(({ classification }) => classification === 'enforceable');
-    expect(reported.map(({ path: file }) => file)).toEqual(['test/none.test.ts']);
+    expect(reported.map(({ path: file }) => file)).toEqual([
+      'test/none.test.ts',
+      'test/utils.test.ts',
+    ]);
   });
 });

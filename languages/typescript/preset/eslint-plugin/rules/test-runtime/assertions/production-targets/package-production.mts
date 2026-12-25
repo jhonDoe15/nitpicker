@@ -51,6 +51,11 @@ function isTestPart(relative: string): boolean {
   );
 }
 
+function isTestSupportPackage(root: string): boolean {
+  const folder = path.basename(root);
+  return TEST_SUPPORT_PATH.test(`${folder}/`) || readLayout().testRoots.includes(folder);
+}
+
 function isPackageProductionFile(file: string): boolean {
   const normalized = file.replaceAll('\\', '/');
   if (
@@ -61,7 +66,7 @@ function isPackageProductionFile(file: string): boolean {
     return false;
   }
   const root = packageRootOf(path.dirname(file));
-  if (root === undefined) {
+  if (root === undefined || isTestSupportPackage(root)) {
     return false;
   }
   const relative = path.relative(root, file).replaceAll('\\', '/');

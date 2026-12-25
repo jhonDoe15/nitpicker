@@ -142,7 +142,7 @@ function dependencyMap(
               target: normalizePath(String(dependency.resolved)),
               kind: !dynamic && isTypeOnlyDependency(dependency) ? 'type-only' : 'runtime',
               dynamic,
-              specifier: dependency.module,
+              specifier: dependency.couldNotResolve === true ? undefined : dependency.module,
             };
           })
           .filter(

@@ -16,6 +16,7 @@ export type GraphDependency = {
   readonly dynamic?: unknown;
   readonly preCompilationOnly?: unknown;
   readonly dependencyTypes?: readonly string[];
+  readonly couldNotResolve?: unknown;
 };
 
 export type GraphModule = {

@@ -43,6 +43,7 @@ describe('nitpicker init in a Rust project', () => {
         '      - uses: taiki-e/install-action@v2.77.0',
         '        with:',
         '          tool: cargo-llvm-cov@0.9.4,cargo-nextest,cargo-mutants,cargo-deny@0.22.3,cargo-machete',
+        '      - run: rustup toolchain install',
         '      - run: rustup component add clippy rustfmt llvm-tools-preview',
       ].join('\n'),
     );
