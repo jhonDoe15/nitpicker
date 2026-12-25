@@ -103,7 +103,7 @@ fn is_accessor(method: Node) -> bool {
     method.parent().is_some_and(|parent| parent.is("MethodDefinition") && matches!(parent.text("kind").as_deref(), Some("get" | "set")))
 }
 
-pub fn per_item_method(node: Node) -> Option<PerItemMethod<'_>> {
+pub fn per_item_method(node: Node<'_>) -> Option<PerItemMethod<'_>> {
     let method = enclosing_method(node)?;
     let name = function_name(method)?;
     let class_body = nearest_class(node)?;

@@ -41,18 +41,6 @@ ABSTRACT = {
     "abc.abstractstaticmethod",
     "abc.abstractproperty",
 }
-DATACLASS_DECORATORS = {
-    "dataclasses.dataclass",
-    "pydantic.dataclasses.dataclass",
-    "attr.s",
-    "attr.attrs",
-    "attr.define",
-    "attr.frozen",
-    "attr.mutable",
-    "attrs.define",
-    "attrs.frozen",
-    "attrs.mutable",
-}
 VALIDATORS = {
     "pydantic.validator",
     "pydantic.field_validator",

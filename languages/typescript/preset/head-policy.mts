@@ -219,6 +219,7 @@ export function readHeadPolicy(environment: Environment = process.env): HeadPoli
     libraries: policy.libraries,
     frameworks: { defaultExports: [], entryPoints: [], ...policy.frameworks },
     ...(policy.protocols === undefined ? {} : { protocols: policy.protocols }),
+    ...(policy.rules === undefined ? {} : { rules: policy.rules }),
   };
 }
 

@@ -23,6 +23,7 @@ import { findsEveryClass, foundWithoutName } from './found-without-name.mts';
 import { hasOnlyInertAnnotations } from './inert-annotations.mts';
 import { deadGroups } from './groups/class-groups.mts';
 import { unnamedGroups } from './named-anywhere.mts';
+import { nestedCandidates, unnamedNested, type Nested } from './nested/nested-types.mts';
 
 type Reason = { readonly why: string; readonly todo: string };
 type Judgement = {
@@ -33,6 +34,7 @@ type Users = Usages['users'];
 type Judged = {
   readonly groups: readonly (readonly string[])[];
   readonly users: Users;
+  readonly judged: ReadonlySet<string>;
 };
 
 const LISTED = 4;
@@ -151,17 +153,40 @@ function judgedKeys(build: WholeBuild, candidates: readonly Declaration[]): Judg
   return {
     groups: groupsOf(usages),
     users: usages.users,
+    judged: new Set(withoutFramework(usages)),
   };
+}
+
+function unusedNested(
+  build: WholeBuild,
+  outers: readonly Declaration[],
+  isFound: (declaration: Declaration) => boolean,
+): Nested[] {
+  const candidates = nestedCandidates(build, outers);
+  if (candidates.length === 0) {
+    return [];
+  }
+  const shaped = libraryShaped([...build.declarations(), ...candidates], isRegisteredByName);
+  return unnamedNested(
+    candidates.filter(
+      (nested) => !(shaped.has(nested.className) || isFound(nested) || isFound(nested.outer)),
+    ),
+    build,
+  );
 }
 
 function judged(build: WholeBuild): ClassFinding[] {
   const candidates = removable(build);
-  const { groups, users } = judgedKeys(build, candidates);
+  const { groups, users, judged: keys } = judgedKeys(build, candidates);
   const byKey = new Map(candidates.map((candidate) => [keyOf(candidate), candidate]));
   const dead = groups.map((group) =>
     group.map((key) => byKey.get(key)).filter((member) => member !== undefined),
   );
-  if (dead.length === 0 || findsEveryClass(build.texts())) {
+  const outers = candidates.filter((candidate) => {
+    const key = keyOf(candidate);
+    return keys.has(key) && !groups.some((group) => group.includes(key));
+  });
+  if ((dead.length === 0 && outers.length === 0) || findsEveryClass(build.texts())) {
     return [];
   }
   const scanned = scannedSubtypes(build.texts());
@@ -173,14 +198,19 @@ function judged(build: WholeBuild): ClassFinding[] {
     dead.filter((group) => !group.some(isFound)),
     build,
   );
-  return unused.flatMap((group) =>
-    group.map((member) =>
-      finding(member, {
-        reason: usedOnlyBy(member, group, users),
-        classification: group.length === 1 ? 'enforceable' : 'descriptive',
-      }),
+  return [
+    ...unused.flatMap((group) =>
+      group.map((member) =>
+        finding(member, {
+          reason: usedOnlyBy(member, group, users),
+          classification: group.length === 1 ? 'enforceable' : 'descriptive',
+        }),
+      ),
     ),
-  );
+    ...unusedNested(build, outers, isFound).map((nested) =>
+      finding(nested, { reason: UNNAMED, classification: 'descriptive' }),
+    ),
+  ];
 }
 
 export function readUnusedClassFindings(build: WholeBuild, options: Checked): ClassFinding[] {

@@ -46,9 +46,7 @@
         "scripts/process-log/summarize-cli.mts",
         "scripts/release/fixed-on-integration/cli.mts",
         "scripts/rule-cost/**",
-        "scripts/rule-plugins/**",
-        "scripts/shard-weights/**",
-        "evals/flow-model/census/run.mts"
+        "scripts/rule-plugins/**"
       ],
       "none": true,
       "reason": "Maintainer scripts and tool configuration that run by hand or outside the test suite; no test imports or reads them."
@@ -78,13 +76,25 @@
       "reason": "The container and installed-package jobs build and run these; no unit test reads them."
     },
     {
+      "id": "doc-links",
+      "paths": ["docs/**", "spec/**", "skills/**", "*.md"],
+      "tests": ["scripts/root-tests/doc-links.test.mts"],
+      "reason": "The test follows the links of every page and lists the pages at run time."
+    },
+    {
       "id": "prose",
       "paths": ["skills/**", "docs/**", "**/*.md", "LICENSE", "NOTICE", ".github/release-notes/**"],
       "none": true,
-      "reason": "Prose that no test reads, unless a test names the file or its folder in a path literal."
+      "reason": "Prose that no test but the link test reads, unless a test names the file or its folder in a path literal."
     }
   ],
   "computedImports": [
+    {
+      "file": "languages/typescript/preset/eslint-plugin/rules/lifecycles/memo/keyed/keyed-rejections.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
     {
       "file": "languages/typescript/fix/project/edits/project-edits.test.mts",
       "kind": "not-a-call",

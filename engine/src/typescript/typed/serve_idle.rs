@@ -114,7 +114,7 @@ mod tests {
         let (sender, released) = channel();
         std::thread::scope(|scope| {
             let watching = quiet.watching();
-            scope.spawn(move || quiet.watch(grace, || drop(sender.send(()))));
+            scope.spawn(move || quiet.watch(grace, || sender.send(()).unwrap_or_default()));
             let result = body(&released);
             drop(watching);
             result

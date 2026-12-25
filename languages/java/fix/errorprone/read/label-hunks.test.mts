@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseUnifiedDiff, type Hunk } from '../patch/unified-diff.mts';
-import { labelHunks, labelOf } from './label-hunks.mts';
+import { labelHunks } from './label-hunks.mts';
 
 function hunkAt(start: number): Hunk {
   const hunk = parseUnifiedDiff(
@@ -40,7 +40,7 @@ const DIAGNOSTICS = [
   { check: 'ClassCanBeStatic', line: 31 },
 ];
 
-describe('labelOf', () => {
+describe('the label of a hunk', () => {
   it.each([
     ['sits on the changed line', 10, ['MissingOverride', 'UnusedMethod'], 'MissingOverride'],
     [
@@ -56,14 +56,14 @@ describe('labelOf', () => {
       'UnusedMethod',
     ],
   ])('names the check whose diagnostic %s', (_case, line, checks, expected) => {
-    expect(labelOf(hunkAt(line), DIAGNOSTICS, checks)).toBe(expected);
+    expect(labelHunks([hunkAt(line)], DIAGNOSTICS, { checks })[0]?.label).toBe(expected);
   });
 
   it.each([
     [['MissingOverride'], 'MissingOverride'],
     [['MissingOverride', 'UnusedMethod'], undefined],
   ])('without diagnostics, falls back for the checks %j', (checks, expected) => {
-    expect(labelOf(hunkAt(5), [], checks)).toBe(expected);
+    expect(labelHunks([hunkAt(5)], [], { checks })[0]?.label).toBe(expected);
   });
 });
 

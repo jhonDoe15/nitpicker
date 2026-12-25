@@ -26,7 +26,7 @@ nothing. The rules read base and head the same way, so only a pattern a change a
 | Test honesty                                                                                                                   | `pmd/FixedSleepInTest`, `DisabledTest`, `AssertionInControlFlow`, `TryCatchInTest`, `TautologicalAssertion`, `AlwaysFailingAssertion`, `MockedValueType`, `TestOrderDependence`, `DroppedCallbackInTest`, `MessageAfterAssertion` | See Tests below                                                                                                                                                                               |
 
 A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`; see
-[Rule messages](#rule-messages).
+[Rule messages](rule-messages.md).
 
 - **PMD categories.** `performance`, `multithreading` and `security` run next to `errorprone`
   and `bestpractices`, on main and test sources. Their fixes are in the PMD rule catalog
@@ -324,7 +324,7 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   (a departure from `maven-dependency-plugin:analyze`, which reports them; the maintainers decided
   this in #3900), and
   `runtimeOnly`, `compileOnly` and test configurations are not checked. The finding sits on the
-  build file. On a Maven build see [Maven builds](#maven-builds) for which dependencies count.
+  build file. On a Maven build see [Maven builds](maven-builds.md) for which dependencies count.
   Versions are not checked: how a project pins its versions is its own choice.
 - **Tests.** The test rules run on test sources only. `DisabledTest` (`@Disabled`, `@Ignore`, TestNG `@Test(enabled = false)`,
   `assumeTrue(false)`, `assumeTrue(!true)` and `assumeFalse(true)`, with the literal in any argument position (JUnit 4 takes the message first); JUnit has no focused-test annotation, so there is no

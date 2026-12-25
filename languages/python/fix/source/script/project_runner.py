@@ -41,7 +41,7 @@ def shim_fix(index, sources, editable, item):
     return alias_fix(index, sources, editable, path, statements[0])
 
 
-def option_fix(index, sources, editable, item):
+def option_fix(index, sources, item):
     path = item["path"]
     context = index.project.contexts[path]
     edit = unused_option(index, sources[path], context, item)
@@ -64,7 +64,7 @@ def project_fixes(index, sources, editable, found):
             elif item["rule"] == HELPER:
                 grouped = helper_move(index, sources, editable, item["path"])
             else:
-                grouped = option_fix(index, sources, editable, item)
+                grouped = option_fix(index, sources, item)
             created = {edit["path"] for edit in sum(grouped.values(), []) if is_write(edit)}
             if not set(grouped) <= editable | created:
                 refuse("the file is not one --fix covers")

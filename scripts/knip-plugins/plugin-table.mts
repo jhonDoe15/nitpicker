@@ -15,7 +15,6 @@ export type PluginRow = {
   readonly production: readonly string[];
   readonly project: readonly string[] | null;
   readonly packageJsonPath: string | null;
-  readonly rootOnly: boolean;
   readonly resolveConfig: boolean;
   readonly resolveFromAst: boolean;
   readonly resolve: boolean;
@@ -101,7 +100,6 @@ function rowOf(name: string, plugin: KnipPlugin): PluginRow {
     production: textsOf(plugin['production']),
     project: Array.isArray(plugin['project']) ? textsOf(plugin['project']) : null,
     packageJsonPath: packageJsonPathOf(plugin['packageJsonPath']),
-    rootOnly: plugin['isRootOnly'] === true,
     resolveConfig: typeof plugin['resolveConfig'] === 'function',
     resolveFromAst: typeof plugin['resolveFromAST'] === 'function',
     resolve: typeof plugin['resolve'] === 'function',

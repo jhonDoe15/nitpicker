@@ -334,7 +334,6 @@ fn pretty(context: &Context, node: Node) -> String {
 
 struct Declared<'t> {
     node: Node<'t>,
-    name: String,
     key: String,
     private: bool,
     shown: String,
@@ -367,7 +366,7 @@ fn declared<'t>(context: &Context, member: Node<'t>, owner: &str) -> Option<Decl
             _ => {}
         }
     }
-    Some(Declared { node: member, key, private: has_modifier(member, "private"), shown: format!("{name}({})", shown.join(", ")), name })
+    Some(Declared { node: member, key, private: has_modifier(member, "private"), shown: format!("{name}({})", shown.join(", ")) })
 }
 
 pub fn ambiguous_method_reference(context: &Context, node: Node) {

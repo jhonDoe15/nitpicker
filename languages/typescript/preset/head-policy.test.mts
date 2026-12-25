@@ -26,6 +26,7 @@ type PolicySections = {
   readonly tools?:
     { readonly prettier?: Section | undefined; readonly jscpd?: Section | undefined } | undefined;
   readonly duplicates?: Section | undefined;
+  readonly rules?: unknown;
   readonly frameworks?: Section | undefined;
   readonly customRules?: Section | undefined;
 };
@@ -114,6 +115,13 @@ describe('head policy reader', () => {
       expect(readHeadPolicy({ NITPICKER_POLICY: policyFile })).toEqual(
         policyWithDefaults(libraryOverrides),
       );
+    });
+  });
+
+  it('hands on the settings of single rules', () => {
+    const rules = { 'failed-read-as-empty': { accept: ['log'] } };
+    withHeadPolicyFile(resolveHeadPolicy({ rules }), (policyFile) => {
+      expect(readHeadPolicy({ NITPICKER_POLICY: policyFile }).rules).toEqual(rules);
     });
   });
 

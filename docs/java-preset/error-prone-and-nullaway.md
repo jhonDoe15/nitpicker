@@ -327,7 +327,7 @@ Part of the [Java preset guide](../java-preset.md).
   runs it on JDK 25.
 - **Updates across a suspension.** The TypeScript, Python and Kotlin presets report shared state
   updated from a read made before an `await` or a suspend call (see
-  [the matrix](../spec/checks.md#updates-across-a-suspension)). A Java expression cannot suspend, so
+  [the matrix](../../spec/checks.md#updates-across-a-suspension)). A Java expression cannot suspend, so
   that rule has no Java form. The related lost update between threads is covered where one
   statement shows it: `errorprone/NonAtomicVolatileUpdate` (on, as Error Prone enables it by
   default) reports `++`, `--` and compound assignments of a `volatile` field, and SpotBugs, which

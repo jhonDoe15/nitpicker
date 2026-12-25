@@ -1,34 +1,43 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../shared/lists/lists.mts';
-import {
-  referencesOf,
-  isFunctionNode,
-  stringValue,
-} from '../../../analysis/constant-resolution.mts';
+import { referencesOf, isFunctionNode } from '../../../analysis/constant-resolution.mts';
 import {
   memberName,
   staticKey,
   unwrapped,
   type Context,
 } from '../../../security/security-values.mts';
-import { chainSteps, nextStep, outermostCall } from '../../query-chains.mts';
+import { chainSteps, nextStep, outermostCall, type Step } from '../../query-chains.mts';
 import { outerOf } from '../../result-uses.mts';
+import {
+  calledName,
+  carrierCall,
+  isPassedOn,
+  isWait,
+  mappingCallback,
+  thenCall,
+} from './sites/carried-rows.mts';
 import { isCountedSource } from './sites/counted-source.mts';
 import {
   choiceOf,
+  elementOf,
   isLengthAssertion,
   isPresenceTest,
+  isSettledList,
+  isWritten,
   parallelPattern,
   runnerCall,
-  thenCall,
 } from './sites/value-sites.mts';
-import { asksForNone, capOf, isWholeResult, type Cap } from './sites/whole-result.mts';
+import { asksForNone, capOf, capOfText, isWholeResult, type Cap } from './sites/whole-result.mts';
 
 const QUERY = 'query';
 const ROWS = 'rows';
 const ROW = 'row';
+const SETTLED = 'settled';
+const PIPE = 'pipe';
+const ENDS = new Set<string | undefined>(['then', PIPE]);
 
-type Mode = typeof QUERY | typeof ROWS | typeof ROW;
+type Mode = typeof QUERY | typeof ROWS | typeof ROW | typeof SETTLED;
 type Held = {
   readonly node: TSESTree.Node;
   readonly mode: Mode;
@@ -52,8 +61,6 @@ const SINGLE_ROW_STEPS = new Set<string | undefined>([
 const SYNCHRONOUS_STEPS = new Set<string | undefined>(['all', 'get']);
 const SELECT = /\b(?:select|SELECT)\b/u;
 const OFFSET = /\b(?:offset|OFFSET)\b/u;
-const LIMIT = /\blimit\s+(?<size>\d+)[\s;]*[`'"]$/iu;
-const DISTINCT_ON = /\bdistinct\s+on\b/iu;
 const PAIR_STEP = /AndCount(?:All)?$/u;
 
 function identifierUses(context: Context, identifier: TSESTree.Identifier, held: Held): Uses {
@@ -127,15 +134,24 @@ function heldBy({ call, cap }: Query, last: string): Held {
   return { node: call, mode: SYNCHRONOUS_STEPS.has(last) ? result : QUERY, result, cap };
 }
 
+function endUses(context: Context, { name, call }: Step, held: Held): Uses {
+  if (name === PIPE && isPassedOn(call)) {
+    return [{ ...held, node: call, mode: QUERY }];
+  }
+  const callback = name === PIPE ? mappingCallback(call) : call.arguments[0];
+  return callbackUses(context, callback, held);
+}
+
 function queryUses(context: Context, query: Query): Uses {
-  const { steps } = chainSteps(query.call);
-  const then = steps.findIndex((step) => step.name === 'then');
-  const last = steps.at(then === -1 ? -1 : then - 1)?.name;
+  const { root, steps } = chainSteps(query.call);
+  const end = steps.findIndex((step) => ENDS.has(step.name));
+  const last = end === 0 ? calledName(root) : steps.at(end === -1 ? -1 : end - 1)?.name;
   if (last === undefined || PAIR_STEP.test(last)) {
     return undefined;
   }
   const held = heldBy(query, last);
-  return then === -1 ? [held] : callbackUses(context, steps[then]?.call.arguments[0], held);
+  const step = steps[end];
+  return step === undefined ? [held] : endUses(context, step, held);
 }
 
 function pendingUses(context: Context, held: Held): Uses {
@@ -149,29 +165,25 @@ function pendingUses(context: Context, held: Held): Uses {
   }
   const call = nextStep(site);
   return call === undefined
-    ? patternUses(context, parallelPattern(site), { ...held, mode: held.result })
+    ? patternUses(context, parallelPattern(context, site), {
+        ...held,
+        mode: isSettledList(site) ? SETTLED : held.result,
+      })
     : queryUses(context, { call: outermostCall(call), cap: held.cap });
 }
 
-function isWritten(member: TSESTree.Node): boolean {
-  const { parent } = member;
-  return (
-    parent?.type === AST_NODE_TYPES.UpdateExpression ||
-    (parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === member)
-  );
-}
-
-function elementOf(
-  member: TSESTree.MemberExpression,
-  name: string | undefined,
-): TSESTree.Node | undefined {
-  if (name === 'at') {
-    return nextStep(member.object);
+function outcomeUses(member: TSESTree.MemberExpression, held: Held): Uses {
+  const name = memberName(member);
+  if (name === 'value') {
+    return [{ ...held, node: member, mode: held.result }];
   }
-  return member.computed && stringValue(member.property) === undefined ? member : undefined;
+  return name === 'status' || name === 'reason' ? [] : undefined;
 }
 
 function memberUses(member: TSESTree.MemberExpression, held: Held): Uses {
+  if (held.mode === SETTLED) {
+    return outcomeUses(member, held);
+  }
   const name = memberName(member);
   if (COUNTS.has(name)) {
     return isWritten(member) ? undefined : [];
@@ -183,18 +195,19 @@ function memberUses(member: TSESTree.MemberExpression, held: Held): Uses {
   return element && [{ ...rowOf(held), node: element }];
 }
 
-function passedOn(site: TSESTree.Node, held: Held): Held | undefined {
+function passedOn(context: Context, site: TSESTree.Node, held: Held): Held | undefined {
   const choice = choiceOf(site);
   if (choice !== undefined) {
     return { ...held, node: choice };
   }
-  const call = held.mode === QUERY ? undefined : thenCall(site);
-  return call && { ...held, node: call, mode: QUERY, result: held.mode };
+  const result = held.mode === QUERY ? held.result : held.mode;
+  const call = carrierCall(context, site) ?? (held.mode === QUERY ? undefined : thenCall(site));
+  return call && { ...held, node: call, mode: QUERY, result };
 }
 
 function rowsUses(site: TSESTree.Node, held: Held): Uses {
   const { parent } = site;
-  return held.mode === ROWS &&
+  return (held.mode === ROWS || held.mode === SETTLED) &&
     parent?.type === AST_NODE_TYPES.MemberExpression &&
     parent.object === site
     ? memberUses(parent, held)
@@ -206,7 +219,7 @@ function valueUses(context: Context, site: TSESTree.Node, held: Held): Uses {
   if (held.mode !== QUERY && isRead) {
     return [];
   }
-  const passed = passedOn(site, held);
+  const passed = passedOn(context, site, held);
   if (passed !== undefined) {
     return [passed];
   }
@@ -215,7 +228,10 @@ function valueUses(context: Context, site: TSESTree.Node, held: Held): Uses {
 
 function isWhole(context: Context, site: TSESTree.Node, { mode, cap, rows }: Held): boolean {
   return (
-    mode !== QUERY && cap !== undefined && isWholeResult(context, site, { rows: rows ?? site, cap })
+    mode !== QUERY &&
+    mode !== SETTLED &&
+    cap !== undefined &&
+    isWholeResult(context, site, { rows: rows ?? site, cap })
   );
 }
 
@@ -228,7 +244,7 @@ function heldUses(context: Context, held: Held): Uses {
   if (parent?.type === AST_NODE_TYPES.VariableDeclarator && parent.init === site) {
     return patternUses(context, parent.id, held);
   }
-  if (parent?.type === AST_NODE_TYPES.AwaitExpression) {
+  if (isWait(parent)) {
     return [{ ...held, node: parent, mode: held.result }];
   }
   return valueUses(context, site, held);
@@ -264,18 +280,11 @@ function runningCall(text: TSESTree.Node): TSESTree.CallExpression | undefined {
     : nextStep(text);
 }
 
-function textCap(text: TSESTree.Node, source: string): Cap | undefined {
-  const size = DISTINCT_ON.test(source) ? undefined : LIMIT.exec(source)?.groups?.['size'];
-  return size === undefined
-    ? undefined
-    : { limit: { base: '', offset: Number(size) }, end: text.range[1] };
-}
-
 export function onlyCountedText(context: Context, text: TSESTree.Node): boolean {
   const call = runningCall(text);
   const source = context.sourceCode.getText(text);
   const isSingleSelect = source.split(SELECT).length === 2 && !OFFSET.test(source);
-  const cap = textCap(text, source);
+  const cap = capOfText(text, source);
   const start =
     call === undefined
       ? [{ node: text, mode: QUERY, result: ROWS, cap } as const]

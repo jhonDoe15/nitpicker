@@ -180,7 +180,7 @@ impl Rule {
         fn of(matcher: &Matcher, define: &[(String, Matcher)], pattern: &dyn Fn(&str) -> Option<Vec<String>>) -> Option<Vec<String>> {
             match matcher {
                 Matcher::Kind(kind) => Some(vec![kind.clone()]),
-                Matcher::Pattern(written) => pattern(&written.source),
+                Matcher::Pattern(written) => pattern(written),
                 Matcher::All(list) => list.iter().filter_map(|inner| of(inner, define, pattern)).min_by_key(Vec::len),
                 Matcher::Any(list) => list.iter().map(|inner| of(inner, define, pattern)).collect::<Option<Vec<_>>>().map(|all| all.concat()),
                 Matcher::Ref(name) => define.iter().find(|(defined, _)| defined == name).and_then(|(_, inner)| of(inner, define, pattern)),
@@ -198,7 +198,7 @@ fn valid_id(id: &str) -> bool {
 /// The metavariables a match binds: those of its patterns and of the `define`s it refers to, but none under `not`.
 fn captures<'m>(matcher: &'m Matcher, define: &'m [(String, Matcher)], visited: &mut Vec<&'m str>, found: &mut Vec<String>) {
     match matcher {
-        Matcher::Pattern(pattern) => found.extend(metavariables::captured(&pattern.source)),
+        Matcher::Pattern(pattern) => found.extend(metavariables::captured(pattern)),
         Matcher::All(list) | Matcher::Any(list) => list.iter().for_each(|inner| captures(inner, define, visited, found)),
         Matcher::Relation(_, related) => {
             if let Some(inner) = &related.matcher {

@@ -4,7 +4,7 @@ from checks.common import dotted_name
 from design.resolve.lookup import base_entries, external_bases
 from design.resolve.symbols import Klass
 from design.support.attributes import attribute_sites, is_dunder
-from design.support.decorators import DATACLASS_DECORATORS, VALIDATORS, decorator_names
+from design.support.decorators import VALIDATORS
 
 ENUM_BASES = {"enum.Enum", "enum.IntEnum", "enum.StrEnum", "enum.Flag", "enum.IntFlag"}
 INTERFACE_BASES = {"typing.Protocol", "typing_extensions.Protocol", "abc.ABC"}
@@ -106,13 +106,6 @@ def classify(index, klass):
         kind = "data"
     index.kind_memo[klass.id] = kind
     return kind
-
-
-def is_dataclass(klass):
-    return any(
-        name in DATACLASS_DECORATORS
-        for name in decorator_names(klass.node, klass.module.aliases)
-    )
 
 
 def kind_of(index, typedef):

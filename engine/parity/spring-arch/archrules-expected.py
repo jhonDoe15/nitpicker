@@ -1,7 +1,7 @@
 """archrules-expected.py <archunit+asm class path> <out.json> [<classes out dir>]
 
 Compiles tests/fixtures/spring-arch (the stubs, the `main` sources, then the `unit` and `other` test sources) and the
-rule classes of languages/java/gradle/archunit, runs ArchRules from the real ArchUnit on the compiled `main`, `unit`
+rule classes of engine/parity/spring-arch/archunit, runs ArchRules from the real ArchUnit on the compiled `main`, `unit`
 and `other` classes with the stubs, the main and the test classes on its class path (as the Gradle step puts them),
 and writes ArchRules' whole output to <out.json> (normally tests/expected/spring-arch.json).
 
@@ -20,7 +20,7 @@ libraries, out = sys.argv[1], sys.argv[2]
 here = pathlib.Path(__file__).resolve()
 engine = here.parents[2]
 fixture = engine / "tests" / "fixtures" / "spring-arch"
-rules = sorted((engine.parent / "languages" / "java" / "gradle" / "archunit").rglob("*.java"))
+rules = sorted((here.parent / "archunit").rglob("*.java"))
 
 
 def sources(folder):

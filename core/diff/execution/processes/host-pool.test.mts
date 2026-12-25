@@ -35,6 +35,8 @@ const echoRunner = script(
 `,
 );
 
+const otherRunner = script('other-runner.mjs', "export { hostedRun } from './echo-runner.mjs';\n");
+
 const unlinkRunner = script(
   'unlink-runner.mjs',
   `import { unlinkSync } from 'node:fs';
@@ -361,4 +363,55 @@ describe('analyzer hosts of a project worker', () => {
       endJob();
     }
   });
+
+  it('gives each kind of check to the host that has done it before', async () => {
+    const works = [
+      [echoRunner, 'check', '0', '--kind', 'format'],
+      [echoRunner, 'check', '0', '--kind', 'types'],
+      [echoRunner, 'check', '0'],
+      [otherRunner, 'check', '0'],
+    ];
+    const { before, after } = await inOneJob(async () => {
+      const first = await Promise.all(works.map((work) => hostOf(work)));
+      const later: (string | undefined)[] = [];
+      for (const work of works) {
+        later.push(await hostOf(work), await hostOf(work));
+      }
+      return { before: first, after: later };
+    });
+
+    expect(new Set(before).size).toBe(4);
+    expect(after).toEqual(before.flatMap((pid) => [pid, pid]));
+  });
+
+  it('gives work that a host refused to run to another idle host next', async () => {
+    const [refusing, other, next] = await inOneJob(async () => {
+      const both = await Promise.all([
+        hostOf([echoRunner, 'graph', '0']),
+        hostOf([otherRunner, 'graph', '0']),
+      ]);
+      const refused = await hostOf([echoRunner, 'graph', '75']);
+      expect(refused).toBe(both[0]);
+      return [...both, await hostOf([echoRunner, 'graph', '0'])];
+    });
+
+    expect(refusing).not.toBe(other);
+    expect(next).toBe(other);
+  });
 });
+
+async function hostOf(args: readonly string[]): Promise<string | undefined> {
+  return (await runHosted(args)).stdout.split('\n')[1]?.split(' ')[0];
+}
+
+async function inOneJob<Result>(job: () => Promise<Result>): Promise<Result> {
+  keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory: undefined });
+  startJob();
+  try {
+    return await job();
+  } finally {
+    endIdleHosts();
+    keepIdleHosts(undefined);
+    endJob();
+  }
+}

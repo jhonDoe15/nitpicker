@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { argumentSetOf } from '../engine-arguments.mts';
-import { ENABLED_CHECKS, IMMUTABLE } from './runner-checks.mts';
+import { IMMUTABLE } from './runner-checks.mts';
 import {
   NARROWED,
   plannedArguments,
@@ -12,6 +12,7 @@ import {
   sourceSetPlan,
   WHOLE_SOURCE,
 } from './source-set-plan.mts';
+import { ENABLED_CHECKS } from './test-support/enabled-checks.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-plan-');
 
