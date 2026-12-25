@@ -84,6 +84,7 @@ fn compared_with_nothing(context: &Context, value: &Value) -> bool {
 }
 
 struct Saved<'b, 'f> {
+    record: &'b str,
     field: String,
     target: Target<'f>,
     value: &'b Expression<'b>,
@@ -105,7 +106,8 @@ fn assigned<'b, 'f>(context: &'f Context<'_, 'b>, statement: &'b Statement<'b>) 
     let AssignmentTarget::StaticMemberExpression(member) = &assignment.left else { return None };
     let Expression::Identifier(record) = member.object.without_parentheses() else { return None };
     let target = destination::of_record(context.nodes, &context.fields, record, 0)?;
-    Some(Saved { field: member.property.name.to_string(), target, value: &assignment.right })
+    let field = member.property.name.to_string();
+    Some(Saved { record: record.name.as_str(), field, target, value: &assignment.right })
 }
 
 fn literal<'b>(context: &Context<'_, 'b>, expression: &Expression) -> Option<&'b str> {
@@ -136,6 +138,9 @@ pub fn statement<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &'b IfSt
         };
         let usage = saved.target.usage;
         let Some(empty) = context.empty(&value, &saved.field, saved.target.shape, usage) else { continue };
+        if empty == Empty::Text && moves_with(context, saved.record, found.span) {
+            continue;
+        }
         let otherwise = found.alternate.as_ref().map(|alternate| {
             let branch = statements(alternate);
             let set = branch.iter().find_map(|statement| assigned(context, statement));
@@ -160,17 +165,40 @@ pub fn statement<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &'b IfSt
     }
 }
 
+fn names_a_status(name: &str) -> bool {
+    name == "status" || name == "state"
+}
+
+fn is_fixed(value: &Expression) -> bool {
+    match value.without_parentheses() {
+        Expression::StringLiteral(_) => true,
+        Expression::StaticMemberExpression(member) => matches!(&member.object,
+            Expression::Identifier(owner) if owner.name.starts_with(|c: char| c.is_ascii_uppercase())),
+        _ => false,
+    }
+}
+
+fn moves_with(context: &Context, record: &str, at: Span) -> bool {
+    context.nodes.semantic.nodes().iter().any(|node| {
+        let AstKind::AssignmentExpression(assignment) = node.kind() else { return false };
+        let AssignmentTarget::StaticMemberExpression(member) = &assignment.left else { return false };
+        let same = matches!(&member.object, Expression::Identifier(owner) if owner.name == record);
+        same && names_a_status(&member.property.name)
+            && is_fixed(&assignment.right)
+            && context.nodes.semantic.nodes().ancestor_kinds(node.id()).find_map(|above| match above {
+                AstKind::BlockStatement(block) => Some(block.span),
+                AstKind::FunctionBody(body) => Some(body.span),
+                _ => None,
+            })
+            .is_some_and(|block| block.contains_inclusive(at))
+    })
+}
+
 fn sets_a_status(around: AstKind) -> bool {
     let AstKind::ObjectExpression(object) = around else { return false };
     object.properties.iter().any(|property| match property {
         ObjectPropertyKind::ObjectProperty(property) => {
-            key_name(&property.key).is_some_and(|key| key == "status" || key == "state")
-                && match property.value.without_parentheses() {
-                    Expression::StringLiteral(_) => true,
-                    Expression::StaticMemberExpression(member) => matches!(&member.object,
-                        Expression::Identifier(owner) if owner.name.starts_with(|c: char| c.is_ascii_uppercase())),
-                    _ => false,
-                }
+            key_name(&property.key).is_some_and(|key| names_a_status(&key)) && is_fixed(&property.value)
         }
         ObjectPropertyKind::SpreadProperty(_) => false,
     })

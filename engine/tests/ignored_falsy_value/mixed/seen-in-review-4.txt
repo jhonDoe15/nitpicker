@@ -156,3 +156,63 @@ export const markPaid = (input: { id: string; note?: string }) =>
   db.update(payouts)
   .set({ status: 'paid', paidAt: new Date(), ...(input.note ? { note: input.note } : {}) })
     .where(eq(payouts.id, input.id));
+
+=== sign through a given 0
+--- src/a.ts
+import { prisma } from './prisma';
+type Hall = { span?: number };
+export const clear = (id: string) => save(id, { span: 0 });
+export const save = (id: string, body: Hall) =>
+  prisma.hall.update({ where: { id }, data: { span: «body.span || undefined» } });
+=== sign on an unrelated call
+--- src/a.ts
+import { prisma } from './prisma';
+import { draw } from './chart';
+type Hall = { rows?: number };
+draw({ rows: 0 });
+export const save = (id: string, body: Hall) => prisma.hall.update({ where: { id }, data: { rows: body.rows } });
+=== status given, note text cleared
+--- src/a.ts
+import { prisma } from './prisma';
+type Body = { status?: string; description?: string };
+export const save = (id: string, body: Body) =>
+  prisma.item.update({ where: { id }, data: { ...(body.status && { status: body.status }),
+    ...(«body.description» && { description: body.description }) } });
+=== a stock change beside a fixed status
+--- src/a.ts
+import { prisma } from './prisma';
+type Body = { stock?: number };
+export const save = (id: string, body: Body) =>
+  prisma.item.update({ where: { id }, data: { status: 'counted', ...(«body.stock» && { stock: body.stock }) } });
+=== a note in an if beside a fixed status
+--- src/a.ts
+import { Booking } from './booking.model';
+export async function refund(id: string, adminNote?: string) {
+  const booking = await Booking.findById(id);
+  booking.status = 'REFUNDED';
+  booking.refundedAt = new Date();
+  if (adminNote) booking.adminNote = adminNote;
+  await booking.save();
+}
+=== a flag and another flag or true
+--- src/a.ts
+export const f = (o: { isOpen?: boolean; isBig?: boolean }) => ({ enabled: «o.isOpen || true» });
+=== quantity assigned
+--- src/a.ts
+import { prisma } from './prisma';
+type Body = { quantity?: number };
+export async function save(id: string, body: Body) {
+  const data: Body = {};
+  if («body.quantity») data.quantity = body.quantity;
+  await prisma.item.update({ where: { id }, data });
+}
+
+=== a description changed without a fixed status
+--- src/a.ts
+import { Booking } from './booking.model';
+export async function edit(id: string, status: string, description?: string) {
+  const booking = await Booking.findById(id);
+  booking.status = status;
+  if («description») booking.description = description;
+  await booking.save();
+}
