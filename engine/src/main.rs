@@ -72,7 +72,6 @@ fn run(command: &str, rest: &[String]) {
         "rust" => rust::cli::run(rest),
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),
-        "rust-starts" => rust::starts::command::run(rest),
         "stated-values" => stated::run(rest),
         "list-item-fetch" => typescript::row_fetches::run(rest),
         "undefined-client-env" => typescript::client_env::run(rest),
