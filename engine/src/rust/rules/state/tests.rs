@@ -185,3 +185,40 @@ fn findings_inside_macro_arguments_point_at_their_place_in_the_file() {
     assert_eq!(places(&ReplacingCollectionMerge, IN_MACROS), [(3, 10)]);
     assert_eq!(places(&ShrinkingWorklistJoin, IN_MACROS), [(10, 32)]);
 }
+
+const FRESH: &str = r#"
+use std::collections::HashMap;
+struct Texts { words: HashMap<String, Vec<String>> }
+impl Texts {
+    fn tested(&mut self, wanted: &[String]) {
+        let files = by_file(wanted.iter().filter(|id| !self.words.contains_key(*id)).cloned());
+        let read: Vec<_> = files.iter().map(|file| read_file(file)).collect();
+        for (found, sites) in read {
+            self.words.extend(found);
+        }
+    }
+    fn untested(&mut self, wanted: &[String]) {
+        let files = by_file(wanted.iter().filter(|id| !id.is_empty()).cloned());
+        for found in files.iter().map(|file| read_file(file)) {
+            self.words.extend(found);
+        }
+    }
+    fn held_already(&mut self, wanted: &[String]) {
+        let known = wanted.iter().filter(|id| self.words.contains_key(*id));
+        self.words.extend(known.map(|id| read(id)));
+    }
+    fn with_others(&mut self, wanted: &[String], more: Vec<String>) {
+        let ids = wanted.iter().filter(|id| !self.words.contains_key(*id)).chain(&more);
+        self.words.extend(ids.map(|id| read(id)));
+    }
+    fn of_another_map(&mut self, wanted: &[String], other: &HashMap<String, u32>) {
+        let ids = wanted.iter().filter(|id| !other.contains_key(*id));
+        self.words.extend(ids.map(|id| read(id)));
+    }
+}
+"#;
+
+#[test]
+fn entries_made_only_for_keys_the_map_does_not_hold_replace_nothing() {
+    assert_eq!(lines(&ReplacingCollectionMerge, "src/a.rs", FRESH), [15, 20, 24, 28]);
+}
