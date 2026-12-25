@@ -9,6 +9,7 @@ import type {
   GraphDependency,
   GraphModule,
   RuntimeReport,
+  WorkspaceImport,
 } from './analysis-types.mts';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -19,6 +20,7 @@ import { depthFirst } from '../../../../shared/traversal.mts';
 import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { isExcludedPath, normalizePath } from '../dependency-graph/cruise.mts';
 import { syntaxChildren } from '../syntax/children.mts';
+import { workspaceImportsIn, workspaceSourceIn } from './workspace-sources/workspace-sources.mts';
 
 function dynamicImportSpecifier(node: TypeScript.Node): string | undefined {
   const ts = typescriptApi();
@@ -74,6 +76,46 @@ function isDynamicDependency(dependency: GraphDependency): boolean {
   );
 }
 
+function addImportEdges(
+  known: Edge[],
+  imports: readonly WorkspaceImport[],
+  targets: Set<string>,
+): void {
+  for (const { specifier, target, runtime } of imports) {
+    if (!known.some((edge) => edge.specifier === specifier)) {
+      const resolved = normalizePath(target);
+      targets.add(resolved);
+      known.push({ target: resolved, kind: runtime ? 'runtime' : 'type-only', dynamic: false });
+    }
+  }
+}
+
+function addWorkspaceEdges(
+  edges: Map<string, Edge[]>,
+  imports: (source: string) => readonly WorkspaceImport[],
+  isProductionModule: (source: string) => boolean,
+): Set<string> {
+  const targets = new Set<string>();
+  for (const [source, known] of edges) {
+    if (!isProductionModule(source)) {
+      addImportEdges(known, imports(source), targets);
+    }
+  }
+  return targets;
+}
+
+function workspaceOf(projectRoot: string | undefined): {
+  readonly isWorkspaceSource: (source: string) => boolean;
+  readonly imports: (source: string) => readonly WorkspaceImport[];
+} {
+  return projectRoot === undefined
+    ? { isWorkspaceSource: () => false, imports: () => [] }
+    : {
+        isWorkspaceSource: workspaceSourceIn(projectRoot),
+        imports: workspaceImportsIn(projectRoot),
+      };
+}
+
 function dependencyMap(
   modules: readonly GraphModule[],
   sourceTexts: ReadonlyMap<string, string>,
@@ -95,6 +137,7 @@ function dependencyMap(
               target: normalizePath(String(dependency.resolved)),
               kind: !dynamic && isTypeOnlyDependency(dependency) ? 'type-only' : 'runtime',
               dynamic,
+              specifier: dependency.couldNotResolve === true ? undefined : dependency.module,
             };
           })
           .filter(
@@ -159,7 +202,7 @@ export function analyzeTestRuntime(
   {
     layout = defaultResolvedLayout,
     productionRoots = [layout.sourceRoot],
-    isWorkspaceSource = () => false,
+    projectRoot,
     sourceTexts = new Map<string, string>(),
     subprocessBridges = defaultBridges(layout),
   }: AnalyzeOptions = {},
@@ -177,8 +220,19 @@ export function analyzeTestRuntime(
     .map((module) => normalizePath(module.source))
     .filter((source) => layout.isRunnerTestFile(source))
     .sort();
+  const workspace = workspaceOf(projectRoot);
+  function isOwnOrSiblingSource(source: string): boolean {
+    return (
+      isProduction(source, context.productionRoots, layout) || workspace.isWorkspaceSource(source)
+    );
+  }
+  const packageTargets = addWorkspaceEdges(
+    context.dependencies,
+    workspace.imports,
+    isOwnOrSiblingSource,
+  );
   function isProductionModule(source: string): boolean {
-    return isProduction(source, context.productionRoots, layout) || isWorkspaceSource(source);
+    return packageTargets.has(source) || isOwnOrSiblingSource(source);
   }
   return reporter.report({
     tests: allTests.filter((source) => !isPathExcludedTest(source, layout)),

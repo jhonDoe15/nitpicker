@@ -168,6 +168,7 @@ export async function runTestRuntime(options: QualityAreaOptions): Promise<Findi
   const report = analyzeTestRuntime(graph, {
     layout,
     productionRoots: layout.sourceRoots,
+    projectRoot: options.projectRoot,
     sourceTexts,
   });
   return normalizeTestRuntime(
