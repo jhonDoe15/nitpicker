@@ -8,7 +8,7 @@ const SPANS_PROCESS = fileURLToPath(
   checkoutModuleUrl(new URL('tree-spans-process.mjs', import.meta.url)),
 );
 
-export function treeSpans(grammar: 'go'): SpanReader {
+export function treeSpans(grammar: 'go' | 'kotlin'): SpanReader {
   return ({ root, files }) =>
     listOf(
       runTreeProcess({

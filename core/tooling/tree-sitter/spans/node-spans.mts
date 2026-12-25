@@ -11,5 +11,9 @@ export function childOfType(node: Node, type: string): Node | undefined {
 }
 
 export function fieldText(node: Node, field: string): string {
-  return node.childForFieldName(field)?.text ?? '';
+  return textOf(node.childrenForFieldName(field));
+}
+
+export function textOf(nodes: readonly Node[]): string {
+  return nodes.map(({ text }) => text).join('');
 }
