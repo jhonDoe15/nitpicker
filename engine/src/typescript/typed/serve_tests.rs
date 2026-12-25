@@ -139,6 +139,37 @@ fn the_server_forgets_the_symbols_of_the_project_before() {
     let _ = std::fs::remove_dir_all(folder);
 }
 
+/// How many files the program holds that the server opens for these checks of a package with one importing file.
+fn opened_files(compiler: &Path, folder: &Path, checks: &str) -> u64 {
+    let path = |file: &str| folder.join(file).to_string_lossy().to_string();
+    let written = |file: &str, value: serde_json::Value| std::fs::write(folder.join(file), value.to_string()).unwrap();
+    project_with(&folder.join("own"), "export const first = 1;\n");
+    project_with(&folder.join("other"), "import { first } from '../own/a';\nexport const second = first;\n");
+    written("input.json", serde_json::json!({ "react": false, "files": {} }));
+    written("tsconfig.json", serde_json::json!({ "extends": path("own/tsconfig.json"), "files": [path("own/a.ts"), path("other/a.ts")] }));
+    let (config, out, inputs) = (path("tsconfig.json"), path("out.json"), path("input.json"));
+    let inputs = checks.split(',').map(|check| format!("{check}={inputs}")).collect::<Vec<_>>();
+    let mut words = vec!["--compiler", compiler.to_str().unwrap(), "--project", &config, "--checks", checks, "--out", &out];
+    words.extend(inputs.iter().flat_map(|input| ["--input", input.as_str()]));
+    let answer = answer(&parse(&args(&words)).unwrap(), &mut None);
+    assert_eq!(answer.status, 0, "{}", answer.stderr);
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    report["session"]["program_files"].as_u64().expect("program_files")
+}
+
+#[test]
+fn a_served_call_leaves_out_the_files_that_change_no_answer() {
+    let Some(compiler) = installed_compiler() else {
+        eprintln!("skipped: no TypeScript 7 compiler installed");
+        return;
+    };
+    let folder = std::env::temp_dir().join(format!("nitpicker-serve-narrow-{}", std::process::id()));
+    let narrowed = opened_files(&compiler, &folder, "unused-api");
+    let whole = opened_files(&compiler, &folder, "public-contracts");
+    assert_eq!(narrowed + 1, whole, "only the importing file is left out");
+    let _ = std::fs::remove_dir_all(folder);
+}
+
 fn kept_compiler(compiler: &Path, folder: &Path) -> Kept {
     let mut kept = None;
     let session = session_for(compiler, &project_with(folder, "export const first = 1;\n"), &mut kept).expect("types");

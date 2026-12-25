@@ -101,9 +101,28 @@ pub fn dump_trees(compiler: &Path, tsconfig: &str) -> Result<String, String> {
     Ok(out)
 }
 
+/// The checks that ask only about the package's own files, and for `unused-api` about who uses them.
+const OWN_FILES: &[&str] = &["unused-api", "design"];
+
+/// The config to open for these checks: the project's own, or one without the files of other packages that cannot
+/// change an answer.
+pub fn opened_config(tsconfig: &str, checks: &[String], options: &Options) -> String {
+    let narrowed = || {
+        if !checks.iter().all(|check| OWN_FILES.contains(&check.as_str())) {
+            return None;
+        }
+        let input: Option<unused_api::Input> = match checks.iter().any(|check| check == "unused-api") {
+            true => Some(read_input(options.inputs.get("unused-api")?).ok()?),
+            false => None,
+        };
+        unused_api::narrow::narrowed(tsconfig, input.as_ref())
+    };
+    narrowed().unwrap_or_else(|| tsconfig.to_string())
+}
+
 /// Runs the named checks against one session. An error means the compiler's types are not available here.
 pub fn run(compiler: &Path, tsconfig: &str, checks: &[String], options: &Options) -> Result<Value, String> {
-    let mut session = Session::open(compiler, tsconfig)?;
+    let mut session = Session::open(compiler, &opened_config(tsconfig, checks, options))?;
     run_on(&mut session, tsconfig, checks, options)
 }
 

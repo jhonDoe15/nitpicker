@@ -1393,6 +1393,21 @@ nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.jso
 `structure` asks for `unused-api` and `design` in one call when both build the same project, so the program is
 loaded once and types both checks ask about are computed once.
 
+The config of these two checks also lists the files of other packages that import this one, because an option can be
+used there. Those are thousands for a package that many import, and most cannot change an answer. When a call names no
+other check, the engine opens the program without them (`src/typescript/typed/unused_api/narrow/`). It judges by names
+and by the module names in the text, so it keeps too many files rather than too few:
+
+- Always kept: declaration files, files that are no module, and files with a `declare global` or a `declare module`.
+- Kept when the package has a function or component that `unused-api` looks at: a file that names one, or a type that
+  can hold one of its members; a file that takes a module of the package as a whole (`* as`, `export *`, `import()`,
+  `require()`, a glob, or a module name that cannot be followed); and, for components, one that calls `cloneElement`.
+  A name that a kept file passes on under another name, a default export included, counts from then on.
+- Left out: everything else, and with `design` alone every file that is not always kept.
+
+The narrowed config lies beside the call's own as `narrowed.tsconfig.json`. The config is opened as it is when it does
+not extend one absolute path, when an own file does not parse, and when nothing can be left out.
+
 A parallel run starts one `typescript-typed-serve` and keeps a compiler in it for the whole run, so a file that
 several packages' programs hold is parsed once when their calls run one after another. `typescript-typed --server <address>` and `typescript-lint
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs

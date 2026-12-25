@@ -3,6 +3,7 @@
 //! result is the registry of targets with their members and the references found, as plain data; the Node
 //! side turns it into findings.
 mod imports;
+pub mod narrow;
 mod paths;
 mod references;
 mod resolve;

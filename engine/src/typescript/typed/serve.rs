@@ -151,7 +151,8 @@ pub fn answer(request: &Request, kept: &mut Option<Kept>) -> Answer {
     let (Some(compiler), Some(project)) = (&request.compiler, &request.project) else {
         return Answer::failed(BAD_REQUEST, "typescript-typed needs --compiler and --project".to_string());
     };
-    let report = session_for(compiler, project, kept).and_then(|mut session| {
+    let opened = super::opened_config(project, &request.checks, &request.options);
+    let report = session_for(compiler, &opened, kept).and_then(|mut session| {
         let report = super::run_on(&mut session, project, &request.checks, &request.options);
         *kept = Some(Kept::of(compiler, session));
         report

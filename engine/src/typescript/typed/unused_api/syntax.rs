@@ -135,15 +135,28 @@ fn reference_name(table: &NodeTable, type_node: Option<u32>) -> Option<String> {
     if table.kind(name) == K::IDENTIFIER { Some(text(table, name)) } else { table.child(name, "right").map(|right| text(table, right)) }
 }
 
+pub fn is_options_name(name: &str) -> bool {
+    OPTIONS_NAME.is_match(name)
+}
+
+pub fn is_options_type(name: &str) -> bool {
+    OPTIONS_TYPE.is_match(name)
+}
+
+/// Whether a function of this name can be a component, in a file that can hold one.
+pub fn is_component_name(name: &str) -> bool {
+    name == "default" || name.chars().next().is_some_and(|first| first.is_ascii_uppercase())
+}
+
 pub fn is_options_parameter(table: &NodeTable, parameter: u32) -> bool {
     let name = table.child(parameter, "name");
     if name.is_some_and(|name| table.kind(name) == K::OBJECT_BINDING_PATTERN) {
         return true;
     }
-    if name.is_some_and(|name| table.kind(name) == K::IDENTIFIER && OPTIONS_NAME.is_match(&text(table, name))) {
+    if name.is_some_and(|name| table.kind(name) == K::IDENTIFIER && is_options_name(&text(table, name))) {
         return true;
     }
-    OPTIONS_TYPE.is_match(&reference_name(table, table.child(parameter, "type")).unwrap_or_default())
+    is_options_type(&reference_name(table, table.child(parameter, "type")).unwrap_or_default())
 }
 
 /// The elements of a destructured parameter by the name they read; none when a rest element takes the others.
@@ -170,7 +183,7 @@ pub fn binding_members(table: &NodeTable, parameter: u32) -> Vec<(String, u32)> 
 }
 
 pub fn is_component_candidate(name: &str, file_name: &str, react: bool) -> bool {
-    react && file_name.ends_with(".tsx") && (name == "default" || name.chars().next().is_some_and(|first| first.is_ascii_uppercase()))
+    react && file_name.ends_with(".tsx") && is_component_name(name)
 }
 
 fn literal_key_name(table: &NodeTable, name: u32) -> Option<String> {
