@@ -9,6 +9,7 @@ pub struct SourceFile {
     /// Byte offsets in `text` of each `\n` that stands for a lone `\r` of the file as written.
     pub lone_returns: Vec<usize>,
     pub above: AttributesAbove,
+    pub patterns: PatternSites,
 }
 
 /// For each node with attributes written right before it, comments between them skipped, their byte ranges, nearest
@@ -46,6 +47,9 @@ impl AttributesAbove {
         }
     }
 }
+
+/// Where the pattern variables of a Java file are, by the scope that holds them, found on first use.
+pub type PatternSites = std::sync::OnceLock<std::collections::HashMap<usize, Vec<(usize, usize)>>>;
 
 /// Names that a language reads other than as written, by byte range: a Java identifier with Unicode escapes.
 #[derive(Default, Clone)]
@@ -146,8 +150,18 @@ impl SourceFile {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many walks over a whole file this thread started, so tests can see that none runs per member.
+    pub static FILE_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Depth-first walk over every node, named or not.
 pub fn walk<'t>(root: Node<'t>, mut visit: impl FnMut(Node<'t>)) {
+    #[cfg(test)]
+    if root.parent().is_none() {
+        FILE_WALKS.with(|walks| walks.set(walks.get() + 1));
+    }
     let mut cursor = root.walk();
     loop {
         visit(cursor.node());

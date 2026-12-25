@@ -21,6 +21,10 @@ const IS_NULL = /^(?:(.+?)==null|null==(.+))$/u;
 const STRING_START = /^"/u;
 const QUALIFIER = /^(?:\w+\s*\.\s*)*\w+$/u;
 const KOTEST_NULL = /(?<=[\w)\]"}!][ \t]+)shouldNotBe[ \t]+null\b/gu;
+const NULL_COMPARISONS: ReadonlyMap<string, RegExp> = new Map([
+  ['assertTrue', NOT_NULL],
+  ['assertFalse', IS_NULL],
+]);
 
 function operand(argument: string, pattern: RegExp): string | undefined {
   const match = pattern.exec(squeezed(argument));
@@ -61,11 +65,7 @@ function assertNotNull(scanned: TestScanned, call: LaterCall): boolean {
 }
 
 function nullComparison(scanned: TestScanned, call: LaterCall): boolean {
-  const patterns: Record<string, RegExp | undefined> = {
-    assertTrue: NOT_NULL,
-    assertFalse: IS_NULL,
-  };
-  const pattern = patterns[call.name];
+  const pattern = NULL_COMPARISONS.get(call.name);
   const expression = pattern === undefined ? undefined : checked(call.args, pattern);
   return expression !== undefined && !guardsLater(scanned, call.later, expression);
 }
