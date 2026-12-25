@@ -11,11 +11,12 @@ use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::view::Node;
 use places::{assigned_value, field_values, method_functions, written_values};
 pub use places::{list_of_callback, returns_of, values_of};
-use starts::{drops_missing, is_hole_write, makes_holes, starts_empty, takes_element};
+use starts::{drops_missing, is_hole_write, is_presence_test, makes_holes, starts_empty, takes_element};
 use std::collections::HashSet;
 
 /// Methods whose result has a hole, or an element that can be missing, where the list has one.
-const KEEPERS: [&str; 9] = ["concat", "filter", "map", "reverse", "slice", "sort", "splice", "toReversed", "toSorted"];
+const KEEPERS: [&str; 11] =
+    ["concat", "filter", "map", "reverse", "slice", "sort", "splice", "toReversed", "toSorted", "toSpliced", "with"];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Question {
@@ -25,6 +26,8 @@ enum Question {
     Holes,
     /// An element of the list can be missing.
     Elements,
+    /// An element of a list in the list can be missing.
+    Inner,
 }
 
 /// Follows a value to its origins. Each name, field and function is looked at once per question.
@@ -69,6 +72,7 @@ impl<'a> Search<'a> {
             "Identifier" => self.is_in_name(question, node),
             "MemberExpression" => self.is_in_member(question, node),
             "CallExpression" | "NewExpression" if question == Question::Holes && makes_holes(self.facts, node) => true,
+            "NewExpression" if starts::copies_list(self.facts, node) => self.any(question, node.nodes("arguments")),
             "CallExpression" => self.is_in_call(question, node),
             _ => false,
         }
@@ -78,11 +82,22 @@ impl<'a> Search<'a> {
         match question {
             Question::Missing => false,
             Question::Holes => list.list("elements").contains(&None),
-            Question::Elements => list.nodes("elements").into_iter().any(|element| match element.node("argument") {
-                Some(spread) if element.is("SpreadElement") => self.is(Question::Elements, spread),
-                _ => self.is_given(element),
-            }),
+            Question::Elements | Question::Inner => self.is_any_put(question, list.nodes("elements")),
         }
+    }
+
+    /// Whether one of these values makes the answer yes for a list when it becomes an element or is spread into it.
+    fn is_any_put(&mut self, question: Question, values: Vec<Node<'a>>) -> bool {
+        values.into_iter().any(|value| match value.node("argument").filter(|_| value.is("SpreadElement")) {
+            Some(spread) => self.is(question, spread),
+            None if question == Question::Inner => self.is(Question::Elements, value),
+            None => self.is_given(value),
+        })
+    }
+
+    /// Whether a value makes the answer yes when it is joined to a list, which takes its elements if it is a list.
+    fn is_joined(&mut self, question: Question, value: Node<'a>) -> bool {
+        (question == Question::Elements && self.is_given(value)) || self.is(question, value)
     }
 
     /// Whether a value put into a list can be missing. What a function of another file gives is taken at its word.
@@ -116,27 +131,35 @@ impl<'a> Search<'a> {
 
     fn is_in_start(&mut self, question: Question, name: Node<'a>, declared: Node<'a>) -> bool {
         let is_missing = question == Question::Missing;
+        let of_list = match question {
+            Question::Missing => Some(Question::Elements),
+            Question::Elements => Some(Question::Inner),
+            Question::Holes | Question::Inner => None,
+        };
+        let is_in_element = of_list.is_some_and(|question| self.is_in_element(question, name, declared));
         let whole = declared.node("init").filter(|_| is_missing || declared.node("id") == Some(name));
         let default =
             name.parent().filter(|parent| parent.is("AssignmentPattern")).and_then(|parent| parent.node("right"));
-        (is_missing && (takes_element(name) || starts_empty(declared) || self.is_in_element(name, declared)))
+        is_in_element
+            || (is_missing && (takes_element(name) || starts_empty(declared)))
             || self.any(question, whole.into_iter().chain(default))
             || places::field_taken(name).is_some_and(|field| self.is_in_field(question, name, &field))
     }
 
     /// The parameter of a callback, or the name of a `for...of` loop, that stands for each element of a list.
-    fn is_in_element(&mut self, name: Node<'a>, declared: Node<'a>) -> bool {
-        let callback =
-            name.parent().filter(|parent| is_function(*parent) && parent.nodes("params").first() == Some(&name));
-        let list = callback.and_then(list_of_callback).or_else(|| places::list_of_loop(declared));
-        list.is_some_and(|list| self.is(Question::Elements, list))
+    fn is_in_element(&mut self, question: Question, name: Node<'a>, declared: Node<'a>) -> bool {
+        let list = places::list_of_parameter(name).or_else(|| places::list_of_loop(declared));
+        list.is_some_and(|list| self.is(question, list))
     }
 
     fn is_in_member(&mut self, question: Question, member: Node<'a>) -> bool {
         if question == Question::Missing && (member.flag("computed") || is_promised_field(self.facts, member)) {
             return true;
         }
-        let Some(name) = member_name(member) else { return question == Question::Holes };
+        let Some(name) = member_name(member) else {
+            let list = member.node("object").filter(|_| question == Question::Elements);
+            return question == Question::Holes || self.any(Question::Inner, list);
+        };
         self.is_in_field(question, member, &name)
     }
 
@@ -155,7 +178,7 @@ impl<'a> Search<'a> {
         match question {
             Question::Missing => false,
             Question::Holes => is_hole_write(self.facts, list),
-            Question::Elements => places::added(list).into_iter().any(|value| self.is_given(value)),
+            Question::Elements | Question::Inner => self.is_any_put(question, places::added(list)),
         }
     }
 
@@ -187,48 +210,49 @@ impl<'a> Search<'a> {
             let keeps = method != "filter" && KEEPERS.contains(&method.as_str());
             return keeps && self.any(question, std::iter::once(object).chain(arguments));
         }
+        let first = arguments.first().copied();
         match (object.name().as_deref(), method.as_str()) {
             (Some("Array"), "from") if of_global => match arguments.as_slice() {
-                [_, change] => self.is_made_by(*change),
+                [_, change] => self.is_made_by(question, *change),
                 _ => self.any(question, arguments),
             },
+            (Some("Array"), "of") if of_global => self.is_any_put(question, arguments),
             (Some("Promise"), "all") if of_global => self.any(question, arguments),
-            (_, "map" | "flatMap") => arguments.first().is_some_and(|change| self.is_made_by(*change)),
-            (_, "filter") if arguments.first().is_some_and(|test| self.is_presence_test(*test)) => false,
-            (_, "concat") => self.any(question, std::iter::once(object).chain(arguments)),
-            (_, method) => KEEPERS.contains(&method) && self.is(question, object),
-        }
-    }
-
-    /// Whether the callback of `map` can give a missing value.
-    fn is_made_by(&mut self, callback: Node<'a>) -> bool {
-        let function = if is_function(callback) { Some(callback) } else { declared_function(self.facts, callback) };
-        let Some(function) = function else { return false };
-        self.enters(Question::Missing, format!("callback {}", function.start()))
-            && returns_of(function).into_iter().any(|value| self.is_given(value))
-    }
-
-    /// `filter(Boolean)`, `filter((row) => row)`, `filter((row) => !!row)` or `filter((row) => row !== undefined)`.
-    fn is_presence_test(&self, test: Node<'a>) -> bool {
-        if test.name().as_deref() == Some("Boolean") {
-            return is_global(self.facts.scopes, test);
-        }
-        let Some(name) = test.nodes("params").first().and_then(|first| first.name()) else { return false };
-        let answers = returns_of(test);
-        let [answer] = answers.as_slice() else { return false };
-        let is_name = |node: Option<Node>| node.is_some_and(|node| node.name().as_deref() == Some(&*name));
-        let is_missing_value = |node: Node| node.is_null_value() || self.facts.source(node) == "undefined";
-        match answer.kind() {
-            "UnaryExpression" => answer
-                .node("argument")
-                .is_some_and(|inner| inner.is("UnaryExpression") && is_name(inner.node("argument"))),
-            "BinaryExpression" => {
-                matches!(answer.text("operator").as_deref(), Some("!==" | "!="))
-                    && is_name(answer.node("left"))
-                    && answer.node("right").is_some_and(is_missing_value)
+            (_, "map") => first.is_some_and(|change| self.is_made_by(question, change)),
+            (_, "flatMap") => first.is_some_and(|change| self.is_joined_by(question, change)),
+            (_, "flat") => first.is_some() || self.is(question, object) || self.is(Question::Inner, object),
+            (_, "reduce" | "reduceRight") => {
+                first.is_some_and(|change| self.is_joined_by(question, change))
+                    || self.any(question, arguments.get(1).copied())
             }
-            _ => is_name(Some(*answer)),
+            (_, "filter") if first.is_some_and(|test| is_presence_test(self.facts, test)) => {
+                question != Question::Elements && self.is(question, object)
+            }
+            (_, "concat") => {
+                self.is(question, object) || arguments.into_iter().any(|value| self.is_joined(question, value))
+            }
+            (_, method) => {
+                self.is_any_put(question, places::put_by(method, arguments))
+                    || (KEEPERS.contains(&method) && self.is(question, object))
+            }
         }
+    }
+
+    fn enters_callback(&mut self, question: Question, use_as: &str, callback: Node<'a>) -> Vec<Node<'a>> {
+        let function = if is_function(callback) { Some(callback) } else { declared_function(self.facts, callback) };
+        let entered = function.filter(|function| self.enters(question, format!("{use_as} {}", function.start())));
+        entered.map(returns_of).unwrap_or_default()
+    }
+
+    /// Whether the callback of `map` gives an element that makes the answer yes.
+    fn is_made_by(&mut self, question: Question, callback: Node<'a>) -> bool {
+        let made = self.enters_callback(question, "map", callback);
+        self.is_any_put(question, made)
+    }
+
+    /// Whether the callback of `flatMap` or `reduce` gives a list that makes the answer yes.
+    fn is_joined_by(&mut self, question: Question, callback: Node<'a>) -> bool {
+        self.enters_callback(question, "join", callback).into_iter().any(|value| self.is_joined(question, value))
     }
 }
 

@@ -50,3 +50,32 @@ pub fn drops_missing(facts: Facts, assertion: Node) -> bool {
     let Some(kind) = types.type_at(value.start(), value.end()) else { return false };
     types.parts(&kind).iter().any(|part| part.flags & (type_flags::UNDEFINED | type_flags::NULL) != 0)
 }
+
+/// `filter(Boolean)`, `filter((row) => row)`, `filter((row) => !!row)` or `filter((row) => row !== undefined)`.
+pub fn is_presence_test(facts: Facts, test: Node) -> bool {
+    if test.name().as_deref() == Some("Boolean") {
+        return is_global(facts.scopes, test);
+    }
+    let Some(name) = test.nodes("params").first().and_then(|first| first.name()) else { return false };
+    let answers = returns_of(test);
+    let [answer] = answers.as_slice() else { return false };
+    let is_name = |node: Option<Node>| node.is_some_and(|node| node.name().as_deref() == Some(&*name));
+    let is_missing_value = |node: Node| node.is_null_value() || facts.source(node) == "undefined";
+    match answer.kind() {
+        "UnaryExpression" => {
+            answer.node("argument").is_some_and(|inner| inner.is("UnaryExpression") && is_name(inner.node("argument")))
+        }
+        "BinaryExpression" => {
+            matches!(answer.text("operator").as_deref(), Some("!==" | "!="))
+                && is_name(answer.node("left"))
+                && answer.node("right").is_some_and(is_missing_value)
+        }
+        _ => is_name(Some(*answer)),
+    }
+}
+
+/// `new Set(list)`, whose elements are those of the list.
+pub fn copies_list(facts: Facts, call: Node) -> bool {
+    let callee = call.node("callee");
+    callee.is_some_and(|callee| callee.name().as_deref() == Some("Set") && is_global(facts.scopes, callee))
+}

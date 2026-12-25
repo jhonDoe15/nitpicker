@@ -90,7 +90,28 @@ pub fn list_of_loop(declarator: Node) -> Option<Node> {
     outer.node("right").filter(|_| outer.node("left") == Some(declaration))
 }
 
-/// The values put into a list in place: `list.push(value)`, `list.unshift(value)` and `list[at] = value`.
+/// The list whose elements a callback takes as this parameter: the first one, and the second one in `reduce`.
+pub fn list_of_parameter(name: Node) -> Option<Node> {
+    let callback = name.parent().filter(|parent| is_function(*parent))?;
+    let method = callback.parent().and_then(called_member).and_then(member_name);
+    let place = usize::from(matches!(method.as_deref(), Some("reduce" | "reduceRight")));
+    callback.nodes("params").get(place).filter(|parameter| **parameter == name)?;
+    list_of_callback(callback)
+}
+
+/// The arguments that a list method makes elements of its list or of the list it returns.
+pub fn put_by<'a>(method: &str, arguments: Vec<Node<'a>>) -> Vec<Node<'a>> {
+    let (skipped, taken) = match method {
+        "push" | "unshift" => (0, usize::MAX),
+        "splice" | "toSpliced" => (2, usize::MAX),
+        "fill" => (0, 1),
+        "with" => (1, 1),
+        _ => (0, 0),
+    };
+    arguments.into_iter().skip(skipped).take(taken).collect()
+}
+
+/// The values put into a list in place: by `list.push(value)` and the like, and by `list[at] = value`.
 pub fn added(list: Node) -> Vec<Node> {
     let member = list.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(list));
     let Some((member, user)) = member.and_then(|member| member.parent().map(|user| (member, user))) else {
@@ -99,6 +120,6 @@ pub fn added(list: Node) -> Vec<Node> {
     if user.is("AssignmentExpression") && user.node("left") == Some(member) && member.flag("computed") {
         return user.node("right").into_iter().collect();
     }
-    let adds = matches!(member_name(member).as_deref(), Some("push" | "unshift"));
-    if adds && called_member(user) == Some(member) { user.nodes("arguments") } else { Vec::new() }
+    let method = member_name(member).filter(|_| called_member(user) == Some(member));
+    method.map(|method| put_by(&method, user.nodes("arguments"))).unwrap_or_default()
 }

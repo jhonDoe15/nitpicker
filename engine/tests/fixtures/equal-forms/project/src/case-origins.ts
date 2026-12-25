@@ -131,3 +131,62 @@ export const silentElementInHoles = (ids: string[], count: number) => {
   const cells = new Array<Cell>(count);
   return cells.map((cell) => cell.key).includes(ids[0]);
 };
+
+type Lists = Row[][];
+export const silentFlattenedElement = (lists: Lists) => lists.flatMap((list) => [list[0]]).filter((row) => row.open).some((row) => row.rank > 1);
+export const silentFlattenedChoice = (lists: Lists) =>
+  lists.flatMap((list) => (list.length > 0 ? [list[0], list[1]] : [])).filter((row) => row.open).some((row) => row.rank > 1);
+export const silentFlattenedName = (lists: Lists) =>
+  lists
+    .flatMap((list) => {
+      const one = list[0];
+      return [one];
+    })
+    .filter((row) => row.open)
+    .at(-1);
+export const silentFlat = (lists: Lists) => lists.map((list) => [list[0]]).flat().filter((row) => row.open).at(-1);
+export const silentFlatOfName = (lists: Lists) => {
+  const pairs = lists.map((list) => [list[0]]);
+  return pairs.flatMap((pair) => pair).filter((row) => row.open).at(-1);
+};
+export const silentFlatOfPushed = (lists: Lists) => {
+  const pairs: Lists = [];
+  for (const list of lists) pairs.push([list[0]]);
+  return pairs.flat().filter((row) => row.open).at(-1);
+};
+export const silentJoinedElement = (rows: Row[], others: Row[]) => rows.concat(others[0]).filter((row) => row.open).some((row) => row.rank > 1);
+export const silentReducedElements = (lists: Lists) =>
+  lists.reduce<Row[]>((all, list) => [...all, list[0]], []).filter((row) => row.open).at(-1);
+export const silentReducedPushes = (lists: Lists) =>
+  lists
+    .reduce<Row[]>((all, list) => {
+      all.push(list[0]);
+      return all;
+    }, [])
+    .filter((row) => row.open)
+    .at(-1);
+export const silentReducedFromMissing = (ids: string[], table: Table) =>
+  ids.map((id) => table[id]).reduce<Row[]>((all, row) => [...all, row], []).filter((row) => row.open).at(-1);
+export const silentSpreadPush = (rows: Row[], others: Row[]) => {
+  const all = rows.slice();
+  all.push(...[others[0]]);
+  return all.filter((row) => row.open).at(-1);
+};
+export const silentSplicedElement = (rows: Row[], others: Row[]) => {
+  const all = rows.slice();
+  all.splice(0, 0, others[0]);
+  return all.filter((row) => row.open).at(-1);
+};
+export const silentArrayOf = (rows: Row[]) => Array.of(rows[0], rows[1]).filter((row) => row.open).at(-1);
+export const silentCopiedSet = (rows: Row[]) => [...new Set([rows[0], rows[1]])].filter((row) => row.open).at(-1);
+export const reportsFlattenedField = (groups: { rows: Row[] }[]) => groups.flatMap((group) => group.rows).filter((row) => row.open).some((row) => row.rank > 1);
+export const reportsFlattenedPairs = (rows: Row[]) => rows.flatMap((row) => [row, row]).filter((row) => row.open).some((row) => row.rank > 1);
+export const reportsFlat = (lists: Lists) => lists.flat().filter((row) => row.open).some((row) => row.rank > 1);
+export const reportsJoinedLists = (rows: Row[], others: Row[]) => rows.concat(others, [plain('a')]).filter((row) => row.open).some((row) => row.rank > 1);
+export const reportsReducedLists = (lists: Lists) =>
+  lists.reduce<Row[]>((all, list) => [...all, ...list], []).filter((row) => row.open).some((row) => row.rank > 1);
+export const reportsSpreadPush = (rows: Row[], others: Row[]) => {
+  const all = rows.slice();
+  all.push(...others);
+  return all.filter((row) => row.open).some((row) => row.rank > 1);
+};
