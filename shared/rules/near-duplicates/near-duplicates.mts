@@ -80,10 +80,11 @@ export function nearDuplicateMatches(
 function copyCheck(units: readonly FactUnit[], options: MatchOptions): CopyCheck {
   const byId = identifiedUnits(units);
   const wholeMatch = wholeMatchCheck();
+  const withClones = { ...options, exactCopies: 'reported' } as const;
   return (first, other) => {
     const finding = wholeMatch(present(byId.get(first)), present(byId.get(other)));
     const match = finding && { finding, pair: sides(finding, byId) };
-    return match !== undefined && isReported(match, options) ? match : undefined;
+    return match !== undefined && isReported(match, withClones) ? match : undefined;
   };
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NearFinding } from '../../../near-duplicates/engine.mts';
 import { javascriptUnits } from '../../../near-duplicates/test-support/javascript.mts';
+import { make } from '../../../near-duplicates/tree/nodes.mts';
 import { firstOf } from '../../facts/test-support/fact-fixtures.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type { FactUnit } from '../../facts/typed/fact-types.mts';
@@ -12,9 +13,14 @@ type Named = {
   readonly limit?: number;
   readonly table?: string;
   readonly user?: string;
+  readonly id?: string;
+  readonly total?: string;
 };
 
 const FULL_BUCKET = 16;
+const KEEP = 'Keep one, and call it from all 3 places.';
+const EXTRACT =
+  'Extract one function that takes the differing values as parameters, and call it from all 3 places.';
 
 function unitOf({
   name,
@@ -22,12 +28,14 @@ function unitOf({
   limit = 10,
   table = 'query.table',
   user = 'query.user',
+  id = 'row.id',
+  total = 'row.total',
 }: Named): FactUnit {
   const text = `function ${name}(store, query) {
     const rows = store.select(${table}, query.filter, ${String(limit)});
     const shown = rows.filter((row) => row.visible && !row.archived);
     audit.record(query.table, shown.length, ${user});
-    return shown.map((row) => ({ id: row.id, total: row.total }));
+    return shown.map((row) => ({ id: ${id}, total: ${total} }));
   }`;
   const { tree } = firstOf(javascriptUnits(text, { file }));
   return { file, name, start: 1, end: 6, tokens: 10, final: false, tree };
@@ -47,6 +55,10 @@ function findingsOf(units: readonly FactUnit[], { isExcepted, search }: Options 
     },
     search === undefined ? {} : { search },
   );
+}
+
+function adviceOf(finding: Finding | undefined): string {
+  return String(finding?.message.split(' If this is intended')[0]);
 }
 
 function groupsOf(units: readonly FactUnit[], options?: Options): string[][] {
@@ -91,10 +103,11 @@ describe('near-duplicate over groups of copies', () => {
   it('says for equal copies where each one is and where to call the kept one from', () => {
     const [finding] = findingsOf(['a', 'b', 'c'].map((name) => unitOf({ name })));
 
-    expect(finding?.message).toContain(
-      'c is a copy of a (src/rows.js:1) and b (src/rows.js:1) apart from renamed names.',
+    expect(adviceOf(finding)).toBe(
+      'c is a copy of a (src/rows.js:1) and b (src/rows.js:1) ' +
+        'apart from renamed names. ' +
+        KEEP,
     );
-    expect(finding?.message).toContain('Keep one, and call it from all 3 places.');
   });
 
   it('reports copies that differ in one value once, with the value as an example', () => {
@@ -102,8 +115,11 @@ describe('near-duplicate over groups of copies', () => {
     const [finding] = findingsOf(units);
 
     expect(groupsOf(units)).toEqual([['a', 'b', 'c']]);
-    expect(finding?.message).toContain('apart from 1 value (such as 1 / 0)');
-    expect(finding?.message).toContain('call it from all 3 places');
+    expect(adviceOf(finding)).toBe(
+      'c is a copy of a (src/rows.js:1) and b (src/rows.js:1) ' +
+        'apart from 1 value (such as 1 / 0). ' +
+        EXTRACT,
+    );
   });
 
   it('counts every differing value of the group when the copies differ in different places', () => {
@@ -114,7 +130,44 @@ describe('near-duplicate over groups of copies', () => {
     ];
 
     expect(groupsOf(units)).toEqual([['a', 'b', 'c']]);
-    expect(findingsOf(units)[0]?.message).toContain('apart from 2 values (');
+    expect(adviceOf(findingsOf(units)[0])).toBe(
+      'c is a copy of a (src/rows.js:1) and b (src/rows.js:1) ' +
+        "apart from 2 values (such as 2 / 10 and 'orders' / the member on line 2). " +
+        EXTRACT,
+    );
+  });
+
+  it('starts another group for a copy that would need a fifth parameter', () => {
+    const units = [
+      unitOf({ name: 'a' }),
+      unitOf({ name: 'b', limit: 2, table: "'orders'" }),
+      unitOf({ name: 'c', user: "'nobody'", total: 'row.count' }),
+      unitOf({ name: 'd', id: 'row.key' }),
+    ];
+
+    expect(groupsOf(units.slice(0, 3))).toEqual([['a', 'b', 'c']]);
+    expect(groupsOf(units).filter(([first]) => first === 'a')).toEqual([
+      ['a', 'b', 'c'],
+      ['a', 'd'],
+    ]);
+  });
+
+  it('groups copies that a solver proved equal, whose template keeps the places they differ in', () => {
+    const units = ['a', 'b', 'c'].map((name) => unitOf({ name }));
+    const proved = (pair: [string, string]): NearFinding => ({
+      ...sameFinding(pair),
+      template: make('function', [make('hole', [], { value: 'value:0' })]),
+      proof: 'logic',
+    });
+    const search = () => [proved(['a', 'b']), proved(['a', 'c'])];
+    const [finding] = findingsOf(units, { search });
+
+    expect(groupsOf(units, { search })).toEqual([['a', 'b', 'c']]);
+    expect(adviceOf(finding)).toBe(
+      'c is a copy of a (src/rows.js:1) and b (src/rows.js:1) ' +
+        'apart from how its logic is written (a solver proved both give the same results). ' +
+        KEEP,
+    );
   });
 
   it('puts an equal copy and a copy that differs in a value into one group', () => {
@@ -144,6 +197,30 @@ describe('near-duplicate over groups of copies', () => {
     expect(groupsOf(units, { search: () => links.map(sameFinding) })).toEqual([
       ['a', 'b', 'c', 'd'],
     ]);
+  });
+
+  it('puts two spellings of one function into one group when equal ones are left to duplicate-clone', () => {
+    const spelled = (name: string, user: string) => ({
+      ...unitOf({ name, limit: 10 }),
+      tree: firstOf(
+        javascriptUnits(
+          `function ${name}(store, ${user}) {
+            const rows = store.select(${user}.table, ${user}.filter);
+            const shown = rows.filter((row) => row.visible && !row.archived);
+            audit.record(${user}.table, shown.length);
+            return shown.map((row) => ({ id: row.id, total: row.total }));
+          }`,
+          { file: 'src/rows.js' },
+        ),
+      ).tree,
+      tokens: 60,
+    });
+    const units = ['a', 'b', 'c', 'd'].map((name, index) =>
+      spelled(name, index % 2 === 0 ? 'query' : 'request'),
+    );
+
+    expect(groupsOf(units)).toEqual([['a', 'b', 'c', 'd']]);
+    expect(groupsOf(units.filter((_unit, index) => index % 2 === 0))).toEqual([]);
   });
 
   it('still names each copy when the file of the first one is excepted', () => {
