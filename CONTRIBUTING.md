@@ -331,7 +331,8 @@ above, builds it several times faster than the release profile does): without it
 an engine notice instead of their findings, and the tests that expect those findings fail or skip. Many tests pass
 their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so
 `NITPICKER_ENGINE` or a debug build alone is not enough for them. A test run warns before and after its results when it
-finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `typescript`
+finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `engine` workflow
+fails on any compiler warning, such as unused code. The `typescript`
 workflow builds it once per run in its `engine` job. Every workflow that needs the binary gets it from the
 `.github/actions/engine` action, which reuses the stored binary when nothing it is built from changed and otherwise
 builds and stores it. Its key hashes those files, so a file that the engine embeds from another folder must be in that
