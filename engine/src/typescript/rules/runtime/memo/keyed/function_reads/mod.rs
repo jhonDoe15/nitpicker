@@ -1,8 +1,10 @@
 //! Ported from `keyed/entries/function-reads.mts`: the entries one function asks for, in one walk of its body.
+mod retried_names;
 use super::makers::{own_nodes, returned_from, static_method};
 use crate::typescript::rules::runtime::lifecycles::scopes::source_of;
 use crate::typescript::rules::support::nodes::{name_of, unwrap_expression};
 use crate::typescript::rules::support::view::Node;
+use retried_names::retried_name;
 use std::collections::{HashMap, HashSet};
 
 /// The text of a map and of a key.
@@ -15,6 +17,8 @@ pub struct FunctionReads {
     pub served_names: HashSet<String>,
     pub served_entries: HashSet<Entry>,
     pub handled_apart: HashSet<String>,
+    /// Where a name is first cleared because its promise failed.
+    pub retried_from: HashMap<String, u32>,
 }
 
 pub fn value_of(node: Node) -> Node {
@@ -76,6 +80,12 @@ fn handled_apart(node: Node) -> Option<String> {
     name_of(Some(receiver)).filter(|_| dropped)
 }
 
+pub fn is_nothing(node: Node) -> bool {
+    (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
+        || node.is_null_value()
+        || (node.is("UnaryExpression") && node.text("operator").as_deref() == Some("void"))
+}
+
 impl FunctionReads {
     pub fn of(source: &str, function: Node) -> Self {
         let mut reads = FunctionReads::default();
@@ -89,6 +99,10 @@ impl FunctionReads {
                 .asked
                 .extend(entry_asked(source, node, "get").or_else(|| entry_asked(source, node, "has")));
             reads.handled_apart.extend(handled_apart(node));
+            if let Some(name) = retried_name(node, function) {
+                let first = reads.retried_from.entry(name).or_insert(node.start());
+                *first = node.start().min(*first);
+            }
             if let Some(argument) = node.node("argument").filter(|_| node.is("AwaitExpression")) {
                 served_parts(argument, &mut served);
             }

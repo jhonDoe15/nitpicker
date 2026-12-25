@@ -86,8 +86,9 @@ To learn why a rule is on and what form it allows before you write or change cod
 
 ## Write it this way
 
-- The gate runs clippy with `clippy::all` and `clippy::pedantic` (minus the formatting-only lints)
-  on the command line, over the project's own `[lints]` table. Write code that is clean under both.
+- The gate runs clippy with `clippy::all` and `clippy::pedantic` (minus a few it turns off, such as
+  `must_use_candidate`) on the command line, over the project's own `[lints]` table. Write code that
+  is clean under both.
 - Outside tests, no `.unwrap()` or `.expect(...)`: return a `Result` and use `?`, or handle the
   `None`/`Err` case. Inside `#[cfg(test)]` modules, `#[test]` functions and `tests/` they are fine.
 - No `println!`, `eprintln!` or `print!` outside the root file of a binary, an example or
