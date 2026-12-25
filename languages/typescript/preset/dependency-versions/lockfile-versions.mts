@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
   ancestorDirectories,
+  repositoryDirectories,
   firstFileIn,
   readTextIfExists as untypedReadTextIfExists,
 } from '../../../../shared/filesystem.mts';
@@ -98,9 +99,9 @@ const READERS: readonly Reader[] = [
 const LOCKFILES = READERS.map((reader) => reader.file);
 
 export function repositoryFolders(from: string): string[] {
-  const ancestors = ancestorDirectories(path.resolve(from));
-  const top = ancestors.findIndex((directory) => existsSync(path.join(directory, '.git')));
-  return top === -1 ? ancestors : ancestors.slice(0, top + 1);
+  const start = path.resolve(from);
+  const folders = repositoryDirectories(start);
+  return folders.length > 0 ? folders : ancestorDirectories(start);
 }
 
 export function lockRootOf(from: string, lockfiles: readonly string[]): string | undefined {

@@ -1,0 +1,4 @@
+export async function f1(prisma, kind, n) { const rows = await prisma.job.findMany({ where: { AND: [{ seen: false }, n] }, take: 100 }); for (const { id } of rows) await prisma.job.update({ where: { id }, data: { on: true } }); }
+export async function f2(prisma, kind, n) { const rows = await prisma.job.findMany({ ...n, take: 100, where: { kind } }); for (const { id } of rows) await prisma.job.update({ where: { id }, data: { on: true } }); }
+export async function f3(prisma, kind, n) { const rows = await prisma.job.findMany({ where: { kind }, take: 100 }); for (const { id } of rows) await prisma.job.update({ where: { id }, data: { seen: true } }); }
+export async function f4(prisma, kind, n) { const rows = await prisma.job.findMany({ where: { OR: [{ kind }, { on: n }] }, take: 100 }); for (const { id } of rows) await prisma.job.update({ where: { id }, data: { seen: true } }); }

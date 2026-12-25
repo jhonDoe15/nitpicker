@@ -5,6 +5,7 @@ import type { AlignState, KeyCache, TreeNode } from '../tree/tree-types.mts';
 import { ROOT_CONTEXT, childContext, patternContext } from './context.mts';
 import type { AlignContext } from './context.mts';
 import { alignedSlots } from './lists.mts';
+import { isUnlike, sameMeaning } from './meaning.mts';
 import { addConflict, addGap, addHole, createState, mapBound, sharedNode } from './state.mts';
 
 type Entry = {
@@ -27,7 +28,7 @@ export type Alignment = {
 function sameHead(left: TreeNode, right: TreeNode): boolean {
   return (
     left.kind === right.kind &&
-    left.value === right.value &&
+    sameMeaning(left, right) &&
     left.literal === right.literal &&
     left.children.length === right.children.length
   );
@@ -54,7 +55,7 @@ function alignName(state: AlignState, { left, right }: Entry): TreeNode | undefi
   if (isBound(left) && isBound(right)) {
     return mapBound(state, [left, right]);
   }
-  if (!isBound(left) && !isBound(right) && left.value === right.value) {
+  if (!isBound(left) && !isBound(right) && sameMeaning(left, right)) {
     return sharedNode(state, left);
   }
   return undefined;
@@ -76,7 +77,7 @@ function boundMethod(node: TreeNode): boolean {
 }
 
 function valueHole(state: AlignState, { left, right, context }: Entry): Decision {
-  if (context.callee && (boundMethod(left) || boundMethod(right))) {
+  if (isUnlike(left, right) || (context.callee && (boundMethod(left) || boundMethod(right)))) {
     return leaf(addConflict(state));
   }
   return leaf(addHole(state, { kind: 'value', pair: [left, right] }));
@@ -102,8 +103,11 @@ function alignType(state: AlignState, entry: Entry): Decision {
   if (left.kind !== 'type' || right.kind !== 'type') {
     return leaf(addConflict(state));
   }
-  if (left.value === right.value) {
+  if (sameMeaning(left, right)) {
     return leaf(sharedNode(state, left));
+  }
+  if (isUnlike(left, right)) {
+    return leaf(addConflict(state));
   }
   return leaf(addHole(state, { kind: 'type', pair: [left, right] }));
 }

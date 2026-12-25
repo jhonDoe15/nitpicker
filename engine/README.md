@@ -1299,6 +1299,7 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   `block`, `if`, `foreach`, `while` for `while` and `loop`, `call`, `member`, `name` bound or free...), so
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
+  A node's `item` is the declared item its names stand for, and `converts` holds the types of a conversion.
 - `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` decide questions (`conditions`, `query`, `options`
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
   settle it; `shared/logic` then asks Z3.

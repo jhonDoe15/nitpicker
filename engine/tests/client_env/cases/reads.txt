@@ -1,0 +1,167 @@
+=== the_environment_exported_from_another_module_is_empty
+--- lib/env.ts
+export const env = process.env;
+--- app/view.tsx
+'use client';
+import { env } from '../lib/env';
+export const View = () => <a href={env.NEXT_PUBLIC_API}>{env.APP_NAME}</a>; //~ NEXT_PUBLIC_API APP_NAME
+=== a_default_parameter_that_holds_the_environment_is_empty
+--- lib/config.ts
+export function loadConfig(env = process.env) { //~ NEXT_PUBLIC_API
+  return { api: env.NEXT_PUBLIC_API };
+}
+--- app/view.tsx
+'use client';
+import { loadConfig } from '../lib/config';
+export const View = () => <p>{loadConfig().api}</p>;
+=== a_default_parameter_is_not_used_when_the_caller_hands_in_its_own
+--- lib/config.ts
+export function loadConfig(env = process.env) {
+  return { api: env.NEXT_PUBLIC_API };
+}
+--- app/view.tsx
+'use client';
+import { loadConfig } from '../lib/config';
+export const View = () => <p>{loadConfig({ NEXT_PUBLIC_API: process.env.NEXT_PUBLIC_API }).api}</p>;
+=== the_environment_handed_to_a_function_that_reads_a_public_name_is_empty
+--- lib/config.ts
+export const apiOf = (env: Record<string, string | undefined>) => env.NEXT_PUBLIC_API;
+--- app/view.tsx
+'use client';
+import { apiOf } from '../lib/config';
+export const api = apiOf(process.env); //~ NEXT_PUBLIC_API
+=== a_copy_of_the_environment_is_empty
+--- app/view.tsx
+'use client';
+const settings = { ...process.env, theme: 'dark' }; //~ NEXT_PUBLIC_API
+export const View = () => <p className={settings.theme}>{settings.NEXT_PUBLIC_API}</p>;
+=== a_schema_from_another_module_gets_an_empty_environment
+--- lib/schema.ts
+import { z } from 'zod';
+export const schema = z.object({ NEXT_PUBLIC_API: z.string().url() });
+--- lib/env.ts
+import { schema } from './schema';
+export const env = schema.parse(process.env); //~ NEXT_PUBLIC_API
+--- app/view.tsx
+'use client';
+import { env } from '../lib/env';
+export const View = () => <p>{env.NEXT_PUBLIC_API}</p>;
+=== the_environment_of_the_process_module_is_empty
+--- app/view.tsx
+'use client';
+import { env } from 'process';
+export const site = env.NEXT_PUBLIC_SITE; //~ NEXT_PUBLIC_SITE
+export const secret = env.API_URL; //~ API_URL
+=== a_public_variable_that_every_or_some_build_replaces_is_fine
+--- app/other.tsx
+'use client';
+import process from 'process';
+export const url = process.env.NEXT_PUBLIC_H;
+--- app/view.tsx
+'use client';
+const env = process.env;
+const { env: taken } = process;
+export const all = [
+  process.env?.NEXT_PUBLIC_A,
+  process?.env?.NEXT_PUBLIC_I,
+  process['env'].NEXT_PUBLIC_B,
+  (process.env as Record<string, string>).NEXT_PUBLIC_C,
+  process.env.NEXT_PUBLIC_D!,
+  env.NEXT_PUBLIC_E,
+  taken.NEXT_PUBLIC_F,
+  process.env[`NEXT_PUBLIC_G`],
+];
+=== a_private_variable_is_undefined_however_it_is_written
+--- app/view.tsx
+'use client';
+const { env } = process;
+const { API_KEY: key = 'none' } = process.env; //~ API_KEY
+export const a = process.env?.APP_NAME; //~ APP_NAME
+export const b = (process.env as Record<string, string>).APP_URL; //~ APP_URL
+export const c = process.env.APP_HOST!; //~ APP_HOST
+export const d = process['env'].APP_PORT; //~ APP_PORT
+export const e = env.APP_MODE; //~ APP_MODE
+export const f = [key, process.env[`APP_KIND`]]; //~ APP_KIND
+=== a_name_in_lower_or_mixed_case_is_private_too
+--- app/view.tsx
+'use client';
+export const url = process.env.apiUrl; //~ apiUrl
+export const View = () => <footer>{process.env.npm_package_version}</footer>; //~ npm_package_version
+=== a_variable_that_the_host_sets_is_private_too
+--- app/banner.tsx
+'use client';
+export const Banner = () => (process.env.VERCEL_ENV === 'preview' ? <b>preview</b> : null); //~ VERCEL_ENV
+=== a_private_name_handed_to_a_lookup_helper_is_reported_at_the_call
+--- lib/env.ts
+export function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing ${name}`);
+  return value;
+}
+--- app/view.tsx
+'use client';
+import { required } from '../lib/env';
+export const View = () => <a href={required('API_URL')}>api</a>; //~ API_URL
+=== a_name_handed_to_a_helper_that_reads_no_environment_is_fine
+--- lib/labels.ts
+const labels: Record<string, string> = { API_URL: 'Address' };
+export const label = (name: string) => labels[name];
+--- app/view.tsx
+'use client';
+import { label } from '../lib/labels';
+export const View = () => <p>{label('API_URL')}</p>;
+=== a_private_name_handed_over_with_a_value_for_when_it_is_missing_is_fine
+--- lib/env.ts
+export const setting = (name: string, fallback: string) => process.env[name] ?? fallback;
+--- app/view.tsx
+'use client';
+import { setting } from '../lib/env';
+export const View = () => <p>{setting('PAGE_TITLE', 'Shop')}</p>;
+=== a_lookup_that_a_package_does_at_run_time_is_fine
+--- app/view.tsx
+'use client';
+import { env } from 'next-runtime-env';
+export const View = () => <p>{env('NEXT_PUBLIC_API')}</p>;
+=== names_in_types_text_and_writes_are_no_reads
+--- app/view.tsx
+'use client';
+type Url = typeof process.env.API_URL;
+const help = 'Set process.env.API_URL first';
+export const View = ({ url }: { url: Url }) => <code title={help}>{url} process.env.API_URL</code>;
+=== a_public_name_of_another_bundler_is_private_in_next
+--- app/view.tsx
+'use client';
+export const api = process.env.REACT_APP_API_URL || 'https://api.example.com'; //~ REACT_APP_API_URL
+export const site = process.env.VITE_SITE_URL; //~ VITE_SITE_URL
+=== names_of_several_bundlers_side_by_side_are_meant_for_each
+--- lib/api.ts
+export const api = process.env.REACT_APP_API_URL ?? process.env.NEXT_PUBLIC_API_URL;
+export const site = process.env.VITE_SITE_URL || process.env.REACT_APP_SITE_URL;
+--- app/view.tsx
+'use client';
+import { api, site } from '../lib/api';
+export const View = () => <a href={api}>{site}</a>;
+=== a_copy_of_the_environment_that_spells_the_public_names_out_is_fine
+--- lib/schema.ts
+import { z } from 'zod';
+export const schema = z.object({ NEXT_PUBLIC_API: z.string() });
+--- app/view.tsx
+'use client';
+import { schema } from '../lib/schema';
+const env = schema.parse({ ...process.env, NEXT_PUBLIC_API: process.env.NEXT_PUBLIC_API });
+const settings = { ...process.env, NEXT_PUBLIC_SITE: process.env.NEXT_PUBLIC_SITE };
+export const View = () => <a href={settings.NEXT_PUBLIC_SITE}>{env.NEXT_PUBLIC_API}</a>;
+=== names_that_tools_set_or_that_only_tune_logging_are_left_alone
+--- app/view.tsx
+'use client';
+export const all = [
+  process.env.NODE_ENV,
+  process.env.TURBOPACK,
+  process.env.NEXT_DEPLOYMENT_ID,
+  process.env.__NEXT_ROUTER_BASEPATH,
+  process.env.NX_PUBLIC_API,
+  process.env.STORYBOOK,
+  process.env.CI,
+  process.env.APP_DEBUG,
+  process.env.LOG_LEVEL,
+];

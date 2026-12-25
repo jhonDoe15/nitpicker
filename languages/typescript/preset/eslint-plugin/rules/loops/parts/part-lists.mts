@@ -46,12 +46,22 @@ function wordsOfCall(node: TSESTree.Node | undefined): readonly string[] {
   return node?.type === AST_NODE_TYPES.CallExpression ? wordsOf(calleeName(node.callee)) : [];
 }
 
+function isPageIterator(call: TSESTree.Node | undefined): boolean {
+  const callee = call?.type === AST_NODE_TYPES.CallExpression ? call.callee : undefined;
+  return (
+    callee?.type === AST_NODE_TYPES.MemberExpression &&
+    calleeName(callee) === 'iterator' &&
+    calleeName(callee.object) === 'paginate'
+  );
+}
+
 function splitsIntoParts(call: TSESTree.Node | undefined): boolean {
   const words = wordsOfCall(call);
   if (words.some((word) => JOINING_VERBS.has(word))) {
     return false;
   }
   return (
+    isPageIterator(call) ||
     words.some((word) => MANY_PARTS.has(word)) ||
     (words.some((word) => PART_WORDS.has(word)) && !words.some((word) => FETCHING_VERBS.has(word)))
   );

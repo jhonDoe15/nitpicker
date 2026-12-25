@@ -1,0 +1,54 @@
+{
+  "0880f75faa9e": {
+    "verdict": "true",
+    "reason": "With both dates given only the upper bound is left, so the export holds every lead up to the end date."
+  },
+  "f8789c6cc7a8": {
+    "verdict": "true",
+    "reason": "Both dates can be given, and then only the upper bound filters the audit log."
+  },
+  "ab292b670104": {
+    "verdict": "true",
+    "reason": "Both dates can be given, and then only the upper bound filters the audit log."
+  },
+  "a4eda30173ab": {
+    "verdict": "true",
+    "reason": "Both dates can be given, and then the sums count everything up to the end date."
+  },
+  "45597d1b480e": {
+    "verdict": "true",
+    "reason": "Both dates can be given, and then the sums count everything up to the end date."
+  },
+  "21b3d40a0aac": {
+    "verdict": "true",
+    "reason": "Both dates can be given, and then the sums count everything up to the end date."
+  },
+  "de72672d6752": {
+    "verdict": "true",
+    "reason": "The route takes both dates, and the second spread replaces the lower bound, so earlier records are counted."
+  },
+  "7ff1f2f862b0": {
+    "verdict": "true",
+    "reason": "The route takes both dates, and the second spread replaces the lower bound, so earlier records are counted."
+  },
+  "5ed8120ae3ca": {
+    "verdict": "true",
+    "reason": "The route takes both dates, and the second spread replaces the lower bound, so earlier records are counted."
+  },
+  "94aff6ee8095": {
+    "verdict": "true",
+    "reason": "The route takes both dates, and the second spread replaces the lower bound, so earlier records are counted."
+  },
+  "89a78ef2b150": {
+    "verdict": "true",
+    "reason": "The route takes both dates, and the second spread replaces the lower bound, so earlier records are counted."
+  },
+  "c9b09bd2d5d2": {
+    "verdict": "true",
+    "reason": "Both dates can be given, and then the lower bound of the transaction filter is lost."
+  },
+  "8ac4334a5141": {
+    "verdict": "true",
+    "reason": "With a hub and an agency both given, the second $or replaces the first, so the hub filter is lost."
+  }
+}

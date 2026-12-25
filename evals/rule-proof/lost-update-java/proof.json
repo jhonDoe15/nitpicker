@@ -1,0 +1,444 @@
+{
+  "issue": 6002,
+  "language": "java",
+  "runner": "effects",
+  "rules": ["LostUpdate"],
+  "expect": "Reports a stored number that is read, changed in Java and written back while a parallel request can do the same: four real fixes that lock the row, reported before and silent after. Also reports two samples with no transaction at all, on JPA and on MongoDB, and stays silent on an entity with a version column.",
+  "cases": [
+    {
+      "name": "transfer-pair",
+      "kind": "fix",
+      "repo": "https://github.com/gill-amitoj/Lockstep",
+      "commit": "599bebb0dbf248925558dd27f2687349e2b5c639",
+      "fixed": "a03be80d551a74343d7ba826c9a1a7085708741b",
+      "at": [
+        {
+          "file": "ledger-service/src/main/java/com/lockstep/ledger/service/TransferService.java",
+          "lines": [65, 66]
+        }
+      ],
+      "files": [
+        "ledger-service/src/main/java/com/lockstep/ledger/domain/Account.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/domain/AccountType.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/domain/Entry.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/domain/Timestamps.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/domain/Transfer.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/repository/AccountRepository.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/repository/EntryRepository.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/repository/TransferRepository.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/service/InsufficientFundsException.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/service/InvalidRequestException.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/service/NotFoundException.java",
+        "ledger-service/src/main/java/com/lockstep/ledger/service/TransferService.java",
+        "ledger-service/src/main/resources/application.properties"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.6/spring-context-6.1.6.jar",
+          "sha256": "452f82d693ada09ebd54666de9c1ad561cb77a1e9574e2076637c08d0b1393ce"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.6/spring-core-6.1.6.jar",
+          "sha256": "caf51f3d51c5d95e931f411027688f1dde3986d5f2aad67ff1096ddddac36ac5"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.2.5/spring-data-commons-3.2.5.jar",
+          "sha256": "e5999508920067e18d068b55ebaf90d6eb3c94c79a23cbe324df1f5ba578ed34"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.2.5/spring-data-jpa-3.2.5.jar",
+          "sha256": "52e7b90a9c1457aca731b247fe921dd85dc05bec2cd5af5d8322b845d189832a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.1.6/spring-tx-6.1.6.jar",
+          "sha256": "dc76ab1629b986555fc83a0f83803aa591b91af46e9d187ac9eb999a99898b8f"
+        }
+      ]
+    },
+    {
+      "name": "transfer-through-entity-methods",
+      "kind": "fix",
+      "repo": "https://github.com/lcrouzeilles/finflow-platform",
+      "commit": "f593ba25489660a411e76bfdbe5e4dcad8a57441",
+      "fixed": "0178422640b02f31b535a91d6d8670c9a783f542",
+      "at": [
+        {
+          "file": "transaction-service/src/main/java/com/finflow/transaction_service/service/TransferService.java",
+          "lines": [112, 113]
+        }
+      ],
+      "files": [
+        "transaction-service/src/main/java/com/finflow/transaction_service/domain/account/Account.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/domain/account/AccountNumber.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/domain/account/AccountStatus.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/domain/outbox/OutboxEvent.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/domain/transaction/Transaction.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/domain/transaction/TransactionStatus.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/domain/transaction/TransferRequest.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/event/TransferCompletedEvent.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/exception/AccountNotFoundException.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/exception/IdempotencyKeyConflictException.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/exception/InsufficientFundsException.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/exception/InvalidTransferException.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/repository/AccountRepository.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/repository/OutboxEventRepository.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/repository/TransactionRepository.java",
+        "transaction-service/src/main/java/com/finflow/transaction_service/service/TransferService.java",
+        "transaction-service/src/main/resources/application.properties",
+        "transaction-service/src/main/resources/application-docker.properties",
+        "transaction-service/src/main/resources/application-local.properties"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.15.4/jackson-core-2.15.4.jar",
+          "sha256": "8dc9210dd285db366f45f518dd1e6a9ccfeb0f1a8e184a899fe96d29edf1fd94"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.15.4/jackson-databind-2.15.4.jar",
+          "sha256": "0f99ff7719eef3ee85608b3dee6ecf3c698003fe9d6e34eabbfabccdc9b5ac2c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.32/lombok-1.18.32.jar",
+          "sha256": "97574674e2a25f567a313736ace00df8787d443de316407d57fc877d9f19a65d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.6/spring-context-6.1.6.jar",
+          "sha256": "452f82d693ada09ebd54666de9c1ad561cb77a1e9574e2076637c08d0b1393ce"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.6/spring-core-6.1.6.jar",
+          "sha256": "caf51f3d51c5d95e931f411027688f1dde3986d5f2aad67ff1096ddddac36ac5"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.2.5/spring-data-commons-3.2.5.jar",
+          "sha256": "e5999508920067e18d068b55ebaf90d6eb3c94c79a23cbe324df1f5ba578ed34"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.2.5/spring-data-jpa-3.2.5.jar",
+          "sha256": "52e7b90a9c1457aca731b247fe921dd85dc05bec2cd5af5d8322b845d189832a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.1.6/spring-tx-6.1.6.jar",
+          "sha256": "dc76ab1629b986555fc83a0f83803aa591b91af46e9d187ac9eb999a99898b8f"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "wallet-credit-debit",
+      "kind": "fix",
+      "repo": "https://github.com/meoluoi3/E-wallet",
+      "commit": "98380dbfb9f1219d2070a35c494871cc0eaa7e64",
+      "fixed": "c1072490861796b1bc5862d6a0721fe638ae76d6",
+      "at": [
+        {
+          "file": "eWallet/src/main/java/uet/com/eWallet/business/service/WalletService.java",
+          "lines": [87, 87]
+        },
+        {
+          "file": "eWallet/src/main/java/uet/com/eWallet/business/service/WalletService.java",
+          "lines": [102, 102]
+        }
+      ],
+      "files": [
+        "eWallet/src/main/java/uet/com/eWallet/business/service/WalletService.java",
+        "eWallet/src/main/java/uet/com/eWallet/data/entity/User.java",
+        "eWallet/src/main/java/uet/com/eWallet/data/entity/UserStatus.java",
+        "eWallet/src/main/java/uet/com/eWallet/data/entity/Wallet.java",
+        "eWallet/src/main/java/uet/com/eWallet/data/entity/WalletStatus.java",
+        "eWallet/src/main/java/uet/com/eWallet/data/repository/WalletRepository.java",
+        "eWallet/src/main/java/uet/com/eWallet/exception/AppException.java",
+        "eWallet/src/main/java/uet/com/eWallet/exception/ErrorCode.java",
+        "eWallet/src/main/java/uet/com/eWallet/security/SecurityUtils.java",
+        "eWallet/src/main/java/uet/com/eWallet/security/UserPrincipal.java",
+        "eWallet/src/main/resources/application.yaml"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.4.4.Final/hibernate-core-6.4.4.Final.jar",
+          "sha256": "a1324b7c80c800826c9a5d74b61b0de768141f967c2b082650cb7bf4675570a7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.32/lombok-1.18.32.jar",
+          "sha256": "97574674e2a25f567a313736ace00df8787d443de316407d57fc877d9f19a65d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.6/spring-context-6.1.6.jar",
+          "sha256": "452f82d693ada09ebd54666de9c1ad561cb77a1e9574e2076637c08d0b1393ce"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.6/spring-core-6.1.6.jar",
+          "sha256": "caf51f3d51c5d95e931f411027688f1dde3986d5f2aad67ff1096ddddac36ac5"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.2.5/spring-data-commons-3.2.5.jar",
+          "sha256": "e5999508920067e18d068b55ebaf90d6eb3c94c79a23cbe324df1f5ba578ed34"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.2.5/spring-data-jpa-3.2.5.jar",
+          "sha256": "52e7b90a9c1457aca731b247fe921dd85dc05bec2cd5af5d8322b845d189832a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-core/6.2.4/spring-security-core-6.2.4.jar",
+          "sha256": "ec2888879a7636971416cfa13912f21e8dec2c63d1c225808c3815d5ab7b9b70"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.1.6/spring-tx-6.1.6.jar",
+          "sha256": "dc76ab1629b986555fc83a0f83803aa591b91af46e9d187ac9eb999a99898b8f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.1.6/spring-web-6.1.6.jar",
+          "sha256": "0f33f5530ef848063958b4b437e3df3119c04a92aea58f9e37fc46948cbbde8e"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "loyalty-points",
+      "kind": "fix",
+      "repo": "https://github.com/sunitakeazycommerz-a11y/InstaCommerce",
+      "commit": "a91301a4f1eb7afd3f55e05ee662154750234302",
+      "fixed": "5bc304f33548ef51bc267d00c27d255d1338ff70",
+      "at": [
+        {
+          "file": "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/service/LoyaltyService.java",
+          "lines": [57, 57]
+        },
+        {
+          "file": "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/service/LoyaltyService.java",
+          "lines": [91, 91]
+        }
+      ],
+      "files": [
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/config/WalletProperties.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/domain/model/LoyaltyAccount.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/domain/model/LoyaltyTier.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/domain/model/LoyaltyTransaction.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/domain/model/OutboxEvent.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/dto/response/LoyaltyResponse.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/exception/ApiException.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/exception/DuplicateTransactionException.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/repository/LoyaltyAccountRepository.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/repository/LoyaltyTransactionRepository.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/repository/OutboxEventRepository.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/service/LoyaltyService.java",
+        "services/wallet-loyalty-service/src/main/java/com/instacommerce/wallet/service/OutboxService.java",
+        "services/wallet-loyalty-service/src/main/resources/application.yml"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.15.4/jackson-core-2.15.4.jar",
+          "sha256": "8dc9210dd285db366f45f518dd1e6a9ccfeb0f1a8e184a899fe96d29edf1fd94"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.15.4/jackson-databind-2.15.4.jar",
+          "sha256": "0f99ff7719eef3ee85608b3dee6ecf3c698003fe9d6e34eabbfabccdc9b5ac2c"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.13/slf4j-api-2.0.13.jar",
+          "sha256": "e7c2a48e8515ba1f49fa637d57b4e2f590b3f5bd97407ac699c3aa5efb1204a9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot/3.2.5/spring-boot-3.2.5.jar",
+          "sha256": "f0149646b350f16911b4525e0c2031abfd43da4b21ebedfe0d94e53aa21f9a7e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.6/spring-context-6.1.6.jar",
+          "sha256": "452f82d693ada09ebd54666de9c1ad561cb77a1e9574e2076637c08d0b1393ce"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.6/spring-core-6.1.6.jar",
+          "sha256": "caf51f3d51c5d95e931f411027688f1dde3986d5f2aad67ff1096ddddac36ac5"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.2.5/spring-data-commons-3.2.5.jar",
+          "sha256": "e5999508920067e18d068b55ebaf90d6eb3c94c79a23cbe324df1f5ba578ed34"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.2.5/spring-data-jpa-3.2.5.jar",
+          "sha256": "52e7b90a9c1457aca731b247fe921dd85dc05bec2cd5af5d8322b845d189832a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.1.6/spring-tx-6.1.6.jar",
+          "sha256": "dc76ab1629b986555fc83a0f83803aa591b91af46e9d187ac9eb999a99898b8f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.1.6/spring-web-6.1.6.jar",
+          "sha256": "0f33f5530ef848063958b4b437e3df3119c04a92aea58f9e37fc46948cbbde8e"
+        }
+      ]
+    },
+    {
+      "name": "no-transaction",
+      "kind": "sample",
+      "repo": "https://github.com/theayushmajumdar/banking-app",
+      "commit": "0f71eb4f94d6d79a501815d29062560c6c430112",
+      "files": [
+        "src/main/java/net/ayushcodes/banking/dto/AccountDto.java",
+        "src/main/java/net/ayushcodes/banking/entity/Account.java",
+        "src/main/java/net/ayushcodes/banking/mapper/AccountMapper.java",
+        "src/main/java/net/ayushcodes/banking/repository/AccountRepository.java",
+        "src/main/java/net/ayushcodes/banking/service/AccountService.java",
+        "src/main/java/net/ayushcodes/banking/service/implementation/AccountServiceImplementation.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.32/lombok-1.18.32.jar",
+          "sha256": "97574674e2a25f567a313736ace00df8787d443de316407d57fc877d9f19a65d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.6/spring-context-6.1.6.jar",
+          "sha256": "452f82d693ada09ebd54666de9c1ad561cb77a1e9574e2076637c08d0b1393ce"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.6/spring-core-6.1.6.jar",
+          "sha256": "caf51f3d51c5d95e931f411027688f1dde3986d5f2aad67ff1096ddddac36ac5"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.2.5/spring-data-commons-3.2.5.jar",
+          "sha256": "e5999508920067e18d068b55ebaf90d6eb3c94c79a23cbe324df1f5ba578ed34"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.2.5/spring-data-jpa-3.2.5.jar",
+          "sha256": "52e7b90a9c1457aca731b247fe921dd85dc05bec2cd5af5d8322b845d189832a"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "mongodb-document",
+      "kind": "sample",
+      "repo": "https://github.com/Austinuc/E-Wallet-API-with-SpringBoot-and-MongoDB",
+      "commit": "fc2d82a8483c3d70138c275ebbca1d96d78c05a8",
+      "files": [
+        "src/main/java/com/austin/walletapp/dtos/responseDtos/WalletResponseDto.java",
+        "src/main/java/com/austin/walletapp/models/Base.java",
+        "src/main/java/com/austin/walletapp/models/Wallet.java",
+        "src/main/java/com/austin/walletapp/repositories/WalletRepository.java",
+        "src/main/java/com/austin/walletapp/services/WalletServices.java",
+        "src/main/java/com/austin/walletapp/services/impl/WalletServiceImpl.java",
+        "src/main/java/com/austin/walletapp/utils/AppUtil.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.13.5/jackson-annotations-2.13.5.jar",
+          "sha256": "80aea8ed7232db5040ced4b3f982f29da95bb3d802343dbf6fd82ccd98c21c4f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.13.5/jackson-core-2.13.5.jar",
+          "sha256": "48f36a025311d0464ad8dda4512a20c79e279a9550f63f3179d731d94482474b"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.13.5/jackson-databind-2.13.5.jar",
+          "sha256": "5fedb24b2356491815d18267f65da9a21dd67413345ad7795f221afa25c78984"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/2.2.3/jakarta.persistence-api-2.2.3.jar",
+          "sha256": "0c2d73ab36ad24eeed6e0bea928e9d0ef771de8df689e23b7754d366dda27c53"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.30/lombok-1.18.30.jar",
+          "sha256": "14151b47582d570b4de16a147ece3bdbd19ace4aee5bde3a5578c87db9ecb998"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
+          "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/5.3.31/spring-beans-5.3.31.jar",
+          "sha256": "a8d6d99003d0a28049cba4273afbcfc64e1107ee3c33f67935853e9711544aa7"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/5.3.31/spring-context-5.3.31.jar",
+          "sha256": "38def055d1e22b5514b1cb19cef4474e5c1b0d2127c483e7d014bde87c4a4cf3"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/5.3.31/spring-core-5.3.31.jar",
+          "sha256": "7013ed3da15a8d4be797f5c310f9aa1b196b97f2313bc41e60ef3f5627224fe9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/2.7.18/spring-data-commons-2.7.18.jar",
+          "sha256": "896e203a870b77a5a58f6c642fb9ba1cac858e013637ce3f9bffa9420e1f7f56"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-mongodb/3.4.18/spring-data-mongodb-3.4.18.jar",
+          "sha256": "8f809ff0230f2d5a88f887127b78c69f4f84db38f1a23870a8d57045901fa955"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "version-column",
+      "kind": "sample",
+      "repo": "https://github.com/aashik1444/finpulse",
+      "commit": "29077247b195774282cfc3307140c35698b16ace",
+      "files": [
+        "ledger-service/src/main/java/com/finpulse/ledger/domain/Account.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/domain/EntryDirection.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/domain/LedgerEntry.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/domain/LedgerTransaction.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/domain/TransactionStatus.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/repository/AccountRepository.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/repository/LedgerEntryRepository.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/repository/LedgerTransactionRepository.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/service/AccountNotFoundException.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/service/CurrencyMismatchException.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/service/InsufficientFundsException.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/service/TransferResult.java",
+        "ledger-service/src/main/java/com/finpulse/ledger/service/TransferService.java",
+        "ledger-service/src/main/resources/application.properties"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.32/lombok-1.18.32.jar",
+          "sha256": "97574674e2a25f567a313736ace00df8787d443de316407d57fc877d9f19a65d"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.1.6/spring-context-6.1.6.jar",
+          "sha256": "452f82d693ada09ebd54666de9c1ad561cb77a1e9574e2076637c08d0b1393ce"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.1.6/spring-core-6.1.6.jar",
+          "sha256": "caf51f3d51c5d95e931f411027688f1dde3986d5f2aad67ff1096ddddac36ac5"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.2.5/spring-data-commons-3.2.5.jar",
+          "sha256": "e5999508920067e18d068b55ebaf90d6eb3c94c79a23cbe324df1f5ba578ed34"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.2.5/spring-data-jpa-3.2.5.jar",
+          "sha256": "52e7b90a9c1457aca731b247fe921dd85dc05bec2cd5af5d8322b845d189832a"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.1.6/spring-tx-6.1.6.jar",
+          "sha256": "dc76ab1629b986555fc83a0f83803aa591b91af46e9d187ac9eb999a99898b8f"
+        }
+      ],
+      "processors": true
+    }
+  ]
+}

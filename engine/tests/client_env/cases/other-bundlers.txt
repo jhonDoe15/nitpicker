@@ -1,0 +1,64 @@
+=== create_react_app_needs_its_prefix
+--- package.json
+{ "dependencies": { "react": "18.0.0", "react-scripts": "5.0.1" } }
+--- src/api.js
+const { REACT_APP_NAME, API_KEY } = process.env; //~ API_KEY
+const read = (name) => process.env[name];
+export const known = [process.env.REACT_APP_URL, REACT_APP_NAME, read('REACT_APP_KIND')];
+export const own = [process.env.NODE_ENV, process.env.PUBLIC_URL, process.env.FAST_REFRESH];
+export const api = [API_KEY, process.env.API_URL || 'http://localhost:4000']; //~ API_URL
+export const next = process.env.NEXT_PUBLIC_URL; //~ NEXT_PUBLIC_URL
+=== code_beside_a_create_react_app_runs_on_a_server
+--- package.json
+{ "dependencies": { "react": "18.0.0", "react-scripts": "5.0.1" } }
+--- server/index.js
+require('express')().listen(process.env.SERVER_PORT);
+--- src/setupProxy.js
+module.exports = (app) => app.use(proxy({ target: process.env.API_URL }));
+--- src/setupTests.js
+global.api = process.env.API_URL;
+--- scripts/deploy.js
+fetch(process.env.DEPLOY_URL);
+=== a_create_react_app_with_a_config_of_its_own_may_set_any
+--- one/package.json
+{ "dependencies": { "react-scripts": "5.0.1", "@craco/craco": "7.0.0" } }
+--- one/craco.config.js
+const webpack = require('webpack');
+module.exports = { webpack: { plugins: { add: [new webpack.EnvironmentPlugin(require('./names'))] } } };
+--- one/src/api.js
+export const api = process.env.API_URL;
+--- two/package.json
+{ "dependencies": { "react-scripts": "5.0.1", "react-app-rewired": "2.0.0" } }
+--- two/config-overrides.js
+module.exports = require('./webpack/overrides');
+--- two/src/api.js
+export const api = process.env.API_URL;
+=== bundlers_with_rules_of_their_own_are_not_judged
+--- expo/package.json
+{ "dependencies": { "expo": "54.0.0", "react-native": "0.82.0" } }
+--- expo/app/view.tsx
+'use client';
+export const api = process.env.API_URL;
+--- parcel/package.json
+{ "devDependencies": { "parcel": "2.16.0" } }
+--- parcel/src/view.tsx
+'use client';
+export const api = process.env.API_URL;
+--- gatsby/package.json
+{ "dependencies": { "gatsby": "5.0.0" } }
+--- gatsby/src/view.tsx
+'use client';
+export const api = process.env.API_URL;
+--- webpack/package.json
+{ "devDependencies": { "webpack": "5.0.0" } }
+--- webpack/webpack.config.js
+module.exports = { plugins: [new (require('webpack').EnvironmentPlugin)(['API_URL'])] };
+--- webpack/src/view.tsx
+'use client';
+export const api = process.env.API_URL;
+--- router/package.json
+{ "devDependencies": { "vite": "8.0.0", "@react-router/dev": "7.0.0" } }
+--- router/vite.config.ts
+export default {};
+--- router/app/root.tsx
+export const loader = () => fetch(process.env.API_URL);
