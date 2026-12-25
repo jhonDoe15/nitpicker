@@ -24,7 +24,7 @@ const QUIET: &str = "_QuietErrorDrop";
 struct Waiting {
     finding: Finding,
     target: Target,
-    /// Reported when the function only sends, to keep clippy quiet; otherwise when it can fail.
+    /// Reported when dropping its failure loses nothing, to keep clippy quiet; otherwise when it can fail.
     quiet: bool,
 }
 
@@ -97,7 +97,7 @@ impl FileRule for SilentErrorDrop {
             .map(|mut facts| std::mem::take(&mut *facts))
             .unwrap_or_default();
         let holds = |waiting: &Waiting| match waiting.quiet {
-            true => facts.definitions.only_sends(&waiting.target),
+            true => facts.definitions.loses_nothing(&waiting.target),
             false => facts.definitions.fails(&waiting.target),
         };
         out.extend(

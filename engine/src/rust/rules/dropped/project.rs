@@ -1,6 +1,6 @@
 //! The project's own functions by the path the crate model gives them, and the calls of them whose result is dropped.
 use super::form::Dropped;
-use super::sends::only_sends;
+use super::sends::nothing_lost;
 use super::types::Types;
 use crate::rust::bindings::is_async;
 use crate::rust::crates::module_name;
@@ -9,6 +9,7 @@ use crate::rust::rules::support::{View, callee, receiver};
 use std::collections::HashMap;
 use std::path::Path;
 
+const CHAT: &[&str] = &["reply", "say", "send_reply", "send_msg", "send_message"];
 /// Calls `no-ignored-global-init` reports.
 const ONE_SHOT: &[&str] = &[
     "build_global",
@@ -17,6 +18,11 @@ const ONE_SHOT: &[&str] = &[
     "set_global_default",
     "try_init",
 ];
+
+/// Whether the name of a function says it sends a message to a chat; `reply_` covers `reply_fmt` and its like.
+fn replies(name: &str) -> bool {
+    CHAT.contains(&name) || name.starts_with("reply_")
+}
 
 #[derive(Clone)]
 pub struct Target {
@@ -31,8 +37,8 @@ pub struct Target {
 #[derive(Clone, Copy)]
 struct Returns {
     fails: bool,
-    /// Its only failure is that nobody receives what it sends.
-    only_sends: bool,
+    /// Dropping its failure loses nothing: it sends, replies in a chat, or has logged it.
+    nothing_lost: bool,
     asynchronous: bool,
 }
 
@@ -44,7 +50,7 @@ impl Definitions {
     fn add(&mut self, path: String, returns: Returns) {
         let known = self.0.entry(path).or_insert(returns);
         known.fails &= returns.fails;
-        known.only_sends &= returns.only_sends;
+        known.nothing_lost &= returns.nothing_lost;
     }
 
     pub fn extend(&mut self, other: Definitions) {
@@ -61,11 +67,11 @@ impl Definitions {
 
     pub fn fails(&self, target: &Target) -> bool {
         self.of(target)
-            .is_some_and(|returns| returns.fails && !returns.only_sends)
+            .is_some_and(|returns| returns.fails && !returns.nothing_lost)
     }
 
-    pub fn only_sends(&self, target: &Target) -> bool {
-        self.of(target).is_some_and(|returns| returns.only_sends)
+    pub fn loses_nothing(&self, target: &Target) -> bool {
+        self.of(target).is_some_and(|returns| returns.nothing_lost)
     }
 }
 
@@ -134,7 +140,7 @@ pub fn definitions(view: &View, types: &Types) -> Definitions {
             format!("{under}::{name}"),
             Returns {
                 fails: returns,
-                only_sends: returns && only_sends(view, types, node),
+                nothing_lost: returns && (replies(name) || nothing_lost(view, types, node)),
                 asynchronous: is_async(view, node),
             },
         );

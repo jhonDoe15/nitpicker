@@ -1,6 +1,7 @@
 //! The branches taken on a failure: which of them do nothing with it, and which have already told of it.
 use crate::rust::rules::support::{View, callee};
 
+const FAILURE_LOGS: &[&str] = &["error", "warn", "eprint", "eprintln"];
 const LOGS: &[&str] = &["error", "warn", "info", "debug", "trace", "log", "eprint", "eprintln"];
 
 pub fn empty(view: &View, node: u32) -> bool {
@@ -99,7 +100,7 @@ fn failure_block(view: &View, block: u32) -> bool {
     }
 }
 
-fn logs(view: &View, statement: u32) -> bool {
+fn logged_by(view: &View, statement: u32, levels: &[&str]) -> bool {
     let node = match view.kind(statement) {
         "expression_statement" => view.children(statement).first().copied(),
         _ => Some(statement),
@@ -107,7 +108,12 @@ fn logs(view: &View, statement: u32) -> bool {
     node.filter(|node| view.kind(*node) == "macro_invocation")
         .and_then(|node| view.field(node, "macro"))
         .and_then(|name| view.text(name).rsplit("::").next())
-        .is_some_and(|name| LOGS.contains(&name))
+        .is_some_and(|name| levels.contains(&name))
+}
+
+/// Whether a statement logs at a level that speaks of a failure.
+pub fn logs_failure(view: &View, statement: u32) -> bool {
+    logged_by(view, statement, FAILURE_LOGS)
 }
 
 /// Whether the failure that led into `block` was logged before its statement `from`.
@@ -117,5 +123,5 @@ pub fn told(view: &View, block: u32, from: usize) -> bool {
             .children(block)
             .iter()
             .take(from)
-            .any(|earlier| logs(view, *earlier))
+            .any(|earlier| logged_by(view, *earlier, LOGS))
 }
