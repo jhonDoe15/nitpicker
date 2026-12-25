@@ -1,5 +1,4 @@
-import { defineRecipes as untypedDefineRecipes } from '../../../../core/fix/engine/recipes.mts';
-import type { FixRecipe } from '../../../../core/fix/typed/fix-types.mts';
+import { defineRecipes } from '../../../../core/fix/engine/recipes.mts';
 import { kotlinFinalNewlineRecipe } from './final-newline.mts';
 import { SPRING_CONFIG_RECIPES } from './spring/config/config-recipes.mts';
 import { missingEnableRecipe } from './spring/enable/missing-enable.mts';
@@ -52,8 +51,6 @@ import { httpWithoutTimeoutRecipe } from './http-timeout/http-timeout.mts';
 import { unrunTestsRecipe } from './unrun-tests/unrun-recipe.mts';
 import { shorterConditionRecipe } from './logic/shorter-condition.mts';
 import { switchLabelsRecipe } from './logic/switch-labels.mts';
-
-const defineRecipes: (recipes: readonly FixRecipe[]) => readonly FixRecipe[] = untypedDefineRecipes;
 
 export const JVM_RECIPES = defineRecipes([
   upperEllRecipe,

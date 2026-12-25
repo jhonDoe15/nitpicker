@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { temporaryProjectMaker } from '../../../../core/test-support/temporary-roots.mts';
-import {
-  MEMBER_CYCLE_RULE,
-  SKIPPED_SUPER_RULE,
-  withGeneratedMembers,
-} from './generated-members.mts';
+import { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE } from '../../catalog/rules/review-rule-names.mts';
+import { withGeneratedMembers } from './generated-members.mts';
 
 const project = temporaryProjectMaker('nitpicker-generated-sparse-');
 

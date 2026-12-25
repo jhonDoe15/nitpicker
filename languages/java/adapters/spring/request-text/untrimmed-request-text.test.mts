@@ -1,15 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { untrimmedRequestTextProblems as problemsUntyped } from './untrimmed-request-text.mts';
+import { untrimmedRequestTextProblems } from './untrimmed-request-text.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 
 const { temporaryRoot } = useGitFixtures();
-
-const untrimmedRequestTextProblems: (
-  projectRoot: string,
-  sourceRoots: string[],
-) => { path: string; line: number; key: string }[] = problemsUntyped;
 
 function problems(files: Readonly<Record<string, string>>): string[] {
   const root = temporaryRoot('nitpicker-request-text-');

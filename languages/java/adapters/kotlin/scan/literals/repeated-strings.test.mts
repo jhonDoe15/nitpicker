@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type Check,
-  type Messaged,
-  type Subjected,
-  lineOf,
-  scanKotlinSource,
-} from '../typed/typed-scan.mts';
-import { repeatedStringLiterals as untypedRepeatedStringLiterals } from './repeated-strings.mts';
-
-const repeatedStringLiterals: Check<Subjected & Messaged> = untypedRepeatedStringLiterals;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { repeatedStringLiterals } from './repeated-strings.mts';
 
 function lines(source: string) {
   const scanned = scanKotlinSource(source);

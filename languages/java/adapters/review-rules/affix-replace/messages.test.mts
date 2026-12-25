@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parse } from '../test-support/source-runners.mts';
+import { parseSource } from '../max-value-sums/source/source-file.mts';
 import { affixReplaceRule, findAffixReplaces } from './affix-replace.mts';
 
 function kinds(body: string) {
   const text = `class Names {\n  void use(String name, String root, String path) {\n${body}\n  }\n}\n`;
-  return findAffixReplaces(parse(text, { file: 'Names.java', kotlin: false })).map(
+  return findAffixReplaces(parseSource(text, { file: 'Names.java', kotlin: false })).map(
     ({ kind }) => kind,
   );
 }

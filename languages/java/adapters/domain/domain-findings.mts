@@ -1,10 +1,10 @@
 import { RULE_IDS } from '../../../../shared/policy.mts';
-import { listed as listedUntyped } from '../../../../shared/rules/features/feature-boundaries.mts';
+import { listed } from '../../../../shared/rules/features/feature-boundaries.mts';
 import {
-  adapterMessage as adapterMessageUntyped,
-  domainFinding as domainFindingUntyped,
-  libraryMessage as libraryMessageUntyped,
-  reachMessage as reachMessageUntyped,
+  adapterMessage,
+  domainFinding,
+  libraryMessage,
+  reachMessage,
 } from '../../../../shared/rules/domain/domain-messages.mts';
 import { reachableIo, reachPath } from './domain-reach.mts';
 import type {
@@ -14,30 +14,11 @@ import type {
   DomainFinding,
   LibraryUse,
 } from './domain-types.mts';
-import { simpleName as simpleNameUntyped } from '../../ingest/class-names.mts';
+import { simpleName } from '../../ingest/class-names.mts';
 import { grouped, isAdapter, isDomain, libraryPackage } from './domain-roles.mts';
 import { concernOf } from './infrastructure-classes.mts';
 import { randomSourceCalls } from './random-sources.mts';
-import { byText as byTextUntyped } from '../../../../shared/text-order/by-text.mts';
-
-const simpleName: (className: string) => string = simpleNameUntyped;
-const byText: (left: string, right: string) => number = byTextUntyped;
-type FindingSite = { rule: string; file: string; identity: string };
-
-const domainFinding: (site: FindingSite, message: string) => DomainFinding = domainFindingUntyped;
-const adapterMessage: (values: { owner: string; used: string; packageName: string }) => string =
-  adapterMessageUntyped;
-const libraryMessage: (
-  rule: string,
-  values: { owner: string; used: string; first: string | undefined },
-) => string = libraryMessageUntyped;
-const reachMessage: (values: {
-  owner: string;
-  path: string[];
-  library: string;
-  rule: string;
-}) => string = reachMessageUntyped;
-const listed: (items: readonly string[]) => string = listedUntyped;
+import { byText } from '../../../../shared/text-order/by-text.mts';
 
 function shownName(className: string): string {
   return simpleName(className)

@@ -1,11 +1,7 @@
 import { GRADLE_PRESETS } from '../gradle-presets.mts';
-import { configError as untypedConfigError } from '../../../../shared/config.mts';
-import { suggestionOrAllowed as untypedSuggestionOrAllowed } from '../../../../shared/messages/closest-match.mts';
+import { configError } from '../../../../shared/config.mts';
+import { suggestionOrAllowed } from '../../../../shared/messages/closest-match.mts';
 import { isPlainObject, textOf, type Fields } from '../../../../shared/values/readers.mts';
-
-const configError: (message: string, anchor?: string) => Error = untypedConfigError;
-const suggestionOrAllowed: (input: string, candidates: readonly string[]) => string =
-  untypedSuggestionOrAllowed;
 
 export function validateJvmSection(
   config: Fields,

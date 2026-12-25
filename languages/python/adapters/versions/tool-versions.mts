@@ -1,4 +1,4 @@
-import { jscpdVersion as untypedJscpdVersion } from '../../../../core/tooling/jscpd/run-jscpd.mts';
+import { jscpdVersion } from '../../../../core/tooling/jscpd/run-jscpd.mts';
 import { importLinterEnabled } from '../analysis/python-import-linter.mts';
 import { probeVersion } from '../execution/processes/python-process.mts';
 import { pytestLabel, testRunnerLabel } from '../execution/python-test-runner.mts';
@@ -7,7 +7,6 @@ import { mutationRunnerLabels } from '../mutation/test-run/python-mutation-runne
 import { resolveTypeChecker } from '../python-types.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
 
-const jscpdVersion: () => string = untypedJscpdVersion;
 const VERSION_FLAG = '--version';
 const BLACK = 'black';
 const IMPORT_LINTER_METADATA = [

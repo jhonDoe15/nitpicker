@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseAnalyzerReport as untypedParseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import {
   readKotlinCrapFindings,
   readKotlinMetrics,
@@ -12,7 +12,6 @@ import { KOTLIN_REPORTS } from './report-names/kotlin-report-names.mts';
 import type { Metrics } from './test-support/kotlin-metrics-views.mts';
 
 const temporaryRoots: string[] = [];
-const parseAnalyzerReport: (value: unknown, name: string) => unknown = untypedParseAnalyzerReport;
 
 type Counters = Record<'tier' | 'doubled' | 'wide' | 'lambda', string>;
 

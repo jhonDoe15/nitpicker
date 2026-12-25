@@ -2,12 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ingestCoverageBranches } from './coverage-branches.mts';
-import {
-  compareFindings,
-  isStrictRule,
-  parseAnalyzerReport,
-  parseChangedLines,
-} from './test-support/comparison-views.mts';
+import { compareFindings } from './test-support/comparison-views.mts';
+import { isStrictRule } from '../../../../core/diff/comparison/snapshots/strict-rules.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
+import { parseChangedLines } from '../../../../core/diff/git/patches/changed-lines.mts';
 import type { IngestOptions } from '../typed/ingest-types.mts';
 
 const fixture = (name: string): string =>

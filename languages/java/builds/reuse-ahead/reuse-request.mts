@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  pathInside as untypedPathInside,
+  pathInside,
   projectSourceFiles as untypedProjectSourceFiles,
 } from '../../adapters/review-rules/java-sources.mts';
 import { publishedOf } from '../../adapters/reuse/jvm-reuse-facts.mts';
@@ -39,8 +39,6 @@ export type ReviewInputs = WideInputs & { readonly projectRoot: string };
 
 export const REUSE_PART = 'reuse';
 export const REVIEW_PART = 'review';
-
-const pathInside: (root: string, file: string) => string = untypedPathInside;
 
 function reuseProject(project: unknown, kotlin: boolean): ReuseProject {
   const published = fieldOf(project, 'published');

@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Located, scanKotlinSource } from '../typed/typed-scan.mts';
+import type { Check, Located } from '../typed/scan-shapes.mts';
+import { scanKotlinSource } from '../kotlin-source.mts';
 import { foundWrappedLines } from '../typed/test-support/scan-found.mts';
-import {
-  disabledTlsVerification as untypedDisabledTlsVerification,
-  WEAK_HMAC_MESSAGE as UNTYPED_WEAK_HMAC_MESSAGE,
-  weakHashes as untypedWeakHashes,
-} from './crypto.mts';
-
-const disabledTlsVerification: Check<Located> = untypedDisabledTlsVerification;
-const weakHashes: Check<Located & { message?: string }> = untypedWeakHashes;
-const WEAK_HMAC_MESSAGE: string = UNTYPED_WEAK_HMAC_MESSAGE;
+import { disabledTlsVerification, WEAK_HMAC_MESSAGE, weakHashes } from './crypto.mts';
 
 function found(check: Check<Located>, lines: string[]) {
   return foundWrappedLines(check, 'class Crypto {', lines);

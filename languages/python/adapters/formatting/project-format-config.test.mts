@@ -5,21 +5,10 @@ import { createScratch } from '../test-support/scratch.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import {
   projectFormatConfigFiles,
-  readBlackConfig as untypedReadBlack,
-  readRuffConfig as untypedReadRuff,
+  readBlackConfig,
+  readRuffConfig,
   readRuffLayers,
 } from './project-format-config.mts';
-
-type Row = Readonly<Record<string, unknown>>;
-type FormatConfig = Row & {
-  readonly file: string;
-  readonly files: readonly string[];
-  readonly set: Row;
-  readonly scope: Row;
-};
-
-const readRuffConfig: (start: string) => FormatConfig | undefined = untypedReadRuff;
-const readBlackConfig: (start: string) => FormatConfig | undefined = untypedReadBlack;
 
 const scratch = createScratch();
 

@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Finding } from '../../../../../shared/values/findings.mts';
 import {
   integrationSuiteFiles,
   publishedFiles,
@@ -22,9 +21,7 @@ import {
 } from '../__tests__/kotlin-e2e-project.mts';
 import type { KotlinProject } from '../__tests__/kotlin-e2e-project.mts';
 import { assigned } from '../test-support/views/assigned.mts';
-import { helpUriProblems as untypedHelpUriProblems } from '../../../../../shared/reference/test-support/help-uris.mts';
-
-const helpUriProblems: (findings: readonly Finding[]) => string[] = untypedHelpUriProblems;
+import { helpUriProblems } from '../../../../../shared/reference/test-support/help-uris.mts';
 
 const CATCH_ONLY_LOGS_LEFT = { cancellations: ['189'], interrupts: ['99'] };
 const INTERNAL_OPTIONS = new Set([

@@ -1,11 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { kotlinProjects } from '../test-support/kotlin-project.mts';
-import {
-  kotlinGradleArguments,
-  kotlinStyleFile,
-  resolveKotlinTools,
-} from '../test-support/kotlin-tools-views.mts';
-import type { ToolOptions } from '../test-support/kotlin-tools-views.mts';
+import { kotlinGradleArguments, kotlinStyleFile, resolveKotlinTools } from '../kotlin-tools.mts';
+import type { ToolOptions } from '../typed/kotlin-tool-types.mts';
 import { kotlinSummary } from './kotlin-format-advice.mts';
 
 const WIDE = { 'kotlin.lineLength': '120' };

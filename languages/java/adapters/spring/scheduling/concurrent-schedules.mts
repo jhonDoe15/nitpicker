@@ -3,7 +3,7 @@ import path from 'node:path';
 import { blankComments } from '../../review-rules/java-sources.mts';
 import { placeholderDefault } from '../spring-secrets.mts';
 import { parseProperties, parseYaml, relaxKey } from '../spring-config-parser.mts';
-import { projectFilesUnder } from '../typed/shared-views.mts';
+import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
 
 const SOURCE = /\.(?:java|kt)$/u;
 const CONFIG = /(?:^|\/)application(?:-[^/]+)?\.(properties|ya?ml)$/u;

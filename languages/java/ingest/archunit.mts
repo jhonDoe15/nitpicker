@@ -7,8 +7,6 @@ import {
 } from '../../../shared/ingest/report-records.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 
-const problemOf: (testCase: XmlElement) => { problem: XmlElement } | undefined = testCaseProblem;
-
 type ArchunitOptions = {
   readonly tool?: string;
   readonly resolvePath?: (className: string, fileName: string | undefined) => string | undefined;
@@ -89,7 +87,7 @@ function testCaseFindings(
   { suite, testCase }: { suite: XmlElement; testCase: XmlElement },
   context: Context,
 ): ArchunitFinding[] {
-  const failure = problemOf(testCase)?.problem;
+  const failure = testCaseProblem(testCase)?.problem;
   if (failure === undefined) {
     return [];
   }

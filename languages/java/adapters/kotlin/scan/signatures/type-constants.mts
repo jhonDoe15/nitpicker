@@ -1,7 +1,7 @@
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { enclosingOpen } from '../kotlin-brackets.mts';
 import { classBodies } from '../lifecycles/scopes/kotlin-scopes.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 
 type TypeMember = { readonly types: readonly string[]; readonly name: string };
 

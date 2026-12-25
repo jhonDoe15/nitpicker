@@ -3,7 +3,7 @@ import { CATCH_LOG_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { exceptionHint } from './test-support/kotlin-finding-views.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { CATCH_LOG_MESSAGE } from '../../../source/catch-logging.mts';
 import {
@@ -13,7 +13,7 @@ import {
 } from './kotlin-source-rules.mts';
 import { useTempProjects } from './test-support/temp-projects.mts';
 import { findingsOf } from './test-support/findings-list.mts';
-import { readKotlinSourceFindings as untypedReadKotlinSourceFindings } from '../scan/kotlin-scan.mts';
+import { readKotlinSourceFindings } from '../scan/kotlin-scan.mts';
 
 function readCatchLogFindings(
   projectRoot: string,
@@ -31,11 +31,6 @@ function readTestAssertionFindings(
     Reflect.apply(untypedReadTestAssertionFindings, undefined, [projectRoot, testRoots, helpers]),
   );
 }
-
-const readKotlinSourceFindings: (
-  projectRoot: string,
-  manifest: { kotlinSourceRoots: string[]; kotlinTestSourceRoots: string[] },
-) => Finding[] = untypedReadKotlinSourceFindings;
 
 const { projectWith } = useTempProjects('nitpicker-kotlin-source-rules-');
 

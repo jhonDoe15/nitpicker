@@ -1,8 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { collectImports, readImportsReport } from '../python-coupling.mts';
-import { readCouplingFindings } from './coupling-views.mts';
+import { collectImports, readImportsReport, readCouplingFindings } from '../python-coupling.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 

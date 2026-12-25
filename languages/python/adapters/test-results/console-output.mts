@@ -1,15 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { testConsoleFindings as untypedFindings } from '../../../../shared/rules/console/console-findings.mts';
+import { testConsoleFindings } from '../../../../shared/rules/console/console-findings.mts';
 import { fieldOf, fieldsOf, listOf, parseNamedJson } from '../../../../shared/values/readers.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import type { ToolProject } from '../typed/context/tool-context-types.mts';
 import type { ConsoleManifest, ConsoleReport } from './typed/console-types.mts';
-
-const testConsoleFindings: (
-  report: ConsoleReport,
-  options: { analyzerName: string; allow: readonly unknown[]; exceptions: undefined },
-) => IngestedFinding[] = untypedFindings;
 
 export const TEST_CONSOLE_TOOL = 'test-console';
 const CONSOLE_REPORT = 'test-console.json';

@@ -1,18 +1,13 @@
-import { featureFactAnalysis as untypedFeatureFactAnalysis } from '../../../../shared/rules/facts/evaluate.mts';
+import { featureFactAnalysis } from '../../../../shared/rules/facts/evaluate.mts';
 import { PUBLIC_FACES } from '../../../../shared/rules/features/feature-roles.mts';
 import { FEATURE_RULE_IDS } from '../../../../shared/project-rules/fact-rules.mts';
 import { hasGeneratorMarker } from '../../../../shared/conventions/generated/generator-marker.mts';
-import { rustCycleFindings, type FeatureView } from './cycles/module-cycles.mts';
+import { rustCycleFindings } from './cycles/module-cycles.mts';
 import { fieldOf, listOf, objectOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { FindingRow, RustPolicy, RustSource } from '../rust-types.mts';
 
 const COUPLING_TOOL = 'coupling';
 const LANGUAGE = 'rust';
-
-const featureFactAnalysis: (
-  facts: unknown,
-  options: Readonly<Record<string, unknown>>,
-) => FeatureView & { readonly findings: FindingRow[] } = untypedFeatureFactAnalysis;
 
 const MODULE_FILE = /\/(?!(?:mod|lib|main)\.rs$)([^/]+)\.rs$/u;
 

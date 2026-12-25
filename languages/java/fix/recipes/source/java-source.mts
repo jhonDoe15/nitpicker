@@ -1,4 +1,4 @@
-import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import {
   depthsOf,
   maskedOf,

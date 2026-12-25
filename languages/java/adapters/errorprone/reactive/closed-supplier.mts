@@ -1,8 +1,6 @@
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
-import { blankLiterals as blankLiteralsUntyped } from '../../review-rules/java-sources.mts';
-
-const blankLiterals: (text: string) => string = blankLiteralsUntyped;
+import { blankLiterals } from '../../review-rules/java-sources.mts';
 
 const CHECK = 'StreamResourceLeak';
 const USING = /\b(?:Flux|Mono)\s*\.\s*(?:<[^()]*>\s*)?(using|usingWhen)\s*\(/gu;

@@ -9,11 +9,12 @@ import {
   readRegexSites,
   readTestFiles,
 } from '../../adapters/analysis/python-ast-rules.mts';
-import { ruffFindings, typeFindings } from '../../adapters/python-reports.mts';
+import { ruffFindings } from '../../adapters/python-reports.mts';
+import { typeFindings } from '../../adapters/typed/report/report-ingest.mts';
 import { RUFF_REPORT, lint } from '../../adapters/python-tools.mts';
 import { TYPES_REPORT, typeCheck } from '../../adapters/python-types.mts';
 import { applyRuleHints } from '../rule-hints.mts';
-import { detectLibraries, type DEFAULT_LIBRARIES } from '../libraries/project-libraries.mts';
+import { detectLibraries } from '../libraries/project-libraries.mts';
 import { pytestStyle } from '../libraries/pytest-style.mts';
 import { toolContext } from './python-rule-scripts.mts';
 import type { ToolContext } from '../../adapters/typed/context/tool-context-types.mts';
@@ -27,14 +28,6 @@ export type RuleVerdict = {
 };
 type Side = 'banned' | 'allowed';
 type Collector = (context: ToolContext, roots: readonly string[]) => IngestedFinding[];
-
-const readTests: (reportRoot: string) => readonly string[] = readTestFiles;
-const readLibraries: (root: string) => typeof DEFAULT_LIBRARIES = detectLibraries;
-const styleOf: (root: string) => object = pytestStyle;
-const withHints: (
-  findings: IngestedFinding[],
-  libraries: typeof DEFAULT_LIBRARIES,
-) => IngestedFinding[] = applyRuleHints;
 const readJson: (text: string) => unknown = JSON.parse;
 const readTypeReport: (text: string) => {
   checker: 'mypy' | 'pyright' | 'basedpyright';
@@ -58,7 +51,7 @@ const COLLECTORS: Record<string, Collector> = {
     return ruffFindings(readJson(read(context.reportRoot, RUFF_REPORT)), {
       roots,
       projectRoot: context.projectRoot,
-      testFiles: readTests(context.reportRoot),
+      testFiles: readTestFiles(context.reportRoot),
       ...readAllowances(context.reportRoot),
     });
   },
@@ -103,8 +96,8 @@ function collectFindings({ fixture, tool }: RuleCaseInput, side: Side): Ingested
     if (collect === undefined) {
       throw new Error(`Unknown tool ${tool}`);
     }
-    const libraries = { ...readLibraries(projectRoot), pytestStyle: styleOf(projectRoot) };
-    return withHints(collect(context, [projectRoot]), libraries);
+    const libraries = { ...detectLibraries(projectRoot), pytestStyle: pytestStyle(projectRoot) };
+    return applyRuleHints(collect(context, [projectRoot]), libraries);
   } finally {
     rmSync(projectRoot, { recursive: true, force: true });
     rmSync(reportRoot, { recursive: true, force: true });

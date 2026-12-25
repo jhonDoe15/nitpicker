@@ -1,12 +1,7 @@
-import { lineAt as untypedLineAt } from '../../../../shared/conventions/lines.mts';
+import { lineAt } from '../../../../shared/conventions/lines.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
-  blankLiterals as untypedBlankLiterals,
-  packageOf as untypedPackageOf,
-  pathInside as untypedPathInside,
-  sourceFilesUnder as untypedSourceFilesUnder,
-} from './java-sources.mts';
+import { blankLiterals, packageOf, pathInside, sourceFilesUnder } from './java-sources.mts';
 
 type Declared = { readonly line: number; readonly entryPoint: boolean };
 type DeclaredEntry = readonly [string, Declared];
@@ -17,13 +12,6 @@ type Scan = {
   readonly depths: Int32Array;
   readonly qualify: (name: string) => string;
 };
-
-const lineAt: (text: string, index: number) => number = untypedLineAt;
-const blankLiterals: (text: string) => string = untypedBlankLiterals;
-const packageOf: (text: string) => string = untypedPackageOf;
-const pathInside: (base: string, relative: string) => string = untypedPathInside;
-const sourceFilesUnder: (root: string, extensions: readonly string[]) => string[] =
-  untypedSourceFilesUnder;
 
 const SOURCE_EXTENSIONS = ['.java', '.kt'];
 const DECLARATION =

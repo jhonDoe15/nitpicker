@@ -2,9 +2,9 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import {
   PYTHON_SKIPPED_FOLDERS,
-  skippedFolderGlobs as untypedSkippedFolderGlobs,
+  skippedFolderGlobs,
 } from '../../../../core/tooling/jscpd/skipped-folders.mts';
-import { sourceLines } from './typed/shared-views.mts';
+import { sourceLines } from '../../../../shared/function-reports/structure-report.mts';
 import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import type { DirectoryEntry } from '../../../../shared/project-files/project-files-types.mts';
 import {
@@ -28,8 +28,7 @@ import type { OtherModule, PythonModule } from './typed/python-graph-types.mts';
 import { smallest } from '../../../../shared/lists/lists.mts';
 import { writeLines } from '../../../../shared/filesystem.mts';
 
-const skippedFolderGlobs: (folders: readonly string[]) => string[] = untypedSkippedFolderGlobs;
-export type SourceListing = {
+type SourceListing = {
   readonly projectRoot: string;
   readonly reportRoot: string;
   readonly project: { readonly sourceRoots: readonly string[] };

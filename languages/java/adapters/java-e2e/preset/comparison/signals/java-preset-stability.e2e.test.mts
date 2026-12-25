@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { libraryProject as libraryProjectUntyped } from '../../../../../../../shared/rules/stability/test-support/library-project.mts';
+import { libraryProject } from '../../../../../../../shared/rules/stability/test-support/library-project.mts';
 import { collectJavaFindings } from '../../../../java-diff.mts';
 import {
   enabled,
@@ -13,9 +13,6 @@ import {
 import { librarySources } from '../../../test-support/library-sources.mts';
 import type { JavaFinding } from '../../../../typed/java-values.mts';
 import { textOf } from '../../../../../../../shared/values/readers.mts';
-
-const libraryProject: (options: { withFines: boolean }) => { uses: string[][] } =
-  libraryProjectUntyped;
 
 function withLibrary(root: string): string {
   for (const [file, text] of Object.entries(

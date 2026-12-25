@@ -1,6 +1,10 @@
 import { kotlinRecipe } from '../../../shared/kotlin-recipe.mts';
-import { closingIndex, splitArguments } from '../../../shared/kotlin-scan.mts';
-import type { KotlinFound, ScannedKotlin, Span } from '../../../shared/kotlin-scan.mts';
+import {
+  closingIndex,
+  splitArguments,
+} from '../../../../../../adapters/kotlin/scan/kotlin-source.mts';
+import type { KotlinFound, ScannedKotlin } from '../../../shared/kotlin-scan.mts';
+import type { Span } from '../../../../../../adapters/near-duplicates/extract-types.mts';
 import { type RepositoryTypes, repositoryTypes } from '../../../project/repository-types.mts';
 import { isIterableName, isRepositoryName } from '../declared-names.mts';
 import { isDiscardedStatement } from '../statement-position.mts';

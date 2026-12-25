@@ -5,7 +5,7 @@ import {
   fixturePath,
   kotlinRuleCases,
 } from '../../kotlin/rules/test-support/kotlin-rule-cases.mts';
-import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { withKotlinRuleMessage } from '../../kotlin/rules/kotlin-messages.mts';
 import { SUPPRESSION_RULE } from '../../kotlin/rules/kotlin-rules.mts';
 import { assigned } from '../test-support/views/assigned.mts';
@@ -14,15 +14,14 @@ import {
   fromTool,
   git,
   kotlinPolicy,
-  summarize,
   type DiffResult,
   type KotlinPolicy,
   type KotlinProject,
 } from './kotlin-e2e-project.mts';
+import { summarize } from '../../../../../shared/test-support/findings-by-rule.mts';
 import type { KotlinRuleCase } from '../../kotlin/rules/test-support/kotlin-guard-cases.mts';
 
 type CaseFixture = { readonly project: KotlinProject };
-const exceptionHint: (rule: string, file: string) => string = untypedExceptionHint;
 
 const RUN_BLOCKING =
   'The method `kotlinx.coroutines.runBlocking` has been forbidden: Make the caller `suspend` (`suspend fun main()` for an entry point) and use `coroutineScope { ... }` for concurrent work. In a test, use `runTest`.';

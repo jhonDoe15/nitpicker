@@ -1,7 +1,5 @@
 import { existsSync } from 'node:fs';
-import { pathInside as untypedPathInside } from '../review-rules/java-sources.mts';
-
-const pathInside: (base: string, relative: string) => string = untypedPathInside;
+import { pathInside } from '../review-rules/java-sources.mts';
 
 export function completeProjects<Project extends { readonly reportRoot: string }>(
   projects: readonly Project[],
