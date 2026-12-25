@@ -128,3 +128,25 @@ export function Rooms({ data, page }) {
   };
   return <RoomsForm onSave={save} rows={data.rooms} />;
 }
+=== a_long_line_with_many_functions_is_minified
+--- src/orders.js
+/*
+ * orders
+ *
+ * Licence
+ */
+function orders(data,page,store){store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);store.orders1(orders,1);const results=data??{rows:[],perPage:10,page:1,pages:Math.max(page,1)};store.orders(results)}
+--- src/people.js
+/*
+ * people
+ *
+ * Licence
+ */
+function people(data,page,store){store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);store.people1(people,1);const results=data??{rows:[],perPage:10,page:1,pages:Math.max(page,1)};store.people(results)}
+--- src/rooms.js
+/*
+ * rooms
+ *
+ * Licence
+ */
+function rooms(data,page,store){store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);const results=data??{rows:[],perPage:10,page:1,pages:Math.max(page,1)};store.rooms(results)}

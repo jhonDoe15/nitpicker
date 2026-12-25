@@ -47,7 +47,8 @@ pub fn plain(source: &Source, at: At) -> bool {
 fn unread_call(source: &Source, statement: At) -> bool {
     let tree = &source.tree;
     let written = value(source, statement).filter(|_| tree.kind(statement) == Kind::Expression);
-    let called = written.map(|written| if tree.kind(written) == Kind::Void { tree.child(written, 0) } else { Some(written) });
+    let void = |written: &At| tree.kind(*written) == Kind::Void;
+    let called = written.map(|written| if void(&written) { tree.child(written, 0) } else { Some(written) });
     called.flatten().is_some_and(|call| {
         let call = tree.bare(call);
         let functions = || tree.own(call, &[Kind::Function]).filter(|at| tree.kind(*at) == Kind::Function);

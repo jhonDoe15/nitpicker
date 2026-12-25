@@ -1,4 +1,4 @@
-use super::source::{hash, lexed};
+use super::source::{cut, hash, lexed};
 use crate::typescript::ParsedFile;
 use std::ops::Range;
 
@@ -24,7 +24,7 @@ struct Lexer<'t> {
 
 impl Lexer<'_> {
     fn push(&mut self, length: usize) {
-        let token = &self.text[self.at..self.at + length];
+        let token = cut(self.text, self.at..self.at + length);
         let end_line = self.line + token.matches('\n').count() as u32;
         let written = hash(token);
         let folded = (written ^ (written >> 32)) as u32;
@@ -33,7 +33,7 @@ impl Lexer<'_> {
     }
 
     fn blank(&mut self) {
-        let rest = &self.text[self.at..];
+        let rest = cut(self.text, self.at..self.text.len());
         let length = rest.len() - rest.trim_start().len();
         self.line += rest[..length].matches('\n').count() as u32;
         self.at += length;
@@ -44,7 +44,7 @@ impl Lexer<'_> {
         self.push(1);
         self.blank();
         while self.at + 2 < end {
-            let rest = &self.text[self.at..end - 2];
+            let rest = cut(self.text, self.at..end - 2);
             let blank = rest.len() - rest.trim_start().len();
             if blank == rest.len() {
                 self.blank();
@@ -83,14 +83,14 @@ fn run(rest: &str, held: impl Fn(char) -> bool) -> usize {
 fn number(rest: &str) -> usize {
     let digits = |text: &str| run(text, |character| character.is_ascii_digit());
     let whole = digits(rest);
-    if rest[whole..].starts_with('.') { whole + 1 + digits(&rest[whole + 1..]) } else { whole }
+    if rest[whole..].starts_with('.') { whole + 1 + digits(cut(rest, whole + 1..rest.len())) } else { whole }
 }
 
 pub fn java(text: &str) -> Vec<Copied> {
     let mut lexer = Lexer { text, at: 0, line: 1, found: Vec::new() };
     loop {
         lexer.blank();
-        let rest = &text[lexer.at..];
+        let rest = cut(text, lexer.at..text.len());
         let Some(first) = rest.chars().next() else { return lexer.found };
         if rest.starts_with("/*") {
             let end = rest[2..].find("*/").map_or(text.len(), |at| lexer.at + at + 4);
@@ -116,7 +116,7 @@ pub fn script(file: &ParsedFile) -> Vec<Copied> {
     let mut lexer = Lexer { text: file.text, at: 0, line: 1, found: Vec::with_capacity(file.tokens.len()) };
     for token in lexed(file) {
         let (from, to) = (token.start() as usize, token.end() as usize);
-        lexer.line += file.text[lexer.at..from].matches('\n').count() as u32;
+        lexer.line += cut(file.text, lexer.at..from).matches('\n').count() as u32;
         lexer.at = from;
         lexer.push(to - from);
     }

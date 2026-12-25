@@ -64,7 +64,9 @@ fn object_method(source: &Source, block: &Block) -> bool {
 
 fn minified(source: &Source, block: &Block) -> bool {
     let (from, to) = (source.tree.part(block.first()).from, source.tree.part(block.last()).to);
-    source.text[from..to].lines().any(|line| line.len() > LONGEST_LINE)
+    let start = source.text[..from].rfind('\n').map_or(0, |at| at + 1);
+    let end = source.text[to..].find('\n').map_or(source.text.len(), |at| to + at);
+    source.text[start..end].lines().any(|line| line.len() > LONGEST_LINE)
 }
 
 fn one_object(source: &Source, block: &Block) -> bool {

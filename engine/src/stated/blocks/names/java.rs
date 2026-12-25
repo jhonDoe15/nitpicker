@@ -4,13 +4,53 @@ use crate::stated::blocks::source::{Block, Source};
 use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGE: &[&str] = &[
-    "ArithmeticException", "Boolean", "Byte", "CharSequence", "Character", "Class", "ClassCastException",
-    "ClassLoader", "ClassNotFoundException", "CloneNotSupportedException", "Comparable", "Double", "Enum", "Error",
-    "Exception", "Float", "IllegalArgumentException", "IllegalStateException", "IndexOutOfBoundsException", "Integer",
-    "InterruptedException", "Iterable", "Long", "Math", "NoSuchFieldException", "NoSuchMethodException",
-    "NullPointerException", "Number", "NumberFormatException", "Object", "Override", "Process", "Runnable", "Runtime",
-    "RuntimeException", "SecurityException", "Short", "StackTraceElement", "String", "StringBuffer", "StringBuilder",
-    "System", "Thread", "ThreadLocal", "Throwable", "UnsupportedOperationException", "Void",
+    "ArithmeticException",
+    "Boolean",
+    "Byte",
+    "CharSequence",
+    "Character",
+    "Class",
+    "ClassCastException",
+    "ClassLoader",
+    "ClassNotFoundException",
+    "CloneNotSupportedException",
+    "Comparable",
+    "Double",
+    "Enum",
+    "Error",
+    "Exception",
+    "Float",
+    "IllegalArgumentException",
+    "IllegalStateException",
+    "IndexOutOfBoundsException",
+    "Integer",
+    "InterruptedException",
+    "Iterable",
+    "Long",
+    "Math",
+    "NoSuchFieldException",
+    "NoSuchMethodException",
+    "NullPointerException",
+    "Number",
+    "NumberFormatException",
+    "Object",
+    "Override",
+    "Process",
+    "Runnable",
+    "Runtime",
+    "RuntimeException",
+    "SecurityException",
+    "Short",
+    "StackTraceElement",
+    "String",
+    "StringBuffer",
+    "StringBuilder",
+    "System",
+    "Thread",
+    "ThreadLocal",
+    "Throwable",
+    "UnsupportedOperationException",
+    "Void",
 ];
 
 const INNER: &[Kind] = &[Kind::Function, Kind::DeclaredFunction, Kind::Class, Kind::Block, Kind::Case, Kind::Default];
@@ -83,7 +123,9 @@ impl<'s, 't> Scope<'s, 't> {
                 return None;
             }
             if let Some(written) = tree.children(up).find(|child| tree.kind(*child) == Kind::Type) {
-                return Some(self.source.written(written)).filter(|text| *text != "var").map(|text| self.resolved(text));
+                return Some(self.source.written(written))
+                    .filter(|text| *text != "var")
+                    .map(|text| self.resolved(text));
             }
         }
         None
@@ -116,9 +158,9 @@ impl<'s, 't> Scope<'s, 't> {
         if let Some(full) = self.imports.get(name) {
             return Some((*full).to_string());
         }
-        let holder = tree.parent(at).is_some_and(|up| {
-            tree.is(up, &[Kind::Member, Kind::Other]) && tree.child(up, 0) == Some(at)
-        });
+        let holder = tree
+            .parent(at)
+            .is_some_and(|up| tree.is(up, &[Kind::Member, Kind::Other]) && tree.child(up, 0) == Some(at));
         (holder && uppercase(name)).then(|| self.type_name(name))
     }
 

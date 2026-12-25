@@ -90,9 +90,9 @@ pub fn is(source: &Source, statement: At) -> bool {
             let then = tree.child(statement, 1).filter(|_| tree.child(statement, 2).is_none());
             only_logs(source, statement) || then.is_some_and(|then| leaves(source, then))
         }
-        Kind::Return => tree.child(statement, 0).is_none_or(|value| {
-            plain(source, value) && !tree.has(value, &[Kind::Call, Kind::New])
-        }),
+        Kind::Return => tree
+            .child(statement, 0)
+            .is_none_or(|value| plain(source, value) && !tree.has(value, &[Kind::Call, Kind::New])),
         Kind::Break | Kind::Continue | Kind::Jump | Kind::Empty => true,
         _ => false,
     }

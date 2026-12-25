@@ -38,11 +38,10 @@ fn java_projects_compare_fields_and_types_of_the_file() {
     projects(include_str!("repeated_block_limits/java-projects.txt"));
 }
 
-fn within_the_limit(files: &Files) -> usize {
+fn in_a_short_time(files: Files, expected: usize) {
     let start = Instant::now();
-    let found = findings(files).len();
-    assert!(start.elapsed() < LIMIT, "{:?} for {} files", start.elapsed(), files.len());
-    found
+    assert_eq!(findings(&files).len(), expected);
+    assert!(start.elapsed() < LIMIT, "{:?}", start.elapsed());
 }
 
 fn nested(times: usize, open: &str, inner: &str, close: &str) -> String {
@@ -52,16 +51,14 @@ fn nested(times: usize, open: &str, inner: &str, close: &str) -> String {
 #[test]
 fn sixty_callbacks_inside_each_other_are_read_in_a_short_time() {
     let block = format!("  {};", nested(60, "store.watch(page, (row) => { ", "store.keep(row);", " })"));
-    let files = SCRIPTS.iter().map(|name| script(name, &block)).collect();
-    assert_eq!(within_the_limit(&files), 0);
+    in_a_short_time(SCRIPTS.iter().map(|name| script(name, &block)).collect(), 0);
 }
 
 #[test]
 fn forty_conditions_inside_each_other_are_read_in_a_short_time() {
     let way = "if (request.open()) { request.next(); } else { ";
     let block = format!("    {}", nested(40, way, "store.keep(rows.size() + 1);", " }"));
-    let files = CLASSES.iter().map(|name| class(name, &block)).collect();
-    assert_eq!(within_the_limit(&files), 3);
+    in_a_short_time(CLASSES.iter().map(|name| class(name, &block)).collect(), 0);
 }
 
 #[test]
@@ -76,5 +73,5 @@ fn a_line_written_six_thousand_times_is_compared_in_a_short_time() {
         }
         (format!("src/show{number}.ts"), text)
     };
-    assert_eq!(within_the_limit(&(0..300).map(file).collect()), 300);
+    in_a_short_time((0..300).map(file).collect(), 300);
 }

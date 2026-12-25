@@ -24,6 +24,10 @@ pub fn hash(text: &str) -> u64 {
     text.bytes().fold(START, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(STEP))
 }
 
+pub fn cut(text: &str, span: Range<usize>) -> &str {
+    text.get(span).unwrap_or_default()
+}
+
 fn closes(text: &str) -> bool {
     matches!(text, ")" | "]" | "}" | ">")
 }
@@ -92,7 +96,7 @@ impl<'t> Source<'t> {
 
     pub fn written(&self, at: At) -> &'t str {
         let part = self.tree.part(at);
-        &self.text[part.from..part.to]
+        cut(self.text, part.from..part.to)
     }
 
     pub fn line(&self, offset: usize) -> usize {
@@ -100,8 +104,8 @@ impl<'t> Source<'t> {
     }
 
     pub fn column(&self, offset: usize) -> usize {
-        let start = self.text[..offset].rfind('\n').map_or(0, |at| at + 1);
-        self.text[start..offset].chars().count() + 1
+        let start = cut(self.text, 0..offset).rfind('\n').map_or(0, |at| at + 1);
+        cut(self.text, start..offset).chars().count() + 1
     }
 
     fn span(&self, first: At, last: At) -> Range<usize> {

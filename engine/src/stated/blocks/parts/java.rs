@@ -31,7 +31,10 @@ fn kind_of(node: Node) -> Option<Kind> {
         "block" | "constructor_body" => Kind::Block,
         "synchronized_statement" | "labeled_statement" => Kind::Held,
         "yield_statement" => Kind::Jump,
-        "assert_statement" | "cast_expression" | "array_creation_expression" | "template_expression"
+        "assert_statement"
+        | "cast_expression"
+        | "array_creation_expression"
+        | "template_expression"
         | "resource_specification" => Kind::Other,
         _ => return None,
     })
@@ -151,8 +154,14 @@ impl Reader<'_> {
     fn node(&mut self, node: Node) {
         match node.kind() {
             "identifier" => self.tree.leaf(Kind::Name, node.byte_range()),
-            "marker_annotation" | "annotation" | "dimensions" | "modifiers" | "line_comment" | "block_comment"
-            | "package_declaration" | "import_declaration" => {}
+            "marker_annotation"
+            | "annotation"
+            | "dimensions"
+            | "modifiers"
+            | "line_comment"
+            | "block_comment"
+            | "package_declaration"
+            | "import_declaration" => {}
             _ if types(node) => self.tree.leaf(Kind::Type, node.byte_range()),
             _ if literal(node) => self.tree.leaf(Kind::Fixed, node.byte_range()),
             "field_access" => self.within(Kind::Member, node, |reader| {
@@ -167,7 +176,10 @@ impl Reader<'_> {
                     reader.within(Kind::Class, body, |reader| reader.rest(body));
                 }
             }),
-            "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration"
+            "class_declaration"
+            | "interface_declaration"
+            | "enum_declaration"
+            | "record_declaration"
             | "annotation_type_declaration" => self.type_declaration(node),
             "type_parameter" => {
                 let name = named_children(node).into_iter().find(|child| child.kind() == "type_identifier");
@@ -235,7 +247,11 @@ impl Reader<'_> {
                 reader.tree.close();
             }),
             "inferred_parameters" => self.within(Kind::Parameters, node, |reader| reader.binding(node)),
-            "formal_parameter" | "spread_parameter" | "catch_formal_parameter" | "type_pattern" | "record_pattern"
+            "formal_parameter"
+            | "spread_parameter"
+            | "catch_formal_parameter"
+            | "type_pattern"
+            | "record_pattern"
             | "record_pattern_component" => self.within(Kind::Declaration, node, |reader| reader.binding(node)),
             "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
                 self.within(Kind::Function, node, |reader| {
@@ -247,7 +263,9 @@ impl Reader<'_> {
                 let labelled = usize::from(kind == "labeled_statement");
                 let inner: Vec<Node> = named_children(node).into_iter().skip(labelled).collect();
                 match kind_of(node) {
-                    Some(part) => self.within(part, node, |reader| inner.into_iter().for_each(|child| reader.node(child))),
+                    Some(part) => self.within(part, node, |reader| {
+                        inner.into_iter().for_each(|child| reader.node(child));
+                    }),
                     None => inner.into_iter().for_each(|child| self.node(child)),
                 }
             }

@@ -98,9 +98,7 @@ fn never_ends(tree: &Tree, at: At) -> bool {
             };
             ways(true).any(|way| never_ends(tree, way)) || ways(false).all(|way| never_ends(tree, way))
         }
-        Kind::Switch => {
-            tree.children(at).any(|case| tree.kind(case) == Kind::Default) && last(at) && !breaks(tree, at)
-        }
+        Kind::Switch => tree.children(at).any(|case| tree.kind(case) == Kind::Default) && last(at) && !breaks(tree, at),
         _ => false,
     }
 }

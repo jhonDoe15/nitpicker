@@ -2,9 +2,9 @@ use super::{Kind, Tree};
 use crate::typescript::ParsedFile;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
-    BinaryOperator, Decorator, SwitchCase, TSEnumDeclaration, TSInterfaceDeclaration, TSThisParameter,
-    TSType, TSTypeAliasDeclaration, TSTypeAnnotation, TSTypeParameterDeclaration, TSTypeParameterInstantiation,
-    TryStatement, UnaryOperator,
+    BinaryOperator, Decorator, SwitchCase, TSEnumDeclaration, TSInterfaceDeclaration, TSThisParameter, TSType,
+    TSTypeAliasDeclaration, TSTypeAnnotation, TSTypeParameterDeclaration, TSTypeParameterInstantiation, TryStatement,
+    UnaryOperator,
 };
 use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, Span};
@@ -194,4 +194,3 @@ pub fn read(file: &ParsedFile) -> Tree {
     reader.visit_program(file.program);
     reader.tree
 }
-

@@ -104,9 +104,7 @@ fn read(project: &Path, stated: &Stated, file: usize, wanted: &Wanted) -> Vec<Pl
     crate::typescript::with_tokens(&stated.file, &text, |parsed| {
         let source = Source::script(parsed);
         let copied = copies::script(parsed);
-        judged(&stated.file, file, (&source, &copied), wanted, |blocks| {
-            names::script::meaning(parsed, &source, blocks)
-        })
+        judged(&stated.file, file, (&source, &copied), wanted, |blocks| names::script::meaning(parsed, &source, blocks))
     })
 }
 
