@@ -5,8 +5,6 @@ import {
 } from '../../../../shared/rules/finding-parts.mts';
 import type { AnalyzerReport, Finding, ReportEntry } from '../../../../shared/values/findings.mts';
 
-const testsFailedRules: readonly unknown[] = TESTS_FAILED_RULES;
-
 export function isComparable(
   name: string,
   {
@@ -38,6 +36,6 @@ function blocksComparison(error: ReportEntry, name: string, stopped: boolean): b
   if (!stopped) {
     return true;
   }
-  const baseTestsFailed = error.snapshot === 'base' && testsFailedRules.includes(error.rule);
+  const baseTestsFailed = error.snapshot === 'base' && TESTS_FAILED_RULES.includes(error.rule);
   return error.rule !== COMPILE_FAILED_SKIPPED_RULE && !baseTestsFailed;
 }

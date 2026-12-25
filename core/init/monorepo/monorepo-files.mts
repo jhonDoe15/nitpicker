@@ -15,8 +15,6 @@ export type MemberSetup = {
   readonly config?: PlacedFile;
   readonly error?: string;
 };
-
-const configName: string = CONFIG_FILE_NAME;
 const NO_PROJECTS = 'It lists no projects, so a run here would not gate the projects below it.';
 
 function renderProjects(config: Readonly<Record<string, unknown>>): string {
@@ -44,7 +42,7 @@ export function placeRootConfig(
   const existing = existingConfig(root);
   return placeFile({
     root,
-    relative: configName,
+    relative: CONFIG_FILE_NAME,
     content: renderProjects({ projects: entries }),
     revise: () => projectsRevision(existing, entries),
   });

@@ -1,5 +1,4 @@
-import { closeSync, createReadStream, openSync, readFileSync } from 'node:fs';
-import { createInterface } from 'node:readline';
+import { closeSync, openSync, readFileSync } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
 import { listOf, textOf } from '../values/readers.mts';
 import { byteChunks } from '../file-chunks/byte-chunks.mts';
@@ -181,15 +180,6 @@ export function typedFiles(
     (finding) => !(isOutsideProject(finding) && outsideAnswered(finding.file)),
   );
   return filesWithout(files, handedBack, [PARSE_FAILURE_RULE, NO_TYPES_RULE]);
-}
-
-export async function* readEngineLines(file: string): AsyncGenerator<unknown, void> {
-  const lines = createInterface({ input: createReadStream(file, 'utf8'), crlfDelay: Infinity });
-  for await (const line of lines) {
-    if (line !== '') {
-      yield parsed(line);
-    }
-  }
 }
 
 function* textChunks(descriptor: number): Generator<string, void> {

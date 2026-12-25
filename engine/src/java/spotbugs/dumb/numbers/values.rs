@@ -7,6 +7,7 @@
 //!   holding only such values; widening to `long` forgets it;
 //! - nonnegative: anything typed `char`, an array length, an `int` and with a constant of 0 or more, and an
 //!   `int` local holding only such values.
+use crate::java::types::constant::joined;
 use super::super::super::Context;
 use super::super::super::observed::BODIES;
 pub use super::stores::{held, local, reaching, reaching_from, stores, writes};
@@ -162,9 +163,9 @@ fn text_paths(context: &Context, node: Node, depth: usize) -> Option<String> {
                 _ => None,
             };
             match (left_text, right_text) {
-                (Some(left), Some(right)) => Some(left + &right),
-                (Some(left), None) => Some(left + &number(right)?),
-                (None, Some(right)) => Some(number(left)? + &right),
+                (Some(left), Some(right)) => joined(&left, &right),
+                (Some(left), None) => joined(&left, &number(right)?),
+                (None, Some(right)) => joined(&number(left)?, &right),
                 (None, None) => None,
             }
         }

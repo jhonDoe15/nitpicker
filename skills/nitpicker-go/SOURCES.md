@@ -116,7 +116,7 @@ than the others, and this skill teaches its rules before an agent writes Go.
   `conditional-assertion-in-test`, `skipped-test-without-reason`, `switched-off-test`,
   `sleep-in-test`), in Go's forms: `if got != want { t.Errorf(...) }` is Go's assertion, so an `if`
   is a condition only when its body does not fail itself and nothing after it asserts; and the loop
-  decisions of #587 (constant counts and non-empty literal tables are fine; a table's cases run as
+  decisions of #587 (constant counts and non-empty literal tables are fine; a table's cases may run as
   `t.Run` subtests, the subtest form of the Go wiki's table-driven tests).
 - **Copied constants (#1045).** The copied-constant rule of the other presets (#720, #721) as
   `copied-constant-in-test`. Go names constants in MixedCaps, so instead of an `UPPER_SNAKE` filter it

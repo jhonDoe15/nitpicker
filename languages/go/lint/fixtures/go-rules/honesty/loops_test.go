@@ -29,7 +29,49 @@ func TestTableWithoutSubtests(t *testing.T) {
 	cases := []Order{{Lines: []int{1}}}
 	for _, order := range cases {
 		if _, err := Total(order); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, lines := range [][]int{{1}, {2}} {
+		if _, err := Total(Order{Lines: lines}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, lines := range [2][]int{} {
+		if _, err := Total(Order{Lines: lines}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestTableThatMayBeEmpty(t *testing.T) {
+	cases := map[string]Order{"one": {Lines: []int{1}}}
+	delete(cases, "one")
+	for _, order := range cases {
+		if _, err := Total(order); err != nil {
 			t.Fatal(err) // want conditional-assertion-in-test
+		}
+	}
+	found := []Order{{Lines: []int{1}}}
+	found = found[1:]
+	for _, order := range found {
+		if _, err := Total(order); err != nil {
+			t.Fatal(err) // want conditional-assertion-in-test
+		}
+	}
+	for _, order := range []Order{} {
+		if _, err := Total(order); err != nil {
+			t.Fatal(err) // want conditional-assertion-in-test
+		}
+	}
+}
+
+func TestConditionInTable(t *testing.T) {
+	for _, lines := range [][]int{{1}, {2}} {
+		if total, err := Total(Order{Lines: lines}); err == nil {
+			if total != 1 {
+				t.Error(total) // want conditional-assertion-in-test
+			}
 		}
 	}
 }

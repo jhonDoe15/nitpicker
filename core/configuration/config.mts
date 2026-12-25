@@ -1,12 +1,11 @@
 import { configError } from '../../shared/config.mts';
 import { KEYS } from './validate.mts';
 import { readLayeredConfig } from './layers/read-layered.mts';
-import {
-  rejectMissingBuildFiles,
-  rejectUndeclaredPreset,
-  rejectUnreadableSources,
-} from './project-checks/project-check-views.mts';
-import { listNames, rejectMissingConfiguredBuild } from './views/config-views.mts';
+import { rejectMissingConfiguredBuild } from './views/config-views.mts';
+import { rejectMissingBuildFiles } from './project-checks/project-markers.mts';
+import { rejectUndeclaredPreset } from './project-checks/preset-detection.mts';
+import { rejectUnreadableSources } from './project-checks/project-config.mts';
+import { listNames } from '../../shared/messages/messages.mts';
 import { textsOf, listOf, textOf } from '../../shared/values/readers.mts';
 import type { NitpickerConfig, ProjectOverlay } from '../../shared/values/config-types.mts';
 

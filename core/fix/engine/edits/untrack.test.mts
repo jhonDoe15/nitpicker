@@ -3,7 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fixtureGit, useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../diff/git/test-support/fixture-files.mts';
-import { applyFixes, createSnapshot } from '../../test-support/engine-views.mts';
+import { applyFixes } from '../../test-support/engine-views.mts';
+import { createSnapshot } from './snapshot.mts';
 import type { Edit } from '../../test-support/engine-views.mts';
 import { isTracked, untrackPath } from './untrack.mts';
 

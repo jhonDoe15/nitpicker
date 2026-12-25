@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import nitpicker.kotlinpsi.facts.predicates.SizeGuards;
 import nitpicker.kotlinpsi.facts.source.FileContext;
 import nitpicker.kotlinpsi.facts.tree.Frames;
 import nitpicker.kotlinpsi.facts.tree.Invocations;
@@ -41,6 +42,7 @@ public final class FrameData {
     data.putAll(hostData(lambda));
     data.put("line", context.nameLine(lambda));
     data.put("params", parameters(lambda.getValueParameters()));
+    data.put("checked", SizeGuards.checkedAt(lambda));
     return data;
   }
 
@@ -61,7 +63,9 @@ public final class FrameData {
         "params",
         parameters(List.of(each.getLoopParameter())),
         "range",
-        clip(range));
+        clip(range),
+        "checked",
+        SizeGuards.checkedAt(loop));
   }
 
   static Map<String, Object> hostData(KtExpression expression) {

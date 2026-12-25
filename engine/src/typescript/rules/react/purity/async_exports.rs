@@ -49,7 +49,7 @@ fn names_of(program: &Program) -> HashSet<String> {
 /// The names, or `None` when the file does not parse cleanly.
 fn read(file: &Path) -> Option<Arc<HashSet<String>>> {
     let Ok(bytes) = std::fs::read(file) else { return Some(Arc::default()) };
-    let text = String::from_utf8_lossy(&bytes).into_owned();
+    let text = crate::engine::encoding::typescript_lossy(&bytes);
     let path = file.to_string_lossy();
     with_side_parsed(&path, &text, |parsed| names_of(parsed.program)).map(Arc::new)
 }

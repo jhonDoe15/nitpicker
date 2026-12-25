@@ -71,10 +71,6 @@ func comparedBound(info *types.Info, test ast.Expr, receiver string, over bool) 
 	return ""
 }
 
-func inside(outer, inner ast.Node) bool {
-	return outer.Pos() <= inner.Pos() && inner.End() <= outer.End()
-}
-
 func leaves(block *ast.BlockStmt) bool {
 	if len(block.List) == 0 {
 		return false
@@ -94,7 +90,7 @@ func guardBound(info *types.Info, cursor inspector.Cursor, receiver string) stri
 	for ancestor := range cursor.Enclosing() {
 		switch typed := ancestor.Node().(type) {
 		case *ast.IfStmt:
-			if inside(typed.Body, node) {
+			if support.Contains(typed.Body, node) {
 				if bound := comparedBound(info, typed.Cond, receiver, true); bound != "" {
 					return bound
 				}
@@ -147,7 +143,7 @@ func shownAsText(info *types.Info, cursor inspector.Cursor, slice *ast.SliceExpr
 		if ast.Unparen(parent.X) == ast.Node(slice) {
 			other = parent.Y
 		}
-		if text, isConst := constString(info, other); isConst && ellipsis.MatchString(text) {
+		if text, isConst := support.ConstString(info, other); isConst && ellipsis.MatchString(text) {
 			return true
 		}
 	}

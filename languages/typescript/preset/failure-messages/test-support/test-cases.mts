@@ -2,7 +2,7 @@ import type { FailureMessageCase } from './typed/case-types.mts';
 import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { strictProductionRules } from '../../eslint-config/strict.mts';
-import { strictTestsConfig } from '../../eslint-config/strict-tests.mts';
+import { strictTestsConfig } from '../../eslint-config/test-support/strict-scopes.mts';
 
 const productionRulesConfig = [
   {
@@ -31,7 +31,7 @@ function testCase({
   allowed,
   filename = testFile,
 }: Omit<FailureMessageCase, 'config'>): FailureMessageCase {
-  return { name, config: strictTestsConfig(), filename, banned, allowed };
+  return { name, config: strictTestsConfig, filename, banned, allowed };
 }
 
 export const testFailureMessageCases: FailureMessageCase[] = [

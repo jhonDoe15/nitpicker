@@ -55,9 +55,6 @@ type OrderState = {
   readonly ordered: AnalyzerTask[];
 };
 
-const walk: (root: Frame, children: (frame: Frame) => readonly Frame[]) => Iterable<Frame> =
-  depthFirst;
-
 function isPositiveInteger(value: unknown): boolean {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1;
 }
@@ -213,15 +210,12 @@ export function dependencyOrder(
     ];
   }
   for (const task of tasks) {
-    for (const frame of walk({ task, exiting: false }, children)) {
+    for (const frame of depthFirst({ task, exiting: false }, children)) {
       visitTaskFrame(frame, state);
     }
   }
   return state.ordered;
 }
-
-const timeoutVariable: string = ANALYZER_TIMEOUT_VARIABLE;
-const allowanceVariable: string = SIZE_ALLOWANCE_VARIABLE;
 
 export function taskLimitEnvironment(
   task: Pick<AnalyzerTask, 'configuredTimeout' | 'timeoutMs' | 'sizeAllowanceMs'>,
@@ -229,8 +223,10 @@ export function taskLimitEnvironment(
 ): Record<string, string> {
   const allowance = task.sizeAllowanceMs ?? 0;
   return {
-    ...(task.configuredTimeout === true ? { [timeoutVariable]: String(task.timeoutMs) } : {}),
-    ...(allowance > 0 ? { [allowanceVariable]: String(allowance) } : {}),
+    ...(task.configuredTimeout === true
+      ? { [ANALYZER_TIMEOUT_VARIABLE]: String(task.timeoutMs) }
+      : {}),
+    ...(allowance > 0 ? { [SIZE_ALLOWANCE_VARIABLE]: String(allowance) } : {}),
     [OUTPUT_LIMIT_VARIABLE]: String(outputLimitBytes),
   };
 }

@@ -99,7 +99,7 @@ fn load(file: &Path) -> Module {
     let path = file.to_string_lossy();
     let extension = file.extension().and_then(|extension| extension.to_str());
     let known = extension.is_some_and(|extension| EXTENSIONS.contains(&extension));
-    let Some(text) = known.then(|| std::fs::read_to_string(file).ok()).flatten() else { return Module::default() };
+    let Some(text) = known.then(|| crate::engine::encoding::read_typescript(file).ok()).flatten() else { return Module::default() };
     let read = with_side_parsed(&path, &text, |parsed| read(parsed.program, is_javascript(&path)));
     read.unwrap_or(Module { unparsed: true, ..Module::default() })
 }

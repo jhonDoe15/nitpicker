@@ -2,11 +2,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { docsUrl as untypedDocsUrl } from '../../shared/messages/docs-url.mts';
+import { docsUrl } from '../../shared/messages/docs-url.mts';
 import { parseJson } from '../../shared/values/readers.mts';
 import { writeSnapshotReports } from './reporters.mts';
 
-const docsUrl: (page: string, anchor?: string) => string | undefined = untypedDocsUrl;
 const roots: string[] = [];
 const KNOWN = {
   tool: 'pmd',

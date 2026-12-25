@@ -7,13 +7,12 @@ import {
 import { foldMutants } from '../../../reporting/format/mutants.mts';
 import { RULE_IDS } from '../../../../../shared/policy.mts';
 
-const sentence: (entry: string, key?: string) => string = exceptionSentence;
 const label = (text: string) => text;
 
 const finding = (path: string, message: string) => ({ tool: 't', rule: 'r', path, message });
 
 const routed = (path: string, entry: Readonly<Record<string, unknown>>) =>
-  finding(path, `Fix it. ${sentence(JSON.stringify({ rule: 't/r', ...entry }))}`);
+  finding(path, `Fix it. ${exceptionSentence(JSON.stringify({ rule: 't/r', ...entry }))}`);
 
 describe('findings grouped by rule', () => {
   it('counts repeated findings without a location', () => {
@@ -29,7 +28,9 @@ describe('findings grouped by rule', () => {
     ];
     const merged = { rule: 't/r', paths: ['<path>'], packages: ['<package>'], reason: '...' };
 
-    expect(ruleGroupLines(findings, label).at(-1)).toBe(`    ${sentence(JSON.stringify(merged))}`);
+    expect(ruleGroupLines(findings, label).at(-1)).toBe(
+      `    ${exceptionSentence(JSON.stringify(merged))}`,
+    );
   });
 
   it('keeps a shared path suffix in the placeholder', () => {
@@ -39,14 +40,16 @@ describe('findings grouped by rule', () => {
     ];
     const merged = { rule: 't/r', paths: ['<path>/**'], reason: '...' };
 
-    expect(ruleGroupLines(findings, label).at(-1)).toBe(`    ${sentence(JSON.stringify(merged))}`);
+    expect(ruleGroupLines(findings, label).at(-1)).toBe(
+      `    ${exceptionSentence(JSON.stringify(merged))}`,
+    );
   });
 
   it.each([
     ['a sentence whose entry is not JSON', '{oops}'],
     ['a sentence whose entry is a list', '[1]'],
   ])('keeps %s in the message', (_name, entry) => {
-    const message = `Fix it. ${sentence(entry)}`;
+    const message = `Fix it. ${exceptionSentence(entry)}`;
 
     expect(withoutRoute(finding('a', message))['message']).toBe(message);
   });

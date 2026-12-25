@@ -1,6 +1,4 @@
-import { escapeRegExp as escapeRegExpJs } from '../../../../shared/paths/glob.mts';
-
-export const escapeRegExp: (value: string) => string = escapeRegExpJs;
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 
 function escaped(value: unknown): string {
   return escapeRegExp(String(value));

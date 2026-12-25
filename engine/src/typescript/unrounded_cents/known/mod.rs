@@ -88,7 +88,7 @@ impl Known {
                 known.components.insert(local.clone(), service);
             }
             let Some(file) = Modules::shared().followed(source, Path::new(parsed.path)) else { continue };
-            let Ok(text) = std::fs::read_to_string(&file) else { continue };
+            let Ok(text) = crate::engine::encoding::read_typescript(&file) else { continue };
             let path = file.to_string_lossy().into_owned();
             let Some(found) = with_side_parsed(&path, &text, |side| exports(&Nodes::of(side.program))) else {
                 continue;

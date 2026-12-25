@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RESTORE_SINON_PLUGIN, mochaArguments } from './mocha.mts';
-import { testOptions } from '../typed/test-options.mts';
+import { testOptions } from '../test-support/test-options.mts';
 import type { TestOptions } from '../typed/runner-types.mts';
 
 const PRODUCER = 'languages/typescript/preset/test-console/runners/mocha-capture.config.mjs';

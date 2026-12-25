@@ -9,7 +9,7 @@ import {
   uncoveredRun,
   workerCount,
 } from './test-run.mts';
-import { testOptions } from './typed/test-options.mts';
+import { testOptions } from './test-support/test-options.mts';
 
 let directory: string | undefined;
 

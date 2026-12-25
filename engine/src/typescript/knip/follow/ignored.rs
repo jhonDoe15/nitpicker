@@ -23,7 +23,7 @@ pub fn may_be_ignored(cwd: &Path, relative: &str) -> bool {
     }
     sources.push((cwd.join(".git/info/exclude"), None));
     sources.push((cwd.join(".gitignore"), None));
-    let read = |file: &Path| match std::fs::read_to_string(file) {
+    let read = |file: &Path| match crate::engine::encoding::read_typescript(file) {
         Ok(text) => Some(Some(text)),
         Err(_) if file.exists() => None,
         Err(_) => Some(None),

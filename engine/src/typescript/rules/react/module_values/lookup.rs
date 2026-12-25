@@ -41,7 +41,7 @@ enum Step {
 /// The facts, `Err(true)` when the file does not parse cleanly, `Err(false)` when it is not read at all.
 fn read_facts(file: &Path) -> Result<Arc<Facts>, bool> {
     let bytes = std::fs::read(file).map_err(|_| false)?;
-    let text = String::from_utf8_lossy(&bytes).into_owned();
+    let text = crate::engine::encoding::typescript_lossy(&bytes);
     if text.encode_utf16().count() > MAX_CHARACTERS {
         return Err(false);
     }

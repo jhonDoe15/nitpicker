@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { KIND_LABELS } from './taxonomy.mts';
-import { PRIORITY_KINDS, broadRuleCheck, primaryKind, priorityRank } from './finding-priority.mts';
+import { broadRuleCheck, primaryKind, priorityRank } from './finding-priority.mts';
 
 const isBroadRule = broadRuleCheck();
 
 describe('finding priority', () => {
   it('ranks every kind once, bug first and style last', () => {
-    expect(PRIORITY_KINDS.toSorted()).toEqual(KIND_LABELS.map(([label]) => label).toSorted());
-    expect(PRIORITY_KINDS[0]).toBe('bug');
-    expect(PRIORITY_KINDS.at(-1)).toBe('style');
+    const kinds = KIND_LABELS.map(([label]) => label);
+    const targeted = kinds.filter((kind) => kind !== 'style');
+
+    const ranks = targeted.map((kind) => priorityRank([kind]));
+
+    expect(ranks.toSorted((a, b) => a - b)).toEqual([...targeted.keys()]);
+    expect(priorityRank(['bug'])).toBe(0);
+    expect(Math.max(...kinds.map((kind) => priorityRank([kind])))).toBe(priorityRank(['style']));
   });
 
   it('ranks a finding by its first kind and ignores framework labels', () => {
@@ -25,7 +30,7 @@ describe('finding priority', () => {
   });
 
   it('puts a finding without a kind after every kind of its tier', () => {
-    expect(priorityRank(['react'])).toBe(PRIORITY_KINDS.length);
+    expect(priorityRank(['react'])).toBe(KIND_LABELS.length);
     expect(priorityRank([])).toBeLessThan(priorityRank(['bug'], true));
   });
 

@@ -122,21 +122,6 @@ func ruleOf(analyzer *analysis.Analyzer, diagnostic analysis.Diagnostic) (string
 	return rule, message
 }
 
-func ruleNames() []string {
-	var names []string
-	for _, analyzer := range analyzers() {
-		switch checks := catalog.Checks(analyzer.Name); {
-		case analyzer == gosecAnalyzer:
-			names = append(names, gosecRules()...)
-		case checks != nil:
-			names = append(names, checks...)
-		default:
-			names = append(names, ruleName(analyzer))
-		}
-	}
-	return names
-}
-
 func ruleName(analyzer *analysis.Analyzer) string {
 	return strings.ReplaceAll(analyzer.Name, "_", "-")
 }

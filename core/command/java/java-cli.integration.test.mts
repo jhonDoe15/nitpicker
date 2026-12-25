@@ -19,20 +19,13 @@ import {
 } from './test-support/java-cli-harness.mts';
 import { withHeadRunNotes, junitRunNotes, sarifRunNotes } from './test-support/run-notes.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
-import {
-  labelsOf,
-  linkSentence,
-  pickFields,
-  toolNames,
-  whereField,
-} from '../test-support/report-readers.mts';
-import { docsUrl as renderDocsUrl } from '../../../shared/messages/docs-url.mts';
+import { labelsOf, pickFields, toolNames, whereField } from '../test-support/report-readers.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
+import { docsUrl } from '../../../shared/messages/docs-url.mts';
 import { fieldOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
-
-const docsUrl: (page: string, anchor?: string) => string | undefined = renderDocsUrl;
 
 const EMPTY_JDEPS = { 'jdeps/jdeps.txt': '', 'jdeps/jdeps-classes.txt': '' };
 const addedField = unusedFieldMessage('added');

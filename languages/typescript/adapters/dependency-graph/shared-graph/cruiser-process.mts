@@ -64,18 +64,6 @@ function removeRequestDirectory(directory: string): void {
   untrackTemporaryPath(directory);
 }
 
-export function withGraphRequest<Result>(
-  request: GraphEntryRequest,
-  run: (spawnArguments: string[]) => Result,
-): Result {
-  const directory = requestDirectory();
-  try {
-    return run([...cruiserNodeArguments(), GRAPH_ENTRY, writtenRequest(request, directory)]);
-  } finally {
-    removeRequestDirectory(directory);
-  }
-}
-
 export async function withGraphRequestFile<Result>(
   request: GraphEntryRequest,
   run: (requestFile: string) => Promise<Result>,

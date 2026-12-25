@@ -100,7 +100,7 @@ fn is_factory<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> bool {
 
 fn exports_server(specifier: &str, containing: &str, name: &str) -> bool {
     let Some(file) = Modules::shared().project_file(specifier, Path::new(containing)) else { return false };
-    let Ok(text) = std::fs::read_to_string(&file) else {
+    let Ok(text) = crate::engine::encoding::read_typescript(&file) else {
         note_unread(&file);
         return false;
     };

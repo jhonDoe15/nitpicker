@@ -10,11 +10,11 @@ import { spawnInvocation } from '../run-fix.mts';
 import { defineRecipes } from '../test-support/engine-views.mts';
 import {
   GOOGLE_JAVA_CONFIG,
-  fakeJvmTools,
   fakePythonTools,
   jvmRecipes,
   todoRecipe,
 } from '../test-support/tool-views.mts';
+import { fakeJvmTools } from '../../../languages/java/fix/test-support/fake-jvm-tools.mts';
 import type { FixCliInput, ToolSet } from '../test-support/tool-views.mts';
 import type { FixtureRepository } from '../../command/test-support/fixture-types.mts';
 import { fieldAt } from '../../../scripts/json/fields.mts';

@@ -10,7 +10,7 @@ type Projects = readonly PlanProject[];
 type Claim = { readonly project: string; readonly own?: true; readonly reason?: string };
 type ToolchainContext = { readonly owner: PlanProject | undefined; readonly prefix: string };
 type Touch = { readonly owned: number; readonly reasons: readonly string[] };
-export type ToolchainImpact = (file: string) => ReadonlyMap<string, string> | undefined;
+type ToolchainImpact = (file: string) => ReadonlyMap<string, string> | undefined;
 type ClaimContext = {
   readonly projects: Projects;
   readonly prefix: string;

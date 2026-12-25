@@ -19,12 +19,6 @@ type CommandOptions = Record<BooleanOption, boolean> &
 
 export type ParsedArguments = CommandOptions & Omit<DrillDownOptions, 'remainingArguments'>;
 
-const closestSuggestion: (
-  argument: string,
-  candidates: readonly string[],
-  fallback: string,
-) => string = didYouMean;
-
 const FLAGS = new Map<string, { readonly property: BooleanOption; readonly value: boolean }>([
   ['--all', { property: 'all', value: true }],
   ['--details', { property: 'details', value: true }],
@@ -68,7 +62,7 @@ function readFlag(options: CommandOptions, argument: string): boolean {
 }
 
 export function missingPathHint(argument: string): string {
-  const suggestion = closestSuggestion(argument, [...SUBCOMMANDS, ...COMPARISON_OPTIONS], '');
+  const suggestion = didYouMean(argument, [...SUBCOMMANDS, ...COMPARISON_OPTIONS], '');
   return suggestion === '' ? '' : `${suggestion} ${HELP_POINTER}`;
 }
 

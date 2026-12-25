@@ -15,7 +15,7 @@ fn source_of(file: &Path) -> Option<Arc<String>> {
     if let Some(known) = SOURCES.lock().expect("lock").get(file) {
         return known.clone();
     }
-    let read = std::fs::read_to_string(file).ok().map(Arc::new);
+    let read = crate::engine::encoding::read_typescript(file).ok().map(Arc::new);
     SOURCES.lock().expect("lock").insert(file.to_path_buf(), read.clone());
     read
 }

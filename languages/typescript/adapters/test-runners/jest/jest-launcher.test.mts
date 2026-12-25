@@ -6,7 +6,7 @@ import { testTimeoutMs } from '../test-run.mts';
 import { TEST_CONSOLE_REPORT_PATH } from '../../quality-areas/reporting/test-report.mts';
 import { consoleProducerPath } from '../test-console-run.mts';
 import { createRunnerProjects } from '../test-support/runner-project.mts';
-import { areaOptions } from '../area-options.mts';
+import { areaOptions } from '../test-support/area-options.mts';
 import { coverageArguments } from './jest-coverage.mts';
 import { runJest } from './jest.mts';
 import { jestArguments } from './jest-launcher.mts';
