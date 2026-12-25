@@ -9,6 +9,13 @@ const service = owner('src/shop/CatalogService.java', 'CatalogService', {
 });
 const checkout = owner('src/shop/Checkout.java');
 const params = [{ name: 'sku', type: 'String' }];
+const FORWARDS =
+  'CatalogService only forwards: each of its 3 non-private methods passes its parameters unchanged ' +
+  'to Catalog (src/shop/Catalog.java) and returns the result, and other code already calls Catalog ' +
+  'directly. Use Catalog where CatalogService is used, or give CatalogService something to own ' +
+  '(a policy, a type change, a narrower surface). If this is intended, add ' +
+  '{"rule":"pass-through-module","paths":["src/shop/CatalogService.java"],"reason":"..."} ' +
+  'to "exceptions" in nitpicker.config.json.';
 
 function reach(kind: Reach) {
   return { exported: kind === 'public', ...(kind === 'packaged' ? { packaged: true } : {}) };
@@ -44,14 +51,13 @@ describe('pass-through-module over members that only their package can call', ()
     );
 
     expect(others).toEqual([]);
-    expect(message).toContain('each of its 3 non-private methods passes');
+    expect(message).toBe(FORWARDS);
   });
 
   it('counts public and package-private members together', () => {
     const found = messages(['public', 'packaged', 'packaged'], ['public', 'packaged', 'packaged']);
 
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain('non-private methods');
+    expect(found).toEqual([FORWARDS]);
   });
 
   it.each<[string, readonly Reach[], readonly Reach[]]>([

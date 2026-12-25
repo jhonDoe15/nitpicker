@@ -21,7 +21,7 @@ type Shop = {
 };
 
 function findingsOf({ files, main, tests = [] }: Shop) {
-  const sources = Object.entries(files).map(([name, body]) => [
+  const sources = Object.entries(files).map(([name, body]): [string, string] => [
     `${MAIN}/${name}.java`,
     `package shop;\n${body}`,
   ]);
@@ -46,6 +46,16 @@ const ISLAND: Shop = {
   ],
 };
 
+function unusedMessage(name: string, user: string) {
+  return (
+    `Class shop.${name} is not used: only shop.${user} uses it, and nothing uses shop.${user} otherwise. ` +
+    `⟦Delete these classes together.⟧ ` +
+    'Code outside this build is not seen. If this is intended, add ' +
+    `{"rule":"coupling/unused-class","paths":["${MAIN}/${name}.java"],"reason":"..."} ` +
+    'to "exceptions" in nitpicker.config.json.'
+  );
+}
+
 describe('classes that only use each other', () => {
   it('are reported, each with the class that uses it', () => {
     const findings = findingsOf(ISLAND);
@@ -54,8 +64,8 @@ describe('classes that only use each other', () => {
       `${MAIN}/Leaf.java:2 class:shop.Leaf`,
       `${MAIN}/Tree.java:2 class:shop.Tree`,
     ]);
-    expect(findings[0]?.message).toContain('only shop.Tree uses it, and nothing uses shop.Tree');
-    expect(findings[1]?.message).toContain('only shop.Leaf uses it, and nothing uses shop.Leaf');
+    expect(findings[0]?.message).toBe(unusedMessage('Leaf', 'Tree'));
+    expect(findings[1]?.message).toBe(unusedMessage('Tree', 'Leaf'));
   });
 
   it('are reported as a ring of three', () => {

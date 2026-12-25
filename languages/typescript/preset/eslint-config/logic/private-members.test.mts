@@ -18,7 +18,14 @@ const parserOptions = { project: './tsconfig.json', tsconfigRootDir: import.meta
 export default logicConfigFor(['src/**/*.ts'], parserOptions);
 `;
 const TSCONFIG = JSON.stringify({
-  compilerOptions: { noEmit: true, types: [], strict: true, target: 'es2023', module: 'nodenext' },
+  compilerOptions: {
+    noEmit: true,
+    types: [],
+    lib: ['es2023'],
+    strict: true,
+    target: 'es2023',
+    module: 'nodenext',
+  },
   include: ['src'],
 });
 

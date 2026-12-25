@@ -33,8 +33,11 @@ describe('a prop that callers pass and the component never reads', () => {
     expect(findings.map(({ rule, location }) => [rule, location?.line])).toEqual([
       ['unused-prop', 3],
     ]);
-    expect(findings[0]?.message).toContain(
-      'No code in `Part` reads the prop `tone`, but callers pass it. Remove it from the props type and from the callers, or use it.',
+    expect(findings[0]?.message).toBe(
+      'No code in `Part` reads the prop `tone`, but callers pass it. ' +
+        'Remove it from the props type and from the callers, or use it. If this is intended, add ' +
+        `{"rule":"unused-prop","paths":["${PART}"],"reason":"..."} ` +
+        'to "exceptions" in nitpicker.config.json.',
     );
   });
 
