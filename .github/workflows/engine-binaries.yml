@@ -74,7 +74,7 @@ jobs:
           missing() { echo "::error::$1 is the C library's"; exit 1; }
           own=$(field mi_malloc 1)
           { [ -n "$own" ] && [ "$(field malloc 1)" = "$own" ]; } || missing malloc
-          [ "$((16#0$(field memcmp 2)))" -gt 64 ] || missing memcmp
+          [ "$((16#0$(field memcmp 2) + 16#0$(field bcmp 2)))" -gt 64 ] || missing memcmp
           if [ "$NAME" = linux-x64 ]; then [ -n "$(field memcpy 3)" ] || missing memcpy; fi
       - uses: actions/upload-artifact@v7.0.2
         with:

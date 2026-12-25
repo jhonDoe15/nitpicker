@@ -5,28 +5,28 @@ mod copy;
 
 #[cfg(target_env = "musl")]
 mod exported {
-    use std::ffi::c_int;
+    use std::ffi::{c_int, c_void};
 
     #[cfg(target_arch = "x86_64")]
     #[unsafe(no_mangle)]
-    unsafe extern "C" fn memcpy(to: *mut u8, from: *const u8, count: usize) -> *mut u8 {
-        unsafe { super::copy::forward(to, from, count) }
+    unsafe extern "C" fn memcpy(to: *mut c_void, from: *const c_void, count: usize) -> *mut c_void {
+        unsafe { super::copy::forward(to.cast(), from.cast(), count) }
         to
     }
 
     #[unsafe(no_mangle)]
-    unsafe extern "C" fn memmove(to: *mut u8, from: *const u8, count: usize) -> *mut u8 {
-        unsafe { super::copy::either_way(to, from, count) }
+    unsafe extern "C" fn memmove(to: *mut c_void, from: *const c_void, count: usize) -> *mut c_void {
+        unsafe { super::copy::either_way(to.cast(), from.cast(), count) }
         to
     }
 
     #[unsafe(no_mangle)]
-    unsafe extern "C" fn memcmp(left: *const u8, right: *const u8, count: usize) -> c_int {
-        unsafe { super::compare::order(left, right, count) }
+    unsafe extern "C" fn memcmp(left: *const c_void, right: *const c_void, count: usize) -> c_int {
+        unsafe { super::compare::order(left.cast(), right.cast(), count) }
     }
 
     #[unsafe(no_mangle)]
-    unsafe extern "C" fn bcmp(left: *const u8, right: *const u8, count: usize) -> c_int {
-        unsafe { super::compare::order(left, right, count) }
+    unsafe extern "C" fn bcmp(left: *const c_void, right: *const c_void, count: usize) -> c_int {
+        unsafe { super::compare::order(left.cast(), right.cast(), count) }
     }
 }
