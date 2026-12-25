@@ -10,6 +10,10 @@ class Case {
             throw new IllegalArgumentException("order");
         } else { // reported
             System.out.println(order);
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
         }
     }
 }
@@ -24,21 +28,12 @@ class Case {
         if (total > 100) {
             return total - 10;
         } else { // reported
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
             return total;
         }
-    }
-}
-## without braces
-package shop;
-
-import java.util.*;
-import java.util.function.*;
-
-class Case {
-    int price(int total) {
-        if (total > 100)
-            return total - 10;
-        else return total; // reported
     }
 }
 ## else after continue
@@ -54,6 +49,10 @@ class Case {
                 continue;
             } else { // reported
                 System.out.println(name);
+                if (System.nanoTime() > 0) {
+                    System.gc();
+                }
+                System.out.flush();
             }
         }
     }
@@ -72,61 +71,13 @@ class Case {
                 break;
             } else { // reported
                 sum += size;
+                if (System.nanoTime() > 0) {
+                    System.gc();
+                }
+                System.out.flush();
             }
         }
         return sum;
-    }
-}
-## work before the return
-package shop;
-
-import java.util.*;
-import java.util.function.*;
-
-class Case {
-    int price(int total) {
-        if (total > 100) {
-            int reduced = total - 10;
-            System.out.println(reduced);
-            return reduced;
-        } else { // reported
-            System.out.println(total);
-        }
-        return total;
-    }
-}
-## chain where every branch leaves
-package shop;
-
-import java.util.*;
-import java.util.function.*;
-
-class Case {
-    String size(int total) {
-        if (total > 100) {
-            return "large";
-        } else if (total > 10) { // reported
-            return "medium";
-        } else {
-            return "small";
-        }
-    }
-}
-## chain whose last branch falls through
-package shop;
-
-import java.util.*;
-import java.util.function.*;
-
-class Case {
-    void size(int total) {
-        if (total < 0) {
-            throw new IllegalArgumentException("total");
-        } else if (total > 10) { // reported
-            System.out.println("medium");
-        } else {
-            System.out.println("small");
-        }
     }
 }
 ## branch that ends in a return after an if
@@ -144,6 +95,10 @@ class Case {
             return total;
         } else { // reported
             System.out.println(total);
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
         }
         return 0;
     }
@@ -162,6 +117,10 @@ class Case {
             throw new IllegalArgumentException("size");
         } else { // reported
             this.size = size;
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
         }
     }
 
@@ -170,6 +129,10 @@ class Case {
             if (total > 10) {
                 return "many";
             } else { // reported
+                if (System.nanoTime() > 0) {
+                    System.gc();
+                }
+                System.out.flush();
                 return "few";
             }
         };
@@ -188,6 +151,10 @@ class Case {
                 if (total > 10) {
                     yield "large";
                 } else { // reported
+                    if (System.nanoTime() > 0) {
+                        System.gc();
+                    }
+                    System.out.flush();
                     yield "small";
                 }
             }
@@ -212,6 +179,10 @@ class Case {
         } else { // reported
             int reduced = total - 10;
             System.out.println(reduced);
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
         }
         return 0;
     }

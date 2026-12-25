@@ -153,3 +153,214 @@ class Case {
         }
     }
 }
+## without braces
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    int price(int total) {
+        if (total > 100)
+            return total - 10;
+        else return total;
+    }
+}
+## chain where every branch leaves
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total) {
+        if (total > 100) {
+            return "large";
+        } else if (total > 10) {
+            return "medium";
+        } else {
+            return "small";
+        }
+    }
+}
+## chain whose last branch falls through
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    void size(int total) {
+        if (total < 0) {
+            throw new IllegalArgumentException("total");
+        } else if (total > 10) {
+            System.out.println("medium");
+        } else {
+            System.out.println("small");
+        }
+    }
+}
+## short else
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    void print(int total) {
+        if (total > 100) {
+            return;
+        } else {
+            if (total > 1) {
+                total--;
+            }
+            System.out.println(total);
+        }
+    }
+}
+## long else without control flow
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    void print(int total) {
+        if (total > 100) {
+            return;
+        } else {
+            total++;
+            total++;
+            System.out.println(total);
+        }
+    }
+}
+## long branch before the else
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    void print(int total) {
+        if (total > 100) {
+            total++;
+            total++;
+            return;
+        } else {
+            if (total > 0) {
+                total--;
+            }
+            total++;
+            System.out.println(total);
+        }
+    }
+}
+## condition that is negated
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    void print(int total, boolean ready) {
+        if (!ready) {
+            return;
+        } else {
+            if (total > 0) {
+                total--;
+            }
+            total++;
+            System.out.println(total);
+        }
+    }
+}
+## name declared in a later group of a switch
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    void print(int total) {
+        switch (total) {
+            case 1:
+                if (total > 0) {
+                    break;
+                } else {
+                    int y = 1;
+                    if (y > 0) {
+                        y--;
+                    }
+                    System.out.println(y);
+                }
+            case 2:
+                int y = 2;
+                System.out.println(y);
+        }
+    }
+}
+## local that hides a field read later
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    int count;
+    void print(int total) {
+        if (total > 100) {
+            return;
+        } else {
+            int count = 1;
+            if (total > 0) {
+                count--;
+            }
+            System.out.println(count);
+        }
+        System.out.println(count);
+    }
+}
+## local class declared again later
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    void print(int total) {
+        if (total > 100) {
+            return;
+        } else {
+            class Note {}
+            if (total > 0) {
+                total--;
+            }
+            System.out.println(new Note());
+        }
+        class Note {}
+        System.out.println(new Note());
+    }
+}
+## work before the return
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    int price(int total) {
+        if (total > 100) {
+            int reduced = total - 10;
+            System.out.println(reduced);
+            return reduced;
+        } else {
+            System.out.println(total);
+            if (System.nanoTime() > 0) {
+                System.gc();
+            }
+            System.out.flush();
+        }
+        return total;
+    }
+}
