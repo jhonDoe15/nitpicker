@@ -83,13 +83,21 @@ function changedValueRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEn
   ];
 }
 
-function paymentAmountRule(id: string): RuleEntry {
-  return {
-    id,
-    ...IN_SCRIPTS,
-    limit:
-      'report-only: an amount that a server handler takes from the request, followed through the project to a Stripe, PayPal, Razorpay or Mercado Pago payment, where the request shows that something is bought (a value named like a price, an entry of a list, or the id or name of a product, order or plan); amounts the buyer may choose (donations, tips, gift cards, top-ups), values compared with a price or limit the server knows, routes that only staff or a signed caller can use, and code the rule cannot read are left alone',
-  };
+function requestHandlerRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
+  return [
+    {
+      id: ids.skippedRequestValidation,
+      ...IN_TYPESCRIPT,
+      limit:
+        'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type`, of a class bound as a list, of a type that is gone in the compiled code, and of handlers or messages that no `ValidationPipe` reaches in an application; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
+    },
+    {
+      id: ids.paymentAmountFromRequest,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: an amount that a server handler takes from the request, followed through the project to a Stripe, PayPal, Razorpay or Mercado Pago payment, where the request shows that something is bought (a value named like a price, an entry of a list, or the id or name of a product, order or plan); amounts the buyer may choose (donations, tips, gift cards, top-ups), values compared with a price or limit the server knows, routes that only staff or a signed caller can use, and code the rule cannot read are left alone',
+    },
+  ];
 }
 
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
@@ -133,13 +141,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       limit:
         'report-only: a function that assigns, counts, deletes, merges or calls an array, `Map` or `Set` method on an object or array literal, an instance of a class of the project or such a class that another module of the same package exports; libraries, other workspace packages, factory results, setters, own methods, watched stores, own copies, holders whose only property is `current` or `value`, decorated and `$state` fields, elements reached through a loop, start-up files (by their default names), stories, tests, test helpers and mocks are left alone',
     },
-    {
-      id: ids.skippedRequestValidation,
-      ...IN_TYPESCRIPT,
-      limit:
-        'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type`, of a class bound as a list, of a type that is gone in the compiled code, and of handlers or messages that no `ValidationPipe` reaches in an application; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
-    },
+    ...requestHandlerRules(ids),
     ...changedValueRules(ids),
-    paymentAmountRule(ids.paymentAmountFromRequest),
   ];
 }
