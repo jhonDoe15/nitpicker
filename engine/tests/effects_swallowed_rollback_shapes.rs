@@ -119,9 +119,9 @@ shapes!(same_transaction, "Settings", 1: repository_of_the_same_manager query_fa
 shapes!(before_the_proxy, "Settings.AtStart", 0: prepare after_properties_set);
 shapes!(version_not_known, "Settings.CallsHidden", 0: method_not_public older_annotation);
 shapes!(written_at_the_commit, "Saves", 0:
-    row_with_its_id loaded_for_a_helper keep loaded_by_another_bean loaded_list
+    row_with_its_id row_made_with_its_id loaded_for_a_helper keep loaded_by_another_bean loaded_list
 );
-shapes!(written_at_once, "Saves", 1: new_row);
+shapes!(written_at_once, "Saves", 1: new_row row_made_without_an_id);
 
 #[test]
 fn each_finding_is_at_a_marked_line_and_nowhere_else() {

@@ -13,6 +13,13 @@ public class Row {
 
     private String code;
 
+    public Row() {}
+
+    public Row(Long id, String code) {
+        this.id = id;
+        this.code = code;
+    }
+
     public void setId(Long id) {
         this.id = id;
     }

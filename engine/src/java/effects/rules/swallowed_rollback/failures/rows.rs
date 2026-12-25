@@ -4,7 +4,7 @@
 use super::callers::{Callers, Place};
 use crate::java::bytecode::class::ClassFile;
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::{ARETURN, NEW, PUTFIELD};
+use crate::java::bytecode::code::opcodes::{ACONST_NULL, ARETURN, NEW, PUTFIELD};
 use crate::java::bytecode::descriptor::{self, object_name};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations::{self, Annotated};
@@ -65,6 +65,12 @@ fn changed(flow: &MethodFlow, slot: u32) -> bool {
     })
 }
 
+/// Whether the argument of the call is written as `null`.
+fn null(flow: &MethodFlow, at: usize, position: usize) -> bool {
+    let sources = flow.argument(at, position).unwrap_or_default();
+    !sources.is_empty() && sources.iter().all(|source| flow.is(*source as usize, ACONST_NULL))
+}
+
 /// The position and class of the parameter in the slot.
 fn parameter(flow: &MethodFlow, slot: u32) -> Option<(usize, Option<String>)> {
     let kinds = descriptor::arguments(&flow.def().desc);
@@ -105,24 +111,25 @@ impl<'a> Rows<'a> {
                 let name = call.name.to_lowercase();
                 name == format!("set{}", id.to_lowercase()) || name == id.to_lowercase()
             };
-            (descriptor::argument_count(&call.desc) > 0 && ids.iter().any(named))
-                || (&*call.name == "<init>" && self.writes(&call.owner, &call.desc, &ids))
+            (descriptor::argument_count(&call.desc) > 0 && ids.iter().any(named) && !null(flow, index, 0))
+                || (&*call.name == "<init>" && self.writes(flow, index, call, &ids))
         };
         (!(0..flow.len()).any(sets)).then_some(kind)
     }
 
-    /// Whether the constructor stores one of its parameters in one of the fields.
-    fn writes(&self, owner: &str, desc: &str, fields: &[String]) -> bool {
-        let Some((owner, method)) = self.program.declaration(owner, "<init>", desc) else { return true };
+    /// Whether the constructor called at the node stores one of its arguments, other than `null`, in one of the fields.
+    fn writes(&self, flow: &MethodFlow, at: usize, call: &Member, fields: &[String]) -> bool {
+        let Some((owner, method)) = self.program.declaration(&call.owner, "<init>", &call.desc) else { return true };
         let body = self.program.flow(&owner, method);
-        (0..body.len()).any(|at| {
-            body.is(at, PUTFIELD)
-                && body.field(at).is_some_and(|field| fields.iter().any(|id| **id == *field.name))
-                && body
-                    .operands(at)
-                    .last()
-                    .is_some_and(|value| !Origins::new(&body).identity(Some(value)).parameters.is_empty())
-        })
+        let handed = |slot: &u32| parameter(&body, *slot).is_some_and(|(position, _)| !null(flow, at, position));
+        let stores = |node: usize| {
+            body.is(node, PUTFIELD)
+                && body.field(node).is_some_and(|field| fields.iter().any(|id| **id == *field.name))
+                && body.operands(node).last().is_some_and(|value| {
+                    Origins::new(&body).identity(Some(value)).parameters.items().iter().any(handed)
+                })
+        };
+        (0..body.len()).any(stores)
     }
 
     /// The class of the row when the value can only be a new one.

@@ -51,6 +51,24 @@ public class Saves {
     }
 
     @Transactional
+    public void rowMadeWithoutAnId(String code) {
+        try {
+            rows.save(new Row(null, code)); // reported
+        } catch (DataIntegrityViolationException e) {
+            LOG.warn("taken", e);
+        }
+    }
+
+    @Transactional
+    public void rowMadeWithItsId(Long id, String code) {
+        try {
+            rows.save(new Row(id, code));
+        } catch (DataIntegrityViolationException e) {
+            LOG.warn("taken", e);
+        }
+    }
+
+    @Transactional
     public void rowWithItsId(Long id, String code) {
         Row row = new Row();
         row.setId(id);
