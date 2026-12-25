@@ -69,6 +69,13 @@ fn rarer_shapes_are_judged_like_the_common_ones() {
     assert_marked("branches.ts");
 }
 
+/// A `get...` call that is returned or awaited asks a second source, unless it only reads a field or a constant. Ending
+/// another object's connection or request, and calling what throws, handle the failure too.
+#[test]
+fn a_getter_that_asks_again_and_a_recovery_on_another_object_are_silent() {
+    assert_marked("second-source.ts");
+}
+
 /// The caught value may go through locals, conversions and checks of its shape: when all of it ends in a log, it is
 /// swallowed. Returned, stored, sent on or told apart by kind, it is not.
 #[test]

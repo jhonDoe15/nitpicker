@@ -76,3 +76,10 @@ fn commons_logging_and_a_generated_logger_are_logs() {
 fn what_a_catch_does_not_own_is_not_a_log() {
     assert_marked("ReviewFixes.java");
 }
+
+/// A `get...` call with arguments that is returned or kept asks a second source, and so does one kept in a local first.
+/// Ending another object's connection and calling what throws handle the failure. A plain getter does not.
+#[test]
+fn a_getter_that_asks_again_and_a_recovery_on_another_object_are_silent() {
+    assert_marked("SecondSource.java");
+}

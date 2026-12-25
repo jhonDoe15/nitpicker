@@ -1,9 +1,16 @@
-import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { caughtReferences } from './catch-handling/catch-shapes.mts';
 import { isUsed } from './silent-catch/flow.mts';
 import { patternNames } from './silent-catch/support/names.mts';
 import { onlyParsesText } from './silent-catch/parse.mts';
-import { keepsFailure, recovers, tellsListener } from './silent-catch/recovery.mts';
+import {
+  endsOrThrows,
+  keepsFailure,
+  recovers,
+  returnsSecondSource,
+  tellsListener,
+} from './silent-catch/recovery.mts';
 import type { SourceCode } from '../typed/node-views.mts';
 import {
   type Assignment,
@@ -97,7 +104,16 @@ function reportsFailure(node: TSESTree.CallExpression): boolean {
     passesNewError(node) ||
     recordsFailureState(node) ||
     keepsFailure(node) ||
-    tellsListener(node)
+    tellsListener(node) ||
+    endsOrThrows(node)
+  );
+}
+
+function recoversOnReturn(sourceCode: SourceCode, node: TSESTree.ReturnStatement): boolean {
+  const handler = ancestorsOf(node).find((outer) => outer.type === AST_NODE_TYPES.CatchClause);
+  return (
+    recovers(sourceCode, node) ||
+    (handler !== undefined && returnsSecondSource(sourceCode, node, handler))
   );
 }
 
@@ -114,7 +130,7 @@ function handlingVisitors(open: Entry[], sourceCode: SourceCode): TSESLint.RuleL
       markHandled(open);
     },
     ReturnStatement(node) {
-      if (isFailureReturn(node) || isBooleanFailureReturn(node) || recovers(sourceCode, node)) {
+      if (isFailureReturn(node) || isBooleanFailureReturn(node) || recoversOnReturn(sourceCode, node)) {
         markHandled(open);
       }
     },

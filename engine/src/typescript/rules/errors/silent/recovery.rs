@@ -22,12 +22,16 @@ static NOT_RECOVERY: LazyLock<Regex> = LazyLock::new(|| {
         r"^(?:cleanup|cleanUp|close|dispose|release|clear|stop|teardown|tearDown)(?:$|[A-Z_0-9])|^(?:empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList",
         r"|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal|size|length|success|ok|just|completedFuture",
         r"|noContent|fail|map|filter|slice|join|split|trim|concat|from|stringify|keys|values|entries|freeze|assign",
-        r"|String|Number|Boolean|Array|Object)$|^(?:get|is|has|to|empty|format)[A-Z]|[Dd]efault|^(?:assert|print|log",
+        r"|String|Number|Boolean|Array|Object)$|^(?:is|has|to|empty|format)[A-Z]|[Dd]efault|^(?:assert|print|log",
         r"|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify",
         r"|emit|dispatch)",
     ))
     .expect("names")
 });
+static GETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^get[A-Z]").expect("getter"));
+static THROWS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:assertNever|unreachable|(?:re)?[tT]hrow(?:[A-Z]\w*)?)$").expect("throws"));
+const ENDS: [&str; 3] = ["abort", "destroy", "terminate"];
 static SETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^set[A-Z]").expect("setter"));
 static TIMER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^set(?:Timeout|Immediate|Interval)$").expect("timer"));
 static FAILURES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)fail|reject|error|invalid|skip|problem").expect("list"));
@@ -87,6 +91,46 @@ fn recovers_by_name<'s>(logs: &Logs<'_, '_, 's>, call: Node<'s>) -> bool {
     !NOT_RECOVERY.is_match(&name) && !setter && !logs.is_log(call)
 }
 
+fn only_reads(function: Node) -> bool {
+    let Some(body) = function.node("body") else { return false };
+    let answer = match body.kind() {
+        "BlockStatement" => match body.nodes("body").as_slice() {
+            [only] if only.is("ReturnStatement") => only.node("argument"),
+            _ => return false,
+        },
+        _ => Some(body),
+    };
+    answer.is_none_or(|value| value.descendants().into_iter().all(|node| !is_call(node)))
+}
+
+fn asks_a_source<'s>(logs: &Logs<'_, '_, 's>, call: Node<'s>, waited: bool) -> bool {
+    if !callee_name(call).is_some_and(|name| GETTER.is_match(&name)) {
+        return true;
+    }
+    match logs.local_function(call) {
+        Some(function) => !only_reads(function),
+        None => waited || own_call(call) || !call.nodes("arguments").is_empty(),
+    }
+}
+
+pub fn ends_or_throws(call: Node) -> bool {
+    let Some(name) = callee_name(call) else { return false };
+    let other = call.node("callee").map(unwrap).filter(|callee| callee.is("MemberExpression"));
+    let another = other.and_then(|callee| callee.node("object")).is_some_and(|object| !object.is("ThisExpression"));
+    let ends = ENDS.contains(&name.as_str()) || (name == "close" && !call.nodes("arguments").is_empty());
+    THROWS.is_match(&name) || (another && ends)
+}
+
+pub fn returns_a_second_source<'s>(logs: &Logs<'_, '_, 's>, statement: Node<'s>, handler: Node<'s>) -> bool {
+    let Some(returned) = statement.node("argument").map(unwrap).filter(|value| value.is("Identifier")) else { return false };
+    let Some(symbol) = logs.scopes.variable_named(returned) else { return false };
+    logs.scopes.defs(symbol).into_iter().any(|definition| {
+        let init = definition.node.node("init").map(unwrap).filter(|init| init.is("AwaitExpression"));
+        let call = init.map(awaited).filter(|call| call.is("CallExpression"));
+        handler.contains(definition.name) && call.is_some_and(|call| recovers_by_name(logs, call) && asks_a_source(logs, call, true))
+    })
+}
+
 fn awaited(value: Node) -> Node {
     let mut value = unwrap(value);
     while value.is("AwaitExpression") || (value.is("UnaryExpression") && value.text("operator").as_deref() == Some("void")) {
@@ -108,8 +152,12 @@ pub fn recovers<'s>(logs: &Logs<'_, '_, 's>, statement: Node<'s>) -> bool {
         "ExpressionStatement" => "expression",
         _ => return false,
     };
-    let Some(call) = statement.node(key).map(awaited).filter(|call| call.is("CallExpression")) else { return false };
-    (statement.is("ReturnStatement") || own_call(call)) && recovers_by_name(logs, call)
+    let Some(value) = statement.node(key).map(unwrap) else { return false };
+    let Some(call) = Some(awaited(value)).filter(|call| call.is("CallExpression")) else { return false };
+    let waited = value.is("AwaitExpression");
+    let returned = statement.is("ReturnStatement");
+    let discarded_getter = !returned && !waited && callee_name(call).is_some_and(|name| GETTER.is_match(&name));
+    !discarded_getter && (returned || own_call(call)) && recovers_by_name(logs, call) && asks_a_source(logs, call, waited)
 }
 
 fn says_failed(value: Node) -> bool {
