@@ -6,8 +6,8 @@ import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/
 import { callUntyped } from '../../../adapters/typed/java-values.mts';
 import { reportModuleProjects } from '../../project-wide.mts';
 import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
-import { GRADLE_PLAN_FILE, PLANNED_FILE, pollsWhile } from '../reuse-files.mts';
-import { reviewRequest } from '../reuse-request.mts';
+import { PLANNED_FILE, pollsWhile } from '../reuse-files.mts';
+import { reuseRequest, REUSE_PART, reviewRequest } from '../reuse-request.mts';
 import { hasManySources } from '../reuse-start.mts';
 
 const PLAN_POLL_MS = 100;
@@ -24,8 +24,7 @@ function readJson(file: string): unknown {
   return parsed.kind === 'json' ? parsed.value : undefined;
 }
 
-function awaitPlan(folder: string): unknown {
-  const plan = path.join(folder, GRADLE_PLAN_FILE);
+function awaitPlan(plan: string, folder: string): unknown {
   const supervisor = process.ppid;
   for (const milliseconds of pollsWhile(() => !existsSync(plan), PLAN_POLL_MS)) {
     if (process.ppid !== supervisor || !existsSync(folder)) {
@@ -53,27 +52,35 @@ function plannedProjects(reportBase: string, plan: unknown): readonly unknown[] 
   if (modules.length === 0 || modules.some(({ reportRoot }) => reportRoot === undefined)) {
     return undefined;
   }
-  return listOf(callUntyped(reportModuleProjects, modules, 'root'));
+  const projects = listOf(callUntyped(reportModuleProjects, modules, 'root'));
+  return projects.map((project, index) => ({
+    ...fieldsOf(project),
+    published: modules[index]?.manifest['published'],
+  }));
 }
 
 /**
- * The review request a planned run computes: it waits for the module plan Gradle writes, then
- * reads the projects from it as `startGradleReuse` reads them from Gradle's report. Undefined
- * when the plan holds no module or too few sources, as `startGradleReuse` would skip the run.
+ * The request a planned run computes: it waits for the module plan Gradle writes, then reads the
+ * projects from it as `startGradleReuse` reads them from Gradle's report. Undefined when the plan
+ * holds no module or too few sources, as `startGradleReuse` would skip the run.
  */
-export function plannedReviewRequest(folder: string): string | undefined {
+export function plannedRunRequest(folder: string): string | undefined {
   const planned = readJson(path.join(folder, PLANNED_FILE));
   if (planned === undefined) {
     return undefined;
   }
   const projectRoot = textOf(fieldOf(planned, 'projectRoot'));
-  const projects = plannedProjects(textOf(fieldOf(planned, 'reportBase')), awaitPlan(folder));
+  const plan = awaitPlan(textOf(fieldOf(planned, 'planFile')), folder);
+  const projects = plannedProjects(textOf(fieldOf(planned, 'reportBase')), plan);
   if (projects === undefined || !hasManySources(projectRoot, projects)) {
     return undefined;
   }
-  return reviewRequest(projectRoot, {
+  const inputs = {
     projects,
     kotlin: fieldOf(planned, 'kotlin') === true,
     policy: fieldsOf(fieldOf(planned, 'policy')),
-  });
+  };
+  return fieldOf(planned, 'part') === REUSE_PART
+    ? reuseRequest(projectRoot, inputs)
+    : reviewRequest(projectRoot, inputs);
 }
