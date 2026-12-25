@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { ReportEntry } from '../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import { normalizeGitPath } from '../git/normalize.mts';

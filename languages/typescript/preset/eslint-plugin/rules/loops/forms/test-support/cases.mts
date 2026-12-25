@@ -33,7 +33,7 @@ const STORE = [
 const HEADER = [
   "import type { Knex } from 'knex';",
   "import type { PrismaClient } from '@prisma/client';",
-  "import { chunk, claimNext, fetchRemote } from '../store';",
+  "import { chunk, claimNext, fetchRemote } from './store';",
   'declare const db: Knex;',
   'declare const prisma: PrismaClient;',
   'declare const _: any;',

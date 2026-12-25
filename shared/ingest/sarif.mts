@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { fieldOf, listOf, parseJson, isPlainObject } from '../values/readers.mts';
+import { fieldOf, listOf, isPlainObject } from '../values/readers.mts';
 import type { Finding } from '../values/findings.mts';
 import { IDENTITY_DIGEST_LENGTH } from './report-records.mts';
 import { normalizeUri } from './sarif/uri.mts';

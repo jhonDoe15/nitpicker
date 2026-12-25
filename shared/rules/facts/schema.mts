@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import {
   isBoolean,
   isCount,
@@ -19,7 +18,7 @@ import {
   type DesignList,
 } from '../design/schema/design-shapes.mts';
 import { designReferenceProblem } from '../design/schema/design-references.mts';
-import { fieldOf, listOf, messageOf } from '../../values/readers.mts';
+import { fieldOf, listOf } from '../../values/readers.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { Facts } from './typed/fact-types.mts';
 
