@@ -4,6 +4,7 @@
 //! type), an interface method that holds one (the interface's name: a lambda implements it without naming it), or a
 //! type the file writes itself. Members and classes whose declarations name such a class count too, to a fixed point.
 //! These are the sources' names; `ClassFileNames` holds the class files' (see `super_wildcards::class_file_names`).
+mod rounds;
 mod words;
 
 pub use words::has_word;
@@ -15,6 +16,7 @@ use crate::engine::source::{SourceFile, children, parent, walk};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
+use rounds::settled;
 use words::Sought;
 
 /// Where an unsafe source site reaches other files from.
@@ -248,21 +250,7 @@ pub(super) fn collect(files: &[SourceFile], scopes: &[FileScope], index: &TypeIn
             }
         }
     }
-    let mut searched = HashSet::new();
-    loop {
-        let simple = found.classes.iter().map(|name| name.rsplit('.').next().unwrap_or(name));
-        let dirty: HashSet<String> = simple.filter(|name| !searched.contains(*name)).map(String::from).collect();
-        if dirty.is_empty() {
-            found.names.extend(searched);
-            return Some(found);
-        }
-        for more in naming(files, scopes, &dirty) {
-            let more = more?;
-            found.names.extend(more.names);
-            found.classes.extend(more.classes);
-        }
-        searched.extend(dirty);
-    }
+    settled(found, |dirty| naming(files, scopes, dirty))
 }
 
 /// What each file declares with a name of `dirty`, or `None` for one whose unicode escapes can change what is read.

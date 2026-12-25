@@ -7,12 +7,15 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use tree_sitter::Node;
 
+const PASS: &str = "test-modules";
+
 #[derive(Default)]
 pub struct TestModules(Vec<PathBuf>);
 
 impl TestModules {
     pub fn of(files: &[Listed]) -> TestModules {
-        let (test, other): (Vec<_>, Vec<_>) = files.par_iter().filter_map(declared).map(|found| (found.test, found.other)).unzip();
+        let read = |listed: &Listed| crate::engine::guard::file(PASS, &listed.shown, || declared(listed)).ok().flatten();
+        let (test, other): (Vec<_>, Vec<_>) = files.par_iter().filter_map(read).map(|found| (found.test, found.other)).unzip();
         let other: HashSet<PathBuf> = other.into_iter().flatten().collect();
         TestModules(test.into_iter().flatten().filter(|module| !other.contains(module)).collect())
     }

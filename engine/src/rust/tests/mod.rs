@@ -52,6 +52,26 @@ fn listed(path: std::path::PathBuf) -> super::context::Listed {
 }
 
 #[test]
+fn a_listed_file_is_parsed_once_for_all_that_ask() {
+    let root = std::env::temp_dir().join(format!("nitpicker-rust-listed-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("src")).expect("folder");
+    std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"shop\"\nedition = \"2021\"\n").expect("manifest");
+    let lib = root.join("src").join("lib.rs");
+    let text = "pub enum Kind { A, B, C }\npub fn fee(kind: Kind) -> bool { matches!(kind, Kind::A | Kind::B) }\n#[cfg(test)]\nmod checks;\n";
+    std::fs::write(&lib, text).expect("lib");
+    let files = [listed(lib)];
+    let tests = super::test_modules::TestModules::of(&files);
+    std::fs::remove_dir_all(root.join("src")).expect("removed");
+    assert!(std::ptr::eq(files[0].file().expect("kept"), files[0].file().expect("kept")));
+    let model = super::context::model(&files, &tests);
+    let (design, _) = super::design::facts(&files, &tests);
+    std::fs::remove_dir_all(&root).expect("removed");
+    assert!(tests.holds(&root.join("src").join("checks.rs")));
+    assert!(model.hand_backs.is_empty() && !model.units.is_empty());
+    assert_eq!(serde_json::to_value(design).expect("json")["callables"].as_array().map(Vec::len), Some(1));
+}
+
+#[test]
 fn test_modules_declared_elsewhere_cover_their_files() {
     let root = std::env::temp_dir().join(format!("nitpicker-rust-test-modules-{}", std::process::id()));
     std::fs::create_dir_all(root.join("parts")).expect("folder");

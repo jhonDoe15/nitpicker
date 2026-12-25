@@ -148,9 +148,6 @@ impl FileRule for UnbufferedFileIo {
     fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
         let mentions = ["File", "OpenOptions", "tempfile", "Write", "Read"];
         if skipped_file(file) || test_tooling(file) || !mentions.iter().any(|word| file.text.contains(word)) {
-            if let Some(mut files) = self.0.lock().ok().filter(|_| file.text.contains("mod ")) {
-                files.insert(file.path.clone(), PerFile::default());
-            }
             return;
         }
         let view = View::of(file);
