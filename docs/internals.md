@@ -1744,50 +1744,19 @@ in a project function whose only work is that query and that gets the item.
 HTTP requests are not reported: the code cannot show whether the service has a batch endpoint. The TypeScript
 and Go rules for I/O in a loop do report them and do not share these limits.
 
-## Files without a buffer, Rust (`engine/src/rust/rules/files/`)
+## Files and clients, Rust (`engine/src/rust/rules/files/`, `clients/`)
 
-`no-unbuffered-file-io` follows a file value from where it is made or declared to the calls on it.
+`no-unbuffered-file-io` follows a file value, `no-http-client-per-call` a place where a client is made. Both leave test
+tool crates and `#[cfg(test)]` modules alone, and report only what the source shows.
 
-- **A file** (`value.rs`) is a `std::fs::File`, `fs_err::File`, `tempfile` file or `tokio::fs::File` that the source
-  shows: a constructor or `OpenOptions` chain, a parameter or annotated binding, or a field of `self`. A clone, a file
-  behind another type and a file a project function returns are not followed.
-- **A small piece** (`ops.rs`) is a literal, formatted text, a line of `.lines()`, a number's bytes or an array of at
-  most 512 bytes. A string or byte list of unknown size is not.
-- **A loop** (`loops.rs`) counts when the file is declared outside it. A write that a `return` or `break` follows runs
-  once and does not count for the loops that jump leaves. A loop waits when it awaits anything that is not done on a
-  file, sleeps, sends a request, reads a terminal event, receives, or walks a channel, a child process, a connection
-  or standard input, also through earlier `let`s or a field of `self`.
-- **Another function** (`helper.rs`) is followed one call deep, for a parameter typed `impl`, `dyn` or a generic bound
-  by `Read` or `Write`. A function of the same file is found by its name when the name is declared once.
-  Methods of another value are not followed.
-
-## Client per call, Rust (`engine/src/rust/rules/clients/`)
-
-`no-http-client-per-call` finds where a client is made and then asks whether the code shows that it runs again.
-
-- **Made** (`site.rs`): `new`, `default` or a builder chain that ends in `build`, and the shortcuts that make a client
-  for one request. A setting that reads a parameter, a loop variable or a closure parameter, also through a `let`,
-  an assignment or the condition around it, makes it a client of that call only, and so does a cookie store.
-- **Kept** (`site.rs`): a client that is stored, pushed, put in a struct or given to another call by value is left. One
-  that is returned counts only where a caller uses it at once.
-- **Again** (`context.rs`): a loop or per-item closure that is not over a few written-out items, a function registered
-  as an axum or actix route or marked with an actix route attribute, a `&self` or `&mut self` method, or a function
-  that one of these calls. Calls are followed one level deep, to a path or to a method of `self`.
-- **Not followed**: methods of other values, retry helpers that run a closure again, and the pools of database and
-  cloud libraries.
-- **Now and then** (`idle.rs`): a loop that pauses five minutes or more on every pass, for an interval passed in, or
-  until the user types, does not repeat. A client built after an early return that answers from a map, a cache or a
-  token that has not expired is made on a miss only. Neither does a loop whose
-  only other `select!` branches leave it and whose remaining one waits for a long tick, or one that waits for as long as
-  a function with a long pause answers. A shutdown function runs once.
-- **Tests** (both rules): crates and folders for test tools (`testing`, `smoke-test`, names ending in `-tests` and the
-  like) and modules declared with `#[cfg(test)]` are not read.
-- **Once** (`context.rs`): a pass that a `return` or `break` follows ends its loop, and a loop that sleeps until a
-  request succeeds or a time limit passes waits for one answer. Neither repeats. Command types, found by their derive
-  or an `ArgMatches` parameter, are not followed into.
-- **A method** (`callers.rs`) is silent where every caller the crate shows is named for start-up, sign-in or a
-  one-off download and none is a loop or handler. The message names a caller where one is seen, so a finding with no
-  such ending is one where no caller was found, or where several functions share the method's name.
+- A file behind another type or returned by a project function is not followed, nor are methods of another value. A
+  project function that reads or writes is followed one call deep.
+- A loop that waits (input, a channel, a request, a long sleep or tick, an interval passed in) is no repetition for the
+  client rule; the file rule also leaves loops that wait for anything but the file.
+- A client counts as repeated in a loop, a route, a `&self` method or a function one of these calls, one level deep.
+  Early returns from a map, a cache or an unexpired token, shutdown functions and methods whose seen callers only start
+  up, sign in or download are left. A finding that names no caller is one where none was found, or where several
+  functions share the method's name. Retry helpers and database or cloud pools are not followed.
 
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 
