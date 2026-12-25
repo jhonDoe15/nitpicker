@@ -12,7 +12,7 @@ import {
 } from '../../../shared/values/readers.mts';
 
 const PAGE_SIZE = 100;
-const MAX_PAGES = 100;
+const MAX_PAGES = 1000;
 const SEARCH_PAGES = 10;
 const GH_TIMEOUT_MS = 60_000;
 
@@ -22,6 +22,7 @@ export type MergedPullRequest = {
   readonly number: number;
   readonly text: string;
   readonly mergedAt: string;
+  readonly mergeCommit: string;
 };
 
 export function gitHub(repository: string): GitHub {
@@ -66,10 +67,10 @@ export function pages(
     const batch = listOf(call(github, pageRoute(route, page)));
     appendAll(items, batch);
     if (batch.length < PAGE_SIZE || !more(batch)) {
-      break;
+      return items;
     }
   }
-  return items;
+  throw new Error(`${route} has more than ${String(MAX_PAGES)} pages`);
 }
 
 export function textAt(value: unknown, key: string): string {
@@ -106,7 +107,7 @@ export function mainMergeOpenTimes(github: GitHub): string[] {
   return times;
 }
 
-export function mergedIntoIntegrationSince(github: GitHub, since: string): MergedPullRequest[] {
+export function mergedIntoIntegration(github: GitHub, since = ''): MergedPullRequest[] {
   const route = repo(github, 'pulls?state=closed&base=integration&sort=updated&direction=desc');
   const recent = pages(github, route, (batch) =>
     batch.every((item) => textAt(item, 'updated_at') >= since),
@@ -116,6 +117,7 @@ export function mergedIntoIntegrationSince(github: GitHub, since: string): Merge
       number: numberAt(item, 'number'),
       text: `${textAt(item, 'title')}\n${textAt(item, 'body')}`,
       mergedAt: textAt(item, 'merged_at'),
+      mergeCommit: textAt(item, 'merge_commit_sha'),
     }))
     .filter((pullRequest) => pullRequest.mergedAt !== '' && pullRequest.mergedAt >= since);
 }
@@ -125,18 +127,26 @@ export function commitMessages(github: GitHub, pullRequest: number): string[] {
   return commits.map((entry) => textAt(fieldOf(entry, 'commit'), 'message'));
 }
 
-export function onMain(github: GitHub, pullRequest: number): boolean {
-  const merged = call(github, repo(github, `pulls/${String(pullRequest)}`));
-  const sha = textAt(merged, 'merge_commit_sha');
-  if (textAt(merged, 'merged_at') === '' || sha === '') {
-    return false;
-  }
-  const status = textAt(call(github, repo(github, `compare/main...${sha}`)), 'status');
-  return status === 'behind' || status === 'identical';
+export function mergeCommitOf(github: GitHub, pullRequest: number): string {
+  const found = call(github, repo(github, `pulls/${String(pullRequest)}`));
+  return textAt(found, 'merged_at') === '' ? '' : textAt(found, 'merge_commit_sha');
 }
 
-export function comments(github: GitHub, issue: number): string[] {
-  return pages(github, repo(github, `issues/${String(issue)}/comments`)).map((comment) =>
-    textAt(comment, 'body'),
-  );
+export function openIssues(github: GitHub, filter = ''): Map<number, unknown> {
+  const route = repo(github, `issues?state=open&sort=created&direction=asc${filter}`);
+  const issues = pages(github, route).filter((item) => fieldOf(item, 'pull_request') === undefined);
+  return new Map(issues.map((issue) => [numberAt(issue, 'number'), issue]));
+}
+
+export function commentsByIssue(github: GitHub, since = ''): Map<number, string[]> {
+  const window = since === '' ? '' : `&since=${since}`;
+  const route = repo(github, `issues/comments?sort=created&direction=asc${window}`);
+  const found = new Map<number, string[]>();
+  for (const comment of pages(github, route)) {
+    const issue = Number(textAt(comment, 'issue_url').split('/').at(-1));
+    const bodies = found.get(issue) ?? [];
+    bodies.push(textAt(comment, 'body'));
+    found.set(issue, bodies);
+  }
+  return found;
 }

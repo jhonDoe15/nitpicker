@@ -259,7 +259,9 @@ requests start fewer CI runs, and every change still passes the same checks.
   runs `scripts/release/fixed-on-integration/cli.mts` on every push. On
   `integration` it gives each open issue that a merged pull request names with a closing keyword
   the `status: fixed-on-integration` label and a ``Fixed on `integration` by #<PR>.`` comment. On
-  `main` it closes the labelled issues whose fixing pull requests are now on `main`. Without
+  `main` it closes the labelled issues whose fixing pull requests are now on `main`. It reads
+  commits from the clone and everything else from GitHub in whole lists, so its calls don't grow
+  with each pull request; a run by hand needs a full clone and an up-to-date `origin/main`. Without
   `--apply` the script only prints what it would do. Name every issue a fix covers with its own
   keyword, and label by hand any that a merged pull request fixed without naming. Batches and picks
   skip labelled issues.
