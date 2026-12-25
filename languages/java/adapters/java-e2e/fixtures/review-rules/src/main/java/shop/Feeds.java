@@ -151,6 +151,43 @@ public final class Feeds {
     return Flux.fromIterable(ids).flatMap(id -> Mono.just(id + client.toString()));
   }
 
+  public Flux<String> capped(List<String> ids) {
+    if (ids.size() > 20) {
+      throw new IllegalArgumentException();
+    }
+    return Flux.fromIterable(ids).flatMap(this::fetch);
+  }
+
+  public Mono<Void> cappedJoin(List<String> ids) {
+    if (ids.size() > 20) {
+      return Mono.empty();
+    }
+    return Mono.when(ids.stream().map(this::fetch).toList());
+  }
+
+  public Flux<String> cappedHigh(List<String> ids) {
+    if (ids.size() > 1000) {
+      throw new IllegalArgumentException();
+    }
+    return Flux.fromIterable(ids).flatMap(this::fetch); // violation: UnboundedReactiveFanOut
+  }
+
+  public Flux<String> expanded(List<String> ids) {
+    if (ids.size() > 20) {
+      throw new IllegalArgumentException();
+    }
+    return Flux.fromIterable(ids).flatMapIterable(List::of).flatMap(this::fetch); // violation: UnboundedReactiveFanOut
+  }
+
+  public Flux<String> grownOtherwise(List<String> ids, List<String> more) {
+    if (ids.size() > 20) {
+      return Flux.empty();
+    } else {
+      ids.addAll(more); // violation: ParameterMutation
+    }
+    return Flux.fromIterable(ids).flatMap(this::fetch); // violation: UnboundedReactiveFanOut
+  }
+
   private Mono<String> fetch(String id) {
     return Mono.fromCallable(() -> body(id)).subscribeOn(Schedulers.boundedElastic());
   }
