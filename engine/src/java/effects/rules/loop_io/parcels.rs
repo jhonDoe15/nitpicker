@@ -8,6 +8,8 @@ use crate::java::bytecode::descriptor;
 use crate::java::effects::flow::loops::Loop;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::ops::Range;
 
 /// The calls that give a map, an entry or a text holding what they are given.
@@ -36,6 +38,10 @@ struct Parcels<'p> {
     /// Whether a type descriptor is an array or a collection.
     collection: &'p dyn Fn(&str) -> bool,
     part: &'p dyn Fn(Option<Sources<'_>>) -> bool,
+    /// What each node was answered at each depth, so that values that feed each other are followed once.
+    wrapped: RefCell<HashMap<(usize, usize, bool), bool>>,
+    /// Whether the node at hand fed a call whose result is being looked at.
+    found: Cell<bool>,
 }
 
 impl LoopIo<'_> {
@@ -77,6 +83,19 @@ impl LoopIo<'_> {
         self.program.loops(flow).iter().filter(within).cloned().collect()
     }
 
+    fn parcels<'p>(
+        &self,
+        flow: &'p MethodFlow,
+        origins: &'p Origins<'p>,
+        pass: Range<usize>,
+        part: &'p dyn Fn(Option<Sources<'_>>) -> bool,
+        collection: &'p dyn Fn(&str) -> bool,
+    ) -> Parcels<'p> {
+        let inner = self.inside(flow, pass.clone());
+        let (wrapped, found) = (RefCell::default(), Cell::default());
+        Parcels { flow, origins, pass, inner, collection, part, wrapped, found }
+    }
+
     fn lambda_parcel(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize) -> bool {
         let kinds = descriptor::arguments(&flow.def().desc);
         if !self.by_element(flow, index) || !kinds.last().is_some_and(|kind| self.collection(kind)) {
@@ -84,9 +103,8 @@ impl LoopIo<'_> {
         }
         let slot = flow.parameter_slot(kinds.len() - 1);
         let part = |value: Option<Sources<'_>>| origins.identity(value).parameters.contains(slot);
-        let (inner, pass) = (self.inside(flow, 0..flow.len()), 0..flow.len());
         let collection = |kind: &str| self.collection(kind);
-        Parcels { flow, origins, inner, pass, part: &part, collection: &collection }.taken_by(index)
+        self.parcels(flow, origins, 0..flow.len(), &part, &collection).taken_by(index)
     }
 
     /// A part is a slice the loop strides to, or the loop's own element when the code casts it to a collection.
@@ -103,8 +121,8 @@ impl LoopIo<'_> {
         let collection = |at: u32| pass.clone().any(|cast| casts(cast, at));
         let is_part = |at: &u32| repeat.strided(*at as usize) || (repeat.own(*at as usize) && collection(*at));
         let part = |value: Option<Sources<'_>>| origins.identity(value).terminals.items().iter().any(is_part);
-        let (inner, returned) = (self.inside(flow, pass.clone()), |kind: &str| self.collection(kind));
-        Parcels { flow, origins, inner, pass: pass.clone(), part: &part, collection: &returned }.taken_by(index)
+        let collection = |kind: &str| self.collection(kind);
+        self.parcels(flow, origins, pass.clone(), &part, &collection).taken_by(index)
     }
 }
 
@@ -136,6 +154,17 @@ impl Parcels<'_> {
     }
 
     fn wraps(&self, at: usize, depth: usize) -> bool {
+        let key = (at, depth, self.found.get());
+        if let Some(known) = self.wrapped.borrow().get(&key) {
+            return *known;
+        }
+        self.wrapped.borrow_mut().insert(key, false);
+        let answer = self.opened(at, depth);
+        self.wrapped.borrow_mut().insert(key, answer);
+        answer
+    }
+
+    fn opened(&self, at: usize, depth: usize) -> bool {
         let flow = self.flow;
         if flow.is(at, NEW) {
             return self.filled(at, depth) || self.gathered(at, depth);
@@ -154,10 +183,17 @@ impl Parcels<'_> {
         (flow.calls_one_of(at, WRAPS) && (self.given(at, depth) || self.chained(at, depth))) || self.found_by(at, depth)
     }
 
-    /// Whether the call gave a collection back for a part, such as the rows the query of the part found.
+    /// Whether the call gave a collection back for a part, such as the rows the query of the part found. One such
+    /// call is looked through, not a chain of them, so that results that feed each other stay quick.
     fn found_by(&self, at: usize, depth: usize) -> bool {
         let returned = self.flow.call(at).map(|call| descriptor::returns(&call.desc));
-        returned.is_some_and(|kind| (self.collection)(kind)) && self.given(at, depth)
+        if self.found.get() || !returned.is_some_and(|kind| (self.collection)(kind)) {
+            return false;
+        }
+        self.found.set(true);
+        let given = self.given(at, depth);
+        self.found.set(false);
+        given
     }
 
     /// Whether an earlier step of the chain that ends at the call is given a part, or starts at an object that is.
