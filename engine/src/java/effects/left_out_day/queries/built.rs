@@ -44,7 +44,7 @@ impl Queries<'_> {
             }
             let Some((column, given)) = self.built_column(flow, index, member) else { continue };
             for (bound, value) in bounds.iter().zip(given) {
-                found.push(Limit { column: column.clone(), bound: *bound, value, index });
+                found.push(Limit { column: column.clone(), bound: *bound, value, index, group: 0 });
             }
         }
         found

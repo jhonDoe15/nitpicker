@@ -39,9 +39,7 @@ pub struct Refusals<'a> {
 impl Refusals<'_> {
     fn tests(&self, flow: &Rc<MethodFlow>, given: Option<&FxHashMap<u32, Id>>, days: (&[Id], &[Id])) -> Vec<Test> {
         let comparisons = (0..flow.len()).filter(|index| flow.calls_one_of(*index, COMPARISONS));
-        let outside = |id: Id| {
-            given.map_or(id, |slots| self.eval.exprs.rewrite(id, &Rewrite { slots, call: None }))
-        };
+        let outside = |id: Id| given.map_or(id, |slots| self.eval.exprs.rewrite(id, &Rewrite { slots, call: None }));
         let both = |index: &usize| {
             let of: Vec<Id> = self.eval.operands(flow, *index).into_iter().map(outside).collect();
             let [left, right] = of[..] else { return false };
@@ -57,9 +55,8 @@ impl Refusals<'_> {
                 .into_iter()
                 .any(|index| flow.calls_one_of(index, &["atStartOfDay", "atTime", "plusDays"]))
         };
-        let refused = |test: Test| {
-            !reach::from(flow, test.equal)[at] && reach::from(flow, test.otherwise)[at] && !handled(&test)
-        };
+        let refused =
+            |test: Test| !reach::from(flow, test.equal)[at] && reach::from(flow, test.otherwise)[at] && !handled(&test);
         self.tests(flow, None, (starts, ends)).into_iter().any(refused) || self.by_a_check(flow, starts, ends)
     }
 
@@ -70,7 +67,8 @@ impl Refusals<'_> {
             let given = slots(&body, &self.eval.operands(flow, index));
             let throws = |test: Test| {
                 let after = reach::from(&body, test.equal);
-                !(0..body.len()).any(|at| after[at] && body.insn(at).is_some_and(|insn| (IRETURN..=RETURN).contains(&insn.opcode)))
+                !(0..body.len())
+                    .any(|at| after[at] && body.insn(at).is_some_and(|insn| (IRETURN..=RETURN).contains(&insn.opcode)))
             };
             self.tests(&body, Some(&given), (starts, ends)).into_iter().any(throws)
         })

@@ -4,9 +4,9 @@ mod exprs;
 mod judge;
 mod queries;
 
-use crate::java::bytecode::code::Operand;
 use super::flow::program::Program;
 use super::report::Report;
+use crate::java::bytecode::code::Operand;
 use columns::holds::Holds;
 use eval::Eval;
 use judge::Judge;

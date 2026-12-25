@@ -1,5 +1,5 @@
 use super::super::exprs::{Expr, Id, UNKNOWN};
-use super::statements::Text;
+use super::statements::{Asked, Text};
 use super::{Limit, Queries};
 use crate::java::bytecode::code::opcodes::{AASTORE, ANEWARRAY};
 use crate::java::bytecode::descriptor;
@@ -72,9 +72,9 @@ impl Queries<'_> {
             let of = self.eval.operands(flow, query);
             let Some(Expr::Text(text)) = of.get(1).map(|text| self.eval.exprs.get(*text)) else { continue };
             let sql = flow.calls_one_of(query, &["createNativeQuery"]);
-            for (column, bound, name) in self.of_a_text(&Text { text: &text, sql, class: None }) {
+            for Asked { column, bound, name, group } in self.of_a_text(&Text { text: &text, sql, class: None }) {
                 if let Some((_, value, index)) = given.iter().find(|(known, ..)| *known == name) {
-                    found.push(Limit { column, bound, value: self.open(&name, *value), index: *index });
+                    found.push(Limit { column, bound, value: self.open(&name, *value), index: *index, group });
                 }
             }
         }

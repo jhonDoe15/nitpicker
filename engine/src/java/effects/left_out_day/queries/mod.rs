@@ -1,9 +1,8 @@
 mod built;
 pub mod compared;
-mod derived;
 mod parameters;
 mod statements;
-mod written;
+mod text;
 
 use super::columns::Column;
 use super::columns::tables::Names;
@@ -25,6 +24,7 @@ pub struct Limit {
     pub bound: Bound,
     pub value: Id,
     pub index: usize,
+    pub group: usize,
 }
 
 pub struct Range {
@@ -64,7 +64,8 @@ impl<'a> Queries<'a> {
         let mut found = Vec::new();
         for last in &limits {
             let Bound::Last { included } = last.bound else { continue };
-            let starts = limits.iter().filter(|one| one.bound == Bound::First && one.column.same(&last.column));
+            let of_the_last = |one: &&Limit| one.group == last.group && one.column.same(&last.column);
+            let starts = limits.iter().filter(|one| one.bound == Bound::First).filter(of_the_last);
             let Some(first) = starts.min_by_key(|one| one.index.abs_diff(last.index)) else { continue };
             let (index, column) = (last.index, last.column.clone());
             found.push(Range { flow: flow.clone(), index, column, start: first.value, end: last.value, included });

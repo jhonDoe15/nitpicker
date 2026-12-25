@@ -91,9 +91,9 @@ impl Queries<'_> {
             let of = self.eval.operands(flow, index);
             let after = call.name.eq_ignore_ascii_case("isAfter") || &*call.name == "after";
             let [left, right] = of[..] else { continue };
-            let (column, value, after) = match (self.row_column(left), self.row_column(right)) {
-                (Some(column), None) => (column, right, after),
-                (None, Some(column)) => (column, left, !after),
+            let (column, value, after, group) = match (self.row_column(left), self.row_column(right)) {
+                (Some((column, row)), None) => (column, right, after, row.0 as usize),
+                (None, Some((column, row))) => (column, left, !after, row.0 as usize),
                 _ => continue,
             };
             let Some((when, otherwise)) = ways(flow, index) else { continue };
@@ -105,14 +105,15 @@ impl Queries<'_> {
                 (false, (Way::Dropped, _)) | (true, (_, Way::Dropped)) => Bound::First,
                 _ => continue,
             };
-            found.push(Limit { column, bound, value, index });
+            found.push(Limit { column, bound, value, index, group });
         }
         found
     }
 
-    fn row_column(&self, value: Id) -> Option<Column> {
-        let Expr::Field { class, name, .. } = self.eval.exprs.get(value) else { return None };
-        let field = self.eval.ask_field(&class, &name, |_, field| super::super::columns::types::holds_moments(&field.desc));
-        field.filter(|holds| *holds).map(|_| Column::of(&class, &name))
+    fn row_column(&self, value: Id) -> Option<(Column, Id)> {
+        let Expr::Field { of, class, name } = self.eval.exprs.get(value) else { return None };
+        let field =
+            self.eval.ask_field(&class, &name, |_, field| super::super::columns::types::holds_moments(&field.desc));
+        field.filter(|holds| *holds).map(|_| (Column::of(&class, &name), of))
     }
 }

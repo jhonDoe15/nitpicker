@@ -1,4 +1,4 @@
-use super::Bound;
+use super::{Bound, joined};
 use regex::{Captures, Regex};
 use std::sync::LazyLock;
 
@@ -24,6 +24,8 @@ pub struct Compared {
     pub column: String,
     pub bound: Bound,
     pub parameter: String,
+    pub at: usize,
+    pub group: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -70,7 +72,8 @@ pub fn compared(text: &str) -> Vec<Compared> {
     let mut found = Vec::new();
     let mut add = |column: &str, bound: Bound, parameter: &str, place: regex::Match| {
         if !WORDS.contains(&column.to_ascii_lowercase().as_str()) && whole(text, place.start(), place.end()) {
-            found.push(Compared { column: column.to_string(), bound, parameter: parameter.to_string() });
+            let (column, parameter) = (column.to_string(), parameter.to_string());
+            found.push(Compared { column, bound, parameter, at: place.start(), group: 0 });
         }
     };
     for one in BETWEEN.captures_iter(text) {
@@ -85,6 +88,7 @@ pub fn compared(text: &str) -> Vec<Compared> {
         let turned = one[2].replace('<', "g").replace('>', "<").replace('g', ">");
         add(&one[3], bound(&turned), &one[1], one.get(0).expect("match"));
     }
+    joined::group(text, &mut found);
     found
 }
 

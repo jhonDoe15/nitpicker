@@ -10,7 +10,7 @@ const DEEPEST: u8 = 40;
 const MOST_WAYS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Id(u32);
+pub struct Id(pub u32);
 
 pub const UNKNOWN: Id = Id(0);
 pub const NOTHING: Id = Id(1);
@@ -65,7 +65,9 @@ pub struct Exprs(RefCell<Known>);
 impl Default for Exprs {
     fn default() -> Exprs {
         let made = Exprs(RefCell::new(Known { exprs: Vec::new(), depths: Vec::new(), ids: FxHashMap::default() }));
-        [Expr::Unknown, Expr::Nothing, Expr::Now, Expr::Today].map(|expr| made.add(expr));
+        for expr in [Expr::Unknown, Expr::Nothing, Expr::Now, Expr::Today] {
+            made.add(expr);
+        }
         made
     }
 }

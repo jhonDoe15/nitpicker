@@ -1,8 +1,9 @@
 use super::super::columns::Column;
 use super::super::eval::names::left_out;
 use super::super::exprs::{Expr, Id, UNKNOWN};
-use super::written::{Table, clean, compared, tables};
-use super::{Limit, Queries, derived};
+use super::text::derived;
+use super::text::written::{Compared, Table, clean, compared, tables};
+use super::{Bound, Limit, Queries};
 use crate::java::bytecode::annotations::{Annotation, Element};
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::descriptor::{self, object_name};
@@ -29,6 +30,14 @@ pub struct Text<'t> {
     pub text: &'t str,
     pub sql: bool,
     pub class: Option<Arc<str>>,
+}
+
+#[derive(Clone)]
+pub struct Asked {
+    pub column: Column,
+    pub bound: Bound,
+    pub name: String,
+    pub group: usize,
 }
 
 fn text_of(query: &Annotation) -> String {
@@ -89,7 +98,7 @@ impl Queries<'_> {
             for part in parts {
                 let Some(column) = self.names.camel(self.eval, &entity, part.property) else { continue };
                 let value = self.argument(flow, index, method, part.position);
-                found.push(Limit { column, bound: part.bound, value, index });
+                found.push(Limit { column, bound: part.bound, value, index, group: 0 });
             }
         }
         Some(found)
@@ -104,9 +113,9 @@ impl Queries<'_> {
     fn of_a_method(&self, flow: &Rc<MethodFlow>, index: usize, method: &Method, text: &Text) -> Vec<Limit> {
         let limits = self.of_a_text(text);
         let mut named: Vec<&str> = Vec::new();
-        limits.iter().for_each(|(_, _, name)| {
-            if !named.contains(&name.as_str()) {
-                named.push(name);
+        limits.iter().for_each(|one| {
+            if !named.contains(&one.name.as_str()) {
+                named.push(&one.name);
             }
         });
         let kinds = descriptor::arguments(&method.desc);
@@ -121,21 +130,23 @@ impl Queries<'_> {
             let value = self.argument(flow, index, method, at);
             Some(name.split('.').skip(1).fold(value, |of, field| self.eval.read(of, kinds.get(at).copied(), field)))
         };
-        let limit = |(column, bound, name): &(Column, super::Bound, String)| {
-            Some(Limit { column: column.clone(), bound: *bound, value: self.open(name, bind(name)?), index })
+        let limit = |one: Asked| {
+            let value = self.open(&one.name, bind(&one.name)?);
+            Some(Limit { column: one.column, bound: one.bound, value, index, group: one.group })
         };
-        limits.iter().filter_map(limit).collect()
+        limits.iter().cloned().filter_map(limit).collect()
     }
 
     pub fn open(&self, name: &str, value: Id) -> Id {
         if left_out(name) { self.eval.exprs.add(Expr::LeftOut(value)) } else { value }
     }
 
-    pub fn of_a_text(&self, text: &Text) -> Vec<(Column, super::Bound, String)> {
+    pub fn of_a_text(&self, text: &Text) -> Vec<Asked> {
         let words = clean(&numbered(text.text));
         let tables = tables(&words);
-        let one = |one: super::written::Compared| {
-            Some((self.column(text, &tables, &one.column)?, one.bound, one.parameter))
+        let one = |one: Compared| {
+            let column = self.column(text, &tables, &one.column)?;
+            Some(Asked { column, bound: one.bound, name: one.parameter, group: one.group })
         };
         compared(&words).into_iter().filter_map(one).collect()
     }
@@ -179,6 +190,8 @@ impl Queries<'_> {
         let given = self.elements(flow, index);
         let limits = self.of_a_text(&Text { text: &text, sql: true, class: None }).into_iter();
         let bind = |name: &str| given.get(name.strip_prefix('?')?.parse::<usize>().ok()?.checked_sub(1)?).copied();
-        limits.filter_map(|(column, bound, name)| Some(Limit { column, bound, value: bind(&name)?, index })).collect()
+        let limit =
+            |Asked { column, bound, name, group }| Some(Limit { column, bound, value: bind(&name)?, index, group });
+        limits.filter_map(limit).collect()
     }
 }

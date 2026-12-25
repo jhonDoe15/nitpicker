@@ -8,14 +8,27 @@ use std::rc::Rc;
 
 const DATES: &[&str] = &["java/util/Date", "java/sql/Timestamp"];
 const CONVERSIONS: &[&str] = &[
-    "toInstant", "atZone", "atOffset", "toLocalDateTime", "toOffsetDateTime", "toZonedDateTime",
-    "withZoneSameInstant", "withOffsetSameInstant", "atZoneSameInstant", "toEpochMilli", "toEpochSecond", "getTime",
+    "toInstant",
+    "atZone",
+    "atOffset",
+    "toLocalDateTime",
+    "toOffsetDateTime",
+    "toZonedDateTime",
+    "withZoneSameInstant",
+    "withOffsetSameInstant",
+    "atZoneSameInstant",
+    "toEpochMilli",
+    "toEpochSecond",
+    "getTime",
 ];
 const MAKERS: &[&str] = &["ofInstant", "ofEpochMilli", "ofEpochSecond", "from", "ofLocal", "valueOf"];
 const MIDNIGHTS: &[&str] = &["java/time/LocalTime.MIN", "java/time/LocalTime.MIDNIGHT"];
 const WRAPPERS: &[&str] = &[
-    "java/util/Objects", "java/util/Optional", "org/springframework/util/ObjectUtils",
-    "org/apache/commons/lang3/ObjectUtils", "java/lang/Long",
+    "java/util/Objects",
+    "java/util/Optional",
+    "org/springframework/util/ObjectUtils",
+    "org/apache/commons/lang3/ObjectUtils",
+    "java/lang/Long",
 ];
 
 impl Eval<'_> {
