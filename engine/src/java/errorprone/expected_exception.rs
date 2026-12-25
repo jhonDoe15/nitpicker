@@ -1,5 +1,6 @@
 //! ExpectedExceptionChecker: `ExpectedException` rules should be replaced by `assertThrows`.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::assert_throws::javac_statements;
 use super::call_match::{instance_on_exact_class, static_on_class};
@@ -20,20 +21,16 @@ fn expression_of<'t>(statement: Node<'t>) -> Option<Node<'t>> {
     (statement.kind() == "expression_statement").then(|| statement.named_child(0)).flatten().filter(|expression| expression.kind() == "method_invocation")
 }
 
-fn name_of<'a>(context: &'a Context, call: Node) -> &'a str {
-    call.child_by_field_name("name").map_or("", |name| context.text(name))
-}
-
 fn is_expectation(context: &Context, statement: Node) -> bool {
     expression_of(statement).is_some_and(|call| {
-        let name = name_of(context, call);
+        let name = name_text(context, call);
         name.starts_with("expect") && instance_on_exact_class(context, call, EXPECTED_EXCEPTION, &[name])
     })
 }
 
 fn is_failure(context: &Context, statement: Node) -> bool {
     statement.kind() == "throw_statement"
-        || expression_of(statement).is_some_and(|call| name_of(context, call) == "fail" && context.resolver.resolve_call(call).is_some_and(|resolved| resolved.method.is_static))
+        || expression_of(statement).is_some_and(|call| name_text(context, call) == "fail" && context.resolver.resolve_call(call).is_some_and(|resolved| resolved.method.is_static))
 }
 
 fn is_truth_assertion(context: &Context, statement: Node) -> bool {
@@ -64,7 +61,7 @@ fn plan_expectation(context: &Context, call: Node, plan: &mut Plan) {
     let args = arguments(call);
     let Some(only) = args.first().copied() else { return };
     let source = context.text(only);
-    match name_of(context, call) {
+    match name_text(context, call) {
         "expect" => {
             let Some(kind) = context.resolver.type_of(only) else { return };
             if matches!(&kind, Type::Class(name, _) if descends(context, name, "java.lang.Class")) {

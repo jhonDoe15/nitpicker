@@ -1,7 +1,8 @@
 //! The matcher and access pairs of an authorization chain, in the order they are registered.
+use crate::java::helpers::arguments;
 use super::access::Access;
 use super::values::Constants;
-use crate::engine::source::{SourceFile, named_children, parent, walk};
+use crate::engine::source::{SourceFile, parent, walk};
 use tree_sitter::Node;
 
 const MATCHERS: [&str; 4] = ["requestMatchers", "antMatchers", "mvcMatchers", "pathMatchers"];
@@ -33,15 +34,6 @@ pub struct Entry<'t> {
 
 fn name_of<'f>(file: &'f SourceFile, call: Node) -> &'f str {
     call.child_by_field_name("name").map_or("", |name| file.text_of(name))
-}
-
-fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    call.child_by_field_name("arguments").map_or_else(Vec::new, |list| {
-        named_children(list)
-            .into_iter()
-            .filter(|argument| !argument.kind().ends_with("comment"))
-            .collect()
-    })
 }
 
 /// `HttpMethod.GET` and a statically imported `GET` name one method; any other expression stands for itself.

@@ -1,8 +1,10 @@
 //! Ported from `keyed/kept-maps.mts`: whether only this file adds to a map and nothing removes its entries.
 use super::makers::{HandedOut, is_lasting_owner};
 use super::owners::removals::removes_only_at_the_end;
-use crate::typescript::rules::lifecycles::close_scopes::{is_function, name_of, unwrap_expression};
-use crate::typescript::rules::lifecycles::collections::{Binding, Use, collections_of, destructured_from_this, use_kind, uses_of};
+use crate::typescript::rules::support::nodes::{is_function, name_of, unwrap_expression};
+use crate::typescript::rules::lifecycles::collections::{
+    Binding, Use, collections_of, destructured_from_this, use_kind, uses_of,
+};
 use crate::typescript::rules::runtime::lifecycles::scopes::is_constructor_function;
 use crate::typescript::rules::runtime::memo::clears::is_on_rejection_path;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

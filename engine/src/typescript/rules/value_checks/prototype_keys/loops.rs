@@ -1,6 +1,6 @@
 //! The loops that visit every key of an input object. Ported from `loop-keys.mts`.
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, is_function, unwrap};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 pub struct KeyLoop<'v> {
     pub key: String,
@@ -10,10 +10,6 @@ pub struct KeyLoop<'v> {
 
 pub fn name_is(node: Option<Node>, expected: &str) -> bool {
     node.and_then(|node| node.name()).as_deref() == Some(expected)
-}
-
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration")
 }
 
 fn key_list_call(node: Node) -> Option<Node> {

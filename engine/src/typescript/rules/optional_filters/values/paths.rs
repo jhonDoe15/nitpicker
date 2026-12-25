@@ -1,8 +1,8 @@
 //! `value-paths.mts`: the access path a value is written with, and what the variable at its start was read from.
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::html_text::parts::is_js_space;
 use crate::typescript::rules::program_index::nodes::text_of;
 use crate::typescript::rules::typed::types::Types;
+use crate::typescript::strings::is_space;
 use crate::typescript::types::tables::kind as k;
 
 const WRAPPERS: [u32; 4] = [k::PARENTHESIZED_EXPRESSION, k::NON_NULL_EXPRESSION, k::AS_EXPRESSION, k::SATISFIES_EXPRESSION];
@@ -38,7 +38,7 @@ pub fn root_of(value: &At) -> At {
 
 /// The node's text without spaces, `?` and `!`, so that `user!.id` and `user?.id` read the same.
 pub fn plain_text(node: &At) -> String {
-    text_of(node).chars().filter(|character| !(is_js_space(*character) || matches!(character, '?' | '!'))).collect()
+    text_of(node).chars().filter(|character| !(is_space(*character) || matches!(character, '?' | '!'))).collect()
 }
 
 pub fn texts_of(value: &At) -> Vec<String> {

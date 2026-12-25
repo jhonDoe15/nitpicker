@@ -4,7 +4,8 @@ use crate::typescript::rules::loop_repeats::names::is_function;
 use crate::typescript::rules::security_values::{is_true, member_name, unwrapped};
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::{has_comment_in, is_plain_object, key_name, text_of};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::literal_text;
+use crate::typescript::rules::support::view::Node;
 
 const QUERY: &str = "query";
 const OFF: &str = "false";
@@ -12,12 +13,6 @@ const KEPT_TYPEORM: &str = "['error', 'warn']";
 const ALL_BUT_QUERY: &str = "['log', 'info', 'warn', 'error', 'schema', 'migration']";
 const LOG_METHODS: [&str; 2] = ["log", "info"];
 const LOGGER_OWNERS: [&str; 3] = ["console", "logger", "log"];
-
-/// `stringOf`: a string literal's value.
-fn string_of(node: Option<Node>) -> Option<String> {
-    let node = node.filter(|node| node.is("Literal") && matches!(node.get("value"), Value::Text(..)))?;
-    node.text("value").map(|value| value.into_owned())
-}
 
 fn log_member(node: Node) -> bool {
     let target = unwrapped(node);
@@ -46,11 +41,11 @@ fn is_plain_log_function(node: Node) -> bool {
 }
 
 fn listed_strings(array: Node) -> Option<Vec<String>> {
-    array.list("elements").into_iter().map(string_of).collect()
+    array.list("elements").into_iter().map(literal_text).collect()
 }
 
 fn levels_text(context: &Context, array: Node, levels: &[&str]) -> String {
-    let kept = array.list("elements").into_iter().filter(|element| !levels.contains(&string_of(*element).unwrap_or_default().as_str()));
+    let kept = array.list("elements").into_iter().filter(|element| !levels.contains(&literal_text(*element).unwrap_or_default().as_str()));
     kept.map(|element| text_of(context, element.unwrap_or(array))).collect::<Vec<_>>().join(", ")
 }
 
@@ -69,7 +64,7 @@ fn replacing_value(context: &Context, value: Node, text: Option<String>) -> Opti
 }
 
 fn is_all(node: Node) -> bool {
-    string_of(Some(node)).as_deref() == Some("all")
+    literal_text(Some(node)).as_deref() == Some("all")
 }
 
 pub fn typeorm_logging(context: &Context, value: Node) -> Option<Edit> {
@@ -115,13 +110,13 @@ fn value_of<'v>(object: Node<'v>, key: &str) -> Option<Node<'v>> {
 }
 
 fn log_entry_of(entry: Option<Node>) -> LogEntry {
-    if let Some(text) = string_of(entry) {
+    if let Some(text) = literal_text(entry) {
         return if text == QUERY { LogEntry::Query } else { LogEntry::Kept };
     }
     let Some(entry) = entry.filter(|entry| is_plain_object(Some(*entry))) else { return LogEntry::Unknown };
     let emitted = value_of(entry, "emit");
-    let emit = string_of(emitted);
-    let logs_query = string_of(value_of(entry, "level")).as_deref() == Some(QUERY);
+    let emit = literal_text(emitted);
+    let logs_query = literal_text(value_of(entry, "level")).as_deref() == Some(QUERY);
     if logs_query && (emit.as_deref() == Some("stdout") || emitted.is_none()) { LogEntry::Query } else { LogEntry::Kept }
 }
 

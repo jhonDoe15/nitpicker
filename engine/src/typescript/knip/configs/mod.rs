@@ -79,7 +79,7 @@ fn resolve(
     Some(found)
 }
 
-fn truthy(value: &Value) -> bool {
+pub fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::Bool(value) => *value,

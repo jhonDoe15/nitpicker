@@ -1,10 +1,11 @@
 //! The heuristics that drop a suggested change in ArgumentSelectionDefectChecker, and the comment matching they use.
+use crate::java::helpers::arguments;
 use super::Context;
 use super::argsel::{Changes, Invocation};
 use super::argsel_algo::split_to_lowercase_terms;
 use super::comments::{Comment, Commented, find_comments, text_of_comment};
 use super::hierarchy::{declared_method, formals, super_methods};
-use crate::engine::source::{ancestor, children, named_children, parent, walk};
+use crate::engine::source::{ancestor, children, parent, walk};
 use crate::java::types::expr::Call;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -82,10 +83,6 @@ fn parameter_names(context: &Context, method: Node) -> Vec<String> {
         .collect()
 }
 
-fn argument_nodes(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
 /// Whether a change would give another call of the method, or a declaration of it, an argument it already has there.
 pub fn creates_no_duplicate(context: &Context, invocation: &Invocation, changes: &Changes) -> bool {
     let kinds = ["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
@@ -96,7 +93,7 @@ pub fn creates_no_duplicate(context: &Context, invocation: &Invocation, changes:
     walk(enclosing, |part| match part.kind() {
         "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" | "enum_constant" if part.id() != invocation.node.id() => {
             if call_of(context, part).is_some_and(|found| same_call(called, &found)) {
-                others.push(argument_nodes(part).into_iter().map(|argument| tokens(context, argument)).collect());
+                others.push(arguments(part).into_iter().map(|argument| tokens(context, argument)).collect());
             }
         }
         "method_declaration" | "constructor_declaration" => {

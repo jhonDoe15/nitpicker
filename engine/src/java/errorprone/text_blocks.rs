@@ -1,8 +1,9 @@
 //! StringConcatToTextBlock: a concatenation of lines that reads better as a text block.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::helpers::arguments;
 use super::Context;
 use super::fixes::Fix;
-use crate::engine::source::{named_children, parent, walk};
+use crate::engine::source::{parent, walk};
 use crate::java::types::expr::literal_text;
 use tree_sitter::Node;
 
@@ -163,10 +164,6 @@ fn literal_arguments(context: &Context, arguments: &[Node]) -> Option<Vec<String
     arguments.iter().map(|argument| if argument.kind() == "string_literal" { literal_text(context.file, *argument) } else { None }).collect()
 }
 
-fn argument_nodes(call: Node) -> Vec<Node> {
-    call.child_by_field_name("arguments").map(|list| named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()).unwrap_or_default()
-}
-
 fn report_call(context: &Context, call: Node, strings: &[String]) {
     if let Some(text) = replacement(context, call.start_byte(), call.end_byte(), strings) {
         let at = call.child_by_field_name("arguments").map_or(call.start_byte(), |list| list.start_byte());
@@ -176,19 +173,19 @@ fn report_call(context: &Context, call: Node, strings: &[String]) {
 
 fn method_form(context: &Context, call: Node) {
     let name = call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-    let arguments = argument_nodes(call);
+    let given = arguments(call);
     match name {
         "join" if context.resolver.matches_sig(call, "com.google.common.base.Joiner#join(_*)") => {
-            let Some(strings) = literal_arguments(context, &arguments).filter(|strings| !strings.is_empty()) else { return };
+            let Some(strings) = literal_arguments(context, &given).filter(|strings| !strings.is_empty()) else { return };
             let Some(receiver) = call.child_by_field_name("object").filter(|object| object.kind() == "method_invocation") else { return };
-            let on = argument_nodes(receiver);
+            let on = arguments(receiver);
             if context.resolver.matches_sig(receiver, "com.google.common.base.Joiner#on(_*)") && on.len() == 1 && newline(context, on[0]) {
                 report_call(context, call, &strings);
             }
         }
         "join" if context.resolver.matches_sig(call, "java.lang.String#join(_*)") => {
-            let Some(first) = arguments.first() else { return };
-            let Some(strings) = literal_arguments(context, &arguments[1..]) else { return };
+            let Some(first) = given.first() else { return };
+            let Some(strings) = literal_arguments(context, &given[1..]) else { return };
             if newline(context, *first) {
                 report_call(context, call, &strings);
             }
@@ -200,22 +197,22 @@ fn method_form(context: &Context, call: Node) {
                 if !context.resolver.matches_sig(receiver, "java.util.StringJoiner#add(_*)") {
                     break;
                 }
-                let added = argument_nodes(receiver);
+                let added = arguments(receiver);
                 let [only] = added.as_slice() else { return };
                 let Some(text) = (only.kind() == "string_literal").then(|| literal_text(context.file, *only)).flatten() else { return };
                 strings.insert(0, text);
                 current = receiver;
             }
             let Some(creation) = current.child_by_field_name("object").filter(|object| object.kind() == "object_creation_expression") else { return };
-            let made = argument_nodes(creation);
+            let made = arguments(creation);
             let known = context.resolver.type_of(creation).is_some_and(|kind| kind.name() == "java.util.StringJoiner");
             if known && made.len() == 1 && newline(context, made[0]) {
                 report_call(context, call, &strings);
             }
         }
         "forSourceLines" if context.resolver.matches_sig(call, "com.google.testing.compile.JavaFileObjects#forSourceLines(_*)") => {
-            let Some(strings) = arguments.get(1..).and_then(|rest| literal_arguments(context, rest)) else { return };
-            let (first, last) = (arguments[1], arguments[arguments.len() - 1]);
+            let Some(strings) = given.get(1..).and_then(|rest| literal_arguments(context, rest)) else { return };
+            let (first, last) = (given[1], given[given.len() - 1]);
             if let Some(text) = replacement(context, first.start_byte(), last.end_byte(), &strings) {
                 context.report_fixed("StringConcatToTextBlock", first, first.start_byte(), MESSAGE, &[Fix::replace(first.start_byte(), last.end_byte(), text)]);
             }

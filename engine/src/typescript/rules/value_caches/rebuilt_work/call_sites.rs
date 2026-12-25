@@ -1,7 +1,7 @@
 //! `call-sites.mts`: whether a function is called from many places or from inside a loop.
-use super::fixed_sources::name_of;
 use crate::typescript::rules::repeated_runs::invariance::innermost_repeat;
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
