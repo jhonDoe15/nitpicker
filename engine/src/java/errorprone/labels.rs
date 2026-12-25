@@ -1,11 +1,11 @@
 //! UnusedLabel and UnnecessaryBreakInSwitch.
-use crate::engine::nodes::java_kinds::Tag;
-use super::fixes::Fix;
 use super::Context;
+use super::fixes::Fix;
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::walk;
 use std::collections::HashMap;
 use tree_sitter::Node;
-use crate::engine::nodes::sitter::code_children;
 
 pub fn unused_label(context: &Context, root: Node) {
     let mut labels: HashMap<&str, Node> = HashMap::new();
@@ -30,9 +30,17 @@ pub fn unused_label(context: &Context, root: Node) {
     });
     for name in order {
         let Some(label) = labels.get(name) else { continue };
-        let Some(statement) = code_children(*label).last().copied() else { continue };
+        let Some(statement) = code_children(*label).last().copied() else {
+            continue;
+        };
         let fix = Fix::replace(label.start_byte(), statement.start_byte(), "");
-        context.report_fixed("UnusedLabel", *label, label.start_byte(), "This label is unused.", &[fix]);
+        context.report_fixed(
+            "UnusedLabel",
+            *label,
+            label.start_byte(),
+            "This label is unused.",
+            &[fix],
+        );
     }
 }
 
@@ -63,11 +71,22 @@ pub fn unnecessary_break_in_switch(context: &Context, node: Node) {
     if node.tag() != "switch_rule" {
         return;
     }
-    let Some(body) = code_children(node).into_iter().find(|part| !matches!(part.kind(), "switch_label")) else { return };
+    let Some(body) = code_children(node)
+        .into_iter()
+        .find(|part| !matches!(part.kind(), "switch_label"))
+    else {
+        return;
+    };
     let mut found = Vec::new();
     unnecessary_breaks(body, &mut found);
     for statement in found {
         let fix = Fix::replace(statement.start_byte(), statement.end_byte(), "");
-        context.report_fixed("UnnecessaryBreakInSwitch", statement, statement.start_byte(), "This break is unnecessary, fallthrough does not occur in -> switches", &[fix]);
+        context.report_fixed(
+            "UnnecessaryBreakInSwitch",
+            statement,
+            statement.start_byte(),
+            "This break is unnecessary, fallthrough does not occur in -> switches",
+            &[fix],
+        );
     }
 }

@@ -65,8 +65,14 @@ const BABEL_FILES: [&str; 11] = [
 ];
 
 pub fn has_other_prefix(manifest: &Value, config: &str) -> bool {
-    let is_imported = |name: &str| ["'", "\""].iter().any(|quote| config.contains(&format!("{quote}{name}/")));
-    OTHER_PREFIXES.iter().any(|name| uses(manifest, name) || is_imported(name))
+    let is_imported = |name: &str| {
+        ["'", "\""]
+            .iter()
+            .any(|quote| config.contains(&format!("{quote}{name}/")))
+    };
+    OTHER_PREFIXES
+        .iter()
+        .any(|name| uses(manifest, name) || is_imported(name))
 }
 
 /// The page may run with Node: a real `process` with every variable.
@@ -77,8 +83,12 @@ pub fn has_node(manifest: &Value) -> bool {
 /// The config sets up tests, and nothing says that Vite also builds or serves the folder.
 fn is_for_tests(manifest: &Value, config: &str) -> bool {
     let scripts = manifest.get("scripts").and_then(Value::as_object);
-    let commands = scripts.into_iter().flat_map(|scripts| scripts.values().filter_map(Value::as_str));
-    let is_run = commands.flat_map(str::split_whitespace).any(|word| word == "vite" || word.ends_with("/vite"));
+    let commands = scripts
+        .into_iter()
+        .flat_map(|scripts| scripts.values().filter_map(Value::as_str));
+    let is_run = commands
+        .flat_map(str::split_whitespace)
+        .any(|word| word == "vite" || word.ends_with("/vite"));
     TEST_CONFIG.is_match(config) && !is_run && !config.contains("input")
 }
 
@@ -95,6 +105,11 @@ pub fn is_library(folder: &Path, manifest: &Value, config: &str) -> bool {
 /// A Babel config, of its own or inside the bundler's, names a plugin that puts variables in.
 pub fn is_filled_by_babel(folder: &Path, config: &str) -> bool {
     let names_plugin = |text: &str| BABEL_PLUGINS.iter().any(|plugin| text.contains(plugin));
-    let texts = BABEL_FILES.iter().filter_map(|name| crate::engine::encoding::read_typescript(folder.join(name)).ok());
-    names_plugin(config) || texts.into_iter().any(|text| text.contains("plugins") && names_plugin(&text))
+    let texts = BABEL_FILES
+        .iter()
+        .filter_map(|name| crate::engine::encoding::read_typescript(folder.join(name)).ok());
+    names_plugin(config)
+        || texts
+            .into_iter()
+            .any(|text| text.contains("plugins") && names_plugin(&text))
 }

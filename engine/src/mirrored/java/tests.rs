@@ -21,20 +21,16 @@ impl<'a> Source<'a> {
         let arguments = self.arguments(call);
         match self.field(call, "name") {
             "assertEquals" if arguments.len() >= 2 => {
-                let message =
-                    self.junit4 && arguments.len() >= 3 && arguments[0].kind() == "string_literal";
+                let message = self.junit4 && arguments.len() >= 3 && arguments[0].kind() == "string_literal";
                 let first = usize::from(message);
                 let (left, right) = (arguments[first], arguments[first + 1]);
                 vec![(left, right), (right, left)]
             }
             "isEqualTo" | "isEqualByComparingTo" | "isCloseTo" => {
                 let mut subject = call.child_by_field_name("object");
-                while subject.is_some_and(|one| {
-                    matches!(
-                        self.field(one, "name"),
-                        "as" | "describedAs" | "withFailMessage"
-                    )
-                }) {
+                while subject
+                    .is_some_and(|one| matches!(self.field(one, "name"), "as" | "describedAs" | "withFailMessage"))
+                {
                     subject = subject.and_then(|one| one.child_by_field_name("object"));
                 }
                 let actual = subject
@@ -50,13 +46,7 @@ impl<'a> Source<'a> {
         }
     }
 
-    fn statements(
-        &self,
-        node: Node<'a>,
-        names: &mut HashMap<String, Expr>,
-        found: &mut Vec<Assertion>,
-        depth: usize,
-    ) {
+    fn statements(&self, node: Node<'a>, names: &mut HashMap<String, Expr>, found: &mut Vec<Assertion>, depth: usize) {
         if depth > DEPTH {
             return;
         }
@@ -99,10 +89,7 @@ impl<'a> Source<'a> {
 
     fn typed(&self, node: Node, types: &mut HashMap<String, String>, depth: usize) {
         for child in children(node) {
-            if matches!(
-                child.kind(),
-                "field_declaration" | "local_variable_declaration"
-            ) {
+            if matches!(child.kind(), "field_declaration" | "local_variable_declaration") {
                 for declarator in children(child)
                     .into_iter()
                     .filter(|part| part.kind() == "variable_declarator")

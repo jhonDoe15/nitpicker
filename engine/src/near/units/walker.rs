@@ -41,7 +41,11 @@ fn declared_in(file: &SourceFile, grammar: &Grammar, pattern: Node, found: &mut 
     if pattern.kind() == grammar.identifier && !(grammar.upper_case_constants && name.starts_with(char::is_uppercase)) {
         found.insert(name.to_string());
     }
-    let read: Vec<Node> = grammar.pattern_reads.iter().filter_map(|field| pattern.child_by_field_name(field)).collect();
+    let read: Vec<Node> = grammar
+        .pattern_reads
+        .iter()
+        .filter_map(|field| pattern.child_by_field_name(field))
+        .collect();
     for child in children(pattern).into_iter().filter(|child| !read.contains(child)) {
         declared_in(file, grammar, child, found);
     }
@@ -51,7 +55,12 @@ fn declared_in(file: &SourceFile, grammar: &Grammar, pattern: Node, found: &mut 
 fn declared(file: &SourceFile, grammar: &Grammar, node: Node) -> HashSet<String> {
     let mut found = HashSet::new();
     walk(node, |inner| {
-        let pattern = match grammar.declares.iter().find(|(kind, _)| *kind == inner.kind()).map(|(_, field)| *field) {
+        let pattern = match grammar
+            .declares
+            .iter()
+            .find(|(kind, _)| *kind == inner.kind())
+            .map(|(_, field)| *field)
+        {
             Some("") => Some(inner),
             Some(field) => inner.child_by_field_name(field),
             None => None,
@@ -72,7 +81,13 @@ impl Walker<'_> {
         super::tree::at(kind, node, children)
     }
 
-    pub fn valued(&self, kind: &'static str, value: impl Into<String>, node: Node, children: Vec<TreeNode>) -> TreeNode {
+    pub fn valued(
+        &self,
+        kind: &'static str,
+        value: impl Into<String>,
+        node: Node,
+        children: Vec<TreeNode>,
+    ) -> TreeNode {
         super::tree::valued(kind, value, node, children)
     }
 
@@ -84,7 +99,11 @@ impl Walker<'_> {
     pub fn opaque(&self, kind: &'static str, node: Node) -> TreeNode {
         let value = format!("{}:{}", node.kind(), self.text(node));
         let tree = self.standing(self.valued(kind, value, node, Vec::new()), node);
-        if kind == "expression" { self.snippet(tree, node) } else { tree }
+        if kind == "expression" {
+            self.snippet(tree, node)
+        } else {
+            tree
+        }
     }
 
     /// `tree` with the start of the source text of `node`.
@@ -96,15 +115,25 @@ impl Walker<'_> {
 
     /// The children of `node` the unit reads: the named ones and the grammar's wildcard.
     pub fn kids<'t>(&self, node: Node<'t>) -> Vec<Node<'t>> {
-        let read = |kid: &Node| (kid.is_named() || self.grammar.wildcard == Some(kid.kind())) && !self.grammar.skipped.contains(&kid.kind());
+        let read = |kid: &Node| {
+            (kid.is_named() || self.grammar.wildcard == Some(kid.kind())) && !self.grammar.skipped.contains(&kid.kind())
+        };
         children(node).into_iter().filter(read).collect()
     }
 
     pub fn name(&self, node: Node) -> TreeNode {
         let text = self.file.text_of(node).to_string();
         let binding = if self.bound.contains(&text) { "bound" } else { "free" };
-        let name = TreeNode { binding: Some(binding), text: Some(text.clone()), ..self.valued("name", text, node, Vec::new()) };
-        if binding == "free" { self.standing(name, node) } else { name }
+        let name = TreeNode {
+            binding: Some(binding),
+            text: Some(text.clone()),
+            ..self.valued("name", text, node, Vec::new())
+        };
+        if binding == "free" {
+            self.standing(name, node)
+        } else {
+            name
+        }
     }
 
     pub fn binds(&self, name: &str) -> bool {
@@ -112,15 +141,21 @@ impl Walker<'_> {
     }
 
     fn standing(&self, tree: TreeNode, node: Node) -> TreeNode {
-        TreeNode { item: self.hooks.item(self, node), ..tree }
+        TreeNode {
+            item: self.hooks.item(self, node),
+            ..tree
+        }
     }
 
     pub fn field(&self, node: Node, field: &str) -> TreeNode {
-        node.child_by_field_name(field).map_or_else(none, |child| self.expression(child))
+        node.child_by_field_name(field)
+            .map_or_else(none, |child| self.expression(child))
     }
 
     pub fn type_of(&self, node: Node, field: &str) -> TreeNode {
-        node.child_by_field_name(field).map_or_else(none, |kind| self.standing(self.valued("type", self.text(kind), kind, Vec::new()), kind))
+        node.child_by_field_name(field).map_or_else(none, |kind| {
+            self.standing(self.valued("type", self.text(kind), kind, Vec::new()), kind)
+        })
     }
 
     pub fn part(&self, node: Node, part: &Part) -> Vec<TreeNode> {
@@ -129,7 +164,12 @@ impl Walker<'_> {
             Part::Field(field) => self.field(node, field),
             Part::Child(at) => nth(self.kids(node), *at),
             Part::This => self.at("this", node, Vec::new()),
-            Part::Each(field) => return node.child_by_field_name(field).map(|list| self.kids(list).into_iter().map(|kid| self.expression(kid)).collect()).unwrap_or_default(),
+            Part::Each(field) => {
+                return node
+                    .child_by_field_name(field)
+                    .map(|list| self.kids(list).into_iter().map(|kid| self.expression(kid)).collect())
+                    .unwrap_or_default();
+            }
         }]
     }
 
@@ -137,8 +177,14 @@ impl Walker<'_> {
         match value {
             Value::None => None,
             Value::Fixed(text) => Some(text.to_string()),
-            Value::Operator(field) => Some(node.child_by_field_name(field).map_or_else(String::new, |operator| operator.kind().to_string())),
-            Value::Text(field) => Some(node.child_by_field_name(field).map_or_else(String::new, |child| self.text(child))),
+            Value::Operator(field) => Some(
+                node.child_by_field_name(field)
+                    .map_or_else(String::new, |operator| operator.kind().to_string()),
+            ),
+            Value::Text(field) => Some(
+                node.child_by_field_name(field)
+                    .map_or_else(String::new, |child| self.text(child)),
+            ),
         }
     }
 
@@ -147,17 +193,39 @@ impl Walker<'_> {
             Shape::Name => self.name(node),
             Shape::FreeName => {
                 let name = self.standing(self.valued("name", self.text(node), node, Vec::new()), node);
-                TreeNode { binding: Some("free"), text: Some(self.text(node)), ..name }
+                TreeNode {
+                    binding: Some("free"),
+                    text: Some(self.text(node)),
+                    ..name
+                }
             }
             Shape::This => self.at("this", node, Vec::new()),
-            Shape::Literal(literal) => TreeNode { literal: Some(literal), ..self.valued("literal", self.file.text_of(node), node, Vec::new()) },
+            Shape::Literal(literal) => TreeNode {
+                literal: Some(literal),
+                ..self.valued("literal", self.file.text_of(node), node, Vec::new())
+            },
             Shape::Type => self.standing(self.valued("type", self.text(node), node, Vec::new()), node),
-            Shape::Inner => self.kids(node).first().map_or_else(none, |inner| self.expression(*inner)),
+            Shape::Inner => self
+                .kids(node)
+                .first()
+                .map_or_else(none, |inner| self.expression(*inner)),
             Shape::Opaque => self.opaque("expression", node),
-            Shape::Node { kind, value, parts, snippet } => {
+            Shape::Node {
+                kind,
+                value,
+                parts,
+                snippet,
+            } => {
                 let children = parts.iter().flat_map(|part| self.part(node, part)).collect();
-                let tree = TreeNode { value: self.value(node, value), ..self.at(kind, node, children) };
-                let tree = if *kind == "member" { self.standing(tree, node) } else { tree };
+                let tree = TreeNode {
+                    value: self.value(node, value),
+                    ..self.at(kind, node, children)
+                };
+                let tree = if *kind == "member" {
+                    self.standing(tree, node)
+                } else {
+                    tree
+                };
                 if *snippet { self.snippet(tree, node) } else { tree }
             }
         }
@@ -175,7 +243,15 @@ impl Walker<'_> {
         }
         match self.kids(node).as_slice() {
             [] => self.opaque("expression", node),
-            parts => self.snippet(self.valued("expression", node.kind(), node, parts.iter().map(|part| self.expression(*part)).collect()), node),
+            parts => self.snippet(
+                self.valued(
+                    "expression",
+                    node.kind(),
+                    node,
+                    parts.iter().map(|part| self.expression(*part)).collect(),
+                ),
+                node,
+            ),
         }
     }
 
@@ -214,27 +290,51 @@ impl Walker<'_> {
 
     /// The block in `field` of `node`, or an empty block at `node`.
     pub fn body(&self, node: Node, field: &str) -> TreeNode {
-        node.child_by_field_name(field).map_or_else(|| self.at("block", node, Vec::new()), |body| self.block(body, false))
+        node.child_by_field_name(field)
+            .map_or_else(|| self.at("block", node, Vec::new()), |body| self.block(body, false))
     }
 
     pub fn parameters(&self, list: Node) -> TreeNode {
         let mut children = Vec::new();
         for parameter in self.kids(list) {
-            let target = match self.grammar.parameters.iter().find(|(kind, _)| *kind == parameter.kind()) {
+            let target = match self
+                .grammar
+                .parameters
+                .iter()
+                .find(|(kind, _)| *kind == parameter.kind())
+            {
                 Some((_, part)) => self.part(parameter, part).into_iter().next().unwrap_or_else(none),
                 None => self.expression(parameter),
             };
-            children.push(self.at("parameter", parameter, vec![self.type_of(parameter, self.grammar.parameter_type), target]));
+            children.push(self.at(
+                "parameter",
+                parameter,
+                vec![self.type_of(parameter, self.grammar.parameter_type), target],
+            ));
         }
         self.at("parameters", list, children)
     }
 
     fn function(&self, node: Node) -> TreeNode {
         let functions = &self.grammar.functions;
-        let parameters = node.child_by_field_name(functions.parameters).map_or_else(none, |list| self.parameters(list));
-        let body = node.child_by_field_name(functions.body).map_or_else(none, |body| self.block(body, true));
-        let modifiers = functions.modifiers.and_then(|kind| named_children(node).into_iter().find(|kid| kid.kind() == kind)).map(|kid| self.text(kid));
-        TreeNode { value: modifiers, ..self.at("function", node, vec![self.type_of(node, functions.result), parameters, body]) }
+        let parameters = node
+            .child_by_field_name(functions.parameters)
+            .map_or_else(none, |list| self.parameters(list));
+        let body = node
+            .child_by_field_name(functions.body)
+            .map_or_else(none, |body| self.block(body, true));
+        let modifiers = functions
+            .modifiers
+            .and_then(|kind| named_children(node).into_iter().find(|kid| kid.kind() == kind))
+            .map(|kid| self.text(kid));
+        TreeNode {
+            value: modifiers,
+            ..self.at(
+                "function",
+                node,
+                vec![self.type_of(node, functions.result), parameters, body],
+            )
+        }
     }
 }
 
@@ -252,10 +352,24 @@ pub fn units(file: &SourceFile, display: &str, grammar: &Grammar, hooks: &dyn Ho
     roots
         .into_iter()
         .map(|node| {
-            let label = hooks.label(node).unwrap_or_else(|| node.child_by_field_name(functions.name).map_or_else(|| node.kind().to_string(), |name| file.text_of(name).to_string()));
-            let walker = Walker { file, grammar, hooks, bound: declared(file, grammar, node) };
+            let label = hooks.label(node).unwrap_or_else(|| {
+                node.child_by_field_name(functions.name)
+                    .map_or_else(|| node.kind().to_string(), |name| file.text_of(name).to_string())
+            });
+            let walker = Walker {
+                file,
+                grammar,
+                hooks,
+                bound: declared(file, grammar, node),
+            };
             let tree = walker.function(node);
-            Unit::of(display, names.next(label), token_count(file.text_of(node), grammar.quotes), hooks.is_final(node), tree)
+            Unit::of(
+                display,
+                names.next(label),
+                token_count(file.text_of(node), grammar.quotes),
+                hooks.is_final(node),
+                tree,
+            )
         })
         .collect()
 }

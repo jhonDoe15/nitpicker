@@ -10,14 +10,22 @@ pub(super) fn declares_nothing(source: &Path) -> bool {
         language => {
             let nests = language != "groovy";
             let code = read_source(source, None).filter(|(text, _)| nests || !text.contains("\\u"));
-            code.and_then(|(text, _)| uncommented(&text, nests)).is_some_and(|code| only_header(&code))
+            code.and_then(|(text, _)| uncommented(&text, nests))
+                .is_some_and(|code| only_header(&code))
         }
     }
 }
 
 fn java_declares_nothing(source: &PathBuf) -> bool {
-    let Some(file) = runner::parse(source, &Java) else { return false };
-    let header = |kind: &str| matches!(kind, "package_declaration" | "import_declaration" | "line_comment" | "block_comment" | ";");
+    let Some(file) = runner::parse(source, &Java) else {
+        return false;
+    };
+    let header = |kind: &str| {
+        matches!(
+            kind,
+            "package_declaration" | "import_declaration" | "line_comment" | "block_comment" | ";"
+        )
+    };
     let root = file.tree.root_node();
     !Java.broken(&file) && root.children(&mut root.walk()).all(|part| header(part.kind()))
 }
@@ -57,7 +65,8 @@ fn only_header(code: &str) -> bool {
 }
 
 fn dotted(name: &str) -> bool {
-    name.chars().all(|letter| letter.is_alphanumeric() || "_$.*`".contains(letter))
+    name.chars()
+        .all(|letter| letter.is_alphanumeric() || "_$.*`".contains(letter))
 }
 
 #[cfg(test)]
@@ -74,10 +83,23 @@ mod tests {
 
     #[test]
     fn a_java_source_without_code_declares_nothing() {
-        for text in ["", "\n \n", "// class A {}\r\n", "/* class A {} */", "package p;;\nimport java.util.*;\n// class A {}\n"] {
+        for text in [
+            "",
+            "\n \n",
+            "// class A {}\r\n",
+            "/* class A {} */",
+            "package p;;\nimport java.util.*;\n// class A {}\n",
+        ] {
             assert!(nothing_in("Empty.java", text), "{text:?}");
         }
-        let declaring = ["class A {}", "/* a */ enum B { C }", "@interface D {}", "record E() {}", "interface F {}", "void main() {}"];
+        let declaring = [
+            "class A {}",
+            "/* a */ enum B { C }",
+            "@interface D {}",
+            "record E() {}",
+            "interface F {}",
+            "void main() {}",
+        ];
         let unreadable = ["/* class A {}", "// a \\u000a class A {}", "class", "{"];
         for text in declaring.iter().chain(&unreadable) {
             assert!(!nothing_in("Code.java", text), "{text:?}");
@@ -87,14 +109,35 @@ mod tests {
 
     #[test]
     fn a_kotlin_groovy_or_scala_source_without_code_declares_nothing() {
-        for text in ["", "/* a /* nested */ class A */", "package p.q\nimport a.b.C as D\nimport static a.B.*\n// class A\n"] {
-            assert!(nothing_in("Empty.kt", text) && nothing_in("Empty.scala", text), "{text:?}");
+        for text in [
+            "",
+            "/* a /* nested */ class A */",
+            "package p.q\nimport a.b.C as D\nimport static a.B.*\n// class A\n",
+        ] {
+            assert!(
+                nothing_in("Empty.kt", text) && nothing_in("Empty.scala", text),
+                "{text:?}"
+            );
         }
-        for text in ["class A", "/* a", "package p { class A }", "package object p", "fun a() = 1", "import a.b; class C", "/* a */ */"] {
-            assert!(!nothing_in("Code.kt", text) && !nothing_in("Code.groovy", text), "{text:?}");
+        for text in [
+            "class A",
+            "/* a",
+            "package p { class A }",
+            "package object p",
+            "fun a() = 1",
+            "import a.b; class C",
+            "/* a */ */",
+        ] {
+            assert!(
+                !nothing_in("Code.kt", text) && !nothing_in("Code.groovy", text),
+                "{text:?}"
+            );
         }
         assert!(nothing_in("Empty.groovy", "package p\n/* src/* only */\n// class A\n"));
-        for text in ["/* src/* only */\nclass A {}\n/* **/*.txt */", "// a \\u000a class A {}"] {
+        for text in [
+            "/* src/* only */\nclass A {}\n/* **/*.txt */",
+            "// a \\u000a class A {}",
+        ] {
             assert!(!nothing_in("Code.groovy", text), "{text:?}");
         }
     }

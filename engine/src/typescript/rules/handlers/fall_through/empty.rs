@@ -30,10 +30,17 @@ fn is_empty<'s>(file: &File<'_, '_, 's>, list: Node<'s>, state: &State) -> bool 
 /// The list a loop goes through: `for (const row of rows)`, `for (let i = 0; i < rows.length; i++)`.
 fn looped<'s>(statement: Node<'s>) -> Option<Node<'s>> {
     if !statement.is("ForStatement") {
-        return statement.node("right").filter(|_| statement.is("ForOfStatement") || statement.is("ForInStatement"));
+        return statement
+            .node("right")
+            .filter(|_| statement.is("ForOfStatement") || statement.is("ForInStatement"));
     }
-    let test = statement.node("test").filter(|test| test.text("operator").as_deref() == Some("<"))?;
-    let count = test.node("right").map(bare).filter(|count| named_member(*count).as_deref() == Some("length"))?;
+    let test = statement
+        .node("test")
+        .filter(|test| test.text("operator").as_deref() == Some("<"))?;
+    let count = test
+        .node("right")
+        .map(bare)
+        .filter(|count| named_member(*count).as_deref() == Some("length"))?;
     count.node("object")
 }
 
@@ -43,9 +50,14 @@ pub fn has_no_rounds<'s>(file: &File<'_, '_, 's>, statement: Node<'s>, state: &S
 
 /// Whether the call only does something for each entry of an empty list.
 pub fn is_over_nothing<'s>(file: &File<'_, '_, 's>, call: Node<'s>, state: &State) -> bool {
-    let Some(callee) = call.node("callee").map(bare).filter(|_| call.is("CallExpression")) else { return false };
+    let Some(callee) = call.node("callee").map(bare).filter(|_| call.is("CallExpression")) else {
+        return false;
+    };
     if JOINERS.contains(&plain_text(file.text, callee).as_str()) {
-        return call.nodes("arguments").first().is_some_and(|first| is_over_nothing(file, bare(*first), state));
+        return call
+            .nodes("arguments")
+            .first()
+            .is_some_and(|first| is_over_nothing(file, bare(*first), state));
     }
     let goes_through = named_member(callee).is_some_and(|name| AT_ONCE.contains(&name.as_str()));
     goes_through && callee.node("object").is_some_and(|list| is_empty(file, list, state))

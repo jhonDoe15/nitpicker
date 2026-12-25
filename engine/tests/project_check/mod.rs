@@ -32,15 +32,31 @@ pub fn answered(command: &str, case: &str, files: &[(String, String)]) -> Value 
 
 /// `file:line` and the first names in backticks of each finding, before what to do about it.
 pub fn reported(command: &str, case: &str, files: &[(&str, &str)]) -> Vec<String> {
-    let files: Vec<(String, String)> = files.iter().map(|(file, text)| (file.to_string(), text.to_string())).collect();
+    let files: Vec<(String, String)> = files
+        .iter()
+        .map(|(file, text)| (file.to_string(), text.to_string()))
+        .collect();
     let output = answered(command, case, &files);
     let text = |row: &Value| {
         let message = row["message"].as_str().expect("message");
-        let told = message.split(", so it goes on").next().and_then(|told| told.split(", but this value").next());
+        let told = message
+            .split(", so it goes on")
+            .next()
+            .and_then(|told| told.split(", but this value").next());
         let names: Vec<&str> = told.expect("text").split('`').skip(1).step_by(2).collect();
-        format!("{}:{} {}", row["file"].as_str().expect("file"), row["line"], names.join(" "))
+        format!(
+            "{}:{} {}",
+            row["file"].as_str().expect("file"),
+            row["line"],
+            names.join(" ")
+        )
     };
-    output["findings"].as_array().expect("findings").iter().map(text).collect()
+    output["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(text)
+        .collect()
 }
 
 /// Runs the cases of a text file: `=== <name> <lines>` starts a case with the lines it is reported at, and
@@ -66,8 +82,10 @@ pub fn assert_cases(command: &str, file: &str, head: &str, cases: &str) {
     let first = files.first().expect("cases").0.replace('/', "-");
     let output = answered(command, &first, &files);
     let findings = output["findings"].as_array().expect("findings");
-    let mut found: Vec<String> =
-        findings.iter().map(|row| format!("{}:{}", row["file"].as_str().expect("file"), row["line"])).collect();
+    let mut found: Vec<String> = findings
+        .iter()
+        .map(|row| format!("{}:{}", row["file"].as_str().expect("file"), row["line"]))
+        .collect();
     found.sort();
     expected.sort();
     assert_eq!(found, expected);

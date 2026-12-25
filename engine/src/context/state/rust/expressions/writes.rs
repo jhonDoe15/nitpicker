@@ -5,7 +5,12 @@ use tree_sitter::Node;
 impl Lower<'_> {
     pub(super) fn write(&mut self, node: Node, field: String, value: Value, other_instance: bool, out: &mut Vec<Step>) {
         self.written.insert(field.clone());
-        out.push(Step::Write { field, line: self.file.line(node), value, other_instance });
+        out.push(Step::Write {
+            field,
+            line: self.file.line(node),
+            value,
+            other_instance,
+        });
     }
 
     pub(super) fn receiver(&mut self, field: &str, object: Node) -> Option<bool> {
@@ -28,7 +33,9 @@ impl Lower<'_> {
     }
 
     pub(super) fn assign(&mut self, node: Node, out: &mut Vec<Step>) {
-        let Some(left) = node.child_by_field_name("left") else { return };
+        let Some(left) = node.child_by_field_name("left") else {
+            return;
+        };
         let right = node.child_by_field_name("right");
         let plain = node.kind() == "assignment_expression";
         let field = self.field_of(left);
@@ -48,7 +55,10 @@ impl Lower<'_> {
         right.into_iter().for_each(|right| self.expression(right, out));
         let value = right.filter(|_| plain).map_or(Value::Opaque, |right| self.value(right));
         let replaced = left.kind() == "unary_expression"
-            && left.named_child(0).and_then(|it| self.type_of(it)).is_some_and(|kind| kind == self.owner);
+            && left
+                .named_child(0)
+                .and_then(|it| self.type_of(it))
+                .is_some_and(|kind| kind == self.owner);
         if replaced {
             if right.is_none_or(|right| right.kind() != "struct_expression") {
                 for field in self.fields.clone() {
@@ -85,7 +95,11 @@ impl Lower<'_> {
     pub(super) fn moved(&mut self, arguments: Option<Node>) {
         let whole = arguments.map(children).unwrap_or_default().into_iter().any(|argument| {
             let text = self.text(argument).trim_start_matches("&mut ").trim_start_matches('*');
-            let held = self.local(text).cloned().flatten().is_some_and(|kind| base(&kind) == self.owner);
+            let held = self
+                .local(text)
+                .cloned()
+                .flatten()
+                .is_some_and(|kind| base(&kind) == self.owner);
             held || (text == "self" && self.implementing())
         });
         if whole {

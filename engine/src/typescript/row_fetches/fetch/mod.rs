@@ -3,17 +3,29 @@ mod options;
 mod reach;
 
 use super::find::Module;
-pub use reach::sent_by_project;
 use super::value::{Env, Value, eval, identifies, key_name};
 use options::{holds, property};
 use oxc_ast::ast::{Argument, CallExpression, Expression, ObjectExpression, ObjectPropertyKind};
+pub use reach::sent_by_project;
 
 const REACT_QUERY: [&str; 2] = ["@tanstack/react-query", "react-query"];
-const QUERY_HOOKS: [&str; 4] = ["useQuery", "useSuspenseQuery", "useInfiniteQuery", "useSuspenseInfiniteQuery"];
+const QUERY_HOOKS: [&str; 4] = [
+    "useQuery",
+    "useSuspenseQuery",
+    "useInfiniteQuery",
+    "useSuspenseInfiniteQuery",
+];
 const SWR: [&str; 2] = ["swr", "swr/immutable"];
 /// Options whose values are not part of what is asked for.
 const NOT_ASKED: [&str; 8] = [
-    "enabled", "select", "staleTime", "gcTime", "onSuccess", "onError", "meta", "refetchInterval",
+    "enabled",
+    "select",
+    "staleTime",
+    "gcTime",
+    "onSuccess",
+    "onError",
+    "meta",
+    "refetchInterval",
 ];
 
 pub fn is_query_hook(module: Module, name: &str) -> bool {
@@ -35,7 +47,10 @@ fn asked(env: &Env, options: &ObjectExpression) -> Value {
         ObjectPropertyKind::SpreadProperty(spread) => Some(&spread.argument),
     });
     let item = parts.filter_map(|part| eval(env, part).item).next();
-    Value { item, ..Value::default() }
+    Value {
+        item,
+        ..Value::default()
+    }
 }
 
 /// What a request is read from: the key, the function and the spread options, and every positional argument.

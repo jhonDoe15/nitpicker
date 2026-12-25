@@ -20,12 +20,20 @@ struct Measured {
 
 impl Measured {
     fn number(value: i64) -> Measured {
-        Measured { value: Value::Number(value), of_start: false, of_end: false }
+        Measured {
+            value: Value::Number(value),
+            of_start: false,
+            of_end: false,
+        }
     }
 
     fn with(self, other: Measured, value: Value) -> Measured {
         let (of_start, of_end) = (self.of_start || other.of_start, self.of_end || other.of_end);
-        Measured { value, of_start, of_end }
+        Measured {
+            value,
+            of_start,
+            of_end,
+        }
     }
 }
 
@@ -53,7 +61,9 @@ impl SameDay<'_> {
             [left, right] => (left, right),
             _ => return None,
         };
-        let (Value::Number(one), Value::Number(other)) = (left.value, right.value) else { return None };
+        let (Value::Number(one), Value::Number(other)) = (left.value, right.value) else {
+            return None;
+        };
         let both = left.with(right, left.value);
         if !both.of_start || !both.of_end {
             return None;
@@ -77,7 +87,11 @@ impl SameDay<'_> {
         let one_of = |days: &[Id]| ways.iter().any(|way| days.contains(way));
         let (of_start, of_end) = (one_of(self.days.0), one_of(self.days.1));
         if of_start || of_end {
-            return Some(Measured { value: Value::Day(0), of_start, of_end });
+            return Some(Measured {
+                value: Value::Day(0),
+                of_start,
+                of_end,
+            });
         }
         match exprs.get(id) {
             Expr::Int(number) => Some(Measured::number(number)),
@@ -96,7 +110,9 @@ impl SameDay<'_> {
         match of?[..] {
             [one] => one_of_a_period(name, one),
             [one, other] => {
-                let (Value::Day(first), second) = (one.value, other.value) else { return None };
+                let (Value::Day(first), second) = (one.value, other.value) else {
+                    return None;
+                };
                 let value = match (name, second) {
                     ("plusDays", Value::Number(days)) => Value::Day(first + days),
                     ("minusDays", Value::Number(days)) => Value::Day(first - days),
@@ -120,5 +136,8 @@ fn one_of_a_period(name: &str, one: Measured) -> Option<Measured> {
         "isNegative" => i64::from(days < 0),
         _ => return None,
     };
-    Some(Measured { value: Value::Number(number), ..one })
+    Some(Measured {
+        value: Value::Number(number),
+        ..one
+    })
 }

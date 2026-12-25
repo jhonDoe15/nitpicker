@@ -35,10 +35,16 @@ pub static OVERLOADS: LazyLock<Vec<Failure>> = LazyLock::new(|| {
         (504.0, TIMEOUT),
         (529.0, OVERLOADED),
     ];
-    let failure = |(status, text)| Failure { status: Some(status), text: Some(Regex::new(text).expect("pattern")) };
+    let failure = |(status, text)| Failure {
+        status: Some(status),
+        text: Some(Regex::new(text).expect("pattern")),
+    };
     known.into_iter().map(failure).collect()
 });
-pub static OTHER_FAILURE: Failure = Failure { status: None, text: None };
+pub static OTHER_FAILURE: Failure = Failure {
+    status: None,
+    text: None,
+};
 static NEGATED: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)not|non|isnt|never").expect("pattern"));
 static SERVICE_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("API|Service|OpenAI|Anthropic").expect("pattern"));
 static SERVICE_ERROR: LazyLock<Regex> = LazyLock::new(|| {
@@ -48,8 +54,15 @@ static WAITS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("(?i)conflict|in[ _-]?use|not[ _-]?found|cancell?ed|dependency").expect("pattern"));
 
 const ANY_ERROR: [&str; 2] = ["Error", "Object"];
-const BUILT_IN: [&str; 7] =
-    ["SyntaxError", "TypeError", "RangeError", "ReferenceError", "URIError", "EvalError", "AggregateError"];
+const BUILT_IN: [&str; 7] = [
+    "SyntaxError",
+    "TypeError",
+    "RangeError",
+    "ReferenceError",
+    "URIError",
+    "EvalError",
+    "AggregateError",
+];
 const SERVER_ERROR: &str = "InternalServerError";
 const FIRST_SERVER_STATUS: f64 = 500.0;
 const SEARCHES: [&str; 7] = ["endsWith", "has", "includes", "match", "some", "startsWith", "test"];
@@ -70,8 +83,14 @@ impl Failure {
 }
 
 fn raw_of(quasi: Node) -> Option<Literal> {
-    let Value::Node(index) = quasi.get("value") else { return None };
-    quasi.view.at(index).text("raw").map(|raw| Literal::Text(raw.into_owned()))
+    let Value::Node(index) = quasi.get("value") else {
+        return None;
+    };
+    quasi
+        .view
+        .at(index)
+        .text("raw")
+        .map(|raw| Literal::Text(raw.into_owned()))
 }
 
 fn literals_of<'v>(file: &File<'_, '_, 'v>, node: Node<'v>, nesting: usize) -> Vec<Literal> {
@@ -91,15 +110,19 @@ fn literals_of<'v>(file: &File<'_, '_, 'v>, node: Node<'v>, nesting: usize) -> V
         "TemplateLiteral" if value.nodes("expressions").is_empty() => {
             value.nodes("quasis").into_iter().filter_map(raw_of).collect()
         }
-        "ArrayExpression" => {
-            value.nodes("elements").into_iter().flat_map(|element| literals_of(file, element, nesting + 1)).collect()
-        }
+        "ArrayExpression" => value
+            .nodes("elements")
+            .into_iter()
+            .flat_map(|element| literals_of(file, element, nesting + 1))
+            .collect(),
         "NewExpression" => {
             let set = value
                 .node("callee")
                 .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Set"));
             let first = value.nodes("arguments").first().copied().filter(|_| set);
-            first.map(|first| literals_of(file, first, nesting + 1)).unwrap_or_default()
+            first
+                .map(|first| literals_of(file, first, nesting + 1))
+                .unwrap_or_default()
         }
         _ => Vec::new(),
     }
@@ -126,7 +149,11 @@ fn instance_verdict(file: &File, node: Node, failure: &Failure) -> Option<bool> 
     if name == SERVER_ERROR {
         return Some(failure.status.is_some_and(|status| status >= FIRST_SERVER_STATUS));
     }
-    Some(if SERVICE_ERROR.is_match(&name) { failure.status.is_some() } else { failure.reads(&name) })
+    Some(if SERVICE_ERROR.is_match(&name) {
+        failure.status.is_some()
+    } else {
+        failure.reads(&name)
+    })
 }
 
 /// Whether one of the literals names the failure; `None` when the value is not known to hold its status or text.
@@ -152,8 +179,9 @@ pub fn equals<'v>(file: &File<'_, '_, 'v>, value: Node<'v>, literal: Node<'v>, f
         return Some(false);
     }
     if value.is("UnaryExpression") && value.text("operator").as_deref() == Some("typeof") {
-        let kind =
-            literal.text("value").filter(|_| literal.is("Literal") && matches!(literal.get("value"), Value::Text(..)));
+        let kind = literal
+            .text("value")
+            .filter(|_| literal.is("Literal") && matches!(literal.get("value"), Value::Text(..)));
         let kind = kind.as_deref();
         return Some(kind == Some("object") || (kind == Some("number") && failure.status.is_some()));
     }
@@ -222,7 +250,11 @@ pub fn presence_verdict(node: Node, failure: &Failure) -> Option<bool> {
     if ALWAYS_THERE.contains(&name.as_str()) {
         return Some(true);
     }
-    if STATUS_NAME.is_match(&name) { Some(failure.status.is_some()) } else { named_verdict(node, failure) }
+    if STATUS_NAME.is_match(&name) {
+        Some(failure.status.is_some())
+    } else {
+        named_verdict(node, failure)
+    }
 }
 
 /// Whether the retry also names a failure that ends when something else is ready, which no AWS client repeats.
@@ -233,5 +265,7 @@ pub fn waits_for_resource<'v>(file: &File<'_, '_, 'v>, root: Node<'v>) -> bool {
         "Identifier" => node.name().is_some_and(|name| WAITS.is_match(&name)),
         _ => false,
     };
-    std::iter::once(root).chain(constants).any(|root| root.descendants().into_iter().any(waits))
+    std::iter::once(root)
+        .chain(constants)
+        .any(|root| root.descendants().into_iter().any(waits))
 }

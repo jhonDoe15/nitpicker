@@ -19,7 +19,10 @@ fn replacement_of<'v>(call: Node<'v>) -> Option<(Node<'v>, Node<'v>, String)> {
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
     let method = callee_name_of(callee).filter(|method| method == "replace" || method == "replaceAll")?;
     let arguments = call.nodes("arguments");
-    let replacement = arguments.get(1).copied().filter(|replacement| arguments.len() == 2 && !replacement.is("SpreadElement"))?;
+    let replacement = arguments
+        .get(1)
+        .copied()
+        .filter(|replacement| arguments.len() == 2 && !replacement.is("SpreadElement"))?;
     Some((callee.node("object")?, replacement, method))
 }
 
@@ -39,11 +42,19 @@ fn expands(scope: &Scope, object: Node, replacement: Node) -> bool {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let scope = Scope { scopes, types, text: context.file.text };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let scope = Scope {
+        scopes,
+        types,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some((object, replacement, method)) = replacement_of(node) else { continue };
+        let Some((object, replacement, method)) = replacement_of(node) else {
+            continue;
+        };
         if expands(&scope, object, replacement) {
             let value = &scope.text[replacement.start() as usize..replacement.end() as usize];
             found.push((replacement.start(), replacement.end(), message(&method, value)));

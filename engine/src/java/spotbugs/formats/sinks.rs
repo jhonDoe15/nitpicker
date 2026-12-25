@@ -8,7 +8,8 @@ use tree_sitter::Node;
 const NOT_FILES: &[&str] = &["java.io.PrintWriter", "java.io.StringWriter", "java.io.CharArrayWriter"];
 
 fn operator<'a>(context: &'a Context, node: Node) -> Option<&'a str> {
-    node.child_by_field_name("operator").map(|operator| context.text(operator))
+    node.child_by_field_name("operator")
+        .map(|operator| context.text(operator))
 }
 
 /// The call that receives the formatted string, through concatenation and `getBytes`.
@@ -19,7 +20,13 @@ fn receiver<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
         match holder.kind() {
             "parenthesized_expression" => value = holder,
             "binary_expression" if operator(context, holder) == Some("+") => value = holder,
-            "method_invocation" if holder.child_by_field_name("name").is_some_and(|name| context.text(name) == "getBytes") => value = holder,
+            "method_invocation"
+                if holder
+                    .child_by_field_name("name")
+                    .is_some_and(|name| context.text(name) == "getBytes") =>
+            {
+                value = holder
+            }
             "argument_list" => return parent(holder).filter(|call| call.kind() == "method_invocation"),
             _ => return None,
         }
@@ -30,13 +37,17 @@ fn receiver<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
 fn console(context: &Context, object: Node) -> bool {
     let streams = |node: Node| {
         let mut found = false;
-        walk(node, |part| found |= part.kind() == "field_access" && matches!(context.text(part), "System.out" | "System.err"));
+        walk(node, |part| {
+            found |= part.kind() == "field_access" && matches!(context.text(part), "System.out" | "System.err")
+        });
         found
     };
     if streams(object) {
         return true;
     }
-    let Some(body) = ancestor(object, &["method_declaration", "constructor_declaration", "class_body"]) else { return false };
+    let Some(body) = ancestor(object, &["method_declaration", "constructor_declaration", "class_body"]) else {
+        return false;
+    };
     let name = context.text(object);
     let mut wrapped = false;
     walk(body, |part| {
@@ -52,16 +63,24 @@ fn console(context: &Context, object: Node) -> bool {
 
 /// Whether the call is handed the text to put into a file.
 pub fn into_file(context: &Context, format: Node) -> bool {
-    let Some(call) = receiver(context, format) else { return false };
-    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return false };
-    let Some(resolved) = context.resolver.resolve_call(call) else { return false };
+    let Some(call) = receiver(context, format) else {
+        return false;
+    };
+    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else {
+        return false;
+    };
+    let Some(resolved) = context.resolver.resolve_call(call) else {
+        return false;
+    };
     if resolved.declaring == "java.nio.file.Files" {
         return matches!(name, "writeString" | "write");
     }
     if !matches!(name, "write" | "append") {
         return false;
     }
-    let Some(object) = call.child_by_field_name("object") else { return false };
+    let Some(object) = call.child_by_field_name("object") else {
+        return false;
+    };
     let index = context.resolver.index;
     let writer = context.resolver.type_of(object).map(|kind| kind.erased().name());
     writer.is_some_and(|class| {

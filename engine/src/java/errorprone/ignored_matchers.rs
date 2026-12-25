@@ -3,16 +3,41 @@ use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{Method, Type};
 
 const SAME_TYPE: [&str; 3] = ["java.math.BigInteger", "java.math.BigDecimal", "java.nio.file.Path"];
-const BOXES: [&str; 8] =
-    ["java.lang.Boolean", "java.lang.Byte", "java.lang.Character", "java.lang.Double", "java.lang.Float", "java.lang.Integer", "java.lang.Long", "java.lang.Short"];
-const OBJECTS_ALLOWED: [&str; 6] = ["checkFromIndexSize", "checkFromToIndex", "checkIndex", "requireNonNull", "requireNonNullElse", "requireNonNullElseGet"];
+const BOXES: [&str; 8] = [
+    "java.lang.Boolean",
+    "java.lang.Byte",
+    "java.lang.Character",
+    "java.lang.Double",
+    "java.lang.Float",
+    "java.lang.Integer",
+    "java.lang.Long",
+    "java.lang.Short",
+];
+const OBJECTS_ALLOWED: [&str; 6] = [
+    "checkFromIndexSize",
+    "checkFromToIndex",
+    "checkIndex",
+    "requireNonNull",
+    "requireNonNullElse",
+    "requireNonNullElseGet",
+];
 const EXACT_ANY: [&str; 7] = [
-    "java.lang.CharSequence", "java.util.stream.Collector", "java.util.stream.Collectors", "java.lang.Enum", "java.util.Optional", "java.lang.String",
+    "java.lang.CharSequence",
+    "java.util.stream.Collector",
+    "java.util.stream.Collectors",
+    "java.lang.Enum",
+    "java.util.Optional",
+    "java.lang.String",
     "java.util.concurrent.TimeUnit",
 ];
 
 fn parameters(method: &Method, names: &[&str]) -> bool {
-    method.parameters.len() == names.len() && method.parameters.iter().zip(names).all(|(kind, name)| kind.name() == *name)
+    method.parameters.len() == names.len()
+        && method
+            .parameters
+            .iter()
+            .zip(names)
+            .all(|(kind, name)| kind.name() == *name)
 }
 
 fn parsing(method: &Method, receiver: &str) -> bool {
@@ -23,7 +48,8 @@ fn parsing(method: &Method, receiver: &str) -> bool {
     (receiver == "java.lang.Character" && matches!(name, "toChars" | "codePointCount"))
         || name == "decode"
         || (name.starts_with("parse") && name[5..].chars().all(|letter| ('A'..='z').contains(&letter)))
-        || (name == "valueOf" && (parameters(method, &["java.lang.String"]) || parameters(method, &["java.lang.String", "int"])))
+        || (name == "valueOf"
+            && (parameters(method, &["java.lang.String"]) || parameters(method, &["java.lang.String", "int"])))
 }
 
 /// `java.time` methods that may be called for their checks or their builders.
@@ -34,10 +60,19 @@ fn time_allowed(method: &Method, receiver: &str) -> bool {
         || (method.is_static && matches!(name, "of" | "from"))
         || (method.is_static && name == "ofOffset" && on(["java.time.ZoneId", "org.threeten.bp.ZoneId"]))
         || (!method.is_static
-            && on(["java.time.format.DateTimeFormatterBuilder", "org.threeten.bp.format.DateTimeFormatterBuilder"])
-            && ["append", "parse", "pad", "optional"].iter().any(|start| name.starts_with(start)))
-        || (!method.is_static && on(["java.time.temporal.ChronoField", "org.threeten.bp.temporal.ChronoField"]) && matches!(name, "checkValidIntValue" | "checkValidValue"))
-        || (!method.is_static && on(["java.time.temporal.ValueRange", "org.threeten.bp.temporal.ValueRange"]) && name == "checkValidValue")
+            && on([
+                "java.time.format.DateTimeFormatterBuilder",
+                "org.threeten.bp.format.DateTimeFormatterBuilder",
+            ])
+            && ["append", "parse", "pad", "optional"]
+                .iter()
+                .any(|start| name.starts_with(start)))
+        || (!method.is_static
+            && on(["java.time.temporal.ChronoField", "org.threeten.bp.temporal.ChronoField"])
+            && matches!(name, "checkValidIntValue" | "checkValidValue"))
+        || (!method.is_static
+            && on(["java.time.temporal.ValueRange", "org.threeten.bp.temporal.ValueRange"])
+            && name == "checkValidValue")
 }
 
 /// Whether the method, called on a value of the type `receiver` and declared in a class of the package
@@ -60,18 +95,31 @@ pub fn expected(index: &TypeIndex, receiver: &str, package: &str, method: &Metho
     if BOXES.contains(&receiver) && !parsing(method, receiver) {
         return true;
     }
-    if receiver == "java.lang.Class" && !(method.is_static && name == "forName") && !(!method.is_static && name == "getMethod") {
+    if receiver == "java.lang.Class"
+        && !(method.is_static && name == "forName")
+        && !(!method.is_static && name == "getMethod")
+    {
         return true;
     }
-    if SAME_TYPE.contains(&receiver) && method.returns.name() == receiver && !matches!(method.returns, Type::Primitive(_)) {
+    if SAME_TYPE.contains(&receiver)
+        && method.returns.name() == receiver
+        && !matches!(method.returns, Type::Primitive(_))
+    {
         return true;
     }
     if package == "java.util.function" {
         return true;
     }
     let in_time = |name: &str| name.starts_with("java.time") || name.starts_with("org.threeten.bp");
-    let inside = |name: &str, prefix: &str| name.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'));
-    if in_time(package) && !(inside(file_package, "java.time") || inside(file_package, "org.threeten.bp")) && method.detail.access & 1 != 0 && !time_allowed(method, receiver) {
+    let inside = |name: &str, prefix: &str| {
+        name.strip_prefix(prefix)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    };
+    if in_time(package)
+        && !(inside(file_package, "java.time") || inside(file_package, "org.threeten.bp"))
+        && method.detail.access & 1 != 0
+        && !time_allowed(method, receiver)
+    {
         return true;
     }
     if simple {
@@ -101,5 +149,9 @@ pub fn expected(index: &TypeIndex, receiver: &str, package: &str, method: &Metho
         || (name == "equals" && parameters(method, &["java.lang.Object"]))
         || (flat("com.google.protobuf.MessageLite.Builder") && matches!(name, "build" | "buildPartial"))
         || flat("java.util.stream.BaseStream")
-        || (flat("java.lang.Throwable") && matches!(name, "getCause" | "getLocalizedMessage" | "getMessage" | "getStackTrace" | "getSuppressed"))
+        || (flat("java.lang.Throwable")
+            && matches!(
+                name,
+                "getCause" | "getLocalizedMessage" | "getMessage" | "getStackTrace" | "getSuppressed"
+            ))
 }

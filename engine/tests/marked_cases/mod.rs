@@ -24,7 +24,10 @@ fn cases(text: &str) -> Vec<Case> {
     let mut cases: Vec<Case> = Vec::new();
     for line in text.lines() {
         if let Some(name) = line.strip_prefix("=== ") {
-            cases.push(Case { name: name.to_string(), files: Vec::new() });
+            cases.push(Case {
+                name: name.to_string(),
+                files: Vec::new(),
+            });
             continue;
         }
         let case = cases.last_mut().expect("a case starts with ===");
@@ -48,7 +51,12 @@ fn unmarked(file: &str, text: &str) -> (String, Vec<Place>) {
         for part in parts {
             let (marked, after) = part.split_once(CLOSE).expect("a mark ends on its line");
             let column = kept.encode_utf16().count() + 1;
-            places.push(Place { file: file.to_string(), line: index + 1, column, marked: marked.to_string() });
+            places.push(Place {
+                file: file.to_string(),
+                line: index + 1,
+                column,
+                marked: marked.to_string(),
+            });
             kept.push_str(marked);
             kept.push_str(after);
         }
@@ -98,7 +106,9 @@ fn fits(row: &Value, place: &Place) -> bool {
     row["file"] == json!(place.file)
         && row["line"] == json!(place.line)
         && row["column"] == json!(place.column)
-        && row["message"].as_str().is_some_and(|message| message.starts_with(&format!("`{}` ", place.marked)))
+        && row["message"]
+            .as_str()
+            .is_some_and(|message| message.starts_with(&format!("`{}` ", place.marked)))
 }
 
 /// The problem with a case, if the engine does not answer it as marked.
@@ -111,8 +121,14 @@ fn problem(command: &str, group: &str, index: usize, case: &Case) -> Option<Stri
     }
     let output = answered(command, group, index, &files);
     let found = rows(&output);
-    let missed: Vec<&Place> = expected.iter().filter(|place| !found.iter().any(|row| fits(row, place))).collect();
-    let wrong: Vec<&Value> = found.iter().filter(|row| !expected.iter().any(|place| fits(row, place))).collect();
+    let missed: Vec<&Place> = expected
+        .iter()
+        .filter(|place| !found.iter().any(|row| fits(row, place)))
+        .collect();
+    let wrong: Vec<&Value> = found
+        .iter()
+        .filter(|row| !expected.iter().any(|place| fits(row, place)))
+        .collect();
     let is_right = missed.is_empty() && wrong.is_empty() && found.len() == expected.len();
     (!is_right).then(|| format!("{}\n    missed {missed:?}\n    wrong  {wrong:?}", case.name))
 }
@@ -121,9 +137,18 @@ fn problem(command: &str, group: &str, index: usize, case: &Case) -> Option<Stri
 pub fn assert_cases(command: &str, group: &str, text: &str) {
     let cases = cases(text);
     assert!(!cases.is_empty());
-    let problems: Vec<String> =
-        cases.iter().enumerate().filter_map(|(index, case)| problem(command, group, index, case)).collect();
-    assert!(problems.is_empty(), "{} of {} cases:\n{}", problems.len(), cases.len(), problems.join("\n"));
+    let problems: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .filter_map(|(index, case)| problem(command, group, index, case))
+        .collect();
+    assert!(
+        problems.is_empty(),
+        "{} of {} cases:\n{}",
+        problems.len(),
+        cases.len(),
+        problems.join("\n")
+    );
 }
 
 /// The message of the only finding for one file.

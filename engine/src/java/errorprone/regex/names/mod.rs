@@ -13,10 +13,17 @@ struct Names {
 fn names() -> &'static Names {
     static NAMES: OnceLock<Names> = OnceLock::new();
     NAMES.get_or_init(|| {
-        let mut names = Names { plain: HashMap::new(), binary: HashMap::new(), blocks: HashMap::new(), scripts: HashMap::new() };
+        let mut names = Names {
+            plain: HashMap::new(),
+            binary: HashMap::new(),
+            blocks: HashMap::new(),
+            scripts: HashMap::new(),
+        };
         for line in include_str!("properties.tsv").lines() {
             let mut parts = line.split('\t');
-            let (Some(kind), Some(name)) = (parts.next(), parts.next()) else { continue };
+            let (Some(kind), Some(name)) = (parts.next(), parts.next()) else {
+                continue;
+            };
             let since: u32 = parts.next().and_then(|since| since.parse().ok()).unwrap_or(0);
             let set = match kind {
                 "P" => &mut names.plain,
@@ -37,7 +44,9 @@ fn characters() -> &'static HashMap<&'static str, (u32, u32)> {
         let mut table = HashMap::new();
         for line in include_str!("characters.tsv").lines() {
             let mut parts = line.split('\t');
-            let (Some(point), Some(name), Some(since)) = (parts.next(), parts.next(), parts.next()) else { continue };
+            let (Some(point), Some(name), Some(since)) = (parts.next(), parts.next(), parts.next()) else {
+                continue;
+            };
             if let (Ok(point), Ok(since)) = (u32::from_str_radix(point, 16), since.parse()) {
                 table.insert(name, (point, since));
             }
@@ -48,7 +57,10 @@ fn characters() -> &'static HashMap<&'static str, (u32, u32)> {
 
 /// The code point `Character.codePointOf` finds for an upper-cased, trimmed name on this JDK.
 pub(super) fn character(name: &str, jdk: u32) -> Option<u32> {
-    characters().get(name).filter(|(_, since)| *since <= jdk.max(17)).map(|(point, _)| *point)
+    characters()
+        .get(name)
+        .filter(|(_, since)| *since <= jdk.max(17))
+        .map(|(point, _)| *point)
 }
 
 /// Whether the name may be one the JDK resolves by rule: a block name and the upper-case hex code point of a code
@@ -56,10 +68,12 @@ pub(super) fn character(name: &str, jdk: u32) -> Option<u32> {
 /// yes where the JDK says no, and the caller then reports nothing.
 pub(super) fn character_by_rule(name: &str) -> bool {
     name.rsplit_once(' ').is_some_and(|(block, hex)| {
-        let canonical = hex == "0" || !hex.starts_with('0') && hex.chars().all(|c| c.is_ascii_digit() || ('A'..='F').contains(&c));
+        let canonical =
+            hex == "0" || !hex.starts_with('0') && hex.chars().all(|c| c.is_ascii_digit() || ('A'..='F').contains(&c));
         known(&names().blocks, block, 0)
             && canonical
-            && u32::from_str_radix(hex, 16).is_ok_and(|point| point <= 0x10ffff && !characters().values().any(|(named, _)| *named == point))
+            && u32::from_str_radix(hex, 16)
+                .is_ok_and(|point| point <= 0x10ffff && !characters().values().any(|(named, _)| *named == point))
     })
 }
 
@@ -71,8 +85,9 @@ fn upper(text: &str) -> String {
     text.to_uppercase()
 }
 
-const POSIX: &[&str] =
-    &["ALPHA", "LOWER", "UPPER", "DIGIT", "ALNUM", "PUNCT", "GRAPH", "PRINT", "BLANK", "CNTRL", "XDIGIT", "SPACE"];
+const POSIX: &[&str] = &[
+    "ALPHA", "LOWER", "UPPER", "DIGIT", "ALNUM", "PUNCT", "GRAPH", "PRINT", "BLANK", "CNTRL", "XDIGIT", "SPACE",
+];
 
 /// Whether `Pattern` knows the property name, or the message it gives. With `UNICODE_CHARACTER_CLASS` the POSIX
 /// names match in any case.
@@ -88,15 +103,28 @@ pub(super) fn property(name: &str, jdk: u32, unicode_classes: bool) -> Result<()
             "GC" | "GENERAL_CATEGORY" => known(&names.plain, value, jdk),
             _ => false,
         };
-        return if known { Ok(()) } else { Err(format!("Unknown Unicode property {{name=<{}>, value=<{value}>}}", key.to_lowercase())) };
+        return if known {
+            Ok(())
+        } else {
+            Err(format!(
+                "Unknown Unicode property {{name=<{}>, value=<{value}>}}",
+                key.to_lowercase()
+            ))
+        };
     }
     let known = if let Some(block) = name.strip_prefix("In") {
         known(&names.blocks, upper(block).as_str(), jdk)
     } else if let Some(rest) = name.strip_prefix("Is") {
         let shouted = upper(rest);
-        known(&names.binary, shouted.as_str(), jdk) || known(&names.scripts, shouted.as_str(), jdk) || known(&names.plain, rest, jdk)
+        known(&names.binary, shouted.as_str(), jdk)
+            || known(&names.scripts, shouted.as_str(), jdk)
+            || known(&names.plain, rest, jdk)
     } else {
         known(&names.plain, name, jdk)
     };
-    if known { Ok(()) } else { Err(format!("Unknown character property name {{{name}}}")) }
+    if known {
+        Ok(())
+    } else {
+        Err(format!("Unknown character property name {{{name}}}"))
+    }
 }

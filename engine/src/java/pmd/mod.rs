@@ -1,9 +1,9 @@
-pub mod tree;
+pub mod coded;
 pub mod dump;
-pub mod rules;
+mod overridden;
 mod rule_file;
-pub mod xpath;
+pub mod rules;
 pub mod suppress;
 pub mod switches;
-pub mod coded;
-mod overridden;
+pub mod tree;
+pub mod xpath;

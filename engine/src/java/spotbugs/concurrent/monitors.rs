@@ -22,8 +22,16 @@ pub fn held<'a>(context: &Context<'a>, own: &str, method: Node<'a>, call: Node<'
     let mut monitors = BTreeSet::new();
     if method.kind() == "method_declaration" {
         if has_modifier(method, "synchronized") {
-            let simple = names::binary(context, own).rsplit(['.', '$']).next().unwrap_or_default().to_string();
-            monitors.insert(if has_modifier(method, "static") { format!("{simple}.class") } else { "this".to_string() });
+            let simple = names::binary(context, own)
+                .rsplit(['.', '$'])
+                .next()
+                .unwrap_or_default()
+                .to_string();
+            monitors.insert(if has_modifier(method, "static") {
+                format!("{simple}.class")
+            } else {
+                "this".to_string()
+            });
         } else if let Some(lock) = lombok_lock(context, method) {
             monitors.insert(lock);
         }
@@ -34,7 +42,11 @@ pub fn held<'a>(context: &Context<'a>, own: &str, method: Node<'a>, call: Node<'
         if node.id() == method.id() || matches!(node.kind(), "lambda_expression" | "class_body") {
             break;
         }
-        if node.kind() == "synchronized_statement" && node.child_by_field_name("body").is_some_and(|body| body.id() == inside.id()) {
+        if node.kind() == "synchronized_statement"
+            && node
+                .child_by_field_name("body")
+                .is_some_and(|body| body.id() == inside.id())
+        {
             if let Some(lock) = node.named_child(0) {
                 monitors.insert(name(context, method, lock));
             }
@@ -51,21 +63,38 @@ fn lombok_lock(context: &Context, method: Node) -> Option<String> {
         return None;
     }
     let mut named = None;
-    walk(children(method).into_iter().find(|part| part.kind() == "modifiers")?, |node| {
-        if node.kind() == "annotation" && node.child_by_field_name("name").is_some_and(|name| context.text(name).ends_with("Synchronized")) {
-            walk(node, |part| {
-                if part.kind() == "string_literal" {
-                    named = Some(context.text(part).trim_matches('"').to_string());
-                }
-            });
+    walk(
+        children(method).into_iter().find(|part| part.kind() == "modifiers")?,
+        |node| {
+            if node.kind() == "annotation"
+                && node
+                    .child_by_field_name("name")
+                    .is_some_and(|name| context.text(name).ends_with("Synchronized"))
+            {
+                walk(node, |part| {
+                    if part.kind() == "string_literal" {
+                        named = Some(context.text(part).trim_matches('"').to_string());
+                    }
+                });
+            }
+        },
+    );
+    Some(named.unwrap_or_else(|| {
+        if has_modifier(method, "static") {
+            "$LOCK"
+        } else {
+            "$lock"
         }
-    });
-    Some(named.unwrap_or_else(|| if has_modifier(method, "static") { "$LOCK" } else { "$lock" }.to_string()))
+        .to_string()
+    }))
 }
 
 /// Whether a member's own code has a `synchronized` block, or is a Lombok `@Synchronized` method.
 pub fn locks(context: &Context, method: Node, nodes: &[Node]) -> bool {
-    nodes.iter().any(|node| node.kind() == "synchronized_statement") || (method.kind() == "method_declaration" && !has_modifier(method, "synchronized") && lombok::annotated(context, method, "Synchronized"))
+    nodes.iter().any(|node| node.kind() == "synchronized_statement")
+        || (method.kind() == "method_declaration"
+            && !has_modifier(method, "synchronized")
+            && lombok::annotated(context, method, "Synchronized"))
 }
 
 /// How an expression names an object: its text without blanks, parentheses, casts and a leading `this.` or `Outer.this.`; a class
@@ -73,7 +102,11 @@ pub fn locks(context: &Context, method: Node, nodes: &[Node]) -> bool {
 pub fn name<'a>(context: &Context<'a>, method: Node<'a>, expression: Node<'a>) -> String {
     let mut expression = plain(expression);
     for _ in 0..ALIAS_DEPTH {
-        let local = expression.kind() == "identifier" && matches!(context.resolver.binding(expression, context.text(expression)), Some(Binding::Local(_)));
+        let local = expression.kind() == "identifier"
+            && matches!(
+                context.resolver.binding(expression, context.text(expression)),
+                Some(Binding::Local(_))
+            );
         match local.then(|| assigned_once(context, method, expression)).flatten() {
             Some(value) => expression = plain(value),
             None => break,
@@ -107,22 +140,45 @@ fn plain(mut node: Node) -> Node {
 /// What a local variable is set to, when it is declared with a value and never assigned again in the method.
 fn assigned_once<'a>(context: &Context<'a>, method: Node<'a>, local: Node<'a>) -> Option<Node<'a>> {
     let wanted = context.text(local);
-    let declaration = ancestor(local, &["lambda_expression", "method_declaration", "constructor_declaration", "static_initializer"]).unwrap_or(method);
+    let declaration = ancestor(
+        local,
+        &[
+            "lambda_expression",
+            "method_declaration",
+            "constructor_declaration",
+            "static_initializer",
+        ],
+    )
+    .unwrap_or(method);
     let mut value = None;
     let mut declared = 0;
     let mut changed = false;
     walk(declaration, |node| match node.kind() {
         "local_variable_declaration" => {
-            for declarator in declarators(node).into_iter().filter(|declarator| declarator.child_by_field_name("name").is_some_and(|declared| context.text(declared) == wanted)) {
+            for declarator in declarators(node).into_iter().filter(|declarator| {
+                declarator
+                    .child_by_field_name("name")
+                    .is_some_and(|declared| context.text(declared) == wanted)
+            }) {
                 declared += 1;
                 value = declarator.child_by_field_name("value");
             }
         }
         "enhanced_for_statement" | "catch_formal_parameter" | "formal_parameter" | "resource" => {
-            changed |= node.child_by_field_name("name").is_some_and(|declared| context.text(declared) == wanted);
+            changed |= node
+                .child_by_field_name("name")
+                .is_some_and(|declared| context.text(declared) == wanted);
         }
-        "assignment_expression" => changed |= node.child_by_field_name("left").is_some_and(|left| left.kind() == "identifier" && context.text(left) == wanted),
-        "update_expression" => changed |= crate::engine::source::named_children(node).iter().any(|operand| operand.kind() == "identifier" && context.text(*operand) == wanted),
+        "assignment_expression" => {
+            changed |= node
+                .child_by_field_name("left")
+                .is_some_and(|left| left.kind() == "identifier" && context.text(left) == wanted)
+        }
+        "update_expression" => {
+            changed |= crate::engine::source::named_children(node)
+                .iter()
+                .any(|operand| operand.kind() == "identifier" && context.text(*operand) == wanted)
+        }
         _ => {}
     });
     if declared == 1 && !changed { value } else { None }
@@ -147,7 +203,11 @@ pub fn monitor_call(context: &Context, call: Node) -> Option<Monitor> {
         ("notify" | "notifyAll", 0) => Monitor::Notify,
         _ => return None,
     };
-    context.resolver.resolve_call(call).is_none_or(|found| found.declaring == "java.lang.Object").then_some(kind)
+    context
+        .resolver
+        .resolve_call(call)
+        .is_none_or(|found| found.declaring == "java.lang.Object")
+        .then_some(kind)
 }
 
 /// The monitor a `wait` or `notify` call is made on, as `name` gives it: `this` when it has no receiver.
@@ -160,5 +220,6 @@ pub fn target<'a>(context: &Context<'a>, method: Node<'a>, call: Node<'a>) -> St
 
 /// The line javac gives a call: the one of its `(`.
 pub fn line(context: &Context, call: Node) -> usize {
-    call.child_by_field_name("arguments").map_or_else(|| context.line(call), |arguments| context.line(arguments))
+    call.child_by_field_name("arguments")
+        .map_or_else(|| context.line(call), |arguments| context.line(arguments))
 }

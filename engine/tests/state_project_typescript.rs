@@ -60,7 +60,11 @@ fn a_receiver_that_may_hold_the_class_opens_the_field() {
         "export const f = (x) => Object.assign(x, { balance: 1 });",
     ] {
         let found = ts(&[("account.ts", ACCOUNT), ("bank.ts", other)], &[]);
-        assert_eq!(found.field("Account", "balance")["open"], json!("unknown-receiver"), "{other}");
+        assert_eq!(
+            found.field("Account", "balance")["open"],
+            json!("unknown-receiver"),
+            "{other}"
+        );
         assert_eq!(found.field("Account", "owner")["open"], json!(null), "{other}");
     }
 }
@@ -78,8 +82,14 @@ export function g(l: Ledger) { l.balance = 3; }";
 #[test]
 fn reflection_binding_publishing_and_other_files_keep_fields_open() {
     let cases = [
-        ("import { Account } from './account'; export function f(a: Account, k: string) { a[k] = 1; }", "reflective"),
-        ("import { Account } from './account'; export const f = (d) => plainToInstance(Account, d);", "serialized"),
+        (
+            "import { Account } from './account'; export function f(a: Account, k: string) { a[k] = 1; }",
+            "reflective",
+        ),
+        (
+            "import { Account } from './account'; export const f = (d) => plainToInstance(Account, d);",
+            "serialized",
+        ),
         ("export const f = () => 1; top.balance = 1;", "unknown-receiver"),
     ];
     for (other, reason) in cases {
@@ -116,9 +126,18 @@ fn open_after(base: &str, other: &str, field: &str) -> serde_json::Value {
 fn a_subclass_opens_what_it_can_write_unseen() {
     let cases = [
         ("class Saving extends Account { balance = 5; }", "unrecognised"),
-        ("class Saving extends Account { set(k: string) { this[k] = 1; } }", "reflective"),
-        ("class Saving extends Account { from(d: object) { Object.assign(this, d); } }", "reflective"),
-        ("export const f = () => plainToInstance(Saving, {}); class Saving extends Account {}", "serialized"),
+        (
+            "class Saving extends Account { set(k: string) { this[k] = 1; } }",
+            "reflective",
+        ),
+        (
+            "class Saving extends Account { from(d: object) { Object.assign(this, d); } }",
+            "reflective",
+        ),
+        (
+            "export const f = () => plainToInstance(Saving, {}); class Saving extends Account {}",
+            "serialized",
+        ),
         ("export const f = () => register(Renamed);", "serialized"),
     ];
     for (other, reason) in cases {
@@ -135,7 +154,11 @@ fn literal_keys_on_an_unknown_target_open_those_fields() {
         "export const f = (x) => Reflect.set(x, 'balance', 1);",
         "export const f = (x) => Object.defineProperty(x, 'balance', { value: 1 });",
     ] {
-        assert_eq!(open_after(ACCOUNT, other, "balance"), json!("unknown-receiver"), "{other}");
+        assert_eq!(
+            open_after(ACCOUNT, other, "balance"),
+            json!("unknown-receiver"),
+            "{other}"
+        );
     }
 }
 

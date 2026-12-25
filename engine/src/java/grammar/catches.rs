@@ -40,7 +40,9 @@ pub(super) fn blank_alternative_annotations(text: &str, code: &Code, bytes: &mut
 
 fn blank_run(text: &str, from: usize, bytes: &mut Option<Vec<u8>>) {
     let (found, _) = run_from(text, from);
-    let (Some(first), Some(last)) = (found.first(), found.last()) else { return };
+    let (Some(first), Some(last)) = (found.first(), found.last()) else {
+        return;
+    };
     let bytes = bytes.get_or_insert_with(|| text.as_bytes().to_vec());
     for byte in &mut bytes[first.start..last.end] {
         if !byte.is_ascii_whitespace() {
@@ -51,7 +53,10 @@ fn blank_run(text: &str, from: usize, bytes: &mut Option<Vec<u8>>) {
 
 /// The annotations written after each `|` of a multi-catch type, which the grammar masks, with the type they
 /// stand before.
-pub fn alternative_annotations(text: &str, union: tree_sitter::Node) -> Vec<(Vec<crate::java::annotations_run::Written>, usize)> {
+pub fn alternative_annotations(
+    text: &str,
+    union: tree_sitter::Node,
+) -> Vec<(Vec<crate::java::annotations_run::Written>, usize)> {
     let mut found = Vec::new();
     let mut cursor = union.walk();
     for part in union.children(&mut cursor) {

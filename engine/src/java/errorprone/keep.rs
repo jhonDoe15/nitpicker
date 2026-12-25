@@ -4,7 +4,10 @@ use crate::engine::source::children;
 use crate::java::types::model::flag;
 use tree_sitter::Node;
 
-const ALWAYS: [&str; 2] = ["org.apache.beam.sdk.transforms.DoFn.ProcessElement", "org.junit.jupiter.api.Nested"];
+const ALWAYS: [&str; 2] = [
+    "org.apache.beam.sdk.transforms.DoFn.ProcessElement",
+    "org.junit.jupiter.api.Nested",
+];
 pub const VARIABLES: &[&str] = &[
     "jakarta.persistence.Basic",
     "jakarta.persistence.Column",
@@ -96,11 +99,20 @@ pub const CLASSES: &[&str] = &["org.junit.jupiter.api.Nested"];
 
 /// The full names of the annotations written on a declaration; a name that cannot be found stays as written.
 pub fn annotations(context: &Context, declaration: Node) -> Vec<String> {
-    let Some(modifiers) = crate::java::helpers::modifiers(declaration) else { return Vec::new() };
-    let written = children(modifiers).into_iter().filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"));
+    let Some(modifiers) = crate::java::helpers::modifiers(declaration) else {
+        return Vec::new();
+    };
+    let written = children(modifiers)
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"));
     written
         .filter_map(|annotation| annotation.child_by_field_name("name"))
-        .map(|name| context.resolver.class_name(declaration, context.text(name)).unwrap_or_else(|| context.text(name).to_string()))
+        .map(|name| {
+            context
+                .resolver
+                .class_name(declaration, context.text(name))
+                .unwrap_or_else(|| context.text(name).to_string())
+        })
         .collect()
 }
 
@@ -111,6 +123,10 @@ pub fn should_keep(context: &Context, declaration: Node, listed: &[&str]) -> boo
         matches!(simple, "Keep" | "UsedReflectively")
             || ALWAYS.contains(&name.as_str())
             || listed.contains(&name.as_str())
-            || context.resolver.index.get(name).is_some_and(|info| info.flags & flag::KEPT != 0)
+            || context
+                .resolver
+                .index
+                .get(name)
+                .is_some_and(|info| info.flags & flag::KEPT != 0)
     })
 }

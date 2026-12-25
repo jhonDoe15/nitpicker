@@ -19,9 +19,10 @@ fn is_open(view: &View, pattern: u32) -> bool {
 
 fn holds_any(view: &View, pattern: u32) -> bool {
     match view.kind(pattern) {
-        "mut_pattern" | "ref_pattern" | "reference_pattern" | "remaining_field_pattern" => {
-            view.children(pattern).last().is_none_or(|inner| holds_any(view, *inner))
-        }
+        "mut_pattern" | "ref_pattern" | "reference_pattern" | "remaining_field_pattern" => view
+            .children(pattern)
+            .last()
+            .is_none_or(|inner| holds_any(view, *inner)),
         _ => is_open(view, pattern) || view.text(pattern) == "_" || view.text(pattern) == "..",
     }
 }
@@ -36,7 +37,10 @@ pub fn is_of_an_option(view: &View, pattern: u32) -> bool {
 
 pub fn excludes(view: &View, pattern: u32, parts: &[Value]) -> bool {
     match view.kind(pattern) {
-        "match_pattern" => view.children(pattern).first().is_some_and(|own| excludes(view, *own, parts)),
+        "match_pattern" => view
+            .children(pattern)
+            .first()
+            .is_some_and(|own| excludes(view, *own, parts)),
         "or_pattern" => {
             let each = view.children(pattern);
             !each.is_empty() && each.iter().all(|one| excludes(view, *one, parts))
@@ -84,12 +88,24 @@ pub fn fits(view: &View, pattern: u32, value: Value) -> Fits {
     match view.kind(pattern) {
         "match_pattern" => {
             let guard = view.field(pattern, "condition");
-            let own = view.children(pattern).iter().copied().find(|child| Some(*child) != guard);
+            let own = view
+                .children(pattern)
+                .iter()
+                .copied()
+                .find(|child| Some(*child) != guard);
             let found = own.map_or(Fits::Yes, |own| fits(view, own, value));
-            return if guard.is_some() && found == Fits::Yes { Fits::Maybe } else { found };
+            return if guard.is_some() && found == Fits::Yes {
+                Fits::Maybe
+            } else {
+                found
+            };
         }
         "or_pattern" => {
-            let each: Vec<Fits> = view.children(pattern).iter().map(|one| fits(view, *one, value)).collect();
+            let each: Vec<Fits> = view
+                .children(pattern)
+                .iter()
+                .map(|one| fits(view, *one, value))
+                .collect();
             let any = |wanted: Fits| each.contains(&wanted);
             return if any(Fits::Yes) {
                 Fits::Yes
@@ -100,7 +116,10 @@ pub fn fits(view: &View, pattern: u32, value: Value) -> Fits {
             };
         }
         "captured_pattern" => {
-            return view.children(pattern).last().map_or(Fits::Maybe, |inner| fits(view, *inner, value));
+            return view
+                .children(pattern)
+                .last()
+                .map_or(Fits::Maybe, |inner| fits(view, *inner, value));
         }
         _ if holds_any(view, pattern) => return Fits::Yes,
         _ => {}
@@ -119,7 +138,10 @@ pub fn fits(view: &View, pattern: u32, value: Value) -> Fits {
 pub fn given(view: &View, pattern: u32, value: Value) -> Vec<(String, Value)> {
     let text = view.text(pattern);
     let part = match value.what {
-        What::Failed if text.contains("Err") => Value { what: What::Reason, ..value },
+        What::Failed if text.contains("Err") => Value {
+            what: What::Reason,
+            ..value
+        },
         What::Failed if holds_any(view, pattern) || view.kind(pattern) == "match_pattern" => value,
         What::Reason if holds_any(view, pattern) => value,
         What::Empty | What::Built if !text.contains("Some(") => value,

@@ -18,7 +18,15 @@ fn report(context: &Context, at: Node, line: usize, label: &str, seen: &mut Vec<
         return;
     }
     seen.push((label.to_string(), line));
-    context.report_listed(DECODER, at, line, MESSAGE.to_string(), place::function(label), 1, Vec::new());
+    context.report_listed(
+        DECODER,
+        at,
+        line,
+        MESSAGE.to_string(),
+        place::function(label),
+        1,
+        Vec::new(),
+    );
 }
 
 pub fn check(context: &Context, class: Node, methods: &[Compiled]) {
@@ -27,8 +35,15 @@ pub fn check(context: &Context, class: Node, methods: &[Compiled]) {
         report(context, at, context.line(at), &label, &mut seen);
     }
     for method in methods {
-        for node in method.nodes.iter().copied().filter(|node| node.kind() == "object_creation_expression") {
-            let made = node.child_by_field_name("type").and_then(|written| context.resolver.type_node(written));
+        for node in method
+            .nodes
+            .iter()
+            .copied()
+            .filter(|node| node.kind() == "object_creation_expression")
+        {
+            let made = node
+                .child_by_field_name("type")
+                .and_then(|written| context.resolver.type_node(written));
             if made.is_none_or(|made| made.name() != CLASS) {
                 continue;
             }

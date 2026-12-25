@@ -106,7 +106,9 @@ impl Context {
         let mut chained = HashSet::new();
         for node in view.all() {
             let branch = self.branch[node as usize] == node;
-            let Some(parent) = view.parent(node).filter(|_| branch) else { continue };
+            let Some(parent) = view.parent(node).filter(|_| branch) else {
+                continue;
+            };
             let outer = self.branch[parent as usize];
             let body = LOOPS.contains(&view.kind(parent));
             if self.leaving.contains(&node) || (!body && chained.contains(&outer)) {
@@ -171,7 +173,11 @@ fn label_of<'f>(view: &View<'f>, node: u32) -> Option<&'f str> {
 fn body_at(view: &View, node: u32) -> Body {
     let kind = view.kind(node);
     let is_async = kind == "async_block" || is_async(view, node);
-    Body { node, is_async, is_async_function: is_async && kind == "function_item" }
+    Body {
+        node,
+        is_async,
+        is_async_function: is_async && kind == "function_item",
+    }
 }
 
 /// Whether a function, closure or block is `async`: its own `async` keyword or its `fn` modifiers'.

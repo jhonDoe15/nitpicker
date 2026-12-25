@@ -25,7 +25,11 @@ impl Compiled {
             message: rule.message.clone(),
             port: coded::port(&rule.port).or_else(|| shared_concept(rule)),
             last: rule.port == coded::suppressions::CLASS,
-            values: rule.properties.iter().map(|(name, property)| (name.clone(), property.value.clone())).collect(),
+            values: rule
+                .properties
+                .iter()
+                .map(|(name, property)| (name.clone(), property.value.clone()))
+                .collect(),
             query,
             suppress,
             properties: bound(rule),
@@ -62,7 +66,11 @@ fn bound(rule: &Written) -> Env {
                 "Integer" | "Long" => Item::Whole(property.value.trim().parse().unwrap_or(0)),
                 // A list is a sequence of its entries, written with commas between them.
                 kind if kind.starts_with("List[") => {
-                    let entries = property.value.split(',').map(str::trim).filter(|entry| !entry.is_empty());
+                    let entries = property
+                        .value
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|entry| !entry.is_empty());
                     return (slot as u32, Bound::Now(Seq::from(entries.map(Item::text).collect())));
                 }
                 _ => Item::text(&property.value),
@@ -80,8 +88,12 @@ mod tests {
     use std::sync::Arc;
 
     fn texts(rule: &Compiled) -> (&Arc<str>, &Arc<str>) {
-        let Ok(Expr::Text(literal)) = &rule.query else { panic!("a literal") };
-        let Bound::Now(Seq::One(Item::Text(property))) = &rule.properties[0].1 else { panic!("a text") };
+        let Ok(Expr::Text(literal)) = &rule.query else {
+            panic!("a literal")
+        };
+        let Bound::Now(Seq::One(Item::Text(property))) = &rule.properties[0].1 else {
+            panic!("a text")
+        };
         (&literal.0, property)
     }
 

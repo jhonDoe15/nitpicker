@@ -16,11 +16,20 @@ pub struct Binding<'t> {
 }
 
 const OPENING: &[&str] = &["Some", "Ok"];
-const SEE_THROUGH: &[&str] =
-    &["mut_pattern", "ref_pattern", "reference_pattern", "match_pattern", "parenthesized_pattern"];
+const SEE_THROUGH: &[&str] = &[
+    "mut_pattern",
+    "ref_pattern",
+    "reference_pattern",
+    "match_pattern",
+    "parenthesized_pattern",
+];
 
 fn opened(file: &SourceFile, pattern: Node, name: &str) -> Option<Option<usize>> {
-    let inside = || named_children(pattern).into_iter().filter(|child| child.kind() != "mutable_specifier");
+    let inside = || {
+        named_children(pattern)
+            .into_iter()
+            .filter(|child| child.kind() != "mutable_specifier")
+    };
     match pattern.kind() {
         "identifier" => (file.text_of(pattern) == name).then_some(Some(0)),
         "tuple_struct_pattern" => {
@@ -44,7 +53,10 @@ fn opened(file: &SourceFile, pattern: Node, name: &str) -> Option<Option<usize>>
 fn bound<'t>(file: &SourceFile, pattern: Option<Node>, source: Source<'t>, name: &str) -> Option<Binding<'t>> {
     opened(file, pattern?, name).map(|count| match count {
         Some(opened) => Binding { source, opened },
-        None => Binding { source: Source::Unknown, opened: 0 },
+        None => Binding {
+            source: Source::Unknown,
+            opened: 0,
+        },
     })
 }
 
@@ -54,8 +66,13 @@ fn valued(node: Option<Node>) -> Source {
 
 fn stated<'t>(file: &SourceFile, statement: Node<'t>, name: &str) -> Option<Binding<'t>> {
     if statement.kind() != "let_declaration" {
-        let named = statement.child_by_field_name("name").is_some_and(|found| file.text_of(found) == name);
-        return named.then_some(Binding { source: Source::Unknown, opened: 0 });
+        let named = statement
+            .child_by_field_name("name")
+            .is_some_and(|found| file.text_of(found) == name);
+        return named.then_some(Binding {
+            source: Source::Unknown,
+            opened: 0,
+        });
     }
     let source = match statement.child_by_field_name("type") {
         Some(kind) => Source::Typed(kind),
@@ -70,19 +87,24 @@ fn conditioned<'t>(file: &SourceFile, condition: Node<'t>, before: usize, name: 
             let source = valued(condition.child_by_field_name("value"));
             bound(file, condition.child_by_field_name("pattern"), source, name)
         }
-        "let_chain" => {
-            named_children(condition).into_iter().rev().find_map(|part| conditioned(file, part, before, name))
-        }
+        "let_chain" => named_children(condition)
+            .into_iter()
+            .rev()
+            .find_map(|part| conditioned(file, part, before, name)),
         _ => None,
     }
 }
 
 fn parameters<'t>(file: &SourceFile, function: Node<'t>, name: &str) -> Option<Binding<'t>> {
-    named_children(function.child_by_field_name("parameters")?).into_iter().find_map(|parameter| {
-        let pattern = parameter.child_by_field_name("pattern").or(Some(parameter));
-        let source = parameter.child_by_field_name("type").map_or(Source::Unknown, Source::Typed);
-        bound(file, pattern, source, name)
-    })
+    named_children(function.child_by_field_name("parameters")?)
+        .into_iter()
+        .find_map(|parameter| {
+            let pattern = parameter.child_by_field_name("pattern").or(Some(parameter));
+            let source = parameter
+                .child_by_field_name("type")
+                .map_or(Source::Unknown, Source::Typed);
+            bound(file, pattern, source, name)
+        })
 }
 
 #[derive(Default)]
@@ -101,7 +123,10 @@ fn names<'t>(file: &SourceFile, block: Node<'t>) -> Named<'t> {
                 held.push(statement);
             }
         };
-        match statement.child_by_field_name("pattern").filter(|_| statement.kind() == "let_declaration") {
+        match statement
+            .child_by_field_name("pattern")
+            .filter(|_| statement.kind() == "let_declaration")
+        {
             Some(pattern) => walk(pattern, |leaf| {
                 if matches!(leaf.kind(), "identifier" | "shorthand_field_identifier") {
                     add(leaf);
@@ -116,13 +141,18 @@ fn names<'t>(file: &SourceFile, block: Node<'t>) -> Named<'t> {
 impl<'t> Scopes<'t> {
     fn named(&self, file: &SourceFile, block: Node<'t>) -> Rc<Named<'t>> {
         let mut known = self.blocks.borrow_mut();
-        known.entry(block.start_byte()).or_insert_with(|| Rc::new(names(file, block))).clone()
+        known
+            .entry(block.start_byte())
+            .or_insert_with(|| Rc::new(names(file, block)))
+            .clone()
     }
 
     pub fn local(&self, file: &SourceFile, at: Node<'t>, name: &str) -> bool {
         let declares = |block: Node<'t>| {
             let named = self.named(file, block);
-            named.get(name).is_some_and(|held| held.iter().any(|statement| statement.kind() != "let_declaration"))
+            named
+                .get(name)
+                .is_some_and(|held| held.iter().any(|statement| statement.kind() != "let_declaration"))
         };
         let blocks = std::iter::successors(Some(at), |inner| parent(*inner)).filter(|inner| inner.kind() == "block");
         blocks.into_iter().any(declares)
@@ -131,7 +161,12 @@ impl<'t> Scopes<'t> {
     fn stated(&self, file: &SourceFile, block: Node<'t>, from: Node<'t>, name: &str) -> Option<Binding<'t>> {
         let named = self.named(file, block);
         let before = |held: &&Node| held.end_byte() <= from.start_byte() || held.kind().ends_with("_item");
-        named.get(name)?.iter().rev().filter(before).find_map(|held| stated(file, *held, name))
+        named
+            .get(name)?
+            .iter()
+            .rev()
+            .filter(before)
+            .find_map(|held| stated(file, *held, name))
     }
 
     pub fn binding(&self, file: &SourceFile, node: Node<'t>, name: &str) -> Option<Binding<'t>> {
@@ -162,12 +197,18 @@ fn binding_at<'t>(file: &SourceFile, scope: Node<'t>, from: Node<'t>, name: &str
             bound(file, scope.child_by_field_name("pattern"), Source::Unknown, name)
         }
         "match_arm" => {
-            let matched = parent(scope).and_then(parent).and_then(|outer| outer.child_by_field_name("value"));
+            let matched = parent(scope)
+                .and_then(parent)
+                .and_then(|outer| outer.child_by_field_name("value"));
             let pattern = scope.child_by_field_name("pattern")?;
             let guard = pattern.child_by_field_name("condition");
             let guarded = guard.and_then(|guard| conditioned(file, guard, from.start_byte(), name));
             let inside = named_children(pattern).into_iter().filter(|part| Some(*part) != guard);
-            guarded.or_else(|| inside.into_iter().find_map(|part| bound(file, Some(part), valued(matched), name)))
+            guarded.or_else(|| {
+                inside
+                    .into_iter()
+                    .find_map(|part| bound(file, Some(part), valued(matched), name))
+            })
         }
         "closure_expression" | "function_item" => parameters(file, scope, name),
         _ => None,

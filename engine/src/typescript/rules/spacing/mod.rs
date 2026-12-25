@@ -7,8 +7,8 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::{Edit, Fixes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
-use boundaries::{Boundary, Kinds};
 use crate::typescript::types::text::is_line_break;
+use boundaries::{Boundary, Kinds};
 use oxc_ast::Comment;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -30,7 +30,11 @@ fn message(boundary: Boundary) -> String {
 
 /// Where the line holding `offset` starts.
 fn line_start(text: &str, offset: u32) -> u32 {
-    text[..offset as usize].char_indices().rev().find(|(_, character)| is_line_break(*character)).map_or(0, |(at, character)| (at + character.len_utf8()) as u32)
+    text[..offset as usize]
+        .char_indices()
+        .rev()
+        .find(|(_, character)| is_line_break(*character))
+        .map_or(0, |(at, character)| (at + character.len_utf8()) as u32)
 }
 
 struct Sites<'c> {
@@ -50,11 +54,19 @@ impl Sites<'_> {
         let mut at = previous.end() as usize;
         let mut line = self.line(previous.end());
         while line + 1 < last {
-            let Some(found) = self.text[at..].find(is_line_break) else { return false };
-            let break_length = if self.text[at + found..].starts_with("\r\n") { 2 } else { self.text[at + found..].chars().next().map_or(1, char::len_utf8) };
+            let Some(found) = self.text[at..].find(is_line_break) else {
+                return false;
+            };
+            let break_length = if self.text[at + found..].starts_with("\r\n") {
+                2
+            } else {
+                self.text[at + found..].chars().next().map_or(1, char::len_utf8)
+            };
             at += found + break_length;
             line += 1;
-            let end = self.text[at..].find(is_line_break).map_or(self.text.len(), |found| at + found);
+            let end = self.text[at..]
+                .find(is_line_break)
+                .map_or(self.text.len(), |found| at + found);
             if self.text[at..end].chars().all(is_space) {
                 return true;
             }
@@ -67,7 +79,11 @@ impl Sites<'_> {
         let previous_line = self.line(previous.end());
         self.comments
             .iter()
-            .find(|comment| comment.span.start >= previous.end() && comment.span.end <= next.start() && self.line(comment.span.start) > previous_line)
+            .find(|comment| {
+                comment.span.start >= previous.end()
+                    && comment.span.end <= next.start()
+                    && self.line(comment.span.start) > previous_line
+            })
             .map(|comment| comment.span.start)
     }
 }
@@ -80,7 +96,9 @@ fn sites<'v>(sites: &Sites, statements: &[Node<'v>], top_level: bool) -> Vec<(No
             continue;
         }
         let comment = sites.own_line_comment(previous, next);
-        let Some(boundary) = sites.kinds.between(previous, next, top_level, comment.is_some()) else { continue };
+        let Some(boundary) = sites.kinds.between(previous, next, top_level, comment.is_some()) else {
+            continue;
+        };
         if !sites.has_blank_line(previous, next) {
             found.push((next, boundary, line_start(sites.text, comment.unwrap_or(next.start()))));
         }
@@ -94,7 +112,11 @@ pub fn check(context: &mut Context) {
         return;
     }
     let file = context.file;
-    let checked = Sites { text: file.text, comments: &file.program.comments, kinds: Kinds { lines: &file.lines } };
+    let checked = Sites {
+        text: file.text,
+        comments: &file.program.comments,
+        kinds: Kinds { lines: &file.lines },
+    };
     let mut found = Vec::new();
     for node in std::iter::once(view.program()).chain(view.program().subtree()) {
         let (statements, top_level) = match node.kind() {

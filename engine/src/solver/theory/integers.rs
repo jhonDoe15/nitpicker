@@ -7,9 +7,15 @@ use num_traits::{One, Zero};
 
 /// The form scaled so that its weights are whole numbers with no common divisor.
 pub fn whole_weights(form: &Linear) -> Option<Linear> {
-    let common = form.terms.values().fold(BigInt::one(), |common, weight| common.lcm(weight.denominator()));
+    let common = form
+        .terms
+        .values()
+        .fold(BigInt::one(), |common, weight| common.lcm(weight.denominator()));
     let scaled = form.scaled(&Rational::of_integer(common));
-    let divisor = scaled.terms.values().fold(BigInt::zero(), |divisor, weight| divisor.gcd(weight.numerator()));
+    let divisor = scaled
+        .terms
+        .values()
+        .fold(BigInt::zero(), |divisor, weight| divisor.gcd(weight.numerator()));
     (!divisor.is_zero()).then(|| scaled.scaled(&Rational::new(BigInt::one(), divisor)))
 }
 
@@ -21,16 +27,30 @@ pub fn tightened(constraint: &Constraint, whole: &[bool]) -> Option<Constraint> 
     if !constraint.form.terms.keys().all(|variable| whole[*variable]) {
         return Some(constraint.clone());
     }
-    let Some(form) = whole_weights(&constraint.form) else { return Some(constraint.clone()) };
+    let Some(form) = whole_weights(&constraint.form) else {
+        return Some(constraint.clone());
+    };
     let limit = form.constant.neg();
     let terms = form.terms;
-    let bounded = |limit: Rational| Constraint { form: Linear { terms: terms.clone(), constant: limit.neg() }, relation: Relation::AtMost };
+    let bounded = |limit: Rational| Constraint {
+        form: Linear {
+            terms: terms.clone(),
+            constant: limit.neg(),
+        },
+        relation: Relation::AtMost,
+    };
     match constraint.relation {
         Relation::AtMost => Some(bounded(limit.floor())),
         Relation::Below => Some(bounded(limit.ceil().sub(&Rational::one()))),
         Relation::Equal => {
-            let scaled = Linear { terms: terms.clone(), constant: form.constant.clone() };
-            limit.is_integer().then_some(Constraint { form: scaled, relation: Relation::Equal })
+            let scaled = Linear {
+                terms: terms.clone(),
+                constant: form.constant.clone(),
+            };
+            limit.is_integer().then_some(Constraint {
+                form: scaled,
+                relation: Relation::Equal,
+            })
         }
     }
 }
@@ -40,5 +60,6 @@ pub fn never_zero(form: &Linear, whole: &[bool]) -> bool {
     if form.terms.is_empty() {
         return !form.constant.is_zero();
     }
-    form.terms.keys().all(|variable| whole[*variable]) && whole_weights(form).is_some_and(|scaled| !scaled.constant.is_integer())
+    form.terms.keys().all(|variable| whole[*variable])
+        && whole_weights(form).is_some_and(|scaled| !scaled.constant.is_integer())
 }

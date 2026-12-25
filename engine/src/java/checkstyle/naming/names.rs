@@ -1,5 +1,5 @@
-use crate::engine::source::Up;
 use super::{NAMING, jooq};
+use crate::engine::source::Up;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::checkstyle::report::Report;
 use crate::java::helpers::{declarators, has_modifier, in_interface_or_annotation};
@@ -24,14 +24,7 @@ fn regex(format: &'static str) -> &'static Regex {
     made
 }
 
-fn pattern(
-    file: &SourceFile,
-    name: Node,
-    check: &str,
-    label: &str,
-    format: &'static str,
-    report: &mut Report,
-) {
+fn pattern(file: &SourceFile, name: Node, check: &str, label: &str, format: &'static str, report: &mut Report) {
     let text = file.text_of(name);
     if !regex(format).is_match(text) {
         let message = format!("{label} name '{text}' must match pattern '{format}'.");
@@ -44,14 +37,7 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
         "type_parameters" => type_parameters(file, node, report),
         "record_declaration" => {
             for name in record_components(node) {
-                pattern(
-                    file,
-                    name,
-                    "RecordComponentName",
-                    "Record component",
-                    LOWER,
-                    report,
-                );
+                pattern(file, name, "RecordComponentName", "Record component", LOWER, report);
             }
         }
         "package_declaration" => package(file, node, report),
@@ -127,11 +113,7 @@ fn package(file: &SourceFile, node: Node, report: &mut Report) {
     let Some(name) = named_children(node).into_iter().find(named) else {
         return;
     };
-    let text: String = file
-        .text_of(name)
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect();
+    let text: String = file.text_of(name).chars().filter(|c| !c.is_whitespace()).collect();
     if !regex(PACKAGE).is_match(&text) {
         let message = format!("Package name '{text}' must match pattern '{PACKAGE}'.");
         report.node(name, &format!("{NAMING}PackageNameCheck"), message);
@@ -200,18 +182,10 @@ fn fields(file: &SourceFile, node: Node, report: &mut Report) {
         let text = file.text_of(name);
         if !is_static && !google_lower_camel(text) && !jooq::column(file, node, text) {
             let message = GOOGLE.replace("{}", text);
-            report.node(
-                name,
-                &format!("{NAMING}GoogleNonConstantFieldNameCheck"),
-                message,
-            );
+            report.node(name, &format!("{NAMING}GoogleNonConstantFieldNameCheck"), message);
         }
         if only_between_digits(text) {
-            let check = if is_static {
-                "StaticVariableName"
-            } else {
-                "MemberName"
-            };
+            let check = if is_static { "StaticVariableName" } else { "MemberName" };
             let source = format!("{NAMING}{check}Check#GoogleNonConstantFieldName");
             report.node(name, &source, UNDERSCORE.replace("{}", text));
         }

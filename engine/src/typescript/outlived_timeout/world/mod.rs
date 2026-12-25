@@ -43,7 +43,13 @@ pub struct Shelf<'b> {
 impl<'b> Shelf<'b> {
     pub fn new(allocator: &'b Allocator) -> Shelf<'b> {
         let slots = (0..MAX_KEPT + MAX_FILES).map(|_| OnceCell::new()).collect();
-        Shelf { allocator, slots, places: RefCell::default(), used: Cell::new(0), text: Cell::new(0) }
+        Shelf {
+            allocator,
+            slots,
+            places: RefCell::default(),
+            used: Cell::new(0),
+            text: Cell::new(0),
+        }
     }
 
     /// Whether another file can be checked with it.
@@ -57,7 +63,13 @@ impl<'b> Shelf<'b> {
         let parsed = side_parsed_in(self.allocator, shown, self.allocator.alloc_str(&text))?;
         self.text.set(self.text.get() + text.len());
         let (nodes, names_package) = (Nodes::of(parsed.program), names_package(&text));
-        Some(File { number, path: path.to_path_buf(), parsed, nodes, names_package })
+        Some(File {
+            number,
+            path: path.to_path_buf(),
+            parsed,
+            nodes,
+            names_package,
+        })
     }
 }
 
@@ -73,13 +85,19 @@ trait Files<'w> {
 impl<'w, 'b: 'w> Files<'w> for Shelf<'b> {
     fn file(&'w self, path: &Path) -> Option<&'w File<'w>> {
         if let Some(known) = self.places.borrow().get(path) {
-            return known.and_then(|number| self.slots[number].get()).map(|file| file as &File<'w>);
+            return known
+                .and_then(|number| self.slots[number].get())
+                .map(|file| file as &File<'w>);
         }
         let number = self.used.get();
-        let read =
-            self.slots.get(number).and_then(|slot| self.read(path, number).map(|file| slot.get_or_init(|| file)));
+        let read = self
+            .slots
+            .get(number)
+            .and_then(|slot| self.read(path, number).map(|file| slot.get_or_init(|| file)));
         self.used.set(number + usize::from(read.is_some()));
-        self.places.borrow_mut().insert(path.to_path_buf(), read.map(|_| number));
+        self.places
+            .borrow_mut()
+            .insert(path.to_path_buf(), read.map(|_| number));
         read.map(|file| file as &File<'w>)
     }
 }

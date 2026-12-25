@@ -1,11 +1,21 @@
 //! Small questions about ESTree view nodes that many rules ask: names, wrappers and parenthesized types.
 use super::view::{Node, Value};
 
-pub const ASSERTIONS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression"];
+pub const ASSERTIONS: &[&str] = &[
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+];
 pub const ASSERTION_FORMS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"];
 /// The wrappers that keep an expression's value: type assertions, `!` and optional chains.
-pub const TYPE_WRAPPERS: &[&str] =
-    &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
+pub const TYPE_WRAPPERS: &[&str] = &[
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "ChainExpression",
+];
 /// The wrappers that keep an expression's value apart from its nullness.
 pub const NULLISH_WRAPPERS: &[&str] = &["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
 
@@ -50,9 +60,7 @@ pub fn is_identifier(node: Option<Node>, name: &str) -> bool {
 
 /// Whether the node is an identifier of one of these names.
 pub fn is_identifier_in(node: Option<Node>, names: &[&str]) -> bool {
-    node.is_some_and(|node| {
-        node.is("Identifier") && node.name().is_some_and(|name| names.contains(&name.as_ref()))
-    })
+    node.is_some_and(|node| node.is("Identifier") && node.name().is_some_and(|name| names.contains(&name.as_ref())))
 }
 
 /// The name of a node that may be missing.
@@ -62,7 +70,10 @@ pub fn name_of(node: Option<Node>) -> Option<String> {
 
 /// Whether the node is a function with a body of its own.
 pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
+    matches!(
+        node.kind(),
+        "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression"
+    )
 }
 
 /// The innermost function around the node.
@@ -72,13 +83,18 @@ pub fn enclosing_function(node: Node) -> Option<Node> {
 
 /// Whether the node is the callee of a call.
 pub fn is_called(node: Node) -> bool {
-    node.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node))
+    node.parent()
+        .is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node))
 }
 
 /// The next call of a chain: `a().b()` around `a()`.
 pub fn chained_call(call: Node) -> Option<Node> {
-    let member = call.parent().filter(|member| member.is("MemberExpression") && member.node("object") == Some(call))?;
-    member.parent().filter(|outer| outer.is("CallExpression") && outer.node("callee") == Some(member))
+    let member = call
+        .parent()
+        .filter(|member| member.is("MemberExpression") && member.node("object") == Some(call))?;
+    member
+        .parent()
+        .filter(|outer| outer.is("CallExpression") && outer.node("callee") == Some(member))
 }
 
 /// The text of a string literal.
@@ -89,11 +105,18 @@ pub fn literal_text(node: Option<Node>) -> Option<String> {
 
 /// Whether the name is `use` followed by a capital letter.
 pub fn is_hook_name(name: &str) -> bool {
-    name.strip_prefix("use").and_then(|rest| rest.chars().next()).is_some_and(|next| next.is_ascii_uppercase())
+    name.strip_prefix("use")
+        .and_then(|rest| rest.chars().next())
+        .is_some_and(|next| next.is_ascii_uppercase())
 }
 
 pub fn unwrap_expression(mut node: Node) -> Node {
-    const WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "ChainExpression"];
+    const WRAPPERS: [&str; 4] = [
+        "TSAsExpression",
+        "TSSatisfiesExpression",
+        "TSNonNullExpression",
+        "ChainExpression",
+    ];
     while WRAPPERS.contains(&node.kind()) {
         match node.node("expression") {
             Some(inner) => node = inner,
@@ -129,7 +152,9 @@ pub fn key_name(key: Node, computed: bool) -> Option<String> {
 
 /// Whether a `try` with a `catch` in the same function, arrow functions aside, handles a failure of the node.
 pub fn is_inside_try(node: Node) -> bool {
-    let scope = node.ancestors().find(|at| at.is("FunctionDeclaration") || at.is("FunctionExpression"));
+    let scope = node
+        .ancestors()
+        .find(|at| at.is("FunctionDeclaration") || at.is("FunctionExpression"));
     node.ancestors().any(|ancestor| {
         ancestor.is("TryStatement")
             && ancestor.node("handler").is_some()

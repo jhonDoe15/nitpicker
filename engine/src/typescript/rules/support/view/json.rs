@@ -109,7 +109,10 @@ impl Reader {
                 ("start", Value::Number(offset)) => node.start = offset as u32,
                 ("end", Value::Number(offset)) => node.end = offset as u32,
                 ("range", _) => {}
-                (key, _) => found.push(Field { key: interned(key), value }),
+                (key, _) => found.push(Field {
+                    key: interned(key),
+                    value,
+                }),
             }
             if self.byte() == b',' {
                 self.at += 1;
@@ -125,7 +128,13 @@ impl Reader {
 
 /// `json` is compact ESTree JSON as oxc writes it: no white space between tokens.
 pub(super) fn read(json: String) -> Table {
-    let mut reader = Reader { table: Table { text: json, ..Table::default() }, at: 0 };
+    let mut reader = Reader {
+        table: Table {
+            text: json,
+            ..Table::default()
+        },
+        at: 0,
+    };
     reader.value();
     reader.table
 }
@@ -138,7 +147,9 @@ pub(super) fn difference(built: &Table, read: &Table) -> Option<String> {
     for (index, (one, other)) in built.nodes.iter().zip(&read.nodes).enumerate() {
         let kind = text(built, one.kind);
         let place = format!("node {index} ({kind} at {})", one.start);
-        if kind != text(read, other.kind) || (one.start, one.end, one.parent, one.last) != (other.start, other.end, other.parent, other.last) {
+        if kind != text(read, other.kind)
+            || (one.start, one.end, one.parent, one.last) != (other.start, other.end, other.parent, other.last)
+        {
             return Some(format!("{place}: type, range, parent or extent differ"));
         }
         let fields = |table: &Table, (start, end): (u32, u32)| table.fields[start as usize..end as usize].to_vec();
@@ -167,7 +178,14 @@ fn same(built: &Table, one: Value, read: &Table, other: Value) -> bool {
         (Value::Number(number), Value::Number(other_number)) => number.to_bits() == other_number.to_bits(),
         (Value::List(start, end), Value::List(other_start, other_end)) => {
             end - start == other_end - other_start
-                && (0..end - start).all(|at| same(built, built.items[(start + at) as usize], read, read.items[(other_start + at) as usize]))
+                && (0..end - start).all(|at| {
+                    same(
+                        built,
+                        built.items[(start + at) as usize],
+                        read,
+                        read.items[(other_start + at) as usize],
+                    )
+                })
         }
         _ => one == other,
     }
@@ -177,6 +195,8 @@ fn same(built: &Table, one: Value, read: &Table, other: Value) -> bool {
 pub(super) fn report(built: &Table, read: &Table, source: &str) {
     if let Some(found) = difference(built, read) {
         let opening: String = source.chars().take(80).collect::<String>().replace('\n', " ");
-        eprintln!("nitpicker-engine: estree-view: the built view differs from the JSON one: {found}; file starts {opening:?}");
+        eprintln!(
+            "nitpicker-engine: estree-view: the built view differs from the JSON one: {found}; file starts {opening:?}"
+        );
     }
 }

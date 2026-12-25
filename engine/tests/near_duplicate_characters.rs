@@ -9,18 +9,27 @@ fn searched(name: &str, trees: &[String]) -> Vec<Value> {
     let header = json!({ "lists": [(0..trees.len()).map(|at| [at]).collect::<Vec<_>>()] }).to_string();
     std::fs::write(&input, format!("{header}\n{}\n", trees.join("\n"))).expect("write");
     let run = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["near-duplicate-search", "--in", &input.display().to_string(), "--out", &output.display().to_string()])
+        .args([
+            "near-duplicate-search",
+            "--in",
+            &input.display().to_string(),
+            "--out",
+            &output.display().to_string(),
+        ])
         .output()
         .expect("engine");
     assert_eq!(run.status.code(), Some(0), "{}", String::from_utf8_lossy(&run.stderr));
     let text = std::fs::read_to_string(&output).expect("output");
     let _ = (std::fs::remove_file(&input), std::fs::remove_file(&output));
-    text.lines().map(|line| serde_json::from_str(line).unwrap_or(Value::Null)).collect()
+    text.lines()
+        .map(|line| serde_json::from_str(line).unwrap_or(Value::Null))
+        .collect()
 }
 
 fn marked(mark: &str) -> String {
     let literal = json!({ "kind": "literal", "literal": "string", "value": mark });
-    let call = json!({ "kind": "call", "children": [{ "kind": "name", "value": "write", "binding": "free" }, literal] });
+    let call =
+        json!({ "kind": "call", "children": [{ "kind": "name", "value": "write", "binding": "free" }, literal] });
     let statement = json!({ "kind": "evaluate", "children": [call] });
     let none = json!({ "kind": "none" });
     let parameters = json!({ "kind": "parameters", "children": [] });
@@ -35,7 +44,10 @@ fn a_reserved_character_keeps_the_copies_of_every_function() {
     let other = marked("plain");
     let lines = searched("last", &[raw, escaped, other.clone(), other]);
     let pairs = lines.last().expect("list")["pairs"].as_array().expect("pairs").clone();
-    assert!(pairs.contains(&json!([0, 1])) && pairs.contains(&json!([2, 3])), "{pairs:?}");
+    assert!(
+        pairs.contains(&json!([0, 1])) && pairs.contains(&json!([2, 3])),
+        "{pairs:?}"
+    );
     assert_eq!(lines[0], lines[1]);
     assert!(lines[0]["tree"].to_string().contains(LAST));
 }

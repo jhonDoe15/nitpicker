@@ -113,7 +113,10 @@ impl<'b> Run<'_, 'b> {
         if let Some(each) = argument(call, 0).filter(|_| matches!(name, "map" | "flatMap" | "forEach")) {
             self.skip_each(call, each);
         }
-        Value { is_cut: true, ..Value::empty(Empty::Undefined, true) }
+        Value {
+            is_cut: true,
+            ..Value::empty(Empty::Undefined, true)
+        }
     }
 
     /// Functions of the language that hand on what they are given.
@@ -134,7 +137,11 @@ impl<'b> Run<'_, 'b> {
             ("Object", "assign") => {
                 let is_empty = |value: &Value| value.own && value.own_empty().is_some();
                 let is_rebuilt = given.len() > 1 && given.iter().any(is_empty);
-                if is_rebuilt { Value::rebuilt(Rebuilt::Object) } else { Value::unknown() }
+                if is_rebuilt {
+                    Value::rebuilt(Rebuilt::Object)
+                } else {
+                    Value::unknown()
+                }
             }
             ("Object", _) if Self::is_missing_own(&first) => {
                 self.has_thrown = true;
@@ -199,7 +206,13 @@ impl<'b> Run<'_, 'b> {
             return Value::unknown();
         }
         if self.has_no_ids(&called, call, given) {
-            self.note(What::Skipped { called, list: call.span }, start);
+            self.note(
+                What::Skipped {
+                    called,
+                    list: call.span,
+                },
+                start,
+            );
             return Value::unknown();
         }
         let is_partial = called.act == Some(Act::Patch) || called.first_word() == "upsert";
@@ -208,8 +221,19 @@ impl<'b> Run<'_, 'b> {
         let saves_rows = SAVING_ROWS.contains(&called.name.as_str()) && call.arguments.len() == 1;
         let mut arguments = call.arguments.iter().filter_map(|argument| argument.as_expression());
         let loses = !is_merged && arguments.any(|argument| self.loses(argument, is_partial, saves_rows));
-        let made = self.note(What::Ran { call, called, takes_place: false, loses }, start);
-        Value { made, ..Value::unknown() }
+        let made = self.note(
+            What::Ran {
+                call,
+                called,
+                takes_place: false,
+                loses,
+            },
+            start,
+        );
+        Value {
+            made,
+            ..Value::unknown()
+        }
     }
 
     /// What the call makes is only used to call something on it: `createStore({ .. }).lookup(key)`.
@@ -221,10 +245,14 @@ impl<'b> Run<'_, 'b> {
 
     /// What is stored was made from the empty value and stands for everything there is.
     fn loses(&self, given: &'b Expression<'b>, is_partial: bool, saves_rows: bool) -> bool {
-        let value = self.worth.get(&given.get_inner_expression().span()).cloned().or_else(|| match view(given) {
-            View::Name(name) => self.known.get(&self.nodes.symbol(name)?).cloned(),
-            _ => None,
-        });
+        let value = self
+            .worth
+            .get(&given.get_inner_expression().span())
+            .cloned()
+            .or_else(|| match view(given) {
+                View::Name(name) => self.known.get(&self.nodes.symbol(name)?).cloned(),
+                _ => None,
+            });
         match value.and_then(|value| value.rebuilt) {
             Some(Rebuilt::List) => return !saves_rows,
             Some(Rebuilt::Object) if !is_partial => return true,
@@ -238,7 +266,9 @@ impl<'b> Run<'_, 'b> {
 
     fn member_loses(&self, object: &'b ObjectExpression<'b>, is_partial: bool) -> bool {
         object.properties.iter().any(|property| {
-            let ObjectPropertyKind::ObjectProperty(property) = property else { return false };
+            let ObjectPropertyKind::ObjectProperty(property) = property else {
+                return false;
+            };
             let name = property.key.static_name();
             let name = name.as_ref().and_then(|name| name.as_str()).unwrap_or_default();
             !ADDING.contains(&name) && self.loses(&property.value, is_partial && PARTIAL.contains(&name), false)

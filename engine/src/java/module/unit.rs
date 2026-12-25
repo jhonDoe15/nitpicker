@@ -13,7 +13,13 @@ use std::path::{Path, PathBuf};
 pub const SUFFIX: &str = "java-module.json";
 
 /// The flags of a family whose value can name a folder that holds none of the call's sources.
-const FOLDER_VALUES: [&str; 5] = ["--classes", "--custom-rules", "--custom-rules-root", "--jdk", "--project"];
+const FOLDER_VALUES: [&str; 5] = [
+    "--classes",
+    "--custom-rules",
+    "--custom-rules-root",
+    "--jdk",
+    "--project",
+];
 
 pub struct JavaModules;
 
@@ -29,8 +35,12 @@ impl Units for JavaModules {
     }
 
     fn estimate(&self, request: &Path) -> Estimate {
-        let Ok(text) = std::fs::read_to_string(request) else { return Estimate::default() };
-        let Ok(module) = super::request::read(&text) else { return Estimate::default() };
+        let Ok(text) = std::fs::read_to_string(request) else {
+            return Estimate::default();
+        };
+        let Ok(module) = super::request::read(&text) else {
+            return Estimate::default();
+        };
         let mut counted = Counted::default();
         for family in &module.families {
             counted.arguments(&family.arguments);
@@ -88,10 +98,18 @@ impl Counted {
         while let Some(argument) = items.next() {
             match argument.as_str() {
                 "--files" => {
-                    let listed = items.next().and_then(|list| std::fs::read_to_string(list).ok()).unwrap_or_default();
+                    let listed = items
+                        .next()
+                        .and_then(|list| std::fs::read_to_string(list).ok())
+                        .unwrap_or_default();
                     for file in listed.lines().filter(|line| !line.is_empty()).map(PathBuf::from) {
                         let above = file.ancestors().skip(1);
-                        self.listed.extend(above.take_while(|folder| !self.listed.contains(*folder)).map(Path::to_path_buf).collect::<Vec<_>>());
+                        self.listed.extend(
+                            above
+                                .take_while(|folder| !self.listed.contains(*folder))
+                                .map(Path::to_path_buf)
+                                .collect::<Vec<_>>(),
+                        );
                         self.source(file);
                     }
                 }
@@ -136,7 +154,9 @@ impl Counted {
             for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
                 let path = entry.path();
                 let kind = entry.file_type();
-                if kind.as_ref().is_ok_and(|kind| kind.is_dir()) || (kind.is_ok_and(|kind| kind.is_symlink()) && path.is_dir()) {
+                if kind.as_ref().is_ok_and(|kind| kind.is_dir())
+                    || (kind.is_ok_and(|kind| kind.is_symlink()) && path.is_dir())
+                {
                     pending.push(path);
                 } else if path.extension().is_some_and(|extension| extension == "java") {
                     self.source(path);
@@ -148,7 +168,8 @@ impl Counted {
     fn entry(&mut self, entry: &Path) {
         let canonical = entries::canonical(entry);
         if self.estimate.entries.insert(canonical) {
-            self.estimate.classpath_bytes += std::fs::metadata(entry).map_or(0, |metadata| if metadata.is_file() { metadata.len() } else { 0 });
+            self.estimate.classpath_bytes +=
+                std::fs::metadata(entry).map_or(0, |metadata| if metadata.is_file() { metadata.len() } else { 0 });
         }
     }
 }

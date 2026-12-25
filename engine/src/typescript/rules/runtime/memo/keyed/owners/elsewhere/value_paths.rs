@@ -1,7 +1,7 @@
 //! Ported from `elsewhere/value-paths.mts`: where a created value goes, step by step, inside its function.
 use super::calls::{
-    called_by, ends_when_done, entered_by, function_around, hands_on_result, is_call, is_child, is_dropped_creation, is_inline,
-    is_kept_or_dropped, is_returned, keeps, receiver_of, runs_at_once, starts, takes_in,
+    called_by, ends_when_done, entered_by, function_around, hands_on_result, is_call, is_child, is_dropped_creation,
+    is_inline, is_kept_or_dropped, is_returned, keeps, receiver_of, runs_at_once, starts, takes_in,
 };
 use super::local_names::{LocalNames, argument_for, bound_names, is_new, name_inside};
 use super::plain_data::{gives_back, is_plain_data};
@@ -12,7 +12,12 @@ use crate::typescript::types::tables::kind as k;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
-const PASSING_OPERATORS: [u32; 4] = [k::AMPERSAND_AMPERSAND_TOKEN, k::BAR_BAR_TOKEN, k::COMMA_TOKEN, k::QUESTION_QUESTION_TOKEN];
+const PASSING_OPERATORS: [u32; 4] = [
+    k::AMPERSAND_AMPERSAND_TOKEN,
+    k::BAR_BAR_TOKEN,
+    k::COMMA_TOKEN,
+    k::QUESTION_QUESTION_TOKEN,
+];
 const PASSING: [u32; 12] = [
     k::PARENTHESIZED_EXPRESSION,
     k::AS_EXPRESSION,
@@ -60,11 +65,17 @@ fn ends() -> Step {
 }
 
 fn goes_to(values: Vec<At>) -> Step {
-    Some(Next { values, holders: Vec::new() })
+    Some(Next {
+        values,
+        holders: Vec::new(),
+    })
 }
 
 fn held_by(holder: Option<At>) -> Step {
-    holder.map(|holder| Next { values: Vec::new(), holders: vec![holder] })
+    holder.map(|holder| Next {
+        values: Vec::new(),
+        holders: vec![holder],
+    })
 }
 
 type Files = HashMap<Rc<str>, LocalNames>;
@@ -96,18 +107,28 @@ impl Paths<'_> {
     }
 
     fn local_step(&mut self, object: &At) -> Step {
-        if self.names(object).is_made_here(object) { self.named_step(Some(object.clone()), object) } else { LEAVES }
+        if self.names(object).is_made_here(object) {
+            self.named_step(Some(object.clone()), object)
+        } else {
+            LEAVES
+        }
     }
 
     fn assigned_step(&mut self, value: &At, target: &At) -> Step {
         if target.is(k::IDENTIFIER) {
             return self.named_step(Some(target.clone()), target);
         }
-        let object = target.child("expression").filter(|_| target.is(k::PROPERTY_ACCESS_EXPRESSION))?;
+        let object = target
+            .child("expression")
+            .filter(|_| target.is(k::PROPERTY_ACCESS_EXPRESSION))?;
         if object.is(k::THIS_KEYWORD) {
             return held_by(target.chain().find(|ancestor| is_class_like(ancestor.kind())));
         }
-        if self.names(value).is_closure(value) { LEAVES } else { self.local_step(&object) }
+        if self.names(value).is_closure(value) {
+            LEAVES
+        } else {
+            self.local_step(&object)
+        }
     }
 
     fn binary_step(&mut self, value: &At, parent: At) -> Step {
@@ -115,8 +136,13 @@ impl Paths<'_> {
         if PASSING_OPERATORS.contains(&operator) {
             return goes_to(vec![parent]);
         }
-        let assigned = is_child(&parent, "right", value) && (k::FIRST_ASSIGNMENT..=k::LAST_ASSIGNMENT).contains(&operator);
-        if assigned { self.assigned_step(value, &parent.child("left")?) } else { ends() }
+        let assigned =
+            is_child(&parent, "right", value) && (k::FIRST_ASSIGNMENT..=k::LAST_ASSIGNMENT).contains(&operator);
+        if assigned {
+            self.assigned_step(value, &parent.child("left")?)
+        } else {
+            ends()
+        }
     }
 
     fn taken_step(&mut self, call: At) -> Step {
@@ -148,7 +174,11 @@ impl Paths<'_> {
         if takes_in(&call) {
             return LEAVES;
         }
-        if is_kept_or_dropped(&call) { self.inside_step(value, call) } else { self.taken_step(call) }
+        if is_kept_or_dropped(&call) {
+            self.inside_step(value, call)
+        } else {
+            self.taken_step(call)
+        }
     }
 
     fn given_step(&mut self, value: &At, call: At) -> Step {
@@ -171,7 +201,9 @@ impl Paths<'_> {
     fn operand_step(&mut self, value: &At, parent: At) -> Step {
         match parent.kind() {
             k::BINARY_EXPRESSION => self.binary_step(value, parent),
-            k::PROPERTY_ACCESS_EXPRESSION | k::ELEMENT_ACCESS_EXPRESSION if !is_child(&parent, "expression", value) => ends(),
+            k::PROPERTY_ACCESS_EXPRESSION | k::ELEMENT_ACCESS_EXPRESSION if !is_child(&parent, "expression", value) => {
+                ends()
+            }
             k::PROPERTY_ACCESS_EXPRESSION | k::ELEMENT_ACCESS_EXPRESSION => goes_to(vec![parent]),
             k::CONDITIONAL_EXPRESSION if is_child(&parent, "condition", value) => ends(),
             k::CONDITIONAL_EXPRESSION => goes_to(vec![parent]),
@@ -194,7 +226,9 @@ impl Paths<'_> {
         if value.is(k::FUNCTION_DECLARATION) && value.child("name").is_some() {
             return self.named_step(value.child("name"), value);
         }
-        let literal = value.parent().filter(|parent| parent.is(k::OBJECT_LITERAL_EXPRESSION))?;
+        let literal = value
+            .parent()
+            .filter(|parent| parent.is(k::OBJECT_LITERAL_EXPRESSION))?;
         goes_to(vec![literal])
     }
 
@@ -204,20 +238,36 @@ impl Paths<'_> {
         if is_inline(function) && is_call(&parent) {
             return goes_to(vec![parent]);
         }
-        let named = if parent.is(k::VARIABLE_DECLARATION) { parent } else { function.clone() };
+        let named = if parent.is(k::VARIABLE_DECLARATION) {
+            parent
+        } else {
+            function.clone()
+        };
         let local = named.is(k::VARIABLE_DECLARATION) || named.is(k::FUNCTION_DECLARATION);
         let name = named.child("name").filter(|_| local)?.identifier()?;
-        goes_to(self.names(&named).uses_of(&name, &named)?.iter().filter_map(called_by).collect())
+        goes_to(
+            self.names(&named)
+                .uses_of(&name, &named)?
+                .iter()
+                .filter_map(called_by)
+                .collect(),
+        )
     }
 
     fn returned_step(&mut self, value: &At) -> Step {
         let function = function_around(value)?;
-        let callback = function.parent().is_some_and(|parent| is_call(&parent) && runs_at_once(&function, &parent));
+        let callback = function
+            .parent()
+            .is_some_and(|parent| is_call(&parent) && runs_at_once(&function, &parent));
         if self.entered.contains(&place_of(&function)) {
             return ends();
         }
         let handed_on = callback || hands_on_result(&function) || self.seen.contains(&place_of(&function));
-        if handed_on { self.results_of(&function) } else { held_by(Some(function)) }
+        if handed_on {
+            self.results_of(&function)
+        } else {
+            held_by(Some(function))
+        }
     }
 
     fn is_over(&mut self, value: &At, creation: &At) -> bool {
@@ -254,7 +304,12 @@ impl Paths<'_> {
 
 /// `holdersOf`: the classes and functions that hold a created value; `None` when it leaves its function.
 pub fn holders_of(types: &mut Types, creation: &At, files: &mut Files) -> Option<Vec<At>> {
-    let mut paths = Paths { seen: HashSet::from([place_of(creation)]), entered: HashSet::new(), types, files };
+    let mut paths = Paths {
+        seen: HashSet::from([place_of(creation)]),
+        entered: HashSet::new(),
+        types,
+        files,
+    };
     let mut values = VecDeque::from([creation.clone()]);
     let mut holders = Vec::new();
     while let Some(value) = values.pop_front() {
@@ -263,7 +318,12 @@ pub fn holders_of(types: &mut Types, creation: &At, files: &mut Files) -> Option
         }
         let found = paths.step_from(&value)?;
         holders.extend(found.holders);
-        values.extend(found.values.into_iter().filter(|each| paths.seen.insert(place_of(each))));
+        values.extend(
+            found
+                .values
+                .into_iter()
+                .filter(|each| paths.seen.insert(place_of(each))),
+        );
     }
     Some(holders)
 }

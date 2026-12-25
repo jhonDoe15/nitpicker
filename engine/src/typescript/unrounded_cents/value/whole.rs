@@ -18,7 +18,11 @@ impl<'b> Values<'_, 'b> {
         });
         let Some(region) = outermost.last() else { return false };
         let region = self.nodes.semantic.nodes().kind(region).span();
-        let mut texts: Vec<&str> = product.factors.iter().map(|factor| self.nodes.text(factor.span())).collect();
+        let mut texts: Vec<&str> = product
+            .factors
+            .iter()
+            .map(|factor| self.nodes.text(factor.span()))
+            .collect();
         if let (_, AstKind::VariableDeclarator(declarator)) = self.nodes.above(product.id) {
             texts.extend(declarator.id.get_binding_identifier().map(|name| name.name.as_str()));
         }
@@ -29,20 +33,25 @@ impl<'b> Values<'_, 'b> {
             {
                 return texts.contains(&self.nodes.text(rest.left.span()));
             }
-            let AstKind::CallExpression(call) = kind else { return false };
-            let checks = callee(&call.callee).is_some_and(|(_, name)| {
-                words(name).iter().any(|word| word == "integer" || word == "whole")
-            });
+            let AstKind::CallExpression(call) = kind else {
+                return false;
+            };
+            let checks = callee(&call.callee)
+                .is_some_and(|(_, name)| words(name).iter().any(|word| word == "integer" || word == "whole"));
             checks
-                && call.arguments.first().and_then(Argument::as_expression).is_some_and(|argument| {
-                    texts.contains(&self.nodes.text(argument.span()))
-                })
+                && call
+                    .arguments
+                    .first()
+                    .and_then(Argument::as_expression)
+                    .is_some_and(|argument| texts.contains(&self.nodes.text(argument.span())))
         })
     }
 
     pub fn has_cents_beside(&self, product: &Product<'b>) -> bool {
         let (_, above) = self.nodes.above(product.id);
-        let AstKind::BinaryExpression(sum) = above else { return false };
+        let AstKind::BinaryExpression(sum) = above else {
+            return false;
+        };
         if sum.operator != BinaryOperator::Addition {
             return false;
         }
@@ -52,7 +61,11 @@ impl<'b> Values<'_, 'b> {
             return true;
         }
         let beside = self.leaf(other).and_then(|(_, source)| source);
-        let own = product.factors.first().and_then(|factor| self.leaf(factor)).and_then(|(_, source)| source);
+        let own = product
+            .factors
+            .first()
+            .and_then(|factor| self.leaf(factor))
+            .and_then(|(_, source)| source);
         beside.is_some() && beside == own
     }
 
@@ -74,7 +87,9 @@ impl<'b> Values<'_, 'b> {
             }
             Expression::StaticMemberExpression(member) => Some((member.property.name.to_string(), None)),
             Expression::ComputedMemberExpression(member) => {
-                let Expression::Identifier(object) = member.object.without_parentheses() else { return None };
+                let Expression::Identifier(object) = member.object.without_parentheses() else {
+                    return None;
+                };
                 let symbol = self.nodes.symbol(object)?;
                 let found: NodeId = self.nodes.semantic.scoping().symbol_declaration(symbol);
                 Some((String::new(), Some(self.nodes.semantic.nodes().kind(found).span())))

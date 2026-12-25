@@ -5,7 +5,8 @@ use crate::typescript::strings::Halves;
 use crate::typescript::tree::Tree;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
-    Argument, Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier, ImportOrExportKind, ModuleExportName, Statement,
+    Argument, Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier, ImportOrExportKind,
+    ModuleExportName, Statement,
 };
 use oxc_span::GetSpan;
 use serde::Serialize;
@@ -75,15 +76,28 @@ pub fn imports(file: &ParsedFile) -> Vec<Import> {
     let halves = file.halves;
     let mut found = Vec::new();
     for statement in &file.program.body {
-        let Statement::ImportDeclaration(declaration) = statement else { continue };
-        let Some(specifiers) = &declaration.specifiers else { continue };
+        let Statement::ImportDeclaration(declaration) = statement else {
+            continue;
+        };
+        let Some(specifiers) = &declaration.specifiers else {
+            continue;
+        };
         let type_only = declaration.import_kind == ImportOrExportKind::Type;
-        let mut import =
-            Import { specifier: halves.string(declaration.source.value), default_name: None, namespace_name: None, type_only, named: Vec::new() };
+        let mut import = Import {
+            specifier: halves.string(declaration.source.value),
+            default_name: None,
+            namespace_name: None,
+            type_only,
+            named: Vec::new(),
+        };
         for specifier in specifiers {
             match specifier {
-                ImportDeclarationSpecifier::ImportDefaultSpecifier(default) => import.default_name = Some(default.local.name.to_string()),
-                ImportDeclarationSpecifier::ImportNamespaceSpecifier(namespace) => import.namespace_name = Some(namespace.local.name.to_string()),
+                ImportDeclarationSpecifier::ImportDefaultSpecifier(default) => {
+                    import.default_name = Some(default.local.name.to_string())
+                }
+                ImportDeclarationSpecifier::ImportNamespaceSpecifier(namespace) => {
+                    import.namespace_name = Some(namespace.local.name.to_string())
+                }
                 ImportDeclarationSpecifier::ImportSpecifier(named) => import.named.push(NamedImport {
                     imported: export_name(halves, &named.imported),
                     local: named.local.name.to_string(),
@@ -99,9 +113,13 @@ pub fn imports(file: &ParsedFile) -> Vec<Import> {
 fn string_like(halves: Halves, expression: &Expression) -> Option<String> {
     match expression {
         Expression::StringLiteral(literal) => Some(halves.string(literal.value)),
-        Expression::TemplateLiteral(template) if template.expressions.is_empty() => {
-            Some(template.quasis.first().map(|quasi| halves.template(quasi)).unwrap_or_default())
-        }
+        Expression::TemplateLiteral(template) if template.expressions.is_empty() => Some(
+            template
+                .quasis
+                .first()
+                .map(|quasi| halves.template(quasi))
+                .unwrap_or_default(),
+        ),
         _ => None,
     }
 }
@@ -127,10 +145,17 @@ pub fn dynamic_imports(halves: Halves, tree: &Tree) -> Vec<String> {
 }
 
 fn alias_exports(declaration: &Declaration, exports: &mut Exports) {
-    let Declaration::VariableDeclaration(variable) = declaration else { return };
+    let Declaration::VariableDeclaration(variable) = declaration else {
+        return;
+    };
     for declarator in &variable.declarations {
-        if let (oxc_ast::ast::BindingPattern::BindingIdentifier(name), Some(Expression::Identifier(read))) = (&declarator.id, &declarator.init) {
-            exports.aliases.push(LocalExport { local: read.name.to_string(), exported: name.name.to_string() });
+        if let (oxc_ast::ast::BindingPattern::BindingIdentifier(name), Some(Expression::Identifier(read))) =
+            (&declarator.id, &declarator.init)
+        {
+            exports.aliases.push(LocalExport {
+                local: read.name.to_string(),
+                exported: name.name.to_string(),
+            });
         }
     }
 }
@@ -142,33 +167,54 @@ pub fn exports(file: &ParsedFile) -> Exports {
     for statement in &file.program.body {
         match statement {
             Statement::ExportDeclaration(export) => alias_exports(&export.declaration, &mut exports),
-            Statement::ExportNamedDeclaration(export) => exports.locals.extend(
-                export.specifiers.iter().map(|specifier| LocalExport { local: export_name(halves, &specifier.local), exported: export_name(halves, &specifier.exported) }),
-            ),
+            Statement::ExportNamedDeclaration(export) => {
+                exports
+                    .locals
+                    .extend(export.specifiers.iter().map(|specifier| LocalExport {
+                        local: export_name(halves, &specifier.local),
+                        exported: export_name(halves, &specifier.exported),
+                    }))
+            }
             Statement::ExportFromDeclaration(export) => exports.reexports.push(Reexport {
                 specifier: halves.string(export.source.value),
                 star: false,
                 names: export
                     .specifiers
                     .iter()
-                    .map(|specifier| NamedExport { imported: export_name(halves, &specifier.local), exported: export_name(halves, &specifier.exported) })
+                    .map(|specifier| NamedExport {
+                        imported: export_name(halves, &specifier.local),
+                        exported: export_name(halves, &specifier.exported),
+                    })
                     .collect(),
             }),
             Statement::ExportAllDeclaration(export) => {
                 let specifier = halves.string(export.source.value);
                 match &export.exported {
-                    Some(name) => exports.namespaces.push(NamespaceExport { specifier, name: export_name(halves, name) }),
-                    None => exports.reexports.push(Reexport { specifier, star: true, names: Vec::new() }),
+                    Some(name) => exports.namespaces.push(NamespaceExport {
+                        specifier,
+                        name: export_name(halves, name),
+                    }),
+                    None => exports.reexports.push(Reexport {
+                        specifier,
+                        star: true,
+                        names: Vec::new(),
+                    }),
                 }
             }
             Statement::ExportDefaultDeclaration(export) => {
                 if let ExportDefaultDeclarationKind::Identifier(read) = &export.declaration {
-                    defaults.push(LocalExport { local: read.name.to_string(), exported: "default".to_string() });
+                    defaults.push(LocalExport {
+                        local: read.name.to_string(),
+                        exported: "default".to_string(),
+                    });
                 }
             }
             Statement::TSExportAssignment(export) => {
                 if let Expression::Identifier(read) = &export.expression {
-                    defaults.push(LocalExport { local: read.name.to_string(), exported: "default".to_string() });
+                    defaults.push(LocalExport {
+                        local: read.name.to_string(),
+                        exported: "default".to_string(),
+                    });
                 }
             }
             _ => {}

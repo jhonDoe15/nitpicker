@@ -22,7 +22,11 @@ impl Known {
                 let key = (found.package.clone(), unit.name.clone());
                 let seen = known.visibility.entry(key).or_insert(unit.visibility);
                 *seen = widest(*seen, unit.visibility);
-                known.homes.entry(unit.name.clone()).or_default().insert(found.package.clone());
+                known
+                    .homes
+                    .entry(unit.name.clone())
+                    .or_default()
+                    .insert(found.package.clone());
             }
         }
         for found in collected {
@@ -40,7 +44,10 @@ impl Known {
     }
 
     fn seen(&self, package: &str, name: &str) -> Visibility {
-        self.visibility.get(&self.key(package, name)).copied().unwrap_or(Visibility::Exported)
+        self.visibility
+            .get(&self.key(package, name))
+            .copied()
+            .unwrap_or(Visibility::Exported)
     }
 
     fn key(&self, package: &str, name: &str) -> Key {
@@ -48,7 +55,12 @@ impl Known {
         if self.visibility.contains_key(&local) {
             return local;
         }
-        match self.homes.get(name).filter(|homes| homes.len() == 1).and_then(|homes| homes.iter().next()) {
+        match self
+            .homes
+            .get(name)
+            .filter(|homes| homes.len() == 1)
+            .and_then(|homes| homes.iter().next())
+        {
             Some(home) => (home.clone(), name.to_string()),
             None => local,
         }
@@ -72,7 +84,9 @@ fn capped(owner: Visibility, member: Visibility) -> Visibility {
 }
 
 fn attach(types: &mut Vec<Type>, block: Implementation, package: &str, known: &Known) {
-    let at = types.iter().position(|unit| unit.kind == TypeKind::Class && unit.name == block.name);
+    let at = types
+        .iter()
+        .position(|unit| unit.kind == TypeKind::Class && unit.name == block.name);
     let at = at.unwrap_or_else(|| {
         types.push(Type {
             name: block.name.clone(),
@@ -117,7 +131,10 @@ fn unshared(types: &mut [Type]) {
 impl Collected {
     pub fn absorb(&mut self, other: Collected) {
         for unit in other.declared {
-            let known = self.declared.iter_mut().find(|known| known.name == unit.name && known.kind == unit.kind);
+            let known = self
+                .declared
+                .iter_mut()
+                .find(|known| known.name == unit.name && known.kind == unit.kind);
             match known {
                 Some(known) => {
                     let fresh = |member: &Member| !known.members.iter().any(|seen| seen.name == member.name);
@@ -151,7 +168,11 @@ pub fn units(collected: Vec<Collected>) -> Vec<FileUnits> {
             }
             unshared(&mut types);
             types.iter_mut().for_each(|unit| settle(unit, &found.package, &known));
-            FileUnits { file: found.file, package: found.package, types }
+            FileUnits {
+                file: found.file,
+                package: found.package,
+                types,
+            }
         })
         .filter(|units| !units.types.is_empty())
         .collect()

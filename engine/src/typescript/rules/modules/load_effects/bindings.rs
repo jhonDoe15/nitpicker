@@ -4,7 +4,16 @@ use crate::typescript::rules::testing_library::nodes::string_literal;
 use std::collections::{HashMap, HashSet};
 
 const SYNC_MODULES: [&str; 11] = [
-    "fs", "node:fs", "graceful-fs", "fs-extra", "child_process", "node:child_process", "crypto", "node:crypto", "zlib", "node:zlib",
+    "fs",
+    "node:fs",
+    "graceful-fs",
+    "fs-extra",
+    "child_process",
+    "node:child_process",
+    "crypto",
+    "node:crypto",
+    "zlib",
+    "node:zlib",
     "execa",
 ];
 
@@ -20,7 +29,11 @@ fn text(node: Node, key: &str) -> Option<String> {
 
 fn imported_name(specifier: Node) -> Option<String> {
     let imported = specifier.node("imported")?;
-    if imported.is("Identifier") { text(imported, "name") } else { text(imported, "value") }
+    if imported.is("Identifier") {
+        text(imported, "name")
+    } else {
+        text(imported, "value")
+    }
 }
 
 fn add_import(statement: Node, bindings: &mut Bindings) {
@@ -28,7 +41,9 @@ fn add_import(statement: Node, bindings: &mut Bindings) {
         return;
     }
     for specifier in statement.nodes("specifiers") {
-        let Some(local) = specifier.node("local").and_then(|local| text(local, "name")) else { continue };
+        let Some(local) = specifier.node("local").and_then(|local| text(local, "name")) else {
+            continue;
+        };
         if specifier.is("ImportSpecifier") {
             if let Some(imported) = imported_name(specifier) {
                 bindings.named.insert(local, imported);
@@ -55,7 +70,9 @@ fn string_value(node: Option<Node>) -> Option<String> {
 }
 
 fn is_require_of(init: Option<Node>) -> bool {
-    let Some(init) = init.filter(|init| init.is("CallExpression")) else { return false };
+    let Some(init) = init.filter(|init| init.is("CallExpression")) else {
+        return false;
+    };
     let callee = init.node("callee");
     let source = string_value(init.nodes("arguments").first().copied());
     callee.is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"))
@@ -87,7 +104,9 @@ fn add_require(pattern: Node, bindings: &mut Bindings) {
 pub fn module_bindings(program: Node) -> Bindings {
     let mut bindings = Bindings::default();
     for statement in program.nodes("body") {
-        if statement.is("ImportDeclaration") && string_literal(statement.node("source")).is_some_and(|source| SYNC_MODULES.contains(&source.as_str())) {
+        if statement.is("ImportDeclaration")
+            && string_literal(statement.node("source")).is_some_and(|source| SYNC_MODULES.contains(&source.as_str()))
+        {
             add_import(statement, &mut bindings);
         }
         if statement.is("VariableDeclaration") {

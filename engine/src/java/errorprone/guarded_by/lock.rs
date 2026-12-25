@@ -13,9 +13,22 @@ pub enum LocalKey {
 /// The symbol a select expression picks: a field, a method, or the outer instance of a class.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Member {
-    Field { owner: String, name: String, kind: Type, is_static: bool },
-    Method { owner: String, name: String, parameters: Vec<Type>, returns: Type, is_static: bool },
-    Outer { owner: String },
+    Field {
+        owner: String,
+        name: String,
+        kind: Type,
+        is_static: bool,
+    },
+    Method {
+        owner: String,
+        name: String,
+        parameters: Vec<Type>,
+        returns: Type,
+        is_static: bool,
+    },
+    Outer {
+        owner: String,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -23,7 +36,12 @@ pub enum Lock {
     This,
     Class(String),
     Type(String),
-    Local { key: LocalKey, name: String, parameter: bool, kind: Option<Type> },
+    Local {
+        key: LocalKey,
+        name: String,
+        parameter: bool,
+        kind: Option<Type>,
+    },
     Select(Rc<Lock>, Member),
     Error(String),
 }
@@ -63,7 +81,10 @@ impl Member {
         }
     }
     pub fn is_static(&self) -> bool {
-        matches!(self, Member::Field { is_static: true, .. } | Member::Method { is_static: true, .. })
+        matches!(
+            self,
+            Member::Field { is_static: true, .. } | Member::Method { is_static: true, .. }
+        )
     }
     pub fn is_outer(&self) -> bool {
         matches!(self, Member::Outer { .. })
@@ -122,7 +143,11 @@ impl Lock {
                         current = next;
                         through_this = matches!(**current, Lock::This);
                     }
-                    if through_this { format!("{}.this", simple_name(owner)) } else { format!("{}.this$0", base.show()) }
+                    if through_this {
+                        format!("{}.this", simple_name(owner))
+                    } else {
+                        format!("{}.this$0", base.show())
+                    }
                 }
                 Member::Method { name, .. } => format!("{}.{name}()", base.show()),
                 Member::Field { name, .. } => format!("{}.{name}", base.show()),
@@ -130,7 +155,6 @@ impl Lock {
         }
     }
 }
-
 
 const READ_WRITE_LOCK: &str = "java.util.concurrent.locks.ReadWriteLock";
 
@@ -220,9 +244,15 @@ fn through_this(guard: &Lock) -> bool {
 pub fn message(guard: &Lock, held: &Held) -> String {
     let mut text = String::new();
     if let Some(enclosing) = outer_instance(guard).filter(|_| !through_this(guard)) {
-        let Lock::Select(base, member) = &*enclosing else { return text };
+        let Lock::Select(base, member) = &*enclosing else {
+            return text;
+        };
         if guard == &*enclosing {
-            text.push_str(&format!("Access should be guarded by enclosing instance '{}' of '{}', which is not accessible in this scope", class_display(member.owner()), base.show()));
+            text.push_str(&format!(
+                "Access should be guarded by enclosing instance '{}' of '{}', which is not accessible in this scope",
+                class_display(member.owner()),
+                base.show()
+            ));
         } else {
             let sym = match guard {
                 Lock::Select(_, member) => member.symbol_text(),
@@ -245,4 +275,3 @@ pub fn message(guard: &Lock, held: &Held) -> String {
     }
     text
 }
-

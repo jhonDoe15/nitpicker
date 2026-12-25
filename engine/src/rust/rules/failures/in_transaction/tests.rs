@@ -43,7 +43,10 @@ fn a_database_or_a_version_that_is_not_known_to_do_this_is_silent() {
 
 fn told(name: &str, dependencies: &str, text: &str) -> Vec<(usize, usize, String)> {
     let case = case(name, dependencies, &[("src/a.rs", text)]);
-    found(rule().as_ref(), name, &case).into_iter().map(|one| (one.line, one.column, one.message)).collect()
+    found(rule().as_ref(), name, &case)
+        .into_iter()
+        .map(|one| (one.line, one.column, one.message))
+        .collect()
 }
 
 const STARTS: &str = "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and";
@@ -81,7 +84,10 @@ fn the_message_for_a_loop_names_the_other_passes() {
         "{STARTS} `tx.commit()` on line 8 still answers `Ok`: the writes in `tx` are lost, those of the other passes \
          included. Pass the failure on, or run this in a savepoint (`tx.transaction()`)."
     );
-    assert_eq!(told("tx-message-loop", "tokio-postgres = \"0.7\"\n", text), [(4, 29, expected)]);
+    assert_eq!(
+        told("tx-message-loop", "tokio-postgres = \"0.7\"\n", text),
+        [(4, 29, expected)]
+    );
 }
 
 #[test]
@@ -189,7 +195,14 @@ async fn step(tx: &mut PgConnection) -> sqlx::Result<()> {
 #[test]
 fn helpers_that_call_each_other_many_times_are_read_once() {
     let text = many_paths(150);
-    let findings = found(rule().as_ref(), "tx-many-paths", &case("many paths", "", &[("src/a.rs", &text)]));
+    let findings = found(
+        rule().as_ref(),
+        "tx-many-paths",
+        &case("many paths", "", &[("src/a.rs", &text)]),
+    );
     let last = text.lines().position(|line| line.contains("SELECT 1")).map(|at| at + 1);
-    assert_eq!(findings.iter().map(|finding| Some(finding.line)).collect::<Vec<_>>(), [last]);
+    assert_eq!(
+        findings.iter().map(|finding| Some(finding.line)).collect::<Vec<_>>(),
+        [last]
+    );
 }

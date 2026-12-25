@@ -31,7 +31,10 @@ impl<'v> T<'v> {
     }
 
     pub fn inner(self) -> T<'v> {
-        T { node: self.node, level: 0 }
+        T {
+            node: self.node,
+            level: 0,
+        }
     }
 
     pub fn with_level(self, level: usize) -> T<'v> {
@@ -62,21 +65,34 @@ impl<'v> Tree<'v> {
         let mut parens: HashMap<(u32, u32), Vec<(u32, u32)>> = HashMap::new();
         let nodes = context.semantic.nodes();
         for node in nodes.iter() {
-            let AstKind::ParenthesizedExpression(outermost) = node.kind() else { continue };
+            let AstKind::ParenthesizedExpression(outermost) = node.kind() else {
+                continue;
+            };
             if matches!(nodes.parent_kind(node.id()), AstKind::ParenthesizedExpression(_)) {
                 continue;
             }
             let inner = inner_span(outermost.expression.without_parentheses().span());
             let mut wrapper = Some(outermost);
             while let Some(found) = wrapper {
-                parens.entry(inner).or_default().push((found.span.start, found.span.end));
-                wrapper = if let oxc_ast::ast::Expression::ParenthesizedExpression(next) = &found.expression { Some(next) } else { None };
+                parens
+                    .entry(inner)
+                    .or_default()
+                    .push((found.span.start, found.span.end));
+                wrapper = if let oxc_ast::ast::Expression::ParenthesizedExpression(next) = &found.expression {
+                    Some(next)
+                } else {
+                    None
+                };
             }
         }
         for spans in parens.values_mut() {
             spans.sort_by_key(|(start, end)| (std::cmp::Reverse(*start), *end));
         }
-        Some(Tree { view, source: context.file.text, parens })
+        Some(Tree {
+            view,
+            source: context.file.text,
+            parens,
+        })
     }
 
     fn count(&self, node: Node) -> usize {
@@ -86,7 +102,10 @@ impl<'v> Tree<'v> {
     /// The node a field holds, as the compiler holds it: with its parentheses.
     pub fn slot(&self, node: Option<Node<'v>>) -> Option<T<'v>> {
         let node = chain_inner(node?);
-        Some(T { node, level: self.count(node) })
+        Some(T {
+            node,
+            level: self.count(node),
+        })
     }
 
     pub fn field(&self, node: Node<'v>, key: &str) -> Option<T<'v>> {
@@ -101,7 +120,11 @@ impl<'v> Tree<'v> {
         if t.level == 0 {
             return (t.node.start(), t.node.end());
         }
-        self.parens.get(&(t.node.start(), t.node.end())).and_then(|spans| spans.get(t.level - 1)).copied().unwrap_or((t.node.start(), t.node.end()))
+        self.parens
+            .get(&(t.node.start(), t.node.end()))
+            .and_then(|spans| spans.get(t.level - 1))
+            .copied()
+            .unwrap_or((t.node.start(), t.node.end()))
     }
 
     /// `getText()`.
@@ -113,7 +136,10 @@ impl<'v> Tree<'v> {
     /// The parent in the compiler's tree, where the view's parent is a node the compiler has too.
     pub fn parent(&self, t: T<'v>) -> Option<T<'v>> {
         if t.level < self.count(t.node) {
-            return Some(T { node: t.node, level: t.level + 1 });
+            return Some(T {
+                node: t.node,
+                level: t.level + 1,
+            });
         }
         let parent = view_parent(t.node)?;
         Some(T { node: parent, level: 0 })
@@ -137,13 +163,21 @@ pub fn is_pa(node: Node) -> bool {
 pub fn member_text(member: Node) -> Option<String> {
     let property = member.node("property")?;
     let name = property.name()?;
-    Some(if property.is("PrivateIdentifier") { format!("#{name}") } else { name.into_owned() })
+    Some(if property.is("PrivateIdentifier") {
+        format!("#{name}")
+    } else {
+        name.into_owned()
+    })
 }
 
 /// `ts.isStringLiteralLike(node) ? node.text : undefined`.
 pub fn string_like(t: Option<T>) -> Option<String> {
     let node = t?.bare()?;
-    if node.is("TemplateLiteral") && node.parent().is_some_and(|parent| parent.is("TaggedTemplateExpression")) {
+    if node.is("TemplateLiteral")
+        && node
+            .parent()
+            .is_some_and(|parent| parent.is("TaggedTemplateExpression"))
+    {
         return None;
     }
     string_value(Some(node))
@@ -152,7 +186,11 @@ pub fn string_like(t: Option<T>) -> Option<String> {
 /// `ts.isStringLiteral(node) ? node.text : undefined`: quotes, not a template.
 pub fn string_literal(t: Option<T>) -> Option<String> {
     let node = t?.bare()?;
-    if node.is("Literal") { string_value(Some(node)) } else { None }
+    if node.is("Literal") {
+        string_value(Some(node))
+    } else {
+        None
+    }
 }
 
 pub fn is_number(node: Node) -> bool {
@@ -215,9 +253,18 @@ pub fn js_number(number: f64) -> String {
     } else if -6 < point && point <= 0 {
         format!("0.{}{digits}", "0".repeat((-point) as usize))
     } else {
-        let tail = if count > 1 { format!(".{}", &digits[1..]) } else { String::new() };
+        let tail = if count > 1 {
+            format!(".{}", &digits[1..])
+        } else {
+            String::new()
+        };
         let power = point - 1;
-        format!("{}{tail}e{}{}", &digits[..1], if power >= 0 { "+" } else { "-" }, power.abs())
+        format!(
+            "{}{tail}e{}{}",
+            &digits[..1],
+            if power >= 0 { "+" } else { "-" },
+            power.abs()
+        )
     };
     format!("{sign}{body}")
 }
@@ -246,5 +293,9 @@ pub fn inherited(name: &str) -> Option<String> {
 
 /// `table[name]` of a plain object literal: its own entry, else what it inherits.
 pub fn lookup(table: &[(&str, &str)], name: &str) -> Option<String> {
-    table.iter().find(|(key, _)| *key == name).map(|(_, value)| value.to_string()).or_else(|| inherited(name))
+    table
+        .iter()
+        .find(|(key, _)| *key == name)
+        .map(|(_, value)| value.to_string())
+        .or_else(|| inherited(name))
 }

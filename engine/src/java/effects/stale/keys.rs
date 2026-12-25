@@ -8,7 +8,12 @@ use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
 
-const BOXES: &[&str] = &["java/lang/Long", "java/lang/Integer", "java/lang/Short", "java/lang/Number"];
+const BOXES: &[&str] = &[
+    "java/lang/Long",
+    "java/lang/Integer",
+    "java/lang/Short",
+    "java/lang/Number",
+];
 const UNWRAPS: &[&str] = &["get", "orElseThrow", "orElse", "orElseGet"];
 const DEPTH: usize = 8;
 
@@ -45,7 +50,8 @@ impl Key {
 
 /// Whether the call takes a value out of an `Optional`, or hands it on.
 pub fn unwraps(flow: &MethodFlow, index: usize) -> bool {
-    flow.call(index).is_some_and(|call| &*call.owner == "java/util/Optional" && UNWRAPS.contains(&&*call.name))
+    flow.call(index)
+        .is_some_and(|call| &*call.owner == "java/util/Optional" && UNWRAPS.contains(&&*call.name))
 }
 
 fn getter(name: &str) -> bool {
@@ -69,7 +75,9 @@ fn within(program: &Program, flow: &MethodFlow, value: Option<Sources<'_>>, dept
     if let Operand::Ldc(constant) = &insn.operand {
         return Some(Key::Constant(format!("{constant:?}")));
     }
-    let Some(call) = flow.call(index) else { return Some(Key::Made(index)) };
+    let Some(call) = flow.call(index) else {
+        return Some(Key::Made(index));
+    };
     let takes = descriptor::argument_count(&call.desc);
     if BOXES.contains(&&*call.owner) && (&*call.name == "valueOf" || call.name.ends_with("Value")) {
         let first = flow.operands(index).first().copied();
@@ -92,7 +100,11 @@ pub fn accessor(program: &Program, call: &Member) -> bool {
     match program.declaration(&call.owner, &call.name, &call.desc) {
         Some((owner, method)) => {
             let code = owner.method(method).code.as_ref();
-            let insns: Vec<_> = code.map_or(&[][..], |code| &code.nodes).iter().filter_map(Node::insn).collect();
+            let insns: Vec<_> = code
+                .map_or(&[][..], |code| &code.nodes)
+                .iter()
+                .filter_map(Node::insn)
+                .collect();
             matches!(&insns[..], [load, field, end]
                 if load.opcode == ALOAD && field.opcode == GETFIELD && (IRETURN..=RETURN).contains(&end.opcode))
         }

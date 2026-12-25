@@ -35,14 +35,11 @@ impl<'a> Source<'a> {
     }
 
     pub(super) fn field(&self, node: Node, name: &str) -> &'a str {
-        node.child_by_field_name(name)
-            .map_or("", |part| self.of(part))
+        node.child_by_field_name(name).map_or("", |part| self.of(part))
     }
 
     pub(super) fn arguments(&self, call: Node<'a>) -> Vec<Node<'a>> {
-        call.child_by_field_name("arguments")
-            .map(children)
-            .unwrap_or_default()
+        call.child_by_field_name("arguments").map(children).unwrap_or_default()
     }
 
     pub(super) fn marks(&self, declaration: Node) -> Vec<(&'a str, &'a str)> {
@@ -55,10 +52,7 @@ impl<'a> Source<'a> {
             .into_iter()
             .filter_map(|mark| {
                 let name = self.of(mark.child_by_field_name("name")?);
-                Some((
-                    name.rsplit('.').next().unwrap_or(name),
-                    self.field(mark, "arguments"),
-                ))
+                Some((name.rsplit('.').next().unwrap_or(name), self.field(mark, "arguments")))
             })
             .collect()
     }
@@ -99,9 +93,7 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
     let mut parser = Parser::new();
     if !["@Mock", "mock("].iter().any(|mark| text.contains(mark))
         || UNKNOWN_ANSWERS.iter().any(|mark| text.contains(mark))
-        || parser
-            .set_language(&tree_sitter_java::LANGUAGE.into())
-            .is_err()
+        || parser.set_language(&tree_sitter_java::LANGUAGE.into()).is_err()
     {
         return Vec::new();
     }
@@ -116,11 +108,7 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
     let mut injected = Vec::new();
     Source::walk(tree.root_node(), 0, &mut |node| match node.kind() {
         "field_declaration" => {
-            if source
-                .marks(node)
-                .iter()
-                .any(|(name, _)| *name == "InjectMocks")
-            {
+            if source.marks(node).iter().any(|(name, _)| *name == "InjectMocks") {
                 injected.extend(
                     children(node)
                         .into_iter()
@@ -151,10 +139,7 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
         }
     }
     let stubs = source.stubs(tree.root_node());
-    let mocked: HashSet<&str> = fields
-        .iter()
-        .filter_map(|(name, mock)| mock.then_some(*name))
-        .collect();
+    let mocked: HashSet<&str> = fields.iter().filter_map(|(name, mock)| mock.then_some(*name)).collect();
     if source.hands_out(tree.root_node(), &mocked, &injected) {
         return Vec::new();
     }
@@ -175,8 +160,5 @@ pub fn asserted_mocks(text: &str) -> Vec<(usize, String)> {
             found.extend(source.method(body, &parameters, &fields, &stubs, &injected));
         }
     }
-    found
-        .into_iter()
-        .map(|(line, mock)| (line, mock.to_string()))
-        .collect()
+    found.into_iter().map(|(line, mock)| (line, mock.to_string())).collect()
 }

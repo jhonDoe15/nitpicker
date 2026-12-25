@@ -48,7 +48,10 @@ fn imported(start: &Path, files: &BTreeMap<PathBuf, File>) -> BTreeSet<PathBuf> 
     let mut open = vec![start.to_path_buf()];
     while let Some(file) = open.pop() {
         let sources = Modules::shared().sources(&file);
-        for target in sources.iter().filter_map(|source| Modules::shared().followed(source, &file)) {
+        for target in sources
+            .iter()
+            .filter_map(|source| Modules::shared().followed(source, &file))
+        {
             if files.contains_key(&target) && found.insert(target.clone()) {
                 open.push(target);
             }
@@ -69,9 +72,21 @@ fn application<'f>(
     for path in read {
         let found = &files[path];
         signs.add(&found.signs);
-        connections.extend(found.calls.connected.iter().map(|connection| (path.clone(), connection)));
+        connections.extend(
+            found
+                .calls
+                .connected
+                .iter()
+                .map(|connection| (path.clone(), connection)),
+        );
     }
-    Application { signs, handlers, connections, file: file.to_path_buf(), created }
+    Application {
+        signs,
+        handlers,
+        connections,
+        file: file.to_path_buf(),
+        created,
+    }
 }
 
 /// The applications whose handlers are judged: the only one that serves, or each of several that do. A script that
@@ -89,7 +104,13 @@ pub fn applications(files: &BTreeMap<PathBuf, File>) -> (Vec<Application<'_>>, B
     };
     let graph = |path: &Path, created: &Created| {
         let root = created.root.as_deref();
-        root.map_or_else(|| Members { is_partial: true, ..Members::default() }, |root| members(&modules, path, root))
+        root.map_or_else(
+            || Members {
+                is_partial: true,
+                ..Members::default()
+            },
+            |root| members(&modules, path, root),
+        )
     };
     let found = match only {
         Some((path, _, only)) => {
@@ -100,7 +121,13 @@ pub fn applications(files: &BTreeMap<PathBuf, File>) -> (Vec<Application<'_>>, B
             } else {
                 Handlers::Named(own.classes)
             };
-            vec![application(files, &files.keys().cloned().collect(), path, only, handlers)]
+            vec![application(
+                files,
+                &files.keys().cloned().collect(),
+                path,
+                only,
+                handlers,
+            )]
         }
         None => serving
             .into_iter()

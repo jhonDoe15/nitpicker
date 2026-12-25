@@ -2,13 +2,34 @@ use super::shapes::{Shape, Shapes};
 use oxc_ast::ast::{Argument, Class, Expression, TSInterfaceDeclaration, TSType, TSTypeName};
 
 pub const UNREAD: &str = "*";
-const KEEPING: [&str; 7] = ["Partial", "Required", "Readonly", "Pick", "Omit", "NonNullable", "Awaited"];
+const KEEPING: [&str; 7] = [
+    "Partial",
+    "Required",
+    "Readonly",
+    "Pick",
+    "Omit",
+    "NonNullable",
+    "Awaited",
+];
 const MAPPED: [&str; 4] = ["PartialType", "PickType", "OmitType", "IntersectionType"];
-const CHAINED: [&str; 8] = ["partial", "required", "extend", "merge", "omit", "pick", "strict", "deepPartial"];
+const CHAINED: [&str; 8] = [
+    "partial",
+    "required",
+    "extend",
+    "merge",
+    "omit",
+    "pick",
+    "strict",
+    "deepPartial",
+];
 
 pub fn referred<'b>(found: &'b TSType<'b>) -> Option<&'b str> {
-    let TSType::TSTypeReference(reference) = found else { return None };
-    let TSTypeName::IdentifierReference(name) = &reference.type_name else { return None };
+    let TSType::TSTypeReference(reference) = found else {
+        return None;
+    };
+    let TSTypeName::IdentifierReference(name) = &reference.type_name else {
+        return None;
+    };
     if !KEEPING.contains(&name.name.as_str()) {
         return Some(name.name.as_str());
     }
@@ -20,7 +41,11 @@ fn mapped<'b>(expression: &'b Expression<'b>, into: &mut Vec<&'b str>) {
         Expression::Identifier(name) => into.push(name.name.as_str()),
         Expression::CallExpression(call) => match &call.callee {
             Expression::Identifier(name) if MAPPED.contains(&name.name.as_str()) => {
-                let wanted = if name.name == "IntersectionType" { call.arguments.len() } else { 1 };
+                let wanted = if name.name == "IntersectionType" {
+                    call.arguments.len()
+                } else {
+                    1
+                };
                 for argument in call.arguments.iter().take(wanted).filter_map(Argument::as_expression) {
                     mapped(argument, into);
                 }
@@ -48,8 +73,12 @@ pub fn of_interface<'b>(found: &'b TSInterfaceDeclaration<'b>) -> Vec<&'b str> {
 }
 
 pub fn chained<'b>(expression: &'b Expression<'b>) -> Option<(&'b str, Vec<&'b Argument<'b>>)> {
-    let Expression::CallExpression(call) = expression.get_inner_expression() else { return None };
-    let Expression::StaticMemberExpression(member) = &call.callee else { return None };
+    let Expression::CallExpression(call) = expression.get_inner_expression() else {
+        return None;
+    };
+    let Expression::StaticMemberExpression(member) = &call.callee else {
+        return None;
+    };
     if !CHAINED.contains(&member.property.name.as_str()) {
         return None;
     }
@@ -67,7 +96,8 @@ pub fn chained<'b>(expression: &'b Expression<'b>) -> Option<(&'b str, Vec<&'b A
 impl Shapes {
     pub fn built(&mut self, name: &str, bases: &[&str], own: Shape) {
         if !bases.is_empty() {
-            self.bases.insert(name.to_string(), bases.iter().map(|base| (*base).to_string()).collect());
+            self.bases
+                .insert(name.to_string(), bases.iter().map(|base| (*base).to_string()).collect());
         }
         self.named.insert(name.to_string(), own);
     }

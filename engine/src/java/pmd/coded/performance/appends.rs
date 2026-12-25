@@ -26,7 +26,9 @@ pub fn use_string_buffer_for_string_appends(ctx: &Ctx, out: &mut Vec<Hit>) {
             continue;
         }
         let outside_only = ctx.flag(variable, "Field")
-            || ctx.parent(variable).is_some_and(|parent| ctx.is(parent, "FormalParameter"));
+            || ctx
+                .parent(variable)
+                .is_some_and(|parent| ctx.is(parent, "FormalParameter"));
         let mut counter = 0;
         let mut possible = Vec::new();
         for &usage in ctx.usages().of_variable(variable) {
@@ -34,7 +36,10 @@ pub fn use_string_buffer_for_string_appends(ctx: &Ctx, out: &mut Vec<Hit>) {
                 continue;
             }
             let mut simple = false;
-            if let Some(assignment) = ctx.parent(usage).filter(|parent| ctx.is(*parent, "AssignmentExpression")) {
+            if let Some(assignment) = ctx
+                .parent(usage)
+                .filter(|parent| ctx.is(*parent, "AssignmentExpression"))
+            {
                 let compound = ctx.flag(assignment, "Compound");
                 if compound {
                     counter += 1;
@@ -43,7 +48,10 @@ pub fn use_string_buffer_for_string_appends(ctx: &Ctx, out: &mut Vec<Hit>) {
                 if let Some(right) = ctx.nth(assignment, 1) {
                     operands(ctx, right, &mut found);
                 }
-                let on_right = found.iter().filter(|operand| references(ctx, **operand, variable)).count();
+                let on_right = found
+                    .iter()
+                    .filter(|operand| references(ctx, **operand, variable))
+                    .count();
                 counter += on_right;
                 simple = !compound && on_right == 0;
             }
@@ -113,7 +121,9 @@ pub fn consecutive_appends_should_reuse(ctx: &Ctx, out: &mut Vec<Hit>) {
             } else {
                 ctx.parent(variable).is_some_and(|declarator| {
                     ctx.parent(declarator) == Some(statement)
-                        && ctx.nth(declarator, 1).is_some_and(|initializer| builder_append(ctx, initializer))
+                        && ctx
+                            .nth(declarator, 1)
+                            .is_some_and(|initializer| builder_append(ctx, initializer))
                 })
             };
             if found {

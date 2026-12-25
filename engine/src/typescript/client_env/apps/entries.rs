@@ -34,7 +34,9 @@ pub fn page(app: &App) -> (Vec<PathBuf>, bool) {
 pub fn bun_servers(app: &App) -> Vec<PathBuf> {
     let scripts = manifest(&app.root).and_then(|manifest| manifest.get("scripts").map(ToString::to_string));
     let scripts = scripts.unwrap_or_default();
-    BUN.captures_iter(&scripts).map(|found| app.root.join(found[1].trim_start_matches("./"))).collect()
+    BUN.captures_iter(&scripts)
+        .map(|found| app.root.join(found[1].trim_start_matches("./")))
+        .collect()
 }
 
 /// Which packages say that an unused module of them can be dropped, by folder.

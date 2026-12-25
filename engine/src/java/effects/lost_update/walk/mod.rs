@@ -134,7 +134,10 @@ impl<'a> Walk<'a> {
             until,
         };
         let parameters = (0..=root.parameter_slot(usize::MAX)).map(Value::Parameter);
-        let slots = parameters.enumerate().map(|(slot, value)| (slot as u32, value)).collect();
+        let slots = parameters
+            .enumerate()
+            .map(|(slot, value)| (slot as u32, value))
+            .collect();
         walk.enter(root, slots, Value::Parameter(0), None, true);
         if walk.steps > MOST_STEPS {
             walk.found.clear();
@@ -170,18 +173,25 @@ impl<'a> Walk<'a> {
 
     pub(super) fn meeting(&self, first: Site, second: Site) -> Option<(Site, Site)> {
         let others = self.callers(second);
-        self.callers(first)
-            .into_iter()
-            .find_map(|one| others.iter().find(|other| other.frame == one.frame).map(|other| (one, *other)))
+        self.callers(first).into_iter().find_map(|one| {
+            others
+                .iter()
+                .find(|other| other.frame == one.frame)
+                .map(|other| (one, *other))
+        })
     }
 
     pub(super) fn always(&self, first: Site, then: Site) -> bool {
-        let Some((from, to)) = self.meeting(first, then) else { return false };
+        let Some((from, to)) = self.meeting(first, then) else {
+            return false;
+        };
         reach::always(&self.frames[from.frame].flow, from.index, to.index)
     }
 
     pub(super) fn leads(&self, first: Site, second: Site) -> bool {
-        let Some((from, to)) = self.meeting(first, second) else { return false };
+        let Some((from, to)) = self.meeting(first, second) else {
+            return false;
+        };
         if from.index == to.index {
             return true;
         }

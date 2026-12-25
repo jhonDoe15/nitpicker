@@ -66,7 +66,9 @@ fn first_parent_block(ctx: &Ctx, node: u32) -> Option<u32> {
 }
 
 fn names_inside(ctx: &Ctx, id: u32) -> bool {
-    ctx.descendants(id).into_iter().any(|at| matches!(ctx.name(at), "VariableAccess" | "FieldAccess"))
+    ctx.descendants(id)
+        .into_iter()
+        .any(|at| matches!(ctx.name(at), "VariableAccess" | "FieldAccess"))
 }
 
 fn analyze(ctx: &Ctx, invocation: u32, counter: &mut Counter) {
@@ -83,7 +85,9 @@ fn analyze(ctx: &Ctx, invocation: u32, counter: &mut Counter) {
         } else {
             counter.count(Some(first));
         }
-    } else if ctx.kid(invocation, "ArgumentList").is_some_and(|list| names_inside(ctx, list))
+    } else if ctx
+        .kid(invocation, "ArgumentList")
+        .is_some_and(|list| names_inside(ctx, list))
         || first.is_some_and(|first| matches!(ctx.name(first), "MethodCall" | "ConstructorCall"))
     {
         counter.check_and_reset();
@@ -102,7 +106,9 @@ fn check_constructor(ctx: &Ctx, variable: u32, counter: &mut Counter) {
     };
     let mut nodes = vec![initializer];
     nodes.extend(ctx.descendants(initializer));
-    let Some(constructor) = nodes.into_iter().find(|at| ctx.is(*at, "ConstructorCall")) else { return };
+    let Some(constructor) = nodes.into_iter().find(|at| ctx.is(*at, "ConstructorCall")) else {
+        return;
+    };
     analyze(ctx, constructor, counter);
     let mut parent = ctx.parent(constructor);
     while let Some(call) = parent.filter(|at| ctx.is(*at, "MethodCall")) {
@@ -112,8 +118,16 @@ fn check_constructor(ctx: &Ctx, variable: u32, counter: &mut Counter) {
 }
 
 pub fn consecutive_literal_appends(ctx: &Ctx, out: &mut Vec<Hit>) {
-    let threshold = ctx.property("threshold").and_then(|value| value.trim().parse().ok()).unwrap_or(1);
-    let mut counter = Counter { threshold, count: 0, report: None, out };
+    let threshold = ctx
+        .property("threshold")
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or(1);
+    let mut counter = Counter {
+        threshold,
+        count: 0,
+        report: None,
+        out,
+    };
     for &variable in ctx.all("VariableId") {
         if !ctx.type_is(variable, "java.lang.StringBuffer") && !ctx.type_is(variable, "java.lang.StringBuilder") {
             continue;

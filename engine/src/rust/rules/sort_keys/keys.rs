@@ -18,11 +18,20 @@ pub enum Condition {
 }
 
 /// Types whose clone copies what they hold on the heap.
-const OWNERS: &[&str] =
-    &["String", "PathBuf", "OsString", "Vec<", "Box<str>", "BTreeMap<", "HashMap<", "Option<String>"];
+const OWNERS: &[&str] = &[
+    "String",
+    "PathBuf",
+    "OsString",
+    "Vec<",
+    "Box<str>",
+    "BTreeMap<",
+    "HashMap<",
+    "Option<String>",
+];
 
 fn body(view: &View, closure: u32) -> Option<u32> {
-    view.field(closure, "body").filter(|_| view.kind(closure) == "closure_expression")
+    view.field(closure, "body")
+        .filter(|_| view.kind(closure) == "closure_expression")
 }
 
 /// Whether every struct of the file that has a field of this name declares it with a type that owns heap memory.
@@ -31,10 +40,24 @@ fn is_owner_field(view: &View, name: &str) -> bool {
         view.kind(*node) == "field_declaration"
             && view.field(*node, "name").is_some_and(|field| view.text(field) == name)
     };
-    let mut fields = view.all().filter(named).filter_map(|node| view.field(node, "type")).peekable();
+    let mut fields = view
+        .all()
+        .filter(named)
+        .filter_map(|node| view.field(node, "type"))
+        .peekable();
     let owns = |ty: u32| {
-        let written = view.text(ty).replace("std::path::", "").replace("std::ffi::", "").replace("std::string::", "");
-        OWNERS.iter().any(|owner| if owner.ends_with('<') { written.starts_with(owner) } else { written == *owner })
+        let written = view
+            .text(ty)
+            .replace("std::path::", "")
+            .replace("std::ffi::", "")
+            .replace("std::string::", "");
+        OWNERS.iter().any(|owner| {
+            if owner.ends_with('<') {
+                written.starts_with(owner)
+            } else {
+                written == *owner
+            }
+        })
     };
     fields.peek().is_some() && fields.all(owns)
 }
@@ -42,13 +65,16 @@ fn is_owner_field(view: &View, name: &str) -> bool {
 /// Whether a method that copies its receiver is called on a field that owns heap memory.
 fn copies_field(view: &View, call: u32) -> bool {
     let field = receiver(view, call).filter(|on| view.kind(*on) == "field_expression");
-    field.and_then(|on| view.field(on, "field")).is_some_and(|name| is_owner_field(view, view.text(name)))
+    field
+        .and_then(|on| view.field(on, "field"))
+        .is_some_and(|name| is_owner_field(view, view.text(name)))
 }
 
 /// Whether a call follows a method that gives a part of a text, so that owning it copies the part.
 fn cuts_text(view: &View, call: u32) -> bool {
     let cut = receiver(view, call).filter(|on| view.kind(*on) == "call_expression");
-    cut.and_then(|cut| callee(view, cut)).is_some_and(|name| matches!(name, "trim" | "trim_start" | "trim_end"))
+    cut.and_then(|cut| callee(view, cut))
+        .is_some_and(|name| matches!(name, "trim" | "trim_start" | "trim_end"))
 }
 
 /// Whether the text that a method such as `to_lowercase` gives is a `String`, not the characters of one `char`.
@@ -56,7 +82,10 @@ fn is_of_text(view: &View, call: u32, key: u32) -> bool {
     let mut at = call;
     while let Some(outer) = view.parent(at).filter(|_| at != key) {
         let is_read = view.kind(outer) == "field_expression" && view.field(outer, "value") == Some(at);
-        let method = view.field(outer, "field").filter(|_| is_read).map(|name| view.text(name));
+        let method = view
+            .field(outer, "field")
+            .filter(|_| is_read)
+            .map(|name| view.text(name));
         if view.kind(outer) == "closure_expression" || matches!(method, Some("next" | "collect" | "eq" | "to_string")) {
             return view.kind(outer) == "closure_expression" && outer == key;
         }
@@ -67,7 +96,11 @@ fn is_of_text(view: &View, call: u32, key: u32) -> bool {
 
 fn allocates(view: &View, node: u32, key: u32) -> bool {
     if view.kind(node) == "macro_invocation" {
-        let is_filled = || view.children(node).last().is_some_and(|items| !view.children(*items).is_empty());
+        let is_filled = || {
+            view.children(node)
+                .last()
+                .is_some_and(|items| !view.children(*items).is_empty())
+        };
         return macro_name(view, node) == "format" || macro_name(view, node) == "vec" && is_filled();
     }
     if view.kind(node) != "call_expression" {
@@ -75,7 +108,9 @@ fn allocates(view: &View, node: u32, key: u32) -> bool {
     }
     let given = arguments(view, node).len();
     let Some(name) = callee(view, node).filter(|_| receiver(view, node).is_some()) else {
-        return view.field(node, "function").is_some_and(|called| view.text(called) == "String::from");
+        return view
+            .field(node, "function")
+            .is_some_and(|called| view.text(called) == "String::from");
     };
     match name {
         "to_string" | "into_owned" | "to_path_buf" | "to_vec" | "concat" => given == 0,
@@ -103,16 +138,22 @@ fn gives_nothing(view: &View, block: u32) -> bool {
 
 fn is_sorted_in_place(view: &View, list: u32) -> bool {
     let call = view.parent(list).and_then(|member| view.parent(member));
-    call.and_then(|call| view.parent(call)).is_some_and(|outer| match view.kind(outer) {
-        "expression_statement" => true,
-        "block" => gives_nothing(view, outer),
-        _ => false,
-    })
+    call.and_then(|call| view.parent(call))
+        .is_some_and(|outer| match view.kind(outer) {
+            "expression_statement" => true,
+            "block" => gives_nothing(view, outer),
+            _ => false,
+        })
 }
 
 /// Whether the parameters are one pattern. A `_` is no node of its own, so the text beside the pattern counts too.
 fn takes_one(view: &View, parameters: u32) -> bool {
-    let written = view.text(parameters).trim_matches('|').trim().trim_end_matches(',').trim_end();
+    let written = view
+        .text(parameters)
+        .trim_matches('|')
+        .trim()
+        .trim_end_matches(',')
+        .trim_end();
     matches!(view.children(parameters), [only] if view.text(*only) == written)
 }
 
@@ -124,9 +165,13 @@ impl Condition {
     pub fn is_met(self, view: &View, node: u32) -> bool {
         match self {
             Condition::SortedInPlace => is_sorted_in_place(view, node),
-            Condition::OneItem => view.field(node, "parameters").is_some_and(|parameters| takes_one(view, parameters)),
+            Condition::OneItem => view
+                .field(node, "parameters")
+                .is_some_and(|parameters| takes_one(view, parameters)),
             Condition::Silent => is_key(view, node, |body| view.below(body).all(|part| is_pure(view, part))),
-            Condition::Allocates => is_key(view, node, |body| view.below(body).any(|part| allocates(view, part, node))),
+            Condition::Allocates => is_key(view, node, |body| {
+                view.below(body).any(|part| allocates(view, part, node))
+            }),
         }
     }
 }

@@ -51,7 +51,11 @@ const FOREIGN: &str = ".avif .css .eot .gif .html .ico .jpeg .jpg .less .mp3 .pn
 
 impl<'a> ImportReader<'a> {
     pub(super) fn new(analysed: &'a Analysed, manifest: &'a Manifest) -> ImportReader<'a> {
-        ImportReader { globber: &analysed.globber, manifest, resolver: &analysed.resolver }
+        ImportReader {
+            globber: &analysed.globber,
+            manifest,
+            resolver: &analysed.resolver,
+        }
     }
 
     pub(super) fn imports(&self, file: &Path, named: &[Named]) -> Result<Imports, Hand> {
@@ -60,7 +64,11 @@ impl<'a> ImportReader<'a> {
         let mut unresolved = Vec::new();
         for import in named {
             let raw = import.specifier.as_str();
-            let place = Place { pos: import.pos, line: import.line, col: import.col };
+            let place = Place {
+                pos: import.pos,
+                line: import.line,
+                col: import.col,
+            };
             let external = |specifier: &str, resolved: bool| {
                 package_name(specifier).map(|package| PackageImport {
                     package: package.to_string(),
@@ -90,7 +98,10 @@ impl<'a> ImportReader<'a> {
                 Found::Nothing => match external(specifier, false) {
                     Some(package) => missing.push(package),
                     None if self.is_unresolved(specifier, &containing)? => {
-                        unresolved.push(Missing { specifier: raw.to_string(), place });
+                        unresolved.push(Missing {
+                            specifier: raw.to_string(),
+                            place,
+                        });
                     }
                     None => {}
                 },
@@ -142,10 +153,18 @@ fn extension_of(path: &str) -> &str {
 /// where the import looks first, for a package installed as an alias.
 fn attributed(specifier: &str, containing: &Path, resolved: &str) -> Option<String> {
     let installed = package_from_path(resolved)?;
-    let Some(name) = package_name(specifier).filter(|name| *name != installed) else { return Some(installed) };
+    let Some(name) = package_name(specifier).filter(|name| *name != installed) else {
+        return Some(installed);
+    };
     for dir in containing.ancestors().skip(1) {
-        let Ok(root) = std::fs::canonicalize(dir.join("node_modules").join(name)) else { continue };
-        return Some(if Path::new(resolved).starts_with(&root) { name.to_string() } else { installed });
+        let Ok(root) = std::fs::canonicalize(dir.join("node_modules").join(name)) else {
+            continue;
+        };
+        return Some(if Path::new(resolved).starts_with(&root) {
+            name.to_string()
+        } else {
+            installed
+        });
     }
     Some(installed)
 }

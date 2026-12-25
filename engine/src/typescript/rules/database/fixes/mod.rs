@@ -7,7 +7,9 @@ use super::options::{factory_call, is_env_read};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{is_true, unwrapped};
 use crate::typescript::rules::support::fixes::Edit;
-use crate::typescript::rules::support::fixes::edits::{adding_property, appending_argument, has_comment_in, is_plain_object, key_name};
+use crate::typescript::rules::support::fixes::edits::{
+    adding_property, appending_argument, has_comment_in, is_plain_object, key_name,
+};
 use crate::typescript::rules::support::view::{Node, Value};
 
 const LOGGING_OFF: &str = "logging: false";
@@ -36,7 +38,10 @@ const IMPORTED: [(&str, Bound); 10] = [
 fn bound_family(scope: &ModuleScope, callee: Node) -> Option<Bound> {
     let binding = scope.binding(&root_name(callee)?)?;
     let imported = binding.imported.as_deref()?;
-    let family = IMPORTED.iter().find(|(name, _)| *name == imported).map(|(_, family)| *family)?;
+    let family = IMPORTED
+        .iter()
+        .find(|(name, _)| *name == imported)
+        .map(|(_, family)| *family)?;
     let from_package = match family {
         Bound::Prisma => binding.source.starts_with("@prisma/"),
         Bound::Orm(family) => orm_family_of(&binding.source) == Some(family),
@@ -45,13 +50,17 @@ fn bound_family(scope: &ModuleScope, callee: Node) -> Option<Bound> {
 }
 
 fn super_class_of(node: Node) -> Option<Node> {
-    let owner = node.ancestors().find(|ancestor| matches!(ancestor.kind(), "ClassDeclaration" | "ClassExpression"))?;
+    let owner = node
+        .ancestors()
+        .find(|ancestor| matches!(ancestor.kind(), "ClassDeclaration" | "ClassExpression"))?;
     owner.node("superClass")
 }
 
 /// `optionsFamily`: the ORM whose call or construction takes the object as an argument.
 fn options_family(scope: &ModuleScope, object: Node) -> Option<Bound> {
-    let call = object.parent().filter(|call| matches!(call.kind(), "NewExpression" | "CallExpression"))?;
+    let call = object
+        .parent()
+        .filter(|call| matches!(call.kind(), "NewExpression" | "CallExpression"))?;
     if !call.list("arguments").contains(&Some(object)) {
         return None;
     }
@@ -63,15 +72,21 @@ fn options_family(scope: &ModuleScope, object: Node) -> Option<Bound> {
 }
 
 fn is_default_logger(scope: &ModuleScope, value: Node) -> bool {
-    let callee = value.node("callee").filter(|callee| value.is("NewExpression") && callee.is("Identifier"));
+    let callee = value
+        .node("callee")
+        .filter(|callee| value.is("NewExpression") && callee.is("Identifier"));
     let binding = callee.and_then(|callee| scope.binding(&callee.name()?));
     value.list("arguments").is_empty()
-        && binding.is_some_and(|binding| binding.imported.as_deref() == Some("DefaultLogger") && orm_family_of(&binding.source) == Some(Family::Drizzle))
+        && binding.is_some_and(|binding| {
+            binding.imported.as_deref() == Some("DefaultLogger")
+                && orm_family_of(&binding.source) == Some(Family::Drizzle)
+        })
 }
 
 fn drizzle_logger(context: &Context, scope: &ModuleScope, value: Node) -> Option<Edit> {
     let quiet = is_true(value) || is_default_logger(scope, value);
-    (quiet && !has_comment_in(context, value.start(), value.end())).then(|| Edit::replace(value.start(), value.end(), "false"))
+    (quiet && !has_comment_in(context, value.start(), value.end()))
+        .then(|| Edit::replace(value.start(), value.end(), "false"))
 }
 
 fn by_family(context: &Context, scope: &ModuleScope, (family, key): (Bound, &str), value: Node) -> Option<Edit> {
@@ -98,7 +113,9 @@ pub fn property_fix(context: &Context, scope: &ModuleScope, property: Node) -> O
 }
 
 fn is_string_argument(node: Node) -> bool {
-    (node.is("Literal") && matches!(node.get("value"), Value::Text(..))) || node.is("TemplateLiteral") || is_env_read(node)
+    (node.is("Literal") && matches!(node.get("value"), Value::Text(..)))
+        || node.is("TemplateLiteral")
+        || is_env_read(node)
 }
 
 fn sequelize_arguments(context: &Context, call: Node) -> Option<Edit> {
@@ -109,16 +126,23 @@ fn sequelize_arguments(context: &Context, call: Node) -> Option<Edit> {
         return appending_argument(context, call, &off);
     }
     if let Some(last) = last.filter(|last| last.is("ObjectExpression")) {
-        return is_plain_object(Some(last)).then(|| adding_property(context, last, LOGGING_OFF)).flatten();
+        return is_plain_object(Some(last))
+            .then(|| adding_property(context, last, LOGGING_OFF))
+            .flatten();
     }
-    (arguments.len() == 1 && last.is_some_and(is_string_argument)).then(|| appending_argument(context, call, &off)).flatten()
+    (arguments.len() == 1 && last.is_some_and(is_string_argument))
+        .then(|| appending_argument(context, call, &off))
+        .flatten()
 }
 
 /// `constructionFix`: `new Sequelize(...)` or `SequelizeModule.forRoot(...)`.
 pub fn construction_fix(context: &Context, scope: &ModuleScope, call: Node) -> Option<Edit> {
     let callee = unwrapped(call.node("callee")?);
-    let property = callee.node("property").filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"));
-    let is_root = call.is("CallExpression") && property.is_some_and(|property| property.name().as_deref() == Some("forRoot"));
+    let property = callee
+        .node("property")
+        .filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"));
+    let is_root =
+        call.is("CallExpression") && property.is_some_and(|property| property.name().as_deref() == Some("forRoot"));
     if bound_family(scope, callee) != Some(Bound::Orm(Family::Sequelize)) || !(is_root || call.is("NewExpression")) {
         return None;
     }
@@ -130,9 +154,12 @@ pub fn factory_fix(context: &Context, scope: &ModuleScope, object: Node) -> Opti
     let call = factory_call(object)?;
     let returned = object.parent().filter(|parent| parent.is("ReturnStatement"));
     let function = returned.and_then(|returned| returned.parent()?.parent());
-    let single = function.is_none_or(|function| function.subtree().filter(|node| node.is("ReturnStatement")).count() == 1);
+    let single =
+        function.is_none_or(|function| function.subtree().filter(|node| node.is("ReturnStatement")).count() == 1);
     if !single || bound_family(scope, call.node("callee")?) != Some(Bound::Orm(Family::Sequelize)) {
         return None;
     }
-    is_plain_object(Some(object)).then(|| adding_property(context, object, LOGGING_OFF)).flatten()
+    is_plain_object(Some(object))
+        .then(|| adding_property(context, object, LOGGING_OFF))
+        .flatten()
 }

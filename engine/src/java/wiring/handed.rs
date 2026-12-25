@@ -39,7 +39,10 @@ const TYPES: &[(&str, Kind)] = &[
     ("okhttp3.OkHttpClient", Kind::OkHttp),
     ("org.springframework.web.client.RestTemplate", Kind::RestTemplate),
     ("org.springframework.web.client.RestClient", Kind::RestClient),
-    ("org.springframework.web.reactive.function.client.WebClient", Kind::WebClient),
+    (
+        "org.springframework.web.reactive.function.client.WebClient",
+        Kind::WebClient,
+    ),
     ("com.fasterxml.jackson.databind.ObjectMapper", Kind::Mapper),
     ("tools.jackson.databind.ObjectMapper", Kind::Mapper),
     ("tools.jackson.databind.json.JsonMapper", Kind::Mapper),
@@ -50,15 +53,21 @@ const LOMBOK_ALL: &[&str] = &["AllArgsConstructor", "Value"];
 const LOMBOK_FINAL: &[&str] = &["RequiredArgsConstructor", "Data"];
 
 fn annotated(file: &SourceFile, node: Node, names: &[&str]) -> bool {
-    annotation_names(file, node).iter().any(|found| names.contains(&simple_name(found)))
+    annotation_names(file, node)
+        .iter()
+        .any(|found| names.contains(&simple_name(found)))
 }
 
 pub fn of(file: &SourceFile, scope: &FileScope, index: &TypeIndex, class: Node) -> Vec<Handed> {
-    let Some(name) = scope.names.get(&class.id()) else { return Vec::new() };
+    let Some(name) = scope.names.get(&class.id()) else {
+        return Vec::new();
+    };
     if class.kind() == "record_declaration" {
         return components(file, index, name, class);
     }
-    let Some(body) = class.child_by_field_name("body") else { return Vec::new() };
+    let Some(body) = class.child_by_field_name("body") else {
+        return Vec::new();
+    };
     let assigned = assigned_from_parameters(file, &Resolver::new(index, file, scope), body);
     let mut found = Vec::new();
     for declaration in members(body, "field_declaration") {
@@ -67,13 +76,22 @@ pub fn of(file: &SourceFile, scope: &FileScope, index: &TypeIndex, class: Node) 
         }
         let injected = annotated(file, declaration, INJECTED);
         for declarator in declarators(declaration) {
-            let Some(field) = declarator.child_by_field_name("name").map(|name| file.text_of(name)) else { continue };
-            let Some(kind) = kind_of(index, name, field) else { continue };
+            let Some(field) = declarator.child_by_field_name("name").map(|name| file.text_of(name)) else {
+                continue;
+            };
+            let Some(kind) = kind_of(index, name, field) else {
+                continue;
+            };
             let is_final = has_modifier(declaration, "final");
             let unset = declarator.child_by_field_name("value").is_none();
-            let by_lombok = unset && (annotated(file, class, LOMBOK_ALL) || is_final && annotated(file, class, LOMBOK_FINAL));
+            let by_lombok =
+                unset && (annotated(file, class, LOMBOK_ALL) || is_final && annotated(file, class, LOMBOK_FINAL));
             if injected || by_lombok || assigned.contains(&(field.to_string(), kind)) {
-                found.push(Handed { kind, field: field.to_string(), inherited: false });
+                found.push(Handed {
+                    kind,
+                    field: field.to_string(),
+                    inherited: false,
+                });
             }
         }
     }
@@ -87,13 +105,31 @@ fn inherited(file: &SourceFile, scope: &FileScope, index: &TypeIndex, body: Node
     for constructor in members(body, "constructor_declaration") {
         let resolver = Resolver::new(index, file, scope);
         let passed = passed_up(file, constructor);
-        let Some(list) = constructor.child_by_field_name("parameters") else { continue };
-        for parameter in children(list).into_iter().filter(|part| part.kind() == "formal_parameter") {
-            let Some(name) = parameter.child_by_field_name("name").map(|name| file.text_of(name)) else { continue };
-            let Some(written) = parameter.child_by_field_name("type") else { continue };
-            let Some(kind) = resolver.class_name(written, file.text_of(written)).and_then(|class| collaborator(&class)) else { continue };
+        let Some(list) = constructor.child_by_field_name("parameters") else {
+            continue;
+        };
+        for parameter in children(list)
+            .into_iter()
+            .filter(|part| part.kind() == "formal_parameter")
+        {
+            let Some(name) = parameter.child_by_field_name("name").map(|name| file.text_of(name)) else {
+                continue;
+            };
+            let Some(written) = parameter.child_by_field_name("type") else {
+                continue;
+            };
+            let Some(kind) = resolver
+                .class_name(written, file.text_of(written))
+                .and_then(|class| collaborator(&class))
+            else {
+                continue;
+            };
             if passed.contains(name) && !found.iter().any(|held| held.kind == kind) {
-                found.push(Handed { kind, field: name.to_string(), inherited: true });
+                found.push(Handed {
+                    kind,
+                    field: name.to_string(),
+                    inherited: true,
+                });
             }
         }
     }
@@ -103,9 +139,18 @@ fn passed_up<'f>(file: &'f SourceFile, constructor: Node) -> HashSet<&'f str> {
     let mut passed = HashSet::new();
     walk(constructor, |node| {
         let is_super = node.kind() == "explicit_constructor_invocation"
-            && node.child_by_field_name("constructor").is_some_and(|called| called.kind() == "super");
-        let Some(arguments) = node.child_by_field_name("arguments").filter(|_| is_super) else { return };
-        passed.extend(children(arguments).into_iter().filter(|part| part.kind() == "identifier").map(|part| file.text_of(part)));
+            && node
+                .child_by_field_name("constructor")
+                .is_some_and(|called| called.kind() == "super");
+        let Some(arguments) = node.child_by_field_name("arguments").filter(|_| is_super) else {
+            return;
+        };
+        passed.extend(
+            children(arguments)
+                .into_iter()
+                .filter(|part| part.kind() == "identifier")
+                .map(|part| file.text_of(part)),
+        );
     });
     passed
 }
@@ -115,7 +160,13 @@ fn collaborator(class: &str) -> Option<Kind> {
 }
 
 fn members<'t>(body: Node<'t>, kind: &str) -> Vec<Node<'t>> {
-    let direct = children(body).into_iter().flat_map(|child| if child.kind() == "enum_body_declarations" { children(child) } else { vec![child] });
+    let direct = children(body).into_iter().flat_map(|child| {
+        if child.kind() == "enum_body_declarations" {
+            children(child)
+        } else {
+            vec![child]
+        }
+    });
     direct.filter(|child| child.kind() == kind).collect()
 }
 
@@ -126,21 +177,36 @@ fn kind_of(index: &TypeIndex, class: &str, field: &str) -> Option<Kind> {
 }
 
 fn components(file: &SourceFile, index: &TypeIndex, name: &str, record: Node) -> Vec<Handed> {
-    let Some(list) = record.child_by_field_name("parameters") else { return Vec::new() };
-    let found = children(list).into_iter().filter(|part| part.kind() == "formal_parameter").filter_map(|part| {
-        let field = file.text_of(part.child_by_field_name("name")?);
-        Some(Handed { kind: kind_of(index, name, field)?, field: field.to_string(), inherited: false })
-    });
+    let Some(list) = record.child_by_field_name("parameters") else {
+        return Vec::new();
+    };
+    let found = children(list)
+        .into_iter()
+        .filter(|part| part.kind() == "formal_parameter")
+        .filter_map(|part| {
+            let field = file.text_of(part.child_by_field_name("name")?);
+            Some(Handed {
+                kind: kind_of(index, name, field)?,
+                field: field.to_string(),
+                inherited: false,
+            })
+        });
     found.collect()
 }
 
 /// The kinds of collaborator that a parameter's type names, on its own or as a type argument.
 fn kinds(file: &SourceFile, resolver: &Resolver, parameter: Node) -> Vec<Kind> {
     let mut found = Vec::new();
-    let Some(written) = parameter.child_by_field_name("type") else { return found };
+    let Some(written) = parameter.child_by_field_name("type") else {
+        return found;
+    };
     walk(written, |part| {
         if matches!(part.kind(), "type_identifier" | "scoped_type_identifier") {
-            found.extend(resolver.class_name(part, file.text_of(part)).and_then(|class| collaborator(&class)));
+            found.extend(
+                resolver
+                    .class_name(part, file.text_of(part))
+                    .and_then(|class| collaborator(&class)),
+            );
         }
     });
     found
@@ -150,11 +216,15 @@ fn kinds(file: &SourceFile, resolver: &Resolver, parameter: Node) -> Vec<Kind> {
 fn assigned_from_parameters(file: &SourceFile, resolver: &Resolver, body: Node) -> HashSet<(String, Kind)> {
     let mut found = HashSet::new();
     for constructor in members(body, "constructor_declaration") {
-        let Some(list) = constructor.child_by_field_name("parameters") else { continue };
+        let Some(list) = constructor.child_by_field_name("parameters") else {
+            continue;
+        };
         let mut parameters = HashSet::new();
         let mut names = HashSet::new();
         for parameter in children(list) {
-            let Some(name) = parameter.child_by_field_name("name").map(|name| file.text_of(name)) else { continue };
+            let Some(name) = parameter.child_by_field_name("name").map(|name| file.text_of(name)) else {
+                continue;
+            };
             names.insert(name);
             parameters.extend(kinds(file, resolver, parameter).into_iter().map(|kind| (name, kind)));
         }
@@ -162,7 +232,10 @@ fn assigned_from_parameters(file: &SourceFile, resolver: &Resolver, body: Node) 
             if node.kind() != "assignment_expression" {
                 return;
             }
-            let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
+            let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
+            else {
+                return;
+            };
             let field = match left.kind() {
                 "field_access" => left.child_by_field_name("field").map(|field| file.text_of(field)),
                 "identifier" => Some(file.text_of(left)).filter(|name| !names.contains(name)),

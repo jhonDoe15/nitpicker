@@ -4,23 +4,119 @@ use super::{GROWS, is_heavy, is_silent_log};
 use crate::rust::rules::support::arguments;
 
 const STAYS_FAILED: &[&str] = &[
-    "map", "and_then", "as_ref", "as_mut", "map_err", "inspect", "inspect_err", "copied", "cloned", "clone", "context",
-    "with_context", "as_deref", "wrap_err", "wrap_err_with", "change_context", "attach_printable", "boxed", "flatten",
-    "err_into", "map_ok", "instrument", "and", "transpose", "to_owned", "timeout",
+    "map",
+    "and_then",
+    "as_ref",
+    "as_mut",
+    "map_err",
+    "inspect",
+    "inspect_err",
+    "copied",
+    "cloned",
+    "clone",
+    "context",
+    "with_context",
+    "as_deref",
+    "wrap_err",
+    "wrap_err_with",
+    "change_context",
+    "attach_printable",
+    "boxed",
+    "flatten",
+    "err_into",
+    "map_ok",
+    "instrument",
+    "and",
+    "transpose",
+    "to_owned",
+    "timeout",
 ];
 const STAYS_EMPTY: &[&str] = &[
-    "iter", "into_iter", "iter_mut", "drain", "map", "filter", "filter_map", "flat_map", "flatten", "cloned",
-    "copied", "clone", "collect", "as_ref", "as_mut", "as_deref", "as_deref_mut", "as_slice", "to_vec", "to_owned",
-    "take", "skip", "rev", "enumerate", "chunks", "keys", "values", "values_mut", "into_values", "into_keys",
-    "and_then", "unwrap_or_default", "first", "last", "get", "find", "next", "nth", "pop", "max", "min",
-    "max_by_key", "min_by_key", "find_map", "is_some", "any", "contains", "contains_key", "is_some_and", "ok",
-    "len", "count", "sum", "transpose", "zip", "into_boxed_slice", "sorted", "buffer_unordered", "buffered",
-    "try_collect", "inspect", "chunks_exact", "as_bool", "as_array", "as_object", "into_inner", "peekable", "then",
-    "then_some", "get_mut", "is_ok",
+    "iter",
+    "into_iter",
+    "iter_mut",
+    "drain",
+    "map",
+    "filter",
+    "filter_map",
+    "flat_map",
+    "flatten",
+    "cloned",
+    "copied",
+    "clone",
+    "collect",
+    "as_ref",
+    "as_mut",
+    "as_deref",
+    "as_deref_mut",
+    "as_slice",
+    "to_vec",
+    "to_owned",
+    "take",
+    "skip",
+    "rev",
+    "enumerate",
+    "chunks",
+    "keys",
+    "values",
+    "values_mut",
+    "into_values",
+    "into_keys",
+    "and_then",
+    "unwrap_or_default",
+    "first",
+    "last",
+    "get",
+    "find",
+    "next",
+    "nth",
+    "pop",
+    "max",
+    "min",
+    "max_by_key",
+    "min_by_key",
+    "find_map",
+    "is_some",
+    "any",
+    "contains",
+    "contains_key",
+    "is_some_and",
+    "ok",
+    "len",
+    "count",
+    "sum",
+    "transpose",
+    "zip",
+    "into_boxed_slice",
+    "sorted",
+    "buffer_unordered",
+    "buffered",
+    "try_collect",
+    "inspect",
+    "chunks_exact",
+    "as_bool",
+    "as_array",
+    "as_object",
+    "into_inner",
+    "peekable",
+    "then",
+    "then_some",
+    "get_mut",
+    "is_ok",
 ];
 const PER_ITEM: &[&str] = &[
-    "map", "filter_map", "flat_map", "for_each", "try_for_each", "for_each_concurrent", "try_for_each_concurrent",
-    "and_then", "inspect", "is_some_and", "any", "then",
+    "map",
+    "filter_map",
+    "flat_map",
+    "for_each",
+    "try_for_each",
+    "for_each_concurrent",
+    "try_for_each_concurrent",
+    "and_then",
+    "inspect",
+    "is_some_and",
+    "any",
+    "then",
 ];
 const ASKS: &[&str] = &["kind", "code", "status", "downcast", "source", "root_cause", "db_error"];
 
@@ -60,7 +156,11 @@ impl Walk<'_, '_> {
         if value.is(What::Empty) || held.is(What::Empty) || held.is(What::Built) {
             self.state.set(root, Value::due(What::Built));
         } else if held.what == What::Empty {
-            let next = if self.state.because.is_some() { Value::due(What::Full) } else { OTHER };
+            let next = if self.state.because.is_some() {
+                Value::due(What::Full)
+            } else {
+                OTHER
+            };
             self.state.set(root, next);
         }
     }
@@ -79,7 +179,10 @@ impl Walk<'_, '_> {
         let depth = self.state.depth();
         let value = if view.kind(given) == "closure_expression" {
             let parameters = view.field(given, "parameters");
-            for name in parameters.map(|list| crate::rust::rules::support::bound(view, list)).unwrap_or_default() {
+            for name in parameters
+                .map(|list| crate::rust::rules::support::bound(view, list))
+                .unwrap_or_default()
+            {
                 self.state.bind(name, Value::due(What::Reason));
             }
             view.field(given, "body").map_or(OTHER, |body| self.fallen(body))
@@ -88,7 +191,10 @@ impl Walk<'_, '_> {
         };
         self.state.leave(depth);
         self.state.because = before;
-        Value { due: value.what != What::Other, ..value }
+        Value {
+            due: value.what != What::Other,
+            ..value
+        }
     }
 
     fn fallen(&mut self, body: u32) -> Value {
@@ -164,7 +270,10 @@ impl Walk<'_, '_> {
             return OTHER;
         }
         if STAYS_EMPTY.contains(&name) || PER_ITEM.contains(&name) {
-            for given in arguments(self.view, node).into_iter().filter(|_| PER_ITEM.contains(&name)) {
+            for given in arguments(self.view, node)
+                .into_iter()
+                .filter(|_| PER_ITEM.contains(&name))
+            {
                 self.skips(given);
             }
             return value;

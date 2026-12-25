@@ -80,10 +80,15 @@ impl<'w> Follow<'_, 'w> {
             Callee::Own(lender) => {
                 let index = call.arguments().iter().position(|argument| *argument == function);
                 let given = index.and_then(|index| lender.parameters().get(index).copied());
-                let inner = given.map(|given| self.world.calls_of(lender, given)).unwrap_or_default();
+                let inner = given
+                    .map(|given| self.world.calls_of(lender, given))
+                    .unwrap_or_default();
                 self.back.push((lender, call));
                 for inner in inner.into_iter().take(3) {
-                    self.after.lent.push(Lent { call: inner, callback: function });
+                    self.after.lent.push(Lent {
+                        call: inner,
+                        callback: function,
+                    });
                     self.settled(inner, state);
                 }
                 self.back.pop();
@@ -95,7 +100,10 @@ impl<'w> Follow<'_, 'w> {
                 self.settled(call, state);
             }
             Callee::Method { thing, .. } if thing.lib != Lib::Own => {
-                self.after.lent.push(Lent { call, callback: function });
+                self.after.lent.push(Lent {
+                    call,
+                    callback: function,
+                });
                 self.settled(call, state);
             }
             _ => self.settled(call, state),
@@ -108,17 +116,29 @@ impl<'w> Follow<'_, 'w> {
             return call.argument(1).is_none();
         };
         let property = |name: &str| self.world.property(options, name);
-        let tries = ["retries", "numOfAttempts", "maxTry", "maxAttempts"].iter().find_map(|name| property(name));
-        let is_single = tries.and_then(|tries| self.world.number(tries)).is_some_and(|tries| tries < 1.0);
-        !is_single && ["shouldRetry", "retry", "retryIf", "handleError"].iter().all(|name| property(name).is_none())
+        let tries = ["retries", "numOfAttempts", "maxTry", "maxAttempts"]
+            .iter()
+            .find_map(|name| property(name));
+        let is_single = tries
+            .and_then(|tries| self.world.number(tries))
+            .is_some_and(|tries| tries < 1.0);
+        !is_single
+            && ["shouldRetry", "retry", "retryIf", "handleError"]
+                .iter()
+                .all(|name| property(name).is_none())
     }
 
     /// The await gives a value after the timeout: the test on it decides what runs.
     pub fn given(&mut self, at: At<'w>, value: Option<At<'w>>) {
-        let last = at.ancestors().take_while(|above| !above.is_function()).filter_map(|above| match above.kind() {
-            AstKind::TryStatement(it) if above.to(&*it.block).holds(at) => Some(above.to(&**it.finalizer.as_ref()?)),
-            _ => None,
-        });
+        let last = at
+            .ancestors()
+            .take_while(|above| !above.is_function())
+            .filter_map(|above| match above.kind() {
+                AstKind::TryStatement(it) if above.to(&*it.block).holds(at) => {
+                    Some(above.to(&**it.finalizer.as_ref()?))
+                }
+                _ => None,
+            });
         self.after.regions.extend(last);
         let above = at.up();
         match above.kind() {
@@ -126,13 +146,19 @@ impl<'w> Follow<'_, 'w> {
             AstKind::VariableDeclarator(_) => {}
             _ => return,
         }
-        let AstKind::VariableDeclarator(it) = above.kind() else { return };
+        let AstKind::VariableDeclarator(it) = above.kind() else {
+            return;
+        };
         let name = it.id.get_binding_identifier().and_then(|name| above.to(name).name());
-        let (Some(name), Some(value)) = (name, value) else { return };
+        let (Some(name), Some(value)) = (name, value) else {
+            return;
+        };
         let known = Known { name, value };
         let statement = above.parent();
         let around = statement.parent();
-        let rest = statements(around).into_iter().filter(|next| next.span().start >= statement.span().end);
+        let rest = statements(around)
+            .into_iter()
+            .filter(|next| next.span().start >= statement.span().end);
         let exits = self.world.exits_in(rest, None, Some(&known));
         let is_same = |end: &At<'w>| end.name() == Some(name);
         if exits.falls && exits.values.is_empty() && !exits.throws {

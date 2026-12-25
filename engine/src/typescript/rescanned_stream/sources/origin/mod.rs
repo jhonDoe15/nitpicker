@@ -28,7 +28,9 @@ fn plain(module: &str) -> &str {
 }
 
 fn required<'b>(expression: &'b Expression<'b>) -> Option<&'b str> {
-    let Expression::CallExpression(call) = expression.get_inner_expression() else { return None };
+    let Expression::CallExpression(call) = expression.get_inner_expression() else {
+        return None;
+    };
     let is_require = matches!(&call.callee, Expression::Identifier(name) if name.name == "require");
     match call.arguments.first() {
         Some(Argument::StringLiteral(literal)) if is_require => literal.value.as_str(),
@@ -47,9 +49,13 @@ impl<'b> Sources<'b> {
             let name = self.nodes.text(span);
             return Some((module, if destructured { name } else { "*" }));
         }
-        let AstKind::Program(program) = self.nodes.semantic.nodes().iter().next()?.kind() else { return None };
+        let AstKind::Program(program) = self.nodes.semantic.nodes().iter().next()?.kind() else {
+            return None;
+        };
         program.body.iter().find_map(|statement| {
-            let Statement::ImportDeclaration(import) = statement else { return None };
+            let Statement::ImportDeclaration(import) = statement else {
+                return None;
+            };
             let module = plain(import.source.value.as_str()?);
             import.specifiers.iter().flatten().find_map(|specifier| {
                 let (local, exported) = match specifier {
@@ -112,7 +118,9 @@ impl<'b> Sources<'b> {
     }
 
     fn is_child(&self, value: &'b Expression<'b>) -> bool {
-        let Expression::CallExpression(call) = value.get_inner_expression() else { return false };
+        let Expression::CallExpression(call) = value.get_inner_expression() else {
+            return false;
+        };
         match self.called(&call.callee) {
             Some(("child_process", "spawn" | "fork" | "exec" | "execFile")) => true,
             Some((module, "*")) => module.ends_with("cross-spawn"),
@@ -148,7 +156,11 @@ impl<'b> Sources<'b> {
     /// A stream that a member of the class holds, by its type or by what it is set to.
     fn held_origin(&self, held: &'b Expression<'b>, depth: usize) -> Option<Origin> {
         let typed = self.typed(held).and_then(of_type);
-        typed.or_else(|| self.values(held).into_iter().find_map(|value| self.origin_within(value, depth + 1)))
+        typed.or_else(|| {
+            self.values(held)
+                .into_iter()
+                .find_map(|value| self.origin_within(value, depth + 1))
+        })
     }
 
     fn holds_child(&self, holder: &'b Expression<'b>, depth: usize) -> bool {
@@ -158,8 +170,12 @@ impl<'b> Sources<'b> {
         if depth > MAX_DEPTH {
             return false;
         }
-        self.typed(holder).is_some_and(|found| found == ("child_process", "ChildProcess"))
-            || self.values(holder).into_iter().any(|value| self.holds_child(value, depth + 1))
+        self.typed(holder)
+            .is_some_and(|found| found == ("child_process", "ChildProcess"))
+            || self
+                .values(holder)
+                .into_iter()
+                .any(|value| self.holds_child(value, depth + 1))
     }
 
     fn name_origin(&self, name: &IdentifierReference, depth: usize) -> Option<Origin> {
@@ -167,7 +183,11 @@ impl<'b> Sources<'b> {
         if let Some(found) = self.symbol_type(symbol).and_then(of_type) {
             return Some(found);
         }
-        if let Some(made) = self.nodes.declarator(symbol).and_then(|declarator| declarator.init.as_ref()) {
+        if let Some(made) = self
+            .nodes
+            .declarator(symbol)
+            .and_then(|declarator| declarator.init.as_ref())
+        {
             return self.origin_within(made, depth + 1);
         }
         self.callback_origin(symbol)
@@ -177,9 +197,15 @@ impl<'b> Sources<'b> {
         let nodes = self.nodes.semantic.nodes();
         let declared = self.nodes.semantic.scoping().symbol_declaration(symbol);
         let mut chain = [declared].into_iter().chain(nodes.ancestor_ids(declared));
-        let function =
-            chain.find(|id| matches!(nodes.kind(*id), AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)))?;
-        let AstKind::CallExpression(call) = nodes.parent_kind(function) else { return None };
+        let function = chain.find(|id| {
+            matches!(
+                nodes.kind(*id),
+                AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)
+            )
+        })?;
+        let AstKind::CallExpression(call) = nodes.parent_kind(function) else {
+            return None;
+        };
         match self.called(&call.callee)? {
             ("net" | "tls", "createServer") => Some(Origin::Local),
             ("http" | "https" | "http2", "createServer" | "get" | "request") => Some(Origin::Http),
@@ -203,7 +229,9 @@ impl<'b> Sources<'b> {
             return None;
         }
         if let Some(listeners) = self.index.listeners.get(&function) {
-            return listeners.iter().find_map(|listener| (position == 0).then(|| self.origin(listener.stream))?);
+            return listeners
+                .iter()
+                .find_map(|listener| (position == 0).then(|| self.origin(listener.stream))?);
         }
         if let AstKind::CallExpression(call) = self.nodes.semantic.nodes().parent_kind(function)
             && let Some(stream) = listened(call)
@@ -219,7 +247,9 @@ impl<'b> Sources<'b> {
 
 /// The stream of `stream.on('data', handler)`.
 fn listened<'b>(call: &'b oxc_ast::ast::CallExpression<'b>) -> Option<&'b Expression<'b>> {
-    let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else { return None };
+    let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else {
+        return None;
+    };
     let data = matches!(call.arguments.first(), Some(Argument::StringLiteral(event)) if event.value == "data");
     (data && LISTENERS.contains(&member.property.name.as_str())).then_some(&member.object)
 }

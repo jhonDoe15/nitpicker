@@ -6,9 +6,10 @@ use crate::typescript::ParsedFile;
 use crate::typescript::strings::Halves;
 use crate::typescript::tokens::TokenTexts;
 use oxc_ast::ast::{
-    ArrayExpressionElement, BindingPattern, ChainElement, Class, Declaration, ExportDefaultDeclarationKind, Expression, Function, ObjectPropertyKind,
-    PropertyKey, PropertyKind, Statement, TSEnumDeclaration, TSExternalModuleDeclaration, TSGlobalDeclaration, TSImportEqualsDeclaration,
-    TSInterfaceDeclaration, TSNamespaceDeclaration, TSNamespaceDeclarationBody, TSNamespaceExportDeclaration, TSTypeAliasDeclaration, UnaryOperator,
+    ArrayExpressionElement, BindingPattern, ChainElement, Class, Declaration, ExportDefaultDeclarationKind, Expression,
+    Function, ObjectPropertyKind, PropertyKey, PropertyKind, Statement, TSEnumDeclaration, TSExternalModuleDeclaration,
+    TSGlobalDeclaration, TSImportEqualsDeclaration, TSInterfaceDeclaration, TSNamespaceDeclaration,
+    TSNamespaceDeclarationBody, TSNamespaceExportDeclaration, TSTypeAliasDeclaration, UnaryOperator,
     VariableDeclaration, VariableDeclarationKind,
 };
 use oxc_span::GetSpan;
@@ -108,7 +109,12 @@ pub fn tops<'a>(file: &ParsedFile<'a>) -> Vec<Top<'a>> {
             Declared::Class(class) => class.decorators.first().map(|decorator| decorator.span.start),
             _ => None,
         };
-        found.push(Top { span: (decorated.map_or(span.start, |start| start.min(span.start)), span.end), exported, is_default, declared });
+        found.push(Top {
+            span: (decorated.map_or(span.start, |start| start.min(span.start)), span.end),
+            exported,
+            is_default,
+            declared,
+        });
     }
     found
 }
@@ -122,8 +128,13 @@ fn is_literal(expression: &Expression) -> bool {
         | Expression::RegExpLiteral(_) => true,
         Expression::TemplateLiteral(template) => template.expressions.is_empty(),
         Expression::UnaryExpression(unary) => {
-            matches!(unary.operator, UnaryOperator::UnaryPlus | UnaryOperator::UnaryNegation | UnaryOperator::BitwiseNot | UnaryOperator::LogicalNot)
-                && is_literal(&unary.argument)
+            matches!(
+                unary.operator,
+                UnaryOperator::UnaryPlus
+                    | UnaryOperator::UnaryNegation
+                    | UnaryOperator::BitwiseNot
+                    | UnaryOperator::LogicalNot
+            ) && is_literal(&unary.argument)
         }
         Expression::ArrayExpression(array) => array.elements.iter().all(|element| match element {
             ArrayExpressionElement::SpreadElement(_) | ArrayExpressionElement::Elision(_) => false,
@@ -132,8 +143,17 @@ fn is_literal(expression: &Expression) -> bool {
         Expression::ObjectExpression(object) => object.properties.iter().all(|property| match property {
             ObjectPropertyKind::ObjectProperty(property) => {
                 let simple = !property.computed
-                    && matches!(property.key, PropertyKey::StaticIdentifier(_) | PropertyKey::StringLiteral(_) | PropertyKey::NumericLiteral(_));
-                simple && !property.shorthand && !property.method && property.kind == PropertyKind::Init && is_literal(&property.value)
+                    && matches!(
+                        property.key,
+                        PropertyKey::StaticIdentifier(_)
+                            | PropertyKey::StringLiteral(_)
+                            | PropertyKey::NumericLiteral(_)
+                    );
+                simple
+                    && !property.shorthand
+                    && !property.method
+                    && property.kind == PropertyKind::Init
+                    && is_literal(&property.value)
             }
             ObjectPropertyKind::SpreadProperty(_) => false,
         }),
@@ -177,19 +197,33 @@ fn is_component(expression: &Expression) -> bool {
 }
 
 fn function_tag(form: &str, is_async: bool, generator: bool) -> String {
-    format!("{form}{}{}", if is_async { ":async" } else { "" }, if generator { ":gen" } else { "" })
+    format!(
+        "{form}{}{}",
+        if is_async { ":async" } else { "" },
+        if generator { ":gen" } else { "" }
+    )
 }
 
 /// Drops the separators that do not change meaning: every `;`, and a `,` right before a closing bracket.
 pub fn normalized(texts: Vec<String>) -> Vec<String> {
     let kept: Vec<String> = texts.into_iter().filter(|text| text != ";").collect();
     let closes = |text: Option<&String>| text.is_some_and(|text| matches!(text.as_str(), ")" | "]" | "}" | ">"));
-    let drop: Vec<bool> = (0..kept.len()).map(|index| kept[index] == "," && closes(kept.get(index + 1))).collect();
-    kept.into_iter().zip(drop).filter(|(_, drop)| !drop).map(|(text, _)| text).collect()
+    let drop: Vec<bool> = (0..kept.len())
+        .map(|index| kept[index] == "," && closes(kept.get(index + 1)))
+        .collect();
+    kept.into_iter()
+        .zip(drop)
+        .filter(|(_, drop)| !drop)
+        .map(|(text, _)| text)
+        .collect()
 }
 
 pub fn hash(halves: Halves, text: &str) -> String {
-    Sha256::digest(halves.encoded(text).as_bytes()).iter().take(12).map(|byte| format!("{byte:02x}")).collect()
+    Sha256::digest(halves.encoded(text).as_bytes())
+        .iter()
+        .take(12)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 struct Spec<'a> {
@@ -250,7 +284,10 @@ impl<'t, 'a> Reader<'t, 'a> {
                 .iter()
                 .flat_map(|declarator| {
                     let span = declarator.id.span();
-                    self.names.declared_in((span.start, span.end)).map(str::to_string).collect::<Vec<_>>()
+                    self.names
+                        .declared_in((span.start, span.end))
+                        .map(str::to_string)
+                        .collect::<Vec<_>>()
                 })
                 .collect(),
             Declared::Function(node) => node.id.iter().map(|id| id.name.to_string()).collect(),
@@ -271,7 +308,9 @@ impl<'t, 'a> Reader<'t, 'a> {
         let of = |node: &dyn GetSpan| (node.span().start, node.span().end);
         let mut parts = Parts::default();
         let name = match &top.declared {
-            Declared::Variable(variable) => return variable.declarations.iter().map(|declarator| of(declarator)).collect(),
+            Declared::Variable(variable) => {
+                return variable.declarations.iter().map(|declarator| of(declarator)).collect();
+            }
             Declared::Function(node) => {
                 parts.function(node);
                 node.id.as_ref().map(|id| of(id))
@@ -334,19 +373,32 @@ impl<'t, 'a> Reader<'t, 'a> {
                 statements.insert(name, index);
             }
         }
-        Lookup { imports, statements, tops, hashed: RefCell::new(HashMap::new()) }
+        Lookup {
+            imports,
+            statements,
+            tops,
+            hashed: RefCell::new(HashMap::new()),
+        }
     }
 
     fn binding(&self, lookup: &Lookup<'t, 'a>, name: &str) -> Option<Binding> {
         if let Some((specifier, imported)) = lookup.imports.get(name) {
-            return Some(Binding::Import { specifier: specifier.clone(), imported: imported.clone() });
+            return Some(Binding::Import {
+                specifier: specifier.clone(),
+                imported: imported.clone(),
+            });
         }
         let index = *lookup.statements.get(name)?;
         let text = lookup
             .hashed
             .borrow_mut()
             .entry(index)
-            .or_insert_with(|| hash(self.file.halves, &normalized(self.typed_texts(&self.statement_spans(&lookup.tops[index]))).join(" ")))
+            .or_insert_with(|| {
+                hash(
+                    self.file.halves,
+                    &normalized(self.typed_texts(&self.statement_spans(&lookup.tops[index]))).join(" "),
+                )
+            })
             .clone();
         Some(Binding::Local { text })
     }
@@ -355,11 +407,16 @@ impl<'t, 'a> Reader<'t, 'a> {
     where
         'a: 't,
     {
-        if !matches!(variable.kind, VariableDeclarationKind::Const | VariableDeclarationKind::AwaitUsing) {
+        if !matches!(
+            variable.kind,
+            VariableDeclarationKind::Const | VariableDeclarationKind::AwaitUsing
+        ) {
             return;
         }
         for declarator in &variable.declarations {
-            let (BindingPattern::BindingIdentifier(id), Some(initializer)) = (&declarator.id, &declarator.init) else { continue };
+            let (BindingPattern::BindingIdentifier(id), Some(initializer)) = (&declarator.id, &declarator.init) else {
+                continue;
+            };
             let name = self.file.slice(id.span.start, id.span.end).to_string();
             let mut parts = Parts::default();
             parts.annotation(declarator.type_annotation.as_deref());
@@ -375,13 +432,29 @@ impl<'t, 'a> Reader<'t, 'a> {
                 _ => None,
             };
             specs.push(match function {
-                Some(tag) => Spec { name, kind: "function", tag, parts, literal: false, component: true, top },
+                Some(tag) => Spec {
+                    name,
+                    kind: "function",
+                    tag,
+                    parts,
+                    literal: false,
+                    component: true,
+                    top,
+                },
                 None => {
                     let span = initializer.span();
                     parts.typed.push((span.start, span.end));
                     parts.untyped.push((span.start, span.end));
                     let (literal, component) = (is_literal(initializer), is_component(initializer));
-                    Spec { name, kind: "const", tag: "const".to_string(), parts, literal, component, top }
+                    Spec {
+                        name,
+                        kind: "const",
+                        tag: "const".to_string(),
+                        parts,
+                        literal,
+                        component,
+                        top,
+                    }
                 }
             });
         }
@@ -408,13 +481,20 @@ impl<'t, 'a> Reader<'t, 'a> {
                     continue;
                 }
                 Declared::Function(function) => {
-                    let (Some(id), Some(_)) = (&function.id, &function.body) else { continue };
+                    let (Some(id), Some(_)) = (&function.id, &function.body) else {
+                        continue;
+                    };
                     for overload in overloads.get(id.name.as_str()).into_iter().flatten() {
                         parts.function(overload);
                     }
                     parts.untyped.clear();
                     parts.function(function);
-                    (id.name.to_string(), "function", function_tag("function", function.r#async, function.generator), true)
+                    (
+                        id.name.to_string(),
+                        "function",
+                        function_tag("function", function.r#async, function.generator),
+                        true,
+                    )
                 }
                 Declared::Class(class) => {
                     let Some(id) = &class.id else { continue };
@@ -423,7 +503,12 @@ impl<'t, 'a> Reader<'t, 'a> {
                 }
                 Declared::Interface(interface) => {
                     parts.interface(self.file.tokens, interface);
-                    (interface.id.name.to_string(), "interface", "interface".to_string(), false)
+                    (
+                        interface.id.name.to_string(),
+                        "interface",
+                        "interface".to_string(),
+                        false,
+                    )
                 }
                 Declared::Enum(declaration) => {
                     parts.enumeration(declaration);
@@ -435,7 +520,15 @@ impl<'t, 'a> Reader<'t, 'a> {
                 }
                 _ => continue,
             };
-            specs.push(Spec { name, kind, tag, parts, literal: false, component, top });
+            specs.push(Spec {
+                name,
+                kind,
+                tag,
+                parts,
+                literal: false,
+                component,
+                top,
+            });
         }
         specs
     }
@@ -454,7 +547,12 @@ impl<'t, 'a> Reader<'t, 'a> {
                     .names
                     .free(&spec.parts.typed)
                     .into_iter()
-                    .filter_map(|name| self.binding(&lookup, name).map(|binding| Free { name: name.to_string(), binding }))
+                    .filter_map(|name| {
+                        self.binding(&lookup, name).map(|binding| Free {
+                            name: name.to_string(),
+                            binding,
+                        })
+                    })
                     .collect();
                 let (start, end) = spec.top.span;
                 let line = self.file.lines.line(start);

@@ -41,9 +41,13 @@ impl Eval<'_> {
             if given.is_empty() || depth == DEEPEST {
                 return false;
             }
-            let Some(body) = self.body(flow, at, member) else { return false };
+            let Some(body) = self.body(flow, at, member) else {
+                return false;
+            };
             let own = flow.operands(at).len() - kinds.len();
-            given.iter().any(|position| self.changes_parameter(&body, slot(&body, own + position), depth + 1))
+            given
+                .iter()
+                .any(|position| self.changes_parameter(&body, slot(&body, own + position), depth + 1))
         })
     }
 }

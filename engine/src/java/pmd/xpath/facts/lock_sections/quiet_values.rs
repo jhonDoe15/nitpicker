@@ -15,8 +15,16 @@ pub(super) enum Ask {
 }
 
 /// Lookups that compare or hash each argument they are given.
-const COMPARING: &[&str] =
-    &["contains", "containsKey", "containsValue", "remove", "indexOf", "lastIndexOf", "get", "replace"];
+const COMPARING: &[&str] = &[
+    "contains",
+    "containsKey",
+    "containsValue",
+    "remove",
+    "indexOf",
+    "lastIndexOf",
+    "get",
+    "replace",
+];
 
 /// Calls that hash or compare their first argument: a key, and for a set or a sorted queue an element.
 const KEYED: &[&str] = &["getOrDefault", "put", "putIfAbsent"];
@@ -27,12 +35,31 @@ const WHOLE: &[&str] = &["containsAll", "removeAll", "retainAll", "equals", "has
 
 /// Library classes whose own methods only read the value itself.
 const VALUES: &[&str] = &[
-    "java.lang.String", "java.lang.Boolean", "java.lang.Byte", "java.lang.Short", "java.lang.Character",
-    "java.lang.Integer", "java.lang.Long", "java.lang.Float", "java.lang.Double", "java.lang.Class",
-    "java.lang.StringBuilder", "java.lang.StringBuffer", "java.math.BigDecimal", "java.math.BigInteger",
-    "java.util.UUID", "java.util.Locale", "java.util.Date", "java.net.URI", "java.io.File", "java.nio.file.Path",
-    "java.lang.Thread", "java.util.concurrent.atomic.AtomicBoolean", "java.util.concurrent.atomic.AtomicInteger",
-    "java.util.concurrent.atomic.AtomicLong", "java.util.concurrent.atomic.LongAdder",
+    "java.lang.String",
+    "java.lang.Boolean",
+    "java.lang.Byte",
+    "java.lang.Short",
+    "java.lang.Character",
+    "java.lang.Integer",
+    "java.lang.Long",
+    "java.lang.Float",
+    "java.lang.Double",
+    "java.lang.Class",
+    "java.lang.StringBuilder",
+    "java.lang.StringBuffer",
+    "java.math.BigDecimal",
+    "java.math.BigInteger",
+    "java.util.UUID",
+    "java.util.Locale",
+    "java.util.Date",
+    "java.net.URI",
+    "java.io.File",
+    "java.nio.file.Path",
+    "java.lang.Thread",
+    "java.util.concurrent.atomic.AtomicBoolean",
+    "java.util.concurrent.atomic.AtomicInteger",
+    "java.util.concurrent.atomic.AtomicLong",
+    "java.util.concurrent.atomic.LongAdder",
 ];
 
 /// The classes whose own `hashCode` and `toString` read only the object or its name.
@@ -53,9 +80,13 @@ impl<'a, 't> Machine<'a, 't> {
             let same = |value: &u32| self.quiet_elements(self.node_type(*value), Ask::Compare);
             return own(Ask::Compare) && given.iter().all(same);
         }
-        let hashed = ["java.util.Set", "java.util.PriorityQueue", "java.util.concurrent.PriorityBlockingQueue"]
-            .iter()
-            .any(|kind| self.node_type_is(collection, kind, false));
+        let hashed = [
+            "java.util.Set",
+            "java.util.PriorityQueue",
+            "java.util.concurrent.PriorityBlockingQueue",
+        ]
+        .iter()
+        .any(|kind| self.node_type_is(collection, kind, false));
         let first = &given[..given.len().min(1)];
         match name {
             "addAll" | "putAll" if hashed || name == "putAll" => own(Ask::Compare),
@@ -81,12 +112,19 @@ impl<'a, 't> Machine<'a, 't> {
         let operator = self.text_of(node, "Operator");
         let joins = matches!(operator.as_deref(), Some("+" | "+="))
             && self.class_name(self.node_type(node)).as_deref() == Some("java.lang.String");
-        !joins || self.tree.nodes[node as usize].children.iter().all(|side| self.quiet_value(*side, Ask::Print))
+        !joins
+            || self.tree.nodes[node as usize]
+                .children
+                .iter()
+                .all(|side| self.quiet_value(*side, Ask::Print))
     }
 
     fn given(&self, call: u32) -> Vec<u32> {
         let lists = self.kids_named(call, "ArgumentList");
-        lists.first().map(|list| self.tree.nodes[*list as usize].children.clone()).unwrap_or_default()
+        lists
+            .first()
+            .map(|list| self.tree.nodes[*list as usize].children.clone())
+            .unwrap_or_default()
     }
 
     fn quiet_value(&self, value: u32, ask: Ask) -> bool {
@@ -116,9 +154,10 @@ impl<'a, 't> Machine<'a, 't> {
         let Some(info) = index.get(name) else { return false };
         let is_enum = info.flags & flag::ENUM != 0;
         let known = match (&info.record_components, ask) {
-            (Some(_), Ask::Compare) => {
-                !info.methods.iter().any(|own| matches!(own.name.as_str(), "equals" | "hashCode"))
-            }
+            (Some(_), Ask::Compare) => !info
+                .methods
+                .iter()
+                .any(|own| matches!(own.name.as_str(), "equals" | "hashCode")),
             (_, Ask::Compare) => {
                 is_enum || identity::compares_identity(index, name) && self.left_to_object(name, "hashCode")
             }
@@ -133,7 +172,10 @@ impl<'a, 't> Machine<'a, 't> {
     fn left_to_object(&self, name: &str, method: &str) -> bool {
         let index = self.resolver.index;
         let lineage = index.lineage(name);
-        let above = lineage.iter().map(String::as_str).filter(|class| !BASES.contains(class));
+        let above = lineage
+            .iter()
+            .map(String::as_str)
+            .filter(|class| !BASES.contains(class));
         let left = std::iter::once(name).chain(above).all(|class| {
             index.get(class).is_some_and(|info| {
                 let written = |own: &Method| own.name == method && own.parameters.is_empty() && !own.is_abstract;

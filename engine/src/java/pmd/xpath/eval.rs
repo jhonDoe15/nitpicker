@@ -21,7 +21,11 @@ pub struct Focus<'f> {
     pub size: usize,
 }
 
-pub const NOWHERE: Focus<'static> = Focus { item: None, position: 0, size: 0 };
+pub const NOWHERE: Focus<'static> = Focus {
+    item: None,
+    position: 0,
+    size: 0,
+};
 
 pub struct Machine<'a, 't> {
     pub tree: &'a PmdTree<'t>,
@@ -64,7 +68,17 @@ pub fn in_order(mut items: Vec<Item>) -> Vec<Item> {
 
 impl<'a, 't> Machine<'a, 't> {
     pub fn new(tree: &'a PmdTree<'t>, file: &'a SourceFile, resolver: &'a Resolver<'a>) -> Machine<'a, 't> {
-        Machine { tree, file, resolver, trouble: RefCell::new(None), types: RefCell::default(), calls: RefCell::new(HashMap::new()), symbolic: std::cell::OnceCell::new(), seen: RefCell::new(None), context: std::cell::OnceCell::new() }
+        Machine {
+            tree,
+            file,
+            resolver,
+            trouble: RefCell::new(None),
+            types: RefCell::default(),
+            calls: RefCell::new(HashMap::new()),
+            symbolic: std::cell::OnceCell::new(),
+            seen: RefCell::new(None),
+            context: std::cell::OnceCell::new(),
+        }
     }
 
     pub fn fail(&self, message: impl FnOnce() -> String) -> Seq {
@@ -112,10 +126,16 @@ impl<'a, 't> Machine<'a, 't> {
             Item::Flag(flag) => flag.to_string(),
             Item::Whole(whole) => whole.to_string(),
             Item::Real(real) => real_text(*real),
-            Item::Attr(id, key) if let Some(Value::Text(text)) = self.tree.attribute(self.file, *id, key) => text.to_string(),
+            Item::Attr(id, key) if let Some(Value::Text(text)) = self.tree.attribute(self.file, *id, key) => {
+                text.to_string()
+            }
             Item::Attr(..) | Item::Node(_) | Item::Doc | Item::Xml(_) | Item::Array(_) => {
                 let atoms = self.atoms(&Seq::One(item.clone()));
-                atoms.iter().map(|atom| self.string_of(atom)).collect::<Vec<_>>().join(" ")
+                atoms
+                    .iter()
+                    .map(|atom| self.string_of(atom))
+                    .collect::<Vec<_>>()
+                    .join(" ")
             }
             Item::Function(_) | Item::Map(_) => String::new(),
         }
@@ -167,7 +187,9 @@ impl<'a, 't> Machine<'a, 't> {
     pub fn compare(&self, left: &Item, right: &Item) -> Option<Ordering> {
         match (left, right) {
             (Item::Whole(a), Item::Whole(b)) => Some(a.cmp(b)),
-            (Item::Whole(_) | Item::Real(_), Item::Whole(_) | Item::Real(_)) => self.number_of(left).partial_cmp(&self.number_of(right)),
+            (Item::Whole(_) | Item::Real(_), Item::Whole(_) | Item::Real(_)) => {
+                self.number_of(left).partial_cmp(&self.number_of(right))
+            }
             (Item::Text(a), Item::Text(b)) => Some(a.as_ref().cmp(b.as_ref())),
             (Item::Flag(a), Item::Flag(b)) => Some(a.cmp(b)),
             _ => None,
@@ -235,7 +257,8 @@ impl<'a, 't> Machine<'a, 't> {
                 }
             }
         }
-        if let (Item::Node(id), Axis::Descendant | Axis::DescendantOrSelf, Test::Any | Test::Wild) = (from, axis, test) {
+        if let (Item::Node(id), Axis::Descendant | Axis::DescendantOrSelf, Test::Any | Test::Wild) = (from, axis, test)
+        {
             let first = if axis == Axis::Descendant { *id + 1 } else { *id };
             out.extend((first..=tree.last[*id as usize]).map(Item::Node));
             return;
@@ -264,9 +287,16 @@ impl<'a, 't> Machine<'a, 't> {
                 }
                 out.push(Item::Doc);
             }
-            (Item::Node(id), Axis::Following) => out.extend((tree.last[*id as usize] + 1..tree.nodes.len() as u32).map(Item::Node)),
+            (Item::Node(id), Axis::Following) => {
+                out.extend((tree.last[*id as usize] + 1..tree.nodes.len() as u32).map(Item::Node))
+            }
             (Item::Node(id), Axis::Preceding) => {
-                out.extend((0..*id).rev().filter(|before| tree.last[*before as usize] < *id).map(Item::Node));
+                out.extend(
+                    (0..*id)
+                        .rev()
+                        .filter(|before| tree.last[*before as usize] < *id)
+                        .map(Item::Node),
+                );
             }
             (Item::Node(id), Axis::Attribute) => match test {
                 Test::Named(name) => out.extend(tree.attribute_key(*id, name).map(|key| Item::Attr(*id, key))),
@@ -332,7 +362,9 @@ impl<'a, 't> Machine<'a, 't> {
                     }
                     let mut reached = Vec::new();
                     self.reach(item, *axis, test, &mut reached);
-                    let Some((last, earlier)) = predicates.split_last() else { return !reached.is_empty() };
+                    let Some((last, earlier)) = predicates.split_last() else {
+                        return !reached.is_empty();
+                    };
                     for predicate in earlier {
                         reached = self.filter(reached, predicate, env);
                     }
@@ -343,7 +375,17 @@ impl<'a, 't> Machine<'a, 't> {
             Expr::Path(left, right) => {
                 let from = self.eval(left, focus, env);
                 let size = from.len();
-                from.items().iter().enumerate().any(|(index, item)| self.any(right, &Focus { item: Some(item), position: index + 1, size }, env))
+                from.items().iter().enumerate().any(|(index, item)| {
+                    self.any(
+                        right,
+                        &Focus {
+                            item: Some(item),
+                            position: index + 1,
+                            size,
+                        },
+                        env,
+                    )
+                })
             }
             Expr::Filter(base, predicate) => {
                 let from = self.eval(base, focus, env);
@@ -358,12 +400,19 @@ impl<'a, 't> Machine<'a, 't> {
             return *wanted >= 1 && *wanted as usize <= candidates.len();
         }
         let size = candidates.len();
-        candidates.iter().enumerate().any(|(index, candidate)| self.keeps(predicate, candidate, index, size, env))
+        candidates
+            .iter()
+            .enumerate()
+            .any(|(index, candidate)| self.keeps(predicate, candidate, index, size, env))
     }
 
     /// Whether a predicate keeps the candidate at a place: a number names the place, anything else is a condition.
     fn keeps(&self, predicate: &Expr, candidate: &Item, index: usize, size: usize, env: &mut Env) -> bool {
-        let focus = Focus { item: Some(candidate), position: index + 1, size };
+        let focus = Focus {
+            item: Some(candidate),
+            position: index + 1,
+            size,
+        };
         if conditional(predicate) {
             return self.test(predicate, &focus, env);
         }
@@ -419,7 +468,10 @@ impl<'a, 't> Machine<'a, 't> {
 
     fn step(&self, from: &[Item], axis: Axis, test: &Test, predicates: &Predicates, env: &mut Env) -> Seq {
         let mut all = Vec::new();
-        let backwards = matches!(axis, Axis::Ancestor | Axis::AncestorOrSelf | Axis::PrecedingSibling | Axis::Preceding);
+        let backwards = matches!(
+            axis,
+            Axis::Ancestor | Axis::AncestorOrSelf | Axis::PrecedingSibling | Axis::Preceding
+        );
         for item in from {
             if self.reach_in_turn(item, axis, test, predicates, env, &mut all) {
                 continue;
@@ -458,7 +510,9 @@ impl<'a, 't> Machine<'a, 't> {
                         }
                     }
                 }
-                (Item::Map(entries), None) => entries.iter().for_each(|(_, value)| out.extend_from_slice(value.items())),
+                (Item::Map(entries), None) => entries
+                    .iter()
+                    .for_each(|(_, value)| out.extend_from_slice(value.items())),
                 (Item::Array(members), Some(keys)) => {
                     for key in keys {
                         let at = self.number_of(key) as usize;
@@ -479,21 +533,45 @@ impl<'a, 't> Machine<'a, 't> {
             Item::Function(function) => match function.as_ref() {
                 Function::Inline(lambda, captured) => {
                     if lambda.parameters.len() != arguments.len() {
-                        return self.fail(|| format!("a function of {} parameters got {} arguments", lambda.parameters.len(), arguments.len()));
+                        return self.fail(|| {
+                            format!(
+                                "a function of {} parameters got {} arguments",
+                                lambda.parameters.len(),
+                                arguments.len()
+                            )
+                        });
                     }
                     let mut inner: Env = captured.clone();
-                    inner.extend(lambda.parameters.iter().copied().zip(arguments.into_iter().map(Bound::Now)));
+                    inner.extend(
+                        lambda
+                            .parameters
+                            .iter()
+                            .copied()
+                            .zip(arguments.into_iter().map(Bound::Now)),
+                    );
                     self.eval(&lambda.body, &NOWHERE, &mut inner)
                 }
                 Function::Named(name) => self.call(name, arguments, &NOWHERE, env),
             },
             Item::Map(entries) => {
                 let key = arguments.first().and_then(|key| self.atoms(key).into_iter().next());
-                key.and_then(|key| entries.iter().find(|(known, _)| self.same(known, &key)).map(|(_, value)| value.clone())).unwrap_or(Seq::Empty)
+                key.and_then(|key| {
+                    entries
+                        .iter()
+                        .find(|(known, _)| self.same(known, &key))
+                        .map(|(_, value)| value.clone())
+                })
+                .unwrap_or(Seq::Empty)
             }
             Item::Array(members) => {
-                let at = arguments.first().map_or(0, |at| self.number_of(at.items().first().unwrap_or(&Item::Whole(0))) as usize);
-                if at >= 1 && at <= members.len() { members[at - 1].clone() } else { Seq::Empty }
+                let at = arguments.first().map_or(0, |at| {
+                    self.number_of(at.items().first().unwrap_or(&Item::Whole(0))) as usize
+                });
+                if at >= 1 && at <= members.len() {
+                    members[at - 1].clone()
+                } else {
+                    Seq::Empty
+                }
             }
             _ => self.fail(|| "called something that is no function".to_string()),
         }
@@ -504,7 +582,9 @@ impl<'a, 't> Machine<'a, 't> {
         if left.len() > 1 || right.len() > 1 {
             return self.fail(|| "arithmetic on a sequence of several values".to_string());
         }
-        let (Some(left), Some(right)) = (left.first(), right.first()) else { return Seq::Empty };
+        let (Some(left), Some(right)) = (left.first(), right.first()) else {
+            return Seq::Empty;
+        };
         if matches!(left, Item::Text(_) | Item::Flag(_)) || matches!(right, Item::Text(_) | Item::Flag(_)) {
             return self.fail(|| "arithmetic on a value that is no number".to_string());
         }
@@ -546,7 +626,11 @@ impl<'a, 't> Machine<'a, 't> {
         }
         // The value sees the bindings that were in scope at its declaration: those are still the first ones.
         let newer = env.split_off(later.depth.min(env.len()));
-        let focus = Focus { item: later.item.as_ref(), position: later.position, size: later.size };
+        let focus = Focus {
+            item: later.item.as_ref(),
+            position: later.position,
+            size: later.size,
+        };
         let value = self.eval(&later.value, &focus, env);
         env.extend(newer);
         let _ = later.done.set(value.clone());
@@ -558,7 +642,9 @@ impl<'a, 't> Machine<'a, 't> {
             Expr::Whole(whole) => Seq::whole(*whole),
             Expr::Real(real) => Seq::One(Item::Real(*real)),
             Expr::Text(text) => Seq::One(Item::Text(text.0.clone())),
-            Expr::Variable(name) => self.variable(env, *name).unwrap_or_else(|| self.fail(|| format!("variable {name} is not set"))),
+            Expr::Variable(name) => self
+                .variable(env, *name)
+                .unwrap_or_else(|| self.fail(|| format!("variable {name} is not set"))),
             Expr::Context => match focus.item {
                 Some(item) => Seq::One(item.clone()),
                 None => self.fail(|| "no context item".to_string()),
@@ -591,16 +677,42 @@ impl<'a, 't> Machine<'a, 't> {
                 let size = from.len();
                 let mut all = Vec::new();
                 for (index, item) in from.items().iter().enumerate() {
-                    all.extend(self.eval(right, &Focus { item: Some(item), position: index + 1, size }, env).into_vec());
+                    all.extend(
+                        self.eval(
+                            right,
+                            &Focus {
+                                item: Some(item),
+                                position: index + 1,
+                                size,
+                            },
+                            env,
+                        )
+                        .into_vec(),
+                    );
                 }
-                Seq::from(if all.iter().all(Item::is_node) { in_order(all) } else { all })
+                Seq::from(if all.iter().all(Item::is_node) {
+                    in_order(all)
+                } else {
+                    all
+                })
             }
             Expr::Each(left, right) => {
                 let from = self.eval(left, focus, env);
                 let size = from.len();
                 let mut all = Vec::new();
                 for (index, item) in from.items().iter().enumerate() {
-                    all.extend(self.eval(right, &Focus { item: Some(item), position: index + 1, size }, env).into_vec());
+                    all.extend(
+                        self.eval(
+                            right,
+                            &Focus {
+                                item: Some(item),
+                                position: index + 1,
+                                size,
+                            },
+                            env,
+                        )
+                        .into_vec(),
+                    );
                 }
                 Seq::from(all)
             }
@@ -611,32 +723,49 @@ impl<'a, 't> Machine<'a, 't> {
                 }
                 Seq::from(self.filter(from.into_vec(), predicate, env))
             }
-            Expr::Call(name, arguments) if arguments.len() == 1 && matches!(name.as_ref(), "exists" | "empty" | "not" | "boolean") => {
+            Expr::Call(name, arguments)
+                if arguments.len() == 1 && matches!(name.as_ref(), "exists" | "empty" | "not" | "boolean") =>
+            {
                 Seq::flag(self.test(expr, focus, env))
             }
             Expr::Call(name, arguments) => {
-                let values: Vec<Seq> = arguments.iter().map(|argument| self.eval(argument, focus, env)).collect();
+                let values: Vec<Seq> = arguments
+                    .iter()
+                    .map(|argument| self.eval(argument, focus, env))
+                    .collect();
                 self.call(name, values, focus, env)
             }
             Expr::Dynamic(base, arguments) => {
                 let function = self.eval(base, focus, env);
-                let values: Vec<Seq> = arguments.iter().map(|argument| self.eval(argument, focus, env)).collect();
+                let values: Vec<Seq> = arguments
+                    .iter()
+                    .map(|argument| self.eval(argument, focus, env))
+                    .collect();
                 match function.items() {
                     [only] => self.apply(only, values, env),
                     _ => self.fail(|| "called a sequence that is not one function".to_string()),
                 }
             }
-            Expr::Inline(lambda) => Seq::One(Item::Function(Arc::new(Function::Inline(lambda.0.clone(), env.clone())))),
+            Expr::Inline(lambda) => Seq::One(Item::Function(Arc::new(Function::Inline(
+                lambda.0.clone(),
+                env.clone(),
+            )))),
             Expr::Reference(name, _) => Seq::One(Item::Function(Arc::new(Function::Named(name.0.clone())))),
             Expr::Map(entries) => {
                 let mut built = Vec::with_capacity(entries.len());
                 for (key, value) in entries {
-                    let key = self.atoms(&self.eval(key, focus, env)).into_iter().next().unwrap_or(Item::text(""));
+                    let key = self
+                        .atoms(&self.eval(key, focus, env))
+                        .into_iter()
+                        .next()
+                        .unwrap_or(Item::text(""));
                     built.push((key, self.eval(value, focus, env)));
                 }
                 Seq::One(Item::Map(Arc::new(built)))
             }
-            Expr::Array(members) => Seq::One(Item::Array(Arc::new(members.iter().map(|member| self.eval(member, focus, env)).collect()))),
+            Expr::Array(members) => Seq::One(Item::Array(Arc::new(
+                members.iter().map(|member| self.eval(member, focus, env)).collect(),
+            ))),
             Expr::Lookup(base, key) => {
                 let from = self.eval(base, focus, env);
                 self.lookup(&from, key, focus, env)
@@ -693,12 +822,19 @@ impl<'a, 't> Machine<'a, 't> {
                 Seq::flag(*every)
             }
             Expr::If(condition, then, otherwise) => {
-                if self.test(condition, focus, env) { self.eval(then, focus, env) } else { self.eval(otherwise, focus, env) }
+                if self.test(condition, focus, env) {
+                    self.eval(then, focus, env)
+                } else {
+                    self.eval(otherwise, focus, env)
+                }
             }
             Expr::Or(..) | Expr::And(..) => Seq::flag(self.test(expr, focus, env)),
             Expr::General(cmp, left, right) => Seq::flag(self.general(*cmp, left, right, focus, env)),
             Expr::Single(cmp, left, right) => {
-                let (left, right) = (self.atoms(&self.eval(left, focus, env)), self.atoms(&self.eval(right, focus, env)));
+                let (left, right) = (
+                    self.atoms(&self.eval(left, focus, env)),
+                    self.atoms(&self.eval(right, focus, env)),
+                );
                 if left.len() > 1 || right.len() > 1 {
                     return self.fail(|| "a value comparison of a sequence of several values".to_string());
                 }
@@ -728,7 +864,10 @@ impl<'a, 't> Machine<'a, 't> {
                 Seq::owned(self.string(&left) + &self.string(&right))
             }
             Expr::Range(left, right) => {
-                let (left, right) = (self.atoms(&self.eval(left, focus, env)), self.atoms(&self.eval(right, focus, env)));
+                let (left, right) = (
+                    self.atoms(&self.eval(left, focus, env)),
+                    self.atoms(&self.eval(right, focus, env)),
+                );
                 match (left.first(), right.first()) {
                     (Some(from), Some(to)) => {
                         let (from, to) = (self.number_of(from) as i64, self.number_of(to) as i64);
@@ -755,8 +894,12 @@ impl<'a, 't> Machine<'a, 't> {
                         all
                     }
                     Sets::Intersect | Sets::Except => {
-                        let other: std::collections::HashSet<(u32, u8, &'static str)> = right.items().iter().map(Item::rank).collect();
-                        left.into_vec().into_iter().filter(|item| other.contains(&item.rank()) == (*op == Sets::Intersect)).collect()
+                        let other: std::collections::HashSet<(u32, u8, &'static str)> =
+                            right.items().iter().map(Item::rank).collect();
+                        left.into_vec()
+                            .into_iter()
+                            .filter(|item| other.contains(&item.rank()) == (*op == Sets::Intersect))
+                            .collect()
                     }
                 };
                 let mut all = all;
@@ -768,7 +911,12 @@ impl<'a, 't> Machine<'a, 't> {
     }
 
     pub fn xml(name: &'static str, text: &str, number: Option<i64>, children: Vec<Arc<Xml>>) -> Arc<Xml> {
-        Arc::new(Xml { name, text: text.to_string(), number, children })
+        Arc::new(Xml {
+            name,
+            text: text.to_string(),
+            number,
+            children,
+        })
     }
 }
 
@@ -786,7 +934,9 @@ pub fn nodes_only(expr: &Expr) -> bool {
 fn conditional(predicate: &Expr) -> bool {
     match predicate {
         Expr::And(..) | Expr::Or(..) => true,
-        Expr::Call(name, arguments) => arguments.len() == 1 && matches!(name.as_ref(), "exists" | "empty" | "not" | "boolean"),
+        Expr::Call(name, arguments) => {
+            arguments.len() == 1 && matches!(name.as_ref(), "exists" | "empty" | "not" | "boolean")
+        }
         _ => nodes_only(predicate),
     }
 }
@@ -801,7 +951,11 @@ pub fn written_number(text: &str) -> Option<f64> {
         _ => {}
     }
     let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
-    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E' | '+' | '-')) {
+    if digits.is_empty()
+        || !digits
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E' | '+' | '-'))
+    {
         return None;
     }
     text.parse().ok()

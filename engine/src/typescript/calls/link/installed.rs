@@ -5,7 +5,12 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-const KINDS: [&str; 4] = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+const KINDS: [&str; 4] = [
+    "dependencies",
+    "devDependencies",
+    "peerDependencies",
+    "optionalDependencies",
+];
 
 /// Which packages can be reached from which folder, each folder and manifest read once for a command.
 #[derive(Default)]
@@ -42,15 +47,24 @@ impl Installed {
     fn here(&self, name: &str, folder: &Path) -> bool {
         let outside = |found: PathBuf| found.components().any(|part| part.as_os_str() == "node_modules");
         folder.join("node_modules").join(name).canonicalize().is_ok_and(outside)
-            || self.declared.borrow_mut().entry(folder.to_path_buf()).or_insert_with(|| declared_in(folder)).contains(name)
+            || self
+                .declared
+                .borrow_mut()
+                .entry(folder.to_path_buf())
+                .or_insert_with(|| declared_in(folder))
+                .contains(name)
     }
 }
 
 /// The dependencies of a folder's manifest that are not other folders of the project, whose calls are not those of
 /// a library.
 fn declared_in(folder: &Path) -> HashSet<String> {
-    let Ok(text) = std::fs::read_to_string(folder.join("package.json")) else { return HashSet::new() };
-    let Ok(manifest) = serde_json::from_str::<Value>(&text) else { return HashSet::new() };
+    let Ok(text) = std::fs::read_to_string(folder.join("package.json")) else {
+        return HashSet::new();
+    };
+    let Ok(manifest) = serde_json::from_str::<Value>(&text) else {
+        return HashSet::new();
+    };
     KINDS
         .iter()
         .filter_map(|kind| manifest[*kind].as_object())
@@ -62,7 +76,9 @@ fn declared_in(folder: &Path) -> HashSet<String> {
 
 fn local_version(version: &Value) -> bool {
     let version = version.as_str().unwrap_or_default();
-    ["workspace:", "file:", "link:", "portal:"].iter().any(|scheme| version.starts_with(scheme))
+    ["workspace:", "file:", "link:", "portal:"]
+        .iter()
+        .any(|scheme| version.starts_with(scheme))
 }
 
 #[cfg(test)]

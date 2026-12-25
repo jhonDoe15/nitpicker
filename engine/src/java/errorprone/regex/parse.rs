@@ -55,7 +55,14 @@ impl Parser {
     pub fn new(mut text: Vec<u32>, flags: u32, jdk: u32) -> Parser {
         let length = text.len();
         text.extend([0, 0]);
-        Parser { text, length, at: 0, flags, jdk, names: Vec::new() }
+        Parser {
+            text,
+            length,
+            at: 0,
+            flags,
+            jdk,
+            names: Vec::new(),
+        }
     }
 
     pub fn raw(&self) -> u32 {
@@ -101,7 +108,10 @@ impl Parser {
         let c = self.peek();
         if self.at != self.length {
             if is(c, ')') {
-                return Err(super::Failure::Syntax("Unmatched closing ')'".into(), self.at as i64 - 1));
+                return Err(super::Failure::Syntax(
+                    "Unmatched closing ')'".into(),
+                    self.at as i64 - 1,
+                ));
             }
             if self.at == self.length + 1 && is(self.text[self.length - 1], '\\') {
                 return fail("Unescaped trailing backslash", self.length);
@@ -152,7 +162,10 @@ impl Parser {
                 '|' | ')' => break,
                 '?' | '*' | '+' => {
                     self.next();
-                    return fail(format!("Dangling meta character '{}'", char::from_u32(c).unwrap_or('?')), self.at - 1);
+                    return fail(
+                        format!("Dangling meta character '{}'", char::from_u32(c).unwrap_or('?')),
+                        self.at - 1,
+                    );
                 }
                 '{' => (Vec::new(), Kind::Other),
                 '\0' if self.at >= self.length => break,
@@ -212,7 +225,11 @@ impl Parser {
                 if is(self.peek(), ',') {
                     self.at += 1;
                     open = !digit(self.peek());
-                    high = if open { i64::from(MAX) } else { self.number("Illegal repetition range")? };
+                    high = if open {
+                        i64::from(MAX)
+                    } else {
+                        self.number("Illegal repetition range")?
+                    };
                 }
                 if !is(self.peek(), '}') {
                     return fail("Unclosed counted closure", self.at);

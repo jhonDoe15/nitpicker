@@ -26,8 +26,13 @@ pub fn check(context: &mut Context) {
             "ImportDeclaration" if node.text("importKind").as_deref() != Some("type") => (node.node("source"), true),
             "ImportExpression" => (node.node("source"), true),
             "CallExpression" => {
-                let callee = node.node("callee").filter(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"));
-                (callee.and_then(|_| node.list("arguments").first().copied().flatten()), callee.is_some())
+                let callee = node
+                    .node("callee")
+                    .filter(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"));
+                (
+                    callee.and_then(|_| node.list("arguments").first().copied().flatten()),
+                    callee.is_some(),
+                )
             }
             _ => (None, false),
         };

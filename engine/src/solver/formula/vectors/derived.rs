@@ -10,11 +10,34 @@ use std::rc::Rc;
 
 #[derive(Debug)]
 pub enum Derived {
-    Wrap { result: usize, laps: usize, value: Rc<Arith>, least: BigInt, span: BigInt },
-    Floor { quotient: usize, value: Rc<Arith>, divisor: BigInt },
-    Division { quotient: usize, remainder: usize, value: Rc<Arith>, divisor: Rc<Arith>, signed: bool },
-    Bits { value: Rc<Arith>, bits: Vec<usize> },
-    Common { common: usize, one: Rc<Arith>, other: Rc<Arith> },
+    Wrap {
+        result: usize,
+        laps: usize,
+        value: Rc<Arith>,
+        least: BigInt,
+        span: BigInt,
+    },
+    Floor {
+        quotient: usize,
+        value: Rc<Arith>,
+        divisor: BigInt,
+    },
+    Division {
+        quotient: usize,
+        remainder: usize,
+        value: Rc<Arith>,
+        divisor: Rc<Arith>,
+        signed: bool,
+    },
+    Bits {
+        value: Rc<Arith>,
+        bits: Vec<usize>,
+    },
+    Common {
+        common: usize,
+        one: Rc<Arith>,
+        other: Rc<Arith>,
+    },
 }
 
 pub struct Values<'a> {
@@ -31,7 +54,9 @@ impl Values<'_> {
             Arith::Sum(left, right) => self.number(left)?.add(&self.number(right)?),
             Arith::Difference(left, right) => self.number(left)?.sub(&self.number(right)?),
             Arith::Product(left, right) => self.number(left)?.mul(&self.number(right)?),
-            Arith::Choice(test, when_true, when_false) => self.number(if self.truth(test)? { when_true } else { when_false })?,
+            Arith::Choice(test, when_true, when_false) => {
+                self.number(if self.truth(test)? { when_true } else { when_false })?
+            }
         })
     }
 
@@ -40,9 +65,21 @@ impl Values<'_> {
             Bool::Constant(value) => *value,
             Bool::Flag(flag) => (self.flag)(*flag),
             Bool::Not(operand) => !self.truth(operand)?,
-            Bool::All(parts) => parts.iter().map(|part| self.truth(part)).collect::<Option<Vec<bool>>>()?.into_iter().all(|holds| holds),
-            Bool::Any(parts) => parts.iter().map(|part| self.truth(part)).collect::<Option<Vec<bool>>>()?.into_iter().any(|holds| holds),
-            Bool::Choice(test, when_true, when_false) => self.truth(if self.truth(test)? { when_true } else { when_false })?,
+            Bool::All(parts) => parts
+                .iter()
+                .map(|part| self.truth(part))
+                .collect::<Option<Vec<bool>>>()?
+                .into_iter()
+                .all(|holds| holds),
+            Bool::Any(parts) => parts
+                .iter()
+                .map(|part| self.truth(part))
+                .collect::<Option<Vec<bool>>>()?
+                .into_iter()
+                .any(|holds| holds),
+            Bool::Choice(test, when_true, when_false) => {
+                self.truth(if self.truth(test)? { when_true } else { when_false })?
+            }
             Bool::Compared(compare, left, right) => {
                 let (first, second) = (self.number(left)?, self.number(right)?);
                 match compare {
@@ -55,7 +92,9 @@ impl Values<'_> {
     }
 
     fn whole(&self, arith: &Arith) -> Option<BigInt> {
-        self.number(arith).filter(Rational::is_integer).map(|value| value.numerator().clone())
+        self.number(arith)
+            .filter(Rational::is_integer)
+            .map(|value| value.numerator().clone())
     }
 
     fn set(&mut self, unknown: usize, value: &BigInt) -> Option<()> {
@@ -63,7 +102,13 @@ impl Values<'_> {
         Some(())
     }
 
-    fn divided(&mut self, (quotient, remainder): (usize, usize), value: &BigInt, divisor: &BigInt, signed: bool) -> Option<()> {
+    fn divided(
+        &mut self,
+        (quotient, remainder): (usize, usize),
+        value: &BigInt,
+        divisor: &BigInt,
+        signed: bool,
+    ) -> Option<()> {
         let (whole, left) = match (divisor.is_zero(), signed) {
             (true, _) => (BigInt::zero(), BigInt::zero()),
             (false, true) => (value / divisor, value % divisor),
@@ -76,17 +121,33 @@ impl Values<'_> {
     /// Recomputes one added unknown, or nothing when a value it reads is not whole.
     pub fn derive(&mut self, derived: &Derived) -> Option<()> {
         match derived {
-            Derived::Wrap { result, laps, value, least, span } => {
+            Derived::Wrap {
+                result,
+                laps,
+                value,
+                least,
+                span,
+            } => {
                 let whole = self.whole(value)?;
                 let turns = (&whole - least).div_floor(span);
                 self.set(*laps, &turns)?;
                 self.set(*result, &(whole - span * turns))
             }
-            Derived::Floor { quotient, value, divisor } => {
+            Derived::Floor {
+                quotient,
+                value,
+                divisor,
+            } => {
                 let whole = self.whole(value)?;
                 self.set(*quotient, &whole.div_floor(divisor))
             }
-            Derived::Division { quotient, remainder, value, divisor, signed } => {
+            Derived::Division {
+                quotient,
+                remainder,
+                value,
+                divisor,
+                signed,
+            } => {
                 let (whole, by) = (self.whole(value)?, self.whole(divisor)?);
                 self.divided((*quotient, *remainder), &whole, &by, *signed)
             }
@@ -95,7 +156,9 @@ impl Values<'_> {
                 if whole.is_negative() {
                     return None;
                 }
-                bits.iter().enumerate().try_for_each(|(place, bit)| self.set(*bit, &BigInt::from(u8::from(whole.bit(place as u64)))))
+                bits.iter()
+                    .enumerate()
+                    .try_for_each(|(place, bit)| self.set(*bit, &BigInt::from(u8::from(whole.bit(place as u64)))))
             }
             Derived::Common { common, one, other } => {
                 let both = self.whole(one)?.is_one() && self.whole(other)?.is_one();

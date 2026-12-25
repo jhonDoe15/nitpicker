@@ -11,8 +11,15 @@ struct Said {
 }
 
 fn said(file: &str, stack: &mut Vec<String>) -> Said {
-    let read = paths::read_text(file).map(|text| json::read(&text)).filter(|read| !read.broken);
-    let Some(read) = read else { return Said { is_partial: true, ..Said::default() } };
+    let read = paths::read_text(file)
+        .map(|text| json::read(&text))
+        .filter(|read| !read.broken);
+    let Some(read) = read else {
+        return Said {
+            is_partial: true,
+            ..Said::default()
+        };
+    };
     let base = paths::directory(file);
     let mut merged = Said::default();
     stack.push(file.to_string());
@@ -21,7 +28,10 @@ fn said(file: &str, stack: &mut Vec<String>) -> Said {
         let found = match parent {
             Some(parent) if stack.contains(&parent) => Said::default(),
             Some(parent) => said(&parent, stack),
-            None => Said { is_partial: true, ..Said::default() },
+            None => Said {
+                is_partial: true,
+                ..Said::default()
+            },
         };
         merged.null_checks = found.null_checks.or(merged.null_checks);
         merged.strict = found.strict.or(merged.strict);

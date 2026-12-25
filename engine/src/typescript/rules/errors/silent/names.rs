@@ -46,7 +46,9 @@ fn words(run: &str) -> Vec<String> {
 }
 
 fn words_of(text: &str) -> Vec<String> {
-    text.split(|letter: char| !letter.is_ascii_alphabetic()).flat_map(words).collect()
+    text.split(|letter: char| !letter.is_ascii_alphabetic())
+        .flat_map(words)
+        .collect()
 }
 
 fn has_any(found: &[String], list: &[&str]) -> bool {
@@ -64,5 +66,8 @@ pub fn is_failure_name(name: &str) -> bool {
 }
 
 pub fn names_log(receiver: &str) -> bool {
-    receiver.split(|letter: char| !letter.is_ascii_alphabetic()).flat_map(words).any(|word| LOG_WORD.is_match(&word))
+    receiver
+        .split(|letter: char| !letter.is_ascii_alphabetic())
+        .flat_map(words)
+        .any(|word| LOG_WORD.is_match(&word))
 }

@@ -1,7 +1,7 @@
 //! `flow/exits.mts` and `flow/closures.mts`: how a branch leaves, and the facts a function captures where it is
 //! created.
 use crate::typescript::rules::decided::facts::Fact;
-use crate::typescript::rules::decided::scan::{inside, outside_functions, pattern_names, Scan};
+use crate::typescript::rules::decided::scan::{Scan, inside, outside_functions, pattern_names};
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
@@ -51,7 +51,11 @@ pub fn exit_of(node: Option<Node>) -> Option<&'static str> {
 fn declared_names(node: Node) -> Vec<String> {
     match node.kind() {
         "VariableDeclarator" => node.node("id").map(pattern_names).unwrap_or_default(),
-        "FunctionDeclaration" | "ClassDeclaration" => node.node("id").and_then(|id| id.name()).map(|name| vec![name.into_owned()]).unwrap_or_default(),
+        "FunctionDeclaration" | "ClassDeclaration" => node
+            .node("id")
+            .and_then(|id| id.name())
+            .map(|name| vec![name.into_owned()])
+            .unwrap_or_default(),
         "CatchClause" => node.node("param").map(pattern_names).unwrap_or_default(),
         _ => Vec::new(),
     }
@@ -68,13 +72,26 @@ fn declared_in(function: Node) -> HashSet<String> {
 impl<'s> Scan<'s, '_> {
     fn carried(&self, facts: &[Fact], function: Node) -> Vec<Fact> {
         let own = declared_in(function);
-        facts.iter().filter(|known| !known.reads_members && known.names.iter().all(|name| !(self.is_mutable(name) || own.contains(name)))).cloned().collect()
+        facts
+            .iter()
+            .filter(|known| {
+                !known.reads_members
+                    && known
+                        .names
+                        .iter()
+                        .all(|name| !(self.is_mutable(name) || own.contains(name)))
+            })
+            .cloned()
+            .collect()
     }
 
     /// `recordCaptures`: for each function in the expressions, the facts about names that cannot change.
     pub fn record_captures(&self, expressions: &[Node<'s>], facts: &[Fact]) {
         for expression in expressions {
-            for function in outside_functions(*expression).into_iter().filter(|node| is_function(*node)) {
+            for function in outside_functions(*expression)
+                .into_iter()
+                .filter(|node| is_function(*node))
+            {
                 let carried = self.carried(facts, function);
                 self.captured.borrow_mut().insert(function.index, carried);
             }

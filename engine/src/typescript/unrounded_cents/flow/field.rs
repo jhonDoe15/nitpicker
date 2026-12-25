@@ -1,6 +1,6 @@
-use crate::typescript::unrounded_cents::known::schema::key_name;
 use super::{Flow, Walk, Way};
 use crate::typescript::unrounded_cents::known::client::{self, amount_field};
+use crate::typescript::unrounded_cents::known::schema::key_name;
 use crate::typescript::unrounded_cents::value::names;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, JSXAttributeName, JSXElementName};
@@ -20,7 +20,9 @@ impl<'b> Flow<'_, 'b> {
             Some(symbol) => self.used_by(symbol, &mut services, 0),
             None => self.calls_around(id, &mut services, 0),
         }
-        let sent = services.into_iter().find(|service| amount_field(service, name, parent.as_deref()));
+        let sent = services
+            .into_iter()
+            .find(|service| amount_field(service, name, parent.as_deref()));
         if let Some(service) = sent {
             walk.add(Way::Sent(service), self.nodes.semantic.nodes().kind(id).span());
         } else if names::says_cents(name) {
@@ -84,10 +86,18 @@ impl<'b> Flow<'_, 'b> {
     }
 
     pub fn attribute(&self, walk: &mut Walk, container: NodeId, here: Span) {
-        let (attribute, AstKind::JSXAttribute(found)) = self.nodes.above(container) else { return };
-        let JSXAttributeName::Identifier(name) = &found.name else { return };
-        let (_, AstKind::JSXOpeningElement(element)) = self.nodes.above(attribute) else { return };
-        let JSXElementName::IdentifierReference(tag) = &element.name else { return };
+        let (attribute, AstKind::JSXAttribute(found)) = self.nodes.above(container) else {
+            return;
+        };
+        let JSXAttributeName::Identifier(name) = &found.name else {
+            return;
+        };
+        let (_, AstKind::JSXOpeningElement(element)) = self.nodes.above(attribute) else {
+            return;
+        };
+        let JSXElementName::IdentifierReference(tag) = &element.name else {
+            return;
+        };
         if let Some(service) = self.known.component(tag.name.as_str())
             && amount_field(service, name.name.as_str(), None)
         {

@@ -24,7 +24,11 @@ pub(super) fn specifiers(file: &Path) -> Option<Vec<String>> {
         return None;
     }
     let parsed = with_named_parsed(&file.to_string_lossy(), &text, |parsed| {
-        let mut specifiers = Specifiers { text: parsed.text, found: Vec::new(), is_settled: true };
+        let mut specifiers = Specifiers {
+            text: parsed.text,
+            found: Vec::new(),
+            is_settled: true,
+        };
         specifiers.visit_program(parsed.program);
         (specifiers.is_settled && !comments_import(parsed.program, parsed.text)).then_some(specifiers.found)
     });
@@ -32,14 +36,20 @@ pub(super) fn specifiers(file: &Path) -> Option<Vec<String>> {
 }
 
 fn whole(template: &TemplateLiteral) -> Option<String> {
-    let ([only], []) = (template.quasis.as_slice(), template.expressions.as_slice()) else { return None };
+    let ([only], []) = (template.quasis.as_slice(), template.expressions.as_slice()) else {
+        return None;
+    };
     only.value.cooked.and_then(|cooked| cooked.as_str()).map(String::from)
 }
 
 /// `stripQuotes`.
 fn without_quotes(text: &str) -> &str {
     let quote = |quote: &char| text.len() >= 2 && text.starts_with(*quote) && text.ends_with(*quote);
-    if ['"', '\'', '`'].iter().any(quote) { &text[1..text.len() - 1] } else { text }
+    if ['"', '\'', '`'].iter().any(quote) {
+        &text[1..text.len() - 1]
+    } else {
+        text
+    }
 }
 
 impl<'a> Visit<'a> for Specifiers<'_> {

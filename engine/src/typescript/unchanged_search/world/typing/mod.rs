@@ -12,7 +12,11 @@ impl World {
             return known.clone();
         }
         self.types.borrow_mut().insert((module, id), self.unknown());
-        let found = if self.step() { self.typed(module, id) } else { self.unknown() };
+        let found = if self.step() {
+            self.typed(module, id)
+        } else {
+            self.unknown()
+        };
         self.types.borrow_mut().insert((module, id), found.clone());
         found
     }
@@ -58,9 +62,10 @@ impl World {
                     if item.spread { self.element(&first) } else { first }
                 });
                 match first {
-                    Some(first) => {
-                        Typed { module: first.module, written: Type::List(Box::new(widened(first.written))) }
-                    }
+                    Some(first) => Typed {
+                        module: first.module,
+                        written: Type::List(Box::new(widened(first.written))),
+                    },
                     None => own(Type::List(Box::new(Type::Unknown))),
                 }
             }
@@ -69,12 +74,17 @@ impl World {
                     Key::Name(name) if self.is_plain(module, *value) => Some((name.clone(), Type::Plain)),
                     _ => None,
                 });
-                own(Type::Shape { members: members.collect(), index: None })
+                own(Type::Shape {
+                    members: members.collect(),
+                    index: None,
+                })
             }
             Kind::Choice { yes, no, .. } => self.either(module, *yes, *no),
             Kind::Logic { left, right, .. } => self.either(module, *right, *left),
             Kind::Assign { value, .. } => self.type_of(module, *value),
-            Kind::Sequence(all) => all.last().map_or_else(|| self.unknown(), |last| self.type_of(module, *last)),
+            Kind::Sequence(all) => all
+                .last()
+                .map_or_else(|| self.unknown(), |last| self.type_of(module, *last)),
             Kind::Await(value) => {
                 let waited = self.type_of(module, *value);
                 match &waited.written {
@@ -92,7 +102,10 @@ impl World {
     fn either(&self, module: usize, first: Id, second: Id) -> Typed {
         let (first, second) = (self.type_of(module, first), self.type_of(module, second));
         match (&first.written, &second.written) {
-            (Type::Plain | Type::Literal, Type::Plain | Type::Literal) => Typed { module, written: Type::Plain },
+            (Type::Plain | Type::Literal, Type::Plain | Type::Literal) => Typed {
+                module,
+                written: Type::Plain,
+            },
             (Type::Literal, _) => second,
             (Type::List(element), _) if **element == Type::Unknown => second,
             (Type::Plain, _) => self.unknown(),
@@ -107,7 +120,12 @@ impl World {
             return self.settled(module, written);
         }
         match &named.role {
-            Role::Enum => return Typed { module, written: Type::Enum },
+            Role::Enum => {
+                return Typed {
+                    module,
+                    written: Type::Enum,
+                };
+            }
             Role::Import(source, name) => {
                 return match self.import(module, source, name.as_deref()) {
                     Some(Target::Symbol(home, symbol)) if (home, symbol) != (module, symbol) => {
@@ -120,11 +138,18 @@ impl World {
             Role::Variable => {}
             _ => return self.unknown(),
         }
-        let Some(source) = named.sources.first() else { return self.unknown() };
+        let Some(source) = named.sources.first() else {
+            return self.unknown();
+        };
         let whole = match source.from {
             From::Value(id) => self.type_of(module, id),
             From::Element(list) => self.element(&self.type_of(module, list)),
-            From::Key(_) => return Typed { module, written: Type::Plain },
+            From::Key(_) => {
+                return Typed {
+                    module,
+                    written: Type::Plain,
+                };
+            }
             From::Parameter(function, index) => self.parameter_type(module, function, index),
             From::Unknown => return self.unknown(),
         };
@@ -137,7 +162,10 @@ impl World {
             Part::Rest => self.unknown(),
         });
         let literal = whole.written == Type::Literal;
-        Typed { written: if literal { Type::Plain } else { whole.written }, module: whole.module }
+        Typed {
+            written: if literal { Type::Plain } else { whole.written },
+            module: whole.module,
+        }
     }
 
     /// The call that a function is written into as an argument, with the place it has there.
@@ -145,8 +173,13 @@ impl World {
         let code = self.module(module);
         let node = code.function(function).node;
         let above = code.parent(node);
-        let Kind::Call { given, .. } = code.kind(above) else { return None };
-        given.iter().position(|item| item.value == node).map(|place| (above, place))
+        let Kind::Call { given, .. } = code.kind(above) else {
+            return None;
+        };
+        given
+            .iter()
+            .position(|item| item.value == node)
+            .map(|place| (above, place))
     }
 
     fn parameter_type(&self, module: usize, function: FunctionId, index: usize) -> Typed {
@@ -155,14 +188,22 @@ impl World {
         if let Some(written) = &parameter.written {
             return self.settled(module, written);
         }
-        match self.handed_to(module, function).map(|(call, place)| (self.called(module, call), call, place)) {
+        match self
+            .handed_to(module, function)
+            .map(|(call, place)| (self.called(module, call), call, place))
+        {
             Some((Called::Method { object, name }, _, 0)) if runs_for_each(&name) => {
                 let list = self.type_of(module, object);
                 let element = match (name.as_str(), index) {
                     ("reduce" | "reduceRight", 1) | ("sort" | "toSorted", 0 | 1) => true,
                     ("reduce" | "reduceRight", _) => return self.unknown(),
                     (_, 0) => true,
-                    (_, 1) => return Typed { module, written: Type::Plain },
+                    (_, 1) => {
+                        return Typed {
+                            module,
+                            written: Type::Plain,
+                        };
+                    }
                     _ => return list,
                 };
                 if element
@@ -194,7 +235,9 @@ impl World {
         }
         let answers = code.answers(function);
         let mut kinds = answers.iter().map(|answer| self.type_of(module, *answer));
-        let Some(first) = kinds.next() else { return self.unknown() };
+        let Some(first) = kinds.next() else {
+            return self.unknown();
+        };
         kinds.fold(first, |first, other| match (&first.written, &other.written) {
             (Type::Plain | Type::Literal, Type::Plain | Type::Literal) => first,
             (Type::Literal, _) => other,

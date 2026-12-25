@@ -20,24 +20,45 @@ impl Ranged {
         if least == most {
             return constant(&least);
         }
-        Ranged { value: Rc::new(value), least, most }
+        Ranged {
+            value: Rc::new(value),
+            least,
+            most,
+        }
     }
 }
 
 pub fn constant(value: &BigInt) -> Ranged {
-    Ranged { value: Rc::new(Arith::Constant(Rational::of_integer(value.clone()))), least: value.clone(), most: value.clone() }
+    Ranged {
+        value: Rc::new(Arith::Constant(Rational::of_integer(value.clone()))),
+        least: value.clone(),
+        most: value.clone(),
+    }
 }
 
 pub fn sum(left: &Ranged, right: &Ranged) -> Ranged {
-    Ranged::of(Arith::Sum(left.value.clone(), right.value.clone()), &left.least + &right.least, &left.most + &right.most)
+    Ranged::of(
+        Arith::Sum(left.value.clone(), right.value.clone()),
+        &left.least + &right.least,
+        &left.most + &right.most,
+    )
 }
 
 pub fn difference(left: &Ranged, right: &Ranged) -> Ranged {
-    Ranged::of(Arith::Difference(left.value.clone(), right.value.clone()), &left.least - &right.most, &left.most - &right.least)
+    Ranged::of(
+        Arith::Difference(left.value.clone(), right.value.clone()),
+        &left.least - &right.most,
+        &left.most - &right.least,
+    )
 }
 
 pub fn product(left: &Ranged, right: &Ranged) -> Ranged {
-    let corners = [&left.least * &right.least, &left.least * &right.most, &left.most * &right.least, &left.most * &right.most];
+    let corners = [
+        &left.least * &right.least,
+        &left.least * &right.most,
+        &left.most * &right.least,
+        &left.most * &right.most,
+    ];
     let least = corners.iter().min().cloned().unwrap_or_default();
     let most = corners.iter().max().cloned().unwrap_or_default();
     Ranged::of(Arith::Product(left.value.clone(), right.value.clone()), least, most)
@@ -52,5 +73,13 @@ pub fn choice(test: &Rc<Bool>, when_true: &Ranged, when_false: &Ranged) -> Range
     if when_true.known().is_some() && when_true.known() == when_false.known() {
         return when_true.clone();
     }
-    Ranged { value: Rc::new(Arith::Choice(test.clone(), when_true.value.clone(), when_false.value.clone())), least, most }
+    Ranged {
+        value: Rc::new(Arith::Choice(
+            test.clone(),
+            when_true.value.clone(),
+            when_false.value.clone(),
+        )),
+        least,
+        most,
+    }
 }

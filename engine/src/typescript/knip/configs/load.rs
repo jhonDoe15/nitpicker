@@ -138,7 +138,11 @@ pub fn strip_json_comments(text: &str) -> String {
         }
         index += 1;
     }
-    let remaining = if comment == Comment::Single { String::new() } else { slice(offset, chars.len()) };
+    let remaining = if comment == Comment::Single {
+        String::new()
+    } else {
+        slice(offset, chars.len())
+    };
     result + &buffer + &remaining
 }
 

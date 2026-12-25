@@ -8,11 +8,18 @@ const NONE: Vec<usize> = Vec::new();
 
 fn lines(rule: &dyn FileRule, name: &str, source: &str) -> Vec<usize> {
     let sources = [("src/lib.rs", "mod a;\n"), ("src/a.rs", source)];
-    run(rule, name, "tokio = \"1\"\nbase = \"1\"\n", &sources).into_iter().map(|(_, line)| line).collect()
+    run(rule, name, "tokio = \"1\"\nbase = \"1\"\n", &sources)
+        .into_iter()
+        .map(|(_, line)| line)
+        .collect()
 }
 
 fn blocking(name: &str, body: &str) -> Vec<usize> {
-    lines(&BlockingCallInAsync, name, &format!("use std::process::Command;\n{body}"))
+    lines(
+        &BlockingCallInAsync,
+        name,
+        &format!("use std::process::Command;\n{body}"),
+    )
 }
 
 #[test]
@@ -66,14 +73,29 @@ fn accepts_calls_that_hold_up_no_other_task() {
 #[test]
 fn leaves_out_programs_a_person_runs() {
     let source = "async fn f() { tokio::spawn(g()); std::thread::sleep(LIMIT); }\n";
-    let sources = [("src/lib.rs", "mod a;\nmod cli;\n"), ("src/a.rs", source), ("src/cli.rs", source)];
+    let sources = [
+        ("src/lib.rs", "mod a;\nmod cli;\n"),
+        ("src/a.rs", source),
+        ("src/cli.rs", source),
+    ];
     let found = run(&BlockingCallInAsync, "by-hand", "tokio = \"1\"\n", &sources);
     assert_eq!(found, vec![("a.rs".to_string(), 1)]);
     let slept = "async fn f() { tokio::spawn(g()); std::thread::sleep(LIMIT); }\n";
-    let sources =
-        [("src/lib.rs", "mod commands;\n"), ("src/commands/mod.rs", "mod a;\n"), ("src/commands/a.rs", slept)];
-    assert_eq!(run(&BlockingCallInAsync, "tool", "tokio = \"1\"\n", &sources), Vec::new());
-    let window = run(&BlockingCallInAsync, "window", "tokio = \"1\"\ntauri = \"2\"\n", &sources);
+    let sources = [
+        ("src/lib.rs", "mod commands;\n"),
+        ("src/commands/mod.rs", "mod a;\n"),
+        ("src/commands/a.rs", slept),
+    ];
+    assert_eq!(
+        run(&BlockingCallInAsync, "tool", "tokio = \"1\"\n", &sources),
+        Vec::new()
+    );
+    let window = run(
+        &BlockingCallInAsync,
+        "window",
+        "tokio = \"1\"\ntauri = \"2\"\n",
+        &sources,
+    );
     assert_eq!(window, vec![("a.rs".to_string(), 1)]);
     let other = "async fn f() { std::thread::sleep(LIMIT); }\n";
     let sources = [("src/lib.rs", "mod a;\n"), ("src/a.rs", other)];
@@ -140,7 +162,11 @@ fn accepts_a_writer_that_is_finished_or_handed_on() {
         "file.read_to_end(&mut out).await?; Ok(()) }",
     ];
     for (name, body) in quiet.iter().enumerate() {
-        assert_eq!(unflushed(&format!("finished-{name}"), &format!("{open}{body}\n")), NONE, "{body}");
+        assert_eq!(
+            unflushed(&format!("finished-{name}"), &format!("{open}{body}\n")),
+            NONE,
+            "{body}"
+        );
     }
     let other = [
         "fn f() { let mut out = std::io::BufWriter::new(std::fs::File::create(P)?); out.write_all(B)?; }\n",
@@ -194,7 +220,11 @@ fn reports_a_future_that_loses_data_when_another_branch_wins() {
         "sock.read_to_end(&mut Vec::new())",
     ];
     for (name, future) in futures.iter().enumerate() {
-        assert_eq!(selected(&format!("lost-{name}"), "{ beat().await; }", future), vec![18], "{future}");
+        assert_eq!(
+            selected(&format!("lost-{name}"), "{ beat().await; }", future),
+            vec![18],
+            "{future}"
+        );
     }
 }
 
@@ -215,14 +245,27 @@ fn accepts_a_future_that_can_be_dropped() {
         "sleep(line.read_u32::<BigEndian>())",
     ];
     for (name, future) in futures.iter().enumerate() {
-        assert_eq!(selected(&format!("kept-{name}"), "{ beat().await; }", future), NONE, "{future}");
+        assert_eq!(
+            selected(&format!("kept-{name}"), "{ beat().await; }", future),
+            NONE,
+            "{future}"
+        );
     }
     let leaving = [
-        "return", "break", "{ stop(); return; }", "panic!()", "anyhow::bail!(1)", "{ Err(e)? }",
+        "return",
+        "break",
+        "{ stop(); return; }",
+        "panic!()",
+        "anyhow::bail!(1)",
+        "{ Err(e)? }",
         "match next { Some(_) => return, None => break }",
     ];
     for (name, tick) in leaving.iter().enumerate() {
-        assert_eq!(selected(&format!("left-{name}"), tick, "sock.read_exact(&mut head)"), NONE, "{tick}");
+        assert_eq!(
+            selected(&format!("left-{name}"), tick, "sock.read_exact(&mut head)"),
+            NONE,
+            "{tick}"
+        );
     }
 }
 
@@ -236,7 +279,11 @@ tokio::select! { _ = t.tick() => {} r = s.read_exact(b) => {} } } }\n";
 let n = tokio::select! { _ = t.tick() => None, r = s.read_u32() => Some(r) };
 let Some(n) = n else { break }; } }\n";
     for (name, source) in [once, own, fresh, chosen].iter().enumerate() {
-        assert_eq!(lines(&CancelUnsafeSelect::default(), &format!("apart-{name}"), source), NONE, "{source}");
+        assert_eq!(
+            lines(&CancelUnsafeSelect::default(), &format!("apart-{name}"), source),
+            NONE,
+            "{source}"
+        );
     }
 }
 
@@ -247,7 +294,11 @@ fn follows_a_helper_in_another_file_and_leaves_a_name_declared_twice() {
 async fn f(s: &mut S) { loop { tokio::select! { _ = t.tick() => {} r = frame(s) => {} } } }\n";
     let twice = format!("#[cfg(unix)]\n{reads}#[cfg(windows)]\n{reads}");
     let found = |name: &str, wire: &str| {
-        let sources = [("src/lib.rs", "mod a;\nmod wire;\n"), ("src/a.rs", races), ("src/wire.rs", wire)];
+        let sources = [
+            ("src/lib.rs", "mod a;\nmod wire;\n"),
+            ("src/a.rs", races),
+            ("src/wire.rs", wire),
+        ];
         run(&CancelUnsafeSelect::default(), name, "tokio = \"1\"\n", &sources)
     };
     assert_eq!(found("across", reads), vec![("a.rs".to_string(), 2)]);

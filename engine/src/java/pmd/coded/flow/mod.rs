@@ -6,8 +6,8 @@ mod span;
 mod types;
 mod visit;
 
-use super::ctx::Ctx;
 use super::Port;
+use super::ctx::Ctx;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -130,7 +130,9 @@ pub fn sym_of(ctx: &Ctx, access: u32) -> Option<Sym> {
     let component = ctx.parent(variable).filter(|parent| ctx.is(*parent, "RecordComponent"));
     if let Some(component) = component.filter(|_| ctx.is(access, "VariableAccess")) {
         let record = ctx.enclosing(component, &["RecordDeclaration"]);
-        let compact = ctx.ancestors(access).find(|at| ctx.is(*at, "CompactConstructorDeclaration"));
+        let compact = ctx
+            .ancestors(access)
+            .find(|at| ctx.is(*at, "CompactConstructorDeclaration"));
         if compact.is_some_and(|compact| ctx.enclosing(compact, &["RecordDeclaration"]) == record) {
             return Some(Sym(variable | FORMAL));
         }
@@ -153,7 +155,9 @@ fn grandparent(ctx: &Ctx, id: u32, up: usize) -> Option<u32> {
 pub fn is_field(ctx: &Ctx, sym: Sym) -> bool {
     let node = sym.node();
     !sym.formal()
-        && (ctx.parent(node).is_some_and(|parent| matches!(ctx.name(parent), "EnumConstant" | "RecordComponent"))
+        && (ctx
+            .parent(node)
+            .is_some_and(|parent| matches!(ctx.name(parent), "EnumConstant" | "RecordComponent"))
             || grandparent(ctx, node, 1).is_some_and(|at| ctx.is(at, "FieldDeclaration")))
 }
 
@@ -189,6 +193,11 @@ pub fn is_foreach_variable(ctx: &Ctx, variable: u32) -> bool {
 }
 
 pub fn initializer(ctx: &Ctx, variable: u32) -> Option<u32> {
-    let declarator = ctx.parent(variable).filter(|parent| ctx.is(*parent, "VariableDeclarator"))?;
-    ctx.kids(declarator).iter().copied().find(|kid| *kid != variable && ctx.is_expression(*kid))
+    let declarator = ctx
+        .parent(variable)
+        .filter(|parent| ctx.is(*parent, "VariableDeclarator"))?;
+    ctx.kids(declarator)
+        .iter()
+        .copied()
+        .find(|kid| *kid != variable && ctx.is_expression(*kid))
 }

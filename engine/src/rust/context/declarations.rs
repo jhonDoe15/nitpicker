@@ -25,8 +25,12 @@ const ENTRY_ATTRIBUTES: &[&str] = &[
 ];
 
 pub fn visibility(file: &SourceFile, item: Node) -> Visibility {
-    let written = named_children(item).into_iter().find(|child| child.kind() == "visibility_modifier");
-    let text: String = written.map(|node| file.text_of(node).split_whitespace().collect()).unwrap_or_default();
+    let written = named_children(item)
+        .into_iter()
+        .find(|child| child.kind() == "visibility_modifier");
+    let text: String = written
+        .map(|node| file.text_of(node).split_whitespace().collect())
+        .unwrap_or_default();
     match text.as_str() {
         "" | "pub(self)" => Visibility::Hidden,
         "pub" => Visibility::Exported,
@@ -45,14 +49,20 @@ pub fn head_name(file: &SourceFile, node: Node) -> Option<String> {
 }
 
 fn attribute_name(attribute: &str) -> &str {
-    let inner = attribute.trim_start_matches('#').trim_start_matches('!').trim_start_matches('[').trim_start();
+    let inner = attribute
+        .trim_start_matches('#')
+        .trim_start_matches('!')
+        .trim_start_matches('[')
+        .trim_start();
     let inner = inner.strip_prefix("unsafe(").unwrap_or(inner);
     let path = inner.split(['(', '=', ']', ')']).next().unwrap_or_default().trim();
     path.rsplit("::").next().unwrap_or(path)
 }
 
 pub fn exposed(file: &SourceFile, item: Node) -> bool {
-    attributes(file, item).iter().any(|found| ENTRY_ATTRIBUTES.contains(&attribute_name(found)))
+    attributes(file, item)
+        .iter()
+        .any(|found| ENTRY_ATTRIBUTES.contains(&attribute_name(found)))
 }
 
 fn contained(file: &SourceFile, kind: Node, aliases: &HashSet<String>) -> bool {
@@ -60,7 +70,9 @@ fn contained(file: &SourceFile, kind: Node, aliases: &HashSet<String>) -> bool {
 }
 
 fn wrapped_fields(file: &SourceFile, item: Node, aliases: &HashSet<String>) -> HashSet<String> {
-    let Some(body) = item.child_by_field_name("body") else { return HashSet::new() };
+    let Some(body) = item.child_by_field_name("body") else {
+        return HashSet::new();
+    };
     if body.kind() == "ordered_field_declaration_list" {
         let mut cursor = body.walk();
         return body
@@ -72,7 +84,11 @@ fn wrapped_fields(file: &SourceFile, item: Node, aliases: &HashSet<String>) -> H
     }
     named_children(body)
         .into_iter()
-        .filter(|field| field.child_by_field_name("type").is_some_and(|kind| contained(file, kind, aliases)))
+        .filter(|field| {
+            field
+                .child_by_field_name("type")
+                .is_some_and(|kind| contained(file, kind, aliases))
+        })
         .filter_map(|field| field.child_by_field_name("name"))
         .map(|name| file.text_of(name).to_string())
         .collect()
@@ -104,6 +120,8 @@ pub fn entry(file: &SourceFile, item: Node) -> bool {
         .into_iter()
         .filter(|child| child.kind() == "function_modifiers")
         .any(|modifiers| file.text_of(modifiers).contains("extern"));
-    let main = item.child_by_field_name("name").is_some_and(|name| file.text_of(name) == "main");
+    let main = item
+        .child_by_field_name("name")
+        .is_some_and(|name| file.text_of(name) == "main");
     exposed(file, item) || foreign || main
 }

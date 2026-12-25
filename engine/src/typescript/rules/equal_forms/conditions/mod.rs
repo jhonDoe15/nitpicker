@@ -84,7 +84,14 @@ pub fn hold<'a>(facts: Facts<'a>, entry: &Entry, node: Node<'a>, env: &Env) -> b
     };
     let list = part("LIST");
     let met = entry.pair.conditions.iter().all(|(hole, conditions)| {
-        part(hole).is_some_and(|part| conditions.iter().all(|condition| is_met(facts, *condition, node, part, list)))
+        part(hole).is_some_and(|part| {
+            conditions
+                .iter()
+                .all(|condition| is_met(facts, *condition, node, part, list))
+        })
     });
-    met && entry.needs.iter().all(|(owner, method)| library::declares(facts, node, owner, method, &part))
+    met && entry
+        .needs
+        .iter()
+        .all(|(owner, method)| library::declares(facts, node, owner, method, &part))
 }

@@ -1,8 +1,8 @@
 //! Per-function and per-class size figures, as `analyzeSource` of the Node analyzer reports them.
-use super::shape::Shape;
 use super::callbacks::{self, Signatures};
-use crate::engine::CONTROL_NESTING_LIMIT;
+use super::shape::Shape;
 use super::{ClassEntry, FunctionEntry};
+use crate::engine::CONTROL_NESTING_LIMIT;
 use oxc_ast::AstKind;
 use oxc_ast::ast::*;
 use oxc_span::{GetSpan, Span};
@@ -24,7 +24,10 @@ fn is_control(kind: AstKind) -> bool {
 
 fn is_else_if(shape: &Shape, index: u32) -> bool {
     match (shape.kind(index), shape.parent_kind(index)) {
-        (AstKind::IfStatement(inner), Some(AstKind::IfStatement(outer))) => outer.alternate.as_ref().is_some_and(|alternate| alternate.span() == inner.span),
+        (AstKind::IfStatement(inner), Some(AstKind::IfStatement(outer))) => outer
+            .alternate
+            .as_ref()
+            .is_some_and(|alternate| alternate.span() == inner.span),
         _ => false,
     }
 }
@@ -82,9 +85,10 @@ fn is_statement(shape: &Shape, index: u32) -> bool {
         | AstKind::ExportFromDeclaration(_)
         | AstKind::TSExportAssignment(_)
         | AstKind::TSNamespaceExportDeclaration(_) => true,
-        AstKind::VariableDeclaration(_) => {
-            !matches!(shape.parent_kind(index), Some(AstKind::ForStatement(_) | AstKind::ForInStatement(_) | AstKind::ForOfStatement(_)))
-        }
+        AstKind::VariableDeclaration(_) => !matches!(
+            shape.parent_kind(index),
+            Some(AstKind::ForStatement(_) | AstKind::ForInStatement(_) | AstKind::ForOfStatement(_))
+        ),
         AstKind::Class(class) => class.r#type == ClassType::ClassDeclaration,
         AstKind::ExportDefaultDeclaration(export) => !matches!(
             export.declaration,
@@ -105,14 +109,22 @@ struct Body {
 
 fn measure(shape: &Shape, index: u32, depth: u32, body: &mut Body) {
     for child in shape.tree.children(index) {
-        let at = if is_header(shape, index, child) { depth - 1 } else { depth };
+        let at = if is_header(shape, index, child) {
+            depth - 1
+        } else {
+            depth
+        };
         if shape.function_like(child) {
             if callbacks::is_list_callback(shape, child) {
                 body.nesting = body.nesting.max(joined(shape, child, at));
             }
             continue;
         }
-        let inside = if is_control(shape.kind(child)) && !is_else_if(shape, child) { at + 1 } else { at };
+        let inside = if is_control(shape.kind(child)) && !is_else_if(shape, child) {
+            at + 1
+        } else {
+            at
+        };
         body.own = body.own.max(inside);
         body.nesting = body.nesting.max(inside);
         body.statements += u32::from(is_statement(shape, child));
@@ -128,7 +140,11 @@ fn joined(shape: &Shape, callback: u32, depth: u32) -> u32 {
         last = next;
     }
     let body = body_metrics(shape, last);
-    if body.own > CONTROL_NESTING_LIMIT || body.nesting == 0 { 0 } else { depth + 1 + body.nesting }
+    if body.own > CONTROL_NESTING_LIMIT || body.nesting == 0 {
+        0
+    } else {
+        depth + 1 + body.nesting
+    }
 }
 
 /// A list callback inside a function is judged with that function, unless its own statements are over the limit.
@@ -148,7 +164,11 @@ fn in_a_body(shape: &Shape, unit: u32) -> bool {
 }
 
 fn body_metrics(shape: &Shape, unit: u32) -> Body {
-    let mut body = Body { statements: 0, own: 0, nesting: 0 };
+    let mut body = Body {
+        statements: 0,
+        own: 0,
+        nesting: 0,
+    };
     if let Some(root) = shape.body(unit) {
         if !shape.function_like(root) {
             measure(shape, root, 0, &mut body);
@@ -173,7 +193,11 @@ fn stray_semicolons(shape: &Shape, class: &Class) -> u32 {
                     ClassElement::StaticBlock(_) => false,
                     _ => true,
                 };
-                (span.start as usize, span.end as usize, owns && text[span.end as usize - 1] != b';')
+                (
+                    span.start as usize,
+                    span.end as usize,
+                    owns && text[span.end as usize - 1] != b';',
+                )
             }
             None => (end, end, false),
         };
@@ -232,7 +256,11 @@ pub fn entries(shape: &Shape, names: &HashMap<u32, String>, display: &str) -> (V
             let start = lines.line(shape.start(index));
             let end = lines.line(shape.end(index));
             let parameters = chain.iter().map(|link| shape.parameters(*link)).max().unwrap_or(0);
-            let fixed_by_type = parameters > 0 && chain.iter().filter(|link| shape.parameters(**link) == parameters).all(|link| signatures.fixes(shape, *link));
+            let fixed_by_type = parameters > 0
+                && chain
+                    .iter()
+                    .filter(|link| shape.parameters(**link) == parameters)
+                    .all(|link| signatures.fixes(shape, *link));
             functions.push((
                 shape.start(index),
                 index,
@@ -258,17 +286,28 @@ pub fn entries(shape: &Shape, names: &HashMap<u32, String>, display: &str) -> (V
                 index,
                 ClassEntry {
                     source: display.to_string(),
-                    class: class.id.as_ref().map_or_else(|| "<anonymous>".to_string(), |id| id.name.to_string()),
+                    class: class
+                        .id
+                        .as_ref()
+                        .map_or_else(|| "<anonymous>".to_string(), |id| id.name.to_string()),
                     start,
                     end,
                     lines: end - start + 1,
                     members: listed + stray_semicolons(shape, class),
-                    methods: class.body.body.iter().filter(|member| matches!(member, ClassElement::MethodDefinition(_))).count() as u32,
+                    methods: class
+                        .body
+                        .body
+                        .iter()
+                        .filter(|member| matches!(member, ClassElement::MethodDefinition(_)))
+                        .count() as u32,
                 },
             ));
         }
     }
     functions.sort_by_key(|(start, index, _)| (*start, *index));
     classes.sort_by_key(|(start, index, _)| (*start, *index));
-    (functions.into_iter().map(|(_, _, entry)| entry).collect(), classes.into_iter().map(|(_, _, entry)| entry).collect())
+    (
+        functions.into_iter().map(|(_, _, entry)| entry).collect(),
+        classes.into_iter().map(|(_, _, entry)| entry).collect(),
+    )
 }

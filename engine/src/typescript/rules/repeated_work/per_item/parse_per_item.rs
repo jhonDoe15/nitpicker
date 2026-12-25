@@ -2,7 +2,7 @@
 //! from `no-repeated-parse-per-item.mts`.
 use super::parsers::{local_function, parser_verdict};
 use crate::typescript::rules::Context;
-use crate::typescript::rules::repeated_runs::invariance::{open_repeat, Repeat};
+use crate::typescript::rules::repeated_runs::invariance::{Repeat, open_repeat};
 use crate::typescript::rules::repeated_runs::member_name;
 use crate::typescript::rules::repeated_work::{first_def, reads_memo, text_of};
 use crate::typescript::rules::support::scope::Scopes;
@@ -12,7 +12,9 @@ const RULE: &str = "no-repeated-parse-per-item";
 const SHARED_FIELDS: &[&str] = &["category", "code", "kind", "message", "rule", "ruleId", "tool", "type"];
 
 fn shared_field(scopes: &Scopes, node: Node, repeat: Repeat) -> Option<String> {
-    let object = node.node("object").filter(|object| node.is("MemberExpression") && !node.flag("computed") && object.is("Identifier"))?;
+    let object = node
+        .node("object")
+        .filter(|object| node.is("MemberExpression") && !node.flag("computed") && object.is("Identifier"))?;
     let name = member_name(node).filter(|name| SHARED_FIELDS.contains(&name.as_str()))?;
     let local = first_def(scopes, object).is_some_and(|definition| repeat.node.contains(definition.name));
     local.then_some(name)
@@ -22,7 +24,9 @@ fn shared_field(scopes: &Scopes, node: Node, repeat: Repeat) -> Option<String> {
 fn parse_step<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<(bool, Node<'s>)> {
     let function = local_function(scopes, call.node("callee")?)?;
     let arguments = call.list("arguments");
-    let [Some(argument)] = arguments.as_slice() else { return None };
+    let [Some(argument)] = arguments.as_slice() else {
+        return None;
+    };
     let verdict = parser_verdict(scopes, function);
     verdict.pure.then_some((verdict.parses, *argument))
 }
@@ -43,7 +47,9 @@ fn parse_chain<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<(bool, Nod
 
 fn is_outermost(scopes: &Scopes, call: Node) -> bool {
     let Some(parent) = call.parent() else { return true };
-    !parent.is("CallExpression") || parent.list("arguments").first().copied().flatten() != Some(call) || parse_chain(scopes, parent).is_none()
+    !parent.is("CallExpression")
+        || parent.list("arguments").first().copied().flatten() != Some(call)
+        || parse_chain(scopes, parent).is_none()
 }
 
 pub fn check(context: &mut Context) {
@@ -55,7 +61,9 @@ pub fn check(context: &mut Context) {
         if !is_outermost(scopes, call) {
             continue;
         }
-        let field = parse_chain(scopes, call).filter(|(parses, _)| *parses).and_then(|(_, input)| shared_field(scopes, input, repeat));
+        let field = parse_chain(scopes, call)
+            .filter(|(parses, _)| *parses)
+            .and_then(|(_, input)| shared_field(scopes, input, repeat));
         let Some(field) = field else { continue };
         let input = call.list("arguments").first().copied().flatten();
         let memo = input.is_some_and(|input| {

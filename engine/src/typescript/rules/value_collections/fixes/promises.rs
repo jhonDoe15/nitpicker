@@ -5,7 +5,14 @@ use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::{has_comment_in, text_of};
 use crate::typescript::rules::support::view::Node;
 
-const UNARY_LEVEL: &[&str] = &["Identifier", "CallExpression", "MemberExpression", "ChainExpression", "NewExpression", "ThisExpression"];
+const UNARY_LEVEL: &[&str] = &[
+    "Identifier",
+    "CallExpression",
+    "MemberExpression",
+    "ChainExpression",
+    "NewExpression",
+    "ThisExpression",
+];
 
 fn has_transaction(text: &str) -> bool {
     text.to_lowercase().replace('\u{17F}', "s").contains("transaction")
@@ -14,9 +21,13 @@ fn has_transaction(text: &str) -> bool {
 /// `isTransactional`: a call whose callee mentions a transaction, or a node with such a decorator.
 fn is_transactional(context: &Context, node: Node) -> bool {
     if node.is("CallExpression") {
-        return node.node("callee").is_some_and(|callee| has_transaction(text_of(context, callee)));
+        return node
+            .node("callee")
+            .is_some_and(|callee| has_transaction(text_of(context, callee)));
     }
-    node.nodes("decorators").into_iter().any(|decorator| has_transaction(text_of(context, decorator)))
+    node.nodes("decorators")
+        .into_iter()
+        .any(|decorator| has_transaction(text_of(context, decorator)))
 }
 
 fn writes_anything(list: Node) -> bool {
@@ -34,8 +45,17 @@ fn writes_anything(list: Node) -> bool {
 
 /// `mayRunTogether`: `Promise` is the global, no transaction holds the call and no promise writes anything.
 pub fn may_run_together(context: &Context, call: Node) -> bool {
-    let Some(list) = call.nodes("arguments").first().copied().filter(|list| list.is("ArrayExpression")) else { return false };
-    is_global_name(context, call, "Promise") && !call.ancestors().any(|ancestor| is_transactional(context, ancestor)) && !writes_anything(list)
+    let Some(list) = call
+        .nodes("arguments")
+        .first()
+        .copied()
+        .filter(|list| list.is("ArrayExpression"))
+    else {
+        return false;
+    };
+    is_global_name(context, call, "Promise")
+        && !call.ancestors().any(|ancestor| is_transactional(context, ancestor))
+        && !writes_anything(list)
 }
 
 /// `dropAwaitFix`: removes the `await` keyword and the space after it.
@@ -46,14 +66,22 @@ pub fn drop_await_fix(context: &Context, element: Node) -> Option<Vec<Edit>> {
 
 /// `awaitPromiseFix`: `await Promise.all([p]);` as a statement becomes `await p;`.
 pub fn await_promise_fix(context: &Context, call: Node, only: Node) -> Option<Vec<Edit>> {
-    let awaited = call.parent().filter(|awaited| awaited.is("AwaitExpression") && awaited.node("argument") == Some(call))?;
-    if !awaited.parent().is_some_and(|statement| statement.is("ExpressionStatement"))
+    let awaited = call
+        .parent()
+        .filter(|awaited| awaited.is("AwaitExpression") && awaited.node("argument") == Some(call))?;
+    if !awaited
+        .parent()
+        .is_some_and(|statement| statement.is("ExpressionStatement"))
         || !is_global_name(context, call, "Promise")
         || has_comment_in(context, call.start(), call.end())
     {
         return None;
     }
     let text = text_of(context, only);
-    let text = if UNARY_LEVEL.contains(&only.kind()) { text.to_string() } else { format!("({text})") };
+    let text = if UNARY_LEVEL.contains(&only.kind()) {
+        text.to_string()
+    } else {
+        format!("({text})")
+    };
     Some(vec![Edit::replace(call.start(), call.end(), text)])
 }

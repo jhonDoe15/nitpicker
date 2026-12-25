@@ -19,11 +19,18 @@ fn exits(statement: &Statement) -> bool {
 
 /// The member of a written object type that the name has, typed `never`.
 fn never(member: &TSType, name: &str) -> bool {
-    let TSType::TSTypeLiteral(literal) = member else { return false };
+    let TSType::TSTypeLiteral(literal) = member else {
+        return false;
+    };
     literal.members.iter().any(|signature| {
-        let TSSignature::TSPropertySignature(property) = signature else { return false };
+        let TSSignature::TSPropertySignature(property) = signature else {
+            return false;
+        };
         let named = property.key.static_name().is_some_and(|key| key == name);
-        let annotated = property.type_annotation.as_ref().map(|annotation| &annotation.type_annotation);
+        let annotated = property
+            .type_annotation
+            .as_ref()
+            .map(|annotation| &annotation.type_annotation);
         named && matches!(annotated, Some(TSType::TSNeverKeyword(_)))
     })
 }
@@ -47,22 +54,30 @@ impl<'b> Guards<'_, '_, 'b> {
     /// The test asks for one or both of the inputs and for nothing else.
     fn only_asks(&self, test: &Expression<'b>) -> bool {
         let terms = self.terms(test, true);
-        terms.iter().all(|term| matches!(&term.kind, Kind::Has(path) if self.both.contains(&path)))
+        terms
+            .iter()
+            .all(|term| matches!(&term.kind, Kind::Has(path) if self.both.contains(&path)))
     }
 
     fn denied(&self, test: &Expression<'b>, positive: bool) -> bool {
         let terms = self.terms(test, positive);
-        terms.iter().any(|term| matches!(&term.kind, Kind::Lacks(path) if self.both.contains(&path)))
+        terms
+            .iter()
+            .any(|term| matches!(&term.kind, Kind::Lacks(path) if self.both.contains(&path)))
     }
 
     fn earlier(&self, statements: &[Statement<'b>], at: Span) -> bool {
-        statements.iter().take_while(|statement| statement.span().end <= at.start).any(|statement| match statement {
-            Statement::IfStatement(branch) => {
-                exits(&branch.consequent) && (self.only_asks(&branch.test) || self.compares_both(&branch.test, true))
-            }
-            Statement::ExpressionStatement(written) => self.asserted(&written.expression),
-            _ => false,
-        })
+        statements
+            .iter()
+            .take_while(|statement| statement.span().end <= at.start)
+            .any(|statement| match statement {
+                Statement::IfStatement(branch) => {
+                    exits(&branch.consequent)
+                        && (self.only_asks(&branch.test) || self.compares_both(&branch.test, true))
+                }
+                Statement::ExpressionStatement(written) => self.asserted(&written.expression),
+                _ => false,
+            })
     }
 
     /// Which input a yes-or-no question such as `!!a`, `!a` or `a == null` is about, and whether yes means given.
@@ -89,11 +104,16 @@ impl<'b> Guards<'_, '_, 'b> {
 
     /// `if (!!a === !!b) throw` leaves only the cases where exactly one is given.
     fn compares_both(&self, test: &Expression<'b>, equal: bool) -> bool {
-        let Expression::BinaryExpression(comparison) = test.get_inner_expression() else { return false };
+        let Expression::BinaryExpression(comparison) = test.get_inner_expression() else {
+            return false;
+        };
         if !comparison.operator.is_equality() {
             return false;
         }
-        let written_equal = matches!(comparison.operator, BinaryOperator::Equality | BinaryOperator::StrictEquality);
+        let written_equal = matches!(
+            comparison.operator,
+            BinaryOperator::Equality | BinaryOperator::StrictEquality
+        );
         let (Some(first), Some(second)) = (self.presence(&comparison.left), self.presence(&comparison.right)) else {
             return false;
         };
@@ -102,12 +122,16 @@ impl<'b> Guards<'_, '_, 'b> {
 
     /// `invariant(!(a && b))` and `assert(..)` throw when both are given.
     fn asserted(&self, expression: &Expression<'b>) -> bool {
-        let Expression::CallExpression(call) = expression.get_inner_expression() else { return false };
+        let Expression::CallExpression(call) = expression.get_inner_expression() else {
+            return false;
+        };
         let callee = self.inputs.nodes.text(call.callee.span());
         if !matches!(callee, "invariant" | "assert" | "assert.ok") {
             return false;
         }
-        let Some(test) = call.arguments.first().and_then(Argument::as_expression) else { return false };
+        let Some(test) = call.arguments.first().and_then(Argument::as_expression) else {
+            return false;
+        };
         let failing = self.terms(test, false);
         let asks = |term: &Term| matches!(&term.kind, Kind::Has(path) if self.both.contains(&path));
         failing.iter().all(asks) || self.compares_both(test, false)
@@ -122,9 +146,14 @@ impl<'b> Guards<'_, '_, 'b> {
             None => "",
         });
         self.inputs.nodes.semantic.nodes().iter().any(|node| {
-            let AstKind::TSUnionType(union) = node.kind() else { return false };
-            let refused: Vec<[bool; 2]> =
-                union.types.iter().map(|member| [never(member, first), never(member, second)]).collect();
+            let AstKind::TSUnionType(union) = node.kind() else {
+                return false;
+            };
+            let refused: Vec<[bool; 2]> = union
+                .types
+                .iter()
+                .map(|member| [never(member, first), never(member, second)])
+                .collect();
             refused.iter().all(|[a, b]| a != b) && [0, 1].iter().all(|side| refused.iter().any(|each| each[*side]))
         })
     }
@@ -180,6 +209,8 @@ fn set_later(inputs: &Inputs, id: NodeId, end: u32, key: &str) -> bool {
 pub fn handled(inputs: &Inputs, id: NodeId, object: &ObjectExpression, key: &str, both: [&Path; 2]) -> bool {
     let nodes = inputs.nodes.semantic.nodes();
     let guards = Guards { inputs, both };
-    let guarded = nodes.ancestor_ids(id).any(|above| guards.around(nodes.kind(above), object.span));
+    let guarded = nodes
+        .ancestor_ids(id)
+        .any(|above| guards.around(nodes.kind(above), object.span));
     guarded || guards.one_of_a_union() || set_later(inputs, id, object.span.end, key)
 }

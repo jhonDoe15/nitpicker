@@ -20,7 +20,10 @@ fn rule_file(name: &str) -> Option<PathBuf> {
             let path = entry.path();
             if path.is_dir() {
                 pending.push(path);
-            } else if path.file_name().is_some_and(|file| file.to_string_lossy() == format!("{name}.xml")) {
+            } else if path
+                .file_name()
+                .is_some_and(|file| file.to_string_lossy() == format!("{name}.xml"))
+            {
                 return Some(path);
             }
         }
@@ -51,7 +54,12 @@ fn rule(name: &str) -> serde_json::Value {
     let property = regex::Regex::new(r#"<property name="(\w+)" type="(\w+)" value="([^"]*)""#).expect("pattern");
     let properties: serde_json::Map<String, serde_json::Value> = property
         .captures_iter(&text)
-        .map(|found| (found[1].to_string(), serde_json::json!({"type": &found[2], "value": &found[3]})))
+        .map(|found| {
+            (
+                found[1].to_string(),
+                serde_json::json!({"type": &found[2], "value": &found[3]}),
+            )
+        })
         .collect();
     serde_json::json!({"name": name, "xpath": xpath, "message": name, "properties": properties})
 }
@@ -59,8 +67,12 @@ fn rule(name: &str) -> serde_json::Value {
 /// A rule that marks lines the context facts clear for a tool outside the engine, as a Java run sends it.
 fn mark_rule(name: &str) -> serde_json::Value {
     let file = manifest().join("../languages/java/builds/rulesets/engine/marks/context-marks.json");
-    let marks: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(file).expect("marks")).expect("json");
-    let mark = marks.into_iter().find(|mark| mark["name"] == name).unwrap_or_else(|| panic!("no mark {name}"));
+    let marks: Vec<serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(file).expect("marks")).expect("json");
+    let mark = marks
+        .into_iter()
+        .find(|mark| mark["name"] == name)
+        .unwrap_or_else(|| panic!("no mark {name}"));
     serde_json::json!({"name": name, "xpath": mark["xpath"], "message": name, "properties": {}})
 }
 
@@ -95,8 +107,13 @@ fn lines_against(fixture: &str, name: &str, rule: serde_json::Value, more: &[&st
         .args(more)
         .output()
         .expect("run nitpicker-engine");
-    assert!(output.status.success(), "engine failed: {}", String::from_utf8_lossy(&output.stderr));
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    assert!(
+        output.status.success(),
+        "engine failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<(String, u64)> = report["findings"]
         .as_array()
@@ -104,7 +121,11 @@ fn lines_against(fixture: &str, name: &str, rule: serde_json::Value, more: &[&st
         .iter()
         .map(|finding| {
             assert_eq!(finding["rule"], name, "unexpected row {finding}");
-            let file = Path::new(finding["file"].as_str().expect("file")).file_name().expect("name").to_string_lossy().to_string();
+            let file = Path::new(finding["file"].as_str().expect("file"))
+                .file_name()
+                .expect("name")
+                .to_string_lossy()
+                .to_string();
             (file, finding["line"].as_u64().expect("line"))
         })
         .collect();
@@ -124,14 +145,20 @@ fn spring_immutable_beans_leaves_injected_fields_alone() {
 /// runtime method, and one only constructors write, which can be `final`.
 #[test]
 fn spring_immutable_beans_leaves_lifecycle_writes_alone() {
-    assert_eq!(lines("bean-lifecycle", "SpringImmutableBeans"), ["Lifecycle.java:13", "Lifecycle.java:14", "Lifecycle.java:15"]);
+    assert_eq!(
+        lines("bean-lifecycle", "SpringImmutableBeans"),
+        ["Lifecycle.java:13", "Lifecycle.java:14", "Lifecycle.java:15"]
+    );
 }
 
 /// A write of the field's name through another receiver, or in a method that also declares a local of that name, is a
 /// write at no known moment, so the field is still reported; a field only set-up code writes is not.
 #[test]
 fn spring_immutable_beans_counts_writes_it_cannot_place() {
-    assert_eq!(lines("bean-receivers", "SpringImmutableBeans"), ["Receivers.java:8", "Receivers.java:9"]);
+    assert_eq!(
+        lines("bean-receivers", "SpringImmutableBeans"),
+        ["Receivers.java:8", "Receivers.java:9"]
+    );
 }
 
 /// A field of a `@ConfigurationProperties` class that only its setters write is bound once at start-up and is not
@@ -143,21 +170,35 @@ fn spring_immutable_beans_leaves_bound_properties_alone() {
 
 #[test]
 fn spring_immutable_beans_leaves_fields_tests_set_reflectively_alone() {
-    assert_eq!(lines("bean-test-writes", "SpringImmutableBeans"), ["Sender.java:9", "Sender.java:10"]);
+    assert_eq!(
+        lines("bean-test-writes", "SpringImmutableBeans"),
+        ["Sender.java:9", "Sender.java:10"]
+    );
 }
 
 /// A private field a test source sets by name with a reflective write cannot be `final` (#4244). Still reported: the
 /// fields no test writes.
 #[test]
 fn field_can_be_final_leaves_fields_tests_set_reflectively_alone() {
-    assert_eq!(lines("field-test-writes", "FieldCanBeFinal"), ["Pricing.java:7", "Pricing.java:9"]);
+    assert_eq!(
+        lines("field-test-writes", "FieldCanBeFinal"),
+        ["Pricing.java:7", "Pricing.java:9"]
+    );
 }
 
 /// A real clock read that only fills a fixture or is read back unchanged does not make a test depend on when it runs
 /// (#4277). Still reported: a read an assertion compares with what the subject computed, directly or through a variable.
 #[test]
 fn real_clock_in_test_reports_only_compared_reads() {
-    assert_eq!(lines("clock-fillers", "RealClockInTest"), ["ClockTest.java:26", "ClockTest.java:30", "ClockTest.java:36", "ClockTest.java:43"]);
+    assert_eq!(
+        lines("clock-fillers", "RealClockInTest"),
+        [
+            "ClockTest.java:26",
+            "ClockTest.java:30",
+            "ClockTest.java:36",
+            "ClockTest.java:43"
+        ]
+    );
 }
 
 /// A `volatile` bean field every write of which is a plain store is a visible concurrency choice and is not reported
@@ -165,7 +206,10 @@ fn real_clock_in_test_reports_only_compared_reads() {
 /// atomic, which can be `final`.
 #[test]
 fn spring_immutable_beans_leaves_plain_volatile_stores_alone() {
-    assert_eq!(lines("bean-volatile", "SpringImmutableBeans"), ["Limits.java:9", "Limits.java:10", "Limits.java:11", "Limits.java:12"]);
+    assert_eq!(
+        lines("bean-volatile", "SpringImmutableBeans"),
+        ["Limits.java:9", "Limits.java:10", "Limits.java:11", "Limits.java:12"]
+    );
 }
 
 /// A bean made anew for each use, request, session, step or job is not shared between callers, so its fields may change.
@@ -188,7 +232,10 @@ fn spring_immutable_beans_reports_application_scoped_beans() {
 /// constant still means one shared bean.
 #[test]
 fn spring_bean_collection_state_reads_the_scope_like_immutable_beans() {
-    assert_eq!(lines("bean-scope-collections", "SpringBeanCollectionState"), ["Scoped.java:14", "Scoped.java:22"]);
+    assert_eq!(
+        lines("bean-scope-collections", "SpringBeanCollectionState"),
+        ["Scoped.java:14", "Scoped.java:22"]
+    );
 }
 
 /// A plain collection of a bean filled only by set-up code is not reported (#4233): an `@Autowired` method, a lambda a
@@ -197,7 +244,10 @@ fn spring_bean_collection_state_reads_the_scope_like_immutable_beans() {
 /// executor changes.
 #[test]
 fn spring_bean_collection_state_leaves_set_up_writes_alone() {
-    assert_eq!(lines("bean-collections", "SpringBeanCollectionState"), ["Handlers.java:19", "Handlers.java:20"]);
+    assert_eq!(
+        lines("bean-collections", "SpringBeanCollectionState"),
+        ["Handlers.java:19", "Handlers.java:20"]
+    );
 }
 
 /// A client built in `@PostConstruct`, `afterPropertiesSet` or a private helper only they call is built once and is
@@ -225,7 +275,10 @@ fn spring_no_post_construct_io_leaves_client_builds_alone() {
 /// (#4175). Still reported: a class that also looks up a single bean, and one that enumerates beans at runtime.
 #[test]
 fn spring_no_service_locator_leaves_start_up_enumeration_alone() {
-    assert_eq!(lines("service-locator", "SpringNoServiceLocator"), ["Registrar.java:30", "Registrar.java:49"]);
+    assert_eq!(
+        lines("service-locator", "SpringNoServiceLocator"),
+        ["Registrar.java:30", "Registrar.java:49"]
+    );
 }
 
 /// An `InterruptedException` handler that restores the interrupt flag is a shutdown signal, and its log call is not
@@ -233,7 +286,10 @@ fn spring_no_service_locator_leaves_start_up_enumeration_alone() {
 /// other exception types, a multi-catch included.
 #[test]
 fn catch_log_without_exception_leaves_restored_interrupts_alone() {
-    assert_eq!(lines("interrupts", "CatchLogWithoutException"), ["Worker.java:23", "Worker.java:32", "Worker.java:42"]);
+    assert_eq!(
+        lines("interrupts", "CatchLogWithoutException"),
+        ["Worker.java:23", "Worker.java:32", "Worker.java:42"]
+    );
 }
 
 /// A worker's loop that runs until it is told to stop (`true`, a boolean field, `isShutdown()`, `isInterrupted()`) is
@@ -241,7 +297,15 @@ fn catch_log_without_exception_leaves_restored_interrupts_alone() {
 /// batch the worker took, the same loop in a method no worker runs, and a loop that leaves on what it read.
 #[test]
 fn io_call_in_loop_leaves_worker_polling_loops_alone() {
-    assert_eq!(lines("poll-loops", "IoCallInLoop"), ["Workers.java:45", "Workers.java:53", "Workers.java:60", "Workers.java:70"]);
+    assert_eq!(
+        lines("poll-loops", "IoCallInLoop"),
+        [
+            "Workers.java:45",
+            "Workers.java:53",
+            "Workers.java:60",
+            "Workers.java:70"
+        ]
+    );
 }
 
 /// A private helper counts as set-up code only when set-up code is all that calls it: a call through another receiver
@@ -249,7 +313,10 @@ fn io_call_in_loop_leaves_worker_polling_loops_alone() {
 /// when a terminal call of the same chain pulls it through there.
 #[test]
 fn spring_bean_collection_state_places_helpers_and_stream_steps() {
-    assert_eq!(lines("bean-helpers", "SpringBeanCollectionState"), ["Helpers.java:12", "Helpers.java:13"]);
+    assert_eq!(
+        lines("bean-helpers", "SpringBeanCollectionState"),
+        ["Helpers.java:12", "Helpers.java:13"]
+    );
 }
 
 /// A get-then-set on an atomic in a hook that runs once, on one thread, when the application has started (a runner, a
@@ -257,7 +324,10 @@ fn spring_bean_collection_state_places_helpers_and_stream_steps() {
 /// a per-request method, in `@PostConstruct` (a scoped bean runs it once per instance) and in a lambda a thread runs.
 #[test]
 fn atomic_get_then_set_leaves_start_up_hooks_alone() {
-    assert_eq!(lines("atomic-startup", "AtomicGetThenSet"), ["Reloader.java:34", "Reloader.java:58", "Reloader.java:66"]);
+    assert_eq!(
+        lines("atomic-startup", "AtomicGetThenSet"),
+        ["Reloader.java:34", "Reloader.java:58", "Reloader.java:66"]
+    );
 }
 
 /// A private static collection that only class initialisation (a static initializer, or a private helper only it calls)
@@ -265,7 +335,10 @@ fn atomic_get_then_set_leaves_start_up_hooks_alone() {
 /// runtime method fills, one filled lazily on a request path, one handed to another method, and a public one.
 #[test]
 fn mutable_static_collection_leaves_start_up_fills_alone() {
-    assert_eq!(lines("static-fills", "MutableStaticCollection"), ["Lists.java:15", "Lists.java:16", "Lists.java:17", "Lists.java:52"]);
+    assert_eq!(
+        lines("static-fills", "MutableStaticCollection"),
+        ["Lists.java:15", "Lists.java:16", "Lists.java:17", "Lists.java:52"]
+    );
 }
 
 /// A thread started once, in a start-up hook (`Lifecycle.start`, a runner), is marked so its forbidden-apis
@@ -273,7 +346,10 @@ fn mutable_static_collection_leaves_start_up_fills_alone() {
 #[test]
 fn a_thread_started_at_start_up_is_marked() {
     let name = "NitpickerMarkStartUpThread";
-    assert_eq!(lines_of("thread-marks", name, mark_rule(name)), ["Workers.java:20", "Workers.java:48"]);
+    assert_eq!(
+        lines_of("thread-marks", name, mark_rule(name)),
+        ["Workers.java:20", "Workers.java:48"]
+    );
 }
 
 /// A sleep that paces a worker's polling loop, waits in a shutdown drain loop, or backs off in a retry loop of at most
@@ -283,7 +359,13 @@ fn a_thread_started_at_start_up_is_marked() {
 #[test]
 fn a_pacing_or_backoff_sleep_is_marked() {
     let name = "NitpickerMarkPacedSleep";
-    let expected = ["Workers.java:64", "Workers.java:92", "Workers.java:106", "Workers.java:155", "Workers.java:197"];
+    let expected = [
+        "Workers.java:64",
+        "Workers.java:92",
+        "Workers.java:106",
+        "Workers.java:155",
+        "Workers.java:197",
+    ];
     assert_eq!(lines_of("thread-marks", name, mark_rule(name)), expected);
 }
 
@@ -293,7 +375,13 @@ fn a_pacing_or_backoff_sleep_is_marked() {
 /// class with no stereotype or of a bean class with two constructors, which the container does not pick on its own.
 #[test]
 fn optional_as_field_or_parameter_leaves_injection_points_alone() {
-    let expected = ["Wiring.java:13", "Wiring.java:16", "Wiring.java:23", "Wiring.java:35", "Wiring.java:42"];
+    let expected = [
+        "Wiring.java:13",
+        "Wiring.java:16",
+        "Wiring.java:23",
+        "Wiring.java:35",
+        "Wiring.java:42",
+    ];
     assert_eq!(lines("injection-points", "OptionalAsFieldOrParameter"), expected);
 }
 
@@ -324,7 +412,19 @@ fn spring_unused_context_leaves_context_loads_alone() {
 /// Still reported: a copy on every pass, before a `continue` or a `switch`'s own `break`, and per stream element.
 #[test]
 fn loop_invariant_copy_leaves_copies_on_the_way_out_alone() {
-    assert_eq!(lines("leaving-copies", "LoopInvariantCopy"), ["Copies.java:27", "Copies.java:34", "Copies.java:44", "Copies.java:54", "Copies.java:62", "Copies.java:72", "Copies.java:81", "Copies.java:93"]);
+    assert_eq!(
+        lines("leaving-copies", "LoopInvariantCopy"),
+        [
+            "Copies.java:27",
+            "Copies.java:34",
+            "Copies.java:44",
+            "Copies.java:54",
+            "Copies.java:62",
+            "Copies.java:72",
+            "Copies.java:81",
+            "Copies.java:93"
+        ]
+    );
 }
 
 /// A loop over an enum's constants, or over a list whose size was asserted, always runs (#4114); a loop over a
@@ -353,7 +453,16 @@ fn call_kind_answers_for_jdk_and_library_callees() {
 #[test]
 fn io_call_in_loop_asks_the_kind_table_about_library_callees() {
     let found = lines_with_classpath("call-kinds", "IoCallInLoop", rule("IoCallInLoop"));
-    assert_eq!(found, ["Calls.java:21", "Calls.java:27", "Calls.java:33", "Calls.java:45", "Calls.java:51"]);
+    assert_eq!(
+        found,
+        [
+            "Calls.java:21",
+            "Calls.java:27",
+            "Calls.java:33",
+            "Calls.java:45",
+            "Calls.java:51"
+        ]
+    );
 }
 
 /// A query in a branch that always returns, throws or breaks out of every loop runs once (#5831). Still reported: a
@@ -361,9 +470,16 @@ fn io_call_in_loop_asks_the_kind_table_about_library_callees() {
 /// and a loop in a callback that runs per item.
 #[test]
 fn io_call_in_loop_leaves_branches_that_leave_the_loop_alone() {
-    let source = std::fs::read_to_string(manifest().join("tests/fixtures/context-facts/leaving-loops/Leaving.java")).expect("source");
-    let first_going_on = source.lines().position(|line| line.contains("Note everyNote(")).expect("method");
-    let queries = source.lines().enumerate().filter(|(at, line)| *at > first_going_on && line.contains("notes.findById("));
+    let source = std::fs::read_to_string(manifest().join("tests/fixtures/context-facts/leaving-loops/Leaving.java"))
+        .expect("source");
+    let first_going_on = source
+        .lines()
+        .position(|line| line.contains("Note everyNote("))
+        .expect("method");
+    let queries = source
+        .lines()
+        .enumerate()
+        .filter(|(at, line)| *at > first_going_on && line.contains("notes.findById("));
     let expected: Vec<String> = queries.map(|(at, _)| format!("Leaving.java:{}", at + 1)).collect();
     assert_eq!(expected.len(), 15);
     assert_eq!(lines("leaving-loops", "IoCallInLoop"), expected);

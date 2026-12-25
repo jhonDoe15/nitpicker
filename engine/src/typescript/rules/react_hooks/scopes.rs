@@ -3,8 +3,20 @@
 use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::Node;
 
-pub const FUNCTIONS: [&str; 5] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "TSDeclareFunction", "TSEmptyBodyFunctionExpression"];
-const FUNCTION_TYPES: [&str; 5] = ["TSFunctionType", "TSConstructorType", "TSCallSignatureDeclaration", "TSConstructSignatureDeclaration", "TSMethodSignature"];
+pub const FUNCTIONS: [&str; 5] = [
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "TSDeclareFunction",
+    "TSEmptyBodyFunctionExpression",
+];
+const FUNCTION_TYPES: [&str; 5] = [
+    "TSFunctionType",
+    "TSConstructorType",
+    "TSCallSignatureDeclaration",
+    "TSConstructSignatureDeclaration",
+    "TSMethodSignature",
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Kind {
@@ -42,7 +54,9 @@ impl Scope<'_> {
 }
 
 fn lexical(declaration: Option<Node>) -> bool {
-    declaration.is_some_and(|declaration| declaration.is("VariableDeclaration") && declaration.text("kind").as_deref() != Some("var"))
+    declaration.is_some_and(|declaration| {
+        declaration.is("VariableDeclaration") && declaration.text("kind").as_deref() != Some("var")
+    })
 }
 
 fn holds(parent: Node, key: &str, child: Node) -> bool {
@@ -63,7 +77,13 @@ fn opened<'v>(parent: Node<'v>, child: Node<'v>, module: bool) -> Option<Scope<'
             true => None,
             false => scope(Kind::Function),
         },
-        "BlockStatement" if parent.parent().is_some_and(|holder| FUNCTIONS.contains(&holder.kind()) && holds(holder, "body", parent)) => None,
+        "BlockStatement"
+            if parent
+                .parent()
+                .is_some_and(|holder| FUNCTIONS.contains(&holder.kind()) && holds(holder, "body", parent)) =>
+        {
+            None
+        }
         "BlockStatement" => scope(Kind::Block),
         "ForStatement" if lexical(parent.node("init")) => scope(Kind::For),
         "ForInStatement" | "ForOfStatement" if lexical(parent.node("left")) => scope(Kind::For),
@@ -73,18 +93,30 @@ fn opened<'v>(parent: Node<'v>, child: Node<'v>, module: bool) -> Option<Scope<'
         "ClassDeclaration" | "ClassExpression" if listed(parent, "decorators", child) => None,
         "ClassDeclaration" if holds(parent, "id", child) => None,
         "ClassDeclaration" | "ClassExpression" => scope(Kind::Class),
-        "PropertyDefinition" | "AccessorProperty" if holds(parent, "value", child) => Some(Scope { kind: Kind::ClassFieldInitializer, block: child }),
+        "PropertyDefinition" | "AccessorProperty" if holds(parent, "value", child) => Some(Scope {
+            kind: Kind::ClassFieldInitializer,
+            block: child,
+        }),
         "StaticBlock" => scope(Kind::ClassStaticBlock),
         "TSModuleDeclaration" if holds(parent, "body", child) => scope(Kind::TsModule),
         "TSEnumDeclaration" if !holds(parent, "id", child) => scope(Kind::TsEnum),
-        "TSTypeAliasDeclaration" | "TSInterfaceDeclaration" if parent.node("typeParameters").is_some() && !holds(parent, "id", child) => scope(Kind::Type),
+        "TSTypeAliasDeclaration" | "TSInterfaceDeclaration"
+            if parent.node("typeParameters").is_some() && !holds(parent, "id", child) =>
+        {
+            scope(Kind::Type)
+        }
         "TSMethodSignature" if holds(parent, "key", child) => None,
         _ if FUNCTION_TYPES.contains(&kind) => scope(Kind::FunctionType),
         "TSConditionalType" if !holds(parent, "falseType", child) => scope(Kind::ConditionalType),
         "TSMappedType" => scope(Kind::MappedType),
         _ => None,
     }
-    .or_else(|| (kind == "Program").then_some(Scope { kind: if module { Kind::Module } else { Kind::Global }, block: parent }))
+    .or_else(|| {
+        (kind == "Program").then_some(Scope {
+            kind: if module { Kind::Module } else { Kind::Global },
+            block: parent,
+        })
+    })
 }
 
 /// The scopes of one file.
@@ -107,17 +139,24 @@ impl Tree {
             }
             child = parent;
         }
-        Scope { kind: if self.module { Kind::Module } else { Kind::Global }, block: node }
+        Scope {
+            kind: if self.module { Kind::Module } else { Kind::Global },
+            block: node,
+        }
     }
 
     /// `scope.upper`.
     pub fn upper<'v>(&self, scope: Scope<'v>) -> Option<Scope<'v>> {
         match scope.kind {
             Kind::Global => None,
-            Kind::Module => Some(Scope { kind: Kind::Global, block: scope.block }),
-            Kind::Function if scope.block.is("FunctionExpression") && scope.block.node("id").is_some() => {
-                Some(Scope { kind: Kind::FunctionExpressionName, block: scope.block })
-            }
+            Kind::Module => Some(Scope {
+                kind: Kind::Global,
+                block: scope.block,
+            }),
+            Kind::Function if scope.block.is("FunctionExpression") && scope.block.node("id").is_some() => Some(Scope {
+                kind: Kind::FunctionExpressionName,
+                block: scope.block,
+            }),
             _ => Some(self.outside(scope.block, Some(scope.block))),
         }
     }
@@ -126,7 +165,15 @@ impl Tree {
     /// or program a `var` belongs to.
     pub fn variable_scope<'v>(&self, node: Node<'v>) -> Scope<'v> {
         let mut scope = self.scope_of(node);
-        while !matches!(scope.kind, Kind::Function | Kind::ClassFieldInitializer | Kind::ClassStaticBlock | Kind::TsModule | Kind::Module | Kind::Global) {
+        while !matches!(
+            scope.kind,
+            Kind::Function
+                | Kind::ClassFieldInitializer
+                | Kind::ClassStaticBlock
+                | Kind::TsModule
+                | Kind::Module
+                | Kind::Global
+        ) {
             scope = self.upper(scope).expect("variable scope");
         }
         scope
@@ -136,12 +183,26 @@ impl Tree {
     pub fn of_definition<'v>(&self, def: &Def<'v>) -> Scope<'v> {
         let node = def.node;
         match def.kind {
-            DefKind::Variable if node.parent().is_some_and(|declaration| !lexical(Some(declaration))) => self.variable_scope(node),
+            DefKind::Variable if node.parent().is_some_and(|declaration| !lexical(Some(declaration))) => {
+                self.variable_scope(node)
+            }
             DefKind::Variable => self.scope_of(def.name),
-            DefKind::Parameter if FUNCTIONS.contains(&node.kind()) => Scope { kind: Kind::Function, block: node },
-            DefKind::FunctionName if node.is("FunctionExpression") => Scope { kind: Kind::FunctionExpressionName, block: node },
-            DefKind::ClassName if node.is("ClassExpression") => Scope { kind: Kind::Class, block: node },
-            DefKind::CatchClause => Scope { kind: Kind::Catch, block: node },
+            DefKind::Parameter if FUNCTIONS.contains(&node.kind()) => Scope {
+                kind: Kind::Function,
+                block: node,
+            },
+            DefKind::FunctionName if node.is("FunctionExpression") => Scope {
+                kind: Kind::FunctionExpressionName,
+                block: node,
+            },
+            DefKind::ClassName if node.is("ClassExpression") => Scope {
+                kind: Kind::Class,
+                block: node,
+            },
+            DefKind::CatchClause => Scope {
+                kind: Kind::Catch,
+                block: node,
+            },
             DefKind::ImportBinding if !node.is("TSImportEqualsDeclaration") => self.scope_of(node),
             _ => self.scope_of(def.name),
         }

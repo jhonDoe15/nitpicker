@@ -35,7 +35,9 @@ impl Value {
 
     fn is_exact(&self) -> bool {
         let exact = |value: &f64| (value * 100.0).fract() == 0.0;
-        self.constants.as_ref().is_some_and(|all| !all.is_empty() && all.iter().all(exact))
+        self.constants
+            .as_ref()
+            .is_some_and(|all| !all.is_empty() && all.iter().all(exact))
     }
 
     fn named(&mut self, name: &str) {

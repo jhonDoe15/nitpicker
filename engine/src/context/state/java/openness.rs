@@ -7,8 +7,15 @@ use crate::java::types::index::TypeIndex;
 use crate::java::types::scope::FileScope;
 use tree_sitter::Node;
 
-const INERT_ON_FIELD: &[&str] =
-    &["Nullable", "NonNull", "Nonnull", "SuppressWarnings", "Deprecated", "GuardedBy", "VisibleForTesting"];
+const INERT_ON_FIELD: &[&str] = &[
+    "Nullable",
+    "NonNull",
+    "Nonnull",
+    "SuppressWarnings",
+    "Deprecated",
+    "GuardedBy",
+    "VisibleForTesting",
+];
 const INERT_ON_TYPE: &[&str] = &[
     "Service",
     "Component",
@@ -25,8 +32,14 @@ const INERT_ON_TYPE: &[&str] = &[
     "Profile",
     "Transactional",
 ];
-pub(super) const REFLECTION: &[&str] =
-    &["getDeclaredField", "getDeclaredFields", "VarHandle", "FieldUpdater", "MethodHandles", "setAccessible"];
+pub(super) const REFLECTION: &[&str] = &[
+    "getDeclaredField",
+    "getDeclaredFields",
+    "VarHandle",
+    "FieldUpdater",
+    "MethodHandles",
+    "setAccessible",
+];
 const PRIMITIVES: &[&str] = &["boolean", "byte", "short", "char", "int", "long", "float", "double"];
 const IMMUTABLE: &[(&str, &str)] = &[
     ("java.lang", "Boolean"),
@@ -48,14 +61,21 @@ const IMMUTABLE: &[(&str, &str)] = &[
 ];
 
 fn only(file: &SourceFile, declaration: Node, allowed: &[&str]) -> bool {
-    annotation_names(file, declaration).iter().all(|name| allowed.contains(&name.rsplit('.').next().unwrap_or(name)))
+    annotation_names(file, declaration)
+        .iter()
+        .all(|name| allowed.contains(&name.rsplit('.').next().unwrap_or(name)))
 }
 
 fn serialized(file: &SourceFile, declaration: Node) -> bool {
-    ["interfaces", "superclass"].iter().filter_map(|clause| declaration.child_by_field_name(clause)).any(|clause| {
-        let text = &file.text[clause.byte_range()];
-        ["Serializable", "Externalizable", "Exception", "Error"].iter().any(|name| text.contains(name))
-    })
+    ["interfaces", "superclass"]
+        .iter()
+        .filter_map(|clause| declaration.child_by_field_name(clause))
+        .any(|clause| {
+            let text = &file.text[clause.byte_range()];
+            ["Serializable", "Externalizable", "Exception", "Error"]
+                .iter()
+                .any(|name| text.contains(name))
+        })
 }
 
 fn annotated(file: &SourceFile, declaration: Node) -> bool {
@@ -77,7 +97,10 @@ pub fn declared(file: &SourceFile, declaration: Node, field: Node, project: bool
     } else if serialized(file, declaration) && !has_modifier(field, "transient") && !has_modifier(field, "static") {
         Some(Open::Serialized)
     } else {
-        REFLECTION.iter().any(|name| file.text.contains(name)).then_some(Open::Reflective)
+        REFLECTION
+            .iter()
+            .any(|name| file.text.contains(name))
+            .then_some(Open::Reflective)
     }
 }
 
@@ -94,7 +117,9 @@ impl Names<'_> {
         if let Some((package, name)) = declared.rsplit_once('.') {
             return IMMUTABLE.contains(&(package, name));
         }
-        let Some((package, name)) = IMMUTABLE.iter().find(|(_, name)| *name == declared) else { return false };
+        let Some((package, name)) = IMMUTABLE.iter().find(|(_, name)| *name == declared) else {
+            return false;
+        };
         if self.declared_here(name) {
             return false;
         }
@@ -105,7 +130,10 @@ impl Names<'_> {
     }
 
     fn declared_here(&self, name: &str) -> bool {
-        self.scope.names.values().any(|full| full.rsplit('.').next() == Some(name))
+        self.scope
+            .names
+            .values()
+            .any(|full| full.rsplit('.').next() == Some(name))
     }
 
     fn shadowed(&self, name: &str) -> bool {
@@ -118,7 +146,9 @@ impl Names<'_> {
             ancestors.any(|ancestor| index.has(&format!("{ancestor}.{name}")))
         };
         self.scope.static_single.contains_key(name)
-            || self.project.is_some_and(|index| index.has(&neighbour) || inherited(index))
+            || self
+                .project
+                .is_some_and(|index| index.has(&neighbour) || inherited(index))
     }
 }
 
@@ -132,7 +162,9 @@ pub(super) fn written(file: &SourceFile, node: Node) -> bool {
         "array_access" if is("array") => written(file, holder),
         "parenthesized_expression" | "cast_expression" => written(file, holder),
         "method_invocation" if is("object") => {
-            let name = holder.child_by_field_name("name").map_or("", |it| &file.text[it.byte_range()]);
+            let name = holder
+                .child_by_field_name("name")
+                .map_or("", |it| &file.text[it.byte_range()]);
             MUTATING.contains(&name)
         }
         _ => false,
@@ -154,7 +186,9 @@ pub(super) fn unaccounted(lower: &Lower, owner: Node) -> Vec<String> {
             }),
             _ => None,
         };
-        let Some(name) = name.map(|it| &lower.file.text[it.byte_range()]) else { return };
+        let Some(name) = name.map(|it| &lower.file.text[it.byte_range()]) else {
+            return;
+        };
         if lower.fields.contains(name) && !lower.accounted.contains(&node.id()) && written(lower.file, node) {
             found.push(name.to_string());
         }

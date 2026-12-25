@@ -4,15 +4,33 @@ use crate::wording::has_word;
 
 const CLAIMING: &[&str] = &["ok", "success", "done", "deleted", "revoked", "removed"];
 const TROUBLE: &[&str] = &[
-    "warning", "warnings", "partial", "incomplete", "complete", "degraded", "problem", "problems", "failed", "failure",
-    "failures", "notice", "skipped", "error", "errors", "count", "total", "len",
+    "warning",
+    "warnings",
+    "partial",
+    "incomplete",
+    "complete",
+    "degraded",
+    "problem",
+    "problems",
+    "failed",
+    "failure",
+    "failures",
+    "notice",
+    "skipped",
+    "error",
+    "errors",
+    "count",
+    "total",
+    "len",
 ];
 const GOOD: &[&str] = &["OK", "NO_CONTENT", "ACCEPTED", "CREATED"];
 const ANSWERS: &[&str] = &["Ok", "NoContent", "Accepted", "Created"];
 
 fn says_success(text: &str) -> bool {
     let bare: String = text.split_whitespace().collect();
-    CLAIMING.iter().any(|name| bare.contains(&format!("\"{name}\":true")) || bare.contains(&format!("{name}:true")))
+    CLAIMING
+        .iter()
+        .any(|name| bare.contains(&format!("\"{name}\":true")) || bare.contains(&format!("{name}:true")))
 }
 
 fn says_more(text: &str) -> bool {
@@ -27,12 +45,16 @@ fn is_good_status(text: &str) -> bool {
         let sign = format!("StatusCode::{name}");
         let mut places = bare.match_indices(&sign).map(|(at, sign)| at + sign.len());
         places.any(|end| !bare[end..].starts_with(|next: char| next.is_alphanumeric() || next == '_'))
-    }) || ANSWERS.iter().any(|name| bare.contains(&format!("HttpResponse::{name}()")))
+    }) || ANSWERS
+        .iter()
+        .any(|name| bare.contains(&format!("HttpResponse::{name}()")))
 }
 
 impl Judge<'_, '_> {
     fn gives(&self) -> &str {
-        self.view.field(self.function, "return_type").map_or("", |ty| self.view.text(ty))
+        self.view
+            .field(self.function, "return_type")
+            .map_or("", |ty| self.view.text(ty))
     }
 
     fn gives_unit(&self) -> bool {

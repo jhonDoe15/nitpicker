@@ -91,10 +91,16 @@ fn check_return_value_skips_mocked_static_when_and_verify() {
         ("org/mockito/MockedStatic.java", MOCKED_STATIC_API),
         ("org/mockito/Mockito.java", MOCKED_STATIC_MOCKITO),
         ("org/mockito/stubbing/OngoingStubbing.java", MOCKITO_ONGOING),
-        ("org/mockito/verification/VerificationMode.java", "package org.mockito.verification; public interface VerificationMode {}"),
+        (
+            "org/mockito/verification/VerificationMode.java",
+            "package org.mockito.verification; public interface VerificationMode {}",
+        ),
         ("e/MockedStaticTest.java", MOCKED_STATIC_TEST),
     ];
-    assert_eq!(lines("CheckReturnValue", &files, &["--checkreturnvalue-packages", "e"]), vec![27, 29, 30, 32]);
+    assert_eq!(
+        lines("CheckReturnValue", &files, &["--checkreturnvalue-packages", "e"]),
+        vec![27, 29, 30, 32]
+    );
 }
 
 const ANSWER_MOCKITO: &str = "package org.mockito;
@@ -202,8 +208,14 @@ fn direct_invocation_on_mock_skips_calls_inside_answer_callbacks() {
     let files = [
         ("org/mockito/Mockito.java", ANSWER_MOCKITO),
         ("org/mockito/BDDMockito.java", ANSWER_BDD),
-        ("org/mockito/invocation/InvocationOnMock.java", "package org.mockito.invocation; public interface InvocationOnMock {}"),
-        ("org/mockito/stubbing/Answer.java", "package org.mockito.stubbing; @FunctionalInterface public interface Answer<T> { T answer(org.mockito.invocation.InvocationOnMock invocation); }"),
+        (
+            "org/mockito/invocation/InvocationOnMock.java",
+            "package org.mockito.invocation; public interface InvocationOnMock {}",
+        ),
+        (
+            "org/mockito/stubbing/Answer.java",
+            "package org.mockito.stubbing; @FunctionalInterface public interface Answer<T> { T answer(org.mockito.invocation.InvocationOnMock invocation); }",
+        ),
         ("org/mockito/stubbing/Stubber.java", MOCKITO_STUBBER),
         ("org/mockito/stubbing/OngoingStubbing.java", ANSWER_ONGOING),
         ("e/AnswerTest.java", ANSWER_TEST),
@@ -310,10 +322,19 @@ class ThrowAssertionTest {
 fn return_value_ignored_skips_calls_in_throw_assertion_lambdas() {
     let files = [
         ("org/assertj/core/api/Assertions.java", THROW_ASSERTION_ASSERTJ),
-        ("org/assertj/core/api/ThrowableAssert.java", THROW_ASSERTION_ASSERTJ_TYPE),
+        (
+            "org/assertj/core/api/ThrowableAssert.java",
+            THROW_ASSERTION_ASSERTJ_TYPE,
+        ),
         ("org/junit/jupiter/api/Assertions.java", THROW_ASSERTION_JUNIT),
-        ("org/junit/jupiter/api/function/Executable.java", "package org.junit.jupiter.api.function; @FunctionalInterface public interface Executable { void execute() throws Throwable; }"),
+        (
+            "org/junit/jupiter/api/function/Executable.java",
+            "package org.junit.jupiter.api.function; @FunctionalInterface public interface Executable { void execute() throws Throwable; }",
+        ),
         ("e/ThrowAssertionTest.java", THROW_ASSERTION_TEST),
     ];
-    assert_eq!(lines("ReturnValueIgnored", &files, &[]), vec![42, 45, 47, 51, 54, 55, 56]);
+    assert_eq!(
+        lines("ReturnValueIgnored", &files, &[]),
+        vec![42, 45, 47, 51, 54, 55, 56]
+    );
 }

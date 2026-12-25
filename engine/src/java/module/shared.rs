@@ -3,7 +3,6 @@
 //! that needs a project, and parsed once for every lens's rules and the structure collector. Each lens keeps its own
 //! project, so its findings are those of its own call.
 use crate::cli::java::Call;
-use std::time::Duration;
 use crate::engine::encoding::Charset;
 use crate::engine::runner::{self, Checked, RunResult};
 use crate::engine::source::SourceFile;
@@ -14,6 +13,7 @@ use crate::java::structure::{self, Described};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::time::Duration;
 use std::time::Instant;
 
 /// A file of the visit: the path it is read from, where it sits in each lens, and in the structure list.
@@ -66,8 +66,13 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
     let outlined: Vec<Option<SourceFile>> = entries
         .par_iter()
         .map(|entry| {
-            let needed = entry.lenses.iter().any(|(lens, _)| matches!(&lenses[*lens], Ok((_, true))));
-            needed.then(|| runner::outline_of(&entry.path, &Java, &calls[entry.lenses[0].0].call.options)).flatten()
+            let needed = entry
+                .lenses
+                .iter()
+                .any(|(lens, _)| matches!(&lenses[*lens], Ok((_, true))));
+            needed
+                .then(|| runner::outline_of(&entry.path, &Java, &calls[entry.lenses[0].0].call.options))
+                .flatten()
         })
         .collect();
     let outline_ms = started.elapsed().as_secs_f64() * 1e3;
@@ -84,7 +89,11 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
         .map(|((made, call), positions)| {
             let (rules, needed) = made?;
             stop::family(|| {
-                let outlines: Vec<SourceFile> = if needed { positions.iter().filter_map(|at| outlined[(*at)?].clone()).collect() } else { Vec::new() };
+                let outlines: Vec<SourceFile> = if needed {
+                    positions.iter().filter_map(|at| outlined[(*at)?].clone()).collect()
+                } else {
+                    Vec::new()
+                };
                 let project = Java.project(&outlines, &call.call.options, needed);
                 rules.iter().for_each(|rule| rule.prepare(project.as_ref()));
                 Lens { call, rules, project }
@@ -93,10 +102,19 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
         .collect();
     drop(outlined);
     let project_ms = started.elapsed().as_secs_f64() * 1e3 - outline_ms;
-    let visited: Vec<(Vec<(usize, usize, Answer<Option<Checked>>)>, Option<(usize, Answer<Described>)>)> =
-        entries.par_iter().map(|entry| visit_entry(entry, &built, structure, encoding)).collect();
-    let mut per_lens: Vec<Vec<Answer<Option<Checked>>>> = calls.iter().map(|call| (0..call.files.len()).map(|_| Ok(None)).collect()).collect();
-    let mut described: Vec<Option<Answer<Described>>> = structure.map_or_else(Vec::new, |call| (0..call.files.len()).map(|_| None).collect());
+    let visited: Vec<(
+        Vec<(usize, usize, Answer<Option<Checked>>)>,
+        Option<(usize, Answer<Described>)>,
+    )> = entries
+        .par_iter()
+        .map(|entry| visit_entry(entry, &built, structure, encoding))
+        .collect();
+    let mut per_lens: Vec<Vec<Answer<Option<Checked>>>> = calls
+        .iter()
+        .map(|call| (0..call.files.len()).map(|_| Ok(None)).collect())
+        .collect();
+    let mut described: Vec<Option<Answer<Described>>> =
+        structure.map_or_else(Vec::new, |call| (0..call.files.len()).map(|_| None).collect());
     for (checked, found) in visited {
         for (lens, position, answer) in checked {
             per_lens[lens][position] = answer;
@@ -110,7 +128,12 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
         .zip(per_lens)
         .map(|(lens, checked)| {
             let lens = lens?;
-            let checked: Vec<Checked> = checked.into_iter().collect::<Result<Vec<_>, Stop>>()?.into_iter().flatten().collect();
+            let checked: Vec<Checked> = checked
+                .into_iter()
+                .collect::<Result<Vec<_>, Stop>>()?
+                .into_iter()
+                .flatten()
+                .collect();
             stop::family(|| runner::assemble(checked, &lens.rules, lens.project.as_ref(), lens.call.call.min_tokens))
         })
         .collect();
@@ -121,7 +144,12 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
         if structure.is_some() { " and the structure" } else { "" },
         started.elapsed().as_secs_f64() * 1e3 - outline_ms - project_ms
     );
-    let structure = structure.map(|_| described.into_iter().map(|found| found.expect("each structure file visited")).collect());
+    let structure = structure.map(|_| {
+        described
+            .into_iter()
+            .map(|found| found.expect("each structure file visited"))
+            .collect()
+    });
     Answers { java, structure }
 }
 
@@ -133,18 +161,30 @@ fn entries(calls: &[&JavaLens], structure: Option<&structure::Call>) -> Vec<Entr
     for (lens, call) in calls.iter().enumerate() {
         for (position, path) in call.files.iter().enumerate() {
             let at = *by_path.entry(path).or_insert_with(|| {
-                entries.push(Entry { path: path.clone(), lenses: Vec::new(), structure: None });
+                entries.push(Entry {
+                    path: path.clone(),
+                    lenses: Vec::new(),
+                    structure: None,
+                });
                 entries.len() - 1
             });
             entries[at].lenses.push((lens, position));
         }
     }
     let Some(structure) = structure else { return entries };
-    let absolute: HashMap<PathBuf, usize> = entries.iter().enumerate().filter_map(|(at, entry)| Some((std::path::absolute(&entry.path).ok()?, at))).collect();
+    let absolute: HashMap<PathBuf, usize> = entries
+        .iter()
+        .enumerate()
+        .filter_map(|(at, entry)| Some((std::path::absolute(&entry.path).ok()?, at)))
+        .collect();
     for (position, (path, _)) in structure.files.iter().enumerate() {
         match absolute.get(path).filter(|at| entries[**at].structure.is_none()) {
             Some(at) => entries[*at].structure = Some(position),
-            None => entries.push(Entry { path: path.clone(), lenses: Vec::new(), structure: Some(position) }),
+            None => entries.push(Entry {
+                path: path.clone(),
+                lenses: Vec::new(),
+                structure: Some(position),
+            }),
         }
     }
     entries
@@ -157,9 +197,16 @@ fn visit_entry(
     lenses: &[Result<Lens, Stop>],
     structure: Option<&structure::Call>,
     encoding: Option<Charset>,
-) -> (Vec<(usize, usize, Answer<Option<Checked>>)>, Option<(usize, Answer<Described>)>) {
+) -> (
+    Vec<(usize, usize, Answer<Option<Checked>>)>,
+    Option<(usize, Answer<Described>)>,
+) {
     let shown = entry.path.to_string_lossy();
-    let parsed = if entry.lenses.is_empty() { Ok(None) } else { guard::file("rules", &shown, || runner::parse_in(&entry.path, &Java, encoding)) };
+    let parsed = if entry.lenses.is_empty() {
+        Ok(None)
+    } else {
+        guard::file("rules", &shown, || runner::parse_in(&entry.path, &Java, encoding))
+    };
     let checked = entry
         .lenses
         .iter()
@@ -169,7 +216,15 @@ fn visit_entry(
                 Err(_) => Ok(Some(runner::lost(&shown))),
                 Ok(None) => Ok(None),
                 Ok(Some(file)) => stop::family(|| {
-                    let checked = || runner::check(file, &Java, &built.rules, built.project.as_ref(), built.call.call.min_tokens);
+                    let checked = || {
+                        runner::check(
+                            file,
+                            &Java,
+                            &built.rules,
+                            built.project.as_ref(),
+                            built.call.call.min_tokens,
+                        )
+                    };
                     Some(guard::file("rules", &shown, checked).unwrap_or_else(|_| runner::lost(&shown)))
                 }),
             };

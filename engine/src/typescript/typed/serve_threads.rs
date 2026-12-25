@@ -26,7 +26,8 @@ pub fn serve(input: impl BufRead, output: impl Write + Send) -> std::io::Result<
                 let (answer, kept) = served(&line, idle);
                 let spare = keep(idle, kept);
                 if let Ok(mut output) = output.lock() {
-                    let written = writeln!(output, "{}", serde_json::to_string(&answer).expect("json")).and_then(|()| output.flush());
+                    let written = writeln!(output, "{}", serde_json::to_string(&answer).expect("json"))
+                        .and_then(|()| output.flush());
                     drop(written);
                 }
                 drop((answer, spare));

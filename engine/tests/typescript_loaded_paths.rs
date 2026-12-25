@@ -9,12 +9,20 @@ const D: &str = "const D = path.join(import.meta.dirname, 'jobs');\n";
 fn a_variable_set_from_itself_is_read_in_a_moment() {
     let replaced: String = (0..40).map(|at| format!("p = p.replace('a{at}', 'b');\n")).collect();
     let cut: String = (0..40).map(|at| format!("if (flag{at}) p = p.slice(1);\n")).collect();
-    let nested: String = (0..60).map(|at| format!("const n{} = n{at} + n{at};\n", at + 1)).collect();
+    let nested: String = (0..60)
+        .map(|at| format!("const n{} = n{at} + n{at};\n", at + 1))
+        .collect();
     let turned: String = (0..30).map(|at| format!("p = q + r{at}; q = p.trim();\n")).collect();
     let started = Instant::now();
     let cases = [
-        ("replaced", format!("let p = './jobs/' + name;\n{replaced}await import(p);")),
-        ("cut in some runs", format!("let p = './jobs/' + name;\n{cut}await import(p);")),
+        (
+            "replaced",
+            format!("let p = './jobs/' + name;\n{replaced}await import(p);"),
+        ),
+        (
+            "cut in some runs",
+            format!("let p = './jobs/' + name;\n{cut}await import(p);"),
+        ),
     ];
     for (form, code) in &cases {
         assert_eq!(by_main(&[("src/main.ts", code)]), DIRECT, "{form}");
@@ -25,28 +33,56 @@ fn a_variable_set_from_itself_is_read_in_a_moment() {
     assert_eq!(by_main(&[("src/main.ts", grown)]), DEEP, "grown from itself");
     let doubled = format!("const n0 = 'jobs/' + name;\n{nested}await import(n60);\nawait import(`./jobs/${{name}}`);");
     assert_eq!(by_main(&[("src/main.ts", &doubled)]), DIRECT, "doubled");
-    assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "took {:?}",
+        started.elapsed()
+    );
 }
 
 #[test]
 fn a_path_that_the_code_makes_of_fixed_parts_loads_its_file() {
     let clean = ["src/jobs/clean.ts"];
     let cases = [
-        ("one of a list", "for (const n of ['clean']) await import(`./jobs/${n}.ts`);"),
+        (
+            "one of a list",
+            "for (const n of ['clean']) await import(`./jobs/${n}.ts`);",
+        ),
         ("constant", "const N = 'clean'; await import(`./jobs/${N}.ts`);"),
-        ("path function", "await import(path.join(import.meta.dirname, 'jobs', 'clean.ts'));"),
+        (
+            "path function",
+            "await import(path.join(import.meta.dirname, 'jobs', 'clean.ts'));",
+        ),
         ("no ending", "require(path.resolve('src', 'jobs/clean'));"),
-        ("built file", "await import(path.join(import.meta.dirname, 'jobs', 'clean.js'));"),
-        ("list of paths", "for (const at of ['./jobs/clean.ts']) await import(at);"),
+        (
+            "built file",
+            "await import(path.join(import.meta.dirname, 'jobs', 'clean.js'));",
+        ),
+        (
+            "list of paths",
+            "for (const at of ['./jobs/clean.ts']) await import(at);",
+        ),
         ("list handed to require", "['./jobs/clean'].forEach(require);"),
-        ("property of a list", "for (const { at } of [{ at: './jobs/clean.ts' }]) await import(at);"),
+        (
+            "property of a list",
+            "for (const { at } of [{ at: './jobs/clean.ts' }]) await import(at);",
+        ),
     ];
     check(&cases, NODE, "src/main.ts", &clean);
-    let index = [("folder", "const at = path.join(import.meta.dirname, 'jobs/report'); require(at);")];
+    let index = [(
+        "folder",
+        "const at = path.join(import.meta.dirname, 'jobs/report'); require(at);",
+    )];
     check(&index, NODE, "src/main.ts", &["src/jobs/report/index.ts"]);
     let none = [
-        ("missing file", "for (const n of ['gone']) await import(`./jobs/${n}.ts`);"),
-        ("data file", "require(path.join(import.meta.dirname, 'jobs', 'clean.json'));"),
+        (
+            "missing file",
+            "for (const n of ['gone']) await import(`./jobs/${n}.ts`);",
+        ),
+        (
+            "data file",
+            "require(path.join(import.meta.dirname, 'jobs', 'clean.json'));",
+        ),
         ("package", "for (const n of ['clean']) await import(n);"),
         ("start of a name", "const N = 'cle'; await import(`./jobs/${N}`);"),
     ];
@@ -56,7 +92,10 @@ fn a_path_that_the_code_makes_of_fixed_parts_loads_its_file() {
 #[test]
 fn a_long_list_of_names_loads_the_folder() {
     let names: Vec<String> = (0..100).map(|at| format!("'job{at}'")).collect();
-    let code = format!("for (const n of [{}]) await import(`./jobs/${{n}}.ts`);", names.join(", "));
+    let code = format!(
+        "for (const n of [{}]) await import(`./jobs/${{n}}.ts`);",
+        names.join(", ")
+    );
     assert_eq!(by_main(&[("src/main.ts", &code)]), DIRECT);
 }
 
@@ -64,11 +103,23 @@ fn a_long_list_of_names_loads_the_folder() {
 fn the_folders_that_a_bundler_loads_are_loaded() {
     let flat = [
         ("vite", "const all = import.meta.glob('./jobs/*.ts');"),
-        ("vite, eager", "const all = import.meta.glob<Job>('./jobs/*.ts', { eager: true });"),
+        (
+            "vite, eager",
+            "const all = import.meta.glob<Job>('./jobs/*.ts', { eager: true });",
+        ),
         ("vite, from the root", "const all = import.meta.glob('/src/jobs/*.ts');"),
-        ("vite, list", "const all = import.meta.glob(['./jobs/*.ts', '!**/other/*.ts']);"),
-        ("vite, braces", "const all = import.meta.glob('./{jobs,none}/*.{ts,js}');"),
-        ("webpack, flat", "const all = require.context('./jobs', false, /\\.(ts|js)$/);"),
+        (
+            "vite, list",
+            "const all = import.meta.glob(['./jobs/*.ts', '!**/other/*.ts']);",
+        ),
+        (
+            "vite, braces",
+            "const all = import.meta.glob('./{jobs,none}/*.{ts,js}');",
+        ),
+        (
+            "webpack, flat",
+            "const all = require.context('./jobs', false, /\\.(ts|js)$/);",
+        ),
     ];
     check(&flat, "", "src/main.ts", &DIRECT);
     let deep = [
@@ -79,10 +130,19 @@ fn the_folders_that_a_bundler_loads_are_loaded() {
     check(&deep, "", "src/main.ts", &DEEP);
     let none = [
         ("vite, data", "const all = import.meta.glob('./jobs/*.{png,svg}');"),
-        ("webpack, data", "const all = require.context('./jobs', true, /\\.(png|svg)$/);"),
+        (
+            "webpack, data",
+            "const all = require.context('./jobs', true, /\\.(png|svg)$/);",
+        ),
         ("vite, left out", "const all = import.meta.glob('!./jobs/*.ts');"),
-        ("another context", "const all = canvas.context('./jobs'); require.contextual;"),
-        ("another glob", "const all = tools.glob('./jobs/*.ts'); import.meta.globs;"),
+        (
+            "another context",
+            "const all = canvas.context('./jobs'); require.contextual;",
+        ),
+        (
+            "another glob",
+            "const all = tools.glob('./jobs/*.ts'); import.meta.globs;",
+        ),
     ];
     check(&none, "", "src/main.ts", &[]);
 }
@@ -90,12 +150,26 @@ fn the_folders_that_a_bundler_loads_are_loaded() {
 #[test]
 fn the_separator_of_path_ends_a_folder() {
     let cases = [
-        ("member", "await import(import.meta.dirname + path.sep + 'jobs' + path.sep + name);"),
-        ("posix", "await import(import.meta.dirname + path.posix.sep + 'jobs' + path.posix.sep + name);"),
+        (
+            "member",
+            "await import(import.meta.dirname + path.sep + 'jobs' + path.sep + name);",
+        ),
+        (
+            "posix",
+            "await import(import.meta.dirname + path.posix.sep + 'jobs' + path.posix.sep + name);",
+        ),
         ("name", "await import(`${import.meta.dirname}${sep}jobs${sep}${name}`);"),
     ];
-    check(&cases, &format!("{NODE}import {{ sep }} from 'node:path';\n"), "src/main.ts", &DIRECT);
-    let common = [("required", "require(__dirname + require('path').sep + 'jobs' + path.sep + name);")];
+    check(
+        &cases,
+        &format!("{NODE}import {{ sep }} from 'node:path';\n"),
+        "src/main.ts",
+        &DIRECT,
+    );
+    let common = [(
+        "required",
+        "require(__dirname + require('path').sep + 'jobs' + path.sep + name);",
+    )];
     check(&common, COMMON, "src/main.js", &DIRECT);
 }
 
@@ -103,8 +177,14 @@ fn the_separator_of_path_ends_a_folder() {
 fn an_entry_of_a_folder_knows_its_folder() {
     let typed = "{ withFileTypes: true }";
     let direct = [
-        ("for", format!("for (const e of fs.readdirSync(D, {typed})) await import(path.join(e.parentPath, e.name));")),
-        ("older name", format!("fs.readdirSync(D, {typed}).filter(ok).map((e) => import(path.join(e.path, e.name)));")),
+        (
+            "for",
+            format!("for (const e of fs.readdirSync(D, {typed})) await import(path.join(e.parentPath, e.name));"),
+        ),
+        (
+            "older name",
+            format!("fs.readdirSync(D, {typed}).filter(ok).map((e) => import(path.join(e.path, e.name)));"),
+        ),
         (
             "taken apart",
             format!(
@@ -136,7 +216,10 @@ fn names_kept_for_an_ending_without_code_load_no_code() {
             "endsWith",
             "for (const f of fs.readdirSync(D).filter((f) => f.endsWith('.json'))) await import(path.join(D, f));",
         ),
-        ("pattern", "fs.readdirSync(D).filter((f) => /\\.json$/.test(f)).forEach((f) => import(path.join(D, f)));"),
+        (
+            "pattern",
+            "fs.readdirSync(D).filter((f) => /\\.json$/.test(f)).forEach((f) => import(path.join(D, f)));",
+        ),
         (
             "extname",
             "fs.readdirSync(D).filter((f) => path.extname(f) === '.json').map((f) => import(path.join(D, f)));",
@@ -153,8 +236,14 @@ fn names_kept_for_an_ending_without_code_load_no_code() {
     ];
     check(&none, &format!("{NODE}{D}"), "src/main.ts", &[]);
     let kept = [
-        ("code", "fs.readdirSync(D).filter((f) => f.endsWith('.ts')).map((f) => import(path.join(D, f)));"),
-        ("not data", "fs.readdirSync(D).filter((f) => !f.endsWith('.json')).map((f) => import(path.join(D, f)));"),
+        (
+            "code",
+            "fs.readdirSync(D).filter((f) => f.endsWith('.ts')).map((f) => import(path.join(D, f)));",
+        ),
+        (
+            "not data",
+            "fs.readdirSync(D).filter((f) => !f.endsWith('.json')).map((f) => import(path.join(D, f)));",
+        ),
         (
             "data or code",
             "fs.readdirSync(D).filter((f) => f.endsWith('.json') || f.endsWith('.ts')).map((f) => \
@@ -210,7 +299,10 @@ fn paths_collected_in_a_list_or_answered_by_a_function_are_loaded() {
             "const files = (dir) => { if (!dir) { return []; } return fs.readdirSync(dir).map((f) => \
              path.join(dir, f)); };\nfor (const p of files(D)) await import(p);",
         ),
-        ("of one name", "const at = (name) => path.join(D, name);\nawait import(at(process.argv[2]));"),
+        (
+            "of one name",
+            "const at = (name) => path.join(D, name);\nawait import(at(process.argv[2]));",
+        ),
         (
             "named callback",
             "const at = (name) => path.join(D, name);\nfs.readdirSync(D).map(at).forEach((p) => import(p));",

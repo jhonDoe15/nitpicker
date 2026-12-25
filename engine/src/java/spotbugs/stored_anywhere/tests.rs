@@ -23,7 +23,10 @@ fn one_reading_of_the_files_answers_every_question_about_stores() {
         std::fs::write(&path, text).expect("write");
         path
     });
-    let outlines: Vec<_> = paths.iter().filter_map(|path| project_outline(parse(path, &Java)?, &Java)).collect();
+    let outlines: Vec<_> = paths
+        .iter()
+        .filter_map(|path| project_outline(parse(path, &Java)?, &Java))
+        .collect();
     let project = Java.project(&outlines, &Options::default(), true);
     let project = project.downcast_ref::<JavaProject>().expect("a Java project");
     prepare(project, &Elsewhere::default());
@@ -33,9 +36,23 @@ fn one_reading_of_the_files_answers_every_question_about_stores() {
     let key = |class: &str, field: &str| (class.to_string(), field.to_string());
     let mut rewritten: Vec<_> = stores.rewritten.iter().cloned().collect();
     rewritten.sort();
-    assert_eq!(rewritten, [key("?", "lost"), key("p.First", "counted"), key("p.First", "set"), key("p.Second", "shared")]);
+    assert_eq!(
+        rewritten,
+        [
+            key("?", "lost"),
+            key("p.First", "counted"),
+            key("p.First", "set"),
+            key("p.Second", "shared")
+        ]
+    );
     let writers = |class: &str, field: &str| {
-        let mut files: Vec<&str> = stores.writers.get(&key(class, field)).into_iter().flatten().filter_map(|path| path.rsplit('/').next()).collect();
+        let mut files: Vec<&str> = stores
+            .writers
+            .get(&key(class, field))
+            .into_iter()
+            .flatten()
+            .filter_map(|path| path.rsplit('/').next())
+            .collect();
         files.sort_unstable();
         files
     };
@@ -67,7 +84,11 @@ fn answers(name: &str, run: impl FnOnce(&std::path::Path, &std::path::Path)) -> 
     run(&root, &path);
     std::fs::remove_dir_all(&root).expect("removed");
     let asked = ASKED.lock().expect("asked");
-    asked.iter().filter(|(file, _)| std::path::Path::new(file) == path).map(|(_, ready)| *ready).collect()
+    asked
+        .iter()
+        .filter(|(file, _)| std::path::Path::new(file) == path)
+        .map(|(_, ready)| *ready)
+        .collect()
 }
 
 #[test]
@@ -83,10 +104,18 @@ fn a_run_answers_before_the_first_file_asks() {
 fn a_module_request_answers_before_the_first_file_asks() {
     let ready = answers("module", |root, path| {
         let family = |name: &str| {
-            let arguments = [path.to_str(), Some("--rules"), Some("_SpotBugs"), Some("--out"), root.join(name).to_str()].map(|text| text.map(String::from));
+            let arguments = [
+                path.to_str(),
+                Some("--rules"),
+                Some("_SpotBugs"),
+                Some("--out"),
+                root.join(name).to_str(),
+            ]
+            .map(|text| text.map(String::from));
             serde_json::json!({ "name": name, "command": "java", "arguments": arguments })
         };
-        let request = serde_json::json!({ "handBack": root.join("back.json"), "families": [family("one"), family("two")] });
+        let request =
+            serde_json::json!({ "handBack": root.join("back.json"), "families": [family("one"), family("two")] });
         std::fs::write(root.join("request.json"), request.to_string()).expect("request");
         crate::java::module::serve(&root.join("request.json").display().to_string());
     });

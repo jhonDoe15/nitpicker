@@ -50,7 +50,13 @@ pub struct Walk {
 impl Walk {
     pub fn add(&mut self, way: Way, span: Span) {
         let paid = matches!(way, Way::Sent(_));
-        self.sinks.push(Sink { way, span, inner: None, cents: false, paid });
+        self.sinks.push(Sink {
+            way,
+            span,
+            inner: None,
+            cents: false,
+            paid,
+        });
     }
 }
 
@@ -70,7 +76,12 @@ fn is_zero(expression: &Expression) -> bool {
 
 impl<'n, 'b> Flow<'n, 'b> {
     pub fn new(nodes: &'n Nodes<'b>, known: &'n Known) -> Self {
-        Flow { nodes, known, steps: Cell::new(0), spent: Cell::new(0) }
+        Flow {
+            nodes,
+            known,
+            steps: Cell::new(0),
+            spent: Cell::new(0),
+        }
     }
 
     fn is_spent(&self) -> bool {
@@ -113,12 +124,18 @@ impl<'n, 'b> Flow<'n, 'b> {
 
     fn rounded_back(&self, used: NodeId, symbol: SymbolId) -> Option<u32> {
         let (call, above) = self.nodes.above(used);
-        let AstKind::CallExpression(found) = above else { return None };
+        let AstKind::CallExpression(found) = above else {
+            return None;
+        };
         if call::callee(&found.callee) != Some((Some("Math"), "round")) {
             return None;
         }
-        let (_, AstKind::AssignmentExpression(assignment)) = self.nodes.above(call) else { return None };
-        let AssignmentTarget::AssignmentTargetIdentifier(name) = &assignment.left else { return None };
+        let (_, AstKind::AssignmentExpression(assignment)) = self.nodes.above(call) else {
+            return None;
+        };
+        let AssignmentTarget::AssignmentTargetIdentifier(name) = &assignment.left else {
+            return None;
+        };
         (self.nodes.symbol(name) == Some(symbol)).then_some(found.span.start)
     }
 
@@ -165,9 +182,9 @@ impl<'n, 'b> Flow<'n, 'b> {
                         self.up(walk, above_id);
                         walk.divided = before;
                     }
-                    BinaryOperator::Addition
-                    | BinaryOperator::Subtraction
-                    | BinaryOperator::Multiplication => self.up(walk, above_id),
+                    BinaryOperator::Addition | BinaryOperator::Subtraction | BinaryOperator::Multiplication => {
+                        self.up(walk, above_id)
+                    }
                     BinaryOperator::BitwiseOR | BinaryOperator::ShiftRight if is_left && is_zero(other) => {
                         self.cut(walk, above_id, Way::Down, above.span(), here);
                     }
@@ -186,7 +203,10 @@ impl<'n, 'b> Flow<'n, 'b> {
                 _ => {}
             },
             AstKind::AssignmentExpression(assignment) => {
-                if matches!(assignment.operator, AssignmentOperator::Assign | AssignmentOperator::Addition) {
+                if matches!(
+                    assignment.operator,
+                    AssignmentOperator::Assign | AssignmentOperator::Addition
+                ) {
                     self.assigned(walk, above_id, &assignment.left);
                 }
             }
@@ -235,7 +255,11 @@ impl<'n, 'b> Flow<'n, 'b> {
     }
 
     fn is_back(&self, divisor: &Expression) -> bool {
-        let hundred = Values { nodes: self.nodes, known: self.known }.is_hundred(divisor);
+        let hundred = Values {
+            nodes: self.nodes,
+            known: self.known,
+        }
+        .is_hundred(divisor);
         let name = match divisor.without_parentheses() {
             Expression::Identifier(name) => Some(name.name.as_str()),
             Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),

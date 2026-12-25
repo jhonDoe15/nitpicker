@@ -17,7 +17,9 @@ impl Walk<'_, '_> {
                 Start::IsEmpty => What::Empty,
             });
         }
-        let Some(called) = self.calls.at(node).filter(|_| self.state.is_hit) else { return value };
+        let Some(called) = self.calls.at(node).filter(|_| self.state.is_hit) else {
+            return value;
+        };
         if called.changes_a_store() {
             let ran = Ran {
                 fate: fate(self.view, node),
@@ -36,7 +38,9 @@ impl Walk<'_, '_> {
     }
 
     fn gives_default(&self, call: u32) -> bool {
-        let given = arguments(self.view, call).into_iter().map(|given| self.view.text(given));
+        let given = arguments(self.view, call)
+            .into_iter()
+            .map(|given| self.view.text(given));
         let mut names = given.map(|text| text.trim_start_matches('&').trim_end_matches(".clone()"));
         names.any(|name| self.state.get(name).is(What::Empty))
     }
@@ -94,14 +98,22 @@ impl Walk<'_, '_> {
 
     fn is_given_later(&self, declaration: u32) -> bool {
         let view = self.view;
-        let Some(name) = view.field(declaration, "pattern").map(|pattern| view.text(pattern)) else { return false };
+        let Some(name) = view.field(declaration, "pattern").map(|pattern| view.text(pattern)) else {
+            return false;
+        };
         let name = name.trim_start_matches("mut ");
-        let Some(block) = view.parent(declaration) else { return false };
+        let Some(block) = view.parent(declaration) else {
+            return false;
+        };
         let last = view.children(block).last().copied().filter(|last| *last != declaration);
-        last.filter(|last| is_tail(view, *last) || view.text(*last).starts_with("return")).is_some_and(|last| {
-            let text = view.text(last).trim_start_matches("return ").trim_end_matches(';');
-            let given = text.trim_start_matches("Ok(").trim_start_matches("Some(").trim_end_matches(')');
-            given == name
-        })
+        last.filter(|last| is_tail(view, *last) || view.text(*last).starts_with("return"))
+            .is_some_and(|last| {
+                let text = view.text(last).trim_start_matches("return ").trim_end_matches(';');
+                let given = text
+                    .trim_start_matches("Ok(")
+                    .trim_start_matches("Some(")
+                    .trim_end_matches(')');
+                given == name
+            })
     }
 }

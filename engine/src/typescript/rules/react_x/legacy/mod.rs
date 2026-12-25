@@ -38,32 +38,52 @@ fn report(context: &mut Context, rule: &str, node: Node, message: &str) {
 
 /// `isAPICall(api)`.
 pub fn is_api_call(context: &Context, node: Node, api: &str) -> bool {
-    node.is("CallExpression") && node.node("callee").is_some_and(|callee| is_api(context, unwrap(callee), api))
+    node.is("CallExpression")
+        && node
+            .node("callee")
+            .is_some_and(|callee| is_api(context, unwrap(callee), api))
 }
 
 fn all<'v>(context: &Context<'_, 'v>, kind: &[&str]) -> Vec<Node<'v>> {
-    context.estree.map(|(view, _)| view.nodes().filter(|node| kind.contains(&node.kind())).collect()).unwrap_or_default()
+    context
+        .estree
+        .map(|(view, _)| view.nodes().filter(|node| kind.contains(&node.kind())).collect())
+        .unwrap_or_default()
 }
 
 /// `getClassComponentCollector(context).api.getAllComponents()`.
 pub fn class_components<'v>(context: &Context<'_, 'v>) -> Vec<Node<'v>> {
-    all(context, &["ClassDeclaration", "ClassExpression"]).into_iter().filter(|class| is_class_component(*class)).collect()
+    all(context, &["ClassDeclaration", "ClassExpression"])
+        .into_iter()
+        .filter(|class| is_class_component(*class))
+        .collect()
 }
 
 /// `getClassId`.
 pub fn class_id(class: Node) -> Option<Node> {
-    class.node("id").or_else(|| class.parent().filter(|parent| parent.is("VariableDeclarator")).and_then(|parent| parent.node("id")))
+    class.node("id").or_else(|| {
+        class
+            .parent()
+            .filter(|parent| parent.is("VariableDeclarator"))
+            .and_then(|parent| parent.node("id"))
+    })
 }
 
 /// `createLifecycleChecker(name, isStatic)`.
 fn is_lifecycle(member: Node, name: &str, is_static: bool) -> bool {
     let kind = member.is("PropertyDefinition") || member.is("MethodDefinition");
-    kind && member.flag("static") == is_static && member.node("key").is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(name))
+    kind && member.flag("static") == is_static
+        && member
+            .node("key")
+            .is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(name))
 }
 
 /// Where the `class` keyword starts: the first `class` after the decorators.
 fn class_keyword(context: &Context, class: Node) -> u32 {
-    let from = class.nodes("decorators").last().map_or(class.start(), |decorator| decorator.end());
+    let from = class
+        .nodes("decorators")
+        .last()
+        .map_or(class.start(), |decorator| decorator.end());
     let text = context.file.slice(from, class.end());
     let at = text.match_indices("class").map(|(at, _)| at).find(|at| {
         let before = text[..*at].chars().next_back();
@@ -80,7 +100,9 @@ pub fn class_component(context: &mut Context) {
     }
     for class in class_components(context) {
         let members = class.node("body").map(|body| body.nodes("body")).unwrap_or_default();
-        if members.iter().any(|member| is_lifecycle(*member, "componentDidCatch", false) || is_lifecycle(*member, "getDerivedStateFromError", true)) {
+        if members.iter().any(|member| {
+            is_lifecycle(*member, "componentDidCatch", false) || is_lifecycle(*member, "getDerivedStateFromError", true)
+        }) {
             continue;
         }
         let (start, end) = match class_id(class) {
@@ -90,7 +112,12 @@ pub fn class_component(context: &mut Context) {
                 (at, at + 5)
             }
         };
-        context.report_range(CLASS_COMPONENT, start, Some(end), "Avoid using class components. Use function components instead.".to_string());
+        context.report_range(
+            CLASS_COMPONENT,
+            start,
+            Some(end),
+            "Avoid using class components. Use function components instead.".to_string(),
+        );
     }
 }
 
@@ -106,7 +133,12 @@ pub fn context_provider(context: &mut Context) {
         if own != Some("Provider") || !context_name.is_some_and(|name| name.ends_with("Context")) {
             continue;
         }
-        report(context, CONTEXT_PROVIDER, element, "In React 19, you can render '<Context>' as a provider instead of '<Context.Provider>'.");
+        report(
+            context,
+            CONTEXT_PROVIDER,
+            element,
+            "In React 19, you can render '<Context>' as a provider instead of '<Context.Provider>'.",
+        );
     }
 }
 
@@ -135,7 +167,12 @@ pub fn forward_ref(context: &mut Context) {
     for call in all(context, &["CallExpression"]) {
         if is_api_call(context, call, "forwardRef") {
             let node = function_id(call).unwrap_or(call);
-            report(context, FORWARD_REF, node, "In React 19, 'forwardRef' is no longer necessary. Pass 'ref' as a prop instead.");
+            report(
+                context,
+                FORWARD_REF,
+                node,
+                "In React 19, 'forwardRef' is no longer necessary. Pass 'ref' as a prop instead.",
+            );
         }
     }
 }

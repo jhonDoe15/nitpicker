@@ -1,9 +1,9 @@
 use super::guard::moves_with;
 use super::{Rows, Value};
+use crate::typescript::ignored_falsy::destination::{self, Target};
 use crate::typescript::ignored_falsy::field::shapes::{Type, key_name};
 use crate::typescript::ignored_falsy::field::{Empty, Use, names};
 use crate::typescript::ignored_falsy::origin::Sent;
-use crate::typescript::ignored_falsy::destination::{self, Target};
 use crate::typescript::ignored_falsy::{Context, message};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, AssignmentTarget, Expression};
@@ -22,7 +22,9 @@ fn chain<'b>(expression: &'b Expression<'b>, into: &mut Vec<&'b Expression<'b>>)
 }
 
 fn converted<'b>(expression: &'b Expression<'b>) -> Option<&'b Expression<'b>> {
-    let Expression::CallExpression(call) = expression.without_parentheses() else { return None };
+    let Expression::CallExpression(call) = expression.without_parentheses() else {
+        return None;
+    };
     match &call.callee {
         Expression::Identifier(name) if matches!(name.name.as_str(), "Number" | "parseInt" | "parseFloat") => {
             call.arguments.first().and_then(Argument::as_expression)
@@ -59,7 +61,10 @@ fn place<'f>(context: &'f Context, id: NodeId) -> Place<'f> {
     match above {
         AstKind::ObjectProperty(property) => {
             let target = destination::of_object(context.nodes, &context.fields, above_id, 0);
-            Place { field: key_name(&property.key), target }
+            Place {
+                field: key_name(&property.key),
+                target,
+            }
         }
         AstKind::AssignmentExpression(assignment) => match &assignment.left {
             AssignmentTarget::StaticMemberExpression(member) => {
@@ -67,17 +72,29 @@ fn place<'f>(context: &'f Context, id: NodeId) -> Place<'f> {
                     Expression::Identifier(record) => destination::of_record(context.nodes, &context.fields, record, 0),
                     _ => None,
                 };
-                Place { field: Some(member.property.name.to_string()), target }
+                Place {
+                    field: Some(member.property.name.to_string()),
+                    target,
+                }
             }
-            _ => Place { field: None, target: None },
+            _ => Place {
+                field: None,
+                target: None,
+            },
         },
         AstKind::VariableDeclarator(declarator) => {
             let name = declarator.id.get_binding_identifier();
             let symbol = name.and_then(|name| name.symbol_id.get());
             let target = symbol.and_then(|symbol| destination::of_symbol(context.nodes, &context.fields, symbol, 0));
-            Place { field: name.map(|name| name.name.to_string()), target }
+            Place {
+                field: name.map(|name| name.name.to_string()),
+                target,
+            }
         }
-        _ => Place { field: None, target: None },
+        _ => Place {
+            field: None,
+            target: None,
+        },
     }
 }
 
@@ -110,16 +127,34 @@ pub fn expression<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, ki
     let Some(last) = rest.last() else { return };
     let value = context.value(tested);
     let name = value.as_ref().map(|value| value.name);
-    let field = place.field.clone().or_else(|| name.map(String::from)).unwrap_or_default();
+    let field = place
+        .field
+        .clone()
+        .or_else(|| name.map(String::from))
+        .unwrap_or_default();
     if matches!(last.without_parentheses(), Expression::BooleanLiteral(found) if found.value) {
         let name = name.unwrap_or_default();
         if rest.len() == 1 && (names::is_flag(name) || names::is_flag(&field)) {
-            rows.entry(span.start).or_insert(message::always(written, context.text(tested)));
+            rows.entry(span.start)
+                .or_insert(message::always(written, context.text(tested)));
         }
         return;
     }
     let Some(value) = value else { return };
-    report(context, rows, &Found { id, span, written, value, field, rest, place, is_converted });
+    report(
+        context,
+        rows,
+        &Found {
+            id,
+            span,
+            written,
+            value,
+            field,
+            rest,
+            place,
+            is_converted,
+        },
+    );
 }
 
 struct Found<'a, 'b, 'f> {
@@ -134,20 +169,29 @@ struct Found<'a, 'b, 'f> {
 }
 
 fn old_value<'b>(context: &Context<'_, 'b>, expression: &'b Expression<'b>, field: &str) -> bool {
-    let Expression::StaticMemberExpression(member) = expression.without_parentheses() else { return false };
-    let Expression::Identifier(record) = member.object.without_parentheses() else { return false };
+    let Expression::StaticMemberExpression(member) = expression.without_parentheses() else {
+        return false;
+    };
+    let Expression::Identifier(record) = member.object.without_parentheses() else {
+        return false;
+    };
     member.property.name.as_str() == field
         && destination::of_record(context.nodes, &context.fields, record, 0).is_some_and(|target| !target.new)
 }
 
 fn report<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &Found<'_, 'b, '_>) {
-    let Some(target) = found.place.target.as_ref() else { return };
+    let Some(target) = found.place.target.as_ref() else {
+        return;
+    };
     let (shape, usage) = (target.shape, target.usage);
     let value = &found.value;
     let Some(last) = found.rest.last() else { return };
     let converted = found.is_converted;
     let empty = if converted {
-        let mut read = Value { origin: value.origin.clone(), ..*value };
+        let mut read = Value {
+            origin: value.origin.clone(),
+            ..*value
+        };
         read.origin.sent = Sent::Body;
         context.empty(&read, &found.field, shape, usage)
     } else {
@@ -167,14 +211,19 @@ fn report<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &Found<'_, 'b, 
         return;
     }
     let always = matches!(last.without_parentheses(), Expression::BooleanLiteral(found) if found.value);
-    let declared = value.origin.shape.as_ref().and_then(|shape| shape.get(value.name)?.kind);
+    let declared = value
+        .origin
+        .shape
+        .as_ref()
+        .and_then(|shape| shape.get(value.name)?.kind);
     if always && !(declared == Some(Type::Flag) || declared.is_none() && names::is_flag(value.name)) {
         return;
     }
     let tested = context.text(value.expression);
     if is_undefined(last) && found.rest.len() == 1 {
         if !target.new {
-            rows.entry(found.span.start).or_insert(message::left_out(found.written, tested, empty));
+            rows.entry(found.span.start)
+                .or_insert(message::left_out(found.written, tested, empty));
         }
         return;
     }
@@ -206,7 +255,11 @@ fn report<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &Found<'_, 'b, 
     if !old && !literal {
         return;
     }
-    let result = if old { "keeps the old value".to_string() } else { format!("uses `{}`", context.text(last)) };
+    let result = if old {
+        "keeps the old value".to_string()
+    } else {
+        format!("uses `{}`", context.text(last))
+    };
     let mut chain = vec![tested];
     chain.extend(found.rest.iter().map(|other| context.text(other)));
     let message = message::replaced(found.written, empty, &result, &chain, converted);

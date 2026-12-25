@@ -177,10 +177,7 @@ fn constructors<'c>(body: Node, known: &'c mut Constructors) -> &'c (Vec<usize>,
             .iter()
             .position(|constructor| !delegating(*constructor))
             .unwrap_or(0);
-        (
-            all.iter().map(|constructor| constructor.id()).collect(),
-            first,
-        )
+        (all.iter().map(|constructor| constructor.id()).collect(), first)
     })
 }
 
@@ -208,9 +205,7 @@ pub fn order(node: Node, known: &mut Constructors) -> Option<Order> {
             (Phase::Construct, place, 1, at)
         }
         "field_declaration" | "constant_declaration"
-            if in_interface
-                || has_modifier(member, "static")
-                || member.kind() == "constant_declaration" =>
+            if in_interface || has_modifier(member, "static") || member.kind() == "constant_declaration" =>
         {
             (Phase::StaticInit, 0, 0, at)
         }
@@ -223,20 +218,14 @@ pub fn order(node: Node, known: &mut Constructors) -> Option<Order> {
 /// Whether a store sits, outside any lambda, in a method named `init` or `initialize`.
 pub fn setup(context: &Context, node: Node) -> bool {
     member_of(node).is_some_and(|(member, lambda)| {
-        let name = member
-            .child_by_field_name("name")
-            .map(|name| context.text(name));
-        !lambda
-            && member.kind() == "method_declaration"
-            && matches!(name, Some("init" | "initialize"))
+        let name = member.child_by_field_name("name").map(|name| context.text(name));
+        !lambda && member.kind() == "method_declaration" && matches!(name, Some("init" | "initialize"))
     })
 }
 
 /// The class a store is written in.
 pub fn writer(context: &Context, node: Node) -> Option<String> {
-    enclosing_types(context.resolver.scope, node)
-        .into_iter()
-        .next()
+    enclosing_types(context.resolver.scope, node).into_iter().next()
 }
 
 /// Whether a node is a statement of its own: a `switch` written as a statement, `this(...)` or `super(...)`, an
@@ -250,10 +239,7 @@ fn statement(node: Node, above: Node) -> bool {
     switch
         || matches!(
             node.kind(),
-            "variable_declarator"
-                | "local_variable_declaration"
-                | "explicit_constructor_invocation"
-                | "enum_constant"
+            "variable_declarator" | "local_variable_declaration" | "explicit_constructor_invocation" | "enum_constant"
         )
         || node.kind().ends_with("_statement")
 }
@@ -281,8 +267,7 @@ fn last_call(scope: Node, upto: usize) -> Option<Node> {
     let mut stack = vec![scope];
     while let Some(node) = stack.pop() {
         if node.start_byte() >= upto
-            || (node.id() != scope.id()
-                && matches!(node.kind(), "lambda_expression" | "class_body"))
+            || (node.id() != scope.id() && matches!(node.kind(), "lambda_expression" | "class_body"))
         {
             continue;
         }
@@ -301,21 +286,12 @@ fn last_call(scope: Node, upto: usize) -> Option<Node> {
 /// statement, else where the statement starts. A store comes after its value, a load where it is written.
 pub fn line(context: &Context, access: Node, store: bool) -> usize {
     let scope = scope_of(access);
-    let upto = if store {
-        access.end_byte()
-    } else {
-        access.start_byte()
-    };
-    if let Some(arguments) =
-        last_call(scope, upto).and_then(|call| call.child_by_field_name("arguments"))
-    {
+    let upto = if store { access.end_byte() } else { access.start_byte() };
+    if let Some(arguments) = last_call(scope, upto).and_then(|call| call.child_by_field_name("arguments")) {
         return context.line(arguments);
     }
     match scope.kind() {
-        "variable_declarator"
-            if parent(scope)
-                .is_some_and(|holder| holder.kind() != "local_variable_declaration") =>
-        {
+        "variable_declarator" if parent(scope).is_some_and(|holder| holder.kind() != "local_variable_declaration") => {
             scope
                 .child_by_field_name("name")
                 .map_or_else(|| context.line(scope), |name| context.line(name))
@@ -373,15 +349,23 @@ pub fn mutable_collection(context: &Context, value: Node) -> bool {
     let value = crate::java::types::expr::unwrap(value);
     match value.kind() {
         "object_creation_expression" => {
-            let made = value.child_by_field_name("type").and_then(|written| context.resolver.type_node(written));
-            let Some(crate::java::types::model::Type::Class(name, _)) = made else { return false };
-            MUTABLE_COLLECTIONS.iter().any(|class| context.resolver.index.is_subtype(&name, class))
+            let made = value
+                .child_by_field_name("type")
+                .and_then(|written| context.resolver.type_node(written));
+            let Some(crate::java::types::model::Type::Class(name, _)) = made else {
+                return false;
+            };
+            MUTABLE_COLLECTIONS
+                .iter()
+                .any(|class| context.resolver.index.is_subtype(&name, class))
         }
         "method_invocation" => context
             .resolver
             .resolve_call(value)
             .is_some_and(|call| call.declaring == "java.util.Arrays" && call.method.name == "asList"),
-        "ternary_expression" => value.child_by_field_name("alternative").is_some_and(|last| mutable_collection(context, last)),
+        "ternary_expression" => value
+            .child_by_field_name("alternative")
+            .is_some_and(|last| mutable_collection(context, last)),
         _ => false,
     }
 }

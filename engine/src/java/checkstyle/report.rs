@@ -43,8 +43,7 @@ impl<'f> Report<'f> {
     pub fn unit_column(&self, node: tree_sitter::Node) -> usize {
         let text = self.line_text(node.start_position().row + 1);
         let byte = node.start_position().column.min(text.len());
-        text.get(..byte)
-            .map_or(byte, |prefix| prefix.encode_utf16().count())
+        text.get(..byte).map_or(byte, |prefix| prefix.encode_utf16().count())
     }
 
     pub fn push(&mut self, line: usize, column: usize, source: &str, message: String) {
@@ -56,7 +55,8 @@ impl<'f> Report<'f> {
             message,
             symbol: None,
             priority: None,
-            arguments: None, end: None,
+            arguments: None,
+            end: None,
         });
     }
 }
@@ -69,11 +69,7 @@ pub fn expanded(line: &str, col: usize) -> usize {
         if units >= col {
             break;
         }
-        width = if c == '\t' {
-            (width / 8 + 1) * 8
-        } else {
-            width + 1
-        };
+        width = if c == '\t' { (width / 8 + 1) * 8 } else { width + 1 };
         units += c.len_utf16();
     }
     width + col.saturating_sub(units)

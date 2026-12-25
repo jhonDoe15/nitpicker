@@ -7,11 +7,18 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 3] = ["functional/no-classes", "functional/no-let", "functional/no-this-expressions"];
+const RULES: [&str; 3] = [
+    "functional/no-classes",
+    "functional/no-let",
+    "functional/no-this-expressions",
+];
 const FINDING_CELLS: usize = 7;
 
 fn sorted(rows: Vec<Row>) -> Vec<Row> {
-    let mut rows: Vec<Row> = rows.into_iter().map(|row| row.into_iter().take(FINDING_CELLS).collect()).collect();
+    let mut rows: Vec<Row> = rows
+        .into_iter()
+        .map(|row| row.into_iter().take(FINDING_CELLS).collect())
+        .collect();
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     rows
 }
@@ -22,7 +29,10 @@ fn listed(fixtures: &Path) -> Vec<String> {
         .map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    names.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect()
+    names
+        .iter()
+        .map(|name| format!("{}\t{name}", fixtures.join(name).display()))
+        .collect()
 }
 
 #[test]
@@ -39,7 +49,10 @@ fn functional_rules_report_what_oxlint_reports_with_the_plugin_rules() {
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let found: Vec<Row> = lint_rows::rows(&output.stdout);
-    assert!(found.iter().all(|row| row[1] != "!parse"), "the engine reads every fixture");
+    assert!(
+        found.iter().all(|row| row[1] != "!parse"),
+        "the engine reads every fixture"
+    );
     let expected_file = root.join("expected").join("typescript-functional-rules.json");
     let text = std::fs::read_to_string(expected_file).expect("expected");
     let expected: Vec<Row> = serde_json::from_str(&text).expect("json");

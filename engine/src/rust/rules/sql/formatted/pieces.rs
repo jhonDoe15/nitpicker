@@ -78,20 +78,30 @@ impl<'f> Reader<'_, 'f> {
         let name = callee(self.view, call)?;
         match receiver(self.view, call) {
             Some(value) => SAME_TEXT.contains(&name).then_some(value),
-            None => arguments(self.view, call).first().copied().filter(|_| WRAPS.contains(&name)),
+            None => arguments(self.view, call)
+                .first()
+                .copied()
+                .filter(|_| WRAPS.contains(&name)),
         }
     }
 
     fn held(&self, name: u32, steps: usize, found: &mut Vec<Piece<'f>>) {
         let view = self.view;
-        let held = self.bindings.resolve(name).filter(|held| view.kind(held.holder) == "let_declaration");
-        let Some(held) = held else { return found.push(Piece::Value(name)) };
+        let held = self
+            .bindings
+            .resolve(name)
+            .filter(|held| view.kind(held.holder) == "let_declaration");
+        let Some(held) = held else {
+            return found.push(Piece::Value(name));
+        };
         let assigned = assigned::last(view, self.bindings, name);
         let value = match assigned {
             Some(assigned) => view.field(assigned, "right"),
             None => view.field(held.holder, "value"),
         };
-        let Some(value) = value else { return found.push(Piece::Value(name)) };
+        let Some(value) = value else {
+            return found.push(Piece::Value(name));
+        };
         self.add(value, steps - 1, found);
         let after = view.nodes[assigned.unwrap_or(held.holder) as usize].end;
         let within = view.parent(held.holder).unwrap_or(held.holder);
@@ -112,7 +122,9 @@ impl<'f> Reader<'_, 'f> {
             return view.field(outer, "right");
         }
         if view.kind(outer) == "field_expression" {
-            let call = view.parent(outer).filter(|call| view.kind(*call) == "call_expression")?;
+            let call = view
+                .parent(outer)
+                .filter(|call| view.kind(*call) == "call_expression")?;
             let pushed = receiver(view, call) == Some(read) && matches!(callee(view, call), Some("push_str" | "push"));
             return pushed.then(|| arguments(view, call).first().copied()).flatten();
         }
@@ -122,11 +134,16 @@ impl<'f> Reader<'_, 'f> {
             outer = view.parent(outer)?;
         }
         let first = view.kind(outer) == "token_tree" && view.children(outer).first() == Some(&target);
-        view.parent(outer).filter(|call| first && writes(self.macro_name(*call)))
+        view.parent(outer)
+            .filter(|call| first && writes(self.macro_name(*call)))
     }
 
     fn macro_name(&self, node: u32) -> &'f str {
-        let name = self.view.field(node, "macro").map(|name| self.view.text(name)).unwrap_or_default();
+        let name = self
+            .view
+            .field(node, "macro")
+            .map(|name| self.view.text(name))
+            .unwrap_or_default();
         name.rsplit("::").next().unwrap_or_default()
     }
 
@@ -136,8 +153,15 @@ impl<'f> Reader<'_, 'f> {
         if name != "format" && !writes(name) {
             return None;
         }
-        let list = view.children(node).iter().copied().find(|child| view.kind(*child) == "token_tree")?;
-        let mut given = Given { placed: Vec::new(), named: Vec::new() };
+        let list = view
+            .children(node)
+            .iter()
+            .copied()
+            .find(|child| view.kind(*child) == "token_tree")?;
+        let mut given = Given {
+            placed: Vec::new(),
+            named: Vec::new(),
+        };
         for argument in view.children(list) {
             if view.kind(*argument) == "macro_field" {
                 let name = view.field(*argument, "name").map(|name| view.text(name))?;
@@ -155,12 +179,23 @@ impl<'f> Reader<'_, 'f> {
 
     fn written(&self, node: u32) -> Written<'f> {
         let whole = self.view.text(node);
-        let mark = if self.view.kind(node) == "char_literal" { '\'' } else { '"' };
+        let mark = if self.view.kind(node) == "char_literal" {
+            '\''
+        } else {
+            '"'
+        };
         let open = whole.find(mark).map_or(0, |quote| quote + 1);
         let close = whole.rfind(mark).unwrap_or(whole.len()).max(open);
         let raw = whole.starts_with('r');
         let start = self.view.nodes[node as usize].start + open;
-        Written { literal: Literal { text: &whole[open..close], raw }, node, start }
+        Written {
+            literal: Literal {
+                text: &whole[open..close],
+                raw,
+            },
+            node,
+            start,
+        }
     }
 
     fn fill(&self, written: &Written<'f>, given: &Given<'f>, steps: usize, found: &mut Vec<Piece<'f>>) {
@@ -171,7 +206,9 @@ impl<'f> Reader<'_, 'f> {
                 at = open + 2;
                 continue;
             }
-            let Some(close) = text[open..].find('}').map(|found| open + found) else { break };
+            let Some(close) = text[open..].find('}').map(|found| open + found) else {
+                break;
+            };
             let name = text[open + 1..close].split(':').next().unwrap_or_default().trim();
             let value = if name.is_empty() {
                 next += 1;
@@ -179,24 +216,36 @@ impl<'f> Reader<'_, 'f> {
             } else if let Ok(place) = name.parse::<usize>() {
                 given.placed.get(place).copied()
             } else {
-                let named = given.named.iter().find(|(given, _)| *given == name).map(|(_, value)| *value);
+                let named = given
+                    .named
+                    .iter()
+                    .find(|(given, _)| *given == name)
+                    .map(|(_, value)| *value);
                 named.or_else(|| self.captured(written.node, written.start + open + 1))
             };
-            found.push(Piece::Text(Literal { text: &text[kept..open], raw }));
+            found.push(Piece::Text(Literal {
+                text: &text[kept..open],
+                raw,
+            }));
             if let Some(value) = value {
                 self.place(value, steps, found);
             }
             kept = close + 1;
             at = kept;
         }
-        found.push(Piece::Text(Literal { text: &text[kept..], raw }));
+        found.push(Piece::Text(Literal {
+            text: &text[kept..],
+            raw,
+        }));
     }
 
     fn place(&self, value: u32, steps: usize, found: &mut Vec<Piece<'f>>) {
         let mut inner = Vec::new();
         self.add(value, steps - 1, &mut inner);
         if quoted::opens(&inner)
-            || inner.iter().any(|piece| matches!(piece, Piece::Text(text) if text.text.contains('\'')))
+            || inner
+                .iter()
+                .any(|piece| matches!(piece, Piece::Text(text) if text.text.contains('\'')))
         {
             found.extend(inner);
         } else {

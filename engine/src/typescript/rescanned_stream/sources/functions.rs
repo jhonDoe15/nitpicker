@@ -62,7 +62,13 @@ impl<'b> Sources<'b> {
         let (key, member): (&PropertyKey, Member<'b>) = match kind {
             AstKind::MethodDefinition(method) => {
                 let function = self.index.functions.get(&method.value.span).copied();
-                (&method.key, Member { method: function, ..Member::default() })
+                (
+                    &method.key,
+                    Member {
+                        method: function,
+                        ..Member::default()
+                    },
+                )
             }
             AstKind::PropertyDefinition(property) => {
                 let value = property.value.as_ref();
@@ -71,9 +77,14 @@ impl<'b> Sources<'b> {
                 (&property.key, Member { method, value, written })
             }
             AstKind::FormalParameter(parameter) if parameter.accessibility.is_some() || parameter.readonly => {
-                let Some(name) = parameter.pattern.get_binding_identifier() else { return };
+                let Some(name) = parameter.pattern.get_binding_identifier() else {
+                    return;
+                };
                 let owner = self.class_around(parameter.span);
-                let member = Member { written: parameter.type_annotation.as_deref(), ..Member::default() };
+                let member = Member {
+                    written: parameter.type_annotation.as_deref(),
+                    ..Member::default()
+                };
                 self.index.members.insert((owner, name.name.to_string()), member);
                 return;
             }
@@ -85,12 +96,20 @@ impl<'b> Sources<'b> {
     }
 
     fn listened(&self, call: &'b CallExpression<'b>) -> Option<(Listener<'b>, NodeId)> {
-        let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else { return None };
+        let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else {
+            return None;
+        };
         let data = matches!(call.arguments.first(), Some(Argument::StringLiteral(event)) if event.value == "data");
         let method = member.property.name.as_str();
         (data && LISTENERS.contains(&method)).then_some(())?;
         let handler = self.function_of(call.arguments.get(1)?.as_expression()?)?;
-        Some((Listener { stream: &member.object, once: method == "once" }, handler))
+        Some((
+            Listener {
+                stream: &member.object,
+                once: method == "once",
+            },
+            handler,
+        ))
     }
 
     /// The member that `this.name` or `this.#name` stands for.
@@ -100,7 +119,9 @@ impl<'b> Sources<'b> {
             Expression::PrivateFieldExpression(member) => (&member.object, format!("#{}", member.field.name)),
             _ => return None,
         };
-        let Expression::ThisExpression(this) = this else { return None };
+        let Expression::ThisExpression(this) = this else {
+            return None;
+        };
         self.index.members.get(&(self.class_around(this.span), name))
     }
 
@@ -141,7 +162,9 @@ impl<'b> Sources<'b> {
             AstKind::ArrowFunctionExpression(arrow) => &arrow.params,
             _ => return None,
         };
-        Some(Place::of(parameters.items.get(at)?.pattern.get_binding_identifier()?.symbol_id()))
+        Some(Place::of(
+            parameters.items.get(at)?.pattern.get_binding_identifier()?.symbol_id(),
+        ))
     }
 
     /// What a function of the file answers, when it is one expression or one `return`.
@@ -155,6 +178,10 @@ impl<'b> Sources<'b> {
     }
 
     pub fn function_around(&self, id: NodeId) -> Option<NodeId> {
-        self.nodes.semantic.nodes().ancestor_ids(id).find(|above| is_function(self.kind(*above)))
+        self.nodes
+            .semantic
+            .nodes()
+            .ancestor_ids(id)
+            .find(|above| is_function(self.kind(*above)))
     }
 }

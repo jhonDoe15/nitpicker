@@ -7,10 +7,15 @@ use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
-const ENDINGS: [&str; 11] = [".d.ts", ".d.mts", ".d.cts", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+const ENDINGS: [&str; 11] = [
+    ".d.ts", ".d.mts", ".d.cts", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs",
+];
 
 fn stem(file: &str) -> &str {
-    ENDINGS.iter().find_map(|ending| file.strip_suffix(ending)).unwrap_or(file)
+    ENDINGS
+        .iter()
+        .find_map(|ending| file.strip_suffix(ending))
+        .unwrap_or(file)
 }
 
 pub struct Order {
@@ -24,7 +29,9 @@ pub struct Order {
 /// The declarations that stand for a script.
 fn declarations(script: &str) -> Option<String> {
     let (stem, ending) = script.rsplit_once('.')?;
-    ending.contains("js").then(|| format!("{stem}.d.{}", ending.replace("js", "ts").replace('x', "")))
+    ending
+        .contains("js")
+        .then(|| format!("{stem}.d.{}", ending.replace("js", "ts").replace('x', "")))
 }
 
 /// Finds a module nearly as the compiler does. A miss is found out later, by the order of the program it leads to.
@@ -54,12 +61,24 @@ fn loaded(files: &[String], loads: &[&[String]]) -> Vec<Vec<usize>> {
         let folder = Path::new(file).parent().unwrap_or(Path::new(""));
         let types = format!("@types/{}", types_folder(name));
         [name, &types].into_iter().find_map(|name| {
-            let found = resolver.resolve(folder, name).ok()?.path().to_string_lossy().replace('\\', "/");
+            let found = resolver
+                .resolve(folder, name)
+                .ok()?
+                .path()
+                .to_string_lossy()
+                .replace('\\', "/");
             let declared = declarations(&found).and_then(|file| names.get(file.as_str()));
-            declared.or(names.get(found.as_str())).or_else(|| stems.get(stem(&found))).copied()
+            declared
+                .or(names.get(found.as_str()))
+                .or_else(|| stems.get(stem(&found)))
+                .copied()
         })
     };
-    files.par_iter().zip(loads).map(|(file, loads)| loads.iter().filter_map(|name| named(file, name)).collect()).collect()
+    files
+        .par_iter()
+        .zip(loads)
+        .map(|(file, loads)| loads.iter().filter_map(|name| named(file, name)).collect())
+        .collect()
 }
 
 /// The order in which the compiler came upon the files. A file that loads one listed after itself was reached from
@@ -90,7 +109,11 @@ impl Order {
         for (turn, at) in found_order(&loaded).into_iter().enumerate() {
             turns[at] = turn;
         }
-        Order { places: files.iter().cloned().zip(0..).collect(), turns, loaded }
+        Order {
+            places: files.iter().cloned().zip(0..).collect(),
+            turns,
+            loaded,
+        }
     }
 
     pub fn turn(&self, at: usize) -> usize {

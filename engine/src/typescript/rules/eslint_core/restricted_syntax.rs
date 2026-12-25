@@ -13,8 +13,16 @@ fn visitors(options: &[Json]) -> Vec<(String, String)> {
         let (selector, message) = match option {
             Json::String(selector) => (selector.clone(), None),
             Json::Object(fields) => {
-                let selector = fields.get("selector").and_then(Json::as_str).unwrap_or_default().to_string();
-                let message = fields.get("message").and_then(Json::as_str).filter(|text| !text.is_empty()).map(str::to_string);
+                let selector = fields
+                    .get("selector")
+                    .and_then(Json::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                let message = fields
+                    .get("message")
+                    .and_then(Json::as_str)
+                    .filter(|text| !text.is_empty())
+                    .map(str::to_string);
                 (selector, message)
             }
             _ => continue,
@@ -30,7 +38,9 @@ fn visitors(options: &[Json]) -> Vec<(String, String)> {
 
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
-    let Some(options) = super::options(context, RULE) else { return };
+    let Some(options) = super::options(context, RULE) else {
+        return;
+    };
     let mut parsed = Vec::new();
     for (key, message) in visitors(&options) {
         let Some(selector) = Selector::parse(&key) else { return };
@@ -82,7 +92,8 @@ fn skipped(text: &str) -> usize {
     loop {
         let trimmed = rest.trim_start();
         rest = if let Some(line) = trimmed.strip_prefix("//") {
-            line.find(['\n', '\r', '\u{2028}', '\u{2029}']).map_or("", |at| &line[at..])
+            line.find(['\n', '\r', '\u{2028}', '\u{2029}'])
+                .map_or("", |at| &line[at..])
         } else if let Some(block) = trimmed.strip_prefix("/*") {
             block.find("*/").map_or("", |at| &block[at + 2..])
         } else {

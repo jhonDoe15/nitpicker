@@ -1,8 +1,8 @@
 //! `batchSuggestion`: the suggestion a per-item query offers, a batched form before the loop: one `findMany`,
 //! `find`/`findBy` with `In`, `mget`, bulk `update`/`delete` or `createMany`/`insert` per chunk.
 mod imports;
-mod loops;
 mod lookups;
+mod loops;
 pub mod orm;
 mod redis;
 mod text;
@@ -66,7 +66,16 @@ impl<'v> Ask<'_, '_, 'v> {
 
     /// The batch suggestion of a reported call, none when no batched form fits.
     pub fn batch_suggestion(&mut self, call: Node<'v>) -> Fixes {
-        let Some(batch) = self.batch(call) else { return Fixes::default() };
-        Fixes { fix: Vec::new(), suggest: vec![Suggestion { message_id: batch.message_id.into(), data: None, edits: batch.edits }] }
+        let Some(batch) = self.batch(call) else {
+            return Fixes::default();
+        };
+        Fixes {
+            fix: Vec::new(),
+            suggest: vec![Suggestion {
+                message_id: batch.message_id.into(),
+                data: None,
+                edits: batch.edits,
+            }],
+        }
     }
 }

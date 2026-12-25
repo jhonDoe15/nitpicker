@@ -28,7 +28,11 @@ pub struct Callers<'a> {
 
 impl<'a> Callers<'a> {
     pub fn new(program: &'a Program) -> Callers<'a> {
-        Callers { program, calls: OnceCell::new(), references: OnceCell::new() }
+        Callers {
+            program,
+            calls: OnceCell::new(),
+            references: OnceCell::new(),
+        }
     }
 
     fn calls(&self) -> &Calls {
@@ -52,18 +56,33 @@ impl<'a> Callers<'a> {
         let index = &self.program.index;
         let all = self.references.get_or_init(|| {
             let mut found = References::new();
-            for made in self.program.functions().values().flatten().filter(|made| index.is_project(&made.runs.owner)) {
+            for made in self
+                .program
+                .functions()
+                .values()
+                .flatten()
+                .filter(|made| index.is_project(&made.runs.owner))
+            {
                 let key = (made.runs.name.clone(), made.runs.desc.clone());
-                found.entry(key).or_default().push((self.program.flow(&made.class, made.method), made.index));
+                found
+                    .entry(key)
+                    .or_default()
+                    .push((self.program.flow(&made.class, made.method), made.index));
             }
             found
         });
         let owner = flow.owner_name();
-        let named = all.get(&(flow.def().name.clone(), flow.def().desc.clone())).into_iter().flatten();
+        let named = all
+            .get(&(flow.def().name.clone(), flow.def().desc.clone()))
+            .into_iter()
+            .flatten();
         let related = |named: &str| index.is_subtype(named, owner) || index.is_subtype(owner, named);
         let ours = |place: &&Place| {
             let (maker, at) = place;
-            maker.dynamic(*at).and_then(|call| functions::made(call)).is_some_and(|(_, _, runs)| related(&runs.owner))
+            maker
+                .dynamic(*at)
+                .and_then(|call| functions::made(call))
+                .is_some_and(|(_, _, runs)| related(&runs.owner))
         };
         named.filter(ours).cloned().collect()
     }
@@ -94,19 +113,26 @@ impl<'a> Callers<'a> {
         let mut callers = self.of(flow).peekable();
         (callers.peek().is_some() || !references.is_empty())
             && callers.all(|(caller, at)| this(caller, caller.receiver(*at)))
-            && references.iter().all(|(maker, at)| this(maker, maker.operands(*at).first().copied()))
+            && references
+                .iter()
+                .all(|(maker, at)| this(maker, maker.operands(*at).first().copied()))
             && !self.promised(flow)
     }
 
     /// Whether an interface of the class declares the method.
     fn promised(&self, flow: &MethodFlow) -> bool {
         let index = &self.program.index;
-        index.ancestors(flow.owner_name()).order.iter().filter_map(|kind| index.library(kind)).any(|header| {
-            let named = |class: &crate::java::bytecode::class::ClassFile| {
-                let same = |name: &str, desc: &str| *name == *flow.def().name && *desc == *flow.def().desc;
-                class.access & ACC_INTERFACE != 0 && class.methods.iter().any(|one| same(&one.name, &one.desc))
-            };
-            header.class().is_some_and(named)
-        })
+        index
+            .ancestors(flow.owner_name())
+            .order
+            .iter()
+            .filter_map(|kind| index.library(kind))
+            .any(|header| {
+                let named = |class: &crate::java::bytecode::class::ClassFile| {
+                    let same = |name: &str, desc: &str| *name == *flow.def().name && *desc == *flow.def().desc;
+                    class.access & ACC_INTERFACE != 0 && class.methods.iter().any(|one| same(&one.name, &one.desc))
+                };
+                header.class().is_some_and(named)
+            })
     }
 }

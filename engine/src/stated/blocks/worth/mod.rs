@@ -56,17 +56,28 @@ fn element(source: &Source, block: &Block) -> bool {
 
 fn object_method(source: &Source, block: &Block) -> bool {
     let named = |function| {
-        let name = source.tree.child(function, 0).filter(|name| source.tree.kind(*name) == Kind::Property)?;
+        let name = source
+            .tree
+            .child(function, 0)
+            .filter(|name| source.tree.kind(*name) == Kind::Property)?;
         Some(source.written(name))
     };
-    let mut around = source.tree.above(block.list).filter(|up| source.tree.is(*up, FUNCTIONS));
-    source.java && around.find_map(named).is_some_and(|name| OBJECT_METHODS.contains(&name))
+    let mut around = source
+        .tree
+        .above(block.list)
+        .filter(|up| source.tree.is(*up, FUNCTIONS));
+    source.java
+        && around
+            .find_map(named)
+            .is_some_and(|name| OBJECT_METHODS.contains(&name))
 }
 
 fn minified(source: &Source, block: &Block) -> bool {
     let (from, to) = (source.tree.part(block.first()).from, source.tree.part(block.last()).to);
     let near = from.saturating_sub(LONGEST_LINE + 1)..source.text.len().min(to + LONGEST_LINE + 1);
-    source.text.as_bytes()[near].split(|byte| *byte == b'\n').any(|line| line.len() > LONGEST_LINE)
+    source.text.as_bytes()[near]
+        .split(|byte| *byte == b'\n')
+        .any(|line| line.len() > LONGEST_LINE)
 }
 
 fn loads_a_neighbour(source: &Source, at: At) -> bool {
@@ -76,9 +87,17 @@ fn loads_a_neighbour(source: &Source, at: At) -> bool {
         Kind::Other => written.starts_with("import"),
         _ => false,
     };
-    let mut given = source.tree.children(at).filter(|given| source.tree.is(*given, &[Kind::Fixed, Kind::Template]));
+    let mut given = source
+        .tree
+        .children(at)
+        .filter(|given| source.tree.is(*given, &[Kind::Fixed, Kind::Template]));
     loads
-        && given.next().is_some_and(|given| source.written(given).trim_start_matches(['"', '\'', '`']).starts_with('.'))
+        && given.next().is_some_and(|given| {
+            source
+                .written(given)
+                .trim_start_matches(['"', '\'', '`'])
+                .starts_with('.')
+        })
 }
 
 fn tied_to_its_place(source: &Source, block: &Block) -> bool {
@@ -88,7 +107,11 @@ fn tied_to_its_place(source: &Source, block: &Block) -> bool {
         Kind::Name => !source.java && OWN_NAMES.contains(&source.written(at)),
         _ => !source.java && loads_a_neighbour(source, at),
     };
-    block.statements.iter().flat_map(|statement| tree.within(*statement)).any(own)
+    block
+        .statements
+        .iter()
+        .flat_map(|statement| tree.within(*statement))
+        .any(own)
 }
 
 pub fn sharing(source: &Source, block: &Block) -> bool {

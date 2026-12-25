@@ -30,26 +30,48 @@ pub fn of(view: &View, call: u32) -> Option<u32> {
         return None;
     }
     let returned = view.field(function_around(view, end)?, "return_type")?;
-    if climb.failed && !wrapped { Some(returned) } else { first_argument(view, returned) }
+    if climb.failed && !wrapped {
+        Some(returned)
+    } else {
+        first_argument(view, returned)
+    }
 }
 
 fn turbofish(view: &View, call: u32) -> Option<u32> {
-    let function = view.field(call, "function").filter(|function| view.kind(*function) == "generic_function")?;
+    let function = view
+        .field(call, "function")
+        .filter(|function| view.kind(*function) == "generic_function")?;
     let list = view.field(function, "type_arguments")?;
-    view.children(list).first().copied().filter(|named| view.text(*named) != "_")
+    view.children(list)
+        .first()
+        .copied()
+        .filter(|named| view.text(*named) != "_")
 }
 
 fn climb(view: &View, call: u32) -> Option<Climb> {
-    let mut climb = Climb { at: call, failed: false };
+    let mut climb = Climb {
+        at: call,
+        failed: false,
+    };
     loop {
         let outer = view.parent(climb.at)?;
         match view.kind(outer) {
             "await_expression" | "parenthesized_expression" => climb.at = outer,
-            "try_expression" => climb = Climb { at: outer, failed: true },
+            "try_expression" => {
+                climb = Climb {
+                    at: outer,
+                    failed: true,
+                }
+            }
             "field_expression" => {
-                let Some(next) = view.parent(outer).filter(|next| passes(view, *next)) else { return Some(climb) };
+                let Some(next) = view.parent(outer).filter(|next| passes(view, *next)) else {
+                    return Some(climb);
+                };
                 let fails = callee(view, next).is_some_and(|name| FAILS.contains(&name));
-                climb = Climb { at: next, failed: climb.failed || fails };
+                climb = Climb {
+                    at: next,
+                    failed: climb.failed || fails,
+                };
             }
             _ => return Some(climb),
         }
@@ -91,7 +113,9 @@ fn function_around(view: &View, node: u32) -> Option<u32> {
 }
 
 fn first_argument(view: &View, returned: u32) -> Option<u32> {
-    let named = view.field(returned, "type").filter(|named| view.text(*named).ends_with("Result"));
+    let named = view
+        .field(returned, "type")
+        .filter(|named| view.text(*named).ends_with("Result"));
     let list = named.and_then(|_| view.field(returned, "type_arguments"))?;
     view.children(list).first().copied()
 }

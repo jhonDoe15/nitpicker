@@ -30,9 +30,10 @@ fn signed(module: &Module, part: Span) -> bool {
     module.within(part).any(|(_, kind)| match kind {
         AstKind::IdentifierReference(identifier) => is_sign(&identifier.name),
         AstKind::IdentifierName(name) => is_sign(&name.name),
-        AstKind::StringLiteral(literal) => {
-            literal.value.as_str().is_some_and(|value| PUBLIC_SIGNS.iter().any(|sign| value.starts_with(sign)))
-        }
+        AstKind::StringLiteral(literal) => literal
+            .value
+            .as_str()
+            .is_some_and(|value| PUBLIC_SIGNS.iter().any(|sign| value.starts_with(sign))),
         _ => false,
     })
 }
@@ -43,9 +44,9 @@ pub(super) fn offers(module: &Module, whole: Span, inner: Span) -> bool {
     around.into_iter().any(|part| {
         signed(module, part)
             || module.within(part).any(|(_, kind)| match kind {
-                AstKind::IdentifierReference(identifier) => {
-                    module.initializer(identifier).is_some_and(|init| signed(module, init.span()))
-                }
+                AstKind::IdentifierReference(identifier) => module
+                    .initializer(identifier)
+                    .is_some_and(|init| signed(module, init.span())),
                 _ => false,
             })
     })
@@ -99,7 +100,10 @@ fn is_empty(expression: &Expression) -> bool {
 fn holder(module: &Module, span: Span) -> Option<SymbolId> {
     module.semantic.nodes().iter().find_map(|node| match node.kind() {
         AstKind::VariableDeclarator(declarator) => {
-            let same = declarator.init.as_ref().is_some_and(|init| init.get_inner_expression().span() == span);
+            let same = declarator
+                .init
+                .as_ref()
+                .is_some_and(|init| init.get_inner_expression().span() == span);
             declarator.id.get_binding_identifier().filter(|_| same)?.symbol_id.get()
         }
         _ => None,
@@ -139,7 +143,10 @@ fn is_real(module: &Module, expression: &Expression) -> bool {
         other => other,
     };
     let text = module.text(value.span());
-    let written = matches!(value.get_inner_expression(), Expression::StringLiteral(_) | Expression::TemplateLiteral(_));
+    let written = matches!(
+        value.get_inner_expression(),
+        Expression::StringLiteral(_) | Expression::TemplateLiteral(_)
+    );
     !(written && LOCAL_ADDRESS.is_match(text))
 }
 

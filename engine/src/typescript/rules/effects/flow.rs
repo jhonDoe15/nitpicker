@@ -6,16 +6,67 @@ use crate::typescript::types::tables::kind as k;
 pub const PROMISE_STEPS: [&str; 3] = ["then", "catch", "finally"];
 const COMBINATORS: [&str; 4] = ["all", "allSettled", "any", "race"];
 const TERMINAL_METHODS: [&str; 15] = [
-    "exec", "then", "first", "execute", "executeTakeFirst", "executeTakeFirstOrThrow", "getMany", "getOne", "getOneOrFail", "getRawMany",
-    "getRawOne", "getManyAndCount", "getCount", "getExists", "stream",
+    "exec",
+    "then",
+    "first",
+    "execute",
+    "executeTakeFirst",
+    "executeTakeFirstOrThrow",
+    "getMany",
+    "getOne",
+    "getOneOrFail",
+    "getRawMany",
+    "getRawOne",
+    "getManyAndCount",
+    "getCount",
+    "getExists",
+    "stream",
 ];
-const ITERATION_METHODS: [&str; 14] =
-    ["map", "forEach", "flatMap", "filter", "reduce", "reduceRight", "some", "every", "find", "findIndex", "findLast", "findLastIndex", "sort", "toSorted"];
-const SCOPE_OPENERS: [&str; 8] = ["$transaction", "transaction", "transactional", "runExclusive", "acquire", "request", "using", "afterCommit"];
+const ITERATION_METHODS: [&str; 14] = [
+    "map",
+    "forEach",
+    "flatMap",
+    "filter",
+    "reduce",
+    "reduceRight",
+    "some",
+    "every",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "sort",
+    "toSorted",
+];
+const SCOPE_OPENERS: [&str; 8] = [
+    "$transaction",
+    "transaction",
+    "transactional",
+    "runExclusive",
+    "acquire",
+    "request",
+    "using",
+    "afterCommit",
+];
 const RETRY_WRAPPERS: [&str; 4] = ["pRetry", "retry", "backOff", "execute"];
-const FUNCTION_LIKES: [u32; 7] = [k::FUNCTION_DECLARATION, k::METHOD_DECLARATION, k::CONSTRUCTOR, k::GET_ACCESSOR, k::SET_ACCESSOR, k::FUNCTION_EXPRESSION, k::ARROW_FUNCTION];
-const SIGNATURES: [u32; 7] =
-    [k::METHOD_SIGNATURE, k::CALL_SIGNATURE, k::JS_DOC_SIGNATURE, k::CONSTRUCT_SIGNATURE, k::INDEX_SIGNATURE, k::FUNCTION_TYPE, k::CONSTRUCTOR_TYPE];
+const FUNCTION_LIKES: [u32; 7] = [
+    k::FUNCTION_DECLARATION,
+    k::METHOD_DECLARATION,
+    k::CONSTRUCTOR,
+    k::GET_ACCESSOR,
+    k::SET_ACCESSOR,
+    k::FUNCTION_EXPRESSION,
+    k::ARROW_FUNCTION,
+];
+const SIGNATURES: [u32; 7] = [
+    k::METHOD_SIGNATURE,
+    k::CALL_SIGNATURE,
+    k::JS_DOC_SIGNATURE,
+    k::CONSTRUCT_SIGNATURE,
+    k::INDEX_SIGNATURE,
+    k::FUNCTION_TYPE,
+    k::CONSTRUCTOR_TYPE,
+];
 
 pub fn is_terminal_method(method: Option<&str>) -> bool {
     method.is_some_and(|method| TERMINAL_METHODS.contains(&method))
@@ -23,7 +74,10 @@ pub fn is_terminal_method(method: Option<&str>) -> bool {
 
 /// `SYNC_CALLEES` of the sync-callback check.
 pub fn is_sync_callee(name: &str) -> bool {
-    ITERATION_METHODS.contains(&name) || PROMISE_STEPS.contains(&name) || SCOPE_OPENERS.contains(&name) || RETRY_WRAPPERS.contains(&name)
+    ITERATION_METHODS.contains(&name)
+        || PROMISE_STEPS.contains(&name)
+        || SCOPE_OPENERS.contains(&name)
+        || RETRY_WRAPPERS.contains(&name)
 }
 
 /// `ts.isFunctionLike`.
@@ -73,16 +127,34 @@ pub fn runs_with_caller(function: &At) -> bool {
         return false;
     }
     let name = callee_name(parent.child("expression"));
-    if parent.is(k::NEW_EXPRESSION) { name.as_deref() == Some("Promise") } else { name.is_some_and(|name| is_sync_callee(&name)) }
+    if parent.is(k::NEW_EXPRESSION) {
+        name.as_deref() == Some("Promise")
+    } else {
+        name.is_some_and(|name| is_sync_callee(&name))
+    }
 }
 
 fn is_collected(node: &At) -> bool {
     let Some(parent) = node.parent() else { return false };
-    let host = if parent.is(k::ARRAY_LITERAL_EXPRESSION) { parent.parent() } else { Some(parent) };
-    let Some(host) = host.filter(|host| host.is(k::CALL_EXPRESSION)) else { return false };
-    let Some(access) = host.child("expression").filter(|access| access.is(k::PROPERTY_ACCESS_EXPRESSION)) else { return false };
+    let host = if parent.is(k::ARRAY_LITERAL_EXPRESSION) {
+        parent.parent()
+    } else {
+        Some(parent)
+    };
+    let Some(host) = host.filter(|host| host.is(k::CALL_EXPRESSION)) else {
+        return false;
+    };
+    let Some(access) = host
+        .child("expression")
+        .filter(|access| access.is(k::PROPERTY_ACCESS_EXPRESSION))
+    else {
+        return false;
+    };
     let name = access.child("name").and_then(|name| name.text()).unwrap_or_default();
-    let promise = access.child("expression").and_then(|object| object.identifier()).is_some_and(|object| object == "Promise");
+    let promise = access
+        .child("expression")
+        .and_then(|object| object.identifier())
+        .is_some_and(|object| object == "Promise");
     name == "push" || (COMBINATORS.contains(&name.as_str()) && promise)
 }
 
@@ -90,13 +162,18 @@ fn is_collected(node: &At) -> bool {
 pub fn is_consumed(call: &At) -> bool {
     let node = outer_of(call, &[k::PARENTHESIZED_EXPRESSION, k::AS_EXPRESSION]);
     let Some(parent) = node.parent() else { return false };
-    let sink = matches!(parent.kind(), k::AWAIT_EXPRESSION | k::RETURN_STATEMENT | k::YIELD_EXPRESSION)
-        || (parent.is(k::ARROW_FUNCTION) && same(parent.child("body"), &node));
+    let sink = matches!(
+        parent.kind(),
+        k::AWAIT_EXPRESSION | k::RETURN_STATEMENT | k::YIELD_EXPRESSION
+    ) || (parent.is(k::ARROW_FUNCTION) && same(parent.child("body"), &node));
     if sink {
         return true;
     }
     let stepped = parent.is(k::PROPERTY_ACCESS_EXPRESSION)
         && same(parent.child("expression"), &node)
-        && parent.child("name").and_then(|name| name.text()).is_some_and(|name| PROMISE_STEPS.contains(&name.as_str()));
+        && parent
+            .child("name")
+            .and_then(|name| name.text())
+            .is_some_and(|name| PROMISE_STEPS.contains(&name.as_str()));
     stepped || is_collected(&node)
 }

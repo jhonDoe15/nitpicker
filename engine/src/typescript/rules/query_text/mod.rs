@@ -10,9 +10,32 @@ use crate::typescript::rules::urls::values::quasi_text;
 use text::{OPAQUE, Problem, is_full_query, message, query_text_problem, run_together};
 
 const RULE: &str = "no-malformed-query-text";
-const FINAL_PARENTS: [&str; 4] = ["ReturnStatement", "ArrowFunctionExpression", "Property", "TaggedTemplateExpression"];
-const QUERY_CALLS: [&str; 18] =
-    ["query", "execute", "run", "prepare", "all", "get", "exec", "raw", "queryRaw", "executeRaw", "$queryRawUnsafe", "$executeRawUnsafe", "sql", "unsafe", "one", "many", "any", "none"];
+const FINAL_PARENTS: [&str; 4] = [
+    "ReturnStatement",
+    "ArrowFunctionExpression",
+    "Property",
+    "TaggedTemplateExpression",
+];
+const QUERY_CALLS: [&str; 18] = [
+    "query",
+    "execute",
+    "run",
+    "prepare",
+    "all",
+    "get",
+    "exec",
+    "raw",
+    "queryRaw",
+    "executeRaw",
+    "$queryRawUnsafe",
+    "$executeRawUnsafe",
+    "sql",
+    "unsafe",
+    "one",
+    "many",
+    "any",
+    "none",
+];
 
 fn is_concatenation(node: Option<Node>) -> bool {
     node.is_some_and(|node| node.is("BinaryExpression") && node.text("operator").as_deref() == Some("+"))
@@ -25,7 +48,15 @@ fn text_of(node: Node) -> String {
     if node.is("TemplateLiteral") {
         let placeholders = node.nodes("expressions").len();
         let parts = node.nodes("quasis").len();
-        return (0..parts).map(|index| format!("{}{}", quasi_text(node, index), if index < placeholders { OPAQUE } else { "" })).collect();
+        return (0..parts)
+            .map(|index| {
+                format!(
+                    "{}{}",
+                    quasi_text(node, index),
+                    if index < placeholders { OPAQUE } else { "" }
+                )
+            })
+            .collect();
     }
     OPAQUE.to_string()
 }
@@ -33,7 +64,10 @@ fn text_of(node: Node) -> String {
 /// The identifier a query text is assigned to, and the statement that holds the assignment.
 fn target(node: Node) -> Option<(String, Node)> {
     let parent = node.parent()?;
-    let named = |id: Option<Node>| id.filter(|id| id.is("Identifier")).and_then(|id| id.name().map(|name| name.into_owned()));
+    let named = |id: Option<Node>| {
+        id.filter(|id| id.is("Identifier"))
+            .and_then(|id| id.name().map(|name| name.into_owned()))
+    };
     if parent.is("VariableDeclarator") {
         return Some((named(parent.node("id"))?, parent.parent()?));
     }
@@ -58,9 +92,14 @@ fn is_query_call(parent: Node) -> bool {
     if !parent.is("CallExpression") {
         return false;
     }
-    let Some(callee) = parent.node("callee") else { return false };
+    let Some(callee) = parent.node("callee") else {
+        return false;
+    };
     let name = if callee.is("MemberExpression") {
-        callee.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name().map(|name| name.into_owned()))
+        callee
+            .node("property")
+            .filter(|property| property.is("Identifier"))
+            .and_then(|property| property.name().map(|name| name.into_owned()))
     } else if callee.is("Identifier") {
         callee.name().map(|name| name.into_owned())
     } else {
@@ -77,9 +116,16 @@ fn is_complete(node: Node, text: &str) -> bool {
     if FINAL_PARENTS.contains(&parent.kind()) {
         return is_full_query(text);
     }
-    let Some((name, statement)) = target(node) else { return false };
-    let Some(next) = next_statement(statement) else { return false };
-    !next.descendants().iter().any(|each| each.is("Identifier") && each.name().is_some_and(|found| found == name))
+    let Some((name, statement)) = target(node) else {
+        return false;
+    };
+    let Some(next) = next_statement(statement) else {
+        return false;
+    };
+    !next
+        .descendants()
+        .iter()
+        .any(|each| each.is("Identifier") && each.name().is_some_and(|found| found == name))
 }
 
 fn adjacent_problem(operands: &[Node]) -> Option<Problem> {

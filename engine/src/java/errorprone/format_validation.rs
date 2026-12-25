@@ -3,9 +3,9 @@
 use super::Context;
 use super::consts::{Const, constant};
 use super::formatter::{Arg, validate as formatted};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::types::model::{Method, Type};
 use crate::java::types::project::jdk_major;
-use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
 
 const OBJECT: &str = "java.lang.Object";
@@ -14,7 +14,11 @@ const LAZY_ARG: &str = "com.google.common.flogger.LazyArg";
 /// The string constants of a format argument, both branches of a conditional taken apart.
 pub fn constant_strings(context: &Context, node: Node) -> Vec<String> {
     if node.kind() == "ternary_expression" {
-        let branch = |field| node.child_by_field_name(field).map(|part| constant_strings(context, part)).unwrap_or_default();
+        let branch = |field| {
+            node.child_by_field_name(field)
+                .map(|part| constant_strings(context, part))
+                .unwrap_or_default()
+        };
         return branch("consequence").into_iter().chain(branch("alternative")).collect();
     }
     match constant(context, node) {
@@ -95,11 +99,21 @@ fn variable_bound(context: &Context, usage: Node, name: &str) -> Option<Type> {
     let mut current = parent(usage);
     while let Some(node) = current {
         if let Some(list) = node.child_by_field_name("type_parameters") {
-            for parameter in named_children(list).into_iter().filter(|part| part.kind() == "type_parameter") {
-                let declared = children(parameter).into_iter().find(|part| part.kind() == "type_identifier" || part.kind() == "identifier");
+            for parameter in named_children(list)
+                .into_iter()
+                .filter(|part| part.kind() == "type_parameter")
+            {
+                let declared = children(parameter)
+                    .into_iter()
+                    .find(|part| part.kind() == "type_identifier" || part.kind() == "identifier");
                 if declared.is_some_and(|declared| context.text(declared) == name) {
-                    let bound = children(parameter).into_iter().find(|part| part.kind() == "type_bound")?;
-                    let types: Vec<Type> = named_children(bound).into_iter().filter_map(|part| symbolic.type_node(part)).collect();
+                    let bound = children(parameter)
+                        .into_iter()
+                        .find(|part| part.kind() == "type_bound")?;
+                    let types: Vec<Type> = named_children(bound)
+                        .into_iter()
+                        .filter_map(|part| symbolic.type_node(part))
+                        .collect();
                     let index = &context.resolver.index;
                     let lazy = types.iter().find(|kind| matches!(kind, Type::Class(class, _) if class == LAZY_ARG || index.is_subtype(class, LAZY_ARG)));
                     return lazy.or(types.first()).cloned();
@@ -113,7 +127,9 @@ fn variable_bound(context: &Context, usage: Node, name: &str) -> Option<Type> {
 
 /// `types.asSuper(type, LazyArg)`: its type argument, `Some(None)` for a raw `LazyArg`, `None` when unknown.
 fn lazy_argument(context: &Context, written: &Type, depth: usize) -> Option<Option<Type>> {
-    let Type::Class(name, arguments) = written else { return None };
+    let Type::Class(name, arguments) = written else {
+        return None;
+    };
     if name == LAZY_ARG {
         return Some(arguments.first().cloned());
     }
@@ -122,8 +138,12 @@ fn lazy_argument(context: &Context, written: &Type, depth: usize) -> Option<Opti
         return None;
     }
     let raw = arguments.is_empty() && !info.type_parameters.is_empty();
-    let map: std::collections::HashMap<String, Type> =
-        info.type_parameters.iter().map(|(variable, _)| variable.clone()).zip(arguments.iter().cloned()).collect();
+    let map: std::collections::HashMap<String, Type> = info
+        .type_parameters
+        .iter()
+        .map(|(variable, _)| variable.clone())
+        .zip(arguments.iter().cloned())
+        .collect();
     for parent in &info.generic_supers {
         if parent.erased().name() == LAZY_ARG || context.resolver.index.is_subtype(&parent.erased().name(), LAZY_ARG) {
             let parent = if raw { parent.erased() } else { parent.substitute(&map) };
@@ -185,7 +205,10 @@ pub fn validate(context: &Context, method: Option<&Method>, arguments: &[Node]) 
             return None;
         }
     }
-    let instances: Vec<Arg> = rest.iter().map(|node| instance(context, *node)).collect::<Option<_>>()?;
+    let instances: Vec<Arg> = rest
+        .iter()
+        .map(|node| instance(context, *node))
+        .collect::<Option<_>>()?;
     strings.iter().find_map(|text| formatted(text, &instances, jdk()))
 }
 

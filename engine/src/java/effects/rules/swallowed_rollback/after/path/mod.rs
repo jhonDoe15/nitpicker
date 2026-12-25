@@ -42,7 +42,10 @@ pub struct Start {
 }
 
 pub(super) fn read(made: &[(u32, Value)], source: u32) -> Value {
-    made.iter().rev().find(|(node, _)| *node == source).map_or(Value::Unknown, |(_, value)| *value)
+    made.iter()
+        .rev()
+        .find(|(node, _)| *node == source)
+        .map_or(Value::Unknown, |(_, value)| *value)
 }
 
 fn add<T: PartialEq>(found: &mut Vec<T>, item: T) {
@@ -55,12 +58,18 @@ fn add<T: PartialEq>(found: &mut Vec<T>, item: T) {
 fn asks_class(flow: &MethodFlow, at: usize) -> bool {
     let origins = Origins::new(flow);
     let asks = |node: usize| flow.calls_one_of(node, &["getClass", "isInstance"]);
-    flow.operands(at).iter().any(|operand| origins.depends_on(Some(operand), asks))
+    flow.operands(at)
+        .iter()
+        .any(|operand| origins.depends_on(Some(operand), asks))
 }
 
 impl<'a> Paths<'a> {
     pub fn new(program: &'a Program, bodies: Rc<Bodies<'a>>) -> Paths<'a> {
-        Paths { program, calls: Calls::new(program, bodies), depth: Cell::new(0) }
+        Paths {
+            program,
+            calls: Calls::new(program, bodies),
+            depth: Cell::new(0),
+        }
     }
 
     /// The call at the node as this path sees it.
@@ -69,7 +78,11 @@ impl<'a> Paths<'a> {
         match self.calls.outcome(flow, at) {
             Outcome::Checks => {
                 let first = flow.operands(at).first().copied().unwrap_or_default();
-                let value = if let [source] = first { read(made, *source) } else { Value::Unknown };
+                let value = if let [source] = first {
+                    read(made, *source)
+                } else {
+                    Value::Unknown
+                };
                 let named = |names: &[&str]| flow.calls_one_of(at, names);
                 let sure = (named(&["requireNonNull"]) && value == Value::Null)
                     || (named(&["get", "orElseThrow"]) && value == Value::Empty)
@@ -84,7 +97,11 @@ impl<'a> Paths<'a> {
                     }
                     false => effects.show_at(self.program, flow, at) || by_helper(),
                 };
-                if sure || (!fine && shown()) { Outcome::Throws } else { Outcome::Passes }
+                if sure || (!fine && shown()) {
+                    Outcome::Throws
+                } else {
+                    Outcome::Passes
+                }
             }
             Outcome::Passes if by_helper() => Outcome::Throws,
             found => found,
@@ -94,7 +111,9 @@ impl<'a> Paths<'a> {
     /// Whether only some of the ways on from the test lead to a return.
     pub(super) fn one_side_throws(&self, flow: &MethodFlow, at: usize) -> bool {
         let returning = self.calls.returning(flow);
-        let mut sides = values::onward(flow, at).into_iter().map(|side| returning.get(side) == Some(&true));
+        let mut sides = values::onward(flow, at)
+            .into_iter()
+            .map(|side| returning.get(side) == Some(&true));
         let first = sides.next();
         sides.any(|side| Some(side) != first)
     }
@@ -120,7 +139,10 @@ impl<'a> Paths<'a> {
         while let Some((at, mut locals, mut made)) = stack.pop() {
             steps += 1;
             if steps > MOST {
-                return Ends { returns: Vec::new(), throws: found.throws };
+                return Ends {
+                    returns: Vec::new(),
+                    throws: found.throws,
+                };
             }
             if at >= flow.len() {
                 continue;

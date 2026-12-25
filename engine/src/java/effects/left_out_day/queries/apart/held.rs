@@ -36,7 +36,10 @@ impl<'f> Held<'f> {
             let parts = of.into_iter().skip(1).collect();
             Given { to, parts }
         };
-        Held { flow, given: (0..flow.len()).filter(fills).map(one).collect() }
+        Held {
+            flow,
+            given: (0..flow.len()).filter(fills).map(one).collect(),
+        }
     }
 
     fn ends(&self, value: Sources) -> Vec<u32> {
@@ -44,7 +47,10 @@ impl<'f> Held<'f> {
     }
 
     fn parts(&self, object: u32) -> impl Iterator<Item = Sources<'f>> {
-        self.given.iter().filter(move |one| one.to.contains(&object)).flat_map(|one| one.parts.iter().copied())
+        self.given
+            .iter()
+            .filter(move |one| one.to.contains(&object))
+            .flat_map(|one| one.parts.iter().copied())
     }
 
     pub fn of(&self, value: Sources) -> FxHashSet<usize> {
@@ -60,7 +66,10 @@ impl<'f> Held<'f> {
     }
 
     pub fn whole(&self, value: Sources) -> Side {
-        Side { calls: self.of(value), mixed: false }
+        Side {
+            calls: self.of(value),
+            mixed: false,
+        }
     }
 
     fn each(&self, value: Sources) -> Vec<Side> {
@@ -70,8 +79,15 @@ impl<'f> Held<'f> {
             let of = self.flow.receiver(end as usize).filter(|_| listed);
             of.map_or(vec![end], |of| self.ends(of))
         });
-        let sides = filled.flat_map(|object| self.parts(object)).map(|part| self.whole(part));
-        sides.chain([Side { calls: self.of(value), mixed: true }]).collect()
+        let sides = filled
+            .flat_map(|object| self.parts(object))
+            .map(|part| self.whole(part));
+        sides
+            .chain([Side {
+                calls: self.of(value),
+                mixed: true,
+            }])
+            .collect()
     }
 
     pub fn arguments(&self, call: usize) -> Vec<Sources<'f>> {
@@ -80,7 +96,10 @@ impl<'f> Held<'f> {
     }
 
     pub fn alternatives(&self, call: usize) -> Vec<Side> {
-        let kinds = self.flow.call(call).map_or(Vec::new(), |member| arguments(&member.desc));
+        let kinds = self
+            .flow
+            .call(call)
+            .map_or(Vec::new(), |member| arguments(&member.desc));
         let one = |(value, kind): (Sources<'f>, &str)| match kind.starts_with('[') || kind.starts_with("Ljava/util/") {
             true => self.each(value),
             false => vec![self.whole(value)],

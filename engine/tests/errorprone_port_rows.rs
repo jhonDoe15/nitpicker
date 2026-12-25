@@ -15,7 +15,11 @@ fn rows(file: &str, checks: &[&str]) -> Vec<Row> {
     let (list, out) = (stem.with_extension("txt"), stem.with_extension("json"));
     std::fs::write(&list, format!("{}\n", source.display())).expect("list");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg("--files").arg(&list).args(["--rules", "_ErrorProne", "--out"]).arg(&out);
+    command
+        .arg("--files")
+        .arg(&list)
+        .args(["--rules", "_ErrorProne", "--out"])
+        .arg(&out);
     command.status().expect("engine runs");
     let text = std::fs::read_to_string(&out).expect("report");
     let report: serde_json::Value = serde_json::from_str(&text).expect("json");
@@ -27,7 +31,11 @@ fn rows(file: &str, checks: &[&str]) -> Vec<Row> {
         .filter(|finding| checks.iter().any(|check| finding["rule"] == *check))
         .map(|finding| {
             let message = finding["message"].as_str().expect("message");
-            let fix = message.lines().map(str::trim).find(|line| line.starts_with("Did you mean")).unwrap_or_default();
+            let fix = message
+                .lines()
+                .map(str::trim)
+                .find(|line| line.starts_with("Did you mean"))
+                .unwrap_or_default();
             let check = finding["rule"].as_str().expect("rule").to_string();
             (finding["line"].as_u64().expect("line"), check, fix.to_string())
         })
@@ -37,7 +45,9 @@ fn rows(file: &str, checks: &[&str]) -> Vec<Row> {
 }
 
 fn wanted(rows: &[(u64, &str, &str)]) -> Vec<Row> {
-    rows.iter().map(|(line, check, fix)| (*line, check.to_string(), fix.to_string())).collect()
+    rows.iter()
+        .map(|(line, check, fix)| (*line, check.to_string(), fix.to_string()))
+        .collect()
 }
 
 /// A `null` arm of a conditional that is itself an arm of another conditional is unboxed only when that outer
@@ -56,9 +66,21 @@ fn null_ternary_reports_an_inner_null_arm_only_where_the_outer_conditional_is_pr
 #[test]
 fn methods_of_a_diamond_anonymous_class_override_the_inferred_supertype() {
     let expected = wanted(&[
-        (19, "MissingOverride", "Did you mean '@Override public List<String> load(Slot slot) {'?"),
-        (25, "MissingOverride", "Did you mean '@Override public String load(Slot slot) {'?"),
-        (36, "MissingOverride", "Did you mean '@Override public Integer load(Slot slot) {'?"),
+        (
+            19,
+            "MissingOverride",
+            "Did you mean '@Override public List<String> load(Slot slot) {'?",
+        ),
+        (
+            25,
+            "MissingOverride",
+            "Did you mean '@Override public String load(Slot slot) {'?",
+        ),
+        (
+            36,
+            "MissingOverride",
+            "Did you mean '@Override public Integer load(Slot slot) {'?",
+        ),
         (40, "EffectivelyPrivate", "Did you mean 'String extra(Slot slot) {'?"),
     ]);
     assert_eq!(rows("Feeds.java", &["MissingOverride", "EffectivelyPrivate"]), expected);
@@ -74,12 +96,19 @@ fn methods_of_a_diamond_anonymous_class_override_an_inferred_interface() {
     let expected = wanted(&[
         (13, "MissingOverride", take),
         (19, "MissingOverride", compare),
-        (26, "MissingOverride", "Did you mean '@Override public String take(Integer input) {'?"),
+        (
+            26,
+            "MissingOverride",
+            "Did you mean '@Override public String take(Integer input) {'?",
+        ),
         (34, "MissingOverride", take),
         (49, "MissingOverride", compare),
         (54, "MissingOverride", take),
     ]);
-    assert_eq!(rows("Spouts.java", &["MissingOverride", "EffectivelyPrivate"]), expected);
+    assert_eq!(
+        rows("Spouts.java", &["MissingOverride", "EffectivelyPrivate"]),
+        expected
+    );
 }
 
 /// A boxed constant or local written only into a field or parameter of the same wrapper type does not need the box:
@@ -88,10 +117,26 @@ fn methods_of_a_diamond_anonymous_class_override_an_inferred_interface() {
 #[test]
 fn unnecessary_boxed_variable_ignores_writes_into_variables_of_the_same_wrapper() {
     let expected = wanted(&[
-        (7, "UnnecessaryBoxedVariable", "Did you mean 'private static final int DEFAULT_HEIGHT = 40;'?"),
-        (23, "UnnecessaryBoxedVariable", "Did you mean 'long code = Long.parseLong(text);'?"),
-        (53, "UnnecessaryBoxedVariable", "Did you mean 'long parsed = Long.parseLong(text);'?"),
-        (64, "UnnecessaryBoxedVariable", "Did you mean 'long code = Long.parseLong(text);'?"),
+        (
+            7,
+            "UnnecessaryBoxedVariable",
+            "Did you mean 'private static final int DEFAULT_HEIGHT = 40;'?",
+        ),
+        (
+            23,
+            "UnnecessaryBoxedVariable",
+            "Did you mean 'long code = Long.parseLong(text);'?",
+        ),
+        (
+            53,
+            "UnnecessaryBoxedVariable",
+            "Did you mean 'long parsed = Long.parseLong(text);'?",
+        ),
+        (
+            64,
+            "UnnecessaryBoxedVariable",
+            "Did you mean 'long code = Long.parseLong(text);'?",
+        ),
     ]);
     assert_eq!(rows("Pallets.java", &["UnnecessaryBoxedVariable"]), expected);
 }
@@ -101,10 +146,26 @@ fn unnecessary_boxed_variable_ignores_writes_into_variables_of_the_same_wrapper(
 #[test]
 fn string_splitter_reports_a_local_named_like_a_field() {
     let expected = wanted(&[
-        (12, "StringSplitter", "Did you mean 'Iterable<String> parts = Splitter.on(',').split(this.parts);'?"),
-        (22, "StringSplitter", "Did you mean 'for (String range : Splitter.on(',').split(parts)) {'?"),
-        (23, "StringSplitter", "Did you mean 'List<String> parts = Splitter.on('-').splitToList(range);'?"),
-        (32, "StringSplitter", "Did you mean 'List<String> items = Splitter.on(';').splitToList(parts);'?"),
+        (
+            12,
+            "StringSplitter",
+            "Did you mean 'Iterable<String> parts = Splitter.on(',').split(this.parts);'?",
+        ),
+        (
+            22,
+            "StringSplitter",
+            "Did you mean 'for (String range : Splitter.on(',').split(parts)) {'?",
+        ),
+        (
+            23,
+            "StringSplitter",
+            "Did you mean 'List<String> parts = Splitter.on('-').splitToList(range);'?",
+        ),
+        (
+            32,
+            "StringSplitter",
+            "Did you mean 'List<String> items = Splitter.on(';').splitToList(parts);'?",
+        ),
     ]);
     assert_eq!(rows("Cells.java", &["StringSplitter"]), expected);
 }
@@ -130,7 +191,12 @@ fn boolean_literal_reports_statically_imported_constants() {
 /// after a null check NullAway knows the value is there.
 #[test]
 fn null_away_reports_a_field_write_through_a_nullable_value() {
-    let expected = wanted(&[(15, "NullAway", ""), (21, "NullAway", ""), (47, "NullAway", ""), (52, "NullAway", "")]);
+    let expected = wanted(&[
+        (15, "NullAway", ""),
+        (21, "NullAway", ""),
+        (47, "NullAway", ""),
+        (52, "NullAway", ""),
+    ]);
     assert_eq!(rows("Racks.java", &["NullAway"]), expected);
 }
 
@@ -138,11 +204,14 @@ fn null_away_reports_a_field_write_through_a_nullable_value() {
 /// a `try` included, to the `Reader` or `Writer` it now holds; `Reader` and `var` stay as written.
 #[test]
 fn default_charset_fix_widens_the_declared_type_of_a_resource() {
-    let reader = |kind: &str, charset: &str| {
-        format!("try ({kind} in = Files.newBufferedReader(file.toPath(), {charset})) {{")
-    };
+    let reader =
+        |kind: &str, charset: &str| format!("try ({kind} in = Files.newBufferedReader(file.toPath(), {charset})) {{");
     let both = |kind: &str| {
-        format!("Did you mean '{}' or '{}'?", reader(kind, "UTF_8"), reader(kind, "Charset.defaultCharset()"))
+        format!(
+            "Did you mean '{}' or '{}'?",
+            reader(kind, "UTF_8"),
+            reader(kind, "Charset.defaultCharset()")
+        )
     };
     let (widened, kept) = (both("Reader"), both("var"));
     let writer = "Did you mean 'Writer out = Files.newBufferedWriter(file.toPath(), UTF_8);' or \
@@ -166,7 +235,11 @@ fn default_charset_fix_widens_the_declared_type_of_a_resource() {
 fn identifier_name_renames_the_reference_to_an_overload_and_a_record_component_read() {
     let expected = wanted(&[
         (18, "IdentifierName", ""),
-        (22, "IdentifierName", "Did you mean 'each(Steps::shiftAllToZb, names);'?"),
+        (
+            22,
+            "IdentifierName",
+            "Did you mean 'each(Steps::shiftAllToZb, names);'?",
+        ),
         (32, "IdentifierName", "Did you mean 'return spans.spanForQaWindow;'?"),
     ]);
     assert_eq!(rows("Steps.java", &["IdentifierName"]), expected);

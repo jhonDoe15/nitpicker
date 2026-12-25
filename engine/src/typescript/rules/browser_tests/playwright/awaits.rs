@@ -79,13 +79,19 @@ pub fn check<'v>(call: Node<'v>, calls: &mut Calls<'_, '_, 'v>, found: &mut Foun
         }
         return;
     }
-    let Some(parsed) = calls.parse(call).filter(|parsed| parsed.kind == "step" || parsed.kind == "expect") else {
+    let Some(parsed) = calls
+        .parse(call)
+        .filter(|parsed| parsed.kind == "step" || parsed.kind == "expect")
+    else {
         return;
     };
     let Some(name) = awaited_name(&parsed) else { return };
     if !Validity::new(scopes).valid(call) {
         let head = parsed.head;
-        let at = head.parent().filter(|parent| parent.is("MemberExpression")).unwrap_or(head);
+        let at = head
+            .parent()
+            .filter(|parent| parent.is("MemberExpression"))
+            .unwrap_or(head);
         found.report(RULE, at, &format!("'{name}' must be awaited or returned."), HINT);
     }
 }
@@ -95,11 +101,16 @@ fn awaited_name(call: &FnCall) -> Option<String> {
     if call.kind == "step" {
         return Some("test.step".to_string());
     }
-    let poll = call.modifiers.iter().any(|modifier| string_value(Some(*modifier)) == "poll");
+    let poll = call
+        .modifiers
+        .iter()
+        .any(|modifier| string_value(Some(*modifier)) == "poll");
     if poll {
         return Some("expect.poll".to_string());
     }
-    AWAITABLE_MATCHERS.contains(&call.matcher_name.as_str()).then(|| call.matcher_name.clone())
+    AWAITABLE_MATCHERS
+        .contains(&call.matcher_name.as_str())
+        .then(|| call.matcher_name.clone())
 }
 
 fn is_promise_accessor(node: Node) -> bool {
@@ -116,7 +127,10 @@ struct Validity<'s, 'a, 'v> {
 
 impl<'s, 'a, 'v> Validity<'s, 'a, 'v> {
     fn new(scopes: &'s Scopes<'a, 'v>) -> Self {
-        Validity { scopes, visited: HashSet::new() }
+        Validity {
+            scopes,
+            visited: HashSet::new(),
+        }
     }
 
     /// `isVariableConsumed`.
@@ -125,7 +139,9 @@ impl<'s, 'a, 'v> Validity<'s, 'a, 'v> {
             if !(reference.read || reference.as_type) {
                 continue;
             }
-            let Some(parent) = reference.identifier.parent() else { continue };
+            let Some(parent) = reference.identifier.parent() else {
+                continue;
+            };
             if self.visited.contains(&parent.index) {
                 continue;
             }
@@ -164,16 +180,23 @@ impl<'s, 'a, 'v> Validity<'s, 'a, 'v> {
         if kind == "CallExpression" && callee == Some(node) && is_promise_accessor(node) {
             return self.valid(parent);
         }
-        if matches!(kind, "ArrayExpression" | "ConditionalExpression" | "ChainExpression" | "SpreadElement") {
+        if matches!(
+            kind,
+            "ArrayExpression" | "ConditionalExpression" | "ChainExpression" | "SpreadElement"
+        ) {
             return self.valid(parent);
         }
-        let combinator = callee.filter(|callee| callee.is("MemberExpression")).is_some_and(|member| {
-            is_identifier(member.node("object"), Some("Promise"))
-                && member.node("property").is_some_and(|property| {
-                    property.is("Identifier")
-                        && property.name().is_some_and(|name| PROMISE_COMBINATORS.contains(&name.as_ref()))
-                })
-        });
+        let combinator = callee
+            .filter(|callee| callee.is("MemberExpression"))
+            .is_some_and(|member| {
+                is_identifier(member.node("object"), Some("Promise"))
+                    && member.node("property").is_some_and(|property| {
+                        property.is("Identifier")
+                            && property
+                                .name()
+                                .is_some_and(|name| PROMISE_COMBINATORS.contains(&name.as_ref()))
+                    })
+            });
         if kind == "CallExpression" && combinator {
             return true;
         }
@@ -185,7 +208,9 @@ impl<'s, 'a, 'v> Validity<'s, 'a, 'v> {
             return self.valid(parent);
         }
         if kind == "VariableDeclarator" {
-            return declared_variables(self.scopes, parent).into_iter().any(|variable| self.consumed(variable));
+            return declared_variables(self.scopes, parent)
+                .into_iter()
+                .any(|variable| self.consumed(variable));
         }
         let left = parent.node("left").filter(|left| left.is("Identifier"));
         if kind == "AssignmentExpression"
@@ -193,7 +218,10 @@ impl<'s, 'a, 'v> Validity<'s, 'a, 'v> {
             && let Some(left) = left
         {
             let Some(name) = left.name() else { return false };
-            return self.scopes.variable_by_name(&name, node.start()).is_some_and(|variable| self.consumed(variable));
+            return self
+                .scopes
+                .variable_by_name(&name, node.start())
+                .is_some_and(|variable| self.consumed(variable));
         }
         false
     }

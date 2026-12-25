@@ -34,43 +34,75 @@ pub struct Pending {
 }
 
 fn fields<'s, 't>(shape: &'s Shape<'t>) -> impl Iterator<Item = (Node<'t>, Node<'t>)> + 's {
-    let declared = shape.members.iter().filter(|member| member.kind() == "field_declaration");
-    declared.flat_map(|member| declarators(*member).into_iter().map(move |declarator| (*member, declarator)))
+    let declared = shape
+        .members
+        .iter()
+        .filter(|member| member.kind() == "field_declaration");
+    declared.flat_map(|member| {
+        declarators(*member)
+            .into_iter()
+            .map(move |declarator| (*member, declarator))
+    })
 }
 
 fn named(context: &Context, declarator: Node, name: &str) -> bool {
-    declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name)
+    declarator
+        .child_by_field_name("name")
+        .is_some_and(|written| context.text(written) == name)
 }
 
 fn method_named(context: &Context, shape: &Shape, name: &str, parameters: usize) -> bool {
     shape.members.iter().any(|member| {
         member.kind() == "method_declaration"
-            && member.child_by_field_name("name").is_some_and(|written| context.text(written) == name)
-            && member.child_by_field_name("parameters").is_some_and(|list| list.named_child_count() == parameters)
+            && member
+                .child_by_field_name("name")
+                .is_some_and(|written| context.text(written) == name)
+            && member
+                .child_by_field_name("parameters")
+                .is_some_and(|list| list.named_child_count() == parameters)
     })
 }
 
 /// A static final `serialVersionUID` of a primitive type.
 fn versioned(context: &Context, shape: &Shape) -> bool {
     fields(shape).any(|(member, declarator)| {
-        let primitive = member.child_by_field_name("type").is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type"));
-        named(context, declarator, "serialVersionUID") && has_modifier(member, "static") && has_modifier(member, "final") && primitive
+        let primitive = member
+            .child_by_field_name("type")
+            .is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type"));
+        named(context, declarator, "serialVersionUID")
+            && has_modifier(member, "static")
+            && has_modifier(member, "final")
+            && primitive
     })
 }
 
 fn listed_directly(context: &Context, shape: &Shape) -> bool {
     if shape.class.kind() == "object_creation_expression" {
-        let created = shape.class.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind));
+        let created = shape
+            .class
+            .child_by_field_name("type")
+            .and_then(|kind| context.resolver.type_node(kind));
         return created.is_some_and(|kind| kind.name() == SERIALIZABLE);
     }
-    context.resolver.index.get(&shape.own).is_some_and(|info| info.interfaces.iter().any(|name| name == SERIALIZABLE))
+    context
+        .resolver
+        .index
+        .get(&shape.own)
+        .is_some_and(|info| info.interfaces.iter().any(|name| name == SERIALIZABLE))
 }
 
 pub fn check(context: &Context, shape: &Shape) {
     let index = context.resolver.index;
     let kind = shape.class.kind();
-    let shaped = matches!(kind, "class_declaration" | "object_creation_expression" | "enum_constant") && !has_modifier(shape.class, "abstract");
-    if !shaped || !context.wants(PATTERNS) || !index.is_subtype_seen(&shape.own, SERIALIZABLE) || index.is_subtype_seen(&shape.own, "java.io.Externalizable") {
+    let shaped = matches!(
+        kind,
+        "class_declaration" | "object_creation_expression" | "enum_constant"
+    ) && !has_modifier(shape.class, "abstract");
+    if !shaped
+        || !context.wants(PATTERNS)
+        || !index.is_subtype_seen(&shape.own, SERIALIZABLE)
+        || index.is_subtype_seen(&shape.own, "java.io.Externalizable")
+    {
         return;
     }
     let transient = fields(shape).any(|(member, _)| has_modifier(member, "transient"));
@@ -78,9 +110,20 @@ pub fn check(context: &Context, shape: &Shape) {
     let throwable = index.is_subtype_seen(&shape.own, "java.lang.Throwable");
     let binary = names::binary(context, &shape.own);
     let named = kind == "class_declaration";
-    if let Some(first) = shape.first_line.filter(|_| transient && !versioned && !throwable && named) {
+    if let Some(first) = shape
+        .first_line
+        .filter(|_| transient && !versioned && !throwable && named)
+    {
         let message = format!("{binary} is Serializable; consider declaring a serialVersionUID");
-        context.report_listed("SE_NO_SERIALVERSIONID", shape.class, first, message, place::class(context, &shape.own), 2, vec![binary.clone()]);
+        context.report_listed(
+            "SE_NO_SERIALVERSIONID",
+            shape.class,
+            first,
+            message,
+            place::class(context, &shape.own),
+            2,
+            vec![binary.clone()],
+        );
     }
     if !context.wants(&["SE_BAD_FIELD"]) {
         return;
@@ -95,12 +138,35 @@ pub fn check(context: &Context, shape: &Shape) {
         if has_modifier(member, "static") || has_modifier(member, "transient") {
             continue;
         }
-        let Some(name) = declarator.child_by_field_name("name").map(|name| context.text(name).to_string()) else { continue };
-        let Some(held) = held_by(context, shape, member, &name) else { continue };
+        let Some(name) = declarator
+            .child_by_field_name("name")
+            .map(|name| context.text(name).to_string())
+        else {
+            continue;
+        };
+        let Some(held) = held_by(context, shape, member, &name) else {
+            continue;
+        };
         let message = format!("Class {binary} defines non-transient non-serializable instance field {name}");
         let arguments = vec![binary.clone(), name.clone()];
-        let Some(finding) = context.finding_listed("SE_BAD_FIELD", declarator, 0, message, place::member(context, &shape.own, &name), arguments) else { continue };
-        context.serial.borrow_mut().push(Pending { finding, held, committed, versioned, throwable, inner });
+        let Some(finding) = context.finding_listed(
+            "SE_BAD_FIELD",
+            declarator,
+            0,
+            message,
+            place::member(context, &shape.own, &name),
+            arguments,
+        ) else {
+            continue;
+        };
+        context.serial.borrow_mut().push(Pending {
+            finding,
+            held,
+            committed,
+            versioned,
+            throwable,
+            inner,
+        });
     }
 }
 
@@ -134,8 +200,17 @@ fn inner(class: Node) -> bool {
 /// class that cannot be serialized.
 fn held_by(context: &Context, shape: &Shape, member: Node, name: &str) -> Option<Vec<String>> {
     let stores = observed::field_stores(context);
-    let values: Vec<Node> = stores.get(&(shape.own.clone(), name.to_string())).into_iter().flatten().map(|value| unwrap(*value)).collect();
-    let given: Vec<Node> = values.iter().copied().filter(|value| value.kind() != "null_literal").collect();
+    let values: Vec<Node> = stores
+        .get(&(shape.own.clone(), name.to_string()))
+        .into_iter()
+        .flatten()
+        .map(|value| unwrap(*value))
+        .collect();
+    let given: Vec<Node> = values
+        .iter()
+        .copied()
+        .filter(|value| value.kind() != "null_literal")
+        .collect();
     if has_modifier(member, "final") && !values.is_empty() && given.is_empty() {
         return None;
     }
@@ -150,7 +225,9 @@ fn held_by(context: &Context, shape: &Shape, member: Node, name: &str) -> Option
         }
         Some(class) => {
             let container = held_class(context, &class, &mut held);
-            let arguments = children(written).into_iter().find(|part| part.kind() == "type_arguments");
+            let arguments = children(written)
+                .into_iter()
+                .find(|part| part.kind() == "type_arguments");
             if let Some(arguments) = arguments.filter(|_| container) {
                 arguments_of(context, arguments, &mut held);
             }
@@ -161,10 +238,17 @@ fn held_by(context: &Context, shape: &Shape, member: Node, name: &str) -> Option
 }
 
 fn stored_class(context: &Context, value: Node) -> Option<String> {
-    let anonymous = value.kind() == "object_creation_expression" && children(value).iter().any(|part| part.kind() == "class_body");
+    let anonymous =
+        value.kind() == "object_creation_expression" && children(value).iter().any(|part| part.kind() == "class_body");
     if anonymous {
-        let created = value.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind))?;
-        return Some(if context.resolver.index.is_subtype(&created.name(), SERIALIZABLE) { created.name() } else { "!".to_string() });
+        let created = value
+            .child_by_field_name("type")
+            .and_then(|kind| context.resolver.type_node(kind))?;
+        return Some(if context.resolver.index.is_subtype(&created.name(), SERIALIZABLE) {
+            created.name()
+        } else {
+            "!".to_string()
+        });
     }
     match context.resolver.type_of(value)? {
         Type::Class(name, _) => Some(name),
@@ -189,9 +273,13 @@ fn classes_of(context: &Context, written: Node, held: &mut Vec<String>) {
             if matches!(context.resolver.written(written, true), Some(Type::Variable(_))) {
                 return;
             }
-            let Some(Type::Class(name, _)) = context.resolver.type_node(written) else { return };
+            let Some(Type::Class(name, _)) = context.resolver.type_node(written) else {
+                return;
+            };
             let container = held_class(context, &name, held);
-            let arguments = children(written).into_iter().find(|part| part.kind() == "type_arguments");
+            let arguments = children(written)
+                .into_iter()
+                .find(|part| part.kind() == "type_arguments");
             if let Some(arguments) = arguments.filter(|_| container) {
                 arguments_of(context, arguments, held);
             }
@@ -228,12 +316,23 @@ pub fn referenced(context: &Context) -> (Vec<String>, Vec<String>) {
     walk(context.file.tree.root_node(), |node| {
         let (written, load) = match node.kind() {
             "object_creation_expression" => (node.child_by_field_name("type"), true),
-            "cast_expression" | "method_declaration" | "field_declaration" | "formal_parameter" => (node.child_by_field_name("type"), false),
+            "cast_expression" | "method_declaration" | "field_declaration" | "formal_parameter" => {
+                (node.child_by_field_name("type"), false)
+            }
             "instanceof_expression" => (node.child_by_field_name("right"), false),
             "class_literal" => (node.named_child(0), false),
-            "spread_parameter" => (node.named_child(0).filter(|kind| kind.kind() != "modifiers").or_else(|| node.named_child(1)), false),
+            "spread_parameter" => (
+                node.named_child(0)
+                    .filter(|kind| kind.kind() != "modifiers")
+                    .or_else(|| node.named_child(1)),
+                false,
+            ),
             "catch_type" => {
-                named.extend(children(node).into_iter().filter_map(|kind| class_in(context.resolver.type_node(kind))));
+                named.extend(
+                    children(node)
+                        .into_iter()
+                        .filter_map(|kind| class_in(context.resolver.type_node(kind))),
+                );
                 (None, false)
             }
             "method_invocation" | "field_access" => (node.child_by_field_name("object"), true),
@@ -242,12 +341,14 @@ pub fn referenced(context: &Context) -> (Vec<String>, Vec<String>) {
         let Some(written) = written else { return };
         let text = context.text(written);
         let kind = match written.kind() {
-            "identifier" if context.resolver.binding(written, text).is_none() => {
-                context.resolver.class_name(written, text).map(|name| Type::Class(name, Vec::new()))
-            }
-            "scoped_identifier" if context.resolver.class_name(written, text).is_some() => {
-                context.resolver.class_name(written, text).map(|name| Type::Class(name, Vec::new()))
-            }
+            "identifier" if context.resolver.binding(written, text).is_none() => context
+                .resolver
+                .class_name(written, text)
+                .map(|name| Type::Class(name, Vec::new())),
+            "scoped_identifier" if context.resolver.class_name(written, text).is_some() => context
+                .resolver
+                .class_name(written, text)
+                .map(|name| Type::Class(name, Vec::new())),
             _ if load && node.kind() != "object_creation_expression" => context.resolver.type_of(written),
             _ => context.resolver.type_node(written),
         };

@@ -1,5 +1,5 @@
-use super::used::Read;
 use super::Model;
+use super::used::Read;
 use crate::solver::formula::encode::Encoding;
 use crate::solver::formula::vectors::Width;
 use crate::solver::numbers::Rational;
@@ -12,16 +12,27 @@ fn label(id: &str) -> Option<&str> {
     let rest = id.strip_prefix("value:").or_else(|| id.strip_prefix("truth:"))?;
     let leaf = rest.strip_prefix('(').unwrap_or(rest);
     let ends_word = |after: &str| !after.starts_with(|next: char| next.is_ascii_alphanumeric() || next == '_');
-    SHOWN_LEAVES.iter().any(|kind| leaf.strip_prefix(kind).is_some_and(ends_word)).then_some(rest)
+    SHOWN_LEAVES
+        .iter()
+        .any(|kind| leaf.strip_prefix(kind).is_some_and(ends_word))
+        .then_some(rest)
 }
 
 pub(super) fn real(value: &Rational) -> String {
     let magnitude = |number: &BigInt| format!("{}.0", number.abs());
     if value.is_integer() {
         let whole = magnitude(value.numerator());
-        return if value.is_negative() { format!("-{whole}") } else { whole };
+        return if value.is_negative() {
+            format!("-{whole}")
+        } else {
+            whole
+        };
     }
-    let fraction = format!("(/ {} {})", magnitude(value.numerator()), magnitude(value.denominator()));
+    let fraction = format!(
+        "(/ {} {})",
+        magnitude(value.numerator()),
+        magnitude(value.denominator())
+    );
     if value.is_negative() {
         format!("(- {fraction})")
     } else {
@@ -38,13 +49,19 @@ fn number(encoding: &Encoding, value: &Rational) -> String {
 }
 
 fn vector(encoding: &Encoding, unknown: usize, width: Width, value: &Rational) -> String {
-    let read = Width { bits: width.bits, signed: !encoding.unsigned.contains(&unknown) };
+    let read = Width {
+        bits: width.bits,
+        signed: !encoding.unsigned.contains(&unknown),
+    };
     read.wrapped(value.numerator()).to_string()
 }
 
 fn is_not_a_number(encoding: &Encoding, label: &str, read: &Read, model: &Model) -> bool {
     let holds = |kind: &str| {
-        let flag = encoding.atoms.get(&format!("{kind}:{label}")).filter(|flag| read.flags.contains(flag));
+        let flag = encoding
+            .atoms
+            .get(&format!("{kind}:{label}"))
+            .filter(|flag| read.flags.contains(flag));
         flag.is_some_and(|flag| model.flags.get(*flag).copied().unwrap_or(false))
     };
     holds("not-a-number") && !holds("truth")
@@ -52,7 +69,10 @@ fn is_not_a_number(encoding: &Encoding, label: &str, read: &Read, model: &Model)
 
 fn value_text(encoding: &Encoding, id: &str, index: usize, read: &Read, model: &Model) -> Option<String> {
     if id.starts_with("truth:") {
-        return read.flags.contains(&index).then(|| model.flags.get(index).copied().unwrap_or(false).to_string());
+        return read
+            .flags
+            .contains(&index)
+            .then(|| model.flags.get(index).copied().unwrap_or(false).to_string());
     }
     let value = model.numbers.get(index).filter(|_| read.numbers.contains(&index))?;
     Some(match encoding.vectors.get(id) {

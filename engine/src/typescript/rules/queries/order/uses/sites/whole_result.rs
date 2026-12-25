@@ -15,7 +15,8 @@ static LIMIT: LazyLock<Regex> = LazyLock::new(|| {
     let s = r"\t\n\x0B\x0C\r\p{Z}\x{FEFF}";
     Regex::new(&format!("(?i)(?-u:\\b)limit[{s}]+([0-9]+)[{s};]*[`'\"]$")).expect("pattern")
 });
-static DISTINCT_ON: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?-u:\b)distinct[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]+on(?-u:\b)").expect("pattern"));
+static DISTINCT_ON: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(?-u:\b)distinct[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]+on(?-u:\b)").expect("pattern"));
 
 /// A number, or a number more than a value that is not known.
 #[derive(PartialEq)]
@@ -52,27 +53,48 @@ fn resolved<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Node<'s> {
 
 /// `lastChange`: where a variable was given another value last before this use.
 fn last_change<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> u32 {
-    let references = if node.is("Identifier") { later_references(scopes, node) } else { Vec::new() };
-    let changes = references.iter().filter(|reference| reference.write).map(|reference| reference.identifier.start());
+    let references = if node.is("Identifier") {
+        later_references(scopes, node)
+    } else {
+        Vec::new()
+    };
+    let changes = references
+        .iter()
+        .filter(|reference| reference.write)
+        .map(|reference| reference.identifier.start());
     changes.filter(|position| *position < node.start()).max().unwrap_or(0)
 }
 
 fn base_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> String {
     let target = resolved(scopes, node);
     let named = target.is("Identifier") || target.is("MemberExpression");
-    if named { format!("{}@{}", scopes.source(target), last_change(scopes, target)) } else { target.start().to_string() }
+    if named {
+        format!("{}@{}", scopes.source(target), last_change(scopes, target))
+    } else {
+        target.start().to_string()
+    }
 }
 
 fn amount_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Amount {
     if let Some(offset) = constant_number(scopes, Some(node)) {
-        return Amount { base: String::new(), offset };
+        return Amount {
+            base: String::new(),
+            offset,
+        };
     }
     let target = resolved(scopes, node);
-    let sum = Some(target).filter(|target| target.is("BinaryExpression") && target.text("operator").as_deref() == Some("+"));
+    let sum =
+        Some(target).filter(|target| target.is("BinaryExpression") && target.text("operator").as_deref() == Some("+"));
     let added = sum.and_then(|sum| sum.node("left").zip(constant_number(scopes, sum.node("right"))));
     match added {
-        Some((left, offset)) => Amount { base: base_of(scopes, left), offset },
-        None => Amount { base: base_of(scopes, target), offset: 0.0 },
+        Some((left, offset)) => Amount {
+            base: base_of(scopes, left),
+            offset,
+        },
+        None => Amount {
+            base: base_of(scopes, target),
+            offset: 0.0,
+        },
     }
 }
 
@@ -84,21 +106,37 @@ impl Cap {
 
     /// `capOf`.
     pub fn of<'s>(scopes: &Scopes<'_, 's>, limit: Node<'s>) -> Cap {
-        Cap { limit: amount_of(scopes, limit), end: limit.end() }
+        Cap {
+            limit: amount_of(scopes, limit),
+            end: limit.end(),
+        }
     }
 
     /// `capOfText`: the number in an SQL text that ends with its limit.
     pub fn of_text(source: &str, text: Node) -> Option<Cap> {
-        let size = LIMIT.captures(source).filter(|_| !DISTINCT_ON.is_match(source))?[1].parse::<f64>().ok()?;
-        Some(Cap { limit: Amount { base: String::new(), offset: size }, end: text.end() })
+        let size = LIMIT.captures(source).filter(|_| !DISTINCT_ON.is_match(source))?[1]
+            .parse::<f64>()
+            .ok()?;
+        Some(Cap {
+            limit: Amount {
+                base: String::new(),
+                offset: size,
+            },
+            end: text.end(),
+        })
     }
 }
 
 fn is_count_of<'s>(scopes: &Scopes<'_, 's>, subject: Subject<'_, 's>, node: Node<'s>) -> bool {
     let target = resolved(scopes, node);
-    let counts = target.is("MemberExpression") && member_name(target).is_some_and(|name| COUNTS.contains(&name.as_str()));
-    let rows = target.node("object").map(unwrapped).filter(|_| counts && target.start() > subject.cap.end);
-    let same = |rows: Node<'s>| !rows.is("Identifier") || scopes.variable_named(rows) == scopes.variable_named(subject.rows);
+    let counts =
+        target.is("MemberExpression") && member_name(target).is_some_and(|name| COUNTS.contains(&name.as_str()));
+    let rows = target
+        .node("object")
+        .map(unwrapped)
+        .filter(|_| counts && target.start() > subject.cap.end);
+    let same =
+        |rows: Node<'s>| !rows.is("Identifier") || scopes.variable_named(rows) == scopes.variable_named(subject.rows);
     rows.is_some_and(|rows| scopes.source(rows) == scopes.source(subject.rows) && same(rows))
 }
 
@@ -123,7 +161,9 @@ fn comparison_of<'s>(scopes: &Scopes<'_, 's>, subject: Subject<'_, 's>, test: No
 }
 
 fn stays_below<'s>(scopes: &Scopes<'_, 's>, subject: Subject<'_, 's>, (test, held): Known<'s>) -> bool {
-    let Some((operator, size)) = comparison_of(scopes, subject, test) else { return false };
+    let Some((operator, size)) = comparison_of(scopes, subject, test) else {
+        return false;
+    };
     let bound = match (operator.as_str(), held) {
         ("<", true) | (">=", false) => Bound::Most(-1.0),
         ("<=" | "==" | "===", true) | (">" | "!=" | "!==", false) => Bound::Most(0.0),
@@ -141,12 +181,24 @@ fn stays_below<'s>(scopes: &Scopes<'_, 's>, subject: Subject<'_, 's>, (test, hel
 fn parts_of<'s>(scopes: &Scopes<'_, 's>, (test, held): Known<'s>) -> Vec<Known<'s>> {
     let operator = test.text("operator");
     if test.is("UnaryExpression") && operator.as_deref() == Some("!") {
-        return test.node("argument").map(|argument| (argument, !held)).into_iter().collect();
+        return test
+            .node("argument")
+            .map(|argument| (argument, !held))
+            .into_iter()
+            .collect();
     }
     if test.is("LogicalExpression") && operator.as_deref() == Some(if held { "&&" } else { "||" }) {
-        return [test.node("left"), test.node("right")].into_iter().flatten().map(|side| (side, held)).collect();
+        return [test.node("left"), test.node("right")]
+            .into_iter()
+            .flatten()
+            .map(|side| (side, held))
+            .collect();
     }
-    resolve_constant(scopes, Some(test)).filter(|value| *value != test).map(|value| (value, held)).into_iter().collect()
+    resolve_constant(scopes, Some(test))
+        .filter(|value| *value != test)
+        .map(|value| (value, held))
+        .into_iter()
+        .collect()
 }
 
 /// `afterStatement`: what is known behind an `if` whose branches leave.
@@ -169,14 +221,25 @@ fn known_inside<'s>(parent: Node<'s>, child: Node<'s>) -> Vec<Known<'s>> {
     match parent.kind() {
         "IfStatement" | "ConditionalExpression" => {
             let test = parent.node("test").filter(|test| *test != child);
-            test.map(|test| (test, parent.node("consequent") == Some(child))).into_iter().collect()
+            test.map(|test| (test, parent.node("consequent") == Some(child)))
+                .into_iter()
+                .collect()
         }
         "LogicalExpression" => {
             let operator = parent.text("operator");
-            let left = parent.node("left").filter(|_| parent.node("right") == Some(child) && operator.as_deref() != Some("??"));
-            left.map(|left| (left, operator.as_deref() == Some("&&"))).into_iter().collect()
+            let left = parent
+                .node("left")
+                .filter(|_| parent.node("right") == Some(child) && operator.as_deref() != Some("??"));
+            left.map(|left| (left, operator.as_deref() == Some("&&")))
+                .into_iter()
+                .collect()
         }
-        "BlockStatement" | "Program" => parent.nodes("body").into_iter().take_while(|statement| *statement != child).flat_map(after_statement).collect(),
+        "BlockStatement" | "Program" => parent
+            .nodes("body")
+            .into_iter()
+            .take_while(|statement| *statement != child)
+            .flat_map(after_statement)
+            .collect(),
         _ => Vec::new(),
     }
 }

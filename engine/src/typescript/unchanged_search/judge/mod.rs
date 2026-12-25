@@ -36,7 +36,10 @@ fn inner_name(world: &World, called: Target, search: &Search) -> Option<String> 
     let (module, function) = search.by;
     let code = world.module(module);
     let node = code.function(function).node;
-    let around = |id: Id| code.above(id).filter(|above| matches!(code.kind(*above), Kind::Function(_)));
+    let around = |id: Id| {
+        code.above(id)
+            .filter(|above| matches!(code.kind(*above), Kind::Function(_)))
+    };
     let same = module == called.0;
     let calling = same.then(|| code.function(called.1).node);
     if (module, function) == called || calling.is_some_and(|calling| around(node).any(|above| above == calling)) {
@@ -44,8 +47,13 @@ fn inner_name(world: &World, called: Target, search: &Search) -> Option<String> 
     }
     let mine = |above: &Id| calling.is_none_or(|calling| !around(calling).any(|other| other == *above));
     let outer = around(node).filter(mine).last().unwrap_or(node);
-    let Kind::Function(outer) = code.kind(outer) else { return None };
-    code.function(*outer).name.clone().or_else(|| code.function(function).name.clone())
+    let Kind::Function(outer) = code.kind(outer) else {
+        return None;
+    };
+    code.function(*outer)
+        .name
+        .clone()
+        .or_else(|| code.function(function).name.clone())
 }
 
 impl Judge<'_> {
@@ -62,11 +70,20 @@ impl Judge<'_> {
 }
 
 pub fn repeated(flow: &Flow) -> Vec<Repeated> {
-    let judge = Judge { flow, code: flow.world.module(0), followed: RefCell::default() };
+    let judge = Judge {
+        flow,
+        code: flow.world.module(0),
+        followed: RefCell::default(),
+    };
     let searches = Searches::new(flow);
     let mut found = BTreeMap::new();
     for id in 0..judge.code.nodes.len() {
-        let Kind::Call { callee, makes: false, .. } = judge.code.kind(id) else { continue };
+        let Kind::Call {
+            callee, makes: false, ..
+        } = judge.code.kind(id)
+        else {
+            continue;
+        };
         if matches!(judge.code.kind(*callee), Kind::Global(_)) {
             continue;
         }
@@ -74,12 +91,22 @@ pub fn repeated(flow: &Flow) -> Vec<Repeated> {
         if !turns.iter().any(|turn| judge.may_be_same(id, turn)) {
             continue;
         }
-        let Some((called, search)) = searches.at(0, id) else { continue };
+        let Some((called, search)) = searches.at(0, id) else {
+            continue;
+        };
         let effects = flow.effects(0, id);
         let outermost = turns.iter().rev().find(|turn| judge.repeats(id, turn, &effects));
         if let Some(turn) = outermost.filter(|_| !flow.world.is_spent()) {
             let inner = inner_name(&flow.world, called, &search);
-            found.insert(id, Repeated { call: id, callee: *callee, list: turn.named, inner });
+            found.insert(
+                id,
+                Repeated {
+                    call: id,
+                    callee: *callee,
+                    list: turn.named,
+                    inner,
+                },
+            );
         }
     }
     // Whoever makes the outer call once also makes the calls in its arguments once.

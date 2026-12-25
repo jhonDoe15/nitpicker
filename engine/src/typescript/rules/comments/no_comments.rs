@@ -9,12 +9,25 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-comments";
-const REMOVABLE: &[&str] = &["comment", "internalDocComment", "restatingDocComment", "typescriptSuppression", "eslintSuppression", "coverageSuppression"];
+const REMOVABLE: &[&str] = &[
+    "comment",
+    "internalDocComment",
+    "restatingDocComment",
+    "typescriptSuppression",
+    "eslintSuppression",
+    "coverageSuppression",
+];
 
-static TYPESCRIPT_SUPPRESSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@ts-(?:ignore|expect-error|nocheck)(?-u:\b)").expect("pattern"));
-static ESLINT_SUPPRESSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"^{SPACE}*eslint-(?:disable|enable)(?-u:\b)")).expect("pattern"));
+static TYPESCRIPT_SUPPRESSION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"@ts-(?:ignore|expect-error|nocheck)(?-u:\b)").expect("pattern"));
+static ESLINT_SUPPRESSION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!(r"^{SPACE}*eslint-(?:disable|enable)(?-u:\b)")).expect("pattern"));
 static COVERAGE_SUPPRESSION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(&format!(r"^[{}*]*((?i-u:istanbul|c8|v8){SPACE}+(?i-u:ignore)|(?i-u:stryker){SPACE}+(?i-u:disable|restore))(?-u:\b)", &SPACE[1..SPACE.len() - 1])).expect("pattern")
+    Regex::new(&format!(
+        r"^[{}*]*((?i-u:istanbul|c8|v8){SPACE}+(?i-u:ignore)|(?i-u:stryker){SPACE}+(?i-u:disable|restore))(?-u:\b)",
+        &SPACE[1..SPACE.len() - 1]
+    ))
+    .expect("pattern")
 });
 static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!("{SPACE}+")).expect("pattern"));
 static TOOL_DIRECTIVE: LazyLock<Regex> = LazyLock::new(|| {
@@ -59,9 +72,18 @@ fn suppression(value: &str) -> Option<(&'static str, Option<String>)> {
         return Some(("typescriptSuppression", Some(found.as_str().to_string())));
     }
     if let Some(found) = COVERAGE_SUPPRESSION.captures(value) {
-        return Some(("coverageSuppression", Some(SPACES.replace_all(found.get(1).map_or("", |group| group.as_str()), " ").into_owned())));
+        return Some((
+            "coverageSuppression",
+            Some(
+                SPACES
+                    .replace_all(found.get(1).map_or("", |group| group.as_str()), " ")
+                    .into_owned(),
+            ),
+        ));
     }
-    ESLINT_SUPPRESSION.is_match(value).then_some(("eslintSuppression", None))
+    ESLINT_SUPPRESSION
+        .is_match(value)
+        .then_some(("eslintSuppression", None))
 }
 
 pub fn check(context: &mut Context) {
@@ -79,7 +101,14 @@ pub fn check(context: &mut Context) {
         let (start, end) = (comment.span.start, comment.span.end);
         let removed = std::cell::OnceCell::new();
         let report = |id: &str, data: Option<&str>| {
-            let fix = REMOVABLE.contains(&id).then(|| removed.get_or_init(|| removal::removal(file.text, view.program(), (start, end), value)).clone()).flatten();
+            let fix = REMOVABLE
+                .contains(&id)
+                .then(|| {
+                    removed
+                        .get_or_init(|| removal::removal(file.text, view.program(), (start, end), value))
+                        .clone()
+                })
+                .flatten();
             (start, end, message(id, data, &validation), fix)
         };
         if let Some((id, data)) = suppression(value) {
@@ -109,16 +138,24 @@ pub fn check(context: &mut Context) {
             continue;
         }
         let starts = starts.get_or_insert_with(|| api_node::starts(view));
-        let node = api_node::token_after(file.text, comments, comment.span.end).and_then(|at| api_node::public_api_node(view, starts, at));
+        let node = api_node::token_after(file.text, comments, comment.span.end)
+            .and_then(|at| api_node::public_api_node(view, starts, at));
         let Some(node) = node else {
             reports.push(report("internalDocComment", None));
             continue;
         };
         let lines = doc_text::description_lines(value);
         let type_level = api_node::is_type_declaration(node);
-        match doc_text::problem(api_node::declared_name(node).as_deref(), &lines, doc_text::tags_have_content(value), type_level) {
+        match doc_text::problem(
+            api_node::declared_name(node).as_deref(),
+            &lines,
+            doc_text::tags_have_content(value),
+            type_level,
+        ) {
             Some(doc_text::Problem::Restating(name)) => reports.push(report("restatingDocComment", Some(&name))),
-            Some(doc_text::Problem::Long { lines, limit }) => reports.push(report("longDocComment", Some(&format!("{lines}/{limit}")))),
+            Some(doc_text::Problem::Long { lines, limit }) => {
+                reports.push(report("longDocComment", Some(&format!("{lines}/{limit}"))))
+            }
             None => {}
         }
     }

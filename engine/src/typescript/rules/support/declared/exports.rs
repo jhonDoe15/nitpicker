@@ -17,7 +17,10 @@ pub struct NamedExport {
 }
 
 fn statements<'s>(view: &'s View, kind: &'static str) -> impl Iterator<Item = Node<'s>> + use<'s> {
-    view.program().nodes("body").into_iter().filter(move |statement| statement.is(kind))
+    view.program()
+        .nodes("body")
+        .into_iter()
+        .filter(move |statement| statement.is(kind))
 }
 
 pub fn named_export(view: &View, name: &str) -> Option<NamedExport> {
@@ -25,7 +28,10 @@ pub fn named_export(view: &View, name: &str) -> Option<NamedExport> {
         let specifiers = statement.nodes("specifiers").into_iter();
         let mut named = specifiers.filter(|specifier| module_name(specifier.node("exported")).as_deref() == Some(name));
         let local = module_name(named.next()?.node("local"))?;
-        Some(NamedExport { local, source: module_name(statement.node("source")) })
+        Some(NamedExport {
+            local,
+            source: module_name(statement.node("source")),
+        })
     })
 }
 
@@ -43,10 +49,14 @@ struct Exports {
 static EXPORTS: LazyLock<Mutex<HashMap<PathBuf, Option<Arc<Exports>>>>> = LazyLock::new(Default::default);
 
 fn declared_names(statement: Node) -> Vec<String> {
-    let Some(declaration) = statement.node("declaration") else { return Vec::new() };
+    let Some(declaration) = statement.node("declaration") else {
+        return Vec::new();
+    };
     if declaration.is("VariableDeclaration") {
         let declarators = declaration.nodes("declarations").into_iter();
-        return declarators.flat_map(|declarator| pattern_names(declarator.node("id"))).collect();
+        return declarators
+            .flat_map(|declarator| pattern_names(declarator.node("id")))
+            .collect();
     }
     name_of(declaration.node("id")).into_iter().collect()
 }
@@ -54,9 +64,13 @@ fn declared_names(statement: Node) -> Vec<String> {
 fn exported_names(view: &View) -> HashSet<String> {
     let named = statements(view, "ExportNamedDeclaration").flat_map(|statement| {
         let specifiers = statement.nodes("specifiers").into_iter();
-        specifiers.filter_map(|specifier| module_name(specifier.node("exported"))).chain(declared_names(statement))
+        specifiers
+            .filter_map(|specifier| module_name(specifier.node("exported")))
+            .chain(declared_names(statement))
     });
-    named.chain(statements(view, "ExportAllDeclaration").filter_map(|all| module_name(all.node("exported")))).collect()
+    named
+        .chain(statements(view, "ExportAllDeclaration").filter_map(|all| module_name(all.node("exported"))))
+        .collect()
 }
 
 fn star_sources(view: &View) -> Vec<String> {
@@ -69,12 +83,21 @@ fn exports_of(file: &Path) -> Option<Arc<Exports>> {
     let exports = known.unwrap_or_else(|| {
         let read = |view: &View| {
             let sources = star_sources(view).into_iter();
-            let stars = sources.filter_map(|source| Modules::shared().followed(&source, file)).collect();
-            Arc::new(Exports { names: exported_names(view), stars })
+            let stars = sources
+                .filter_map(|source| Modules::shared().followed(&source, file))
+                .collect();
+            Arc::new(Exports {
+                names: exported_names(view),
+                stars,
+            })
         };
-        let text = std::fs::read(file).map(|bytes| crate::engine::encoding::typescript_lossy(&bytes)).ok();
+        let text = std::fs::read(file)
+            .map(|bytes| crate::engine::encoding::typescript_lossy(&bytes))
+            .ok();
         let found = text.and_then(|text| {
-            with_side_parsed(&file.to_string_lossy(), &text, |parsed| read(&View::of(parsed.program, parsed.halves)))
+            with_side_parsed(&file.to_string_lossy(), &text, |parsed| {
+                read(&View::of(parsed.program, parsed.halves))
+            })
         });
         EXPORTS.lock().expect("lock").insert(file.to_path_buf(), found.clone());
         found
@@ -99,7 +122,10 @@ pub fn star_source(start: &Path, name: &str) -> Option<PathBuf> {
         if visited.len() > MAX_FILES {
             return None;
         }
-        let Some(exports) = Some(&file).filter(|file| !visited.contains(*file)).and_then(|file| exports_of(file)) else {
+        let Some(exports) = Some(&file)
+            .filter(|file| !visited.contains(*file))
+            .and_then(|file| exports_of(file))
+        else {
             continue;
         };
         if exports.names.contains(name) {
@@ -113,5 +139,9 @@ pub fn star_source(start: &Path, name: &str) -> Option<PathBuf> {
 
 /// The file that exports the name itself: this one, or one that its `export *` lead to.
 pub fn exporter(file: &Path, name: &str) -> Option<PathBuf> {
-    if exports_of(file)?.names.contains(name) { Some(file.to_path_buf()) } else { star_source(file, name) }
+    if exports_of(file)?.names.contains(name) {
+        Some(file.to_path_buf())
+    } else {
+        star_source(file, name)
+    }
 }

@@ -24,12 +24,16 @@ pub fn number(skeleton: &str) -> Result<(), String> {
         }
         tokens.push((stem, options));
     }
-    tokens.iter().try_for_each(|(stem, options)| stem_options(stem, options)).map_err(str::to_string)
+    tokens
+        .iter()
+        .try_for_each(|(stem, options)| stem_options(stem, options))
+        .map_err(str::to_string)
 }
 
 fn stem_options(stem: &str, options: &[&str]) -> Result<(), &'static str> {
     match stem {
-        "percent" | "%" | "%x100" | "currency" | "group-off" | ",_" | "precision-integer" | "." | "compact-short" | "K" => Ok(()),
+        "percent" | "%" | "%x100" | "currency" | "group-off" | ",_" | "precision-integer" | "." | "compact-short"
+        | "K" => Ok(()),
         "compact-long" | "KK" | "scientific" | "engineering" | "notation-simple" | "unit-width-narrow" => Ok(()),
         "unit-width-short" | "unit-width-full-name" | "unit-width-iso-code" | "scale" | "rounding-mode-floor" => Ok(()),
         "rounding-mode-ceiling" | "rounding-mode-down" | "rounding-mode-up" | "rounding-mode-half-even" => Ok(()),
@@ -53,7 +57,9 @@ fn is_hashes(text: &str) -> bool {
 
 /// `^\.(?:(0+)(\*)?|(#+)|(0+)(#+))$`
 fn is_fraction(stem: &str) -> bool {
-    let Some(rest) = stem.strip_prefix('.') else { return false };
+    let Some(rest) = stem.strip_prefix('.') else {
+        return false;
+    };
     let after = rest.trim_start_matches('0');
     let zeros = after.len() != rest.len();
     (zeros && (after.is_empty() || after == "*" || is_hashes(after))) || is_hashes(rest)
@@ -100,7 +106,11 @@ fn significant(text: &str) -> Option<(bool, bool)> {
     let leading = after_at.len() != text.len();
     let after_hashes = after_at.trim_start_matches('#');
     let hashes = after_hashes.len() != after_at.len();
-    let rest = if hashes { after_hashes } else { after_at.strip_prefix('+').unwrap_or(after_at) };
+    let rest = if hashes {
+        after_hashes
+    } else {
+        after_at.strip_prefix('+').unwrap_or(after_at)
+    };
     matches!(rest, "" | "r" | "s").then_some((leading, hashes))
 }
 
@@ -115,9 +125,18 @@ fn significant_digits(text: &str) -> Result<(), &'static str> {
 
 /// `parseConciseScientificAndEngineeringStem`: `E` or `EE`, an optional `+!` or `+?`, then zeros only.
 fn concise_notation(stem: &str) -> Result<(), &'static str> {
-    let Some(rest) = stem.strip_prefix("EE").or_else(|| stem.strip_prefix('E')) else { return Ok(()) };
-    let digits = rest.strip_prefix("+!").or_else(|| rest.strip_prefix("+?")).unwrap_or(rest);
-    if is_zeros(digits) { Ok(()) } else { Err("Malformed concise eng/scientific notation") }
+    let Some(rest) = stem.strip_prefix("EE").or_else(|| stem.strip_prefix('E')) else {
+        return Ok(());
+    };
+    let digits = rest
+        .strip_prefix("+!")
+        .or_else(|| rest.strip_prefix("+?"))
+        .unwrap_or(rest);
+    if is_zeros(digits) {
+        Ok(())
+    } else {
+        Err("Malformed concise eng/scientific notation")
+    }
 }
 
 /// `parseDateTimeSkeleton`: the fields its pattern finds outside quotes, in order, and the first one it refuses.
@@ -134,7 +153,11 @@ pub fn date_time(pattern: &str) -> Result<(), String> {
             at += 1;
             continue;
         };
-        let length = characters[at..].iter().take(most).take_while(|character| letters.contains(**character)).count();
+        let length = characters[at..]
+            .iter()
+            .take(most)
+            .take_while(|character| letters.contains(**character))
+            .count();
         if let Some(refusal) = refusal(first, length) {
             return Err(refusal.to_string());
         }

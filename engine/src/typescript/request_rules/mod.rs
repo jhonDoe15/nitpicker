@@ -27,18 +27,25 @@ const TYPED: [&str; 3] = ["ts", "mts", "cts"];
 const UNTYPED: [&str; 3] = ["js", "mjs", "cjs"];
 
 fn extension(relative: &str) -> &str {
-    Path::new(relative).extension().and_then(|extension| extension.to_str()).unwrap_or_default()
+    Path::new(relative)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default()
 }
 
 fn considered(relative: &str) -> bool {
     let known = TYPED.contains(&extension(relative)) || UNTYPED.contains(&extension(relative));
-    let support = [".d.ts", ".e2e-", ".stories."].iter().any(|sign| relative.contains(sign))
+    let support = [".d.ts", ".e2e-", ".stories."]
+        .iter()
+        .any(|sign| relative.contains(sign))
         || relative.split('/').any(|folder| folder == "e2e");
     known && !is_test(relative) && !support && crate::context::command::inside(relative)
 }
 
 fn is_example(relative: &str) -> bool {
-    relative.split('/').any(|folder| matches!(folder, "example" | "examples"))
+    relative
+        .split('/')
+        .any(|folder| matches!(folder, "example" | "examples"))
 }
 
 /// The calls that create an application or connect a microservice to it, and whether the file serves one. `None`
@@ -52,18 +59,28 @@ fn calls(file: &Path, text: &str) -> Option<(nest::applications::Calls, bool)> {
         (nest::applications::calls(parsed), is_handler)
     });
     let (calls, is_handler) = read?;
-    let serves = is_handler || [".listen(", "startAllMicroservices"].iter().any(|sign| text.contains(sign));
+    let serves = is_handler
+        || [".listen(", "startAllMicroservices"]
+            .iter()
+            .any(|sign| text.contains(sign));
     Some((calls, serves))
 }
 
 /// What one listed file adds: what it says about the application, and the handlers it declares.
 fn read(file: &Path, relative: &str) -> Result<(File, Option<FileFacts>), String> {
     let text = crate::engine::source::read_text(file).ok_or("cannot read")?;
-    let empty = File { signs: Signs::default(), calls: Default::default(), serves: false };
+    let empty = File {
+        signs: Signs::default(),
+        calls: Default::default(),
+        serves: false,
+    };
     if is_generated(&text) {
         return Ok((empty, None));
     }
-    let mut found = File { signs: Signs::of(&text, file), ..empty };
+    let mut found = File {
+        signs: Signs::of(&text, file),
+        ..empty
+    };
     if !TYPED.contains(&extension(relative)) || is_example(relative) {
         return Ok((found, None));
     }
@@ -110,7 +127,12 @@ fn checked(project: &Path, names: &[String]) -> (Findings, Vec<Value>) {
     let findings = report::findings(&lookup, &applications, &all, &listed, project);
     lost.extend(lookup.unread());
     lost.extend(take_unread().map(PathBuf::from));
-    (findings, lost.iter().map(|file| row(&shown(file, project), "cannot read or parse")).collect())
+    (
+        findings,
+        lost.iter()
+            .map(|file| row(&shown(file, project), "cannot read or parse"))
+            .collect(),
+    )
 }
 
 pub fn run(args: &[String]) {

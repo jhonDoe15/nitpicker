@@ -28,7 +28,12 @@ impl Table {
     pub fn at(&self, path: &str, root: Option<&str>) -> Vec<usize> {
         let mut paths = vec![path];
         for _ in 0..LONGEST_CHAIN {
-            let found: Vec<usize> = paths.iter().filter_map(|path| self.paths.get(*path)).flatten().copied().collect();
+            let found: Vec<usize> = paths
+                .iter()
+                .filter_map(|path| self.paths.get(*path))
+                .flatten()
+                .copied()
+                .collect();
             if !found.is_empty() {
                 let of = |wanted: Option<&str>| {
                     let same = found.iter().filter(|at| self.list[**at].root.as_deref() == wanted);
@@ -37,7 +42,12 @@ impl Table {
                 let near = of(root);
                 return if near.is_empty() { of(None) } else { near };
             }
-            paths = paths.iter().filter_map(|path| self.reexports.get(*path)).flatten().map(String::as_str).collect();
+            paths = paths
+                .iter()
+                .filter_map(|path| self.reexports.get(*path))
+                .flatten()
+                .map(String::as_str)
+                .collect();
         }
         Vec::new()
     }
@@ -53,7 +63,12 @@ impl Table {
             }
             at += 1;
         }
-        names.into_iter().filter_map(|name| self.named.get(name)).flatten().copied().collect()
+        names
+            .into_iter()
+            .filter_map(|name| self.named.get(name))
+            .flatten()
+            .copied()
+            .collect()
     }
 
     fn doubled(&mut self) {
@@ -82,7 +97,10 @@ impl Table {
 }
 
 fn refuse_as_doubled(declared: &mut Declared) {
-    declared.function.incomplete.get_or_insert_with(|| "declared more than once".to_string());
+    declared
+        .function
+        .incomplete
+        .get_or_insert_with(|| "declared more than once".to_string());
 }
 
 pub fn table(found: Vec<Items>) -> Table {
@@ -109,7 +127,10 @@ pub fn table(found: Vec<Items>) -> Table {
             *types.entry(name).or_insert(0) += 1;
         }
     }
-    table.constants = constants.into_iter().filter_map(|(path, value)| Some((path, value?))).collect();
+    table.constants = constants
+        .into_iter()
+        .filter_map(|(path, value)| Some((path, value?)))
+        .collect();
     for (at, declared) in table.list.iter_mut().enumerate() {
         if let Some(path) = &declared.path {
             table.paths.entry(path.clone()).or_default().push(at);
@@ -117,7 +138,14 @@ pub fn table(found: Vec<Items>) -> Table {
         table.named.entry(declared.name.clone()).or_default().push(at);
         table.names.insert(declared.name.clone());
         if let Some(kind) = &mut declared.function.return_type {
-            let bare = kind.text.split('<').next().unwrap_or_default().rsplit("::").next().unwrap_or_default();
+            let bare = kind
+                .text
+                .split('<')
+                .next()
+                .unwrap_or_default()
+                .rsplit("::")
+                .next()
+                .unwrap_or_default();
             kind.shared = types.get(bare).is_some_and(|times| *times > 1);
         }
     }

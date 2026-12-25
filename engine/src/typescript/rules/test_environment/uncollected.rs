@@ -12,8 +12,11 @@ pub fn check(context: &mut Context) {
         return;
     }
     let first = view.program().nodes("body").into_iter().find(|statement| {
-        let call = statement.node("expression").filter(|expression| statement.is("ExpressionStatement") && expression.is("CallExpression"));
-        call.and_then(|call| call.node("callee")).is_some_and(is_test_function_chain)
+        let call = statement
+            .node("expression")
+            .filter(|expression| statement.is("ExpressionStatement") && expression.is("CallExpression"));
+        call.and_then(|call| call.node("callee"))
+            .is_some_and(is_test_function_chain)
     });
     let Some(first) = first else { return };
     let collect_it = runner_word(context, RULE, "collect-it");

@@ -71,7 +71,11 @@ fn inner(value: &Val) -> Option<&Val> {
 }
 
 fn inner_kept(value: &Val) -> Kept {
-    if inner(value).is_some() { Kept::Changes } else { Kept::Same }
+    if inner(value).is_some() {
+        Kept::Changes
+    } else {
+        Kept::Same
+    }
 }
 
 /// `x.url = ...`, `x.count++`, `delete x.url` and the like.
@@ -100,7 +104,9 @@ impl<'m, 'b> Eval<'m, 'b> {
     /// The same for an object whose entries do not matter.
     pub fn is_only_read(&self, name: &IdentifierReference) -> bool {
         let object = Val::of(State::Object(BTreeMap::new()));
-        self.module.symbol(name).is_some_and(|symbol| self.kept(symbol, &object) == Kept::Same)
+        self.module
+            .symbol(name)
+            .is_some_and(|symbol| self.kept(symbol, &object) == Kept::Same)
     }
 
     fn kept_by(&self, symbol: SymbolId, value: &Val, seen: &mut HashSet<SymbolId>) -> Kept {
@@ -249,9 +255,10 @@ impl<'m, 'b> Eval<'m, 'b> {
     /// `z.object({...})`, whatever is called on it, or a name for that.
     fn is_schema(&self, expression: &Expression, left: usize) -> bool {
         match expression.get_inner_expression() {
-            Expression::Identifier(name) if left > 0 => {
-                self.module.initializer(name).is_some_and(|initial| self.is_schema(initial, left - 1))
-            }
+            Expression::Identifier(name) if left > 0 => self
+                .module
+                .initializer(name)
+                .is_some_and(|initial| self.is_schema(initial, left - 1)),
             Expression::CallExpression(call) => {
                 member(&call.callee).is_some_and(|(object, _)| self.is_zod(object) || self.is_schema(object, left))
             }
@@ -279,9 +286,16 @@ impl<'m, 'b> Eval<'m, 'b> {
         let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
             return Kept::Changes;
         };
-        let at = call.arguments.iter().position(|each: &Argument| each.span().contains_inclusive(own));
+        let at = call
+            .arguments
+            .iter()
+            .position(|each: &Argument| each.span().contains_inclusive(own));
         let (Some(at), Some(symbol)) = (at, self.module.symbol(callee)) else {
-            return if COPIES.contains(&callee.name.as_str()) { inner_kept(value) } else { Kept::Changes };
+            return if COPIES.contains(&callee.name.as_str()) {
+                inner_kept(value)
+            } else {
+                Kept::Changes
+            };
         };
         match self.module.declaration(symbol) {
             AstKind::Function(function) => self.received(&function.params, at, value, seen),

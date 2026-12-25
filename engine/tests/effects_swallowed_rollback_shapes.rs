@@ -16,22 +16,41 @@ struct Built {
 
 fn run(command: &mut Command) {
     let done = command.output().unwrap_or_else(|error| panic!("{command:?}: {error}"));
-    assert!(done.status.success(), "{command:?}\n{}", String::from_utf8_lossy(&done.stderr));
+    assert!(
+        done.status.success(),
+        "{command:?}\n{}",
+        String::from_utf8_lossy(&done.stderr)
+    );
 }
 
 fn sources(folder: &str) -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/swallowed_rollback").join(folder);
-    let files = walkdir::WalkDir::new(root).into_iter().filter_map(Result::ok).map(walkdir::DirEntry::into_path);
-    files.filter(|file| file.extension().is_some_and(|extension| extension == "java")).collect()
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/swallowed_rollback")
+        .join(folder);
+    let files = walkdir::WalkDir::new(root)
+        .into_iter()
+        .filter_map(Result::ok)
+        .map(walkdir::DirEntry::into_path);
+    files
+        .filter(|file| file.extension().is_some_and(|extension| extension == "java"))
+        .collect()
 }
 
 /// The findings in the classes of the folder, with this on the class path. `name` keeps the runs apart.
 fn findings(root: &Path, classes: &str, name: &str, library: &Path) -> Vec<Value> {
     let (input, output) = (root.join(format!("{name}.txt")), root.join(format!("{name}.json")));
-    let text = format!("main {}\nclasspath {}\n", root.join(classes).display(), library.display());
+    let text = format!(
+        "main {}\nclasspath {}\n",
+        root.join(classes).display(),
+        library.display()
+    );
     std::fs::write(&input, text).expect("input");
     let mut engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    run(engine.args(["effects", "--input"]).arg(&input).arg("--output").arg(&output));
+    run(engine
+        .args(["effects", "--input"])
+        .arg(&input)
+        .arg("--output")
+        .arg(&output));
     let report: Value = serde_json::from_str(&std::fs::read_to_string(&output).expect("report")).expect("json");
     let violations = report["violations"].as_array().expect("rows").iter();
     let own = |row: &&Value| {
@@ -47,9 +66,16 @@ fn built() -> &'static Built {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("work folder");
         let stubs = root.join("stubs");
-        run(Command::new("javac").args(["-proc:none", "-d"]).arg(&stubs).args(sources("stubs")));
+        run(Command::new("javac")
+            .args(["-proc:none", "-d"])
+            .arg(&stubs)
+            .args(sources("stubs")));
         let mut javac = Command::new("javac");
-        javac.args(["-g", "-proc:none", "-cp"]).arg(&stubs).arg("-d").arg(root.join("shapes"));
+        javac
+            .args(["-g", "-proc:none", "-cp"])
+            .arg(&stubs)
+            .arg("-d")
+            .arg(root.join("shapes"));
         for folder in ["shapes", "cases/shop", "cases/notes"] {
             javac.args(sources(folder));
         }
@@ -62,16 +88,27 @@ fn built() -> &'static Built {
 /// The methods with a finding when the stubs are packed as this version of `spring-tx`.
 fn with_spring(version: &str) -> BTreeSet<String> {
     let root = &built().root;
-    let (manifest, jar) = (root.join(format!("{version}.mf")), root.join(format!("spring-tx-{version}.jar")));
+    let (manifest, jar) = (
+        root.join(format!("{version}.mf")),
+        root.join(format!("spring-tx-{version}.jar")),
+    );
     let text = format!("Implementation-Title: spring-tx\nImplementation-Version: {version}\n");
     std::fs::write(&manifest, text).expect("manifest");
-    run(Command::new("jar").arg("cfm").arg(&jar).arg(&manifest).arg("-C").arg(root.join("stubs")).arg("."));
+    run(Command::new("jar")
+        .arg("cfm")
+        .arg(&jar)
+        .arg(&manifest)
+        .arg("-C")
+        .arg(root.join("stubs"))
+        .arg("."));
     let rows = findings(root, "shapes", version, &jar);
     methods(&rows)
 }
 
 fn methods(rows: &[Value]) -> BTreeSet<String> {
-    rows.iter().map(|row| row["method"].as_str().unwrap_or_default().to_string()).collect()
+    rows.iter()
+        .map(|row| row["method"].as_str().unwrap_or_default().to_string())
+        .collect()
 }
 
 /// The methods with a finding in an application of its own, with other transaction managers.
@@ -79,7 +116,12 @@ fn with_managers(setup: &str) -> BTreeSet<String> {
     let root = &built().root;
     let (stubs, folder) = (root.join("stubs"), format!("setups/{setup}"));
     let mut javac = Command::new("javac");
-    javac.args(["-g", "-proc:none", "-cp"]).arg(&stubs).arg("-d").arg(root.join(&folder)).args(sources(&folder));
+    javac
+        .args(["-g", "-proc:none", "-cp"])
+        .arg(&stubs)
+        .arg("-d")
+        .arg(root.join(&folder))
+        .args(sources(&folder));
     run(&mut javac);
     methods(&findings(root, &folder, setup, &stubs))
 }
@@ -93,7 +135,9 @@ fn camel(name: &str) -> String {
 /// Whether a file of the shapes declares the method, so that a silent case cannot pass because its name is wrong.
 fn declared(name: &str) -> bool {
     let text = |file: PathBuf| std::fs::read_to_string(file).expect("shape");
-    sources("shapes").into_iter().any(|file| text(file).contains(&format!(" {name}(")))
+    sources("shapes")
+        .into_iter()
+        .any(|file| text(file).contains(&format!(" {name}(")))
 }
 
 /// One test per method of a class of the shapes, with the number of findings in it.
@@ -181,7 +225,12 @@ fn each_finding_is_at_a_marked_line_and_nowhere_else() {
         lines.map(|(at, _)| (name.clone(), at as u64 + 1)).collect::<Vec<_>>()
     };
     let expected: BTreeSet<_> = sources("shapes").into_iter().flat_map(marked).collect();
-    let place = |row: &Value| (row["fileName"].as_str().unwrap_or("").to_string(), row["line"].as_u64().unwrap_or(0));
+    let place = |row: &Value| {
+        (
+            row["fileName"].as_str().unwrap_or("").to_string(),
+            row["line"].as_u64().unwrap_or(0),
+        )
+    };
     let found: Vec<_> = built().rows.iter().map(place).collect();
     assert_eq!(found.iter().cloned().collect::<BTreeSet<_>>(), expected);
     assert_eq!(found.len(), expected.len(), "a line is reported once: {found:?}");
@@ -210,8 +259,9 @@ fn a_manager_that_does_not_mark_for_a_joined_call_is_left_out() {
 #[test]
 fn many_functions_that_call_others_do_not_multiply() {
     let root = &built().root;
-    let functions: String =
-        (0..150).map(|at| format!("    Function<String, String> f{at} = s -> next.apply(s);\n")).collect();
+    let functions: String = (0..150)
+        .map(|at| format!("    Function<String, String> f{at} = s -> next.apply(s);\n"))
+        .collect();
     let source = format!(
         "package many;\n\nimport java.util.function.Function;\n\n@org.springframework.stereotype.Service\n\
          public class Many {{\n    shop.Catalog catalog;\n    Function<String, String> next;\n{functions}\n    \
@@ -222,11 +272,18 @@ fn many_functions_that_call_others_do_not_multiply() {
     let (file, classes) = (root.join("Many.java"), root.join("many"));
     std::fs::write(&file, source).expect("source");
     let mut javac = Command::new("javac");
-    javac.args(["-g", "-proc:none", "-cp"]).arg(root.join("stubs")).arg("-d").arg(&classes).arg(&file);
+    javac
+        .args(["-g", "-proc:none", "-cp"])
+        .arg(root.join("stubs"))
+        .arg("-d")
+        .arg(&classes)
+        .arg(&file);
     run(javac.args(sources("cases/shop")).args(sources("cases/notes")));
     let (done, finished) = std::sync::mpsc::channel();
     let stubs = root.join("stubs");
     std::thread::spawn(move || done.send(findings(&built().root, "many", "many-functions", &stubs)));
-    let rows = finished.recv_timeout(std::time::Duration::from_secs(60)).expect("finished in a minute");
+    let rows = finished
+        .recv_timeout(std::time::Duration::from_secs(60))
+        .expect("finished in a minute");
     assert_eq!(methods(&rows), BTreeSet::new());
 }

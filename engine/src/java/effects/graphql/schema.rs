@@ -11,7 +11,10 @@ const SPACE: &str = r"[\t\n\x0B\x0C\r ]";
 const DEPTH: usize = 8;
 
 fn pattern(text: &str) -> Regex {
-    let text = text.replace(r"\w", WORD).replace(r"\s", SPACE).replace(r"\b", r"(?-u:\b)");
+    let text = text
+        .replace(r"\w", WORD)
+        .replace(r"\s", SPACE)
+        .replace(r"\b", r"(?-u:\b)");
     Regex::new(&text).expect("pattern")
 }
 
@@ -35,13 +38,20 @@ pub fn list_types(directories: &[String]) -> Option<HashSet<String>> {
         if !root.is_dir() {
             continue;
         }
-        let walked: Result<Vec<_>, _> =
-            walkdir::WalkDir::new(root).follow_root_links(false).max_depth(DEPTH).into_iter().collect();
+        let walked: Result<Vec<_>, _> = walkdir::WalkDir::new(root)
+            .follow_root_links(false)
+            .max_depth(DEPTH)
+            .into_iter()
+            .collect();
         let Ok(entries) = walked else {
             eprintln!("Effects skipped schema under {directory}: unreadable folder");
             continue;
         };
-        for file in entries.iter().map(walkdir::DirEntry::path).filter(|file| is_schema(file)) {
+        for file in entries
+            .iter()
+            .map(walkdir::DirEntry::path)
+            .filter(|file| is_schema(file))
+        {
             read = true;
             match std::fs::read_to_string(file) {
                 Ok(text) => collect(&text, &mut found),
@@ -62,9 +72,16 @@ fn collect(text: &str, found: &mut HashSet<String>) {
     }
     let mut fields: HashMap<&str, HashSet<&str>> = HashMap::new();
     for block in BLOCK.captures_iter(&plain) {
-        let (name, body) = (block.get(1).expect("group").as_str(), block.get(2).expect("group").as_str());
+        let (name, body) = (
+            block.get(1).expect("group").as_str(),
+            block.get(2).expect("group").as_str(),
+        );
         let types = fields.entry(name).or_default();
-        types.extend(FIELD.captures_iter(body).map(|field| field.get(1).expect("group").as_str()));
+        types.extend(
+            FIELD
+                .captures_iter(body)
+                .map(|field| field.get(1).expect("group").as_str()),
+        );
     }
     let mut pending: VecDeque<String> = found.iter().cloned().collect();
     while let Some(next) = pending.pop_front() {

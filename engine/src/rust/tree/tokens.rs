@@ -58,7 +58,9 @@ impl Parsed {
     /// The node the run reads as.
     pub fn node(&self) -> Option<TsNode<'_>> {
         if self.pattern {
-            let arm = super::statement(&self.tree)?.child_by_field_name("body")?.named_child(0)?;
+            let arm = super::statement(&self.tree)?
+                .child_by_field_name("body")?
+                .named_child(0)?;
             let pattern = arm.child_by_field_name("pattern")?;
             pattern.child_by_field_name("condition").is_none().then_some(pattern)
         } else {
@@ -89,7 +91,12 @@ impl<'s> Builder<'s> {
         let mut tokens = Vec::new();
         for node in inner.into_iter().skip(1).filter(|node| !DROPPED.contains(&node.kind())) {
             let (start, end) = (at(node.start_byte()), at(node.end_byte()));
-            tokens.push(Tok { node, text: text.get(start..end).unwrap_or_default(), start, end });
+            tokens.push(Tok {
+                node,
+                text: text.get(start..end).unwrap_or_default(),
+                start,
+                end,
+            });
         }
         tokens
     }

@@ -30,7 +30,10 @@ fn loaded(module: &Module, server: &HashSet<SymbolId>, statement: &Statement) ->
             let specifiers = import.specifiers.as_ref();
             is_bare = specifiers.is_none();
             let is_kept = |symbol: SymbolId| !server.contains(&symbol) && !module.is_dropped(symbol);
-            let mut symbols = specifiers.into_iter().flatten().map(|each| each.local().symbol_id.get());
+            let mut symbols = specifiers
+                .into_iter()
+                .flatten()
+                .map(|each| each.local().symbol_id.get());
             let is_loaded = is_bare || symbols.any(|symbol| symbol.is_none_or(is_kept));
             (is_loaded && !module.is_type_import(import)).then_some(&import.source)
         }
@@ -43,11 +46,20 @@ fn loaded(module: &Module, server: &HashSet<SymbolId>, statement: &Statement) ->
         Statement::ExportAllDeclaration(export) => (!export.export_kind.is_type()).then_some(&export.source),
         _ => None,
     }?;
-    Some(Loaded { source: source.value.as_str()?.to_string(), is_bare })
+    Some(Loaded {
+        source: source.value.as_str()?.to_string(),
+        is_bare,
+    })
 }
 
 pub fn imports(module: &Module, server: &HashSet<SymbolId>) -> Vec<Loaded> {
-    module.parsed.program.body.iter().filter_map(|statement| loaded(module, server, statement)).collect()
+    module
+        .parsed
+        .program
+        .body
+        .iter()
+        .filter_map(|statement| loaded(module, server, statement))
+        .collect()
 }
 
 /// The variables without which the module throws while it loads, for each statement that does.

@@ -9,7 +9,21 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
 const RULE: &str = "no-loop-invariant-copy";
-const MUTATORS: &[&str] = &["add", "clear", "copyWithin", "delete", "fill", "pop", "push", "reverse", "set", "shift", "sort", "splice", "unshift"];
+const MUTATORS: &[&str] = &[
+    "add",
+    "clear",
+    "copyWithin",
+    "delete",
+    "fill",
+    "pop",
+    "push",
+    "reverse",
+    "set",
+    "shift",
+    "sort",
+    "splice",
+    "unshift",
+];
 const LITERALS: &[&str] = &["ArrayExpression", "ObjectExpression", "Literal", "TemplateLiteral"];
 const COPIES: &[&str] = &["ArrayExpression", "ObjectExpression", "NewExpression", "CallExpression"];
 
@@ -27,7 +41,11 @@ fn is_literal_source(scopes: &Scopes, source: Node) -> bool {
     }
     let definition = variable_of(scopes, source).and_then(|symbol| scopes.defs(symbol).into_iter().next());
     definition.is_some_and(|definition| {
-        definition.node.is("VariableDeclarator") && definition.node.node("init").is_some_and(|init| LITERALS.contains(&init.kind()))
+        definition.node.is("VariableDeclarator")
+            && definition
+                .node
+                .node("init")
+                .is_some_and(|init| LITERALS.contains(&init.kind()))
     })
 }
 
@@ -38,10 +56,14 @@ fn mutated_inside(text: &str, source: Node, repeat: Node) -> bool {
         if !node.is("CallExpression") && !node.is("NewExpression") {
             return false;
         }
-        let handed = node.nodes("arguments").into_iter().any(|argument| argument.start() != source.start() && of(argument) == wanted);
+        let handed = node
+            .nodes("arguments")
+            .into_iter()
+            .any(|argument| argument.start() != source.start() && of(argument) == wanted);
         let callee = node.node("callee").filter(|callee| callee.is("MemberExpression"));
         let mutates = callee.is_some_and(|callee| {
-            MUTATORS.contains(&member_name(callee).unwrap_or_default().as_str()) && callee.node("object").is_some_and(|object| of(object) == wanted)
+            MUTATORS.contains(&member_name(callee).unwrap_or_default().as_str())
+                && callee.node("object").is_some_and(|object| of(object) == wanted)
         });
         handed || mutates
     })

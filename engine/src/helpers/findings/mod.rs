@@ -24,12 +24,18 @@ fn finding(row: (&str, &str, i64), message: String, subject: String) -> Value {
 
 fn spelled(rows: &Rows, matches: &[Match]) -> Vec<Value> {
     let fitting = |one: &&Match| {
-        let typed = one.arguments.iter().all(|argument| argument.pure && argument.fits != Some(false));
+        let typed = one
+            .arguments
+            .iter()
+            .all(|argument| argument.pure && argument.fits != Some(false));
         typed && one.callers >= ESTABLISHED && matches!(one.answer, Answer::Yes { .. })
     };
     let told = |one: &Match| {
         let helper = rows.get(one.helper.as_str())?;
-        let message = format!("Spells out `{}` of {}, which this file can call.", helper.name, helper.file);
+        let message = format!(
+            "Spells out `{}` of {}, which this file can call.",
+            helper.name, helper.file
+        );
         Some(finding((SPELLED, &one.file, one.line), message, one.helper.clone()))
     };
     matches.iter().filter(fitting).filter_map(told).collect()

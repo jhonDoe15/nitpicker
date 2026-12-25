@@ -1,5 +1,5 @@
-use super::values::{OTHER, Value, What};
 use super::Walk;
+use super::values::{OTHER, Value, What};
 use crate::rust::rules::support::{arguments, callee};
 
 impl Walk<'_, '_> {
@@ -31,7 +31,11 @@ impl Walk<'_, '_> {
             value = self.eval(child);
         }
         self.state.leave(depth);
-        let is_statement = self.view.children(node).last().is_some_and(|last| self.view.text(*last).ends_with(';'));
+        let is_statement = self
+            .view
+            .children(node)
+            .last()
+            .is_some_and(|last| self.view.text(*last).ends_with(';'));
         if is_statement { OTHER } else { value }
     }
 
@@ -46,7 +50,11 @@ impl Walk<'_, '_> {
         if values.iter().any(is_reason) {
             self.keeps();
         }
-        if values.iter().any(|value| value.is(What::Built)) { Value::due(What::Built) } else { OTHER }
+        if values.iter().any(|value| value.is(What::Built)) {
+            Value::due(What::Built)
+        } else {
+            OTHER
+        }
     }
 
     pub fn step(&mut self, node: u32) -> Value {
@@ -71,7 +79,9 @@ impl Walk<'_, '_> {
             }
             "while_expression" => {
                 let depth = self.state.depth();
-                let found = view.field(node, "condition").map_or(OTHER, |condition| self.decide(condition));
+                let found = view
+                    .field(node, "condition")
+                    .map_or(OTHER, |condition| self.decide(condition));
                 match view.field(node, "body") {
                     Some(body) if found.is(What::Empty) => self.skips(body),
                     _ => self.of_loop(node, false),
@@ -112,7 +122,11 @@ impl Walk<'_, '_> {
                 self.effect(node, value)
             }
             "parenthesized_expression" | "reference_expression" | "type_cast_expression" => {
-                let first = if view.kind(node) == "type_cast_expression" { view.field(node, "value") } else { inner };
+                let first = if view.kind(node) == "type_cast_expression" {
+                    view.field(node, "value")
+                } else {
+                    inner
+                };
                 first.map_or(OTHER, |first| self.eval(first))
             }
             "unary_expression" => {
@@ -133,11 +147,19 @@ impl Walk<'_, '_> {
             "macro_invocation" => self.macro_call(node),
             "base_field_initializer" => {
                 let value = inner.map_or(OTHER, |inner| self.eval(inner));
-                if value.is(What::Empty) { Value::due(What::Built) } else { value }
+                if value.is(What::Empty) {
+                    Value::due(What::Built)
+                } else {
+                    value
+                }
             }
             "shorthand_field_initializer" => {
                 let value = self.state.get(view.text(node));
-                if value.is(What::Built) || value.what == What::Reason { value } else { OTHER }
+                if value.is(What::Built) || value.what == What::Reason {
+                    value
+                } else {
+                    OTHER
+                }
             }
             "field_initializer" => view.field(node, "value").map_or(OTHER, |value| self.eval(value)),
             "function_item" | "macro_definition" | "use_declaration" | "struct_item" | "impl_item" => OTHER,
@@ -176,6 +198,9 @@ impl Walk<'_, '_> {
     }
 
     pub fn given_values(&mut self, call: u32) -> Vec<Value> {
-        arguments(self.view, call).into_iter().map(|given| self.eval(given)).collect()
+        arguments(self.view, call)
+            .into_iter()
+            .map(|given| self.eval(given))
+            .collect()
     }
 }

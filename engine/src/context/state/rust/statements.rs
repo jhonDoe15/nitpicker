@@ -24,7 +24,9 @@ impl Lower<'_> {
     }
 
     pub(super) fn conditional(&mut self, node: Node, tail: bool, out: &mut Vec<Step>) {
-        let Some(condition) = node.child_by_field_name("condition") else { return };
+        let Some(condition) = node.child_by_field_name("condition") else {
+            return;
+        };
         self.scopes.push(HashMap::new());
         self.expression(condition, out);
         let consequence = node.child_by_field_name("consequence");
@@ -38,7 +40,11 @@ impl Lower<'_> {
     pub(super) fn arm(&mut self, node: Option<Node>, tail: bool) -> Vec<Step> {
         let mut steps = Vec::new();
         if let Some(node) = node {
-            if tail { self.tail(node, &mut steps) } else { self.expression(node, &mut steps) }
+            if tail {
+                self.tail(node, &mut steps)
+            } else {
+                self.expression(node, &mut steps)
+            }
         }
         steps
     }
@@ -58,7 +64,11 @@ impl Lower<'_> {
                 let text = self.text(pattern).to_string();
                 if !matches!(subject, Value::Opaque) && text != "_" {
                     let other = Some(Value::Constant { text });
-                    let check = Check { subject, operator: "==".into(), other };
+                    let check = Check {
+                        subject,
+                        operator: "==".into(),
+                        other,
+                    };
                     steps.push(Step::Assume(vec![check]));
                 }
             }
@@ -79,7 +89,11 @@ impl Lower<'_> {
                 let listed = children(node);
                 for (index, child) in listed.iter().enumerate() {
                     let last = index + 1 == listed.len();
-                    if last { self.tail(*child, out) } else { self.expression(*child, out) }
+                    if last {
+                        self.tail(*child, out)
+                    } else {
+                        self.expression(*child, out)
+                    }
                 }
                 self.scopes.pop();
             }

@@ -6,7 +6,10 @@ const DEPENDENCIES: &str = "reqwest = \"0.12\"\nureq = \"3\"\ntokio = \"1\"\n";
 
 fn lines(rule: &dyn FileRule, name: &str, dependencies: &str, source: &str) -> Vec<usize> {
     let sources = [("src/lib.rs", "mod a;\n"), ("src/a.rs", source)];
-    run(rule, name, dependencies, &sources).into_iter().map(|(_, line)| line).collect()
+    run(rule, name, dependencies, &sources)
+        .into_iter()
+        .map(|(_, line)| line)
+        .collect()
 }
 
 #[test]
@@ -25,7 +28,10 @@ fn chain() {
     ureq::Agent::config_builder().build();
 }
 ";
-    assert_eq!(lines(&ClientWithoutTimeout, "client", DEPENDENCIES, source), vec![4, 7, 10, 11, 12]);
+    assert_eq!(
+        lines(&ClientWithoutTimeout, "client", DEPENDENCIES, source),
+        vec![4, 7, 10, 11, 12]
+    );
 }
 
 #[test]
@@ -45,7 +51,10 @@ fn without() {
         "async fn f() { tokio::select! { _ = reqwest::Client::new().get(U).send() => {} _ = sleep(L) => {} } }\n";
     let blocking = "fn f() { reqwest::blocking::Client::new(); }\n";
     let in_test = "#[cfg(test)]\nmod tests {\n    fn f() { reqwest::Client::new(); }\n}\n";
-    for (name, source) in [limited, connect, per_request, kept, raced, blocking, in_test].iter().enumerate() {
+    for (name, source) in [limited, connect, per_request, kept, raced, blocking, in_test]
+        .iter()
+        .enumerate()
+    {
         let found = lines(&ClientWithoutTimeout, &format!("limited-{name}"), DEPENDENCIES, source);
         assert_eq!(found, Vec::<usize>::new(), "{source}");
     }

@@ -6,10 +6,10 @@ mod limits;
 mod numbers;
 mod sat;
 
+use super::formula::Bool;
 use super::formula::encode::Encoding;
 use super::formula::vectors::derived::Values;
-use super::formula::Bool;
-use super::model::{meets, Model};
+use super::model::{Model, meets};
 use super::numbers::Rational;
 use super::theory::Outcome;
 use num_bigint::BigInt;
@@ -24,7 +24,11 @@ const REACH: usize = 32;
 fn number_of(circuit: &Circuit, bits: &[Lit]) -> BigInt {
     let holds = |literal: &Lit| circuit.gates.sat.value(*literal) == Some(true);
     let sign = bits.len() - 1;
-    let mut number = if holds(&bits[sign]) { -(BigInt::from(1) << sign) } else { BigInt::from(0) };
+    let mut number = if holds(&bits[sign]) {
+        -(BigInt::from(1) << sign)
+    } else {
+        BigInt::from(0)
+    };
     for place in (0..sign).filter(|place| holds(&bits[*place])) {
         number += BigInt::from(1) << place;
     }
@@ -42,7 +46,10 @@ fn model_of(circuit: &Circuit, encoding: &Encoding) -> Option<Model> {
         *flags.get_mut(*flag)? = circuit.gates.sat.value(*literal) == Some(true);
     }
     let flag = |flag: usize| flags.get(flag).copied().unwrap_or(false);
-    let mut values = Values { numbers: &mut numbers, flag: &flag };
+    let mut values = Values {
+        numbers: &mut numbers,
+        flag: &flag,
+    };
     encoding.derived.iter().try_for_each(|derived| values.derive(derived))?;
     Some(Model { numbers, flags })
 }
@@ -56,17 +63,24 @@ pub fn answered(
     steps: u64,
 ) -> (Outcome, Option<Model>) {
     let unknown = (Outcome::Unknown, None);
-    let implied = encoding.following.iter().flat_map(|range| &encoding.facts[range.clone()]);
+    let implied = encoding
+        .following
+        .iter()
+        .flat_map(|range| &encoding.facts[range.clone()]);
     let following: HashSet<*const Bool> = implied.map(Rc::as_ptr).collect();
     let mut circuit = Circuit::new(encoding, REACH);
     if circuit.wired().is_none() {
         return unknown;
     }
     for fact in facts.iter().filter(|fact| !following.contains(&Rc::as_ptr(fact))) {
-        let Some(literal) = circuit.truth(fact) else { return unknown };
+        let Some(literal) = circuit.truth(fact) else {
+            return unknown;
+        };
         circuit.gates.sat.require(&[literal]);
     }
-    let Some(literal) = circuit.truth(asked) else { return unknown };
+    let Some(literal) = circuit.truth(asked) else {
+        return unknown;
+    };
     circuit.gates.sat.require(&[if holds { literal } else { !literal }]);
     if circuit.gates.is_too_large() {
         return unknown;

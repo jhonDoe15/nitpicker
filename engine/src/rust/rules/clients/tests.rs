@@ -12,7 +12,12 @@ fn rule() -> Box<dyn FileRule> {
 
 #[test]
 fn reports_a_client_built_where_code_runs_again_and_again() {
-    check(rule, DEPENDENCIES, "clients-reported", include_str!("cases/reported.txt"));
+    check(
+        rule,
+        DEPENDENCIES,
+        "clients-reported",
+        include_str!("cases/reported.txt"),
+    );
 }
 
 #[test]
@@ -22,7 +27,12 @@ fn leaves_a_client_that_is_built_once_or_differs_per_call() {
 
 #[test]
 fn tells_right_from_wrong_in_larger_files() {
-    check(rule, DEPENDENCIES, "clients-realistic", include_str!("cases/realistic.txt"));
+    check(
+        rule,
+        DEPENDENCIES,
+        "clients-realistic",
+        include_str!("cases/realistic.txt"),
+    );
 }
 
 #[test]
@@ -31,7 +41,12 @@ fn holds_for_what_a_review_found() {
 }
 
 fn message(name: &str, source: &str) -> Vec<String> {
-    messages(&HttpClientPerCall::default(), name, DEPENDENCIES, &[("src/a.rs", source)])
+    messages(
+        &HttpClientPerCall::default(),
+        name,
+        DEPENDENCIES,
+        &[("src/a.rs", source)],
+    )
 }
 
 #[test]
@@ -47,7 +62,11 @@ fn router() -> axum::Router { axum::Router::new().route(\"/weather\", axum::rout
     for (name, source, reason) in [
         ("client-loop", in_loop, "on every pass of the loop"),
         ("client-method", in_method, "on every call of the method `user`"),
-        ("client-handler", in_handler, "on every request to the handler `weather`"),
+        (
+            "client-handler",
+            in_handler,
+            "on every request to the handler `weather`",
+        ),
     ] {
         let expected = format!("`reqwest::Client::new` builds a client {reason}, {ends}");
         assert_eq!(message(name, source), vec![expected], "{name}");

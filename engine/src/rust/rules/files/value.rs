@@ -4,8 +4,17 @@ use crate::rust::rules::support::{View, arguments, bound, callee, declaration, h
 use crate::rust::rules::tokio::in_tokio;
 
 const STD_TYPES: &[&str] = &["std::fs::File", "fs_err::File", "tempfile::NamedTempFile"];
-const PASSES: &[&str] =
-    &["unwrap", "expect", "unwrap_or_else", "ok", "map_err", "context", "with_context", "wrap_err", "wrap_err_with"];
+const PASSES: &[&str] = &[
+    "unwrap",
+    "expect",
+    "unwrap_or_else",
+    "ok",
+    "map_err",
+    "context",
+    "with_context",
+    "wrap_err",
+    "wrap_err_with",
+];
 const UNPACKS: &[&str] = &["and_then", "map", "map_or", "inspect", "is_some_and", "is_ok_and"];
 const CREATES: &[&str] = &[
     "std::fs::File::open",
@@ -19,8 +28,12 @@ const CREATES: &[&str] = &[
     "tempfile::tempfile",
     "tempfile::tempfile_in",
 ];
-const OPTIONS: &[&str] =
-    &["std::fs::OpenOptions::new", "std::fs::File::options", "fs_err::OpenOptions::new", "fs_err::File::options"];
+const OPTIONS: &[&str] = &[
+    "std::fs::OpenOptions::new",
+    "std::fs::File::options",
+    "fs_err::OpenOptions::new",
+    "fs_err::File::options",
+];
 const SYSTEM: &[&str] = &["\"/sys/", "\"/proc/", "\"/dev/"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -89,7 +102,10 @@ fn creates(view: &View, call: u32) -> Option<Kind> {
         || matches!(tokio, Some("tokio::fs::OpenOptions::new" | "tokio::fs::File::options"));
     let direct = root == call;
     if direct
-        && matches!(tokio, Some("tokio::fs::File::open" | "tokio::fs::File::create" | "tokio::fs::File::create_new"))
+        && matches!(
+            tokio,
+            Some("tokio::fs::File::open" | "tokio::fs::File::create" | "tokio::fs::File::create_new")
+        )
     {
         return Some(Kind::Tokio);
     }
@@ -108,11 +124,16 @@ fn tail(view: &View, mut at: u32) -> Option<u32> {
 }
 
 fn hands_on(view: &View, matched: u32) -> bool {
-    view.below(matched).filter(|node| view.kind(*node) == "match_arm").any(|arm| {
-        let names = view.field(arm, "pattern").map(|pattern| bound(view, pattern)).unwrap_or_default();
-        let value = view.field(arm, "value").and_then(|value| tail(view, value));
-        value.is_some_and(|value| names.iter().any(|name| name == view.text(value)))
-    })
+    view.below(matched)
+        .filter(|node| view.kind(*node) == "match_arm")
+        .any(|arm| {
+            let names = view
+                .field(arm, "pattern")
+                .map(|pattern| bound(view, pattern))
+                .unwrap_or_default();
+            let value = view.field(arm, "value").and_then(|value| tail(view, value));
+            value.is_some_and(|value| names.iter().any(|name| name == view.text(value)))
+        })
 }
 
 pub fn made(view: &View, value: u32) -> Option<Kind> {
@@ -139,10 +160,14 @@ fn assigned_to(view: &View, field: &str) -> Vec<u32> {
     let value_of = |node: u32| match view.kind(node) {
         "field_initializer" => {
             let named = view.field(node, "field").or_else(|| view.field(node, "name"));
-            named.filter(|name| view.text(*name) == field).and_then(|_| view.field(node, "value"))
+            named
+                .filter(|name| view.text(*name) == field)
+                .and_then(|_| view.field(node, "value"))
         }
         "assignment_expression" => {
-            let left = view.field(node, "left").filter(|left| view.text(*left).ends_with(field));
+            let left = view
+                .field(node, "left")
+                .filter(|left| view.text(*left).ends_with(field));
             left.and_then(|_| view.field(node, "right"))
         }
         _ => None,
@@ -164,12 +189,18 @@ fn of_the_system(view: &View, opened: u32) -> bool {
         held.is_some_and(says)
     };
     says(opened)
-        || view.below(opened).any(|node| view.kind(node) == "identifier" && (named(view.text(node)) || earlier(node)))
+        || view
+            .below(opened)
+            .any(|node| view.kind(node) == "identifier" && (named(view.text(node)) || earlier(node)))
 }
 
 impl<'v, 'f> Context<'v, 'f> {
     pub fn new(view: &'v View<'f>) -> Context<'v, 'f> {
-        Context { view, bindings: view.bindings(), typer: Typer::new(view) }
+        Context {
+            view,
+            bindings: view.bindings(),
+            typer: Typer::new(view),
+        }
     }
 
     pub fn subject(&self, expression: u32) -> Option<Subject> {
@@ -178,12 +209,20 @@ impl<'v, 'f> Context<'v, 'f> {
         if view.kind(at) == "identifier" {
             let binding = self.bindings.resolve(at)?;
             let name = Some(binding.name.clone());
-            return Some(Subject { key: Key::Binding(binding.node), born: Some(binding.node), name });
+            return Some(Subject {
+                key: Key::Binding(binding.node),
+                born: Some(binding.node),
+                name,
+            });
         }
         let own = view.field(at, "value").is_some_and(|on| view.text(on) == "self");
         let field = view.field(at, "field").filter(|_| own)?;
         let name = view.text(field).to_string();
-        Some(Subject { key: Key::Field(name.clone()), born: None, name: Some(name) })
+        Some(Subject {
+            key: Key::Field(name.clone()),
+            born: None,
+            name: Some(name),
+        })
     }
 
     fn bound_to(&self, binding: &Binding) -> Option<Kind> {
@@ -230,20 +269,44 @@ impl<'v, 'f> Context<'v, 'f> {
             let parameter = view.kind(binding.holder) == "parameter";
             let mutably = |written: &str| written.starts_with('&') && written.contains("mut ");
             let borrowed = parameter && matches!(&binding.hint, Hint::Written(written) if mutably(written));
-            return Some(File { subject: self.subject(at)?, kind, borrowed });
+            return Some(File {
+                subject: self.subject(at)?,
+                kind,
+                borrowed,
+            });
         }
         if view.kind(at) == "field_expression" {
-            let known = |node: u32| self.bindings.resolve(node).map_or(Hint::Unknown, |found| found.hint.clone());
-            let Hint::Written(written) = self.typer.value(at, &known) else { return None };
+            let known = |node: u32| {
+                self.bindings
+                    .resolve(node)
+                    .map_or(Hint::Unknown, |found| found.hint.clone())
+            };
+            let Hint::Written(written) = self.typer.value(at, &known) else {
+                return None;
+            };
             let kind = of_type(&written)?;
             let subject = self.subject(at)?;
             let name = subject.name.clone().unwrap_or_default();
-            let device = assigned_to(view, &name).into_iter().any(|value| of_the_system(view, bare(view, value)));
-            return (!device).then_some(File { subject, kind, borrowed: false });
+            let device = assigned_to(view, &name)
+                .into_iter()
+                .any(|value| of_the_system(view, bare(view, value)));
+            return (!device).then_some(File {
+                subject,
+                kind,
+                borrowed: false,
+            });
         }
         let kind = made(view, expression)?;
-        let subject = Subject { key: Key::Made(at), born: Some(at), name: None };
-        Some(File { subject, kind, borrowed: false })
+        let subject = Subject {
+            key: Key::Made(at),
+            born: Some(at),
+            name: None,
+        };
+        Some(File {
+            subject,
+            kind,
+            borrowed: false,
+        })
     }
 
     pub fn arguments(&self, call: u32) -> Vec<u32> {

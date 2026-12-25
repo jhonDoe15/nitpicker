@@ -15,15 +15,23 @@ use crate::java::effects::stale::bulk::{ENTITY, ID};
 use std::rc::Rc;
 
 const JPA: &str = "org/springframework/data/jpa/repository/JpaRepository";
-const GENERATED: &[&str] = &["Ljakarta/persistence/GeneratedValue;", "Ljavax/persistence/GeneratedValue;"];
+const GENERATED: &[&str] = &[
+    "Ljakarta/persistence/GeneratedValue;",
+    "Ljavax/persistence/GeneratedValue;",
+];
 /// Words in the name of a method that is handed a row that exists.
 const UPDATES: &[&str] = &["update", "edit", "modify", "merge", "change", "patch"];
 /// How many methods a value is followed through.
 const DEPTH: usize = 4;
 
 pub fn jpa(program: &Program, repository: &str, entity: Option<&str>) -> bool {
-    let mapped =
-        |entity: &str| program.index.header(entity).class().is_some_and(|class| class.any_annotation(ENTITY).is_some());
+    let mapped = |entity: &str| {
+        program
+            .index
+            .header(entity)
+            .class()
+            .is_some_and(|class| class.any_annotation(ENTITY).is_some())
+    };
     program.index.is_subtype(repository, JPA) || entity.is_some_and(mapped)
 }
 
@@ -33,12 +41,17 @@ fn identity(program: &Program, entity: &str) -> bool {
     let lineage = std::iter::once(entity).chain(ancestors.order.iter().map(|kind| &**kind));
     let found = |class: &ClassFile| {
         let fields = class.fields.iter().filter(|field| field.any_annotation(ID).is_some());
-        let methods = class.methods.iter().filter(|method| method.any_annotation(ID).is_some());
+        let methods = class
+            .methods
+            .iter()
+            .filter(|method| method.any_annotation(ID).is_some());
         let values = fields.filter_map(|field| field.any_annotation(GENERATED));
         let mut values = values.chain(methods.filter_map(|method| method.any_annotation(GENERATED)));
         values.any(|value| annotations::enum_value(Some(value), "strategy") == Some("IDENTITY"))
     };
-    lineage.filter_map(|kind| program.index.library(kind)).any(|header| header.class().is_some_and(found))
+    lineage
+        .filter_map(|kind| program.index.library(kind))
+        .any(|header| header.class().is_some_and(found))
 }
 
 /// The fields of the entity, or of a class it extends, that hold its id.
@@ -50,7 +63,10 @@ fn ids(program: &Program, entity: &str) -> Vec<String> {
         let Some(class) = header.class() else { continue };
         let fields = class.fields.iter().filter(|field| field.any_annotation(ID).is_some());
         found.extend(fields.map(|field| field.name.to_string()));
-        let getters = class.methods.iter().filter(|method| method.any_annotation(ID).is_some());
+        let getters = class
+            .methods
+            .iter()
+            .filter(|method| method.any_annotation(ID).is_some());
         found.extend(getters.map(|method| method.name.trim_start_matches("get").to_lowercase()));
     }
     found
@@ -106,7 +122,9 @@ impl<'a> Rows<'a> {
         let origins = Origins::new(flow);
         let own = |index: usize| origins.identity(flow.receiver(index)).terminals.contains(at as u32);
         let sets = |index: usize| {
-            let Some(call) = flow.call(index).filter(|_| own(index)) else { return false };
+            let Some(call) = flow.call(index).filter(|_| own(index)) else {
+                return false;
+            };
             let named = |id: &String| {
                 let name = call.name.to_lowercase();
                 name == format!("set{}", id.to_lowercase()) || name == id.to_lowercase()
@@ -119,14 +137,23 @@ impl<'a> Rows<'a> {
 
     /// Whether the constructor called at the node stores one of its arguments, other than `null`, in one of the fields.
     fn writes(&self, flow: &MethodFlow, at: usize, call: &Member, fields: &[String]) -> bool {
-        let Some((owner, method)) = self.program.declaration(&call.owner, "<init>", &call.desc) else { return true };
+        let Some((owner, method)) = self.program.declaration(&call.owner, "<init>", &call.desc) else {
+            return true;
+        };
         let body = self.program.flow(&owner, method);
         let handed = |slot: &u32| parameter(&body, *slot).is_some_and(|(position, _)| !null(flow, at, position));
         let stores = |node: usize| {
             body.is(node, PUTFIELD)
-                && body.field(node).is_some_and(|field| fields.iter().any(|id| **id == *field.name))
+                && body
+                    .field(node)
+                    .is_some_and(|field| fields.iter().any(|id| **id == *field.name))
                 && body.operands(node).last().is_some_and(|value| {
-                    Origins::new(&body).identity(Some(value)).parameters.items().iter().any(handed)
+                    Origins::new(&body)
+                        .identity(Some(value))
+                        .parameters
+                        .items()
+                        .iter()
+                        .any(handed)
                 })
         };
         (0..body.len()).any(stores)
@@ -168,7 +195,15 @@ impl<'a> Rows<'a> {
         let body = self.program.flow(&owner, method);
         let mut entity = None;
         for at in (0..body.len()).filter(|at| body.is(*at, ARETURN)) {
-            entity = self.fresh(&body, body.top(at), &Given { called: true, old: Vec::new() }, depth + 1)?;
+            entity = self.fresh(
+                &body,
+                body.top(at),
+                &Given {
+                    called: true,
+                    old: Vec::new(),
+                },
+                depth + 1,
+            )?;
         }
         entity.is_some().then_some(entity)
     }
@@ -227,21 +262,36 @@ impl<'a> Rows<'a> {
     /// What the call at the node hands the body it runs.
     pub fn given(&self, flow: &Rc<MethodFlow>, at: usize, body: &MethodFlow, given: &Given) -> Given {
         let holds = |kind: &str| {
-            let entity = || self.program.index.node(kind).is_some_and(|one| one.class.any_annotation(ENTITY).is_some());
+            let entity = || {
+                self.program
+                    .index
+                    .node(kind)
+                    .is_some_and(|one| one.class.any_annotation(ENTITY).is_some())
+            };
             entity() || self.program.index.is_subtype(kind, "java/lang/Iterable")
         };
         let kinds = descriptor::arguments(&body.def().desc);
-        let rows = kinds.iter().enumerate().filter_map(|(position, kind)| Some((position, object_name(kind)?)));
+        let rows = kinds
+            .iter()
+            .enumerate()
+            .filter_map(|(position, kind)| Some((position, object_name(kind)?)));
         let old = rows
             .filter(|(position, kind)| holds(kind) && !self.new_argument(flow, at, *position, Some(kind), given, 1));
-        Given { called: true, old: old.map(|(position, _)| body.parameter_slot(position)).collect() }
+        Given {
+            called: true,
+            old: old.map(|(position, _)| body.parameter_slot(position)).collect(),
+        }
     }
 
     /// A collection handed on as it came.
     fn collection(&self, flow: &Rc<MethodFlow>, value: Option<Sources<'_>>, given: &Given, depth: usize) -> Option<()> {
         let found = Origins::new(flow).identity(value);
         let [slot] = found.parameters.items() else { return None };
-        found.terminals.is_empty().then(|| self.handed(flow, *slot, given, depth))?.map(|_| ())
+        found
+            .terminals
+            .is_empty()
+            .then(|| self.handed(flow, *slot, given, depth))?
+            .map(|_| ())
     }
 
     pub fn inserts_now(&self, flow: &Rc<MethodFlow>, at: usize, entity: Option<&str>, given: &Given) -> bool {
@@ -250,11 +300,15 @@ impl<'a> Rows<'a> {
             return false;
         }
         let argument = flow.argument(at, 0);
-        let several = flow.call(at).is_some_and(|call| call.desc.starts_with("(Ljava/lang/Iterable;"));
+        let several = flow
+            .call(at)
+            .is_some_and(|call| call.desc.starts_with("(Ljava/lang/Iterable;"));
         if several {
             return self.collection(flow, argument, given, 0).is_some() && entity.is_some_and(known);
         }
-        let Some(made) = self.fresh(flow, argument, given, 0) else { return false };
+        let Some(made) = self.fresh(flow, argument, given, 0) else {
+            return false;
+        };
         entity.or(made.as_deref()).is_some_and(known)
     }
 }

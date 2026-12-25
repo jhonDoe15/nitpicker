@@ -32,7 +32,11 @@ fn full_libraries_with_no_using_declaration_do_not_ask() {
         json!({ "target": 2, "lib": ["lib.dom.d.ts", "lib.es2024.d.ts"] }),
         json!({ "lib": ["/libs/lib.es2018.full.d.ts"] }),
     ] {
-        let files = [plain.clone(), declared.clone(), "bundled:///libs/lib.es5.d.ts".to_string()];
+        let files = [
+            plain.clone(),
+            declared.clone(),
+            "bundled:///libs/lib.es5.d.ts".to_string(),
+        ];
         assert!(!needed(&options, &files), "{options}");
     }
 }
@@ -52,7 +56,10 @@ fn a_using_declaration_asks_unless_the_libraries_have_the_disposable_types() {
     ];
     for (index, form) in forms.iter().enumerate() {
         let file = source(&format!("using-{index}.ts"), form);
-        assert!(needed(&json!({ "lib": ["lib.es2024.d.ts"] }), std::slice::from_ref(&file)), "{form}");
+        assert!(
+            needed(&json!({ "lib": ["lib.es2024.d.ts"] }), std::slice::from_ref(&file)),
+            "{form}"
+        );
         assert!(needed(&json!({ "target": 11 }), std::slice::from_ref(&file)), "{form}");
         for options in [
             json!({ "lib": ["lib.es2024.d.ts", "lib.esnext.disposable.d.ts"] }),
@@ -77,5 +84,8 @@ fn a_using_declaration_is_found_in_utf16_and_javascript() {
     let file = source("wide.ts", "");
     std::fs::write(&file, wide).unwrap();
     assert!(needed(&options, &[file]));
-    assert!(needed(&options, &[source("typed.js", "{ using a /** @type {any} */ = null; }")]));
+    assert!(needed(
+        &options,
+        &[source("typed.js", "{ using a /** @type {any} */ = null; }")]
+    ));
 }

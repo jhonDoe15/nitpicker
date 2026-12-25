@@ -15,7 +15,7 @@
 //! Anything the file cannot place keeps the finding: code in a lambda, method reference or nested class runs at
 //! another time, a name that a local may hide counts as unknown, and so does a field reached through another object.
 use super::super::eval::Machine;
-use crate::java::pmd::tree::{Value, ROOT};
+use crate::java::pmd::tree::{ROOT, Value};
 use crate::java::types::model::Type;
 use std::collections::BTreeSet;
 
@@ -55,7 +55,10 @@ pub(super) enum Kind {
     Scalar,
     /// A `java.util` collection or map: whether the class makes it itself (a final field initialized with
     /// `new java.util...`), and whether that is a `java.util.concurrent` one.
-    Collection { owned: bool, concurrent: bool },
+    Collection {
+        owned: bool,
+        concurrent: bool,
+    },
     Other,
 }
 
@@ -70,17 +73,34 @@ pub(super) struct Field {
 }
 
 const SCALARS: &[&str] = &[
-    "java.lang.String", "java.lang.Boolean", "java.lang.Byte", "java.lang.Short", "java.lang.Character",
-    "java.lang.Integer", "java.lang.Long", "java.lang.Float", "java.lang.Double",
+    "java.lang.String",
+    "java.lang.Boolean",
+    "java.lang.Byte",
+    "java.lang.Short",
+    "java.lang.Character",
+    "java.lang.Integer",
+    "java.lang.Long",
+    "java.lang.Float",
+    "java.lang.Double",
 ];
 
 /// The class bodies whose own code a unit belongs to.
 const BODIES: &[&str] = &["ClassBody", "EnumBody", "RecordBody"];
 
 /// Code that runs at another time than the code around it, or in another object.
-const ELSEWHERE: &[&str] = &["LambdaExpression", "MethodReference", "AnonymousClassDeclaration", "LocalClassStatement"];
+const ELSEWHERE: &[&str] = &[
+    "LambdaExpression",
+    "MethodReference",
+    "AnonymousClassDeclaration",
+    "LocalClassStatement",
+];
 
-const UNITS: &[&str] = &["MethodDeclaration", "ConstructorDeclaration", "Initializer", "FieldDeclaration"];
+const UNITS: &[&str] = &[
+    "MethodDeclaration",
+    "ConstructorDeclaration",
+    "Initializer",
+    "FieldDeclaration",
+];
 
 impl<'a, 't> Machine<'a, 't> {
     pub(super) fn has_modifier(&self, id: u32, word: &str) -> bool {
@@ -142,7 +162,10 @@ impl<'a, 't> Machine<'a, 't> {
     pub(super) fn own_field(&self, body: u32, name: &str) -> Option<Field> {
         for declaration in self.kids_named(body, "FieldDeclaration") {
             for declarator in self.kids_named(declaration, "VariableDeclarator") {
-                let named = self.kids_named(declarator, "VariableId").iter().any(|id| self.text_of(*id, "Name").as_deref() == Some(name));
+                let named = self
+                    .kids_named(declarator, "VariableId")
+                    .iter()
+                    .any(|id| self.text_of(*id, "Name").as_deref() == Some(name));
                 if named {
                     return Some(self.field_facts(declaration, declarator));
                 }
@@ -153,19 +176,42 @@ impl<'a, 't> Machine<'a, 't> {
 
     fn field_facts(&self, declaration: u32, declarator: u32) -> Field {
         let final_ = self.has_modifier(declaration, "final");
-        let dimensions = self.kids_named(declarator, "VariableId").iter().any(|id| !self.kids_named(*id, "ArrayDimensions").is_empty());
-        let kind = self.kids(declaration).iter().copied().find(|kid| matches!(self.name(*kid), "ClassType" | "PrimitiveType" | "ArrayType")).and_then(|written| self.node_type(written));
+        let dimensions = self
+            .kids_named(declarator, "VariableId")
+            .iter()
+            .any(|id| !self.kids_named(*id, "ArrayDimensions").is_empty());
+        let kind = self
+            .kids(declaration)
+            .iter()
+            .copied()
+            .find(|kid| matches!(self.name(*kid), "ClassType" | "PrimitiveType" | "ArrayType"))
+            .and_then(|written| self.node_type(written));
         let kind = match kind {
             _ if dimensions => Kind::Other,
             Some(Type::Primitive(_)) => Kind::Scalar,
             Some(Type::Class(name, _)) if SCALARS.contains(&name.as_str()) => Kind::Scalar,
             Some(Type::Class(name, _)) if name.starts_with("java.util.") => {
-                let made = self.kids_named(declarator, "ConstructorCall").first().and_then(|call| self.class_name(self.node_type(*call)));
-                let collection = |id: u32| self.node_type_is(id, "java.util.Collection", false) || self.node_type_is(id, "java.util.Map", false);
+                let made = self
+                    .kids_named(declarator, "ConstructorCall")
+                    .first()
+                    .and_then(|call| self.class_name(self.node_type(*call)));
+                let collection = |id: u32| {
+                    self.node_type_is(id, "java.util.Collection", false)
+                        || self.node_type_is(id, "java.util.Map", false)
+                };
                 match made {
                     Some(made) if blocking(&made) => Kind::Other,
-                    Some(made) if made.starts_with("java.util.") && self.kids_named(declarator, "ConstructorCall").iter().all(|call| collection(*call)) => {
-                        Kind::Collection { owned: final_, concurrent: made.starts_with("java.util.concurrent.") }
+                    Some(made)
+                        if made.starts_with("java.util.")
+                            && self
+                                .kids_named(declarator, "ConstructorCall")
+                                .iter()
+                                .all(|call| collection(*call)) =>
+                    {
+                        Kind::Collection {
+                            owned: final_,
+                            concurrent: made.starts_with("java.util.concurrent."),
+                        }
                     }
                     _ => Kind::Other,
                 }
@@ -188,7 +234,11 @@ impl<'a, 't> Machine<'a, 't> {
             return None;
         }
         let (owner, _) = self.body_of(method)?;
-        Some(if self.flag_of(method, "Static") { Monitor::Class(owner) } else { Monitor::This(owner) })
+        Some(if self.flag_of(method, "Static") {
+            Monitor::Class(owner)
+        } else {
+            Monitor::This(owner)
+        })
     }
 
     /// The monitor a `synchronized` block locks, when it is one of the class's own: `this`, the class literal of the
@@ -197,18 +247,26 @@ impl<'a, 't> Machine<'a, 't> {
         let unit = self.nearest_unit(statement)?;
         let (owner, body) = self.body_of(unit)?;
         let lock = self.first_kid(statement)?;
-        let field = |name: &str| self.own_field(body, name).filter(|field| field.private && field.final_).map(|field| Monitor::Field(field.declaration));
+        let field = |name: &str| {
+            self.own_field(body, name)
+                .filter(|field| field.private && field.final_)
+                .map(|field| Monitor::Field(field.declaration))
+        };
         match self.name(lock) {
             "ThisExpression" if self.bare_this(lock) => Some(Monitor::This(owner)),
             "ClassLiteral" => {
-                let named = self.first_kid(lock).and_then(|kind| self.class_name(self.node_type(kind)))?;
+                let named = self
+                    .first_kid(lock)
+                    .and_then(|kind| self.class_name(self.node_type(kind)))?;
                 (Some(named) == self.class_name(self.node_type(owner))).then_some(Monitor::Class(owner))
             }
             "VariableAccess" => {
                 let name = self.text_of(lock, "Name")?;
                 if self.hides(unit, &name) { None } else { field(&name) }
             }
-            "FieldAccess" if self.first_kid(lock).is_some_and(|receiver| self.bare_this(receiver)) => field(&self.text_of(lock, "Name")?),
+            "FieldAccess" if self.first_kid(lock).is_some_and(|receiver| self.bare_this(receiver)) => {
+                field(&self.text_of(lock, "Name")?)
+            }
             _ => None,
         }
     }
@@ -252,12 +310,20 @@ impl<'a, 't> Machine<'a, 't> {
     pub fn in_memory_lock(&self, node: u32) -> bool {
         match self.name(node) {
             "MethodDeclaration" => {
-                let Some(monitor) = self.method_monitor(node) else { return false };
-                self.kids_named(node, "Block").first().is_some_and(|block| self.guards_memory(node, *block, monitor))
+                let Some(monitor) = self.method_monitor(node) else {
+                    return false;
+                };
+                self.kids_named(node, "Block")
+                    .first()
+                    .is_some_and(|block| self.guards_memory(node, *block, monitor))
             }
             "SynchronizedStatement" => {
-                let Some(monitor) = self.block_monitor(node) else { return false };
-                let Some(block) = self.kids(node).get(1).copied() else { return false };
+                let Some(monitor) = self.block_monitor(node) else {
+                    return false;
+                };
+                let Some(block) = self.kids(node).get(1).copied() else {
+                    return false;
+                };
                 self.lazy_init(node, block, monitor) || self.guards_memory(node, block, monitor)
             }
             _ => false,
@@ -267,5 +333,8 @@ impl<'a, 't> Machine<'a, 't> {
 
 /// A `java.util.concurrent` queue whose `put` or `take` waits for another thread.
 fn blocking(made: &str) -> bool {
-    made.starts_with("java.util.concurrent.") && ["Blocking", "SynchronousQueue", "DelayQueue", "TransferQueue"].iter().any(|kind| made.contains(kind))
+    made.starts_with("java.util.concurrent.")
+        && ["Blocking", "SynchronousQueue", "DelayQueue", "TransferQueue"]
+            .iter()
+            .any(|kind| made.contains(kind))
 }

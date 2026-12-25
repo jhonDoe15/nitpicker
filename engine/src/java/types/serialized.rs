@@ -10,10 +10,32 @@ use crate::java::Java;
 use std::collections::HashSet;
 use tree_sitter::Node;
 
-const MAPPER_CALLS: [&str; 9] = ["fromJson", "toJson", "toJsonTree", "readValue", "writeValue", "writeValueAsString", "writeValueAsBytes", "convertValue", "treeToValue"];
+const MAPPER_CALLS: [&str; 9] = [
+    "fromJson",
+    "toJson",
+    "toJsonTree",
+    "readValue",
+    "writeValue",
+    "writeValueAsString",
+    "writeValueAsBytes",
+    "convertValue",
+    "treeToValue",
+];
 const MAPPERS: [&str; 2] = ["com.google.gson.", "com.fasterxml.jackson."];
 
-const MENTIONS: [&str; 11] = ["valueOf", ".name()", "fromJson", "toJson", "toJsonTree", "readValue", "writeValue", "writeValueAsString", "writeValueAsBytes", "convertValue", "treeToValue"];
+const MENTIONS: [&str; 11] = [
+    "valueOf",
+    ".name()",
+    "fromJson",
+    "toJson",
+    "toJsonTree",
+    "readValue",
+    "writeValue",
+    "writeValueAsString",
+    "writeValueAsBytes",
+    "convertValue",
+    "treeToValue",
+];
 
 pub(crate) fn add(kind: &Type, found: &mut HashSet<String>) {
     match kind {
@@ -31,23 +53,35 @@ fn is_enum(index: &TypeIndex, name: &str) -> bool {
 }
 
 fn literal(resolver: &Resolver, node: Node) -> Option<Type> {
-    (node.kind() == "class_literal").then(|| node.named_child(0)).flatten().and_then(|written| resolver.type_node(written))
+    (node.kind() == "class_literal")
+        .then(|| node.named_child(0))
+        .flatten()
+        .and_then(|written| resolver.type_node(written))
 }
 
 fn mapped(resolver: &Resolver, call: Node, found: &mut HashSet<String>) {
-    let Some(object) = call.child_by_field_name("object") else { return };
+    let Some(object) = call.child_by_field_name("object") else {
+        return;
+    };
     let owner = match resolver.receiver(object) {
         Some(Receiver::Value(kind)) => kind.name(),
         Some(Receiver::Static(name)) => name,
         None => return,
     };
-    let Some(arguments) = call.child_by_field_name("arguments").filter(|_| MAPPERS.iter().any(|start| owner.starts_with(start))) else { return };
+    let Some(arguments) = call
+        .child_by_field_name("arguments")
+        .filter(|_| MAPPERS.iter().any(|start| owner.starts_with(start)))
+    else {
+        return;
+    };
     for argument in crate::engine::source::named_children(arguments) {
         resolver.type_of(argument).iter().for_each(|kind| add(kind, found));
         walk(argument, |part| match part.kind() {
             "class_literal" => literal(resolver, part).iter().for_each(|kind| add(kind, found)),
             "object_creation_expression" => {
-                let written = part.child_by_field_name("type").and_then(|kind| resolver.type_node(kind));
+                let written = part
+                    .child_by_field_name("type")
+                    .and_then(|kind| resolver.type_node(kind));
                 written.iter().for_each(|kind| add(kind, found));
             }
             _ => {}
@@ -64,9 +98,14 @@ pub(crate) fn mapper_call(resolver: &Resolver, call: Node, found: &mut HashSet<S
 
 fn converted(resolver: &Resolver, call: Node, found: &mut HashSet<String>) {
     let index = resolver.index;
-    let Some(name) = call.child_by_field_name("name").map(|name| resolver.file.text_of(name)) else { return };
+    let Some(name) = call.child_by_field_name("name").map(|name| resolver.file.text_of(name)) else {
+        return;
+    };
     let object = call.child_by_field_name("object");
-    let arguments = call.child_by_field_name("arguments").map(crate::engine::source::named_children).unwrap_or_default();
+    let arguments = call
+        .child_by_field_name("arguments")
+        .map(crate::engine::source::named_children)
+        .unwrap_or_default();
     let owner = object.and_then(|object| resolver.receiver(object));
     match (name, owner) {
         ("valueOf", Some(Receiver::Static(owner))) if is_enum(index, &owner) => {
@@ -93,7 +132,11 @@ fn in_file(file: &SourceFile, scope: &FileScope, index: &TypeIndex) -> Vec<Strin
             let parts = crate::engine::source::children(node);
             let is_value_of = parts.last().is_some_and(|last| file.text_of(*last) == "valueOf");
             let qualifier = parts.first().and_then(|first| resolver.type_node(*first));
-            found.extend(qualifier.map(|kind| kind.name()).filter(|name| is_value_of && is_enum(index, name)));
+            found.extend(
+                qualifier
+                    .map(|kind| kind.name())
+                    .filter(|name| is_value_of && is_enum(index, name)),
+            );
         }
         _ => {}
     });
@@ -123,7 +166,9 @@ pub fn names(project: &JavaProject) -> &HashSet<String> {
         let mut found: HashSet<String> = HashSet::new();
         for path in paths {
             let path = std::path::PathBuf::from(path);
-            let Some(text) = crate::engine::source::read_text_in(&path, project.encoding) else { continue };
+            let Some(text) = crate::engine::source::read_text_in(&path, project.encoding) else {
+                continue;
+            };
             if !MENTIONS.iter().any(|word| text.contains(word)) {
                 continue;
             }

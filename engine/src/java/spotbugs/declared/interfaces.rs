@@ -16,16 +16,25 @@ pub fn check(context: &Context, own: &str, class: Node) {
     }
     let index = context.resolver.index;
     let Some(info) = index.get(own) else { return };
-    let Some(above) = info.superclass.as_deref().filter(|above| *above != OBJECT) else { return };
+    let Some(above) = info.superclass.as_deref().filter(|above| *above != OBJECT) else {
+        return;
+    };
     let lineage = index.lineage_seen(above);
-    let inherited = |listed: &&String| listed.as_str() != SERIALIZABLE && lineage.iter().any(|ancestor| ancestor == *listed);
+    let inherited =
+        |listed: &&String| listed.as_str() != SERIALIZABLE && lineage.iter().any(|ancestor| ancestor == *listed);
     let redundant = info.interfaces.iter().filter(inherited).max();
     let Some(redundant) = redundant else { return };
-    let Some(body) = class.child_by_field_name("body") else { return };
+    let Some(body) = class.child_by_field_name("body") else {
+        return;
+    };
     let members = place::members(body);
     let line = lines::class_first(context, own, class, &members).unwrap_or_else(|| context.line(class));
     let binary = names::binary(context, own);
     let message = format!("Class {binary} implements same interface as superclass");
-    let interface = format!("type:{}|{}", names::binary(context, redundant), context.resolver.scope.package);
+    let interface = format!(
+        "type:{}|{}",
+        names::binary(context, redundant),
+        context.resolver.scope.package
+    );
     context.report_listed(PATTERN, class, line, message, interface, 3, vec![binary]);
 }

@@ -16,8 +16,15 @@ use crate::java::effects::report::Report;
 
 pub const COLUMN: &str = "EntityLoadedForOneColumn";
 pub const EXISTENCE: &str = "EntityLoadedForExistence";
-const NOT_COLUMNS: &[&str] =
-    &["ManyToOne", "OneToOne", "OneToMany", "ManyToMany", "ElementCollection", "Transient", "Embedded"];
+const NOT_COLUMNS: &[&str] = &[
+    "ManyToOne",
+    "OneToOne",
+    "OneToMany",
+    "ManyToMany",
+    "ElementCollection",
+    "Transient",
+    "Embedded",
+];
 const ACC_TRANSIENT: u32 = 0x0080;
 
 struct Projections<'a> {
@@ -34,7 +41,11 @@ fn count_name(name: &str) -> bool {
 }
 
 pub fn run(program: &Program, report: &mut Report) {
-    let mut rule = Projections { program, rows: Rows::new(program), report };
+    let mut rule = Projections {
+        program,
+        rows: Rows::new(program),
+        report,
+    };
     for flow in program.entries() {
         if !flow.analyzed() {
             continue;
@@ -80,9 +91,15 @@ impl Projections<'_> {
         }
         let jumps = uses.of(compare);
         let operands = flow.operands(compare);
-        let ([jump], [_, _]) = (&jumps[..], &operands[..]) else { return };
+        let ([jump], [_, _]) = (&jumps[..], &operands[..]) else {
+            return;
+        };
         for (position, operand) in operands.iter().enumerate() {
-            let constant = if let [only] = operand { flow.opcode(*only as usize) } else { -1 };
+            let constant = if let [only] = operand {
+                flow.opcode(*only as usize)
+            } else {
+                -1
+            };
             let (zero, one) = (constant == i32::from(LCONST_0), constant == i32::from(LCONST_1));
             if (zero || one) && separates(flow.opcode(*jump), position == 1, zero) {
                 self.existence(flow, index, call, "count");
@@ -109,12 +126,22 @@ impl Projections<'_> {
     fn existence(&mut self, flow: &MethodFlow, index: usize, call: &Member, form: &str) {
         let origin = summaries::label(&call.owner, &call.name, &call.desc);
         let detail = format!("{}|{origin}", flow.name);
-        self.report.add(EXISTENCE, flow, index, detail, vec![("form", form.into()), ("origin", origin.into())]);
+        self.report.add(
+            EXISTENCE,
+            flow,
+            index,
+            detail,
+            vec![("form", form.into()), ("origin", origin.into())],
+        );
     }
 
     fn column(&mut self, flow: &MethodFlow, uses: &Uses, index: usize, call: &Member) {
-        let Some(entity) = self.rows.entity_of(call) else { return };
-        let Some(getter) = self.getter(flow, uses, index) else { return };
+        let Some(entity) = self.rows.entity_of(call) else {
+            return;
+        };
+        let Some(getter) = self.getter(flow, uses, index) else {
+            return;
+        };
         if !self.is_column(&entity, &getter) {
             return;
         }
@@ -133,7 +160,11 @@ impl Projections<'_> {
         if let [user] = users[..] {
             if flow.call(user).is_some_and(|stream| &*stream.name == "stream") {
                 let next = uses.of(user);
-                return if let [map] = next[..] { self.mapped(flow, map) } else { None };
+                return if let [map] = next[..] {
+                    self.mapped(flow, map)
+                } else {
+                    None
+                };
             }
         }
         let mut iterator = None;
@@ -224,14 +255,19 @@ impl Projections<'_> {
     }
 
     fn is_column(&self, entity: &Loaded, getter: &str) -> bool {
-        let rest = getter.strip_prefix("get").or_else(|| getter.strip_prefix("is")).unwrap_or(getter);
+        let rest = getter
+            .strip_prefix("get")
+            .or_else(|| getter.strip_prefix("is"))
+            .unwrap_or(getter);
         let mut letters = rest.chars();
         let Some(first) = letters.next() else { return false };
         let property: String = std::iter::once(jdk::lower(first)).chain(letters).collect();
         let name = &*entity.class.name;
         let ancestors = self.program.index.ancestors(name);
         for kind in std::iter::once(name).chain(ancestors.order.iter().map(|it| &**it)) {
-            let Some(header) = self.program.index.library(kind) else { continue };
+            let Some(header) = self.program.index.library(kind) else {
+                continue;
+            };
             let Some(node) = header.class() else { continue };
             let stored = |field: &&crate::java::bytecode::class::Field| {
                 (*field.name == *property || &*field.name == getter) && stored_column(field)

@@ -14,8 +14,18 @@ const LISTS: [&str; 9] = [
     "NodeListOf",
     "MapIterator",
 ];
-const SAME: [&str; 10] =
-    ["Partial", "Required", "Readonly", "NonNullable", "Pick", "Omit", "Exclude", "Extract", "DeepReadonly", "Awaited"];
+const SAME: [&str; 10] = [
+    "Partial",
+    "Required",
+    "Readonly",
+    "NonNullable",
+    "Pick",
+    "Omit",
+    "Exclude",
+    "Extract",
+    "DeepReadonly",
+    "Awaited",
+];
 const PLAIN: [&str; 4] = ["Uppercase", "Lowercase", "Capitalize", "PropertyKey"];
 
 impl World {
@@ -97,15 +107,33 @@ impl World {
                 Type::Shape { members, index } => {
                     let here = part.module == module;
                     all.extend(members.into_iter().map(|(name, written)| {
-                        (name, if here || written == Type::Plain { written } else { Type::Unknown })
+                        (
+                            name,
+                            if here || written == Type::Plain {
+                                written
+                            } else {
+                                Type::Unknown
+                            },
+                        )
                     }));
                     one = one.or(index);
                 }
                 Type::Unknown => {}
-                other => return Typed { module: part.module, written: other },
+                other => {
+                    return Typed {
+                        module: part.module,
+                        written: other,
+                    };
+                }
             }
         }
-        Typed { module, written: Type::Shape { members: all, index: one } }
+        Typed {
+            module,
+            written: Type::Shape {
+                members: all,
+                index: one,
+            },
+        }
     }
 
     /// The type of the elements of a list.
@@ -123,7 +151,10 @@ impl World {
     pub fn member_type(&self, object: &Typed, name: &str) -> Typed {
         let written = match &object.written {
             Type::Shape { members, index } => {
-                let named = members.iter().find(|(known, _)| known == name).map(|(_, written)| written.clone());
+                let named = members
+                    .iter()
+                    .find(|(known, _)| known == name)
+                    .map(|(_, written)| written.clone());
                 named.or_else(|| index.as_deref().cloned()).unwrap_or(Type::Unknown)
             }
             Type::Record(_, value) => (**value).clone(),
@@ -135,7 +166,9 @@ impl World {
                 let field = code.classes[*class].fields.iter().find(|field| field.name == name);
                 match field {
                     Some(field) if field.written.is_none() => {
-                        return field.value.map_or_else(|| self.unknown(), |value| self.type_of(object.module, value));
+                        return field
+                            .value
+                            .map_or_else(|| self.unknown(), |value| self.type_of(object.module, value));
                     }
                     field => field.and_then(|field| field.written.clone()).unwrap_or(Type::Unknown),
                 }
@@ -146,6 +179,9 @@ impl World {
     }
 
     pub fn unknown(&self) -> Typed {
-        Typed { module: 0, written: Type::Unknown }
+        Typed {
+            module: 0,
+            written: Type::Unknown,
+        }
     }
 }

@@ -18,7 +18,10 @@ pub fn statements_in(node: Node) -> u32 {
 }
 
 fn statements(body: Node) -> Vec<Node> {
-    named_children(body).into_iter().filter(|statement| is_statement(statement.kind())).collect()
+    named_children(body)
+        .into_iter()
+        .filter(|statement| is_statement(statement.kind()))
+        .collect()
 }
 
 fn expression(statement: Node) -> Option<Node> {
@@ -51,7 +54,9 @@ impl Scope<'_> {
                 let name = self.file.text_of(node);
                 self.fields.contains(name) && !self.parameters.contains(&name)
             }
-            "field_access" => node.child_by_field_name("object").is_some_and(|object| object.kind() == "this"),
+            "field_access" => node
+                .child_by_field_name("object")
+                .is_some_and(|object| object.kind() == "this"),
             _ => false,
         }
     }
@@ -71,7 +76,9 @@ impl Scope<'_> {
 
     fn assignment<'t>(&self, statement: Node<'t>) -> Option<(Node<'t>, Node<'t>)> {
         let assignment = expression(statement).filter(|node| node.kind() == "assignment_expression")?;
-        let operator = assignment.child_by_field_name("operator").map(|operator| operator.kind());
+        let operator = assignment
+            .child_by_field_name("operator")
+            .map(|operator| operator.kind());
         if operator.is_some_and(|operator| operator != "=") {
             return None;
         }
@@ -81,7 +88,8 @@ impl Scope<'_> {
     }
 
     fn stores_parameter(&self, statement: Node) -> bool {
-        self.assignment(statement).is_some_and(|(_, right)| self.parameter(right))
+        self.assignment(statement)
+            .is_some_and(|(_, right)| self.parameter(right))
     }
 
     fn stores_value(&self, statement: Node) -> bool {
@@ -89,9 +97,13 @@ impl Scope<'_> {
     }
 
     fn hands_on(&self, call: Node) -> bool {
-        let Some(arguments) = call.child_by_field_name("arguments") else { return false };
-        let passed: Vec<&str> =
-            named_children(arguments).into_iter().map(|argument| self.file.text_of(argument)).collect();
+        let Some(arguments) = call.child_by_field_name("arguments") else {
+            return false;
+        };
+        let passed: Vec<&str> = named_children(arguments)
+            .into_iter()
+            .map(|argument| self.file.text_of(argument))
+            .collect();
         let own = |object: Node| matches!(object.kind(), "this" | "super") || self.field(object);
         call.child_by_field_name("object").is_none_or(own) && passed == self.parameters
     }

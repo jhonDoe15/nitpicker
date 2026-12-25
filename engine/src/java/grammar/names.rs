@@ -1,5 +1,5 @@
 use super::code::Code;
-use crate::engine::source::{walk, Names};
+use crate::engine::source::{Names, walk};
 
 /// The identifiers written with Unicode escapes, with the names javac reads for them (`\u00e9` is `é`).
 pub fn escaped(text: &str, tree: &tree_sitter::Tree) -> Names {
@@ -11,7 +11,11 @@ pub fn escaped(text: &str, tree: &tree_sitter::Tree) -> Names {
         if matches!(node.kind(), "identifier" | "type_identifier") {
             let written = &text[node.byte_range()];
             if written.contains('\\') {
-                names.push((node.start_byte(), node.end_byte(), super::literals::translated(written).into_iter().collect()));
+                names.push((
+                    node.start_byte(),
+                    node.end_byte(),
+                    super::literals::translated(written).into_iter().collect(),
+                ));
             }
         }
     });
@@ -19,11 +23,67 @@ pub fn escaped(text: &str, tree: &tree_sitter::Tree) -> Names {
 }
 
 const RESERVED: &[&str] = &[
-    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do",
-    "double", "else", "enum", "extends", "final", "finally", "float", "for", "goto", "if", "implements", "import",
-    "instanceof", "int", "interface", "long", "native", "new", "package", "private", "protected", "public", "return",
-    "short", "static", "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try", "void",
-    "volatile", "while", "true", "false", "null", "_", "var", "yield", "record", "sealed", "permits", "when", "module",
+    "abstract",
+    "assert",
+    "boolean",
+    "break",
+    "byte",
+    "case",
+    "catch",
+    "char",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "do",
+    "double",
+    "else",
+    "enum",
+    "extends",
+    "final",
+    "finally",
+    "float",
+    "for",
+    "goto",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "int",
+    "interface",
+    "long",
+    "native",
+    "new",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "short",
+    "static",
+    "strictfp",
+    "super",
+    "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "try",
+    "void",
+    "volatile",
+    "while",
+    "true",
+    "false",
+    "null",
+    "_",
+    "var",
+    "yield",
+    "record",
+    "sealed",
+    "permits",
+    "when",
+    "module",
 ];
 
 /// The grammar takes no Unicode escape in an identifier. In code, the backslash of each escape in a name becomes a
@@ -44,7 +104,10 @@ pub(super) fn mask_escaped_names(text: &str, code: &Code, bytes: &mut Option<Vec
         let mut word = true;
         while at < raw.len() && code[at] {
             if raw[at] == b'\\' {
-                let Some((decoded, length)) = escape(&raw[at..]) else { word = false; break };
+                let Some((decoded, length)) = escape(&raw[at..]) else {
+                    word = false;
+                    break;
+                };
                 if !(decoded.is_alphanumeric() || decoded == '_' || decoded == '$') {
                     word = false;
                     break;
@@ -66,7 +129,11 @@ pub(super) fn mask_escaped_names(text: &str, code: &Code, bytes: &mut Option<Vec
                 break;
             }
         }
-        if escapes.is_empty() || !word || RESERVED.contains(&name.as_str()) || name.starts_with(|first: char| first.is_ascii_digit()) {
+        if escapes.is_empty()
+            || !word
+            || RESERVED.contains(&name.as_str())
+            || name.starts_with(|first: char| first.is_ascii_digit())
+        {
             at = at.max(start + 1);
             continue;
         }
@@ -109,7 +176,9 @@ pub(super) fn mask_multi_u_escapes_in_strings(text: &str, code: &Code, bytes: &m
         if code[at] || !slash || run % 2 == 1 || raw.get(at + 1) != Some(&b'u') || raw.get(at + 2) != Some(&b'u') {
             continue;
         }
-        let Some((decoded, _)) = escape(&raw[at..]) else { continue };
+        let Some((decoded, _)) = escape(&raw[at..]) else {
+            continue;
+        };
         if !matches!(decoded, '"' | '\\' | '\n' | '\r' | '\'') {
             bytes.get_or_insert_with(|| raw.to_vec())[at] = b'_';
         }

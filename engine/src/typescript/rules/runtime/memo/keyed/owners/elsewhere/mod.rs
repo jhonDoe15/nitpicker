@@ -30,7 +30,9 @@ pub fn is_made_per_operation(types: &mut Types, owner: At) -> bool {
     let mut next = 0;
     while let Some(maker) = makers.get(next).cloned() {
         next += 1;
-        let Some(found) = makers_of(types, &maker, &mut files) else { return false };
+        let Some(found) = makers_of(types, &maker, &mut files) else {
+            return false;
+        };
         for each in found {
             if !makers.iter().any(|known| known.same(&each)) {
                 makers.push(each);

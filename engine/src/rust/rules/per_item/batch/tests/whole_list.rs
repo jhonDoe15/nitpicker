@@ -35,7 +35,11 @@ fn a_write_to_a_table_that_a_helper_of_the_same_pass_reads_is_left() {
         let owner = owner_of(pool, &user.external).await?;
         anyhow::ensure!(owner.is_none_or(|owner| owner == user.id), \"taken\");";
     let lines = io("write-after-helper-read", &link_users(OWNER, checked));
-    assert_eq!(lines, Vec::<usize>::new(), "the second pass must see the row that the first one wrote");
+    assert_eq!(
+        lines,
+        Vec::<usize>::new(),
+        "the second pass must see the row that the first one wrote"
+    );
 }
 
 #[test]
@@ -98,14 +102,20 @@ fn find(missing: &str, more: &str) -> String {
 fn a_lookup_helper_that_fetches_a_missing_row_elsewhere_is_left() {
     let remote = "fn fetch_remote(name: &str) -> anyhow::Result<Type> { Ok(AGENT.get(name).call()?.into_json()?) }";
     assert_eq!(reported("fetches-a-miss", &find("fetch_remote(name)", remote)), 0);
-    assert_eq!(reported("fetches-a-miss-by-method", &find("REGISTRY.resolve(name)", "")), 0);
+    assert_eq!(
+        reported("fetches-a-miss-by-method", &find("REGISTRY.resolve(name)", "")),
+        0
+    );
 }
 
 #[test]
 fn a_lookup_helper_that_only_turns_a_missing_row_into_an_error_or_a_default_is_reported() {
     for (name, missing) in [
         ("miss-fails", "Err(anyhow::anyhow!(\"no type {name}\"))"),
-        ("miss-is-an-error-value", "Err(Error::NotFound(name.to_string()).into())"),
+        (
+            "miss-is-an-error-value",
+            "Err(Error::NotFound(name.to_string()).into())",
+        ),
         ("miss-has-a-default", "Ok(Type::default())"),
     ] {
         assert_eq!(reported(name, &find(missing, "")), 1, "{name}");
@@ -153,9 +163,16 @@ async fn copy(pool: &PgPool, folders: &[Folder]) -> sqlx::Result<HashMap<i64, i6
         )
     };
     let kept = "new_ids.insert(folder.id, id);";
-    assert_eq!(reported("id-of-the-old-row", &insert(kept)), 0, "rows of one insert come back in no fixed order");
+    assert_eq!(
+        reported("id-of-the-old-row", &insert(kept)),
+        0,
+        "rows of one insert come back in no fixed order"
+    );
     assert_eq!(reported("pair", &insert("pairs.push((folder.id, id));")), 0);
-    assert_eq!(reported("id-only-logged", &insert("tracing::debug!(id, \"added\");")), 1);
+    assert_eq!(
+        reported("id-only-logged", &insert("tracing::debug!(id, \"added\");")),
+        1
+    );
 }
 
 #[test]
@@ -216,11 +233,18 @@ fn load_from(name: &str, path: &str, caller: &str) -> usize {
 #[test]
 fn a_helper_for_tests_that_lives_outside_the_test_folders_is_left() {
     let caller = "pub async fn all(pool: &PgPool, names: &[&str]) { crate::flags::load(pool, names).await; }";
-    for (name, path) in [("utils", "src/test_utils.rs"), ("testing", "src/testing/flags.rs"), ("mock", "src/mocks.rs")]
-    {
+    for (name, path) in [
+        ("utils", "src/test_utils.rs"),
+        ("testing", "src/testing/flags.rs"),
+        ("mock", "src/mocks.rs"),
+    ] {
         assert_eq!(load_from(name, path, caller), 0, "{path}");
     }
-    assert_eq!(load_from("contest", "src/contest.rs", caller), 1, "a word that only contains `test`");
+    assert_eq!(
+        load_from("contest", "src/contest.rs", caller),
+        1,
+        "a word that only contains `test`"
+    );
     assert_eq!(load_from("plain", "src/flags.rs", caller), 1);
 }
 

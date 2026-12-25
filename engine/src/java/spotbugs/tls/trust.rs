@@ -33,13 +33,29 @@ pub fn check(context: &Context, own: &str, class: Node, methods: &[Compiled]) {
         if !context.resolver.index.is_subtype(own, interface) {
             continue;
         }
-        for method in methods.iter().filter(|method| !method.lambda && method.member.kind() == "method_declaration") {
-            let named = method.member.child_by_field_name("name").is_some_and(|name| names.contains(&context.text(name)));
+        for method in methods
+            .iter()
+            .filter(|method| !method.lambda && method.member.kind() == "method_declaration")
+        {
+            let named = method
+                .member
+                .child_by_field_name("name")
+                .is_some_and(|name| names.contains(&context.text(name)));
             if !named || busy(context, method.member, nested) {
                 continue;
             }
-            let Some(line) = method_start(context, method.member) else { continue };
-            context.report_listed(pattern, method.member, line, message.to_string(), place::function(&method.label), 2, Vec::new());
+            let Some(line) = method_start(context, method.member) else {
+                continue;
+            };
+            context.report_listed(
+                pattern,
+                method.member,
+                line,
+                message.to_string(),
+                place::function(&method.label),
+                2,
+                Vec::new(),
+            );
         }
     }
 }

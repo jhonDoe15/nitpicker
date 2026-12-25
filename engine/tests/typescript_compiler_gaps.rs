@@ -3,7 +3,12 @@
 //! A rule that starts calling one fails this test: derive the answer on the engine or keep it in a fix.
 use std::path::{Path, PathBuf};
 
-const NOT_ON_THE_API_SERVER: [&str; 4] = ["getSymbolsInScope", "getStringLiteralType", "getNumberLiteralType", "getFalseType"];
+const NOT_ON_THE_API_SERVER: [&str; 4] = [
+    "getSymbolsInScope",
+    "getStringLiteralType",
+    "getNumberLiteralType",
+    "getFalseType",
+];
 
 const CALLERS: [&str; 5] = [
     "fixes/collections/reduce/type-proofs.mts getSymbolsInScope",
@@ -29,7 +34,11 @@ fn sources(folder: &Path, root: &Path, found: &mut Vec<(String, String)>) {
         if path.is_dir() {
             sources(&path, root, found);
         } else if path.to_string_lossy().ends_with(".mts") && !path.to_string_lossy().ends_with(".test.mts") {
-            let relative = path.strip_prefix(root).expect("inside").to_string_lossy().replace('\\', "/");
+            let relative = path
+                .strip_prefix(root)
+                .expect("inside")
+                .to_string_lossy()
+                .replace('\\', "/");
             found.push((relative, std::fs::read_to_string(&path).expect("source")));
         }
     }
@@ -45,7 +54,8 @@ fn names(text: &str, name: &str) -> bool {
     text.match_indices(name).any(|(at, _)| {
         let before = text[..at].chars().next_back();
         let after = text[at + name.len()..].chars().next();
-        !before.is_some_and(|letter| letter.is_alphanumeric() || letter == '_') && !after.is_some_and(|letter| letter.is_alphanumeric() || letter == '_')
+        !before.is_some_and(|letter| letter.is_alphanumeric() || letter == '_')
+            && !after.is_some_and(|letter| letter.is_alphanumeric() || letter == '_')
     })
 }
 
@@ -53,7 +63,12 @@ fn names(text: &str, name: &str) -> bool {
 fn only_known_code_asks_what_the_server_lacks() {
     let mut callers: Vec<String> = plugin_sources()
         .iter()
-        .flat_map(|(file, text)| NOT_ON_THE_API_SERVER.iter().filter(|method| names(text, method)).map(move |method| format!("{file} {method}")))
+        .flat_map(|(file, text)| {
+            NOT_ON_THE_API_SERVER
+                .iter()
+                .filter(|method| names(text, method))
+                .map(move |method| format!("{file} {method}"))
+        })
         .collect();
     callers.sort();
     assert_eq!(callers, CALLERS);
@@ -63,7 +78,9 @@ fn only_known_code_asks_what_the_server_lacks() {
 fn only_fixes_use_the_falsy_value_helpers() {
     let importers: Vec<String> = plugin_sources()
         .into_iter()
-        .filter(|(file, text)| file != "rules/support/array-items.mts" && FIX_ONLY_EXPORTS.iter().any(|name| names(text, name)))
+        .filter(|(file, text)| {
+            file != "rules/support/array-items.mts" && FIX_ONLY_EXPORTS.iter().any(|name| names(text, name))
+        })
         .map(|(file, _)| file)
         .collect();
     let in_fixes = |file: &&String| file.split('/').any(|folder| folder == "fixes");

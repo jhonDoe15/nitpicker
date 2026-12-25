@@ -6,10 +6,13 @@ use std::collections::BTreeMap;
 pub fn listed(value: &Expression) -> Option<Vec<String>> {
     match value.get_inner_expression() {
         Expression::ArrayExpression(list) => {
-            let texts = list.elements.iter().map(|each| match each.as_expression()?.get_inner_expression() {
-                Expression::StringLiteral(text) => text.value.as_str().map(str::to_string),
-                _ => None,
-            });
+            let texts = list
+                .elements
+                .iter()
+                .map(|each| match each.as_expression()?.get_inner_expression() {
+                    Expression::StringLiteral(text) => text.value.as_str().map(str::to_string),
+                    _ => None,
+                });
             texts.collect()
         }
         Expression::CallExpression(call) => match call.callee.get_inner_expression() {

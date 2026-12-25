@@ -55,9 +55,10 @@ const FRESH: [&str; 8] = ["randomUUID", "uuid", "uuidv4", "v4", "v7", "nanoid", 
 impl<'w> World<'w> {
     pub fn act(&self, call: At<'w>) -> Option<Act> {
         match self.callee(call) {
-            Callee::Method { thing: Thing { lib, .. }, names } => {
-                databases::act(self, lib, &names, call).or_else(|| messages::method(self, lib, &names, call))
-            }
+            Callee::Method {
+                thing: Thing { lib, .. },
+                names,
+            } => databases::act(self, lib, &names, call).or_else(|| messages::method(self, lib, &names, call)),
             Callee::Package { package, path } => messages::package(self, &package, &path, call),
             _ => None,
         }
@@ -76,7 +77,9 @@ impl<'w> World<'w> {
     /// `Once` for a call whose options hold a key under one of these names, unless the key is new each time.
     pub fn keyed(&self, call: At<'w>, options: Option<At<'w>>, keys: &[&str]) -> Power {
         let object = options.and_then(|options| self.object(options));
-        let Some(key) = keys.iter().find_map(|key| self.property(object?, key)) else { return Power::Once };
+        let Some(key) = keys.iter().find_map(|key| self.property(object?, key)) else {
+            return Power::Once;
+        };
         match self.held(key, call) {
             Some(made) if self.is_fresh(made) => Power::FreshKey,
             _ => Power::Same,

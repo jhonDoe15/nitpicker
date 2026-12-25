@@ -1,8 +1,11 @@
 use super::{Expr, Exprs, Id};
 
 const LAST_DAYS: &[&str] = &["lastDayOfMonth", "lastDayOfYear"];
-const LENGTHS: &[(&str, &str)] =
-    &[("withDayOfMonth", "lengthOfMonth"), ("atDay", "lengthOfMonth"), ("withDayOfYear", "lengthOfYear")];
+const LENGTHS: &[(&str, &str)] = &[
+    ("withDayOfMonth", "lengthOfMonth"),
+    ("atDay", "lengthOfMonth"),
+    ("withDayOfYear", "lengthOfYear"),
+];
 
 impl Exprs {
     fn is_step(&self, id: Id, names: &[&str]) -> bool {
@@ -23,16 +26,26 @@ impl Exprs {
             ("with", [day, adjuster]) if self.is_step(*adjuster, LAST_DAYS) => *day,
             ("of", [year, month, day]) if self.is_int(*day, 31) && self.is_december(*month) => *year,
             ("of", [year, _, day]) if self.is_step(*day, &["lengthOfMonth"]) => *year,
-            (_, [day, length]) if LENGTHS.iter().any(|(set, of)| name == *set && self.is_step(*length, &[of])) => *day,
+            (_, [day, length])
+                if LENGTHS
+                    .iter()
+                    .any(|(set, of)| name == *set && self.is_step(*length, &[of])) =>
+            {
+                *day
+            }
             _ => return None,
         };
         Some(self.add(Expr::LastDay(last)))
     }
 
     pub fn ends_the_period_from(&self, day: Id, start: Id) -> bool {
-        let Expr::Step { name, of } = self.get(day) else { return false };
+        let Expr::Step { name, of } = self.get(day) else {
+            return false;
+        };
         let [next, one] = of[..] else { return false };
-        let Expr::Step { name: longer, of: from } = self.get(next) else { return false };
+        let Expr::Step { name: longer, of: from } = self.get(next) else {
+            return false;
+        };
         &*name == "minusDays"
             && self.is_int(one, 1)
             && ["plusMonths", "plusYears"].contains(&&*longer)
@@ -40,7 +53,9 @@ impl Exprs {
     }
 
     pub fn moved(&self, id: Id) -> Option<Id> {
-        let Expr::Step { name, of } = self.get(id) else { return None };
+        let Expr::Step { name, of } = self.get(id) else {
+            return None;
+        };
         (name.starts_with("plus") || name.starts_with("minus")).then(|| of.first().copied())?
     }
 }

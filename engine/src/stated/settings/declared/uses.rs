@@ -4,7 +4,15 @@ use oxc_semantic::{NodeId, Semantic, SymbolId};
 use std::collections::BTreeSet;
 
 const LISTING: &[&str] = &["shape", "keyof", "def", "_def", "_zod", "entries"];
-const TAKING: &[&str] = &["object", "strictObject", "looseObject", "extend", "safeExtend", "merge", "and"];
+const TAKING: &[&str] = &[
+    "object",
+    "strictObject",
+    "looseObject",
+    "extend",
+    "safeExtend",
+    "merge",
+    "and",
+];
 
 #[derive(Default)]
 pub struct Uses {
@@ -50,7 +58,10 @@ impl Uses {
         let (nodes, scoping) = (semantic.nodes(), semantic.scoping());
         for symbol in symbols {
             let declarator = scoping.symbol_declaration(*symbol);
-            if matches!(nodes.parent_kind(nodes.parent_id(declarator)), AstKind::ExportDeclaration(_)) {
+            if matches!(
+                nodes.parent_kind(nodes.parent_id(declarator)),
+                AstKind::ExportDeclaration(_)
+            ) {
                 uses.exported.insert(scoping.symbol_name(*symbol).to_string());
             }
             for reference in scoping.get_resolved_references(*symbol) {

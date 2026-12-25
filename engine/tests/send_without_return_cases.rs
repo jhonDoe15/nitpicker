@@ -166,8 +166,9 @@ fn places(code: &str) -> Vec<(u64, u64, u64, u64)> {
 
 #[test]
 fn a_function_with_too_many_ways_is_followed_up_to_a_limit() {
-    let refusals: Vec<String> =
-        (0..150).map(|index| format!("if (!req.body.field{index}) {{ res.status(400).json({{}}); }}")).collect();
+    let refusals: Vec<String> = (0..150)
+        .map(|index| format!("if (!req.body.field{index}) {{ res.status(400).json({{}}); }}"))
+        .collect();
     let other = "function g(req, res) { if (!ok) { res.status(400).json({}); } save(); }";
     let code = format!("function f(req, res) {{ {} save(); }} {other}", refusals.join(" "));
     assert_eq!(findings(&code).len(), 27);

@@ -55,7 +55,10 @@ fn found(mode: &[&str]) -> Vec<u64> {
 #[test]
 fn constant_bytes_are_left_alone() {
     let numbered = SOURCE.lines().zip(1u64..);
-    let marked: Vec<u64> = numbered.filter(|(line, _)| line.ends_with("// reported")).map(|(_, at)| at).collect();
+    let marked: Vec<u64> = numbered
+        .filter(|(line, _)| line.ends_with("// reported"))
+        .map(|(_, at)| at)
+        .collect();
     assert_eq!(found(&[]), marked);
 }
 

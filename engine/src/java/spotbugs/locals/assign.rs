@@ -11,9 +11,7 @@
 //!   in a constructor two with the same name.
 //! - Instance initializer blocks and instance field initializers are copied into every constructor that does not
 //!   start with `this(...)`, and reported in each; static ones belong to the static initializer.
-use super::super::{
-    Context, folds, names, nulls::redundant::line_before, place, sequence::runs_at,
-};
+use super::super::{Context, folds, names, nulls::redundant::line_before, place, sequence::runs_at};
 use super::{lambdas, nested};
 use crate::engine::source::{ancestor, children, named_children, parent};
 use crate::java::flow::cfg::unwrap;
@@ -110,10 +108,7 @@ pub fn member<'a>(context: &Context<'a>, own: &str, class: Node<'a>, member: Nod
 }
 
 fn interface(class: Node) -> bool {
-    matches!(
-        class.kind(),
-        "interface_declaration" | "annotation_type_declaration"
-    )
+    matches!(class.kind(), "interface_declaration" | "annotation_type_declaration")
 }
 
 fn walk<'a>(
@@ -150,13 +145,7 @@ fn walk<'a>(
         .for_each(|part| walk(context, own, part, unit, fixed, found));
 }
 
-fn assigned<'a>(
-    context: &Context<'a>,
-    own: &str,
-    node: Node<'a>,
-    unit: &Unit<'a>,
-    found: &mut Vec<Found<'a>>,
-) {
+fn assigned<'a>(context: &Context<'a>, own: &str, node: Node<'a>, unit: &Unit<'a>, found: &mut Vec<Found<'a>>) {
     if node.kind() != "assignment_expression"
         || node
             .child_by_field_name("operator")
@@ -175,20 +164,16 @@ fn assigned<'a>(
         return;
     };
     let name = context.text(left).to_string();
-    let local = matches!(
-        context.resolver.binding(left, &name),
-        Some(Binding::Local(_))
-    );
+    let local = matches!(context.resolver.binding(left, &name), Some(Binding::Local(_)));
     if !(local || pattern_variable(context, unit.node, &name)) || caught(context, node, &name) {
         return;
     }
     let parameter = unit.parameters.contains(&name);
-    let priority =
-        if unit.constructor || (parameter && !stored_before(context, unit.node, &name, node)) {
-            1
-        } else {
-            2
-        };
+    let priority = if unit.constructor || (parameter && !stored_before(context, unit.node, &name, node)) {
+        1
+    } else {
+        2
+    };
     let info = context.resolver.index.get(own);
     let field = info.is_some_and(|info| {
         info.fields
@@ -235,9 +220,7 @@ fn same_sides(context: &Context, node: Node) -> bool {
             let rhs = right.child_by_field_name("right");
             integral
                 && matches!(op, Some("+=" | "-="))
-                && target.is_some_and(|target| {
-                    target.kind() == "identifier" && context.text(target) == name
-                })
+                && target.is_some_and(|target| target.kind() == "identifier" && context.text(target) == name)
                 && rhs.is_some_and(|rhs| number(context, rhs).is_some())
         }
         "update_expression" => {
@@ -253,10 +236,7 @@ fn same_sides(context: &Context, node: Node) -> bool {
             let typed = if postfix {
                 kind == Some(Type::Primitive("int"))
             } else {
-                matches!(
-                    kind,
-                    Some(Type::Primitive("int" | "short" | "byte" | "char"))
-                )
+                matches!(kind, Some(Type::Primitive("int" | "short" | "byte" | "char")))
             };
             typed && target.kind() == "identifier" && context.text(target) == name
         }
@@ -267,9 +247,7 @@ fn same_sides(context: &Context, node: Node) -> bool {
 /// Whether the value of an assignment is thrown away: a statement of its own, or a `for` init or update.
 fn discarded(node: Node) -> bool {
     let mut current = node;
-    while let Some(holder) =
-        parent(current).filter(|holder| holder.kind() == "parenthesized_expression")
-    {
+    while let Some(holder) = parent(current).filter(|holder| holder.kind() == "parenthesized_expression") {
         current = holder;
     }
     match parent(current) {
@@ -338,8 +316,7 @@ fn stored_before(context: &Context, unit: Node, name: &str, at: Node) -> bool {
         if node.id() != unit.id() && (nested(node) || node.kind() == "lambda_expression") {
             continue;
         }
-        let before =
-            runs_at(node) < mark || (runs_at(node) == mark && node.start_byte() > at.start_byte());
+        let before = runs_at(node) < mark || (runs_at(node) == mark && node.start_byte() > at.start_byte());
         if node.id() != at.id() && stores(context, node, name) && before {
             return true;
         }
@@ -409,9 +386,7 @@ fn number(context: &Context, node: Node) -> Option<i64> {
             }
         }
         "cast_expression" => {
-            let to = node
-                .child_by_field_name("type")
-                .map(|written| context.text(written));
+            let to = node.child_by_field_name("type").map(|written| context.text(written));
             let value = number(context, node.child_by_field_name("value")?)?;
             match to? {
                 "int" => Some(value),
@@ -448,32 +423,20 @@ fn unreached(node: Node) -> bool {
             Some(body)
         }
     });
-    last.flatten().is_some_and(|last| {
-        matches!(
-            last.kind(),
-            "break_statement" | "return_statement" | "throw_statement"
-        )
-    })
+    last.flatten()
+        .is_some_and(|last| matches!(last.kind(), "break_statement" | "return_statement" | "throw_statement"))
 }
 
 fn label(context: &Context, own: &str, class: Node, member: Node) -> String {
     match member.kind() {
         "compact_constructor_declaration" => names::method(context, own, class, None),
-        _ => names::around(
-            context,
-            member.child_by_field_name("body").unwrap_or(member),
-        )
-        .unwrap_or_default(),
+        _ => names::around(context, member.child_by_field_name("body").unwrap_or(member)).unwrap_or_default(),
     }
 }
 
 fn clinit(context: &Context, own: &str) -> String {
     let owner = names::binary(context, own);
-    let simple = owner
-        .rsplit(['.', '$'])
-        .next()
-        .unwrap_or_default()
-        .to_string();
+    let simple = owner.rsplit(['.', '$']).next().unwrap_or_default().to_string();
     format!("{owner}.<static initializer for {simple}>()")
 }
 
@@ -505,9 +468,7 @@ fn constructors(context: &Context, own: &str, class: Node) -> Vec<String> {
         });
         first.is_some_and(|first| {
             first.kind() == "explicit_constructor_invocation"
-                && first
-                    .child(0)
-                    .is_some_and(|call| context.text(call) == "this")
+                && first.child(0).is_some_and(|call| context.text(call) == "this")
         })
     };
     declared

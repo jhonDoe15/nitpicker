@@ -12,7 +12,15 @@ const NUMBERS: u32 = f::NUMBER | f::NUMBER_LITERAL | f::ENUM | f::BIG_INT | f::B
 const SYMBOLS: u32 = f::ES_SYMBOL | f::UNIQUE_ES_SYMBOL;
 const NOTHING: u32 = f::VOID | f::UNDEFINED | f::NULL | f::NEVER;
 const PLAIN: u32 = TEXTS | NUMBERS | SYMBOLS | NOTHING | f::BOOLEAN | f::BOOLEAN_LITERAL;
-const CONTAINERS: [&str; 7] = ["Array", "Map", "Promise", "ReadonlyArray", "ReadonlyMap", "ReadonlySet", "Set"];
+const CONTAINERS: [&str; 7] = [
+    "Array",
+    "Map",
+    "Promise",
+    "ReadonlyArray",
+    "ReadonlyMap",
+    "ReadonlySet",
+    "Set",
+];
 const VALUES: [&str; 6] = ["ArrayBuffer", "Date", "Error", "RegExp", "URL", "Uint8Array"];
 
 /// The types a value is made of, and whether each of them was read to the end.
@@ -22,7 +30,10 @@ struct Contents {
 }
 
 fn is_built_in(symbol: &Symbol) -> bool {
-    symbol.declarations.iter().any(|declaration| parse_handle(declaration).is_some_and(|(_, _, path)| is_declaration_file(path)))
+    symbol
+        .declarations
+        .iter()
+        .any(|declaration| parse_handle(declaration).is_some_and(|(_, _, path)| is_declaration_file(path)))
 }
 
 fn member_types(types: &mut Types, kind: &Type) -> Option<Vec<Type>> {
@@ -50,7 +61,11 @@ fn inner_types(types: &mut Types, kind: &Type) -> Option<Vec<Type>> {
     if CONTAINERS.contains(&name) || types.is_tuple_type(kind) {
         return Some(types.type_arguments(kind));
     }
-    if VALUES.contains(&name) { Some(Vec::new()) } else { member_types(types, kind) }
+    if VALUES.contains(&name) {
+        Some(Vec::new())
+    } else {
+        member_types(types, kind)
+    }
 }
 
 fn contents_of(types: &mut Types, node: &At) -> Contents {
@@ -70,7 +85,10 @@ fn contents_of(types: &mut Types, node: &At) -> Contents {
             }
         }
     }
-    Contents { is_plain: is_plain && found.len() <= MOST_TYPES, types: found }
+    Contents {
+        is_plain: is_plain && found.len() <= MOST_TYPES,
+        types: found,
+    }
 }
 
 /// `isPlainData`: whether the type of the value leaves no room for a function that keeps the owner.
@@ -81,13 +99,21 @@ pub fn is_plain_data(types: &mut Types, node: &At) -> bool {
 fn made_by(types: &mut Types, creation: &At) -> Option<Rc<Symbol>> {
     let kind = types.type_at_handle(&creation.handle())?;
     let made = types.awaited_parts(&kind);
-    let symbol = made.first().filter(|_| made.len() == 1).and_then(|made| types.symbol(made))?;
+    let symbol = made
+        .first()
+        .filter(|_| made.len() == 1)
+        .and_then(|made| types.symbol(made))?;
     (!is_built_in(&symbol)).then_some(symbol)
 }
 
 /// `givesBack`: whether the created owner is somewhere in the result.
 pub fn gives_back(types: &mut Types, result: &At, creation: &At) -> bool {
-    let Some(owner) = made_by(types, creation) else { return false };
+    let Some(owner) = made_by(types, creation) else {
+        return false;
+    };
     let contents = contents_of(types, result);
-    contents.types.iter().any(|kind| types.symbol(kind).is_some_and(|symbol| symbol.id == owner.id))
+    contents
+        .types
+        .iter()
+        .any(|kind| types.symbol(kind).is_some_and(|symbol| symbol.id == owner.id))
 }

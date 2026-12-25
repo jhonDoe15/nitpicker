@@ -7,12 +7,12 @@
 //!   subclass calling `super(..)` counts too.
 //! - COOKIE_PERSISTENT (PersistentCookieDetector): `setMaxAge(age)` written against Servlet's `Cookie` itself
 //!   (`javax` or `jakarta`) with an age of a year (31536000 seconds) or more.
-use crate::java::helpers::arguments;
 use super::super::Context;
 use super::super::crypto::algorithms::{Hit, Use, hit};
 use super::super::idioms::encoding::written_owner;
-use crate::java::types::scope::TYPE_DECLARATIONS;
 use crate::engine::source::ancestor;
+use crate::java::helpers::arguments;
+use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 
 pub const CONTEXT: &str = "SSL_CONTEXT";
@@ -39,12 +39,21 @@ pub fn configured<'t>(context: &Context, own: &str, node: Node<'t>) -> Option<(U
             match name {
                 "getInstance" if given.len() == 1 => {
                     let call = context.resolver.resolve_call(node)?;
-                    (call.declaring == "javax.net.ssl.SSLContext" && call.method.is_static).then_some((Use::Protocol, given[0]))
+                    (call.declaring == "javax.net.ssl.SSLContext" && call.method.is_static)
+                        .then_some((Use::Protocol, given[0]))
                 }
-                "setMaxAge" if given.len() == 1 && written_owner(context, own, node).is_some_and(|owner| super::super::cookies::COOKIES.contains(&owner.as_str())) => {
+                "setMaxAge"
+                    if given.len() == 1
+                        && written_owner(context, own, node)
+                            .is_some_and(|owner| super::super::cookies::COOKIES.contains(&owner.as_str())) =>
+                {
                     Some((Use::MaxAge, given[0]))
                 }
-                "setReturningObjFlag" if given.len() == 1 && written_owner(context, own, node).as_deref() == Some(CONTROLS) => Some((Use::ReturnsObjects, given[0])),
+                "setReturningObjFlag"
+                    if given.len() == 1 && written_owner(context, own, node).as_deref() == Some(CONTROLS) =>
+                {
+                    Some((Use::ReturnsObjects, given[0]))
+                }
                 _ => None,
             }
         }
@@ -53,8 +62,11 @@ pub fn configured<'t>(context: &Context, own: &str, node: Node<'t>) -> Option<(U
             (made.name() == CONTROLS).then_some((Use::ReturnsObjects, given[4]))
         }
         "explicit_constructor_invocation" if given.len() == 6 => {
-            let parent_call = node.child_by_field_name("constructor").is_some_and(|called| called.kind() == "super");
-            (parent_call && superclass(context, node).as_deref() == Some(CONTROLS)).then_some((Use::ReturnsObjects, given[4]))
+            let parent_call = node
+                .child_by_field_name("constructor")
+                .is_some_and(|called| called.kind() == "super");
+            (parent_call && superclass(context, node).as_deref() == Some(CONTROLS))
+                .then_some((Use::ReturnsObjects, given[4]))
         }
         _ => None,
     }
@@ -70,8 +82,13 @@ pub fn constant_true(context: &Context, node: Node) -> bool {
 pub fn constant_flag(context: &Context, node: Node) -> Option<bool> {
     let node = crate::java::types::expr::unwrap(node);
     if node.kind() == "ternary_expression" {
-        let test = node.child_by_field_name("condition").and_then(|condition| context.resolver.constant_boolean(condition))?;
-        return constant_flag(context, node.child_by_field_name(if test { "consequence" } else { "alternative" })?);
+        let test = node
+            .child_by_field_name("condition")
+            .and_then(|condition| context.resolver.constant_boolean(condition))?;
+        return constant_flag(
+            context,
+            node.child_by_field_name(if test { "consequence" } else { "alternative" })?,
+        );
     }
     if let Some(value) = super::super::crypto::material::constant_variable(context, node) {
         return constant_flag(context, value);
@@ -89,9 +106,13 @@ pub fn patterns_of(used: Use) -> &'static [&'static str] {
 
 pub fn hits(used: Use, value: &str) -> Vec<Hit> {
     match used {
-        Use::Protocol if value.eq_ignore_ascii_case("SSL") => vec![hit(CONTEXT, "SSLContext needs to be compatible with TLS 1.2", 2)],
+        Use::Protocol if value.eq_ignore_ascii_case("SSL") => {
+            vec![hit(CONTEXT, "SSLContext needs to be compatible with TLS 1.2", 2)]
+        }
         Use::ReturnsObjects if value == "true" => vec![hit(POISONING, "LDAP Entry Poisoning", 2)],
-        Use::MaxAge if value.parse::<i64>().is_ok_and(|age| age >= YEAR) => vec![hit(PERSISTENT, "Cookie Set To Expire In 1 Year Or More", 2)],
+        Use::MaxAge if value.parse::<i64>().is_ok_and(|age| age >= YEAR) => {
+            vec![hit(PERSISTENT, "Cookie Set To Expire In 1 Year Or More", 2)]
+        }
         _ => Vec::new(),
     }
 }

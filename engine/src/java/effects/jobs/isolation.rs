@@ -58,7 +58,9 @@ impl<'a> Isolation<'a> {
 
     /// Whether the helper a call runs catches the failure of its own database or remote call.
     pub fn swallows(&self, owner: &str, name: &str, desc: &str) -> bool {
-        let Some((node, method)) = self.program.declaration(owner, name, desc) else { return false };
+        let Some((node, method)) = self.program.declaration(owner, name, desc) else {
+            return false;
+        };
         if program::is_abstract(node.method(method)) {
             return false;
         }
@@ -68,7 +70,14 @@ impl<'a> Isolation<'a> {
 
     fn io(&self, flow: &Rc<MethodFlow>, index: usize) -> bool {
         let Some(call) = flow.call(index) else { return false };
-        let kinds = self.summaries.at(self.program, &Call { flow: flow.clone(), index, target: call.clone() });
+        let kinds = self.summaries.at(
+            self.program,
+            &Call {
+                flow: flow.clone(),
+                index,
+                target: call.clone(),
+            },
+        );
         kinds.contains(DATABASE) || kinds.contains(REMOTE)
     }
 }

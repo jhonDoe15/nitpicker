@@ -8,10 +8,17 @@ const RULE: &str = "regexp/prefer-predefined-assertion";
 /// The lookaround's only element when it is a class or set.
 fn characters(run: &Run, id: Id) -> Option<Id> {
     let pattern = run.pattern;
-    let [alternative] = pattern.children(id) else { return None };
-    let [first] = pattern.children(*alternative) else { return None };
-    matches!(pattern.node(*first).kind, Kind::CharacterSet(_) | Kind::CharacterClass | Kind::ExpressionCharacterClass)
-        .then_some(*first)
+    let [alternative] = pattern.children(id) else {
+        return None;
+    };
+    let [first] = pattern.children(*alternative) else {
+        return None;
+    };
+    matches!(
+        pattern.node(*first).kind,
+        Kind::CharacterSet(_) | Kind::CharacterClass | Kind::ExpressionCharacterClass
+    )
+    .then_some(*first)
 }
 
 pub fn check(run: &mut Run, id: Id, look: Look) {
@@ -40,7 +47,11 @@ pub fn check(run: &mut Run, id: Id, look: Look) {
 }
 
 fn report(run: &mut Run, id: Id, kind: &str, replacement: &str) {
-    run.report_node(RULE, id, format!("This lookaround assertion can be replaced with {kind} ('{replacement}')."));
+    run.report_node(
+        RULE,
+        id,
+        format!("This lookaround assertion can be replaced with {kind} ('{replacement}')."),
+    );
 }
 
 fn word(run: &mut Run, id: Id, look: Look, word_negated: bool) {
@@ -73,6 +84,11 @@ fn word(run: &mut Run, id: Id, look: Look, word_negated: bool) {
 
 fn edge(run: &mut Run, id: Id, look: Look, line: bool) {
     if run.pattern.node(id).negate && run.flags.multiline == line {
-        report(run, id, "an edge assertion", if look == Look::Lookahead { "$" } else { "^" });
+        report(
+            run,
+            id,
+            "an edge assertion",
+            if look == Look::Lookahead { "$" } else { "^" },
+        );
     }
 }

@@ -30,10 +30,14 @@ pub(super) struct Quick {
 impl Quick {
     /// The expression for `source`, `None` when it is not anchored at its start or holds any other piece.
     pub(super) fn new(source: &str) -> Option<Quick> {
-        let mut reader = Reader { source: source.as_bytes(), at: 0 };
+        let mut reader = Reader {
+            source: source.as_bytes(),
+            at: 0,
+        };
         let mut choices = reader.choices()?;
-        let pieces =
-            choices.pop().filter(|pieces| choices.is_empty() && matches!(pieces.first(), Some(Piece::Start)))?;
+        let pieces = choices
+            .pop()
+            .filter(|pieces| choices.is_empty() && matches!(pieces.first(), Some(Piece::Start)))?;
         if reader.at < source.len() {
             return None;
         }

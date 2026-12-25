@@ -24,7 +24,11 @@ pub struct Checker<'a> {
 
 impl<'a> Checker<'a> {
     pub fn new(classes: &'a Classes, signatures: &'a Signatures) -> Checker<'a> {
-        Checker { classes, signatures, local: RefCell::default() }
+        Checker {
+            classes,
+            signatures,
+            local: RefCell::default(),
+        }
     }
 
     pub fn meta(&self, name: &str) -> Option<Arc<Meta>> {
@@ -43,12 +47,22 @@ impl<'a> Checker<'a> {
     /// `checkClassUse`: an array stands for its element type; only a class has a signature.
     pub fn class_use(&self, name: &str, what: &str) -> Option<String> {
         let element = name.trim_start_matches('[');
-        let object = if element.len() == name.len() { element } else { descriptor::object_name(element)? };
+        let object = if element.len() == name.len() {
+            element
+        } else {
+            descriptor::object_name(element)?
+        };
         let printout = self.signatures.class(object)?;
         Some(format!("Forbidden {what} use: {printout}"))
     }
 
-    fn climb(&self, cls: &Meta, previous_in_runtime: bool, interfaces_first: bool, visit: &mut Visit) -> Option<String> {
+    fn climb(
+        &self,
+        cls: &Meta,
+        previous_in_runtime: bool,
+        interfaces_first: bool,
+        visit: &mut Visit,
+    ) -> Option<String> {
         if interfaces_first {
             if let Some(found) = self.interfaces(cls, previous_in_runtime, interfaces_first, visit) {
                 return Some(found);
@@ -57,10 +71,21 @@ impl<'a> Checker<'a> {
         if let Some(found) = self.superclass(cls, previous_in_runtime, interfaces_first, visit) {
             return Some(found);
         }
-        if interfaces_first { None } else { self.interfaces(cls, previous_in_runtime, interfaces_first, visit) }
+        if interfaces_first {
+            None
+        } else {
+            self.interfaces(cls, previous_in_runtime, interfaces_first, visit)
+        }
     }
 
-    fn visited(&self, ancestor: &Meta, cls: &Meta, previous_in_runtime: bool, as_interface: bool, order: (bool, &mut Visit)) -> Option<String> {
+    fn visited(
+        &self,
+        ancestor: &Meta,
+        cls: &Meta,
+        previous_in_runtime: bool,
+        as_interface: bool,
+        order: (bool, &mut Visit),
+    ) -> Option<String> {
         let (interfaces_first, visit) = order;
         match visit(ancestor, as_interface, previous_in_runtime) {
             Flow::Stop => None,
@@ -69,12 +94,24 @@ impl<'a> Checker<'a> {
         }
     }
 
-    fn superclass(&self, cls: &Meta, previous_in_runtime: bool, interfaces_first: bool, visit: &mut Visit) -> Option<String> {
+    fn superclass(
+        &self,
+        cls: &Meta,
+        previous_in_runtime: bool,
+        interfaces_first: bool,
+        visit: &mut Visit,
+    ) -> Option<String> {
         let ancestor = self.related(cls.super_name.as_deref()?)?;
         self.visited(&ancestor, cls, previous_in_runtime, false, (interfaces_first, visit))
     }
 
-    fn interfaces(&self, cls: &Meta, previous_in_runtime: bool, interfaces_first: bool, visit: &mut Visit) -> Option<String> {
+    fn interfaces(
+        &self,
+        cls: &Meta,
+        previous_in_runtime: bool,
+        interfaces_first: bool,
+        visit: &mut Visit,
+    ) -> Option<String> {
         for name in &cls.interfaces {
             let Some(ancestor) = self.related(name) else { continue };
             if let Some(found) = self.visited(&ancestor, cls, previous_in_runtime, true, (interfaces_first, visit)) {
@@ -101,18 +138,27 @@ impl<'a> Checker<'a> {
             return Some(found);
         }
         let cls = self.meta(internal)?;
-        self.ancestors(&cls, false, false, &mut |ancestor, as_interface, previous_in_runtime| {
-            if previous_in_runtime && ancestor.non_portable() {
-                return Flow::Next;
-            }
-            let what = if as_interface { "interface" } else { "class" };
-            self.class_use(&ancestor.name, what).map_or(Flow::Next, Flow::Found)
-        })
+        self.ancestors(
+            &cls,
+            false,
+            false,
+            &mut |ancestor, as_interface, previous_in_runtime| {
+                if previous_in_runtime && ancestor.non_portable() {
+                    return Flow::Next;
+                }
+                let what = if as_interface { "interface" } else { "class" };
+                self.class_use(&ancestor.name, what).map_or(Flow::Next, Flow::Found)
+            },
+        )
     }
 
     /// `checkType` of an internal name, or of an array descriptor when the name starts with `[`.
     pub fn type_name(&self, name: &str) -> Option<String> {
-        if name.starts_with('[') { self.descriptor(name) } else { self.object(name) }
+        if name.starts_with('[') {
+            self.descriptor(name)
+        } else {
+            self.object(name)
+        }
     }
 
     /// `checkType` of a field, array or method descriptor; a method's banned types come out together.
@@ -145,7 +191,11 @@ impl<'a> Checker<'a> {
         }
         let cls = self.related(owner).filter(|_| name != "<init>")?;
         self.ancestors(&cls, true, false, &mut |ancestor, as_interface, previous_in_runtime| {
-            let wanted = if ancestor.is_polymorphic(name) { POLYMORPHIC_DESC } else { desc };
+            let wanted = if ancestor.is_polymorphic(name) {
+                POLYMORPHIC_DESC
+            } else {
+                desc
+            };
             if !ancestor.has_method(name, wanted) {
                 return Flow::Next;
             }

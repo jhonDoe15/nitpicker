@@ -6,11 +6,29 @@ use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::UnaryOperator;
 
-const MUTATING: [&str; 12] =
-    ["set", "add", "push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "clear"];
+const MUTATING: [&str; 12] = [
+    "set",
+    "add",
+    "push",
+    "pop",
+    "shift",
+    "unshift",
+    "splice",
+    "sort",
+    "reverse",
+    "fill",
+    "copyWithin",
+    "clear",
+];
 const MERGES: [(&str, &[&str]); 2] = [
-    ("Object", &["assign", "defineProperty", "defineProperties", "setPrototypeOf"]),
-    ("Reflect", &["set", "defineProperty", "deleteProperty", "setPrototypeOf"]),
+    (
+        "Object",
+        &["assign", "defineProperty", "defineProperties", "setPrototypeOf"],
+    ),
+    (
+        "Reflect",
+        &["set", "defineProperty", "deleteProperty", "setPrototypeOf"],
+    ),
 ];
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -47,26 +65,46 @@ fn merged<'b>(nodes: &Nodes, call: &'b CallExpression<'b>) -> Option<Write<'b>> 
     let method = member.static_property_name()?;
     if let Expression::Identifier(owner) = member.object().get_inner_expression()
         && nodes.symbol(owner).is_none()
-        && MERGES.iter().any(|(name, methods)| owner.name == *name && method.as_str().is_some_and(|method| methods.contains(&method)))
+        && MERGES.iter().any(|(name, methods)| {
+            owner.name == *name && method.as_str().is_some_and(|method| methods.contains(&method))
+        })
     {
         let object = call.arguments.first().and_then(Argument::as_expression)?;
-        return Some(Write { at: call.span.start, object, change: Change::Merge });
+        return Some(Write {
+            at: call.span.start,
+            object,
+            change: Change::Merge,
+        });
     }
     let method = method.as_str()?;
     let change = Change::Method(method.to_string());
     let listed = MUTATING.contains(&method) || method == "delete";
-    listed.then(|| Write { at: call.span.start, object: member.object(), change })
+    listed.then(|| Write {
+        at: call.span.start,
+        object: member.object(),
+        change,
+    })
 }
 
 fn written<'b>(nodes: &Nodes<'b>, id: NodeId, kind: AstKind<'b>) -> Option<Write<'b>> {
     match kind {
         AstKind::StaticMemberExpression(member) if is_target(nodes, id, member.span) => {
             let change = Change::Property(Some(member.property.name.as_str().to_string()));
-            Some(Write { at: member.span.start, object: &member.object, change })
+            Some(Write {
+                at: member.span.start,
+                object: &member.object,
+                change,
+            })
         }
         AstKind::ComputedMemberExpression(member) if is_target(nodes, id, member.span) => {
-            let name = member.static_property_name().and_then(|name| name.as_str().map(String::from));
-            Some(Write { at: member.span.start, object: &member.object, change: Change::Property(name) })
+            let name = member
+                .static_property_name()
+                .and_then(|name| name.as_str().map(String::from));
+            Some(Write {
+                at: member.span.start,
+                object: &member.object,
+                change: Change::Property(name),
+            })
         }
         AstKind::CallExpression(call) => merged(nodes, call),
         _ => None,

@@ -15,25 +15,47 @@ use oxc_span::GetSpan;
 use std::collections::{HashMap, HashSet};
 
 fn test_file(name: &str) -> bool {
-    let folders = ["/test/", "/tests/", "/__tests__/", "/__mocks__/", "/__fixtures__/", "/e2e/", "/fixtures/"];
+    let folders = [
+        "/test/",
+        "/tests/",
+        "/__tests__/",
+        "/__mocks__/",
+        "/__fixtures__/",
+        "/e2e/",
+        "/fixtures/",
+    ];
     let rooted = format!("/{name}");
-    [".test.", ".spec.", ".stories.", ".cy.", ".e2e."].iter().any(|mark| name.contains(mark))
+    [".test.", ".spec.", ".stories.", ".cy.", ".e2e."]
+        .iter()
+        .any(|mark| name.contains(mark))
         || folders.iter().any(|folder| rooted.contains(folder))
 }
 
 fn guard(function_result: Option<&TSType>, text: &str) -> Option<String> {
-    let TSType::TSTypePredicate(predicate) = function_result? else { return None };
+    let TSType::TSTypePredicate(predicate) = function_result? else {
+        return None;
+    };
     let span = predicate.span();
-    Some(text[span.start as usize..span.end as usize].split(" is ").nth(1).unwrap_or("asserts").to_string())
+    Some(
+        text[span.start as usize..span.end as usize]
+            .split(" is ")
+            .nth(1)
+            .unwrap_or("asserts")
+            .to_string(),
+    )
 }
 
 fn generated(text: &str) -> bool {
-    text.lines().take(5).any(|line| line.contains("@generated") || line.contains("DO NOT EDIT"))
+    text.lines()
+        .take(5)
+        .any(|line| line.contains("@generated") || line.contains("DO NOT EDIT"))
 }
 
 fn framework_file(file: &ParsedFile) -> bool {
     let directives = file.program.directives.iter();
-    directives.map(|one| one.directive.as_str()).any(|one| matches!(one, "use client" | "use server"))
+    directives
+        .map(|one| one.directive.as_str())
+        .any(|one| matches!(one, "use client" | "use server"))
 }
 
 fn runs_on_import(file: &ParsedFile) -> bool {
@@ -48,7 +70,10 @@ fn overloaded(file: &ParsedFile) -> HashSet<String> {
         Top::Function(function) if function.body.is_none() => function.id.as_ref().map(|id| id.name.to_string()),
         _ => None,
     };
-    definitions::tops(file).iter().filter_map(|top| bodiless(&top.declared)).collect()
+    definitions::tops(file)
+        .iter()
+        .filter_map(|top| bodiless(&top.declared))
+        .collect()
 }
 
 fn is_reference(kind: &TSType) -> bool {
@@ -64,12 +89,29 @@ struct Found<'f> {
 
 impl Found<'_> {
     fn add(&mut self, unit: String, name: &str, start: u32, traits: Traits) {
-        let exported_as = self.exported.get(unit.split('.').next().unwrap_or(&unit)).cloned().unwrap_or_default();
-        let visibility = if exported_as.is_empty() { Visibility::File } else { Visibility::Public };
+        let exported_as = self
+            .exported
+            .get(unit.split('.').next().unwrap_or(&unit))
+            .cloned()
+            .unwrap_or_default();
+        let visibility = if exported_as.is_empty() {
+            Visibility::File
+        } else {
+            Visibility::Public
+        };
         let line = self.file.lines.line(start);
         let owner = unit.rsplit_once('.').map(|(owner, _)| owner.to_string());
         let (name, extra) = (name.to_string(), String::new());
-        self.declared.push(Declared { unit, line, name, visibility, exported_as, owner, traits, extra });
+        self.declared.push(Declared {
+            unit,
+            line,
+            name,
+            visibility,
+            exported_as,
+            owner,
+            traits,
+            extra,
+        });
     }
 
     fn traits(&self, generic: bool, is_async: bool, result: Option<&TSType>) -> Traits {
@@ -95,7 +137,10 @@ impl Found<'_> {
     fn function(&mut self, unit: String, name: &str, function: &Function, start: u32) {
         let result = function.return_type.as_deref().map(|written| &written.type_annotation);
         let traits = self.traits(function.type_parameters.is_some(), function.r#async, result);
-        let traits = Traits { generator: function.generator, ..traits };
+        let traits = Traits {
+            generator: function.generator,
+            ..traits
+        };
         self.add(unit, name, start, traits);
         self.declare(function.type_parameters.as_deref(), &function.params);
     }
@@ -121,7 +166,9 @@ impl Found<'_> {
             }
             Top::Variable(variables) => {
                 for declarator in &variables.declarations {
-                    let BindingPattern::BindingIdentifier(id) = &declarator.id else { continue };
+                    let BindingPattern::BindingIdentifier(id) = &declarator.id else {
+                        continue;
+                    };
                     let Some(value) = &declarator.init else { continue };
                     let typed = declarator.type_annotation.as_deref();
                     if typed.is_none_or(|written| is_reference(&written.type_annotation)) {
@@ -132,12 +179,20 @@ impl Found<'_> {
             Top::Class(class) => {
                 let holder = class.id.as_ref().map_or("default", |id| id.name.as_str());
                 for element in &class.body.body {
-                    let ClassElement::MethodDefinition(method) = element else { continue };
-                    let Some(name) = method.key.static_name().and_then(|name| name.as_str().map(String::from)) else {
+                    let ClassElement::MethodDefinition(method) = element else {
                         continue;
                     };
-                    let hidden =
-                        matches!(method.accessibility, Some(TSAccessibility::Private | TSAccessibility::Protected));
+                    let Some(name) = method
+                        .key
+                        .static_name()
+                        .and_then(|name| name.as_str().map(String::from))
+                    else {
+                        continue;
+                    };
+                    let hidden = matches!(
+                        method.accessibility,
+                        Some(TSAccessibility::Private | TSAccessibility::Protected)
+                    );
                     if method.r#static {
                         let unit = format!("{holder}.{name}");
                         self.function(unit, &name, &method.value, method.span.start);
@@ -181,17 +236,30 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
         links::link(listing, file, &mut source, &facts, &erased);
         let exported = exports::names(file, &facts, &erased);
         source.exported = exported.values().flatten().cloned().collect();
-        let mut found = Found { file, name, exported, declared: Vec::new() };
+        let mut found = Found {
+            file,
+            name,
+            exported,
+            declared: Vec::new(),
+        };
         for top in definitions::tops(file) {
             found.top(&top.declared, top.span.0);
         }
         let overloads = overloaded(file);
-        found.declared.iter_mut().for_each(|one| one.traits.wired |= overloads.contains(&one.name));
+        found
+            .declared
+            .iter_mut()
+            .for_each(|one| one.traits.wired |= overloads.contains(&one.name));
         source.runs = runs_on_import(file);
-        let mut units: HashMap<String, _> =
-            std::mem::take(&mut facts.near_duplicate_units).into_iter().map(|unit| (unit.name.clone(), unit)).collect();
-        source.units =
-            found.declared.into_iter().filter_map(|declared| Some((units.remove(&declared.unit)?, declared))).collect();
+        let mut units: HashMap<String, _> = std::mem::take(&mut facts.near_duplicate_units)
+            .into_iter()
+            .map(|unit| (unit.name.clone(), unit))
+            .collect();
+        source.units = found
+            .declared
+            .into_iter()
+            .filter_map(|declared| Some((units.remove(&declared.unit)?, declared)))
+            .collect();
         source.others = units.into_values().collect();
         source.others.sort_by_key(|unit| unit.start);
         Ok(source)

@@ -83,7 +83,11 @@ pub struct SoftDelete<'a> {
 
 impl<'a> SoftDelete<'a> {
     pub fn new(index: &'a ClassIndex) -> SoftDelete<'a> {
-        let mut soft = SoftDelete { index, flags: Vec::new(), tables: HashMap::new() };
+        let mut soft = SoftDelete {
+            index,
+            flags: Vec::new(),
+            tables: HashMap::new(),
+        };
         let mut flags = Vec::new();
         for node in index.project_classes() {
             let class = &node.class;
@@ -112,21 +116,31 @@ impl<'a> SoftDelete<'a> {
     }
 
     pub fn of(&self, entity: &str) -> &[Flag] {
-        self.flags.iter().find(|(known, _)| known == entity).map_or(&[], |(_, flags)| flags)
+        self.flags
+            .iter()
+            .find(|(known, _)| known == entity)
+            .map_or(&[], |(_, flags)| flags)
     }
 
     pub fn table(&self, entity: &str) -> String {
-        self.tables.get(entity).cloned().unwrap_or_else(|| snake(&simple(entity)))
+        self.tables
+            .get(entity)
+            .cloned()
+            .unwrap_or_else(|| snake(&simple(entity)))
     }
 
     fn lineage(&self, name: &str) -> Vec<String> {
         let ancestors = self.index.ancestors(name);
-        std::iter::once(name.to_string()).chain(ancestors.order.iter().map(|it| it.to_string())).collect()
+        std::iter::once(name.to_string())
+            .chain(ancestors.order.iter().map(|it| it.to_string()))
+            .collect()
     }
 
     fn restricted(&self, name: &str) -> bool {
         let restricts = |kind: &String| {
-            self.index.node(kind).is_some_and(|parent| parent.class.any_annotation(RESTRICTIONS).is_some())
+            self.index
+                .node(kind)
+                .is_some_and(|parent| parent.class.any_annotation(RESTRICTIONS).is_some())
         };
         self.lineage(name).iter().any(restricts)
     }
@@ -141,7 +155,10 @@ impl<'a> SoftDelete<'a> {
                 let flagged =
                     NAMES.contains(&normal(&field.name).as_str()) || NAMES.contains(&normal(&declared).as_str());
                 if flagged && !field.desc.contains("Collection") {
-                    found.push(Flag { property: field.name.to_string(), column: declared });
+                    found.push(Flag {
+                        property: field.name.to_string(),
+                        column: declared,
+                    });
                 }
             }
         }
@@ -157,7 +174,10 @@ mod tests {
     fn names_and_mentions() {
         assert_eq!(snake("OrderLineItem"), "order_line_item");
         assert_eq!(snake("a1B2C"), "a1_b2_c");
-        let flag = Flag { property: "isDeleted".into(), column: "del_flag".into() };
+        let flag = Flag {
+            property: "isDeleted".into(),
+            column: "del_flag".into(),
+        };
         assert!(flag.mentioned_in("where o.DELETED = false") && flag.mentioned_in("del_flag = 0"));
         assert!(!flag.mentioned_in("where o.active = true"));
     }

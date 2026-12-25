@@ -6,11 +6,20 @@ use errorprone_lines::lines;
 
 /// The lines of the source that carry the marker.
 fn marked(source: &str) -> Vec<u64> {
-    source.lines().enumerate().filter(|(_, line)| line.ends_with("// reported")).map(|(at, _)| at as u64 + 1).collect()
+    source
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| line.ends_with("// reported"))
+        .map(|(at, _)| at as u64 + 1)
+        .collect()
 }
 
 fn check(name: &str, path: &str, source: &str, flags: &[&str]) {
-    assert_eq!(lines(name, &[(path, source)], flags), marked(source), "{name} {flags:?}");
+    assert_eq!(
+        lines(name, &[(path, source)], flags),
+        marked(source),
+        "{name} {flags:?}"
+    );
 }
 
 #[test]
@@ -235,7 +244,11 @@ class T {
 fn identifier_name_suggests_no_name_that_starts_with_a_digit() {
     let root = std::env::temp_dir().join(format!("nitpicker-ep-digit-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("dir");
-    std::fs::write(root.join("T.java"), "enum T { _3Widgets, _Gadgets; void _2go() {} static class _1Thing {} }\n").expect("write");
+    std::fs::write(
+        root.join("T.java"),
+        "enum T { _3Widgets, _Gadgets; void _2go() {} static class _1Thing {} }\n",
+    )
+    .expect("write");
     let out = root.join("out.json");
     let status = std::process::Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&root)

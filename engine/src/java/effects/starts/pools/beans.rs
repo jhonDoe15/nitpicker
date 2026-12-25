@@ -14,8 +14,11 @@ use std::sync::Arc;
 const EXECUTOR: &str = "java/util/concurrent/Executor";
 const BEAN: &str = "Lorg/springframework/context/annotation/Bean;";
 const PRIMARY: &str = "Lorg/springframework/context/annotation/Primary;";
-const QUALIFIERS: &[&str] =
-    &["Lorg/springframework/beans/factory/annotation/Qualifier;", "Ljakarta/inject/Named;", "Ljavax/inject/Named;"];
+const QUALIFIERS: &[&str] = &[
+    "Lorg/springframework/beans/factory/annotation/Qualifier;",
+    "Ljakarta/inject/Named;",
+    "Ljavax/inject/Named;",
+];
 const RESOURCES: &[&str] = &["Ljakarta/annotation/Resource;", "Ljavax/annotation/Resource;"];
 
 #[derive(Clone)]
@@ -43,14 +46,21 @@ pub(super) struct Beans {
 }
 
 fn first_name(found: &[&Annotation], element: &str) -> Option<String> {
-    let names = found.iter().flat_map(|annotation| annotations::strings(Some(annotation), element));
+    let names = found
+        .iter()
+        .flat_map(|annotation| annotations::strings(Some(annotation), element));
     names.into_iter().find(|name| !name.is_empty())
 }
 
 /// The name a `@Qualifier` or `@Resource` among the annotations asks for.
 pub(super) fn qualified<'a>(found: impl Iterator<Item = &'a Annotation>) -> Option<String> {
     let all: Vec<_> = found.collect();
-    let of = |kinds: &[&str]| all.iter().copied().filter(|a| kinds.contains(&&*a.desc)).collect::<Vec<_>>();
+    let of = |kinds: &[&str]| {
+        all.iter()
+            .copied()
+            .filter(|a| kinds.contains(&&*a.desc))
+            .collect::<Vec<_>>()
+    };
     first_name(&of(QUALIFIERS), "value").or_else(|| first_name(&of(RESOURCES), "name"))
 }
 
@@ -72,16 +82,26 @@ fn returned(program: &Program, node: &Arc<Loaded>, at: usize) -> Size {
         if identity.terminals.is_empty() || crate::java::effects::starts::values::may_be_given(&flow, &identity) {
             return Size::Unknown;
         }
-        let made = identity.terminals.items().iter().map(|at| sizes::made(&flow, *at as usize).unwrap_or_default());
+        let made = identity
+            .terminals
+            .items()
+            .iter()
+            .map(|at| sizes::made(&flow, *at as usize).unwrap_or_default());
         sizes.extend(made);
     }
     let first = sizes.first().copied().unwrap_or_default();
-    if sizes.iter().all(|size| *size == first) { first } else { Size::Unknown }
+    if sizes.iter().all(|size| *size == first) {
+        first
+    } else {
+        Size::Unknown
+    }
 }
 
 impl Beans {
     pub(super) fn add(&mut self, program: &Program, node: &Arc<Loaded>, at: usize, method: &Method) {
-        let Some(annotation) = method.annotation(BEAN) else { return };
+        let Some(annotation) = method.annotation(BEAN) else {
+            return;
+        };
         let returns = object_name(descriptor::returns(&method.desc));
         if !returns.is_some_and(|kind| program.index.is_subtype(kind, EXECUTOR)) {
             return;
@@ -98,7 +118,8 @@ impl Beans {
             primary: method.annotation(PRIMARY).is_some(),
             size: returned(program, node, at),
         };
-        self.makers.insert(program::key(&node.class.name, &method.name, &method.desc), bean.clone());
+        self.makers
+            .insert(program::key(&node.class.name, &method.name, &method.desc), bean.clone());
         names.extend(qualified(method.annotations()));
         names.dedup();
         for name in names {
@@ -117,7 +138,9 @@ impl Beans {
     /// The bean a field or parameter of that name is given: none when a primary bean takes its place.
     pub(super) fn injected(&self, name: &str) -> Option<Pool> {
         let found = self.named.get(name)?;
-        let outranked = self.all().any(|bean| bean.primary && found.iter().all(|one| one.name != bean.name));
+        let outranked = self
+            .all()
+            .any(|bean| bean.primary && found.iter().all(|one| one.name != bean.name));
         (!outranked).then(|| self.qualified(name)).flatten()
     }
 

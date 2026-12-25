@@ -1,8 +1,7 @@
 use super::{Error, JNode, Parser, Result, Stop, flush, push_char, trimmed};
 
 const VOID: &[&str] = &[
-    "area", "base", "basefont", "br", "col", "frame", "hr", "img", "input", "isindex", "link",
-    "meta", "param",
+    "area", "base", "basefont", "br", "col", "frame", "hr", "img", "input", "isindex", "link", "meta", "param",
 ];
 
 fn name_start(c: Option<char>) -> bool {
@@ -103,11 +102,7 @@ impl Parser<'_> {
                 }
                 Some('/') if self.ch(after + 1) == Some('>') => {
                     push_attributes(&mut nodes, attributes);
-                    nodes.push(JNode::leaf(
-                        "TAG_SLASH_CLOSE",
-                        &self.toks[after],
-                        "/>".into(),
-                    ));
+                    nodes.push(JNode::leaf("TAG_SLASH_CLOSE", &self.toks[after], "/>".into()));
                     return Ok(Tag {
                         nodes,
                         name,
@@ -151,8 +146,7 @@ impl Parser<'_> {
             bare += 1;
         }
         let quote = self.ch(begin).filter(|c| matches!(c, '"' | '\''));
-        if quote.is_some() && bare > begin && self.ch(bare) == Some('>') && self.ch(bare - 1) == Some('/')
-        {
+        if quote.is_some() && bare > begin && self.ch(bare) == Some('>') && self.ch(bare - 1) == Some('/') {
             bare -= 1;
         }
         let end = quote
@@ -219,11 +213,7 @@ impl Parser<'_> {
                 vec![JNode::branch("HTML_TAG_START", tag.nodes)]
             };
             let void = JNode::branch("VOID_ELEMENT", parts);
-            return Ok((
-                JNode::branch("HTML_ELEMENT", vec![void]),
-                Vec::new(),
-                tag.next,
-            ));
+            return Ok((JNode::branch("HTML_ELEMENT", vec![void]), Vec::new(), tag.next));
         }
         let start = JNode::branch("HTML_TAG_START", tag.nodes);
         if self.balanced(tag.next, &tag.name) {
@@ -282,9 +272,7 @@ impl Parser<'_> {
                     at += 1;
                 }
             } else if self.comment_at(at) {
-                while at < self.toks.len()
-                    && !(0..3).all(|o| self.ch(at + o) == "-->".chars().nth(o))
-                {
+                while at < self.toks.len() && !(0..3).all(|o| self.ch(at + o) == "-->".chars().nth(o)) {
                     at += 1;
                 }
             } else if self.start_tag_at(at) && self.word(at + 1).0.eq_ignore_ascii_case(name) {

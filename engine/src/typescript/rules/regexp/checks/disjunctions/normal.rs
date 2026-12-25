@@ -74,7 +74,9 @@ impl Covered<'_, '_> {
                         sets.push(vec![set.chars.clone()]);
                     }
                     let alternatives = sets.into_iter().map(|word| {
-                        Rc::new(Norm::Alt(Rc::new(word.into_iter().map(|chars| Rc::new(Norm::Char(chars))).collect())))
+                        Rc::new(Norm::Alt(Rc::new(
+                            word.into_iter().map(|chars| Rc::new(Norm::Char(chars))).collect(),
+                        )))
                     });
                     Rc::new(Norm::Words(Rc::new(alternatives.collect())))
                 }
@@ -136,5 +138,4 @@ impl Covered<'_, '_> {
     pub(super) fn element(&mut self, optional: Id) -> Result<Rc<Norm>, Fail> {
         self.normalize(self.analysis.pattern.element(optional))
     }
-
 }

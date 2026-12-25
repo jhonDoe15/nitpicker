@@ -1,9 +1,11 @@
 //! `strict-boolean-expressions`: a condition whose type holds a number, a nullable number or enum, or a value of no
 //! single kind, as typescript-eslint's rule finds them with the preset's options, then the preset's filter.
+use super::calls::{asserted_argument, constrained, is_predicate_method_call, predicate_return_parts};
 use super::fixes::predicate::explicit_return_type;
 use super::fixes::suggestions;
-use super::calls::{asserted_argument, constrained, is_predicate_method_call, predicate_return_parts};
-use super::options::{ASYNC_PREDICATE, NO_STRICT_NULL_CHECK, Options, Problem, SETTING, is_strict_null_checks, options_of};
+use super::options::{
+    ASYNC_PREDICATE, NO_STRICT_NULL_CHECK, Options, Problem, SETTING, is_strict_null_checks, options_of,
+};
 use super::report_filter::drops_by_syntax;
 use super::variants::{constituents, report_type, variants};
 use crate::typescript::rules::Context;
@@ -16,7 +18,13 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 
 const RULE: &str = "strict-boolean-expressions";
-const TESTS: &[&str] = &["ConditionalExpression", "DoWhileStatement", "ForStatement", "IfStatement", "WhileStatement"];
+const TESTS: &[&str] = &[
+    "ConditionalExpression",
+    "DoWhileStatement",
+    "ForStatement",
+    "IfStatement",
+    "WhileStatement",
+];
 const CONDITIONAL: &str = "conditional";
 const PREDICATE: &str = "array predicate return type";
 
@@ -40,15 +48,25 @@ fn is_logical(node: Node) -> bool {
 }
 
 fn is_untyped(types: &mut Types, node: Node) -> bool {
-    types.type_at(node.start(), node.end()).is_some_and(|found| found.flags & type_flags::ANY_OR_UNKNOWN != 0)
+    types
+        .type_at(node.start(), node.end())
+        .is_some_and(|found| found.flags & type_flags::ANY_OR_UNKNOWN != 0)
 }
 
 impl Walk<'_, '_, '_> {
     fn report(&mut self, node: Node<'_>, problem: Option<Problem>, predicate: bool, message: String) {
-        if problem.is_some_and(Problem::is_settled) || drops_by_syntax(node) || is_untyped(&mut self.types.borrow_mut(), node) {
+        if problem.is_some_and(Problem::is_settled)
+            || drops_by_syntax(node)
+            || is_untyped(&mut self.types.borrow_mut(), node)
+        {
             return;
         }
-        self.found.push(Found { node: node.index, problem, predicate, message });
+        self.found.push(Found {
+            node: node.index,
+            problem,
+            predicate,
+            message,
+        });
     }
 
     fn check_node(&mut self, node: Node<'_>) {
@@ -125,7 +143,8 @@ impl Walk<'_, '_, '_> {
             }
         } else if is_logical(node) {
             self.traverse_logical(node, false);
-        } else if node.is("UnaryExpression") && node.text("operator").as_deref() == Some("!")
+        } else if node.is("UnaryExpression")
+            && node.text("operator").as_deref() == Some("!")
             && let Some(argument) = node.node("argument")
         {
             self.traverse_node(argument, true);
@@ -134,16 +153,26 @@ impl Walk<'_, '_, '_> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let Some(options) = options_of(context.setting(SETTING)) else {
-        types.borrow_mut().refuse("unreadable options of strict-boolean-expressions");
+        types
+            .borrow_mut()
+            .refuse("unreadable options of strict-boolean-expressions");
         return;
     };
     let strict = is_strict_null_checks(&types.borrow().session.project.options);
     if !strict && !options.allow_rule_to_run_without_strict_null_checks_i_know_what_i_am_doing {
         context.report_before_first_line(RULE, NO_STRICT_NULL_CHECK.to_string());
     }
-    let mut walk = Walk { types, scopes, options, traversed: HashSet::new(), found: Vec::new() };
+    let mut walk = Walk {
+        types,
+        scopes,
+        options,
+        traversed: HashSet::new(),
+        found: Vec::new(),
+    };
     for node in view.nodes() {
         walk.visit(node);
         if types.borrow().refused.is_some() {
@@ -151,7 +180,10 @@ pub fn check(context: &mut Context) {
         }
     }
     let found = std::mem::take(&mut walk.found);
-    let offered: Vec<Fixes> = found.iter().map(|found| offered(context, &mut types.borrow_mut(), view, found)).collect();
+    let offered: Vec<Fixes> = found
+        .iter()
+        .map(|found| offered(context, &mut types.borrow_mut(), view, found))
+        .collect();
     if types.borrow().refused.is_some() {
         return;
     }
@@ -165,9 +197,14 @@ pub fn check(context: &mut Context) {
 /// and the `boolean` return type.
 fn offered(context: &Context, types: &mut Types, view: &View, found: &Found) -> Fixes {
     let node = view.at(found.node);
-    let Some(problem) = found.problem else { return Fixes::default() };
+    let Some(problem) = found.problem else {
+        return Fixes::default();
+    };
     if !found.predicate {
-        return Fixes { fix: Vec::new(), suggest: suggestions(context, types, node, problem) };
+        return Fixes {
+            fix: Vec::new(),
+            suggest: suggestions(context, types, node, problem),
+        };
     }
     let function = node.is("ArrowFunctionExpression") || node.is("FunctionExpression");
     let mut suggest = Vec::new();
@@ -177,5 +214,8 @@ fn offered(context: &Context, types: &mut Types, view: &View, found: &Found) -> 
     if function {
         suggest.extend(explicit_return_type(context, node));
     }
-    Fixes { fix: Vec::new(), suggest }
+    Fixes {
+        fix: Vec::new(),
+        suggest,
+    }
 }

@@ -23,7 +23,8 @@ const STEP: u64 = 0x0100_0000_01b3;
 const SPREAD: u64 = 0x9e37_79b9_7f4a_7c15;
 
 pub fn hash(text: &str) -> u64 {
-    text.bytes().fold(START, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(STEP))
+    text.bytes()
+        .fold(START, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(STEP))
 }
 
 pub fn cut(text: &str, span: Range<usize>) -> &str {
@@ -46,7 +47,10 @@ fn template_parts(text: &str, token: &Token) -> Vec<Range<usize>> {
         _ => return vec![from..to],
     };
     let parts = [from..from + 1, from + 1..end, end..to];
-    parts.into_iter().filter(|part| !text[part.clone()].trim().is_empty()).collect()
+    parts
+        .into_iter()
+        .filter(|part| !text[part.clone()].trim().is_empty())
+        .collect()
 }
 
 pub struct Block {
@@ -76,7 +80,15 @@ impl<'t> Source<'t> {
                 hashes.push(before.wrapping_mul(SPREAD).wrapping_add(hash(written)));
             }
         }
-        Source { text, java, tree, lines: LineTable::of(text), starts, hashes, names: OnceCell::new() }
+        Source {
+            text,
+            java,
+            tree,
+            lines: LineTable::of(text),
+            starts,
+            hashes,
+            names: OnceCell::new(),
+        }
     }
 
     pub fn script(file: &ParsedFile<'t>) -> Source<'t> {
@@ -87,7 +99,9 @@ impl<'t> Source<'t> {
     pub fn java(file: &'t SourceFile) -> Source<'t> {
         let mut tokens: Vec<Range<usize>> = Vec::new();
         walk(file.tree.root_node(), |node| {
-            let inside = tokens.last().is_some_and(|last: &Range<usize>| node.start_byte() < last.end);
+            let inside = tokens
+                .last()
+                .is_some_and(|last: &Range<usize>| node.start_byte() < last.end);
             let whole = node.child_count() == 0 || matches!(node.kind(), "string_literal" | "character_literal");
             if whole && !inside && !node.kind().ends_with("comment") && !node.byte_range().is_empty() {
                 tokens.push(node.byte_range());
@@ -110,7 +124,9 @@ impl<'t> Source<'t> {
             names
         });
         let places = names.get(name).map_or(&[][..], Vec::as_slice);
-        places.get(places.partition_point(|at| *at < within.start)).is_some_and(|at| *at < within.end)
+        places
+            .get(places.partition_point(|at| *at < within.start))
+            .is_some_and(|at| *at < within.end)
     }
 
     pub fn line(&self, offset: usize) -> usize {
@@ -135,7 +151,10 @@ impl<'t> Source<'t> {
         let lists = (0..self.tree.len()).filter(|at| self.tree.is(*at, &[Kind::Block, Kind::Case, Kind::Default]));
         let called = |at: &At| self.tree.above(*at).any(|up| self.tree.is(up, parts::FUNCTIONS));
         lists.filter(called).map(|list| {
-            let statements = self.tree.children(list).filter(|child| self.tree.kind(*child) != Kind::Test);
+            let statements = self
+                .tree
+                .children(list)
+                .filter(|child| self.tree.kind(*child) != Kind::Test);
             (list, statements.collect())
         })
     }
@@ -150,7 +169,11 @@ impl<'t> Source<'t> {
                         let before = self.hashes[span.start].wrapping_mul(SPREAD.wrapping_pow(span.len() as u32));
                         let key = self.hashes[span.end].wrapping_sub(before);
                         let from = self.tree.part(*first).from as u32;
-                        found.push(Written { key, from, length: more as u8 + 1 });
+                        found.push(Written {
+                            key,
+                            from,
+                            length: more as u8 + 1,
+                        });
                     }
                 }
             }
@@ -169,7 +192,10 @@ impl<'t> Source<'t> {
             .collect();
         let found = wanted.iter().map(|written| {
             let (list, held) = &places[&(written.from as usize)];
-            Block { list: *list, statements: held[..written.length as usize].to_vec() }
+            Block {
+                list: *list,
+                statements: held[..written.length as usize].to_vec(),
+            }
         });
         found.collect()
     }

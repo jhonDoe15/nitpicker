@@ -16,17 +16,27 @@ fn drops_variable<'v>(env: Env<'_, '_, 'v>, target: Node<'v>, is_environment: Is
     if !object.is_some_and(is_environment) {
         return false;
     }
-    if target.flag("computed") { names_variable(env, target.node("property")) } else { handles(env, target) }
+    if target.flag("computed") {
+        names_variable(env, target.node("property"))
+    } else {
+        handles(env, target)
+    }
 }
 
 /// `namesGitVariables`: a computed name, or a written one that is a git variable.
 fn names_variable<'v>(env: Env<'_, '_, 'v>, name: Option<Node<'v>>) -> bool {
-    env.resolve_constant(name).is_some_and(|name| !name.is("Literal") || handles(env, name))
+    env.resolve_constant(name)
+        .is_some_and(|name| !name.is("Literal") || handles(env, name))
 }
 
 fn is_statement(call: Node) -> bool {
-    let outer = call.parent().filter(|parent| parent.is("AwaitExpression")).unwrap_or(call);
-    outer.parent().is_some_and(|parent| matches!(parent.kind(), "ExpressionStatement" | "ArrowFunctionExpression"))
+    let outer = call
+        .parent()
+        .filter(|parent| parent.is("AwaitExpression"))
+        .unwrap_or(call);
+    outer
+        .parent()
+        .is_some_and(|parent| matches!(parent.kind(), "ExpressionStatement" | "ArrowFunctionExpression"))
 }
 
 fn called_name(call: Node) -> String {
@@ -36,7 +46,8 @@ fn called_name(call: Node) -> String {
 }
 
 fn helper_handles<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> bool {
-    env.resolve_function(call.node("callee")).is_some_and(|helper| handles(env, helper))
+    env.resolve_function(call.node("callee"))
+        .is_some_and(|helper| handles(env, helper))
 }
 
 fn first_argument(call: Node) -> Option<Node> {
@@ -77,7 +88,9 @@ fn assignment_cleans<'v>(
 fn cleans<'v>(env: Env<'_, '_, 'v>, node: Node<'v>, is_environment: IsEnvironment<'_, 'v>) -> bool {
     match node.kind() {
         "UnaryExpression" => {
-            let dropped = node.node("argument").filter(|_| node.text("operator").as_deref() == Some("delete"));
+            let dropped = node
+                .node("argument")
+                .filter(|_| node.text("operator").as_deref() == Some("delete"));
             dropped.is_some_and(|target| drops_variable(env, target, is_environment))
         }
         "AssignmentExpression" => node
@@ -91,8 +104,10 @@ fn cleans<'v>(env: Env<'_, '_, 'v>, node: Node<'v>, is_environment: IsEnvironmen
 /// `cleansProcess`: whether the file takes git's variables out of `process.env`, or calls a function named after it.
 pub fn cleans_process<'v>(env: Env<'_, '_, 'v>, program: Node<'v>) -> bool {
     let handled = names_git_variables(env.source);
-    let is_environment =
-        |node: Node<'v>| env.resolve_constant(Some(node)).is_some_and(|node| is_process_member(node, "env"));
+    let is_environment = |node: Node<'v>| {
+        env.resolve_constant(Some(node))
+            .is_some_and(|node| is_process_member(node, "env"))
+    };
     program.view.nodes().any(|node| {
         if node.is("CallExpression") {
             let name = called_name(node);
@@ -111,11 +126,16 @@ fn sets_git_variables<'v>(env: Env<'_, '_, 'v>, environment: Node<'v>) -> bool {
     let mut index = 0;
     while let Some(value) = objects.get(index).copied() {
         index += 1;
-        if handles(env, value) || (value.is("CallExpression") && (is_cleaning_name(&called_name(value)) || helper_handles(env, value))) {
+        if handles(env, value)
+            || (value.is("CallExpression") && (is_cleaning_name(&called_name(value)) || helper_handles(env, value)))
+        {
             return true;
         }
         if value.is("ObjectExpression") {
-            let spreads = value.nodes("properties").into_iter().filter(|entry| entry.is("SpreadElement"));
+            let spreads = value
+                .nodes("properties")
+                .into_iter()
+                .filter(|entry| entry.is("SpreadElement"));
             for spread in spreads.filter_map(|entry| env.resolve_constant(entry.node("argument"))) {
                 if !objects.contains(&spread) {
                     objects.push(spread);
@@ -130,7 +150,12 @@ fn is_cleaned_later<'v>(env: Env<'_, '_, 'v>, environment: Node<'v>) -> bool {
     let Some(variable) = variable_of(env.scopes, environment).filter(|_| environment.is("Identifier")) else {
         return false;
     };
-    let uses: Vec<Node> = env.scopes.references(variable).into_iter().map(|reference| reference.identifier).collect();
+    let uses: Vec<Node> = env
+        .scopes
+        .references(variable)
+        .into_iter()
+        .map(|reference| reference.identifier)
+        .collect();
     uses.iter().any(|used| {
         let parent = used.parent();
         let member = parent.filter(|parent| parent.is("MemberExpression"));

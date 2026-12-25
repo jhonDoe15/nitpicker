@@ -20,7 +20,9 @@ static PLANS: Mutex<Vec<Arc<Plan>>> = Mutex::new(Vec::new());
 /// The plan used longest ago is dropped first.
 pub fn of(selected: Option<&[String]>, test_only: bool) -> Arc<Plan> {
     let mut plans = PLANS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let known = plans.iter().position(|plan| plan.test_only == test_only && plan.selected.as_deref() == selected);
+    let known = plans
+        .iter()
+        .position(|plan| plan.test_only == test_only && plan.selected.as_deref() == selected);
     let plan = known.map_or_else(|| Arc::new(made(selected, test_only)), |at| plans.remove(at));
     if plans.len() >= KEPT {
         plans.remove(0);
@@ -40,7 +42,13 @@ fn made(selected: Option<&[String]>, test_only: bool) -> Plan {
     let checks: Vec<_> = CHECKS.iter().filter(|(names, ..)| wanted(names)).collect();
     let dispatch = Dispatch::of(checks.iter().map(|(.., kinds)| *kinds));
     let file_checks = FILE_CHECKS.iter().filter(|(names, _)| wanted(names)).collect();
-    Plan { selected: selected.map(<[String]>::to_vec), test_only, checks, dispatch, file_checks }
+    Plan {
+        selected: selected.map(<[String]>::to_vec),
+        test_only,
+        checks,
+        dispatch,
+        file_checks,
+    }
 }
 
 #[cfg(test)]
@@ -54,11 +62,17 @@ mod tests {
     fn a_later_run_builds_no_table_of_its_own() {
         let tables = || {
             TABLES.set(0);
-            let files = [("A.java", "package p; class A {}".into()), ("B.java", "package p; class B {}".into())];
+            let files = [
+                ("A.java", "package p; class A {}".into()),
+                ("B.java", "package p; class B {}".into()),
+            ];
             run("one-plan", &files, &ErrorProne);
             TABLES.get()
         };
-        assert!((0..20).any(|_| tables() == 0), "other tests may push the plan out now and then, not every time");
+        assert!(
+            (0..20).any(|_| tables() == 0),
+            "other tests may push the plan out now and then, not every time"
+        );
     }
 
     #[test]

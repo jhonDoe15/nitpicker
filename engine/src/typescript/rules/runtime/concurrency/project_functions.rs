@@ -42,7 +42,9 @@ impl<'c, 's, 'a, 'v> ProjectFunctions<'c, 's, 'a, 'v> {
         }?;
         let effects = match written {
             Some(_) => self.state.call_effects(&mut types, &node).as_ref().clone(),
-            None => self.state.reference_effects(&mut types, &node, self.env.text(skipped(call.callee()?))),
+            None => self
+                .state
+                .reference_effects(&mut types, &node, self.env.text(skipped(call.callee()?))),
         };
         let (tag, kind) = KINDS.into_iter().find(|(tag, _)| get(&effects, tag).is_some())?;
         let path = get(&effects, tag)?;
@@ -57,7 +59,11 @@ impl<'c, 's, 'a, 'v> ProjectFunctions<'c, 's, 'a, 'v> {
     pub fn finish(self) -> bool {
         let mut types = self.types.borrow_mut();
         let refused = types.refused.is_some();
-        types.put_store(if refused { self.state.after_refusal() } else { self.state });
+        types.put_store(if refused {
+            self.state.after_refusal()
+        } else {
+            self.state
+        });
         refused
     }
 }

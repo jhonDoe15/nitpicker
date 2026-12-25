@@ -105,7 +105,11 @@ impl Resolver {
             return Err(());
         }
         for entry in mapping {
-            let star = if entry.pattern == name { Some(String::new()) } else { match_star(&entry.pattern, name) };
+            let star = if entry.pattern == name {
+                Some(String::new())
+            } else {
+                match_star(&entry.pattern, name)
+            };
             let Some(star) = star else { continue };
             if star.contains('$') {
                 return Err(());
@@ -147,7 +151,10 @@ impl Resolver {
             }
         }
         let index = base.join("index");
-        let indexed = self.extensions.iter().any(|extension| with_extension(&index, extension).is_file());
+        let indexed = self
+            .extensions
+            .iter()
+            .any(|extension| with_extension(&index, extension).is_file());
         Ok(indexed.then(|| base.to_path_buf()))
     }
 }

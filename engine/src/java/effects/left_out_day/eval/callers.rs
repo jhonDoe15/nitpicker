@@ -53,7 +53,14 @@ fn find(program: &Program, flows: &[Rc<MethodFlow>]) -> Callers {
         for index in 0..flow.len() {
             if let Some(member) = flow.call(index) {
                 let fixed = flow.is(index, INVOKESTATIC) || flow.is(index, INVOKESPECIAL);
-                add(member, fixed, &Caller { flow: flow.clone(), index });
+                add(
+                    member,
+                    fixed,
+                    &Caller {
+                        flow: flow.clone(),
+                        index,
+                    },
+                );
             }
         }
     }
@@ -64,7 +71,14 @@ fn find(program: &Program, flows: &[Rc<MethodFlow>]) -> Callers {
             continue;
         }
         let flow = program.flow(&function.class, function.method);
-        add(&function.runs, true, &Caller { flow, index: function.index });
+        add(
+            &function.runs,
+            true,
+            &Caller {
+                flow,
+                index: function.index,
+            },
+        );
     }
     found
 }
@@ -81,7 +95,9 @@ impl Eval<'_> {
     }
 
     pub fn is_entry(&self, flow: &MethodFlow) -> bool {
-        flow.def().annotations().any(|one| ENTRIES.iter().any(|end| one.desc.ends_with(end)))
+        flow.def()
+            .annotations()
+            .any(|one| ENTRIES.iter().any(|end| one.desc.ends_with(end)))
     }
 
     pub fn may_be_called_from_outside(&self, flow: &MethodFlow) -> bool {

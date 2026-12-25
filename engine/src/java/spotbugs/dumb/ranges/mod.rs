@@ -10,12 +10,12 @@ pub mod known;
 mod strings;
 
 use super::super::Context;
-use super::found::{Found, Findings};
+use super::found::{Findings, Found};
 use super::numbers::compares::int_text;
 use super::numbers::values::local_value;
+use crate::engine::source::parent;
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::unwrap;
-use crate::engine::source::parent;
 use known::Known;
 use tree_sitter::Node;
 
@@ -55,7 +55,10 @@ pub fn shown(value: i32) -> String {
 pub fn dropped(context: &Context, node: Node) -> bool {
     let mut inner = node;
     while let Some(above) = parent(inner) {
-        if matches!(above.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body") {
+        if matches!(
+            above.kind(),
+            "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body"
+        ) {
             return false;
         }
         let branches = match above.kind() {
@@ -64,10 +67,15 @@ pub fn dropped(context: &Context, node: Node) -> bool {
             _ => None,
         };
         if let Some((yes, no)) = branches
-            && let Some(taken) = above.child_by_field_name("condition").and_then(|condition| constant_condition(context, condition))
+            && let Some(taken) = above
+                .child_by_field_name("condition")
+                .and_then(|condition| constant_condition(context, condition))
         {
             let side = if taken { no } else { yes };
-            if above.child_by_field_name(side).is_some_and(|branch| branch.id() == inner.id()) {
+            if above
+                .child_by_field_name(side)
+                .is_some_and(|branch| branch.id() == inner.id())
+            {
                 return true;
             }
         }
@@ -82,8 +90,12 @@ fn constant_condition(context: &Context, condition: Node) -> Option<bool> {
         return Some(taken);
     }
     let value = local_value(context, unwrap(condition))?;
-    let declaration = parent(value).and_then(parent).filter(|declaration| declaration.kind() == "local_variable_declaration")?;
-    has_modifier(declaration, "final").then(|| context.resolver.constant_boolean(value)).flatten()
+    let declaration = parent(value)
+        .and_then(parent)
+        .filter(|declaration| declaration.kind() == "local_variable_declaration")?;
+    has_modifier(declaration, "final")
+        .then(|| context.resolver.constant_boolean(value))
+        .flatten()
 }
 
 pub struct Out<'a> {
@@ -100,12 +112,37 @@ pub struct Out<'a> {
 
 pub fn add<'a>(found: &mut Findings<'a>, out: Out<'a>) {
     let detail = format!("{}|{:?}|{}", out.value, out.broke, out.called);
-    let Out { pattern, node, line, message, place, arguments, .. } = out;
-    found.add_keyed(Found { pattern, node, line, priority: 2, message, place, arguments }, detail);
+    let Out {
+        pattern,
+        node,
+        line,
+        message,
+        place,
+        arguments,
+        ..
+    } = out;
+    found.add_keyed(
+        Found {
+            pattern,
+            node,
+            line,
+            priority: 2,
+            message,
+            place,
+            arguments,
+        },
+        detail,
+    );
 }
 
 pub fn check<'a>(context: &Context<'a>, known: &Known<'_, 'a>, own: &str, node: Node<'a>, found: &mut Findings<'a>) {
-    if !context.wants(PATTERNS) || !matches!(node.kind(), "array_access" | "method_invocation" | "object_creation_expression") || dropped(context, node) {
+    if !context.wants(PATTERNS)
+        || !matches!(
+            node.kind(),
+            "array_access" | "method_invocation" | "object_creation_expression"
+        )
+        || dropped(context, node)
+    {
         return;
     }
     match node.kind() {

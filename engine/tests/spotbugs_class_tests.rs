@@ -18,7 +18,8 @@ fn findings(source: &str) -> Vec<(String, u64)> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<(String, u64)> = report["findings"]
         .as_array()
@@ -130,6 +131,18 @@ public class Gate {
 /// Class-variable casts (46, 53) keep their findings; the private method (85) has none.
 #[test]
 fn class_is_instance_narrows_like_instanceof() {
-    let expected = [("BC_IMPOSSIBLE_CAST", 38), ("BC_IMPOSSIBLE_CAST", 59), ("BC_UNCONFIRMED_CAST", 22), ("BC_UNCONFIRMED_CAST", 46), ("BC_UNCONFIRMED_CAST", 53)];
-    assert_eq!(findings(GATE), expected.iter().map(|(rule, line)| (rule.to_string(), *line)).collect::<Vec<_>>());
+    let expected = [
+        ("BC_IMPOSSIBLE_CAST", 38),
+        ("BC_IMPOSSIBLE_CAST", 59),
+        ("BC_UNCONFIRMED_CAST", 22),
+        ("BC_UNCONFIRMED_CAST", 46),
+        ("BC_UNCONFIRMED_CAST", 53),
+    ];
+    assert_eq!(
+        findings(GATE),
+        expected
+            .iter()
+            .map(|(rule, line)| (rule.to_string(), *line))
+            .collect::<Vec<_>>()
+    );
 }

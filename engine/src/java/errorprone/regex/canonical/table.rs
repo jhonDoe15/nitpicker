@@ -33,7 +33,9 @@ pub(super) struct Table {
 }
 
 fn hex(text: &str) -> Vec<u32> {
-    text.split(' ').filter_map(|part| u32::from_str_radix(part, 16).ok()).collect()
+    text.split(' ')
+        .filter_map(|part| u32::from_str_radix(part, 16).ok())
+        .collect()
 }
 
 fn tables() -> &'static Vec<Table> {
@@ -42,10 +44,15 @@ fn tables() -> &'static Vec<Table> {
         let mut tables: Vec<Table> = (FIRST_JDK..=LAST_JDK).map(|_| Table::default()).collect();
         for line in include_str!("canonical.tsv").lines() {
             let parts: Vec<&str> = line.split('\t').collect();
-            let [point, kind, class, decomposed, pair, first, last] = parts[..] else { continue };
-            let (Ok(point), Ok(class), Ok(first), Ok(last)) =
-                (u32::from_str_radix(point, 16), class.parse::<u8>(), first.parse::<u32>(), last.parse::<u32>())
-            else {
+            let [point, kind, class, decomposed, pair, first, last] = parts[..] else {
+                continue;
+            };
+            let (Ok(point), Ok(class), Ok(first), Ok(last)) = (
+                u32::from_str_radix(point, 16),
+                class.parse::<u8>(),
+                first.parse::<u32>(),
+                last.parse::<u32>(),
+            ) else {
                 continue;
             };
             let kind = match kind {
@@ -57,7 +64,14 @@ fn tables() -> &'static Vec<Table> {
             let pair = hex(pair);
             for jdk in first.max(FIRST_JDK)..=last.min(LAST_JDK) {
                 let table = &mut tables[(jdk - FIRST_JDK) as usize];
-                table.points.insert(point, Point { kind, class, decomposed: hex(decomposed) });
+                table.points.insert(
+                    point,
+                    Point {
+                        kind,
+                        class,
+                        decomposed: hex(decomposed),
+                    },
+                );
                 if let [first, second] = pair[..] {
                     table.composites.insert((first, second), point);
                 }
@@ -69,7 +83,9 @@ fn tables() -> &'static Vec<Table> {
 
 /// The table of a JDK the data covers.
 pub(super) fn table(jdk: u32) -> Option<&'static Table> {
-    (FIRST_JDK..=LAST_JDK).contains(&jdk).then(|| &tables()[(jdk - FIRST_JDK) as usize])
+    (FIRST_JDK..=LAST_JDK)
+        .contains(&jdk)
+        .then(|| &tables()[(jdk - FIRST_JDK) as usize])
 }
 
 fn hangul(point: u32) -> bool {
@@ -108,7 +124,9 @@ impl Table {
         }
         let mut at = 0;
         while at < out.len() {
-            let end = (at..out.len()).find(|end| self.class(out[*end]) == 0).unwrap_or(out.len());
+            let end = (at..out.len())
+                .find(|end| self.class(out[*end]) == 0)
+                .unwrap_or(out.len());
             out[at..end].sort_by_key(|point| self.class(*point));
             at = end + 1;
         }

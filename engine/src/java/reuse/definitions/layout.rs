@@ -112,7 +112,9 @@ impl<'a> Layout<'a> {
     }
 
     fn first_at(&self, range: Range, texts: &[&str]) -> Option<usize> {
-        self.top_level(range).into_iter().find(|index| texts.contains(&self.text(*index)))
+        self.top_level(range)
+            .into_iter()
+            .find(|index| texts.contains(&self.text(*index)))
     }
 
     fn name_end(&self, from: usize) -> usize {
@@ -125,7 +127,11 @@ impl<'a> Layout<'a> {
 
     fn annotation_end(&self, at: usize) -> usize {
         let name = self.name_end(if self.text(at + 1) == "[" { at + 1 } else { at + 2 });
-        if matches!(self.text(name), "(" | "[") { self.skip_nested(name) + 1 } else { name }
+        if matches!(self.text(name), "(" | "[") {
+            self.skip_nested(name) + 1
+        } else {
+            name
+        }
     }
 
     fn starts_annotation(&self, index: usize) -> bool {
@@ -143,7 +149,13 @@ impl<'a> Layout<'a> {
 
     /// The body between the first top-level `{` of a member and its closing brace.
     pub fn body_of(&self, member: Member) -> Option<Range> {
-        let open = self.first_at(Range { from: member.start, to: member.end }, &["{"])?;
+        let open = self.first_at(
+            Range {
+                from: member.start,
+                to: member.end,
+            },
+            &["{"],
+        )?;
         let to = self.closing(open).map_or(open + 1, |close| close.max(open + 1));
         Some(Range { from: open + 1, to })
     }
@@ -151,7 +163,11 @@ impl<'a> Layout<'a> {
     /// The tokens after the first top-level `=` of a member, without its closing `;`.
     pub fn initializer(&self, range: Range) -> &'a [Token] {
         let tokens = self.tokens;
-        let end = if range.to > 0 && self.text(range.to - 1) == ";" { range.to - 1 } else { range.to };
+        let end = if range.to > 0 && self.text(range.to - 1) == ";" {
+            range.to - 1
+        } else {
+            range.to
+        };
         match self.first_at(range, &["="]) {
             Some(assign) if assign + 1 < end => &tokens[assign + 1..end],
             _ => &[],
@@ -184,7 +200,9 @@ impl<'a> Layout<'a> {
     }
 
     fn is_initializer_brace(&self, start: usize, index: usize) -> bool {
-        self.top_level(Range { from: start, to: index }).into_iter().any(|at| matches!(self.text(at), "=" | "->"))
+        self.top_level(Range { from: start, to: index })
+            .into_iter()
+            .any(|at| matches!(self.text(at), "=" | "->"))
     }
 
     fn modifiers(&self, from: usize) -> (BTreeSet<String>, usize) {
@@ -239,15 +257,31 @@ impl<'a> Layout<'a> {
         if let Some(kind) = java_type(text) {
             return info(Some(kind), self.token_name(index + 1), true, None);
         }
-        let mark = self.first_at(Range { from: index, to: member.end }, &JAVA_MEMBER_MARKS);
+        let mark = self.first_at(
+            Range {
+                from: index,
+                to: member.end,
+            },
+            &JAVA_MEMBER_MARKS,
+        );
         if let Some(paren) = mark.filter(|mark| self.text(*mark) == "(") {
             let name = paren.checked_sub(1).and_then(|before| self.token_name(before));
             return info(Some("function"), name, false, Some(paren));
         }
         let to = mark.unwrap_or(member.end);
-        let name = (index..to.min(self.tokens.len())).rev().find(|at| self.tokens[*at].kind == "identifier");
-        let several = self.declares_several(Range { from: index, to: member.end });
-        info(Some(if several { "fields" } else { "field" }), name.and_then(|at| self.token_name(at)), false, None)
+        let name = (index..to.min(self.tokens.len()))
+            .rev()
+            .find(|at| self.tokens[*at].kind == "identifier");
+        let several = self.declares_several(Range {
+            from: index,
+            to: member.end,
+        });
+        info(
+            Some(if several { "fields" } else { "field" }),
+            name.and_then(|at| self.token_name(at)),
+            false,
+            None,
+        )
     }
 }
 
@@ -309,7 +343,11 @@ fn dotted_name(layout: &Layout, index: usize) -> (Vec<String>, usize) {
         }
         position += 2;
     }
-    let end = if is_name_part(tokens.get(position)) { position + 1 } else { index.max(position.saturating_sub(1)) };
+    let end = if is_name_part(tokens.get(position)) {
+        position + 1
+    } else {
+        index.max(position.saturating_sub(1))
+    };
     (parts, end)
 }
 
@@ -320,13 +358,29 @@ fn import_at(layout: &Layout, index: usize) -> (ImportEntry, usize) {
     if wildcard {
         parts.pop();
     }
-    let aliased = layout.text(end) == "as" && layout.tokens.get(end + 1).is_some_and(|token| token.kind == "identifier");
+    let aliased = layout.text(end) == "as"
+        && layout
+            .tokens
+            .get(end + 1)
+            .is_some_and(|token| token.kind == "identifier");
     let alias = aliased.then(|| layout.text(end + 1).to_string());
-    (ImportEntry { path: parts.join("."), wildcard, is_static, alias }, if aliased { end + 2 } else { end })
+    (
+        ImportEntry {
+            path: parts.join("."),
+            wildcard,
+            is_static,
+            alias,
+        },
+        if aliased { end + 2 } else { end },
+    )
 }
 
 pub fn read_header(layout: &Layout) -> Header {
-    let mut header = Header { package_name: String::new(), imports: Vec::new(), end: 0 };
+    let mut header = Header {
+        package_name: String::new(),
+        imports: Vec::new(),
+        end: 0,
+    };
     let mut position = 0;
     loop {
         let index = layout.annotations_end(position);

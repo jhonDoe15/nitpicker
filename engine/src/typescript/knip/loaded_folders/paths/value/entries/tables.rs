@@ -1,12 +1,14 @@
 //! The values of a table: an object or a list whose entry a run picks, as in `TABLE[name]` or `Object.values(TABLE)`.
-use crate::typescript::knip::loaded_folders::paths::module::{key_name, literal};
-use crate::typescript::knip::loaded_folders::paths::shape::is_frozen;
-use crate::typescript::knip::loaded_folders::paths::text::Text;
 use super::super::many::{both, unknown};
 use super::super::state::Part;
 use super::super::{MAX_DEPTH, Reader, Texts};
+use crate::typescript::knip::loaded_folders::paths::module::{key_name, literal};
+use crate::typescript::knip::loaded_folders::paths::shape::is_frozen;
+use crate::typescript::knip::loaded_folders::paths::text::Text;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{ArrayExpression, BindingPattern, CallExpression, ComputedMemberExpression, Expression, ObjectPropertyKind};
+use oxc_ast::ast::{
+    ArrayExpression, BindingPattern, CallExpression, ComputedMemberExpression, Expression, ObjectPropertyKind,
+};
 use oxc_semantic::SymbolId;
 
 /// What is asked of each entry.
@@ -31,7 +33,9 @@ impl Ask<'_> {
 /// The place in a list that a written number names.
 fn place(key: &Expression) -> Option<usize> {
     match key.get_inner_expression() {
-        Expression::NumericLiteral(number) if number.value >= 0.0 && number.value.fract() == 0.0 => Some(number.value as usize),
+        Expression::NumericLiteral(number) if number.value >= 0.0 && number.value.fract() == 0.0 => {
+            Some(number.value as usize)
+        }
         _ => None,
     }
 }
@@ -43,8 +47,13 @@ impl<'b> Reader<'_, 'b> {
             Some(key) => self.field(&member.object, &key, depth),
             None => match place(&member.expression).zip(self.lists(&member.object)) {
                 Some((at, lists)) => {
-                    let found = lists.into_iter().filter_map(|list| list.elements.get(at)?.as_expression());
-                    found.map(|element| self.read(element, depth + 1)).reduce(both).unwrap_or_default()
+                    let found = lists
+                        .into_iter()
+                        .filter_map(|list| list.elements.get(at)?.as_expression());
+                    found
+                        .map(|element| self.read(element, depth + 1))
+                        .reduce(both)
+                        .unwrap_or_default()
                 }
                 None => self.entries_of(&member.object, Ask::Value, depth),
             },
@@ -54,20 +63,26 @@ impl<'b> Reader<'_, 'b> {
     /// The lists that `LIST` or `TABLE[key]` can stand for, when each is written out in this module and never changed.
     fn lists(&self, table: &'b Expression<'b>) -> Option<Vec<&'b ArrayExpression<'b>>> {
         let list = |value: &'b Expression<'b>| match self.constant_value(value)? {
-            Expression::ArrayExpression(list) => list.elements.iter().all(|each| each.is_expression()).then_some(&**list),
+            Expression::ArrayExpression(list) => {
+                list.elements.iter().all(|each| each.is_expression()).then_some(&**list)
+            }
             _ => None,
         };
         let Expression::ComputedMemberExpression(member) = table.get_inner_expression() else {
             return list(table).map(|list| vec![list]);
         };
-        let Expression::ObjectExpression(fields) = self.constant_value(&member.object)? else { return None };
+        let Expression::ObjectExpression(fields) = self.constant_value(&member.object)? else {
+            return None;
+        };
         let key = literal(&member.expression);
         let entries = fields.properties.iter().map(|property| match property {
             ObjectPropertyKind::ObjectProperty(property) => Some(property),
             ObjectPropertyKind::SpreadProperty(_) => None,
         });
         let entries: Vec<_> = entries.collect::<Option<_>>()?;
-        let picked = entries.into_iter().filter(|property| key.is_none() || key == key_name(&property.key));
+        let picked = entries
+            .into_iter()
+            .filter(|property| key.is_none() || key == key_name(&property.key));
         picked.map(|property| list(&property.value)).collect()
     }
 
@@ -80,9 +95,11 @@ impl<'b> Reader<'_, 'b> {
                 let steady = self.module.changes(symbol).next().is_none() && self.module.added(symbol).is_empty();
                 steady.then(|| made.get_inner_expression())
             }
-            Expression::CallExpression(call) if is_frozen(call) => {
-                call.arguments.first()?.as_expression().map(|table| table.get_inner_expression())
-            }
+            Expression::CallExpression(call) if is_frozen(call) => call
+                .arguments
+                .first()?
+                .as_expression()
+                .map(|table| table.get_inner_expression()),
             other => Some(other),
         }
     }
@@ -104,9 +121,15 @@ impl<'b> Reader<'_, 'b> {
         list: &'b Expression<'b>,
         depth: usize,
     ) -> Option<Texts> {
-        let BindingPattern::ArrayPattern(pair) = pattern else { return None };
-        let Expression::CallExpression(call) = list.get_inner_expression() else { return None };
-        let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else { return None };
+        let BindingPattern::ArrayPattern(pair) = pattern else {
+            return None;
+        };
+        let Expression::CallExpression(call) = list.get_inner_expression() else {
+            return None;
+        };
+        let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else {
+            return None;
+        };
         let is_object = matches!(&member.object, Expression::Identifier(owner) if owner.name == "Object");
         if !is_object || member.property.name != "entries" {
             return None;
@@ -115,7 +138,11 @@ impl<'b> Reader<'_, 'b> {
             let id = element.as_ref().and_then(|element| element.get_binding_identifier());
             id.is_some_and(|id| id.symbol_id.get() == Some(symbol))
         };
-        let ask = if pair.elements.iter().position(is_bound)? == 0 { Ask::Key } else { Ask::Value };
+        let ask = if pair.elements.iter().position(is_bound)? == 0 {
+            Ask::Key
+        } else {
+            Ask::Value
+        };
         Some(self.entries_of(call.arguments.first()?.as_expression()?, ask, depth + 1))
     }
 
@@ -164,7 +191,10 @@ impl<'b> Reader<'_, 'b> {
                 _ => None,
             };
             let is_table = made.is_some_and(|made| {
-                matches!(made.get_inner_expression(), Expression::ObjectExpression(_) | Expression::CallExpression(_))
+                matches!(
+                    made.get_inner_expression(),
+                    Expression::ObjectExpression(_) | Expression::CallExpression(_)
+                )
             });
             match (made, ask) {
                 (Some(made), _) if is_table && self.module.assignments(symbol).is_some_and(|set| set.is_empty()) => {

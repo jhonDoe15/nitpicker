@@ -11,7 +11,12 @@ pub(super) fn mask_variables_named_when(text: &str, code: &Code, bytes: &mut Opt
     static OPENING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:case|instanceof)\b").expect("pattern"));
     let code = code.bytes();
     for opening in OPENING.find_iter(text).filter(|opening| code[opening.start()]) {
-        let mut reader = Reader { text, code, at: opening.end(), named: Vec::new() };
+        let mut reader = Reader {
+            text,
+            code,
+            at: opening.end(),
+            named: Vec::new(),
+        };
         reader.pattern();
         for at in reader.named {
             bytes.get_or_insert_with(|| text.as_bytes().to_vec())[at + WHEN.len() - 1] = b'_';
@@ -108,7 +113,9 @@ impl<'t> Reader<'t> {
         let start = self.next();
         let text = self.text;
         let rest = &text[start..];
-        let length = rest.find(|part: char| !(part.is_alphanumeric() || matches!(part, '_' | '$'))).unwrap_or(rest.len());
+        let length = rest
+            .find(|part: char| !(part.is_alphanumeric() || matches!(part, '_' | '$')))
+            .unwrap_or(rest.len());
         self.at += length;
         (length > 0).then(|| &rest[..length])
     }

@@ -11,7 +11,8 @@ pub struct Touched {
 }
 
 fn words(text: &str) -> impl Iterator<Item = String> {
-    text.split(|letter: char| !(letter.is_alphanumeric() || letter == '_')).map(str::to_string)
+    text.split(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
+        .map(str::to_string)
 }
 
 fn changeable(file: &SourceFile, node: Node) -> bool {
@@ -55,13 +56,20 @@ impl Touched {
         let text = |node: Node| &file.text[node.byte_range()];
         match node.kind() {
             "field_expression" if changeable(file, node) => {
-                self.fields.extend(node.child_by_field_name("field").map(|it| text(it).to_string()));
+                self.fields
+                    .extend(node.child_by_field_name("field").map(|it| text(it).to_string()));
             }
             "struct_expression" | "struct_pattern" => {
-                let named = node.child_by_field_name("name").or_else(|| node.child_by_field_name("type"));
+                let named = node
+                    .child_by_field_name("name")
+                    .or_else(|| node.child_by_field_name("type"));
                 let named = named.map(|it| base(text(it)));
                 let holder = ancestor(node, &["impl_item"]).and_then(|it| it.child_by_field_name("type"));
-                let named = if named == Some("Self") { holder.map(|it| base(text(it))) } else { named };
+                let named = if named == Some("Self") {
+                    holder.map(|it| base(text(it)))
+                } else {
+                    named
+                };
                 self.names.extend(named.map(str::to_string));
             }
             "macro_invocation" | "macro_definition" => {
@@ -70,7 +78,10 @@ impl Touched {
             }
             "call_expression" => {
                 let called = node.child_by_field_name("function").map_or("", text);
-                if ["swap", "replace", "take"].iter().any(|it| called.ends_with(&format!("mem::{it}"))) {
+                if ["swap", "replace", "take"]
+                    .iter()
+                    .any(|it| called.ends_with(&format!("mem::{it}")))
+                {
                     self.names.extend(words(&file.text));
                 }
             }

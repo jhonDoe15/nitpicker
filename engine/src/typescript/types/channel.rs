@@ -1,11 +1,11 @@
 //! The pipe to the API server: MessagePack tuples `[kind, method, payload]` with a JSON or binary payload.
+use super::silence::{self, Watch};
 use std::collections::HashMap;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use super::silence::{self, Watch};
 
 const REQUEST: u8 = 1;
 const RESPONSE: u8 = 4;
@@ -46,7 +46,11 @@ impl Channel {
         Channel::start_within(silence::LIMIT, executable, directory)
     }
 
-    pub(super) fn start_within(silence_limit: Duration, executable: &Path, directory: &Path) -> std::io::Result<Channel> {
+    pub(super) fn start_within(
+        silence_limit: Duration,
+        executable: &Path,
+        directory: &Path,
+    ) -> std::io::Result<Channel> {
         let mut command = Command::new(executable);
         if let Some((name, value)) = collector_setting(std::env::var_os(GOGC_NAME)) {
             command.env(name, value);
@@ -63,7 +67,19 @@ impl Channel {
         let output = BufReader::with_capacity(1 << 16, child.stdout.take().expect("stdout"));
         let child = Arc::new(Mutex::new(child));
         let watch = Watch::over(Arc::clone(&child), silence_limit);
-        Ok(Channel { child, input, output, watch, requests: 0, round_trips: 0, sent: 0, received: 0, waited: Duration::ZERO, by_method: HashMap::new(), broken: false })
+        Ok(Channel {
+            child,
+            input,
+            output,
+            watch,
+            requests: 0,
+            round_trips: 0,
+            sent: 0,
+            received: 0,
+            waited: Duration::ZERO,
+            by_method: HashMap::new(),
+            broken: false,
+        })
     }
 
     /// Marks the server as no longer fit for more questions, for a failure the channel itself cannot see.
@@ -73,7 +89,11 @@ impl Channel {
 
     /// Whether the server still runs and every question so far got its answer, so it can take more.
     pub fn is_usable(&mut self) -> bool {
-        !self.broken && self.child.lock().is_ok_and(|mut child| matches!(child.try_wait(), Ok(None)))
+        !self.broken
+            && self
+                .child
+                .lock()
+                .is_ok_and(|mut child| matches!(child.try_wait(), Ok(None)))
     }
 
     pub fn request(&mut self, method: &str, payload: &[u8]) -> Result<Vec<u8>, String> {
@@ -87,7 +107,12 @@ impl Channel {
         self.sent += payload.len() as u64;
         let spent = started.elapsed();
         self.waited += spent;
-        self.tally(method, 1, spent, if answer.0 == RESPONSE { answer.1.len() as u64 } else { 0 });
+        self.tally(
+            method,
+            1,
+            spent,
+            if answer.0 == RESPONSE { answer.1.len() as u64 } else { 0 },
+        );
         match answer {
             (RESPONSE, body) => {
                 self.received += body.len() as u64;
@@ -111,7 +136,11 @@ impl Channel {
         self.sent += payloads.iter().map(|payload| payload.len() as u64).sum::<u64>();
         let spent = started.elapsed();
         self.waited += spent;
-        let received = answers.iter().filter(|(kind, _)| *kind == RESPONSE).map(|(_, body)| body.len() as u64).sum();
+        let received = answers
+            .iter()
+            .filter(|(kind, _)| *kind == RESPONSE)
+            .map(|(_, body)| body.len() as u64)
+            .sum();
         self.tally(method, payloads.len() as u64, spent, received);
         answers
             .into_iter()
@@ -130,7 +159,9 @@ impl Channel {
         if !self.by_method.contains_key(method) {
             self.by_method.insert(method.to_string(), MethodTotals::default());
         }
-        let Some(totals) = self.by_method.get_mut(method) else { return };
+        let Some(totals) = self.by_method.get_mut(method) else {
+            return;
+        };
         totals.questions += questions;
         totals.waited += waited;
         totals.received += received;
@@ -138,12 +169,20 @@ impl Channel {
 
     fn exchange(&mut self, method: &str, payload: &[u8]) -> std::io::Result<(u8, Vec<u8>)> {
         self.watch.heard();
-        let answer = write_request(&mut self.input, method, payload).and_then(|()| self.input.flush()).and_then(|()| read_answer(&mut self.output));
+        let answer = write_request(&mut self.input, method, payload)
+            .and_then(|()| self.input.flush())
+            .and_then(|()| read_answer(&mut self.output));
         self.watch.done(answer)
     }
 
     fn many(&mut self, method: &str, payloads: &[Vec<u8>]) -> std::io::Result<Vec<(u8, Vec<u8>)>> {
-        let Channel { child, input, output, watch, .. } = self;
+        let Channel {
+            child,
+            input,
+            output,
+            watch,
+            ..
+        } = self;
         watch.heard();
         let answers = std::thread::scope(|scope| {
             let writer = scope.spawn(move || -> std::io::Result<()> {
@@ -152,13 +191,18 @@ impl Channel {
                 }
                 input.flush()
             });
-            let answers: std::io::Result<Vec<(u8, Vec<u8>)>> = payloads.iter().map(|_| read_answer(output).inspect(|_| watch.heard())).collect();
+            let answers: std::io::Result<Vec<(u8, Vec<u8>)>> = payloads
+                .iter()
+                .map(|_| read_answer(output).inspect(|_| watch.heard()))
+                .collect();
             if answers.is_err() {
                 if let Ok(mut child) = child.lock() {
                     let _ = child.kill();
                 }
             }
-            let written = writer.join().unwrap_or_else(|_| Err(std::io::Error::other("the writer stopped")));
+            let written = writer
+                .join()
+                .unwrap_or_else(|_| Err(std::io::Error::other("the writer stopped")));
             written.and(answers)
         });
         watch.done(answers)
@@ -169,7 +213,17 @@ impl Channel {
 fn method_lines(by_method: &HashMap<String, MethodTotals>) -> Vec<String> {
     let mut methods: Vec<(&String, &MethodTotals)> = by_method.iter().collect();
     methods.sort_by(|left, right| right.1.waited.cmp(&left.1.waited).then_with(|| left.0.cmp(right.0)));
-    methods.into_iter().map(|(method, totals)| format!("{method}\t{}\t{}\t{}", totals.questions, totals.waited.as_millis(), totals.received)).collect()
+    methods
+        .into_iter()
+        .map(|(method, totals)| {
+            format!(
+                "{method}\t{}\t{}\t{}",
+                totals.questions,
+                totals.waited.as_millis(),
+                totals.received
+            )
+        })
+        .collect()
 }
 
 fn write_request(input: &mut impl Write, method: &str, payload: &[u8]) -> std::io::Result<()> {
@@ -253,8 +307,22 @@ mod tests {
     #[test]
     fn lists_the_methods_that_cost_most_first() {
         let mut by_method = HashMap::new();
-        by_method.insert("cheap".to_string(), MethodTotals { questions: 9, waited: Duration::from_millis(2), received: 10 });
-        by_method.insert("dear".to_string(), MethodTotals { questions: 1, waited: Duration::from_millis(30), received: 5 });
+        by_method.insert(
+            "cheap".to_string(),
+            MethodTotals {
+                questions: 9,
+                waited: Duration::from_millis(2),
+                received: 10,
+            },
+        );
+        by_method.insert(
+            "dear".to_string(),
+            MethodTotals {
+                questions: 1,
+                waited: Duration::from_millis(30),
+                received: 5,
+            },
+        );
         assert_eq!(method_lines(&by_method), ["dear\t1\t30\t5", "cheap\t9\t2\t10"]);
     }
 

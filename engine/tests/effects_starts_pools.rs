@@ -69,10 +69,7 @@ fn a_send_starts_the_listener_that_reads_its_destination() {
             ("message".into(), destination.into())
         );
         let task = text(found[0], "task").replace('/', ".");
-        assert!(
-            task.starts_with(&format!("p.{listener}(")),
-            "{method}: {task}"
-        );
+        assert!(task.starts_with(&format!("p.{listener}(")), "{method}: {task}");
         let path = found[0]["path"].as_array().expect("path");
         assert_eq!(
             path.last().and_then(Value::as_str),
@@ -124,11 +121,7 @@ fn a_start_says_which_pool_runs_it_and_how_many_threads_it_has() {
             "{method}"
         );
         let bounded = threads.parse::<u32>().is_ok();
-        assert_eq!(
-            of("_BoundedStart", &method).len(),
-            usize::from(bounded),
-            "{method}"
-        );
+        assert_eq!(of("_BoundedStart", &method).len(), usize::from(bounded), "{method}");
     }
 }
 
@@ -154,7 +147,11 @@ fn a_size_the_code_can_change_or_does_not_show_is_not_given() {
     for (method, pool) in unsized_ones {
         let found = of("_LeftoverWork", method);
         assert_eq!(found.len(), 1, "{method}: {found:#?}");
-        assert_eq!((text(found[0], "pool"), text(found[0], "threads")), (pool.into(), String::new()), "{method}");
+        assert_eq!(
+            (text(found[0], "pool"), text(found[0], "threads")),
+            (pool.into(), String::new()),
+            "{method}"
+        );
     }
 }
 
@@ -162,14 +159,20 @@ fn a_size_the_code_can_change_or_does_not_show_is_not_given() {
 fn a_field_of_a_parent_class_is_one_pool() {
     for method in ["Tricky.shared", "Tricky.Sub.inherited"] {
         let found = of("_LeftoverWork", method);
-        assert_eq!((text(found[0], "pool"), text(found[0], "threads")), ("field:p/Tricky.shared".into(), "2".into()));
+        assert_eq!(
+            (text(found[0], "pool"), text(found[0], "threads")),
+            ("field:p/Tricky.shared".into(), "2".into())
+        );
     }
 }
 
 #[test]
 fn an_unnamed_async_call_has_no_known_pool_when_other_executor_beans_exist() {
     let found = of("_LeftoverWork", "Service.register");
-    assert_eq!((text(found[0], "pool"), text(found[0], "threads")), ("default".into(), String::new()));
+    assert_eq!(
+        (text(found[0], "pool"), text(found[0], "threads")),
+        ("default".into(), String::new())
+    );
 }
 
 #[test]

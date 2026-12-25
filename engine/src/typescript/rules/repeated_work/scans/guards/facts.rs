@@ -5,7 +5,12 @@ use crate::typescript::rules::repeated_work::plain;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_checks::{callee_name, is_leaving_call, throwing_names};
 
-const LEAVING: &[&str] = &["BreakStatement", "ContinueStatement", "ReturnStatement", "ThrowStatement"];
+const LEAVING: &[&str] = &[
+    "BreakStatement",
+    "ContinueStatement",
+    "ReturnStatement",
+    "ThrowStatement",
+];
 pub const TRUTHY: &str = "truthy";
 pub const FALSY: &str = "falsy";
 
@@ -18,16 +23,28 @@ pub struct Fact<'s> {
 }
 
 pub fn leaves(statement: Node) -> bool {
-    let last = if statement.is("BlockStatement") { statement.nodes("body").last().copied() } else { Some(statement) };
+    let last = if statement.is("BlockStatement") {
+        statement.nodes("body").last().copied()
+    } else {
+        Some(statement)
+    };
     last.is_some_and(|last| LEAVING.contains(&last.kind()))
 }
 
 /// `endsHere`: `leaves`, or a last call that never comes back.
 pub fn ends_here(text: &str, branch: Node) -> bool {
-    let last = if branch.is("BlockStatement") { branch.nodes("body").last().copied() } else { Some(branch) };
-    let call = last.filter(|last| last.is("ExpressionStatement")).and_then(|last| last.node("expression"));
+    let last = if branch.is("BlockStatement") {
+        branch.nodes("body").last().copied()
+    } else {
+        Some(branch)
+    };
+    let call = last
+        .filter(|last| last.is("ExpressionStatement"))
+        .and_then(|last| last.node("expression"));
     leaves(branch)
-        || call.zip(branch.ancestors().last()).is_some_and(|(call, program)| is_leaving_call(call, text, &throwing_names(program)))
+        || call
+            .zip(branch.ancestors().last())
+            .is_some_and(|(call, program)| is_leaving_call(call, text, &throwing_names(program)))
 }
 
 fn opposite(operator: &str) -> &'static str {
@@ -44,12 +61,26 @@ fn opposite(operator: &str) -> &'static str {
 
 fn fact_of<'s>(test: Node<'s>, holds: bool, since: Node<'s>) -> Option<Fact<'s>> {
     if !test.is("BinaryExpression") {
-        return Some(Fact { left: test, operator: if holds { TRUTHY } else { FALSY }.to_string(), right: None, since });
+        return Some(Fact {
+            left: test,
+            operator: if holds { TRUTHY } else { FALSY }.to_string(),
+            right: None,
+            since,
+        });
     }
     let written = test.text("operator")?;
-    let written = if matches!(written.as_ref(), "==" | "!=") { format!("{written}=") } else { written.into_owned() };
+    let written = if matches!(written.as_ref(), "==" | "!=") {
+        format!("{written}=")
+    } else {
+        written.into_owned()
+    };
     let operator = if holds { written } else { opposite(&written).to_string() };
-    Some(Fact { left: test.node("left")?, operator, right: test.node("right"), since })
+    Some(Fact {
+        left: test.node("left")?,
+        operator,
+        right: test.node("right"),
+        since,
+    })
 }
 
 fn facts_of<'s>(test: Node<'s>, holds: bool, since: Node<'s>, facts: &mut Vec<Fact<'s>>) {
@@ -89,14 +120,23 @@ fn enclosing_test(node: Node) -> Option<(Node, bool)> {
 }
 
 fn asserted_facts<'s>(statement: Node<'s>, facts: &mut Vec<Fact<'s>>) {
-    let Some(call) = statement.node("expression").map(plain).filter(|call| call.is("CallExpression")) else { return };
+    let Some(call) = statement
+        .node("expression")
+        .map(plain)
+        .filter(|call| call.is("CallExpression"))
+    else {
+        return;
+    };
     let given = call.nodes("arguments");
     let Some(left) = given.first().copied() else { return };
     match callee_name(call).as_deref() {
         Some("assert" | "invariant" | "ok") => facts_of(left, true, statement, facts),
-        Some("equal" | "strictEqual") => {
-            facts.push(Fact { left, operator: "===".to_string(), right: given.get(1).copied(), since: statement })
-        }
+        Some("equal" | "strictEqual") => facts.push(Fact {
+            left,
+            operator: "===".to_string(),
+            right: given.get(1).copied(),
+            since: statement,
+        }),
         _ => {}
     }
 }
@@ -105,7 +145,9 @@ fn facts_after<'s>(text: &str, statement: Node<'s>, facts: &mut Vec<Fact<'s>>) {
     if statement.is("ExpressionStatement") {
         return asserted_facts(statement, facts);
     }
-    let Some(test) = statement.node("test").filter(|_| statement.is("IfStatement")) else { return };
+    let Some(test) = statement.node("test").filter(|_| statement.is("IfStatement")) else {
+        return;
+    };
     let ends = |branch: &str| statement.node(branch).is_some_and(|branch| ends_here(text, branch));
     if ends("consequent") {
         facts_of(test, false, statement, facts);

@@ -28,7 +28,13 @@ impl<'v> Listener<'v> for Trace {
     fn segment_start(&mut self, segment: SegmentId, reachable: bool, graph: &Graph) {
         let name = self.name(segment);
         if reachable {
-            let before: Vec<String> = graph.segment(segment).prev.clone().into_iter().map(|prev| self.name(prev).to_string()).collect();
+            let before: Vec<String> = graph
+                .segment(segment)
+                .prev
+                .clone()
+                .into_iter()
+                .map(|prev| self.name(prev).to_string())
+                .collect();
             self.events.push(format!("S {name} [{}]", before.join(",")));
         } else {
             self.events.push(format!("U {name}"));
@@ -36,7 +42,8 @@ impl<'v> Listener<'v> for Trace {
     }
     fn segment_end(&mut self, segment: SegmentId, reachable: bool) {
         let name = self.name(segment);
-        self.events.push(format!("{} {name}", if reachable { "T" } else { "V" }));
+        self.events
+            .push(format!("{} {name}", if reachable { "T" } else { "V" }));
     }
     fn segment_loop(&mut self, from: SegmentId, to: SegmentId) {
         let (from, to) = (self.name(from), self.name(to));
@@ -60,19 +67,50 @@ fn trace(path: &str, text: &str) -> Vec<String> {
 }
 
 fn segment_starts(text: &str) -> Vec<String> {
-    trace("a.ts", text).into_iter().filter(|event| !event.starts_with('E') && !event.starts_with('X')).collect()
+    trace("a.ts", text)
+        .into_iter()
+        .filter(|event| !event.starts_with('E') && !event.starts_with('X'))
+        .collect()
 }
 
 #[test]
 fn an_if_statement_joins_both_branches() {
     let events = segment_starts("if (a) { b(); } else { c(); }\nd();");
-    assert_eq!(events, ["P Program", "S 0 []", "T 0", "S 1 [0]", "T 1", "S 2 [0]", "T 2", "S 3 [1,2]", "T 3", "Q Program"]);
+    assert_eq!(
+        events,
+        [
+            "P Program",
+            "S 0 []",
+            "T 0",
+            "S 1 [0]",
+            "T 1",
+            "S 2 [0]",
+            "T 2",
+            "S 3 [1,2]",
+            "T 3",
+            "Q Program"
+        ]
+    );
 }
 
 #[test]
 fn a_return_leaves_the_rest_unreachable() {
     let events = segment_starts("function f() { return; g(); }");
-    assert_eq!(events, ["P Program", "S 0 []", "P FunctionDeclaration", "S 1 []", "T 1", "U 2", "V 2", "Q FunctionDeclaration", "T 0", "Q Program"]);
+    assert_eq!(
+        events,
+        [
+            "P Program",
+            "S 0 []",
+            "P FunctionDeclaration",
+            "S 1 []",
+            "T 1",
+            "U 2",
+            "V 2",
+            "Q FunctionDeclaration",
+            "T 0",
+            "Q Program"
+        ]
+    );
 }
 
 /// Writes the trace of each file of the list `CODE_PATH_TRACE_LIST` names to `CODE_PATH_TRACE_OUT` as JSON, for
@@ -83,12 +121,21 @@ fn traces_of_listed_files() {
     let list = std::env::var("CODE_PATH_TRACE_LIST").expect("list");
     let out = std::env::var("CODE_PATH_TRACE_OUT").expect("out");
     let mut traced = serde_json::Map::new();
-    for path in std::fs::read_to_string(list).expect("list").lines().filter(|line| !line.is_empty()) {
+    for path in std::fs::read_to_string(list)
+        .expect("list")
+        .lines()
+        .filter(|line| !line.is_empty())
+    {
         let text = std::fs::read_to_string(path).unwrap_or_default();
         let found = std::panic::catch_unwind(|| trace(path, &text)).unwrap_or_else(|_| vec!["!panic".to_string()]);
         let found = if std::env::var("TRACE_HASH").as_deref() == Ok("1") {
             use sha2::Digest;
-            vec![sha2::Sha256::digest(found.join("\n").as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect::<String>()]
+            vec![
+                sha2::Sha256::digest(found.join("\n").as_bytes())
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>(),
+            ]
         } else {
             found
         };

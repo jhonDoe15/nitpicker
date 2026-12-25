@@ -1,9 +1,9 @@
 //! `sources.mts`: where a searched list comes from, when nothing changes it.
 use super::super::matches::lodash::reads_as_lodash_list;
 use super::super::runs::{eslint_references, method_call_on};
-use super::written::is_short_list;
 use super::field::{field_source, this_field};
 use super::read_only::{is_assignment_target, is_hook_dependency, is_read_only_use};
+use super::written::is_short_list;
 use crate::typescript::rules::repeated_runs::{member_name, outer_of, unwrapped};
 use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::security_values::variable_of;
@@ -11,10 +11,42 @@ use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
-pub const MUTATORS: &[&str] = &["copyWithin", "fill", "pop", "push", "reverse", "shift", "sort", "splice", "unshift"];
+pub const MUTATORS: &[&str] = &[
+    "copyWithin",
+    "fill",
+    "pop",
+    "push",
+    "reverse",
+    "shift",
+    "sort",
+    "splice",
+    "unshift",
+];
 pub const KEEPING_METHODS: &[&str] = &[
-    "at", "concat", "entries", "every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "get", "has",
-    "includes", "indexOf", "join", "keys", "lastIndexOf", "map", "reduce", "reduceRight", "slice", "some", "values",
+    "at",
+    "concat",
+    "entries",
+    "every",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "flatMap",
+    "forEach",
+    "get",
+    "has",
+    "includes",
+    "indexOf",
+    "join",
+    "keys",
+    "lastIndexOf",
+    "map",
+    "reduce",
+    "reduceRight",
+    "slice",
+    "some",
+    "values",
 ];
 const OBJECT_READS: &[&str] = &["entries", "keys", "values"];
 
@@ -24,7 +56,9 @@ pub struct Source<'v> {
 }
 
 pub fn is_mutation(node: Node) -> bool {
-    let Some(method) = method_call_on(node) else { return false };
+    let Some(method) = method_call_on(node) else {
+        return false;
+    };
     if method.call.is_some() {
         return method.name.as_deref().is_some_and(|name| MUTATORS.contains(&name));
     }
@@ -46,12 +80,20 @@ fn variable_boundary<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Optio
     let changed = eslint_references(scopes, symbol)
         .iter()
         .filter(|reference| !names.contains(&reference.identifier))
-        .any(|reference| reference.write || is_mutation(reference.identifier) || !(is_read_only_use(reference.identifier) || reads_as_lodash_list(scopes, reference.identifier)));
+        .any(|reference| {
+            reference.write
+                || is_mutation(reference.identifier)
+                || !(is_read_only_use(reference.identifier) || reads_as_lodash_list(scopes, reference.identifier))
+        });
     if changed { None } else { declaration_of(&definition) }
 }
 
 fn object_read(call: Node) -> Option<String> {
-    let callee = call.is("CallExpression").then(|| call.node("callee")).flatten().map(unwrapped)?;
+    let callee = call
+        .is("CallExpression")
+        .then(|| call.node("callee"))
+        .flatten()
+        .map(unwrapped)?;
     let object = callee.is("MemberExpression").then(|| callee.node("object")).flatten()?;
     if !object.is("Identifier") || object.name().as_deref() != Some("Object") {
         return None;
@@ -67,7 +109,9 @@ fn hands_over(node: Node) -> bool {
         "ArrayExpression" => !is_hook_dependency(parent) && hands_over(parent),
         "ObjectExpression" => hands_over(parent),
         "Property" => parent.node("value") == Some(outer) && hands_over(parent),
-        "VariableDeclarator" => parent.node("init") == Some(outer) && parent.node("id").is_some_and(|id| id.is("Identifier")),
+        "VariableDeclarator" => {
+            parent.node("init") == Some(outer) && parent.node("id").is_some_and(|id| id.is("Identifier"))
+        }
         "AssignmentExpression" => parent.node("right") == Some(outer),
         _ => false,
     }
@@ -75,17 +119,23 @@ fn hands_over(node: Node) -> bool {
 
 fn step_above(node: Node) -> Option<(Node, Option<String>)> {
     let outer = outer_of(node);
-    let parent = outer.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(outer))?;
+    let parent = outer
+        .parent()
+        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(outer))?;
     Some((parent, member_name(parent)))
 }
 
 fn is_callee(node: Node) -> bool {
     let outer = outer_of(node);
-    outer.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(outer))
+    outer
+        .parent()
+        .is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(outer))
 }
 
 fn writes_below(node: Node) -> bool {
-    let Some((member, name)) = step_above(node) else { return false };
+    let Some((member, name)) = step_above(node) else {
+        return false;
+    };
     if is_assignment_target(member) {
         return true;
     }
@@ -116,12 +166,20 @@ fn alias_of<'v, 'p>(reference: Node<'v>, path: &'p [String]) -> Option<(Node<'v>
         let (name, rest) = path.split_first()?;
         let property = pattern.nodes("properties").into_iter().find(|property| {
             property.is("Property")
-                && property.node("key").is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(name.as_str()))
+                && property
+                    .node("key")
+                    .is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(name.as_str()))
         })?;
         return Some((property.node("value")?, rest));
     }
-    let holder = parent.is("SpreadElement").then(|| parent.parent()).flatten().filter(|holder| holder.is("ObjectExpression"))?;
-    let declarator = holder.parent().filter(|declarator| declarator.is("VariableDeclarator"))?;
+    let holder = parent
+        .is("SpreadElement")
+        .then(|| parent.parent())
+        .flatten()
+        .filter(|holder| holder.is("ObjectExpression"))?;
+    let declarator = holder
+        .parent()
+        .filter(|declarator| declarator.is("VariableDeclarator"))?;
     Some((declarator.node("id")?, path))
 }
 
@@ -135,8 +193,12 @@ fn changes_path<'v>(scopes: &Scopes<'_, 'v>, reference: Node<'v>, path: &[String
             return true;
         }
         let (node, left) = stepped(held, rest);
-        let Some((alias, left)) = alias_of(node, left).filter(|(alias, _)| alias.is("Identifier")) else { continue };
-        let Some(symbol) = variable_of(scopes, alias) else { continue };
+        let Some((alias, left)) = alias_of(node, left).filter(|(alias, _)| alias.is("Identifier")) else {
+            continue;
+        };
+        let Some(symbol) = variable_of(scopes, alias) else {
+            continue;
+        };
         let names: Vec<Node> = scopes.defs(symbol).iter().map(|definition| definition.name).collect();
         queue.extend(
             eslint_references(scopes, symbol)
@@ -157,7 +219,11 @@ fn changes_through<'v>(scopes: &Scopes<'_, 'v>, reference: Node<'v>, path: &[Str
         match step_above(node) {
             None => return hands_over(node),
             Some((member, step)) if step.as_ref() != Some(name) => {
-                return if is_assignment_target(member) { step.is_none() } else { is_callee(member) };
+                return if is_assignment_target(member) {
+                    step.is_none()
+                } else {
+                    is_callee(member)
+                };
             }
             Some((member, _)) if is_assignment_target(member) => return true,
             Some((member, _)) => node = member,
@@ -191,18 +257,30 @@ pub fn unchanged_boundary<'v>(module: &Module<'_, '_, 'v>, node: Node<'v>) -> Op
         .iter()
         .filter(|reference| !names.contains(&reference.identifier))
         .any(|reference| reference.write || changes_path(module, reference.identifier, &path));
-    if changed { None } else { declaration_of(&first_def(module, root)?) }
+    if changed {
+        None
+    } else {
+        declaration_of(&first_def(module, root)?)
+    }
 }
 
 fn values_of(node: Node) -> Option<Node> {
     if node.is("CallExpression") {
-        return object_read(node).filter(|name| name == "values").and_then(|_| node.list("arguments").first().copied().flatten());
+        return object_read(node)
+            .filter(|name| name == "values")
+            .and_then(|_| node.list("arguments").first().copied().flatten());
     }
     let elements = node.is("ArrayExpression").then(|| node.list("elements"))?;
     let [Some(only)] = elements.as_slice() else { return None };
     let call = unwrapped(only.is("SpreadElement").then(|| only.node("argument")).flatten()?);
-    let callee = unwrapped((call.is("CallExpression") && call.list("arguments").is_empty()).then(|| call.node("callee")).flatten()?);
-    (member_name(callee).as_deref() == Some("values")).then(|| callee.node("object")).flatten()
+    let callee = unwrapped(
+        (call.is("CallExpression") && call.list("arguments").is_empty())
+            .then(|| call.node("callee"))
+            .flatten()?,
+    );
+    (member_name(callee).as_deref() == Some("values"))
+        .then(|| callee.node("object"))
+        .flatten()
 }
 
 fn fallback_of(node: Node) -> Option<Node> {
@@ -210,7 +288,9 @@ fn fallback_of(node: Node) -> Option<Node> {
         return None;
     }
     let right = unwrapped(node.node("right")?);
-    (right.is("ArrayExpression") && right.list("elements").is_empty()).then(|| node.node("left")).flatten()
+    (right.is("ArrayExpression") && right.list("elements").is_empty())
+        .then(|| node.node("left"))
+        .flatten()
 }
 
 /// `sourceOf`: the code that holds the list's declaration and the name the message gives it.
@@ -219,13 +299,22 @@ pub fn source_of<'v>(module: &Module<'_, '_, 'v>, text: &str, receiver: Node<'v>
         return None;
     }
     let written = text_of(text, receiver);
-    let name = if receiver.is("LogicalExpression") { format!("({written})") } else { written.to_string() };
+    let name = if receiver.is("LogicalExpression") {
+        format!("({written})")
+    } else {
+        written.to_string()
+    };
     let boundary = if receiver.is("Identifier") {
         variable_boundary(module, receiver)
     } else if receiver.is("MemberExpression") && this_field(receiver).is_some() {
         field_source(module, receiver)
     } else {
-        unchanged_boundary(module, fallback_of(receiver).or_else(|| values_of(receiver)).unwrap_or(receiver))
+        unchanged_boundary(
+            module,
+            fallback_of(receiver)
+                .or_else(|| values_of(receiver))
+                .unwrap_or(receiver),
+        )
     }?;
     Some(Source { boundary, name })
 }

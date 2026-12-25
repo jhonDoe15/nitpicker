@@ -55,13 +55,20 @@ pub struct Graph {
 
 impl Graph {
     pub fn inside(&self, place: &Place) -> Option<Rc<Inside>> {
-        self.places.get(place).filter(|_| self.leads.get(place) == Some(&true)).cloned()
+        self.places
+            .get(place)
+            .filter(|_| self.leads.get(place) == Some(&true))
+            .cloned()
     }
 
     /// Works out the method and everything it runs in the transaction.
     pub fn enter(&mut self, raised: &mut Raised<'_>, flow: &Rc<MethodFlow>, manager: &Manager) -> Place {
         let start = Bound::default();
-        let first = Place { flow: flow.id, bound: start.key(), manager: manager.clone() };
+        let first = Place {
+            flow: flow.id,
+            bound: start.key(),
+            manager: manager.clone(),
+        };
         let mut queue = vec![(first.clone(), flow.clone(), Rc::new(start))];
         let mut fresh: Vec<Place> = Vec::new();
         while let Some((place, flow, bound)) = queue.pop() {
@@ -69,7 +76,10 @@ impl Graph {
                 continue;
             }
             let found = Rc::new(inside(raised, &flow, &bound, manager));
-            let next = found.edges.iter().map(|edge| (edge.to.clone(), edge.step.callee.clone(), edge.bound.clone()));
+            let next = found
+                .edges
+                .iter()
+                .map(|edge| (edge.to.clone(), edge.step.callee.clone(), edge.bound.clone()));
             queue.extend(next);
             fresh.push(place.clone());
             self.places.insert(place, found);
@@ -86,7 +96,10 @@ impl Graph {
             if !found.finds.is_empty() || found.edges.iter().any(|edge| self.leads.get(&edge.to) == Some(&true)) {
                 stack.push(place);
             }
-            found.edges.iter().for_each(|edge| into.entry(&edge.to).or_default().push(place));
+            found
+                .edges
+                .iter()
+                .for_each(|edge| into.entry(&edge.to).or_default().push(place));
         }
         let mut leading: HashSet<&Place> = HashSet::new();
         while let Some(place) = stack.pop() {
@@ -110,7 +123,11 @@ fn inside(raised: &mut Raised<'_>, flow: &Rc<MethodFlow>, bound: &Bound, manager
             edges.extend(runs(raised, flow, at, bound, manager));
         }
     }
-    Inside { flow: flow.clone(), finds, edges }
+    Inside {
+        flow: flow.clone(),
+        finds,
+        edges,
+    }
 }
 
 /// The first handler that goes on after a failure of the call that has marked the transaction.
@@ -122,12 +139,22 @@ fn swallowed(
     manager: &Manager,
 ) -> Option<Find> {
     let mut best: Option<Find> = None;
-    for exc in raised.call(flow, at, bound, manager).into_iter().filter(|exc| exc.marked.is_some()) {
+    for exc in raised
+        .call(flow, at, bound, manager)
+        .into_iter()
+        .filter(|exc| exc.marked.is_some())
+    {
         let followed = raised.follower.follow(flow, at, &exc);
         if let Some(first) = followed.goes_on.first()
-            && best.as_ref().is_none_or(|known| first.position < known.swallowed.position)
+            && best
+                .as_ref()
+                .is_none_or(|known| first.position < known.swallowed.position)
         {
-            best = Some(Find { at, exc, swallowed: first.clone() });
+            best = Some(Find {
+                at,
+                exc,
+                swallowed: first.clone(),
+            });
         }
     }
     best
@@ -138,9 +165,22 @@ fn runs(raised: &Raised<'_>, flow: &Rc<MethodFlow>, at: usize, outer: &Bound, ma
     let facts = &raised.facts;
     let mut found = Vec::new();
     let mut go = |values: usize, callee: &Rc<MethodFlow>, bound: Bound| {
-        let to = Place { flow: callee.id, bound: bound.key(), manager: manager.clone() };
-        let step = Step { caller: flow.clone(), values, after: at, callee: callee.clone() };
-        found.push(Edge { step, to, bound: Rc::new(bound) });
+        let to = Place {
+            flow: callee.id,
+            bound: bound.key(),
+            manager: manager.clone(),
+        };
+        let step = Step {
+            caller: flow.clone(),
+            values,
+            after: at,
+            callee: callee.clone(),
+        };
+        found.push(Edge {
+            step,
+            to,
+            bound: Rc::new(bound),
+        });
     };
     let here = |work: &Work| work.proxied.is_none() && !facts.apart(&work.body);
     let Some(site) = facts.site(flow, at) else { return found };
@@ -150,13 +190,19 @@ fn runs(raised: &Raised<'_>, flow: &Rc<MethodFlow>, at: usize, outer: &Bound, ma
             let here = works.iter().map(|(_, work)| work).filter(|work| here(work));
             here.for_each(|work| go(work.made, &work.body, Bound::default()));
         }
-        Kind::Body { body, proxy, handed, .. } => {
+        Kind::Body {
+            body, proxy, handed, ..
+        } => {
             let attribute = proxy.attribute();
             if attribute.is_some_and(|one| !one.propagation.joins() || !facts.manager(proxy).same(manager)) {
                 return found;
             }
             let bound = raised.inside(flow, at, body, handed, outer);
-            for (_, work) in bound.works.iter().filter(|(slot, work)| here(work) && uses(body, *slot)) {
+            for (_, work) in bound
+                .works
+                .iter()
+                .filter(|(slot, work)| here(work) && uses(body, *slot))
+            {
                 go(work.made, &work.body, Bound::default());
             }
             if attribute.is_none_or(|one| !one.propagation.opens()) {

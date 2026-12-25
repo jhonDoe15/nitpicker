@@ -7,7 +7,9 @@ use oxc_span::{GetSpan, Span};
 
 /// The module that `require('...')` names.
 fn required(init: Option<&Expression>) -> Option<String> {
-    let Expression::CallExpression(call) = init?.get_inner_expression() else { return None };
+    let Expression::CallExpression(call) = init?.get_inner_expression() else {
+        return None;
+    };
     let named = matches!(&call.callee, Expression::Identifier(name) if name.name == "require");
     match call.arguments.first().filter(|_| named)?.as_expression()? {
         Expression::StringLiteral(source) => source.value.as_str().map(str::to_string),
@@ -50,7 +52,13 @@ impl Builder<'_> {
                 named.role = Role::Import(source.clone(), imported);
             }
         }
-        let id = self.add(Kind::Declare { init, defaults: bound.defaults }, declarator.span);
+        let id = self.add(
+            Kind::Declare {
+                init,
+                defaults: bound.defaults,
+            },
+            declarator.span,
+        );
         for symbol in bound.symbols {
             if self.module.symbols[symbol].start < declarator.span.start {
                 self.module.symbols[symbol].assigned.push(id);
@@ -60,7 +68,11 @@ impl Builder<'_> {
     }
 
     fn variables(&mut self, variables: &VariableDeclaration) -> Id {
-        let declared = variables.declarations.iter().map(|each| self.declarator(each)).collect();
+        let declared = variables
+            .declarations
+            .iter()
+            .map(|each| self.declarator(each))
+            .collect();
         self.add(Kind::List(declared), variables.span)
     }
 
@@ -69,14 +81,25 @@ impl Builder<'_> {
         match left {
             ForStatementLeft::VariableDeclaration(variables) => {
                 let each = variables.declarations.iter();
-                (Vec::new(), each.flat_map(|each| self.pattern(&each.id, Some(from)).defaults).collect())
+                (
+                    Vec::new(),
+                    each.flat_map(|each| self.pattern(&each.id, Some(from)).defaults)
+                        .collect(),
+                )
             }
             other => {
                 let (mut written, mut before) = (Vec::new(), Vec::new());
                 if let Some(target) = other.as_assignment_target() {
                     let target = self.target(target, Some(from), &mut written);
                     let value = self.other(left.span());
-                    before.push(self.add(Kind::Assign { target, value, how: How::Set }, left.span()));
+                    before.push(self.add(
+                        Kind::Assign {
+                            target,
+                            value,
+                            how: How::Set,
+                        },
+                        left.span(),
+                    ));
                 }
                 (written, before)
             }
@@ -119,7 +142,15 @@ impl Builder<'_> {
             Statement::ForOfStatement(each) => {
                 let list = self.expression(&each.right);
                 let written = self.left(&each.left, From::Element(list));
-                return self.turning(Turns::Of { list, waits: each.r#await }, &each.body, written, span);
+                return self.turning(
+                    Turns::Of {
+                        list,
+                        waits: each.r#await,
+                    },
+                    &each.body,
+                    written,
+                    span,
+                );
             }
             Statement::ForInStatement(each) => {
                 let object = self.expression(&each.right);
@@ -141,7 +172,11 @@ impl Builder<'_> {
             Statement::WhileStatement(each) => {
                 let test = Some(self.expression(&each.test));
                 return self.turning(
-                    Turns::Test { start: None, test, step: None },
+                    Turns::Test {
+                        start: None,
+                        test,
+                        step: None,
+                    },
                     &each.body,
                     Default::default(),
                     span,
@@ -150,7 +185,11 @@ impl Builder<'_> {
             Statement::DoWhileStatement(each) => {
                 let test = Some(self.expression(&each.test));
                 return self.turning(
-                    Turns::Test { start: None, test, step: None },
+                    Turns::Test {
+                        start: None,
+                        test,
+                        step: None,
+                    },
                     &each.body,
                     Default::default(),
                     span,
@@ -162,7 +201,10 @@ impl Builder<'_> {
                     let test = case.test.as_ref().map(|test| self.expression(test));
                     (test, self.block(&case.consequent, case.span))
                 });
-                Kind::Switch { on, cases: cases.collect() }
+                Kind::Switch {
+                    on,
+                    cases: cases.collect(),
+                }
             }
             Statement::TryStatement(attempt) => Kind::Try {
                 body: self.block(&attempt.block.body, attempt.block.span),
@@ -175,15 +217,18 @@ impl Builder<'_> {
                 }),
                 last: attempt.finalizer.as_ref().map(|last| self.block(&last.body, last.span)),
             },
-            Statement::BreakStatement(leave) => {
-                Kind::Leave { again: false, label: leave.label.as_ref().map(|label| label.name.to_string()) }
-            }
-            Statement::ContinueStatement(leave) => {
-                Kind::Leave { again: true, label: leave.label.as_ref().map(|label| label.name.to_string()) }
-            }
-            Statement::LabeledStatement(labeled) => {
-                Kind::Labeled { label: labeled.label.name.to_string(), body: self.statement(&labeled.body) }
-            }
+            Statement::BreakStatement(leave) => Kind::Leave {
+                again: false,
+                label: leave.label.as_ref().map(|label| label.name.to_string()),
+            },
+            Statement::ContinueStatement(leave) => Kind::Leave {
+                again: true,
+                label: leave.label.as_ref().map(|label| label.name.to_string()),
+            },
+            Statement::LabeledStatement(labeled) => Kind::Labeled {
+                label: labeled.label.name.to_string(),
+                body: self.statement(&labeled.body),
+            },
             Statement::WithStatement(_) => Kind::Unread(Vec::new()),
             Statement::ExportDefaultDeclaration(export) => return self.default_export(export),
             Statement::ExportDeclaration(export) => return self.exported(&export.declaration),
@@ -224,19 +269,29 @@ impl Builder<'_> {
             }
             Declaration::TSTypeAliasDeclaration(alias) => {
                 let read = types::read(&alias.type_annotation);
-                self.module.types.insert(alias.id.name.to_string(), Declared::Alias(read));
+                self.module
+                    .types
+                    .insert(alias.id.name.to_string(), Declared::Alias(read));
             }
             Declaration::TSInterfaceDeclaration(written) => {
                 let shape = types::shape(&written.body.body);
                 let extends = written.extends.iter().map(heritage).collect();
-                self.module.types.insert(written.id.name.to_string(), Declared::Interface { shape, extends });
+                self.module
+                    .types
+                    .insert(written.id.name.to_string(), Declared::Interface { shape, extends });
             }
             Declaration::TSEnumDeclaration(written) => {
                 self.module.types.insert(written.id.name.to_string(), Declared::Enum);
                 if let Some(symbol) = Self::bound(&written.id) {
                     self.module.symbols[symbol].role = Role::Enum;
                     let id = self.add(Kind::Literal(Literal::Other), span);
-                    self.source(symbol, Source { from: From::Value(id), path: Vec::new() });
+                    self.source(
+                        symbol,
+                        Source {
+                            from: From::Value(id),
+                            path: Vec::new(),
+                        },
+                    );
                     return id;
                 }
             }

@@ -35,9 +35,15 @@ impl Paths<'_> {
     ) -> Vec<(u32, Sources<'f>)> {
         let receiver = usize::from(body.def().access & ACC_STATIC == 0);
         let count = descriptor::argument_count(&body.def().desc);
-        let slots = (0..receiver).map(|_| 0).chain((0..count).map(|position| body.parameter_slot(position)));
+        let slots = (0..receiver)
+            .map(|_| 0)
+            .chain((0..count).map(|position| body.parameter_slot(position)));
         let operands = &flow.operands(at)[usize::from(*function)..];
-        let made_with = if *function { (receiver + count).saturating_sub(operands.len()) } else { 0 };
+        let made_with = if *function {
+            (receiver + count).saturating_sub(operands.len())
+        } else {
+            0
+        };
         slots.skip(made_with).zip(operands.iter().copied()).collect()
     }
 
@@ -62,10 +68,17 @@ impl Paths<'_> {
         if helpers.is_empty() {
             return false;
         }
-        let before = if inside { effects.changed_without(program, flow, at) } else { effects.changed.clone() };
+        let before = if inside {
+            effects.changed_without(program, flow, at)
+        } else {
+            effects.changed.clone()
+        };
         let mut state = before.of_the_object();
         state.keys.extend(effects.state_of(program, flow, at));
-        let known = Changed { keys: before.keys.clone(), ..Changed::default() };
+        let known = Changed {
+            keys: before.keys.clone(),
+            ..Changed::default()
+        };
         helpers.iter().any(|helper| {
             let passed = self.passed(flow, at, helper);
             let mut changed = state.clone();
@@ -84,7 +97,9 @@ impl Paths<'_> {
     fn library_checks(&self, flow: &MethodFlow, at: usize) -> bool {
         self.calls.outcome(flow, at) == Outcome::Checks
             && !flow.calls_one_of(at, ASKS)
-            && flow.call(at).is_some_and(|call| !self.program.index.is_project(&call.owner))
+            && flow
+                .call(at)
+                .is_some_and(|call| !self.program.index.is_project(&call.owner))
             && self.helpers(flow, at).is_empty()
             || self.calls.unknown_function(flow, at)
     }
@@ -105,17 +120,20 @@ impl Paths<'_> {
                 if self.library_checks(body, node) {
                     return effects.show_at(self.program, body, node);
                 }
-                self.helpers(body, node).iter().filter(|next| next.0.id != body.id).any(|next| {
-                    let mut inner = changed.of_the_object();
-                    for (slot, value) in self.passed(body, node, next) {
-                        let this = slot == 0 && Origins::new(body).identity(Some(value)).parameters.contains(0);
-                        let other = !this || changed.keys.contains(&Key::Parameter(0));
-                        if other && changed.shows(self.program, body, value) {
-                            inner.keys.insert(Key::Parameter(slot));
+                self.helpers(body, node)
+                    .iter()
+                    .filter(|next| next.0.id != body.id)
+                    .any(|next| {
+                        let mut inner = changed.of_the_object();
+                        for (slot, value) in self.passed(body, node, next) {
+                            let this = slot == 0 && Origins::new(body).identity(Some(value)).parameters.contains(0);
+                            let other = !this || changed.keys.contains(&Key::Parameter(0));
+                            if other && changed.shows(self.program, body, value) {
+                                inner.keys.insert(Key::Parameter(slot));
+                            }
                         }
-                    }
-                    self.depends_on(&next.0, &inner, depth + 1)
-                })
+                        self.depends_on(&next.0, &inner, depth + 1)
+                    })
             }
             _ => false,
         })
@@ -149,7 +167,9 @@ impl Paths<'_> {
         let mut known = false;
         for (slot, value) in passed {
             let mut all = value.iter().map(|source| read(made, *source));
-            let Some(first) = all.next().filter(|first| all.all(|other| other == *first)) else { continue };
+            let Some(first) = all.next().filter(|first| all.all(|other| other == *first)) else {
+                continue;
+            };
             if let Some(local) = locals.get_mut(*slot as usize) {
                 *local = first;
                 known |= matches!(first, Value::Null | Value::Empty | Value::Int(_) | Value::Positive);
@@ -159,7 +179,11 @@ impl Paths<'_> {
             return false;
         }
         self.depth.set(self.depth.get() + 1);
-        let start = Start { at: 0, locals, made: Vec::new() };
+        let start = Start {
+            at: 0,
+            locals,
+            made: Vec::new(),
+        };
         let ends = self.ends(body, start, &Effects::of_object(body, Changed::default()), None);
         self.depth.set(self.depth.get() - 1);
         ends.returns.is_empty() && !ends.throws.is_empty()

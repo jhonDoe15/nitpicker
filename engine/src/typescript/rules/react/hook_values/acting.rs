@@ -6,7 +6,14 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const REQUESTS: [&str; 2] = ["fetch", "sendBeacon"];
-const MEMBERS: [&str; 6] = ["pushState", "replaceState", "subscribe", "addEventListener", "then", "send"];
+const MEMBERS: [&str; 6] = [
+    "pushState",
+    "replaceState",
+    "subscribe",
+    "addEventListener",
+    "then",
+    "send",
+];
 const ROUTERS: [&str; 3] = ["router", "history", "navigation"];
 const MOVES: [&str; 2] = ["push", "replace"];
 const STATE_HOOKS: [&str; 2] = ["useState", "useReducer"];
@@ -37,9 +44,9 @@ fn is_list(scopes: &Scopes, owner: Node) -> bool {
 
 /// Whether the call sits in a function the effect only stores, such as a handler assigned to a ref.
 fn only_stored(call: Node, callback: Node) -> bool {
-    call.ancestors().take_while(|each| *each != callback).any(|each| {
-        is_function(each) && each.parent().is_some_and(|parent| parent.is("AssignmentExpression"))
-    })
+    call.ancestors()
+        .take_while(|each| *each != callback)
+        .any(|each| is_function(each) && each.parent().is_some_and(|parent| parent.is("AssignmentExpression")))
 }
 
 fn acts(scopes: &Scopes, call: Node) -> Option<String> {
@@ -56,6 +63,11 @@ fn acts(scopes: &Scopes, call: Node) -> Option<String> {
 
 /// The first call in the effect that acts.
 pub fn action(scopes: &Scopes, callback: Node) -> Option<String> {
-    let calls = callback.descendants().into_iter().filter(|node| node.is("CallExpression"));
-    calls.filter(|call| !only_stored(*call, callback)).find_map(|call| acts(scopes, call))
+    let calls = callback
+        .descendants()
+        .into_iter()
+        .filter(|node| node.is("CallExpression"));
+    calls
+        .filter(|call| !only_stored(*call, callback))
+        .find_map(|call| acts(scopes, call))
 }

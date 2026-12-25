@@ -8,8 +8,20 @@ use crate::typescript::types::tables::{kind as k, type_flags};
 use regex::Regex;
 use std::sync::LazyLock;
 
-static CHECK: LazyLock<Regex> = LazyLock::new(|| js_pattern("^(?:assert|check|ensure|expect|invariant|require|validate|verify)(?:$|[A-Z_])", false));
-const LEAVING_CALLS: [&str; 6] = ["exit", "forbidden", "notFound", "permanentRedirect", "redirect", "unauthorized"];
+static CHECK: LazyLock<Regex> = LazyLock::new(|| {
+    js_pattern(
+        "^(?:assert|check|ensure|expect|invariant|require|validate|verify)(?:$|[A-Z_])",
+        false,
+    )
+});
+const LEAVING_CALLS: [&str; 6] = [
+    "exit",
+    "forbidden",
+    "notFound",
+    "permanentRedirect",
+    "redirect",
+    "unauthorized",
+];
 
 /// How the code after a condition is left when the condition fails or holds.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -38,7 +50,9 @@ pub struct Checks {
 /// The node's path when it is a whole one, not the start of a longer one.
 fn path_text(node: &At) -> Option<String> {
     let named = node.is(k::IDENTIFIER) || node.is(k::PROPERTY_ACCESS_EXPRESSION);
-    let inside = node.parent().is_some_and(|parent| parent.is(k::PROPERTY_ACCESS_EXPRESSION));
+    let inside = node
+        .parent()
+        .is_some_and(|parent| parent.is(k::PROPERTY_ACCESS_EXPRESSION));
     (named && !inside).then(|| plain_text(node))
 }
 
@@ -48,7 +62,10 @@ fn reads_of(tree: &At) -> Vec<String> {
 
 fn passed_in(tree: &At) -> Vec<String> {
     let calls = descendants(tree).into_iter().filter(|node| node.is(k::CALL_EXPRESSION));
-    calls.flat_map(|call| call.listed("arguments")).filter_map(|given| path_text(&given)).collect()
+    calls
+        .flat_map(|call| call.listed("arguments"))
+        .filter_map(|given| path_text(&given))
+        .collect()
 }
 
 fn is_answer(value: &At) -> bool {
@@ -64,7 +81,10 @@ fn answers_in(types: &mut Types, condition: &At) -> Vec<String> {
     let mut found = Vec::new();
     for name in descendants(condition).iter().filter(|node| node.is(k::IDENTIFIER)) {
         let declaration = declaration_of(types, name).filter(|declaration| declaration.is(k::VARIABLE_DECLARATION));
-        if let Some(value) = declaration.and_then(|declaration| declaration.child("initializer")).filter(is_answer) {
+        if let Some(value) = declaration
+            .and_then(|declaration| declaration.child("initializer"))
+            .filter(is_answer)
+        {
             found.extend(reads_of(&value));
         }
     }
@@ -72,11 +92,22 @@ fn answers_in(types: &mut Types, condition: &At) -> Vec<String> {
 }
 
 fn leaves_by_call(types: &mut Types, statement: &At) -> bool {
-    let Some(expression) = statement.child("expression") else { return false };
-    let call = if expression.is(k::AWAIT_EXPRESSION) { expression.child("expression") } else { Some(expression) };
-    let Some(call) = call.filter(|call| call.is(k::CALL_EXPRESSION)) else { return false };
+    let Some(expression) = statement.child("expression") else {
+        return false;
+    };
+    let call = if expression.is(k::AWAIT_EXPRESSION) {
+        expression.child("expression")
+    } else {
+        Some(expression)
+    };
+    let Some(call) = call.filter(|call| call.is(k::CALL_EXPRESSION)) else {
+        return false;
+    };
     let known = callee_name(&call).is_some_and(|name| LEAVING_CALLS.contains(&name.as_str()));
-    known || types.type_at_handle(&call.handle()).is_some_and(|kind| kind.flags & type_flags::NEVER != 0)
+    known
+        || types
+            .type_at_handle(&call.handle())
+            .is_some_and(|kind| kind.flags & type_flags::NEVER != 0)
 }
 
 fn leaving_of(types: &mut Types, statement: Option<At>) -> Option<Leaving> {
@@ -84,7 +115,9 @@ fn leaving_of(types: &mut Types, statement: Option<At>) -> Option<Leaving> {
     match statement.kind() {
         k::BLOCK => leaving_of(types, statement.listed("statements").pop()),
         k::EXPRESSION_STATEMENT => leaves_by_call(types, &statement).then_some(Leaving::Call),
-        k::RETURN_STATEMENT | k::THROW_STATEMENT | k::BREAK_STATEMENT | k::CONTINUE_STATEMENT => Some(Leaving::Statement),
+        k::RETURN_STATEMENT | k::THROW_STATEMENT | k::BREAK_STATEMENT | k::CONTINUE_STATEMENT => {
+            Some(Leaving::Statement)
+        }
         _ => None,
     }
 }
@@ -94,19 +127,33 @@ impl Test {
         let condition = match node.kind() {
             k::IF_STATEMENT => node.child("expression"),
             k::CONDITIONAL_EXPRESSION => node.child("condition"),
-            k::BINARY_EXPRESSION if node.child("operatorToken").is_some_and(|token| token.is(k::AMPERSAND_AMPERSAND_TOKEN)) => node.child("left"),
+            k::BINARY_EXPRESSION
+                if node
+                    .child("operatorToken")
+                    .is_some_and(|token| token.is(k::AMPERSAND_AMPERSAND_TOKEN)) =>
+            {
+                node.child("left")
+            }
             _ => None,
         }?;
         let branches = node.is(k::IF_STATEMENT);
         let passed = if branches { passed_in(&condition) } else { Vec::new() };
-        Some(Test { holder: node.clone(), reads: reads_of(&condition), passed, condition, leaving: if branches { None } else { Some(None) }, answers: None })
+        Some(Test {
+            holder: node.clone(),
+            reads: reads_of(&condition),
+            passed,
+            condition,
+            leaving: if branches { None } else { Some(None) },
+            answers: None,
+        })
     }
 
     pub fn leaving(&mut self, types: &mut Types) -> Option<Leaving> {
         if let Some(known) = self.leaving {
             return known;
         }
-        let found = leaving_of(types, self.holder.child("thenStatement")).or_else(|| leaving_of(types, self.holder.child("elseStatement")));
+        let found = leaving_of(types, self.holder.child("thenStatement"))
+            .or_else(|| leaving_of(types, self.holder.child("elseStatement")));
         self.leaving = Some(found);
         found
     }
@@ -123,6 +170,10 @@ impl Test {
 /// `checksIn`.
 pub fn checks_in(root: &At) -> Checks {
     let nodes = descendants(root);
-    let is_check = |node: &&At| node.is(k::CALL_EXPRESSION) && callee_name(node).is_some_and(|name| CHECK.is_match(&name));
-    Checks { calls: nodes.iter().filter(is_check).cloned().collect(), tests: nodes.iter().filter_map(Test::of).collect() }
+    let is_check =
+        |node: &&At| node.is(k::CALL_EXPRESSION) && callee_name(node).is_some_and(|name| CHECK.is_match(&name));
+    Checks {
+        calls: nodes.iter().filter(is_check).cloned().collect(),
+        tests: nodes.iter().filter_map(Test::of).collect(),
+    }
 }

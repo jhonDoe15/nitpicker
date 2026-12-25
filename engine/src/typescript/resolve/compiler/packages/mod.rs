@@ -27,7 +27,10 @@ pub fn info(directory: &str) -> Option<Arc<Package>> {
     let file = paths::combine(directory, "package.json");
     let found = (paths::directory_exists(directory) && paths::file_exists(&file)).then(|| {
         let text = paths::read_text(&file).unwrap_or_default();
-        Arc::new(Package { directory: directory.to_string(), content: json::package(&text) })
+        Arc::new(Package {
+            directory: directory.to_string(),
+            content: json::package(&text),
+        })
     });
     INFOS.lock().expect("lock").insert(directory.to_string(), found.clone());
     found
@@ -50,7 +53,9 @@ pub fn scope(directory: &str) -> Option<Arc<Package>> {
 
 /// The `typesVersions` paths of the first key whose range the compiler version satisfies.
 pub fn version_paths(content: &Json) -> Option<Json> {
-    let versions = content.get("typesVersions").filter(|versions| versions.is_object_like())?;
+    let versions = content
+        .get("typesVersions")
+        .filter(|versions| versions.is_object_like())?;
     let key = versions.keys().into_iter().find(|key| versions::matches(key))?;
     versions.get(key).filter(|found| found.is_object_like()).cloned()
 }
@@ -72,11 +77,19 @@ pub fn from_imports(extensions: u8, name: &str, directory: &str, state: &State) 
 fn after_name(name: &str, package_name: &str) -> Option<String> {
     let parts = paths::components(name);
     let own = paths::components(package_name);
-    if own.iter().enumerate().any(|(index, part)| parts.get(index) != Some(part)) {
+    if own
+        .iter()
+        .enumerate()
+        .any(|(index, part)| parts.get(index) != Some(part))
+    {
         return None;
     }
     let trailing = &parts[own.len()..];
-    Some(if trailing.is_empty() { ".".to_string() } else { format!("./{}", trailing.join("/")) })
+    Some(if trailing.is_empty() {
+        ".".to_string()
+    } else {
+        format!("./{}", trailing.join("/"))
+    })
 }
 
 /// `loadModuleFromSelfNameReference`: the package's own name through its `exports`.

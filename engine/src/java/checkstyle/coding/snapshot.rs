@@ -47,7 +47,11 @@ fn objects<'f>(file: &'f SourceFile, call: Node) -> Vec<&'f str> {
     let mut cursor = call.walk();
     receiver
         .into_iter()
-        .chain(arguments.into_iter().flat_map(|list| list.named_children(&mut cursor).collect::<Vec<_>>()))
+        .chain(
+            arguments
+                .into_iter()
+                .flat_map(|list| list.named_children(&mut cursor).collect::<Vec<_>>()),
+        )
         .filter_map(|node| variable(file, node))
         .collect()
 }
