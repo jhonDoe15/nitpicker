@@ -127,4 +127,5 @@ export type Comparison = {
   readonly base?: ConfiguredCli['sharedBase'];
   readonly mergeBaseSha?: string;
   readonly basePlan?: MonorepoPlan | undefined;
+  readonly basePlanProblem?: string | undefined;
 };

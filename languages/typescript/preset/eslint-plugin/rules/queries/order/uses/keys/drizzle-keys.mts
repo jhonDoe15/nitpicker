@@ -30,6 +30,8 @@ const DECLARED: Tables = {
   module: undefined,
   passed: new Map(),
   depth: 0,
+  pick: () => undefined,
+  taken: () => undefined,
   labelOf: () => '',
   called: () => undefined,
   resolve: (node) => node,

@@ -1,0 +1,6 @@
+{
+  "5e2d5f4347cd": {
+    "verdict": "true",
+    "reason": "The branch before the else always returns, throws or continues, so the else only adds a level."
+  }
+}
