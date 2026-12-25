@@ -1,4 +1,4 @@
-//! `logic-decide`: answers `shared/logic` decide questions with the engine solver, one JSON line in, one out.
+//! `logic-decide`: answers `shared/logic` questions with the engine solver, one JSON line in, one out.
 use super::questions::{options_of, term_of};
 use super::{counterexample, decide, Counterexample};
 use crate::typescript::rules::logic_terms::Term;

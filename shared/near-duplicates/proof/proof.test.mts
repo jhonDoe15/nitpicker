@@ -186,7 +186,7 @@ describe('copies proved equal by the solver', () => {
 describe('copies proved with the engine solver answering first', () => {
   it('takes the checks the engine settles and asks Z3 nothing about them', () => {
     const everyCheckHolds: AnswerFirst = (questions) =>
-      questions.map(([id]): [string, unknown] => [id, 'true']);
+      questions.map(([id]): [string, unknown] => [id, 'none']);
     const proved = found(MODES, [], proveSameLogicWith(everyCheckHolds));
 
     expect(proved).toEqual({
@@ -207,9 +207,10 @@ describe('copies proved with the engine solver answering first', () => {
     };
 
     expect(found(MODES, [], proveSameLogicWith(settlesNothing))).toEqual(found(MODES));
-    const ofOnePair = ['outcome 1', 'outcome 2', 'outcome 3', 'outcome 4'].flatMap((outcome) => [
-      [outcome, false, []],
-      [`${outcome}, explained`, true, []],
+    const ofOnePair = ['outcome 1', 'outcome 2', 'outcome 3', 'outcome 4'].map((outcome) => [
+      outcome,
+      true,
+      [],
     ]);
     expect(asked.map(([id, { explain, conditions }]) => [id, explain, conditions])).toEqual([
       ...ofOnePair,

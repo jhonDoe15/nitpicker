@@ -1,7 +1,7 @@
 use super::shown::real;
 use crate::solver::numbers::Rational;
 use crate::solver::theory::Outcome;
-use crate::solver::{self, by_sums, question, Counterexample, Options, EXPLAINING};
+use crate::solver::{self, by_sums, question, Counterexample, Options};
 use crate::solver::model::sampled;
 use crate::typescript::rules::logic_terms::Term;
 use num_bigint::BigInt;
@@ -146,7 +146,7 @@ fn a_claim_the_search_gives_up_on_is_refuted_by_trying_numbers() {
     let right = both("&", both("|", long("b"), long("a")), number("128"));
     let claim = binary("===", left, right);
     let (encoding, facts, asked) = question(&[], &claim, Options::default()).ok().expect("encodes");
-    let (outcome, _) = by_sums(&encoding, &facts, &asked, false, EXPLAINING).ok().expect("lowers");
+    let (outcome, _) = by_sums(&encoding, &facts, &asked, false).ok().expect("lowers");
     assert!(outcome == Outcome::Unknown, "the search now answers this itself: pick a question it gives up on");
     assert!(sampled(outcome, &encoding, &facts, &asked).is_some());
     let found = counterexample(&[], &claim, Options::default()).expect("refuted");

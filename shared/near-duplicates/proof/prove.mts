@@ -173,39 +173,24 @@ function optionsOf(query: Term): { timeoutMs: number; integers: boolean } {
   return { timeoutMs: SOLVER_TIMEOUT_MS, integers: isIntegerQuery(query) };
 }
 
-function answerId({ subject }: Check, explain: boolean): string {
-  return explain ? `${subject}, explained` : subject;
-}
-
-function checkQuestions(check: Check): [string, DecisionQuestion][] {
-  const { query } = check;
+function checkQuestion({ subject, query }: Check): [string, DecisionQuestion] {
   const { integers } = optionsOf(query);
-  return [false, true].map((explain) => [
-    answerId(check, explain),
-    { explain, conditions: [], query, options: { integers } },
-  ]);
+  return [subject, { explain: true, conditions: [], query, options: { integers } }];
 }
 
 function settledFirst(checks: readonly Check[], answerFirst: AnswerFirst | undefined): Answers {
-  return new Map(answerFirst === undefined ? [] : answerFirst(checks.flatMap(checkQuestions)));
+  return new Map(answerFirst === undefined ? [] : answerFirst(checks.map(checkQuestion)));
 }
 
-function firstFailed(checks: readonly Check[], settled: Answers): Check | undefined {
-  return checks.find((check) => {
-    const { query } = check;
-    return (
-      (settled.get(answerId(check, false)) ?? decideSync([], query, optionsOf(query))) !== 'true'
-    );
-  });
+function isProved({ subject, query }: Check, settled: Answers): boolean {
+  const known = settled.get(subject);
+  return known === undefined
+    ? decideSync([], query, optionsOf(query)) === 'true'
+    : known === NO_COUNTEREXAMPLE;
 }
 
-function counterexampleTo(failed: Check, settled: Answers): unknown {
-  const { query } = failed;
-  const known = settled.get(answerId(failed, true));
-  if (known === undefined) {
-    return counterexampleSync([], query, optionsOf(query));
-  }
-  return known === NO_COUNTEREXAMPLE ? undefined : known;
+function counterexampleTo({ subject, query }: Check, settled: Answers): unknown {
+  return settled.get(subject) ?? counterexampleSync([], query, optionsOf(query));
 }
 
 function parameterNamer(
@@ -250,7 +235,7 @@ function provedWith(
     return undefined;
   }
   const settled = settledFirst(checks, answerFirst);
-  const failed = firstFailed(checks, settled);
+  const failed = checks.find((check) => !isProved(check, settled));
   if (failed === undefined) {
     return { proved: true };
   }
@@ -267,8 +252,8 @@ export function proveSameLogic(sides: readonly [ProofSide, ProofSide]): Proof | 
 
 /**
  * `proveSameLogic` that hands a pair's checks to `answerFirst` (the engine solver) in one batch and
- * asks Z3 only the checks it leaves open, in order, so the proof is the one Z3 alone would give.
- * The batch asks for each check's counterexample too, so Z3 explains only what the engine cannot.
+ * asks Z3 only the checks it leaves open, in order, so the verdict is the one Z3 alone would give.
+ * Its counterexample may show other values than Z3's.
  */
 export function proveSameLogicWith(
   answerFirst: AnswerFirst | undefined,

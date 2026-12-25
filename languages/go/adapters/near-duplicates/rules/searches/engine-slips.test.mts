@@ -31,7 +31,7 @@ function slipMessages(...lines: readonly string[]): string[] {
 }
 
 function engineThatAnswers(result: string): string {
-  const binary = path.join(folder, `engine-${String(result.length)}`);
+  const binary = path.join(mkdtempSync(path.join(folder, 'engine-')), 'engine');
   writeFileSync(
     binary,
     `#!${process.execPath}\n` +

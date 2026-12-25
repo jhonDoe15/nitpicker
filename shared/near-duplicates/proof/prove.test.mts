@@ -180,32 +180,22 @@ describe('the arithmetic and the counterexamples of a proof', () => {
     expect(proofOf(left, right)).toEqual({ proved: false, subject: 'outcome 1', counterexample });
   });
 
-  it('gives no counterexample when the solver has none for a failed check', () => {
-    const source = guarded('a > 10');
-    const sides = sidesOf(`function left(a, b) {${source}}\nfunction right(a, b) {${source}}`);
+  it('has no text for a counterexample the solver did not find', () => {
+    const [side] = sidesOf('function f(a, b) { return a; }\nfunction g(a, b) { return a; }');
 
-    expect(proveSameLogicWith(() => [['outcome 1', 'false']])(sides)).toEqual({
-      proved: false,
-      subject: 'outcome 1',
-      counterexample: undefined,
-    });
+    expect(readable(undefined, side)).toBeUndefined();
   });
 
   it.each([
-    ['name:"$p0" = 11.0', 'a = 11.0'],
-    ['none', undefined],
-  ])('takes the answer %s to why a check failed before Z3 is asked', (answer, counterexample) => {
+    ['name:"$p0" = 11.0', { proved: false, subject: 'outcome 1', counterexample: 'a = 11.0' }],
+    ['none', PROVED],
+  ])('takes the answer %s to a check before Z3 is asked', (answer, proof) => {
     const sides = sidesOf(
       `function left(a, b) {${guarded('a > 10')}}\nfunction right(a, b) {${guarded('a > 20')}}`,
     );
-    const explainsAll: AnswerFirst = (questions) =>
-      questions.map(([id, { explain }]) => [id, explain ? answer : 'false']);
+    const answersAll: AnswerFirst = (questions) => questions.map(([id]) => [id, answer]);
 
-    expect(proveSameLogicWith(explainsAll)(sides)).toEqual({
-      proved: false,
-      subject: 'outcome 1',
-      counterexample,
-    });
+    expect(proveSameLogicWith(answersAll)(sides)).toEqual(proof);
   });
 });
 
