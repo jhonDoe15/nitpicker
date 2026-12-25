@@ -22,7 +22,6 @@ pub struct SplitCall<'v> {
     pub call: Node<'v>,
     pub receiver: Node<'v>,
     pub separator: String,
-    pub limited: bool,
 }
 
 /// `unchained`: the value under assertions, optional chains and `??` / `||` fallbacks.
@@ -62,7 +61,7 @@ pub fn split_call_of<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<Spli
     let arguments = call.list("arguments");
     let first = arguments.first().copied().flatten();
     let separator = string_value(first.and_then(|first| resolve_constant(scopes, Some(first))))?;
-    (arguments.len() <= 2).then(|| SplitCall { call, receiver, separator, limited: arguments.len() > 1 })
+    (arguments.len() <= 2).then(|| SplitCall { call, receiver, separator })
 }
 
 /// `constantText`.
@@ -89,11 +88,6 @@ pub fn scope_text<'a>(context: &Context<'a, '_>, node: Node) -> &'a str {
 /// Whether a literal's value is that number (`node.value === number`).
 pub fn is_number(node: Option<Node>, number: f64) -> bool {
     node.is_some_and(|node| node.is("Literal") && node.get("value") == Value::Number(number) && node.get("bigint") == Value::Null)
-}
-
-/// Whether a literal's value is that string.
-pub fn is_string(node: Option<Node>, text: &str) -> bool {
-    node.is_some_and(|node| node.is("Literal") && matches!(node.get("value"), Value::Text(..)) && string_value(Some(node)).as_deref() == Some(text))
 }
 
 /// The `{ pattern, flags }` of a regular expression literal.

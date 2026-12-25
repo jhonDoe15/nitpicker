@@ -10,10 +10,10 @@ pub const CLASS: &str = "net.sourceforge.pmd.lang.rule.impl.UnnecessaryPmdSuppre
 /// The port named for the rule: it reports nothing by itself, the rule list runs `unnecessary` last.
 pub fn placeholder(_: &Ctx, _: &mut Vec<super::ctx::Hit>) {}
 
-/// Where PMD reports one unused suppressor: a node, or the line and byte of a comment.
+/// Where PMD reports one unused suppressor: a node, or the byte of a comment.
 pub enum Place {
     Node(u32),
-    Comment(usize, usize),
+    Comment(usize),
 }
 
 pub fn unnecessary(ctx: &Ctx, quiet: &Suppressions) -> Vec<(Place, String)> {
@@ -39,8 +39,8 @@ pub fn unnecessary(ctx: &Ctx, quiet: &Suppressions) -> Vec<(Place, String)> {
             }
         }
     }
-    for (line, byte) in quiet.unused_comments() {
-        found.push((Place::Comment(line, byte), "Unnecessary PMD suppression comment".to_string()));
+    for byte in quiet.unused_comments() {
+        found.push((Place::Comment(byte), "Unnecessary PMD suppression comment".to_string()));
     }
     found
 }
@@ -52,7 +52,7 @@ pub fn report(ctx: &Ctx, quiet: &Suppressions, rule: &str, out: &mut Vec<crate::
     for (place, reason) in found {
         let (line, column) = match place {
             Place::Node(node) => (ctx.whole(node, "BeginLine").unwrap_or(0) as usize, ctx.whole(node, "BeginColumn").unwrap_or(0) as usize),
-            Place::Comment(_, byte) => ctx.tree.place(ctx.file, byte),
+            Place::Comment(byte) => ctx.tree.place(ctx.file, byte),
         };
         let message = super::formatted(&reason, &[]);
         out.push(crate::engine::finding::Finding {
