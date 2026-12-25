@@ -1,0 +1,26 @@
+{
+  "33416831f5e3": {
+    "verdict": "true",
+    "reason": "`detectors` is an object literal of three functions and the wanted name comes from the options, once per name. Both forms are false for an unknown name and for an inherited one such as `toString`."
+  },
+  "73decc765271": {
+    "verdict": "true",
+    "reason": "Both tests only read the id and the app state. The first match in list order is the same, and a group id is a string, so no hole or type guard matters."
+  },
+  "279b8c5df6da": {
+    "verdict": "true",
+    "reason": "`this.marks` is a getter that builds a plain object of marks again for every word, and is still read once per word in both forms. The word is a string."
+  },
+  "5af94bd89539": {
+    "verdict": "true",
+    "reason": "`marks` is built by `Object.fromEntries` just above, so every key is its own and listed."
+  },
+  "185f33207bec": {
+    "verdict": "true",
+    "reason": "`trim` cannot fail on a piece of a split text, and `some` with `=== 'noindex'` gives the same yes or no."
+  },
+  "448f6eeb02d4": {
+    "verdict": "true",
+    "reason": "The second test reads the first point, which exists whenever it runs. On an empty list both forms are true. A test file, which nitpicker itself does not check with this rule."
+  }
+}

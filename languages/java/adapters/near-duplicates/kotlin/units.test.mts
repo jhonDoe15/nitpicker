@@ -111,6 +111,12 @@ describe('Kotlin trees for near-duplicate detection', () => {
     ]);
   });
 
+  it('names a function whose parameter is typed dynamic', () => {
+    const source = 'fun decode(buffer: Buffer, options: dynamic): String {\n  return ""\n}\n';
+
+    expect(unitsOf(source, 'A.kt').map(({ name }) => name)).toEqual(['decode(Buffer,dynamic)']);
+  });
+
   it('reads identifiers named like Object members as plain names', () => {
     const source =
       'class A {\n  fun f(constructor: Int, toString: Int) = constructor + toString\n}\n';

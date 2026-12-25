@@ -17,7 +17,7 @@ The notes are in [internals/](internals), one file for each area or language. Ad
 
 ## Engine
 
-- [Engine, TypeScript](internals/engine/typescript.md): List rows that fetch, Environment variables in browser code, Server actions without a sign-in check, Props kept in state, Spreads that replace each other, Merged values that a spread replaces, Types that JSON cannot hold, Failed reads that look like nothing found, Messages read again for every chunk, Changes to what another module exports, Request rules that never run, Engine leftover work
+- [Engine, TypeScript](internals/engine/typescript.md): List rows that fetch, Environment variables in browser code, Server actions without a sign-in check, Props kept in state, Spreads that replace each other, Merged values that a spread replaces, Types that JSON cannot hold, Failed reads that look like nothing found, Messages read again for every chunk, Changes to what another module exports, Prices that become cents without rounding, Given values that are ignored as missing, Request rules that never run, Table of equal forms, Engine leftover work
 - [Engine, Java](internals/engine/java.md): Repeated conditions and conversions, Collection sizes, Lost updates
 - [Engine, Rust](internals/engine/rust.md): Query per item, Rust, Failed reads that look like nothing found, Rust, Engine leftover work, Rust
 - [Engine, shared context](internals/engine/context.md): Repeated formats, restated lists, libraries and defaults, Engine call sites, Engine code model, State facts, Helper index

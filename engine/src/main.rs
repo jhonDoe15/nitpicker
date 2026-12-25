@@ -4,6 +4,7 @@ mod container_images;
 mod context;
 mod custom;
 mod engine;
+mod equal_forms;
 mod git_commands;
 mod helpers;
 mod java;
@@ -85,6 +86,8 @@ fn run(command: &str, rest: &[String]) {
         "rescanned-stream-text" => typescript::rescanned_stream::run(rest),
         "overwritten-merge" => typescript::overwritten::merges::run(rest),
         "overwritten-optional-spread" => typescript::overwritten::halves::run(rest),
+        "ignored-falsy-value" => typescript::ignored_falsy::run(rest),
+        "unrounded-cents" => typescript::unrounded_cents::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
