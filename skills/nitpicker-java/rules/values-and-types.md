@@ -171,6 +171,11 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `Collectors.toMap` before a loop instead of `stream().filter(x -> x.getKey().equals(key)).findFirst()`
   in it (`pmd/LinearLookupInLoop`), and `min(comparator)`/`max(comparator)` instead of
   `sorted(...).findFirst()` (`pmd/SortForExtreme`).
+- Text built in a loop goes into one `StringBuilder` or `Collectors.joining()`, not `text = text.concat(x)`,
+  `String.format("%s%s", text, x)` or `reduce("", String::concat)`
+  (`pmd/TextCopiedPerStep`).
+- A `NumberFormat`, `SimpleDateFormat` or XML factory with the same arguments for every element is built
+  once before the loop, not inside it (`pmd/CostlyObjectPerStep`).
 - Skip a collection step whose result is thrown away: `anyMatch(...)` instead of
   `filter(...).findFirst().isPresent()` or `filter(...).count() > 0`, and `size()` or `isEmpty()` on
   the source instead of on a `toList()` or `new ArrayList<>(source)` copy
