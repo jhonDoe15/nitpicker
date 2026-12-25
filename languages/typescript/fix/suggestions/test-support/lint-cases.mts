@@ -57,10 +57,11 @@ export async function lintCases(
   try {
     const files = await writeProject(root, cases);
     const results = await eslintFor(root).lintFiles(['src']);
+    const resultAt = new Map(results.map((result) => [result.filePath, result]));
     return new Map(
       [...files].map(([name, file]): [string, readonly LintMessage[]] => [
         name,
-        (results.find(({ filePath }) => filePath === file)?.messages ?? []).map(messageOf),
+        (resultAt.get(file)?.messages ?? []).map(messageOf),
       ]),
     );
   } finally {

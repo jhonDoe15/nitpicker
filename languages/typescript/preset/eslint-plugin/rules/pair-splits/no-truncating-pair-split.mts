@@ -53,15 +53,14 @@ function scopeOf(node: TSESTree.Node): TSESTree.Node | undefined {
   return ancestorsOf(node).find(isFunctionNode);
 }
 
-type KeyedPrefix = {
-  readonly text: string;
-  readonly scope: TSESTree.Node | undefined;
-  readonly separator: string;
-};
+function prefixKey(text: string, separator: string): string {
+  return `${separator}\0${text}`;
+}
+
 type PairState = {
   readonly context: Readonly<TSESLint.RuleContext<'truncatedPair', []>>;
   readonly pending: SplitCall[];
-  readonly keyed: KeyedPrefix[];
+  readonly keyed: Map<TSESTree.Node | undefined, Set<string>>;
 };
 
 function queue(state: PairState, split: SplitCall | undefined): void {
@@ -91,7 +90,9 @@ function collectPrefix(state: PairState, node: TSESTree.CallExpression): void {
   const { sourceCode } = state.context;
   const [, separator] = KEY_PREFIX.exec(sourceCode.getText(first)) ?? [];
   if (separator !== undefined) {
-    state.keyed.push({ text: sourceCode.getText(callee.object), scope: scopeOf(node), separator });
+    const scope = scopeOf(node);
+    const prefixes = state.keyed.get(scope) ?? new Set<string>();
+    state.keyed.set(scope, prefixes.add(prefixKey(sourceCode.getText(callee.object), separator)));
   }
 }
 
@@ -100,11 +101,7 @@ function reportPending(state: PairState): void {
   for (const split of pending) {
     const text = context.sourceCode.getText(split.receiver);
     const scope = scopeOf(split.call);
-    const tied = keyed.some(
-      (guard) =>
-        guard.text === text && guard.scope === scope && guard.separator === split.separator,
-    );
-    if (!tied) {
+    if (keyed.get(scope)?.has(prefixKey(text, split.separator)) !== true) {
       context.report({
         node: split.call,
         messageId: 'truncatedPair',
@@ -133,7 +130,7 @@ export const rule: TSESLint.RuleModule<'truncatedPair'> = {
     },
   },
   create(context) {
-    const state: PairState = { context, pending: [], keyed: [] };
+    const state: PairState = { context, pending: [], keyed: new Map() };
 
     return {
       CallExpression(node: TSESTree.CallExpression) {
