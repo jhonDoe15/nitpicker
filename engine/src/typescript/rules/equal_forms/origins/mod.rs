@@ -220,7 +220,10 @@ impl<'a> Search<'a> {
             (Some("Promise"), "all") if of_global => self.any(question, arguments),
             (_, "map") => first.is_some_and(|change| self.is_made_by(question, change)),
             (_, "flatMap") => first.is_some_and(|change| self.is_joined_by(question, change)),
-            (_, "flat") => first.is_some() || self.is(question, object) || self.is(Question::Inner, object),
+            (_, "flat") => {
+                let is_deeper = first.is_some() || question == Question::Inner;
+                is_deeper || self.is(question, object) || self.is(Question::Inner, object)
+            }
             (_, "reduce" | "reduceRight") => {
                 first.is_some_and(|change| self.is_joined_by(question, change))
                     || self.any(question, arguments.get(1).copied())

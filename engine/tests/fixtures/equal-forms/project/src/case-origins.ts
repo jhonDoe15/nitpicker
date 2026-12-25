@@ -190,3 +190,11 @@ export const reportsSpreadPush = (rows: Row[], others: Row[]) => {
   all.push(...others);
   return all.filter((row) => row.open).some((row) => row.rank > 1);
 };
+export const silentElementsNotNull = (ids: string[], table: Table) =>
+  ids.map((id) => table[id]).filter((row) => row !== null).filter((row) => row.open).some((row) => row.rank > 1);
+export const silentWrittenNotNull = (rows: (Row | null)[]) =>
+  [rows[0], rows[1]].filter((row) => row !== null).filter((row) => row.open).at(-1);
+export const silentFlatTwice = (lists: Lists) => lists.map((list) => [[list[0]]]).flat().flat().filter((row) => row.open).at(-1);
+export const reportsElementsLooselyNotNull = (ids: string[], table: Table) =>
+  ids.map((id) => table[id]).filter((row) => row != null).filter((row) => row.open).some((row) => row.rank > 1);
+export const reportsParameterNotNull = (rows: (Row | null)[]) => rows.filter((row) => row !== null).filter((row) => row.open).at(-1);

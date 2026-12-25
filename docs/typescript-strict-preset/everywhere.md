@@ -474,7 +474,8 @@ values] of part)` or `part.forEach((values, key) => ...)`) of a loop over severa
   - the wanted value cannot be `NaN` or `undefined` where the forms differ on it, and a key is a string;
   - the object is plain data by its type: not a class, a list, a function, an error, `{}`, `process.env` or `any`;
   - a list is followed through names, fields, functions and list methods to where its elements and holes come from; a
-    value put into a list from a field or from another file's function is taken at its type;
+    value put into a list from a field or from another file's function is taken at its type, and lists inside the lists of
+    a list are not followed;
   - what only another file does is not seen: a missing element, a list with holes or a key hidden with
     `Object.defineProperty` that comes from there under a type that does not say so;
   - the project's `lib` has the method of the shorter form (`findLast` needs ES2023, `Object.hasOwn` ES2022).
