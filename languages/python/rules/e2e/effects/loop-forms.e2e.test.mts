@@ -147,6 +147,21 @@ describeRules('io-in-loop over chunks, retries and mapped callables', () => {
         '        except requests.RequestException:',
         '            raise',
       ),
+      [],
+    ],
+    [
+      'a handler that goes on to the next item',
+      code(
+        'import requests',
+        '',
+        '',
+        'def f(urls):',
+        '    for url in urls:',
+        '        try:',
+        '            requests.get(url, timeout=3)',
+        '        except requests.RequestException:',
+        '            print(url)',
+      ),
       ['io-in-loop:7 requests.get()|remote'],
     ],
   ]);

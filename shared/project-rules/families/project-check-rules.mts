@@ -9,6 +9,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   skippedRequestValidation: 'skipped-request-validation',
   overwrittenOptionalSpread: 'overwritten-optional-spread',
   overwrittenMerge: 'overwritten-merge',
+  importedStateChange: 'no-imported-state-change',
 };
 
 const SCRIPTS = {
@@ -70,10 +71,16 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
         'report-only: a key whose value is merged, changed, wrapped or meant to win over `x.key` is followed by a spread of `x` that sets the key again, so the value is thrown away, in objects and JSX elements; fallbacks, copies with nothing added, handlers that only pass the call on, other functions that get the value, keys taken out of `x` or set again, and test files are left alone',
     },
     {
+      id: ids.importedStateChange,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a function that assigns, counts, deletes, merges or calls an array, `Map` or `Set` method on an object or array literal, an instance of a class of the project or such a class that another module of the same package exports; libraries, other workspace packages, factory results, setters, own methods, watched stores, own copies, holders whose only property is `current` or `value`, decorated and `$state` fields, elements reached through a loop, start-up files (by their default names), stories, tests, test helpers and mocks are left alone',
+    },
+    {
       id: ids.skippedRequestValidation,
       ...IN_TYPESCRIPT,
       limit:
-        'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type` and those of a class bound as a list, where `ValidationPipe` stands before the handler, and those of every request class when no file registers a pipe; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
+        'report-only: class-validator rules on a class that a NestJS handler takes, which never run: those of a nested class whose field lacks `@ValidateNested` or `@Type`, of a class bound as a list, of a type that is gone in the compiled code, and of handlers or messages that no `ValidationPipe` reaches in an application; a field with a decorator of its own or `@Transform`, a class that takes fields from something unreadable, a stored entity, a class whose objects may be sent as no more than their id, and a class handed to a check by the project are left alone',
     },
   ];
 }

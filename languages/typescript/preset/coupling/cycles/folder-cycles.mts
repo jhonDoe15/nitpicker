@@ -2,7 +2,6 @@ import path from 'node:path';
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
 import { isExplainedCycle } from '../../../../../shared/graph/explained-cycles.mts';
 import { stronglyConnected } from '../../../../../shared/graph/strongly-connected.mts';
-import { featureCycleAnalysis } from '../../../../../shared/rules/features/feature-cycles.mts';
 import {
   PUBLIC_FACES,
   featureRoleContract,
@@ -10,6 +9,7 @@ import {
 } from '../../../../../shared/rules/features/feature-roles.mts';
 import { listed } from '../../../../../shared/rules/features/feature-boundaries.mts';
 import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import { isReuseProductionPath } from '../../structure/reuse/reuse-paths.mts';
 import type { FeatureView, FolderEdge, ImportEdge } from './cycle-views.mts';
 
 const RULE = 'package-cycle';
@@ -29,18 +29,37 @@ function isNested(left: string, right: string): boolean {
   return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
 }
 
+function isProductionImport({ from }: ImportEdge): boolean {
+  return isReuseProductionPath(from);
+}
+
+function fileCycleImports(edges: readonly ImportEdge[]): ImportEdge[] {
+  const files = [...new Set(edges.flatMap(({ from, to }) => [from, to]))];
+  const links = edges.map(({ from, to }) => ({ source: from, target: to }));
+  const cycleOf = new Map(
+    stronglyConnected(files, links).flatMap((members, cycle) =>
+      members.map((member): [string, number] => [member, cycle]),
+    ),
+  );
+  return edges.filter(({ from, to }) => cycleOf.has(from) && cycleOf.get(from) === cycleOf.get(to));
+}
+
 function featureView(edges: readonly ImportEdge[], options: Options): FeatureView {
   const roleOf = featureRoleContract(options.layout, PUBLIC_FACES.typescript);
-  const { cycles } = featureCycleAnalysis(
-    { imports: edges.map((edge) => ({ ...edge, role: 'production' })) },
-    { analyzerName: options.analyzerName, isExcepted: options.isExcepted, roleOf },
-  );
+  function featureOf(file: string | undefined): string | undefined {
+    const [role] = [file].filter((found) => found !== undefined).map((found) => roleOf(found));
+    return role !== undefined && isFeatureSide(role) ? role.directory : undefined;
+  }
+  const features = edges.flatMap(({ from, to }) => [featureOf(from), featureOf(to)]);
+  const explaining = [
+    ...fileCycleImports(edges),
+    ...edges.filter((edge) => !isProductionImport(edge)),
+  ];
   return {
-    explainedCycles: cycles,
-    featureOf: (file) => {
-      const [role] = [file].filter((found) => found !== undefined).map((found) => roleOf(found));
-      return role !== undefined && isFeatureSide(role) ? role.directory : undefined;
-    },
+    explainedCycles: [
+      { features: features.filter((feature) => feature !== undefined), edges: explaining },
+    ],
+    featureOf,
   };
 }
 

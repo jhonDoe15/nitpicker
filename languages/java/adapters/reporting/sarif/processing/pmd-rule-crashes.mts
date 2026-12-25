@@ -4,7 +4,7 @@ import { ENGINE_LOG } from '../../../../builds/rulesets/engine/pmd-engine.mts';
 
 export const PMD_LOG = 'pmd-log.txt';
 
-type CrashNote = {
+export type CrashNote = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
@@ -63,7 +63,7 @@ export function pmdRuleCrashNotes(log: string, projectRoot: string): CrashNote[]
   });
 }
 
-function pmdLog(reportRoot: string): string {
+export function pmdLog(reportRoot: string): string {
   return [PMD_LOG, ENGINE_LOG]
     .map((name) => path.join(reportRoot, name))
     .filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile() === true)

@@ -1207,14 +1207,19 @@ i < workers; i++)` pass, while a count taken from a collection (`xs.length`, `xs
   `sort`/`toSorted` comparator). Calls are recognized as `support/io-effects.mts` classifies them:
   with the type checker first, a call whose receiver type or declaration comes from a database
   package (`pg`, `mysql2`, `mongodb`, `mongoose`, `redis`, `ioredis`, `typeorm`, `sequelize`,
-  `knex`, `drizzle-orm`, `@prisma/client`, `better-sqlite3`, `@aws-sdk/client-dynamodb` and
-  similar, or a Prisma client generated into the project's own source) is a query, and one from `node:http`/`https`, `axios`, `got`, `undici`, `ky`,
-  `superagent`, `@grpc/grpc-js` or another `@aws-sdk` client is a request, when it returns a
+  `knex`, `drizzle-orm`, `@prisma/client`, `better-sqlite3`, `@aws-sdk/client-dynamodb`,
+  `@supabase/supabase-js` and similar, or a Prisma client generated into the project's own source) is a query, and one from `node:http`/`https`, `axios`, `got`, `undici`, `ky`,
+  `superagent`, `@grpc/grpc-js`, `octokit` and the `@octokit` clients, `graphql-request` or another `@aws-sdk` client is a request, when it returns a
   promise or takes a callback (so `repository.create(...)`, which only builds an entity, is not
-  one). A query builder of `knex`, `mongoose`, `kysely`, `objection` or `drizzle-orm` counts only
+  one). A query builder of `knex`, `mongoose`, `kysely`, `objection`, `drizzle-orm` or Supabase counts only
   where the query runs: the call is awaited, `then`-ed, returned, pushed or passed to
   `Promise.all`, or is a terminal method (`exec`, `first`, `execute`, `getMany`, `getOne`), so
-  adding `query.where(...)` filters in a loop is not reported. Sequelize association getters
+  adding `query.where(...)` filters in a loop or in a `reduce` is not reported, and neither is a helper
+  that only returns the builder, or a callback whose queries are dropped or only counted. Calls that do
+  not reach the server are no requests: the log of an Octokit client, `supabase.auth.getSession()`,
+  `removeChannel(...)` and Drizzle's `getTableName(table)`. A function passed by name (`ids.map(loadUser)`, `ids.forEach(this.load)`,
+  also with `.bind(...)`) to `map`, `flatMap` or `forEach` counts like a callback that calls it, unless
+  it takes a whole chunk. Sequelize association getters
   (`order.getCustomer()`) count as queries. A call to a project function or method counts when its
   body does, through up to four helpers, and the message names the shortest path
   (`` `loadOrder()`, which calls `pool.query()` ``); overloads, members of an object literal,
@@ -1242,23 +1247,43 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   batch endpoint, or bounded concurrency (`p-limit`, `p-map` with `{ concurrency }`, or
   `Promise.all` over fixed-size chunks). A call in a branch that always leaves the loop
   (`if (order.id === id) { return db.load(id); }`) runs at most once and is not reported. A call
-  that takes a whole chunk of the items is the batch form and is not reported: its argument uses
-  the element of a loop over chunks (an iterable named like `chunk(rows, 500)`, `_.chunk`, `chunks`
-  or `batches`, a typed array of arrays, or a `const` holding `rows.slice(...)` in the loop body)
-  or slices the items in the argument itself
-  (`repo.findByIds(ids.slice(i, i + 100))`). Broker publishes and job enqueues (`kafkajs`,
+  that takes a whole chunk of the items, itself or in an earlier step of its chain
+  (`db('users').insert(part).onConflict('id').ignore()`), is the batch form and is not reported: it
+  takes the element of a loop over chunks (a value named `chunks` or `batches`, the result of a
+  helper named like `chunk(rows, 500)` or `_.chunk`, also when a variable of any name that is never
+  assigned again holds it, or a typed array of arrays), or a slice that moves along the list, as in
+  `repo.findByIds(ids.slice(i, i + 100))`, written in the call or held by a variable of the loop. A value
+  the loop makes from the whole chunk (`const values = part.map(...)`, or in one step
+  `const values = rows.slice(i, i + 500).map(...)`) counts as the chunk, and so does a page of
+  `for await (const page of octokit.paginate.iterator(...))`. The items
+  of one chunk, `part[0]`, `part.length`, `batch.id`, a chunk that is one piece of a text
+  (`chunkText(text)` that returns strings), a slice of one item and a slice of the text of one item
+  (`id.slice(0, 8)`) are items, so a query for each of them is reported. A walk over numbered pages
+  is not reported: the loop raises the page number by one, the query uses it in `skip`, `offset`, `page` or `range(...)`,
+  and the length of the result ends the loop. The same goes for pages that start after the last row of
+  the page before (`.gt('id', last).limit(500)` with `last = rows[rows.length - 1].id`). A query that
+  takes one row of the page, or an item that the page number picks from a list
+  (`const row = rows[page]`), is reported. A worker loop such as `while (!signal.aborted) { await claimNext(db); }` is not reported
+  either: it ends on an abort signal or a stop flag only,
+  and the call takes the same input on every pass, or the task that such a call returned
+  (`const task = await claimNext(db)`), or a field of that task. An item taken from a list in memory (`ids.pop()`) is reported.
+  Broker publishes and job enqueues (`kafkajs`,
   `amqplib`, SQS `SendMessage`, SNS `Publish`, `@google-cloud/pubsub`, `nats`, BullMQ `queue.add`)
   are not reported: one publish per item is the protocol. Paging, cursor and polling loops are not
   reported: the loop condition reads a variable the body assigns from the call's result, and the
   call's inputs either stay the same (polling) or carry state across iterations through a variable
   assigned from another variable, as in
-  `do { page = await repo.findPage(cursor); cursor = page.next; } while (cursor)`. A `while (true)`
+  `do { page = await repo.findPage(cursor); cursor = page.next; } while (cursor)`. The cursor may
+  sit in an object that the loop tests and fills from the result (`while (walk.hasNextPage)` with
+  `walk.endCursor` as input). A `while (true)`
   or `for (;;)` loop is a paging loop when a call input is assigned from another variable in it, a
   call in the loop condition is polling, and a variable stepped by more than one
   (`offset += 100`, in the body or the `for` update) and used by the call is an offset. Stepping an
   index with `i += 1`, `i++` or `i = i + 1` is not state, so a lookup per item that stops early is
   still reported. Retries (a `try` directly in the loop body that returns or breaks on success,
-  with a `catch` that lets the loop go on) are not reported, and neither are file system calls
+  with a `catch` that lets the loop go on) are not reported, nor is one that reads a returned error:
+  `for (let attempt = 0; attempt < 3; attempt++)` with `if (!error) return data;`, where the counter
+  stays out of the call and no loop is around it. Neither are file system calls
   (`node:fs`, `node:fs/promises`): one read or write per file has no batch form. One chain
   (`db.select().from(t).where(...)`) is reported once. The JavaScript preset runs the same rule: JS
   that the type checker covers (`allowJs` with `checkJs`, or JSDoc types) is classified by type,
@@ -1723,7 +1748,9 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   joins by default in MikroORM 6 only. In every other version, or when the installed version cannot
   be read, it reports a find only when the find sets `strategy: 'joined'` or the project's
   `mikro-orm.config` file sets `loadStrategy: 'joined'`. Any other strategy set there, also one that
-  cannot be read, is left alone. Relations come from the declared entity types:
+  cannot be read, is left alone. The MongoDB driver never joins, so a project whose nearest
+  `package.json` with a MikroORM driver lists only `@mikro-orm/mongodb` is not reported; next to an
+  SQL driver the find or the config has to ask for `joined`. Relations come from the declared entity types:
   an array, a MikroORM `Collection` or `LoadedCollection` is to-many, and `Ref`, `Reference` and
   `Promise` are unwrapped. A chain along one collection (`'lines'` and `'lines.parts'`), a
   collection next to to-one relations, TypeORM `relationLoadStrategy: 'query'`, a Sequelize
@@ -1909,10 +1936,12 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   ``relative === '..' || relative.startsWith(`..${path.sep}`)``; the second half alone is reported,
   because the parent of the base passes it). The prefix must end in a
   separator (`base + path.sep`, `` `${base}/` ``, `'/srv/'`): `full.startsWith(base)` also
-  accepts `/srv-other`. The check may also sit in a function of the same file that is called with
+  accepts `/srv-other`. The base itself may pass as well (`full !== base && !full.startsWith(base + path.sep)`,
+  or `full === base || full.startsWith(base + path.sep)`), when both halves name the same variable or the same
+  member of it (`this.root`). The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
   awaited); a function imported from another file is not followed. `const real =
-  realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
+realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
   comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. The same goes
   for a `let real;` without a value that the last statement of a `try` sets, when there is no `finally` and the
   `catch` leaves. The check leaves when `real` is outside, or it is an `if` that proves it inside and holds every
@@ -2116,7 +2145,12 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     `S3Client` or the aggregate `S3`)
     needs a `requestHandler` (an options object, `new NodeHttpHandler(...)`, `NodeHttp2Handler`,
     `FetchHttpHandler` or `NodeHttpHandler.create(...)`) with a non-zero `requestTimeout` or
-    `socketTimeout`. A PostgreSQL client needs a statement timeout: node-postgres `Pool` and `Client`
+    `socketTimeout`. From `@smithy/node-http-handler` 4.4.0 `requestTimeout` alone only logs a warning,
+    so there it needs `throwOnRequestTimeout: true` beside it or a `socketTimeout`; the rule reads the
+    version the client uses and stays silent when it is unknown. Clients that use `NodeHttp2Handler` by
+    themselves, such as Kinesis and Bedrock Runtime, need no such option, and neither does browser code
+    (a `.tsx` or `.jsx` file, or a project with React, Preact, Vue, Svelte, Solid or Angular), where the
+    client uses `fetch`. A PostgreSQL client needs a statement timeout: node-postgres `Pool` and `Client`
     (`pg`, `pg-pool`) take `statement_timeout`, `query_timeout`, an `options` string with
     `statement_timeout` or a connection string that carries one; postgres.js takes
     `connection.statement_timeout`; a TypeORM `postgres` or `cockroachdb` data source (`new DataSource`,
@@ -2493,7 +2527,7 @@ Handler>` instead, and call the predicate where the value arrives unparsed.
   has a check). Not reported: `?.` access, text-only reads,
   and a walk over a value whose declared type is not a parser node: a type of the project that declares its own
   `children` and none of the parser's members (a plain `type: string` counts as one), or a type from a package other
-  than tree-sitter.
+  than tree-sitter. The type is followed through named, default and namespace imports, re-exports and `export *`.
 - A positional element is tested before use in plain JavaScript (`nitpicker/no-unchecked-positional-element`,
   `.js`, `.mjs` and `.cjs` files without `@ts-check`). Reported: an element taken by position from an array that is a
   property of a parameter (`({ children: [first] }) => ...`, or a `map`/`flatMap`/`forEach`/`filter` callback

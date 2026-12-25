@@ -567,6 +567,7 @@
                         "structure/overwritten-optional-spread",
                         "overwritten-merge",
                         "structure/overwritten-merge",
+                        "no-imported-state-change",
                         "skipped-request-validation",
                         "structure/skipped-request-validation"
                       ]
@@ -1832,6 +1833,7 @@
                     "lossy-json-type",
                     "overwritten-optional-spread",
                     "overwritten-merge",
+                    "no-imported-state-change",
                     "skipped-request-validation"
                   ]
                 }
@@ -2142,6 +2144,7 @@
                     "lossy-json-type",
                     "overwritten-optional-spread",
                     "overwritten-merge",
+                    "no-imported-state-change",
                     "skipped-request-validation"
                   ]
                 }
@@ -2304,6 +2307,7 @@
                           "structure/overwritten-optional-spread",
                           "overwritten-merge",
                           "structure/overwritten-merge",
+                          "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
                         ]
@@ -2722,6 +2726,7 @@
                           "structure/overwritten-optional-spread",
                           "overwritten-merge",
                           "structure/overwritten-merge",
+                          "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
                         ]
@@ -4287,6 +4292,7 @@
         "structure/overwritten-optional-spread",
         "overwritten-merge",
         "structure/overwritten-merge",
+        "no-imported-state-change",
         "skipped-request-validation",
         "structure/skipped-request-validation"
       ]

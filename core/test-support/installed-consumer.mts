@@ -25,12 +25,13 @@ const ESLINT_PLUGINS = [
 
 export function eslintVersionOf(manifest: Manifest): (typeScriptVersion: string) => string {
   const plugins = ESLINT_PLUGINS.map((name) => `${name}@${manifest.dependency(name)}`);
+  const tsrs = `tsrs@${manifest.dependency('tsrs')}`;
   return function expectedEslintVersion(typeScriptVersion: string): string {
     return (
       `eslint@${manifest.dependency('eslint')};typescript@${typeScriptVersion};` +
       `plugins:${[...plugins, `nitpicker-plugin@${manifest.version}`].join(',')};` +
       `oxlint@${manifest.dependency('oxlint')},oxlint-tsgolint@${manifest.dependency('oxlint-tsgolint')};` +
-      `tsrs@${manifest.dependency('tsrs')}`
+      `lint=${tsrs};${tsrs}`
     );
   };
 }

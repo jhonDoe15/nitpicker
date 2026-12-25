@@ -31,9 +31,23 @@ describe('scriptCheckFindings', () => {
     'overwritten-optional-spread',
     'overwritten-merge',
     'skipped-request-validation',
+    'no-imported-state-change',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
+  });
+
+  it('knows a skipped request rule by its place, whatever the message says', () => {
+    const row = { ...ROW, rule: 'skipped-request-validation', file: 'src/order.ts' };
+    const rows = [
+      { ...row, message: 'nothing goes into it', data: { subject: 'Order.lines' } },
+      { ...row, message: 'its class is not built', data: { subject: 'Order.lines' } },
+      { ...row, message: 'its class is not built', data: { subject: 'Order.first' } },
+    ];
+    const found = scriptCheckFindings(REQUEST, answering({ findings: rows }));
+    const identities = found.map((finding) => finding.identity);
+    expect(identities[1]).toBe(identities[0]);
+    expect(identities[2]).not.toBe(identities[0]);
   });
 
   it('keeps an excepted file quiet', () => {
@@ -49,6 +63,7 @@ describe('scriptCheckFindings', () => {
         'undefined-client-env',
         'overwritten-optional-spread',
         'overwritten-merge',
+        'no-imported-state-change',
         'skipped-request-validation',
       ],
     ],
@@ -59,6 +74,7 @@ describe('scriptCheckFindings', () => {
         'lossy-json-type',
         'overwritten-optional-spread',
         'overwritten-merge',
+        'no-imported-state-change',
         'skipped-request-validation',
       ],
     ],
@@ -70,6 +86,7 @@ describe('scriptCheckFindings', () => {
         'stale-prop-copy',
         'overwritten-optional-spread',
         'overwritten-merge',
+        'no-imported-state-change',
         'skipped-request-validation',
       ],
     ],
