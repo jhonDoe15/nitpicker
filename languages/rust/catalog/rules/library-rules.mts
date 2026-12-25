@@ -58,6 +58,15 @@ export const LIBRARY_RULES: readonly RuleText[] = [
     allowed: 'Commit before the success exit, or call `rollback()` where undoing is meant.',
   },
   {
+    rule: 'no-ignored-failure-in-transaction',
+    summary:
+      'A statement in a PostgreSQL transaction (sqlx, tokio-postgres, postgres, SeaORM, Diesel) whose failure is dropped or only logged before the transaction commits other writes.',
+    why: 'After a failed statement PostgreSQL refuses the rest of the transaction, and `commit()` still answers `Ok` while it keeps nothing. The function reports success and every write is gone.',
+    allowed:
+      'Pass the failure on with `?`, roll back and tell the caller, or run a statement that may fail in a savepoint (`tx.begin()`) or outside the transaction. `ON CONFLICT DO NOTHING` keeps an expected duplicate from failing.',
+    reportOnly: true,
+  },
+  {
     rule: 'no-formatted-sql-query',
     summary:
       'Text put between the quotes of an SQL string with `format!`, `+` or `push_str` (sqlx, tokio-postgres, postgres, deadpool-postgres, rusqlite, diesel).',

@@ -2,6 +2,7 @@
 //! dependencies, its crate roots, and the workspace it belongs to (`[workspace] members` globs and `exclude`, the
 //! `[workspace.package]` and `[workspace.dependencies]` its members inherit). Versions come from the `Cargo.lock`
 //! of the workspace when it has one, else from the manifest's requirement.
+use super::lock::Lock;
 use super::modules::Crate;
 use super::normal;
 use std::collections::{HashMap, HashSet};
@@ -9,13 +10,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use toml::{Table, Value};
 
-const MANIFEST: &str = "Cargo.toml";
-const LOCK: &str = "Cargo.lock";
+pub(super) const MANIFEST: &str = "Cargo.toml";
 const WORKSPACE: &str = "workspace";
-const PACKAGE: &str = "package";
+pub(super) const PACKAGE: &str = "package";
 const SOURCE: &str = "src";
 const ASSUMED_EDITION: &str = "2021";
 const PATH: &str = "path";
+const ELSEWHERE: &[&str] = &[PATH, "git", "registry"];
 /// The edition Cargo uses when a manifest names none.
 const FIRST_EDITION: &str = "2015";
 /// The dependency tables of a manifest, normal dependencies first so they win a name the others repeat.
@@ -30,8 +31,14 @@ pub struct Dependency {
     pub package: String,
     /// The version `Cargo.lock` holds for the package, else the requirement the manifest writes.
     pub version: Option<String>,
+    /// The version requirement the manifest writes, that of `[workspace.dependencies]` for `workspace = true`.
+    pub requirement: Option<String>,
+    /// Whether the package comes from a folder, a Git repository or another registry than crates.io.
+    pub elsewhere: bool,
     /// The features the manifest enables, those of `[workspace.dependencies]` included for `workspace = true`.
     pub features: Vec<String>,
+    /// The features that the package's own `[features]` can turn on: `sqlite` for `lite = ["sqlx/sqlite"]`.
+    pub optional_features: Vec<String>,
     /// The folder of a `path` dependency, absolute: a crate of the same workspace, whose modules can be read.
     pub path: Option<PathBuf>,
 }
@@ -70,7 +77,7 @@ static ASSUMED: LazyLock<Mutex<HashMap<PathBuf, Arc<Package>>>> = LazyLock::new(
 static PACKAGES: LazyLock<Mutex<HashMap<PathBuf, Option<Arc<Package>>>>> = LazyLock::new(Default::default);
 
 /// A TOML file, parsed once per run; `None` when it is missing or does not parse.
-fn table(path: &Path) -> Option<Arc<Table>> {
+pub(super) fn table(path: &Path) -> Option<Arc<Table>> {
     let mut known = TOML.lock().expect("toml cache");
     if let Some(found) = known.get(path) {
         return found.clone();
@@ -231,7 +238,8 @@ fn dependencies(directory: &Path, manifest: &Table, shared: Option<&Shared>, loc
     for holder in std::iter::once(manifest).chain(targets) {
         for key in DEPENDENCY_TABLES {
             for (name, written) in holder.get(*key).and_then(Value::as_table).into_iter().flatten() {
-                let read = dependency(name, written, directory, shared, lock);
+                let mut read = dependency(name, written, directory, shared, lock);
+                read.optional_features = passed_on(manifest, name);
                 found.entry(name.replace('-', "_")).or_insert(read);
             }
         }
@@ -252,9 +260,20 @@ fn dependency(name: &str, written: &Value, directory: &Path, shared: Option<&Sha
     if from_workspace {
         features.extend(strings(Some(written), "features"));
     }
-    let version = lock.version(&package, requirement).or_else(|| requirement.map(str::to_string));
+    let requirement = requirement.map(str::to_string);
+    let version = lock.version(&package, requirement.as_deref()).or_else(|| requirement.clone());
+    let elsewhere = ELSEWHERE.iter().any(|key| field(key).is_some());
     let path = field(PATH).map(|folder| normal(&base_directory.join(folder)));
-    Dependency { package, version, features, path }
+    Dependency { package, version, requirement, elsewhere, features, optional_features: Vec::new(), path }
+}
+
+/// The features of a dependency that the package's own `[features]` name: `name/feature` or `name?/feature`.
+fn passed_on(manifest: &Table, dependency: &str) -> Vec<String> {
+    let groups = manifest.get("features").and_then(Value::as_table).into_iter().flat_map(|features| features.values());
+    let entries = groups.filter_map(Value::as_array).flatten().filter_map(Value::as_str);
+    let named = entries.filter_map(|entry| entry.split_once('/'));
+    let named = named.filter(|(name, _)| name.trim_end_matches('?') == dependency);
+    named.map(|(_, feature)| feature.to_string()).collect()
 }
 
 fn strings(table: Option<&Value>, key: &str) -> Vec<String> {
@@ -282,54 +301,4 @@ fn roots(directory: &Path, manifest: &Table) -> (Vec<PathBuf>, bool) {
     let mut seen = HashSet::new();
     found.retain(|path| path.extension().and_then(|extension| extension.to_str()) == Some("rs") && path.is_file() && seen.insert(normal(path)));
     (found.iter().map(|path| normal(path)).collect(), library.is_some())
-}
-
-/// The versions `Cargo.lock` holds for each package name.
-struct Lock(HashMap<String, Vec<String>>);
-
-impl Lock {
-    fn of(root: &Path) -> Lock {
-        let mut versions: HashMap<String, Vec<String>> = HashMap::new();
-        let read = table(&root.join(LOCK));
-        let entries = read.as_ref().and_then(|lock| lock.get(PACKAGE)).and_then(Value::as_array);
-        for entry in entries.into_iter().flatten() {
-            let field = |key: &str| entry.get(key).and_then(Value::as_str);
-            if let (Some(name), Some(version)) = (field("name"), field("version")) {
-                versions.entry(name.to_string()).or_default().push(version.to_string());
-            }
-        }
-        Lock(versions)
-    }
-
-    /// The locked version of a package: the only one, or the only one the requirement accepts by Cargo's
-    /// default (caret) rule when the lock holds several.
-    fn version(&self, package: &str, requirement: Option<&str>) -> Option<String> {
-        let versions = self.0.get(package)?;
-        if let [only] = versions.as_slice() {
-            return Some(only.clone());
-        }
-        let wanted = compatible(requirement?)?;
-        let mut accepted = versions.iter().filter(|version| version.starts_with(&wanted) || **version == wanted[..wanted.len() - 1]);
-        match (accepted.next(), accepted.next()) {
-            (Some(version), None) => Some(version.clone()),
-            _ => None,
-        }
-    }
-}
-
-/// The prefix every version a caret requirement accepts starts with: `1.` for `1.2`, `0.3.` for `^0.3.1`, `0.0.3.`
-/// for `0.0.3`. `None` for a requirement with no leading number (`*`).
-fn compatible(requirement: &str) -> Option<String> {
-    let bare = requirement.trim().trim_start_matches(['^', '=', '~', ' ']);
-    let mut kept = Vec::new();
-    for part in bare.split('.') {
-        if part.is_empty() || !part.chars().all(|letter| letter.is_ascii_digit()) {
-            break;
-        }
-        kept.push(part);
-        if part != "0" {
-            break;
-        }
-    }
-    (!kept.is_empty()).then(|| format!("{}.", kept.join(".")))
 }

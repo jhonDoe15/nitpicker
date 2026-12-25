@@ -1,0 +1,55 @@
+=== amounts of a list of whole numbers
+--- src/links.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const prices = () =>
+  Promise.all([5, 10, 25].map((usd) => stripe.prices.create({ unit_amount: usd * 100, currency: 'usd', product: 'gift' })));
+=== a Drizzle column that keeps whole numbers
+--- src/schema.ts
+import { integer, pgTable, serial } from 'drizzle-orm/pg-core';
+export const courses = pgTable('courses', { id: serial('id').primaryKey(), price: integer('price').notNull() });
+--- src/buy.ts
+import { eq } from 'drizzle-orm';
+import Stripe from 'stripe';
+import { db } from './db';
+import { courses } from './schema';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export async function buy(id: number) {
+  const [course] = await db.select().from(courses).where(eq(courses.id, id));
+  return stripe.paymentIntents.create({ amount: course.price * 100, currency: 'inr' });
+}
+=== a TypeORM column that keeps whole numbers
+--- src/course.entity.ts
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class Course {
+  @PrimaryGeneratedColumn() id: number;
+  @Column('int') price: number;
+}
+--- src/view.ts
+import type { Course } from './course.entity';
+export const toView = (course: Course) => ({ priceCents: course.price * 100 });
+=== other schemas for whole numbers
+--- src/schemas.ts
+import * as yup from 'yup';
+import { z } from 'zod';
+const first = yup.object({ price: yup.number().integer().required() });
+const second = z.object({ price: z.int() });
+export const fromYup = (body: unknown) => ({ priceCents: first.validateSync(body).price * 100 });
+export function fromZod(body: unknown) {
+  const { price } = second.parse(body);
+  return { priceCents: price * 100 };
+}
+=== a value that is in cents already
+--- src/fees.ts
+import type Stripe from 'stripe';
+export const first = (paidCents: number) => ({ hundredthCents: paidCents * 100 });
+export const second = (priceCents: number) => BigInt(priceCents * 100);
+export const third = (intent: Stripe.PaymentIntent) => ({ minorUnits: intent.amount * 100 });
+=== a function that cannot be read and does not say that it gives a price
+--- src/refund.ts
+import Razorpay from 'razorpay';
+import { resolve } from '@shop/plugin';
+const razorpay = new Razorpay({ key_id: process.env.KEY!, key_secret: process.env.SECRET! });
+export const refund = (id: string, given: unknown) =>
+  razorpay.payments.refund(id, { amount: resolve(given) * 100 });

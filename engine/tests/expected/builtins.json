@@ -10,6 +10,7 @@
 ["Rare.java", "AvoidMultipleUnaryOperators", 31, 20],
 ["Rare.java", "AvoidMultipleUnaryOperators", 32, 27],
 ["Rare.java", "AvoidSynchronizedAtMethodLevel", 131, 21],
+["Rare.java", "CatchOnlyLogsOrReturnsDefault", 38, 7],
 ["Rare.java", "ClassCastExceptionWithToArray", 43, 35],
 ["Rare.java", "ComparisonWithNaN", 48, 21],
 ["Rare.java", "ComparisonWithNaN", 48, 44],

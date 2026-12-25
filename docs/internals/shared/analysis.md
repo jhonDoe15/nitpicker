@@ -20,7 +20,7 @@ A rule asks for the version one file uses, because a monorepo can hold several, 
 three numbers; a prerelease counts as the version it leads to, so `7.0.0-dev.3` behaves like 7.0.0. Anything else
 (no version, `6.1`, `^6.1.0`) is `unknown`. `fixtures/range-cases.json` holds the cases both sides are tested with.
 
-An ecosystem needs a lookup before a rule can use its entries. Three have one so far:
+An ecosystem needs a lookup before a rule can use its entries. Four have one so far:
 
 - `npm`, for typed rules: `beside_declaration` and `behaviourBesideDeclaration` read the `package.json` beside the
   declaration file the compiler resolved, which also finds hoisted and pnpm installs.
@@ -40,8 +40,17 @@ An ecosystem needs a lookup before a rule can use its entries. Three have one so
   rule must report the same. Known gap: a Yarn `resolutions` entry that swaps in
   another package is seen only once the package is installed.
 
+- `cargo`: `behaviours::for_crate_of` starts from the source file, whose package is the nearest `Cargo.toml`. The
+  version `Cargo.lock` holds answers. Without a lock file the requirement does, read as Cargo reads it (`1.2` means
+  `^1.2`), and only when all of it lies on one side of the table's range. When the manifest doesn't declare
+  the library, every copy in the lock file counts. These are unknown: locked versions that disagree, and a library
+  from a folder, a Git repository, another registry or a `[patch]`. `fixtures/cargo-source-cases.json` and `cargo-range-cases.json` hold the cases. Only the engine has
+  this lookup: no TypeScript rule reads Rust code.
 - `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
   compiler settings in the report is unknown.
+- `maven`, for the rules of the effects engine: `by_manifest` in `engine/src/behaviours/` reads
+  `Implementation-Title` and `Implementation-Version` of the jar on the class path that holds a class of the library.
+  A jar without them, or with the title of another artifact, is unknown.
 - `pypi`: `behaviour_answer` in `languages/python/rules/library_versions/` asks the environment the rules run in for
   the installed version. When the library is not installed there, the lock file answers, then the declared range:
   `python-behaviours.mts` compares it with the table before the rules start. A pin in

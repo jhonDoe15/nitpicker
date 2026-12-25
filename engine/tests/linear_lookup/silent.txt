@@ -1,0 +1,393 @@
+## a short list written out in the class
+    private static final List<User> ROBOTS = List.of(new User("a", "x", "bot"), new User("b", "x", "job"));
+
+    void robots(List<Order> orders) {
+        for (Order order : orders) {
+            use(ROBOTS.stream().anyMatch(user -> user.id().equals(order.userId())));
+        }
+    }
+## a short list written out in the method
+    void robots(List<Order> orders) {
+        List<User> robots = Arrays.asList(new User("a", "x", "bot"), new User("b", "x", "job"));
+        orders.forEach(order -> use(robots.stream().anyMatch(user -> user.id().equals(order.userId()))));
+    }
+## only the first few elements are looked up
+    List<Optional<User>> preview(List<Order> orders, List<User> users) {
+        return orders.stream().limit(3)
+            .map(order -> users.stream().filter(user -> user.id().equals(order.userId())).findFirst())
+            .toList();
+    }
+## the loop runs over values written out here
+    void roles(List<User> users) {
+        for (String role : List.of("owner", "editor")) {
+            use(users.stream().filter(user -> user.team().equals(role)).findFirst());
+        }
+    }
+## the search runs once, because the loop ends with it
+    Optional<User> first(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            if (order.total() > 0) {
+                return users.stream().filter(user -> user.id().equals(order.userId())).findFirst();
+            }
+        }
+        return Optional.empty();
+    }
+## a list of unknown size that comes in as a parameter, tested for one value
+    List<User> visible(List<User> users, List<String> teams) {
+        return users.stream().filter(user -> teams.contains(user.team())).toList();
+    }
+## collected into a set
+    List<User> added(List<User> before, List<User> after) {
+        var known = before.stream().map(User::id).collect(Collectors.toSet());
+        return after.stream().filter(user -> !known.contains(user.id())).toList();
+    }
+## contains on text
+    long matches(List<User> users, List<String> words) {
+        String text = words.stream().collect(Collectors.joining(" "));
+        return users.stream().filter(user -> text.contains(user.name())).count();
+    }
+## the collected list changes in the loop
+    void take(List<User> users, List<Order> orders) {
+        List<String> free = users.stream().map(User::id).collect(Collectors.toCollection(ArrayList::new));
+        for (Order order : orders) {
+            if (free.contains(order.userId())) {
+                free.remove(order.userId());
+            }
+        }
+    }
+## a list collected again for every element
+    void perTeam(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            List<String> own = orders.stream().map(Order::team).toList();
+            use(own.contains(user.team()));
+        }
+    }
+## a filter by a range for every element
+    void larger(List<Order> orders) {
+        for (Order order : orders) {
+            use(orders.stream().filter(other -> other.total() > order.total()).toList());
+        }
+    }
+## one key or another
+    void either(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            use(users.stream()
+                .filter(user -> user.id().equals(order.userId()) || user.team().equals(order.team()))
+                .findFirst());
+        }
+    }
+## a key and a range
+    void both(List<Order> orders, List<Order> others) {
+        for (Order order : orders) {
+            use(others.stream()
+                .filter(other -> other.userId().equals(order.userId()) && other.total() < order.total())
+                .findFirst());
+        }
+    }
+## the element hands out its own list
+    interface Group {
+        String leadId();
+
+        List<User> getUsers();
+    }
+
+    void leads(List<Group> groups) {
+        for (Group group : groups) {
+            use(group.getUsers().stream().filter(user -> user.id().equals(group.leadId())).findFirst());
+        }
+    }
+## a helper receives the owner of the list and may change it
+    interface Bundle {
+        List<User> getUsers();
+    }
+
+    void sync(List<Order> orders, Bundle bundle) {
+        for (Order order : orders) {
+            refresh(bundle);
+            use(bundle.getUsers().stream().anyMatch(user -> user.id().equals(order.userId())));
+        }
+    }
+## a query is not a list that is handed out
+    interface Users {
+        List<User> findByTeam(String team);
+    }
+
+    void teams(List<Order> orders, Users users) {
+        for (Order order : orders) {
+            use(users.findByTeam(order.team()).stream().filter(u -> u.id().equals(order.userId())).findFirst());
+        }
+    }
+## every pair of a grid is used
+    void grid(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            for (Order order : orders) {
+                if (order.userId().equals(user.id())) {
+                    use(order);
+                }
+                show(user, order);
+            }
+        }
+    }
+## pairs that do not match are used too
+    void grid(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            for (Order order : orders) {
+                if (order.userId().equals(user.id())) {
+                    use(order);
+                } else {
+                    show(user, order);
+                }
+            }
+        }
+    }
+## each pair of one list is compared once
+    void twins(List<User> users) {
+        for (int i = 0; i < users.size(); i++) {
+            for (int j = i + 1; j < users.size(); j++) {
+                if (users.get(i).name().equals(users.get(j).name())) {
+                    use(users.get(j));
+                }
+            }
+        }
+    }
+## the inner test reads only the inner item
+    void open(List<User> users, List<Order> orders) {
+        for (User user : users) {
+            for (Order order : orders) {
+                if (order.team().equals("open")) {
+                    show(user, order);
+                }
+            }
+        }
+    }
+## array field written out
+    private static final User[] ROBOTS = { new User("a", "x", "bot"), new User("b", "x", "job") };
+    void robots(List<Order> orders) {
+        for (Order order : orders) {
+            for (User user : ROBOTS) {
+                if (user.id().equals(order.userId())) { use(user); }
+            }
+        }
+    }
+## values of an enum kept in a field
+    enum Kind { A("a"), B("b"); final String code; Kind(String c) { code = c; } String code() { return code; } }
+    private static final Kind[] KINDS = Kind.values();
+    void kinds(List<Order> orders) {
+        for (Order order : orders) {
+            for (Kind kind : KINDS) {
+                if (kind.code().equals(order.team())) { use(kind); }
+            }
+        }
+    }
+## values of an enum in a local
+    enum Kind { A("a"), B("b"); final String code; Kind(String c) { code = c; } String code() { return code; } }
+    void kinds(List<Order> orders) {
+        Kind[] kinds = Kind.values();
+        for (Order order : orders) {
+            for (Kind kind : kinds) {
+                if (kind.code().equals(order.team())) { use(kind); }
+            }
+        }
+    }
+## loop over enum values outside
+    enum Kind { A("a"), B("b"); final String code; Kind(String c) { code = c; } String code() { return code; } }
+    void kinds(List<User> users) {
+        for (Kind kind : Kind.values()) {
+            use(users.stream().filter(user -> user.team().equals(kind.code())).findFirst());
+        }
+    }
+## loop over a written out array
+    void kinds(List<User> users) {
+        for (String role : new String[] {"owner", "editor"}) {
+            use(users.stream().filter(user -> user.team().equals(role)).findFirst());
+        }
+    }
+## instance final field written out
+    private final List<User> robots = List.of(new User("a", "x", "bot"), new User("b", "x", "job"));
+    void robots(List<Order> orders) {
+        for (Order order : orders) {
+            use(robots.stream().anyMatch(user -> user.id().equals(order.userId())));
+        }
+    }
+## map written out
+    private static final Map<String, User> ROBOTS = Map.of("a", new User("a", "x", "bot"), "b", new User("b", "x", "job"));
+    void robots(List<Order> orders) {
+        for (Order order : orders) {
+            use(ROBOTS.values().stream().anyMatch(user -> user.id().equals(order.userId())));
+        }
+    }
+## derived from a written out list
+    private static final List<User> ROBOTS = List.of(new User("a", "x", "bot"), new User("b", "x", "job"));
+    void robots(List<Order> orders) {
+        List<String> ids = ROBOTS.stream().map(User::id).toList();
+        for (Order order : orders) {
+            if (ids.contains(order.userId())) { use(order); }
+        }
+    }
+## unmodifiable of asList
+    private static final List<User> ROBOTS = Collections.unmodifiableList(Arrays.asList(new User("a", "x", "bot"), new User("b", "x", "job")));
+    void robots(List<Order> orders) {
+        for (Order order : orders) {
+            use(ROBOTS.stream().anyMatch(user -> user.id().equals(order.userId())));
+        }
+    }
+## cursor moves on by a method
+    interface Cursor { boolean next(); void load(); List<User> getUsers(); String getWanted(); }
+    void walk(Cursor cursor) {
+        while (cursor.next()) {
+            use(cursor.getUsers().stream().anyMatch(user -> user.id().equals(cursor.getWanted())));
+        }
+    }
+## owner reloads itself
+    interface Cursor { boolean next(); void load(); List<User> getUsers(); }
+    void walk(Cursor cursor, List<Order> orders) {
+        for (Order order : orders) {
+            cursor.load();
+            use(cursor.getUsers().stream().anyMatch(user -> user.id().equals(order.userId())));
+        }
+    }
+## helper takes from the copied list
+    static void take(List<String> free, String id) { free.remove(id); }
+    void take(List<User> users, List<Order> orders) {
+        List<String> free = users.stream().map(User::id).collect(Collectors.toList());
+        for (Order order : orders) {
+            if (free.contains(order.userId())) { take(free, order.userId()); }
+        }
+    }
+## iterator removes
+    void take(List<User> users, List<Order> orders) {
+        List<String> free = new ArrayList<>(users.stream().map(User::id).toList());
+        for (Order order : orders) {
+            if (free.contains(order.userId())) {
+                for (Iterator<String> it = free.iterator(); it.hasNext(); ) { if (it.next().equals(order.team())) it.remove(); }
+            }
+        }
+    }
+## getter list gets an element through the getter in a local
+    interface Bundle { List<User> getUsers(); }
+    void sync(List<Order> orders, Bundle bundle) {
+        List<User> users = bundle.getUsers();
+        for (Order order : orders) {
+            if (bundle.getUsers().stream().noneMatch(user -> user.id().equals(order.userId()))) {
+                users.add(new User(order.userId(), "", ""));
+            }
+        }
+    }
+## the key of the match changes in the loop
+    static class Row { String owner; String getOwner() { return owner; } void setOwner(String o) { owner = o; } }
+    void move(List<Row> rows, List<Order> orders) {
+        for (Order order : orders) {
+            for (Row row : rows) {
+                if (row.getOwner().equals(order.userId())) {
+                    row.setOwner(order.team());
+                }
+            }
+        }
+    }
+## the item is claimed once
+    static class Row { String id; boolean used; }
+    void move(List<Row> rows, List<Order> orders, boolean off) {
+        for (Order order : orders) {
+            use(rows.stream().filter(row -> row.id.equals(order.userId()) && row.used == off).findFirst().map(r -> { r.used = true; return r; }));
+        }
+    }
+## the match is removed from the list by an iterator of the inner loop
+    void drop(List<User> users, List<Order> orders) {
+        for (Order order : orders) {
+            for (User user : users) {
+                if (user.id().equals(order.userId())) {
+                    users.remove(user);
+                    break;
+                }
+            }
+        }
+    }
+## fields of a class compared by reflection of a class pair
+    void pairs(List<User> users) {
+        for (User a : users) {
+            for (User b : users) {
+                if (a != b) { use(b); }
+            }
+        }
+    }
+## contains on a value that does not change
+    void once(List<User> users, List<Order> orders, String id) {
+        List<String> ids = users.stream().map(User::id).toList();
+        for (Order order : orders) {
+            for (int i = 0; i < 3; i++) { use(order); }
+        }
+        use(ids.contains(id));
+    }
+## everything except itself
+    void pairs(List<User> left, List<User> right) {
+        for (User a : left) {
+            for (User b : right) {
+                if (!(a.id() == b.id())) { show(a, b); }
+            }
+        }
+    }
+## everything with another number
+    void pairs(List<Order> left, List<Order> right) {
+        for (Order a : left) {
+            for (Order b : right) {
+                if (a.total() != b.total()) { use(b); }
+            }
+        }
+    }
+## list grows through a method reference
+    void merge(List<User> users, List<String> given) {
+        List<String> names = new ArrayList<>(given);
+        users.stream().map(User::name).filter(name -> !names.contains(name)).forEach(names::add);
+    }
+## key is a constant
+    static final String CORE = "core";
+    void core(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            for (User user : users) {
+                if (CORE.equals(user.team())) { show(user, order); }
+            }
+        }
+    }
+## key of the found one changes (only what reaches the list)
+    void rename(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            for (User user : users) {
+                if (user.getName().equals(order.getUserName())) { user.setName(order.getNewName()); }
+            }
+        }
+    }
+## search then return (only what reaches the list)
+    User one(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            if (order.open()) {
+                return users.stream().filter(u -> u.getId().equals(order.getUserId())).findFirst().orElse(null);
+            }
+        }
+        return null;
+    }
+## search then throw (only what reaches the list)
+    void check(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            if (order.open()) {
+                throw new IllegalStateException(users.stream().filter(u -> u.getId().equals(order.getUserId())).findFirst().get().getName());
+            }
+        }
+    }
+## private list as set for each order grows by toCollection alias (only what reaches the list)
+    void grow(List<Order> orders, List<String> given) {
+        List<String> names = given.stream().map(String::trim).collect(Collectors.toCollection(ArrayList::new));
+        for (Order order : orders) {
+            if (!names.contains(order.getName())) { names.add(order.getName()); }
+        }
+    }
+## iterator removes (only what reaches the list)
+    void drop(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            for (User user : users) {
+                if (user.getName().equals(order.getUserName())) { show(user); }
+            }
+            Iterator<User> it = users.iterator();
+            it.next();
+            it.remove();
+        }
+    }

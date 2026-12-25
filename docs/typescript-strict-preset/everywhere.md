@@ -189,8 +189,17 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   TypeScript 5.7 and later accept. The message follows the file: in `domain/` it names only the
   one-pass forms. An exception fits only when the input stays small. In `domain/` the loop form is
   already reported by the loop ban and `functional/no-let`, so this rule does not report it a second
-  time. Known limit: the rule reads the inline callback, so a reducer passed by name
-  (`xs.reduce(addInvoice, none)`) is not checked, and the same spread there is just as quadratic. A
+  time. It also reports a write inside a `forEach` or other iteration callback; a property spread into its
+  own next value on every pass (`this.items = [...this.items, x]`); a reducer of the same file passed
+  by name (`xs.reduce(addInvoice, none)`); and a function of the same file that returns its argument
+  with one more entry and is fed its own result in a loop (`entries = add(entries, user)`). A
+  property is left alone when it belongs to the element of the loop, when its key changes from pass
+  to pass, when the loop writes it some other way as well, or when the write leaves the loop. Loops
+  that all run over a list written out in the file, or to a literal bound of at most 100, are left
+  alone. So are a helper or a named reducer that does not always add one entry, a global of
+  `document` or `window`, a copy that runs once or only for one key (`if (name === 'x')`), and a
+  variable the loop cuts back, empties or takes entries from, or whose earlier values something else
+  keeps (a snapshot). Known limit: a helper or reducer in another file is not followed. A
   spread of the current element (`{ ...x, total }`), a spread inside a function nested in the
   reducer and a callback with one or three parameters are not reported either. A spread in `map`
   that adds a field (`items.map((item) => ({ ...item, done: true }))`) is the allowed immutable
@@ -202,25 +211,45 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   recursive function such as a visitor; an array also used by position (`xs[i]`, `splice`, `sort`,
   `pop`, `shift`, `at`, a positional `indexOf`) is left alone. Allowed form: a `Set` (`add`, `has`;
   `[...set]` keeps insertion order). It reports `find`, `findIndex`, `findLast`,
-  `findLastIndex` or `some` whose callback only compares a property of the item with `===` or `==`
-  to a value that is not a literal (`handlers.find((h) => h.message === event.type)`), inside a
-  loop, an iteration callback (`map`, `forEach`, `filter`, `reduce` and the like) or a listener
-  (`on`, `once`, `addListener`, `prependListener`, `addEventListener`, `subscribe`), on a binding declared outside it that is never
-  reassigned or changed in place (`push`, `splice`, `sort` and the like), or a `this` field that
-  only the constructor assigns. Allowed form: a `Map` built once, before the loop or handler. It
-  reports `filter` with such a callback in a loop or iteration callback (allowed form: group once with
-  `Map.groupBy` and `get`), and `includes(value)` or `indexOf(value)` there on a binding that is an
-  array (annotated `T[]`, `readonly T[]` or `Array<T>`, or built by `map`, `filter`, `slice`, `split`,
-  `[...x]`, `Array.from` or `Object.keys` and the like, not from a literal) and never changed, when
-  `value` reads the loop variable or a callback parameter (allowed form: a `Set` of the items, or a
-  `Map` from item to position for `indexOf`). A `filter`, `includes` or `indexOf` whose loops all run
-  over an array literal or up to a literal bound (`for (let i = 0; i < 3; i++)`) is not reported. It
-  reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`, `.at(-1)`, `.pop()`, `.shift()`
-  or a one-element destructuring (`const [first] = xs.toSorted(cmp)`); `xs.sort()` on a binding read
+  `findLastIndex`, `some` or `filter` that runs once per item and only compares keys of the item,
+  joined by `&&`, with values that are not literals (`handlers.find((h) => h.message === event.type)`,
+  `users.find(({ id }) => id === order.userId)`). A key may go through `toLowerCase`, `toUpperCase`,
+  `trim`, `toString`, `toISOString`, `getTime` or `valueOf`. The lodash forms of `find`, `findIndex`,
+  `filter` and `some` count too, with a callback, an object with one key or `[key, value]`. "Once per
+  item" means inside a loop or an iteration callback (`map`, `forEach`, `filter`, `reduce` and the
+  like) that the list is declared outside of; a listener such as `on` or `subscribe` alone does not
+  count. The searched list is one that stays the same: a
+  variable or a property of one that nothing reassigns, writes, changes in place or passes to a call,
+  also behind `?? []` or `|| []`, as `Object.values(x)` or `[...x.values()]`, or a private field that
+  nothing fills while the loop runs (no `await`, no call of a method of the object or of a callback
+  that was passed in). Allowed form: a `Map` built once before the loop (`Map.groupBy` when several
+  items can match). It reports `includes(value)` or `indexOf(value)` on a list built by `map`,
+  `filter`, `flatMap` or a spread, also inline (`before.map((old) => old.id).includes(user.id)`) or
+  kept by `useMemo`, when `value` changes with the loop; a list that comes in as a parameter is not
+  reported, since its size is not known. Allowed form: a `Set` of the items. It reports a list that
+  starts empty, is searched by key and gets `push` of an object holding that key (use a `Map`), and a
+  loop in a loop whose body is only an `if` without `else` that matches a key, or starts with
+  `if (a.key !== b) continue;`. None of these is reported for a list written out in the file (also
+  inside a constant object, in a private or `readonly` field, as `Object.values` of a constant
+  object or an enum, mapped or filtered from such a list, or kept by `useMemo`), when every loop
+  around the search has a fixed number of turns (such a list, `slice(0, 3)`, `Array.from({ length: 3 })`,
+  a literal loop bound), or when the search runs once because the code right after it returns,
+  throws or breaks out of the loop that repeats it. A lookup, group or loop in a loop is also left
+  alone when a `Map` built beforehand could answer differently or would not help: the loop writes the
+  compared key of an item of the searched list (the found one, one from another walk of the list, or
+  by `Object.assign`); a compared value is taken with `next()`, `pop()` or `shift()` from something
+  declared outside the loop; a `while`, `do` or `for` loop waits and searches a property list for the
+  same value again; a position (`findIndex`) is used in a loop that waits with it or with the list's
+  owner; every compared pair is two flags (`ok`, `isX`, `hasX`); the value is a constant of the file
+  (loop in a loop). A search whose position is compared with the index of a walk over the same list,
+  for the walked item's key, finds repeats and is left alone. The same list under another name (a destructured property or
+  a shallow copy) counts as changed when that name changes it, and a search in an `on...` handler
+  runs per event, not per item. It also reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`,
+  `.at(-1)`, `.pop()`, `.shift()` or a one-element destructuring (`const [first] = xs.toSorted(cmp)`); `xs.sort()` on a binding read
   again later, or on a property, keeps the sorted array and is left alone. Allowed form: one pass
   with `reduce`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that
   always stays a handful of items. The rule reads no types, so it behaves the same in the
-  JavaScript preset; it reads local arrays only, not class fields or exported arrays. The same rules run as `list-used-as-set`, `linear-lookup-in-loop` and ruff
+  JavaScript preset; the `Set` form reads local arrays only, not class fields or exported arrays. The same rules run as `list-used-as-set`, `linear-lookup-in-loop` and ruff
   `FURB192` (Python), `pmd/ListUsedAsSet`, `pmd/LinearLookupInLoop` and `pmd/SortForExtreme` (Java)
   and `kotlin-source/` rules of the same names (Kotlin). Only this rule also reads `indexOf`
   and identity `some` as membership tests and listeners as repeated runs.
@@ -465,6 +494,29 @@ values] of part)` or `part.forEach((values, key) => ...)`) of a loop over severa
   The same stream forms run as `pmd/RedundantStreamStep` (Java), the detekt rules
   `UseAnyOrNoneInsteadOfFind` and `UnnecessaryFilter` (Kotlin) and ruff `C4`, `PERF` and `RUF015`
   (Python).
+- `nitpicker/no-full-list-for-early-answer` and `nitpicker/no-key-list-lookup` (type-aware, `strictNullChecks`,
+  production source; report-only: their findings print as design notes and never fail the change; they run in the
+  engine only, so without it they report nothing): code whose answer a shorter form gives without building a list.
+  The first reports `filter(a)` before `some`, `every`, `find`, `at(-1)` or `pop()`, `map(f)` before `includes`,
+  `some` or `every`, and a copied and reversed list before `find`; allowed forms: one `some`, `every` or `find` that
+  asks both tests, and `findLast`. The second reports `Object.keys(o).includes(k)`, `[...map.keys()].includes(k)`,
+  `[...set].includes(k)` and the same question asked with `some((x) => x === k)`, in a loop body or a callback that runs
+  per element; allowed forms: `Object.hasOwn(o, k)`, `map.has(k)` and `set.has(k)`. Both read one table of equal forms,
+  in which each pair names what must hold for the two forms to give the same answer, and they stay silent when one of
+  those conditions cannot be seen in the file or its types:
+  - the list is an array by its type, not a tuple or a list written out in the code, and has no holes where that matters;
+  - the callbacks are written in the call or in the same file, write nothing and call only functions whose code is
+    visible or known. A callback that would run fewer times cannot throw either (no `!`, no property of `list[0]`, also
+    not through another name, a field or `field!: T`), and reads no getter;
+  - the second callback does not read the index or the list, and is no type guard where `find` would lose the type;
+  - the wanted value cannot be `NaN` or `undefined` where the forms differ on it, and a key is a string;
+  - the object is plain data by its type: not a class, a list, a function, an error, `{}`, `process.env` or `any`;
+  - a list is followed through names, fields, functions and list methods to where its elements and holes come from; a
+    value put into a list from a field or from another file's function is taken at its type, and lists inside the lists of
+    a list are not followed;
+  - what only another file does is not seen: a missing element, a list with holes or a key hidden with
+    `Object.defineProperty` that comes from there under a type that does not say so;
+  - the project's `lib` has the method of the shorter form (`findLast` needs ES2023, `Object.hasOwn` ES2022).
 - TypeScript and JavaScript have no map collector that fails on an `undefined` or `null` value (the Java
   `pmd/NullMapValue` rule for `Collectors.toMap`): `Object.fromEntries` and `Map` accept both, so no rule covers it.
 - `nitpicker/no-raw-http-value`: HTTP text compared by exact case or split by hand, in all production
@@ -1326,7 +1378,16 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   the other copies of the accumulator, or of a `const` alias of it: `Object.assign({}, acc, ...)`,
   `Array.from(acc)` and `acc.slice()`, `toSpliced`, `toSorted`, `toReversed` and `with`; the array
   copies follow the same array test, and `Object.assign(acc, item)`, which changes the accumulator
-  in place, is not reported. Allowed forms: `flatMap`, `Object.fromEntries`, `Object.groupBy`, push
+  in place, is not reported. In a loop or iteration callback it also reports a map or set copied to add one entry and put back
+  (`seen = new Set(seen).add(id)`), a field of the class joined to itself
+  (`this.items = this.items.concat(group)`), and bytes joined again for every chunk
+  (`data = Buffer.concat([data, chunk])`, also in a `data` or `message` listener). These are left
+  alone when something else keeps each copy; when the loop writes the target again (an assignment or
+  a destructuring), cuts it back or takes entries from it, also in a method or function it calls;
+  when reading stops at a few bytes (at most 4096) or at a length worked out from the target; and
+  when the loop has at most 100 fixed turns. For a listener, any other write to the same variable or
+  field after its first value counts. A `Buffer` imported from another package is not reported.
+  Allowed forms: `flatMap`, `Object.fromEntries`, `Object.groupBy`, push
   into an array created before the loop, or change a fresh accumulator created for the `reduce` in
   place and return it.
 - `nitpicker/no-array-spread-arguments`: a list of unknown length is not spread into `push`,

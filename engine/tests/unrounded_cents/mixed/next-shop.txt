@@ -1,0 +1,64 @@
+=== a Next.js shop with a checkout, a cart and a chart
+--- tsconfig.json
+{ "compilerOptions": { "strict": true, "jsx": "preserve", "baseUrl": ".", "paths": { "@/*": ["./*"] } } }
+--- lib/stripe.ts
+import Stripe from 'stripe';
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const formatAmountForStripe = (amount: number, currency: string) => {
+  const isWhole = ['jpy', 'krw'].includes(currency);
+  return isWhole ? amount : Math.round(amount * 100);
+};
+--- app/api/checkout/route.ts
+import { z } from 'zod';
+import { formatAmountForStripe, stripe } from '@/lib/stripe';
+const line = z.object({ name: z.string(), price: z.number().positive(), quantity: z.number().int().positive() });
+const body = z.object({ lines: z.array(line), tip: z.number().int().nonnegative(), delivery: z.number() });
+export async function POST(request: Request) {
+  const { lines, tip, delivery } = body.parse(await request.json());
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [
+      ...lines.map(({ name, price, quantity }) => ({
+        quantity,
+        price_data: {
+          currency: 'usd',
+          product_data: { name },
+          unit_amount: formatAmountForStripe(price, 'usd'),
+        },
+      })),
+      { quantity: 1, price_data: { currency: 'usd', product_data: { name: 'Tip' }, unit_amount: tip * 100 } },
+      {
+        quantity: 1,
+        price_data: { currency: 'usd', product_data: { name: 'Delivery' }, unit_amount: «delivery * 100» },
+      },
+    ],
+  });
+  return Response.json({ url: session.url });
+}
+--- app/cart/summary.tsx
+'use client';
+type Item = { id: string; price: number; oldPrice: number; quantity: number };
+export function Summary({ items, budget }: { items: Item[]; budget: number }) {
+  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const used = Math.floor((total / budget) * 100);
+  return (
+    <section>
+      {items.map((item) => (
+        <p key={item.id}>
+          {«Math.floor(item.price * 100)» / 100} instead of {item.oldPrice.toFixed(2)}
+        </p>
+      ))}
+      <progress value={used} max={100} />
+    </section>
+  );
+}
+--- app/actions.ts
+'use server';
+import { db } from '@/lib/db';
+export async function addProduct(form: FormData) {
+  const price = Number(form.get('price'));
+  const weight = Number(form.get('weight'));
+  await db.product.create({
+    data: { priceCents: «parseInt((price * 100).toString(), 10)», grams: Math.floor(weight * 1000) },
+  });
+}

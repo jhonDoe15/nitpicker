@@ -48,7 +48,7 @@ fn checked(context: &Context, name: &str) -> bool {
     sub(context, name, "java.lang.Throwable") && !sub(context, name, "java.lang.RuntimeException") && !sub(context, name, "java.lang.Error")
 }
 
-impl<'t> Scan<'_, '_, 't> {
+impl<'t> Scan<'_, 't, 't> {
     fn thrown(&mut self, tree: Node<'t>) -> Vec<String> {
         thrown_by(self.context, &[tree]).unwrap_or_else(|| {
             self.unknown = true;

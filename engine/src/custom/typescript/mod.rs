@@ -2,7 +2,7 @@
 //! rules share: compiled once, indexed by the kind of node each rule can match, and walked once per file.
 mod eval;
 pub(crate) mod imports;
-mod pattern;
+pub(crate) mod pattern;
 mod types;
 
 use super::language::Language;

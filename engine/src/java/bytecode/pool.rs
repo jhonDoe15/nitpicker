@@ -13,7 +13,7 @@ pub type Read<T> = Result<T, Malformed>;
 const TRUNCATED: Malformed = Malformed("truncated class file");
 
 /// A field or method reference of an instruction or a method handle.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Member {
     pub owner: Arc<str>,
     pub name: Arc<str>,

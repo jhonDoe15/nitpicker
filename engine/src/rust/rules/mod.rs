@@ -4,6 +4,7 @@ pub mod clients;
 pub mod crates;
 pub mod dropped;
 pub mod files;
+pub mod failures;
 pub mod flags;
 pub mod honesty;
 pub mod http;
@@ -59,6 +60,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(honesty::assertion::TestWithoutAssertion),
         Box::new(honesty::sleep::SleepBeforeAssertion),
         Box::new(sql::UncommittedTransaction),
+        Box::new(failures::in_transaction::IgnoredFailureInTransaction::default()),
         Box::new(sql::formatted::FormattedQuery),
         Box::new(http::axum_paths::AxumPathSyntax),
         Box::new(memory::UnboundedInputAllocation),
@@ -91,7 +93,7 @@ fn found(rule: &dyn FileRule, path: &str, text: &str) -> Vec<crate::engine::find
         tree,
         names: Default::default(),
         lone_returns: Vec::new(),
-        above: Default::default(),
+        above: Default::default(), patterns: Default::default(),
     };
     let mut out = Vec::new();
     rule.check(&file, &mut out);

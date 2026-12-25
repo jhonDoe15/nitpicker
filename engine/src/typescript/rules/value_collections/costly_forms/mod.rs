@@ -2,9 +2,10 @@
 //! filter or membership scan in a loop, and a sort to take one end. Of the suggestions only `useSet` is offered without
 //! type information, so only it is ported.
 mod array_membership;
-pub(super) mod lookup;
+pub(crate) mod lookup;
+mod matches;
 pub(super) mod runs;
-mod scans;
+pub(crate) mod scans;
 mod sorted_extreme;
 
 use super::fixes::{sets::set_fix, suggesting};
@@ -22,7 +23,7 @@ fn array_as_set(name: &str, method: &str) -> String {
 
 fn group_in_loop(name: &str, key: &str) -> String {
     format!(
-        "`{name}.filter` compares `{key}` against every item, once per iteration, item or event. Group the items by `{key}` once, outside the loop (`Map.groupBy({name}, (item) => item.{key})`), and use `get` with `?? []`. {EXCEPTION}"
+        "`{name}.filter` compares `{key}` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. {EXCEPTION}"
     )
 }
 
@@ -38,6 +39,18 @@ fn lookup_in_loop(name: &str, method: &str, key: &str) -> String {
     )
 }
 
+fn list_as_map(name: &str, key: &str) -> String {
+    format!(
+        "`{name}` is appended to and searched by `{key}`, so every search scans everything collected so far. Keep the items in a `Map` keyed by `{key}`: `get` to find and `set` to add (`[...map.values()]` gives the items back in insertion order). {EXCEPTION}"
+    )
+}
+
+fn nested_lookup(name: &str, key: &str) -> String {
+    format!(
+        "This loop walks all of `{name}` for every element only to find the items whose `{key}` matches. Build a `Map` keyed by `{key}` once, before the outer loop (`Map.groupBy` when several items can match), and use `get`. {EXCEPTION}"
+    )
+}
+
 fn sort_for_extreme(method: &str) -> String {
     format!(
         "`{method}` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. {EXCEPTION}"
@@ -49,11 +62,18 @@ pub fn no_costly_collection_form(context: &mut Context) {
     let text = context.file.text;
     let mut found = Vec::new();
     for node in view.nodes() {
+        if let Some((name, key)) = matches::nested_lookup::nested_lookup(scopes, text, node) {
+            found.push((node, nested_lookup(&name, &key), Fixes::default()));
+        }
         if node.is("VariableDeclarator") {
             if let Some((identifier, name, method)) = array_membership::array_membership(scopes, node) {
                 found.push((identifier, array_as_set(&name, &method), suggesting("useSet", set_fix(context, node))));
             }
         } else if node.is("CallExpression") {
+            if let Some((name, key)) = matches::list_as_map::list_as_map(scopes, text, node) {
+                found.push((node, list_as_map(&name, &key), Fixes::default()));
+                continue;
+            }
             let lookup = lookup::keyed_lookup(scopes, text, node);
             if let Some(lookup) = lookup.as_ref().filter(|lookup| lookup.group) {
                 found.push((node, group_in_loop(&lookup.name, &lookup.key), Fixes::default()));

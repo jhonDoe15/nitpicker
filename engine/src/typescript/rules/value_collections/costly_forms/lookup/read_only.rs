@@ -38,11 +38,20 @@ fn is_copying_use(parent: Node, outer: Node) -> bool {
     }
 }
 
+/// `isHookDependency`: a place in the dependency array of a hook.
+pub fn is_hook_dependency(array: Node) -> bool {
+    let Some(call) = array.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let hook = call.node("callee").filter(|callee| callee.is("Identifier")).and_then(|callee| callee.name());
+    array.is("ArrayExpression")
+        && call.list("arguments").get(1).copied().flatten() == Some(array)
+        && hook.is_some_and(|name| name.strip_prefix("use").is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase())))
+}
+
 /// `isReadOnlyUse`.
 pub fn is_read_only_use(node: Node) -> bool {
     let outer = outer_of(node);
     let Some(parent) = outer.parent() else { return false };
-    if is_copying_use(parent, outer) {
+    if is_copying_use(parent, outer) || is_hook_dependency(parent) {
         return true;
     }
     let Some(method) = method_call_on(node) else { return false };

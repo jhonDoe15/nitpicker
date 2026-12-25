@@ -17,3 +17,14 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
 
 A project with a package built by path that is no workspace member gets a `<hash>` of its checkout instead, because
 nothing tells Cargo to build such a package again.
+
+A monorepo run names its selected projects and itself in `NITPICKER_RUN_PROJECTS`
+(`{"id", "folders"}`, absolute live paths). The crates of one workspace among them share clippy runs
+(`languages/rust/adapters/lint/shared/`): `cargo tree` puts together the crates that
+get the same features in one build as alone on the workspace crates they build on and on the direct dependencies of
+those, so the same code is linted either way, and one `cargo clippy -p ...` run in the
+workspace folder serves a group. Its output, like that of `cargo tree`, is kept for the run in
+`<hash>/head/nitpicker-shared-runs` (or `base`). A crate is checked alone when it has its own `.cargo/config` or
+toolchain file or lies outside the workspace folder, or when the shared run did not say it finished all the crate
+needs: a unit of the crate, the library or build script of a workspace crate it builds on, or any package outside
+the workspace failed. A crate takes only the messages of its own build and of the libraries it builds on.
