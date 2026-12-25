@@ -1,6 +1,6 @@
 import ast
 from collections import Counter
-from functools import lru_cache
+from functools import cache
 
 from concurrency.remote import GROWING_METHODS
 
@@ -46,7 +46,7 @@ def touches(node, path):
     return bool(written) and (path == written or path.startswith(f"{written}."))
 
 
-@lru_cache(maxsize=None)
+@cache
 def writes_in_project(project):
     return Counter(
         written.rsplit(".", 1)[-1]

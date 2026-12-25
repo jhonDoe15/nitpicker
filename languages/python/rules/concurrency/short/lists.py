@@ -16,7 +16,11 @@ def counted(node):
     if callee_name(node) != "range" or not node.args or len(node.args) > 2:
         return None
     last = node.args[-1]
-    return last.args[0] if isinstance(last, ast.Call) and callee_name(last) == "len" and last.args else None
+    return (
+        last.args[0]
+        if isinstance(last, ast.Call) and callee_name(last) == "len" and last.args
+        else None
+    )
 
 
 def listed(node):
@@ -71,8 +75,12 @@ def is_tuple_parameter(node, context):
     arguments = holder.args
     every = arguments.posonlyargs + arguments.args + arguments.kwonlyargs
     stated = [a.annotation for a in every if a.arg == node.id]
-    return bool(stated) and is_fixed_tuple(stated[0], context) and not any(
-        touches(inner, node.id) for part in holder.body for inner in ast.walk(part)
+    return (
+        bool(stated)
+        and is_fixed_tuple(stated[0], context)
+        and not any(
+            touches(inner, node.id) for part in holder.body for inner in ast.walk(part)
+        )
     )
 
 
@@ -101,7 +109,9 @@ def measured(node, path):
 
 def limits(test, path, context):
     if isinstance(test, ast.BoolOp):
-        return isinstance(test.op, ast.Or) and any(limits(v, path, context) for v in test.values)
+        return isinstance(test.op, ast.Or) and any(
+            limits(v, path, context) for v in test.values
+        )
     if not isinstance(test, ast.Compare) or len(test.ops) != 1:
         return False
     left, comparison, right = test.left, test.ops[0], test.comparators[0]

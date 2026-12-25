@@ -144,7 +144,7 @@ function linesByFile(cases: readonly string[]): number[] {
   const list = path.join(root, 'files.txt');
   writeFileSync(list, [...files, 'regions.py'].join('\n'));
   const out = path.join(root, 'report.json');
-  execFileSync('python3', [SCRIPT, list, out], { cwd: root });
+  execFileSync('python3', [SCRIPT, list, out], { cwd: root, timeout: 60_000 });
   const report: unknown = JSON.parse(readFileSync(out, 'utf8'));
   const found = listOf(report)
     .filter((item) => fieldOf(item, 'rule') === 'unbounded-fan-out')

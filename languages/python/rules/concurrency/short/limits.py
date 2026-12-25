@@ -35,7 +35,10 @@ def assigned(statements, name):
         for statement in statements
         if isinstance(statement, (ast.Assign, ast.AnnAssign))
         and statement.value is not None
-        and any(names(t, name) for t in getattr(statement, "targets", None) or [statement.target])
+        and any(
+            names(t, name)
+            for t in getattr(statement, "targets", None) or [statement.target]
+        )
     ]
 
 

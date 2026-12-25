@@ -1,5 +1,5 @@
 import type { PropertyFact, SpringView } from '../../../spring/typed/spring-shapes.mts';
-import type { Collection, Frame, ProjectIndex } from './fan-out-types.mts';
+import type { Collection, Frame, Link, ProjectIndex } from './fan-out-types.mts';
 import { BUILDERS } from './site-names.mts';
 
 const NOT_GROWING = new Set([
@@ -35,13 +35,16 @@ function countedOwner(text: string | undefined): string | undefined {
   return COUNTED.exec(text?.trim() ?? '')?.[1];
 }
 
+function keepsCount(links: readonly Link[]): boolean {
+  return links.every(({ name }) => NOT_GROWING.has(name));
+}
+
 function iteratedName({ root, links }: Collection): string | undefined {
-  const own = root === 'this' && links[0]?.arguments === undefined;
-  const rest = own ? links.slice(1) : links;
-  if (!rest.every(({ name }) => NOT_GROWING.has(name))) {
-    return undefined;
+  const [first, ...rest] = links;
+  if (root === 'this' && first !== undefined) {
+    return keepsCount(rest) ? first.name : undefined;
   }
-  return own ? links[0]?.name : root;
+  return keepsCount(links) ? root : undefined;
 }
 
 function countedName(site: Frame): string | undefined {
@@ -115,27 +118,27 @@ function objectList(project: ProjectIndex, view: SpringView, member: Member): bo
     .some((entry) => isUnchanging(entry));
 }
 
-function declaredList(project: ProjectIndex, view: SpringView, site: Frame): boolean {
-  const { root, links = [], range } = site.collection ?? {};
-  if (root === undefined || range !== undefined || !IDENTIFIER.test(root)) {
-    return false;
-  }
-  if (hidden(view, site.parent, root)) {
-    return false;
-  }
+function memberList(
+  project: ProjectIndex,
+  view: SpringView,
+  { root, links }: Required<Pick<Collection, 'links'>> & { root: string },
+): boolean {
   const [first, ...rest] = links;
-  const member =
-    first !== undefined &&
-    first.arguments === undefined &&
-    CONSTANT_NAME.test(first.name) &&
-    rest.every(({ name }) => NOT_GROWING.has(name)) &&
-    objectList(project, view, { owner: root, name: first.name });
   return (
-    member ||
-    (CONSTANT_NAME.test(root) &&
-      links.every(({ name }) => NOT_GROWING.has(name)) &&
-      topLevelList(project, view, root))
+    first !== undefined &&
+    CONSTANT_NAME.test(first.name) &&
+    keepsCount(rest) &&
+    objectList(project, view, { owner: root, name: first.name })
   );
+}
+
+function declaredList(project: ProjectIndex, view: SpringView, site: Frame): boolean {
+  const { root = '', links = [], range } = site.collection ?? {};
+  if (range !== undefined || !IDENTIFIER.test(root) || hidden(view, site.parent, root)) {
+    return false;
+  }
+  const plain = CONSTANT_NAME.test(root) && keepsCount(links);
+  return (plain && topLevelList(project, view, root)) || memberList(project, view, { root, links });
 }
 
 export function statedShort(project: ProjectIndex, view: SpringView, site: Frame): boolean {

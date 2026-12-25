@@ -49,8 +49,11 @@ function sitesOf(project: ProjectIndex, view: SpringView, tasks: Task[]): SiteTa
   return [...bySite]
     .filter(
       ([site]) =>
-        !(isFixed(view, site) || statedShort(project, view, site)) &&
-        !waitsInside(view, site, started),
+        !(
+          isFixed(view, site) ||
+          statedShort(project, view, site) ||
+          waitsInside(view, site, started)
+        ),
     )
     .map(([site, siteTasks]) => ({ site, tasks: siteTasks }));
 }
