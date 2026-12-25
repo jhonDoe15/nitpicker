@@ -1,6 +1,7 @@
 //! Runs the engine's `untested-round-trip` rule on fixtures, one case per file, with the fixtures folder as the project
 //! root, and compares the findings with what the ESLint-plugin rule reported for the same files from that root. The
 //! folder has no tests, so every pair the engine finds is untested; each finding asks the caller about its pair.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -20,10 +21,10 @@ fn round_trip_rule_reports_what_the_eslint_rule_reports() {
     let lines: Vec<String> = names.iter().map(|name| format!("{}\t{name}\tuntested-round-trip.root={root}", fixtures.join(name).display())).collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-round-trips-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", "untested-round-trip", "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", "untested-round-trip", "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let rows: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let rows: Vec<Row> = lint_rows::rows(&output.stdout);
     for row in &rows {
         let asked = &row[7][0];
         assert_eq!(asked[0], "untested-pair");

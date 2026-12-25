@@ -1,4 +1,5 @@
 //! `no-misplaced-middleware` (#5016) over `fixtures/middlewareorder`; the ESLint rule's test reads the same files.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -20,8 +21,6 @@ fn only_middleware_that_cannot_take_effect_is_reported() {
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args([
             "typescript-lint",
-            "--format",
-            "legacy",
             "--rules",
             "no-misplaced-middleware",
             "--files",
@@ -31,7 +30,7 @@ fn only_middleware_that_cannot_take_effect_is_reported() {
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let rows: Vec<Vec<serde_json::Value>> = serde_json::from_slice(&output.stdout).expect("json");
+    let rows: Vec<Vec<serde_json::Value>> = lint_rows::rows(&output.stdout);
     let mut found: Vec<(&str, u64)> = rows
         .iter()
         .map(|row| (row[0].as_str().expect("file"), row[2].as_u64().expect("line")))

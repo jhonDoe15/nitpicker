@@ -4,6 +4,7 @@
 //! options.json gives the options, which the engine gets as one setting per rule on each file's line. A legacy octal
 //! literal is a syntax error to typescript-estree in every file, so the engine hands such a file back and oxlint's
 //! rows for it stay with the JS rules.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -45,14 +46,14 @@ fn core_rules_report_what_oxlint_reports_with_the_eslint_rules() {
     std::fs::write(&list, listed(&fixtures).join("\n")).expect("list");
     let rules: Vec<String> = RULES.iter().map(|rule| format!("eslint/{rule}")).collect();
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
+        .args(["typescript-lint", "--rules", &rules.join(","), "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let (handed, found): (Vec<Row>, Vec<Row>) =
-        serde_json::from_slice::<Vec<Row>>(&output.stdout).expect("json").into_iter().partition(|row| row[1] == "!parse");
+        lint_rows::rows(&output.stdout).into_iter().partition(|row| row[1] == "!parse");
     let handed: Vec<&str> = handed.iter().filter_map(|row| row[0].as_str()).collect();
     let text = std::fs::read_to_string(root.join("expected").join("typescript-core-rules.json")).expect("expected");
     let expected: Vec<Row> = serde_json::from_str(&text).expect("json");

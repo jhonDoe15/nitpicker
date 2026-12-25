@@ -6,7 +6,7 @@ fn rows(case: &str, patterns: &str, label: &str) -> Vec<(u64, String, String, u6
     let out = std::env::temp_dir().join(format!("nitpicker-{case}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(root)
-        .args(["--format", "legacy", "--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only", patterns, "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only", patterns, "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");
@@ -19,13 +19,13 @@ fn rows(case: &str, patterns: &str, label: &str) -> Vec<(u64, String, String, u6
         if file.file_name().unwrap().to_str().unwrap() != format!("{case}.java") {
             continue;
         }
-        assert_eq!(finding["symbol"], format!("function:{label}"));
-        assert_eq!(finding["arguments"], serde_json::json!([label]));
+        assert_eq!(finding["data"]["symbol"], format!("function:{label}"));
+        assert_eq!(finding["data"]["arguments"], serde_json::json!([label]));
         rows.push((
             finding["line"].as_u64().unwrap(),
             finding["rule"].as_str().unwrap().to_owned(),
             finding["message"].as_str().unwrap().to_owned(),
-            finding["priority"].as_u64().unwrap(),
+            finding["data"]["priority"].as_u64().unwrap(),
         ));
     }
     rows.sort();
