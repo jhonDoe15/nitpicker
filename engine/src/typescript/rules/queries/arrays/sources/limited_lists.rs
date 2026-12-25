@@ -1,7 +1,7 @@
 //! `arrays/sources/limited-lists.mts`: whether the list gets its limit where it comes from: a query with a limit,
 //! a schema with a maximum or callers that pass one chunk.
 use super::super::bounds::same_size_source;
-use super::super::grown::growths_of;
+use super::super::grown::grown_parts;
 use super::chunk_callers::{only_gets_chunks, sole_definition};
 use super::chunks::is_limit;
 use super::fixed_lists::is_imported_constant;
@@ -158,14 +158,7 @@ pub fn limited_parts<'s>(scope: &QueryScope<'_, '_, 's>, array: Node<'s>) -> Opt
     let mut origin = Origin { node: unwrapped(array), path: Vec::new() };
     let mut parts = Vec::new();
     for _ in 0..MAX_ORIGINS {
-        if origin.node.is("Identifier") {
-            for growth in growths_of(scope.module.scopes, origin.node) {
-                if growth.unlimited {
-                    return None;
-                }
-                parts.extend(growth.added);
-            }
-        }
+        parts.extend(grown_parts(scope.module.scopes, origin.node)?);
         if is_limited_origin(scope, &origin) {
             return Some(parts);
         }

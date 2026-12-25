@@ -11,7 +11,7 @@ import {
 import { ancestorsOf } from '../../../typed/node-views.mts';
 import type { ChainScope } from '../../chains/chain-libraries.mts';
 import { chainSteps, type Step } from '../../query-chains.mts';
-import { growthsOf } from '../grown-lists.mts';
+import { grownParts, type Parts } from '../grown-lists.mts';
 import { sameSizeSource } from '../same-size.mts';
 import { onlyGetsChunks } from './chunk-callers.mts';
 import { isLimit } from './chunks.mts';
@@ -19,7 +19,6 @@ import { isImportedConstant } from './fixed-lists.mts';
 import { parsesLimitedList } from './parsed-lists.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
-type Parts = readonly TSESTree.Node[] | undefined;
 type Path = readonly string[];
 type Origin = { readonly node: TSESTree.Node; readonly path: Path };
 
@@ -161,16 +160,6 @@ function spreadParts({ node, path }: Origin): Parts {
   return isCopy || elements.length === 0 ? undefined : spreads.map(({ argument }) => argument);
 }
 
-function grownParts(scope: ChainScope, name: TSESTree.Node): Parts {
-  if (name.type !== AST_NODE_TYPES.Identifier) {
-    return [];
-  }
-  const growths = growthsOf(scope.context, name);
-  return growths.some(({ isUnlimited }) => isUnlimited)
-    ? undefined
-    : growths.flatMap(({ added }) => added);
-}
-
 /**
  * The other lists that decide the size of `array`, when it gets its own limit where it comes from: a query, a
  * schema or the callers. `undefined` when nothing limits it.
@@ -179,7 +168,7 @@ export function limitedParts(scope: ChainScope, array: TSESTree.Node): Parts {
   const origins: Origin[] = [{ node: unwrapped(array), path: [] }];
   const parts: TSESTree.Node[] = [];
   for (const origin of origins) {
-    const grown = grownParts(scope, origin.node);
+    const grown = grownParts(scope.context, origin.node);
     if (grown === undefined) {
       return undefined;
     }

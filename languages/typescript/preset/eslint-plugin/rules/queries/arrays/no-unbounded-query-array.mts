@@ -5,7 +5,7 @@ import { isNothing } from '../../typed/syntax-views.mts';
 import type { ChainScope } from '../chains/chain-libraries.mts';
 import { constInit } from './sources/chunks.mts';
 import { queryScope } from '../query-chains.mts';
-import { isBounded, isRuntimeArray, type Evidence } from './array-bounds.mts';
+import { checkedParts, isChunked, isRuntimeArray, type Evidence } from './array-bounds.mts';
 import { arraySinks, IN, type ArraySink } from './array-sinks.mts';
 import { isListOfChoices } from './element-types.mts';
 import { limitedParts } from './sources/limited-lists.mts';
@@ -42,7 +42,7 @@ function isSettled(
   return (
     isNothing(node) ||
     !isRuntimeArray(context, node, evidence) ||
-    isBounded(context, call, node) ||
+    isChunked(context, call) ||
     isListOfChoices(context, node)
   );
 }
@@ -61,7 +61,8 @@ function sourcesBehind(
     return [];
   }
   const init = node.type === AST_NODE_TYPES.Identifier ? constInit(scope.context, node) : undefined;
-  const parts = limitedParts(scope, node) ?? choicesOf(init);
+  const parts =
+    checkedParts(scope.context, call, node) ?? limitedParts(scope, node) ?? choicesOf(init);
   return parts?.map((part) => ({ node: part, evidence: 'spread' }));
 }
 

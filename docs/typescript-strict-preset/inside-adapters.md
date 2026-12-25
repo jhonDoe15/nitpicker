@@ -132,7 +132,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `array_agg`, `json_agg` or `jsonb_agg` without `ORDER BY` inside, Kysely `fn.jsonAgg` or
   `fn.agg('array_agg', ...)` without `.orderBy(...)`, and `jsonArrayFrom` over a subquery with
   no `orderBy`. A Mongoose `Model.find()` (on a model the file makes with `mongoose.model`) with
-  `limit` or `skip` and no `sort` counts too, and options kept in a `const` are read. The order is
+  `skip` and no `sort` counts too, and options kept in a `const` are read. The order is
   not asked for when it cannot change the result: `limit(1)` (or `LIMIT 1`) on a query that selects
   only a constant or a count, or that asks for one row by its `id`; rows that are only counted or
   tested for presence (`rows.length`, `if (row)`); and a batch of ids that the same function
@@ -162,7 +162,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   of a function that is not exported and only gets chunks from its callers in the file, a subquery, and one array parameter
   (`` sql`id = any(${ids}::uuid[])` ``). A list put together from parts (`[id, ...ids]`,
   `flag ? ids : []`, or one that grows by `push`, `unshift`, `splice` or a set's `add`) is allowed
-  only when every part is. Inserts are reported only when the value is known to be
+  only when every part is, and a list that grows in a loop only when it is a `for...of` loop or a `for`
+  loop that counts to a number or a constant (`step < 10`). Inserts are reported only when the value is known to be
   an array (its type, an array annotation, or a `map`/`filter` result). Same rule as Java and
   Kotlin `UnboundedQueryArray` and Python `unbounded-query-array`.
 - Untrusted input is parsed once, at the boundary, with a schema library (zod by default). Hand-written

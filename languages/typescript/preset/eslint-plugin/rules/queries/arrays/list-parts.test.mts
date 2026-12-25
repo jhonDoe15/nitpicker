@@ -7,6 +7,7 @@ import { db, orders } from './db.ts';
 import { LIVE_STATES } from './states.ts';`;
 const LIMITED =
   'const rows = await db.select().from(orders).orderBy(orders.id).limit(50); const all = rows.map((row) => row.id);';
+const FOUND = 'const found = await db.select().from(orders).where(id);';
 const drizzle = (body: string) =>
   `${DRIZZLE}\nexport async function f(ids: string[], given: { ids?: string[] }, id: string) { ${body} }`;
 const find = (list: string) =>
@@ -26,6 +27,21 @@ typescriptRuleTester().run('no-unbounded-query-array: lists that grow', rule, {
     drizzle(`const states = ['a']; states.unshift(...LIVE_STATES); ${find('states')}`),
     drizzle(`${LIMITED} all.push(...ids); if (all.length > 500) throw id; ${find('all')}`),
     drizzle(`const all = new Set([id]); all.add('b'); ${find('[...all]')}`),
+    drizzle(
+      `${FOUND} if (found.length === 0) return []; const all = found.map((row) => row.id); all.push('all'); ${find('all')}`,
+    ),
+    drizzle(`const all = ids.map(trim); if (ids.length > 0) { all.push('me'); } ${find('all')}`),
+    drizzle(
+      `const all = ids.map(trim); if (ids.length > 9) throw id; all.push(...LIVE_STATES); ${find('[...all]')}`,
+    ),
+    ...[
+      'let step = 0; step < 10; step += 1',
+      'let step = 0; step <= MAX_STEPS; step += 1',
+      'let step = 0; step < limits.MAX_STEPS; step += 1',
+      'let step = 0; 10 > step; step += 1',
+      'let step = 9; step >= 0; step -= 1',
+      'let step = 0; id && step < 5 * 2; step += 1',
+    ].map((loop) => drizzle(`const all = [id]; for (${loop}) all.push(next(id)); ${find('all')}`)),
     drizzle(`${LIMITED} ${find('[id, ...all]')}`),
     drizzle(`${LIMITED} ${find('[id, ...all, ...LIVE_STATES]')}`),
     drizzle(`if (ids.length > 500) throw id; ${find('[id, ...ids]')}`),
@@ -41,6 +57,24 @@ typescriptRuleTester().run('no-unbounded-query-array: lists that grow', rule, {
       drizzle(`${LIMITED} if (rows.length > 0) all.push(...ids); ${find('all')}`),
       drizzle(`const all = ['a']; all.push(...ids); ${find('all')}`),
       drizzle(`const all: string[] = []; all.push(id); ${find('all')}`),
+      drizzle(
+        `const all = ids.map(trim); if (ids.length > 9) throw id; all.push(...given.ids); ${find('all')}`,
+      ),
+      drizzle(
+        `const all = ids.map(trim); if (ids.length > 9) throw id; while (id) all.push(next()); ${find('all')}`,
+      ),
+      ...[
+        ';;',
+        'let step = 0; step < id; step += 1',
+        'let step = 0; step !== 10; step += 1',
+        'let step = 0; next(step); step += 1',
+        'let step = id; step > 0; step -= 1',
+        'let step = 0; id < 10; step += 1',
+        'let step = 0; id || step < 10; step += 1',
+        'step = 0; step < 10; step += 1',
+      ].map((loop) =>
+        drizzle(`const all = [id]; for (${loop}) all.push(next(id)); ${find('all')}`),
+      ),
     ]),
     ...invalid('[...all]', [
       drizzle(

@@ -9,9 +9,10 @@ import {
   unwrapped,
   type Context,
 } from '../../security/security-values.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import { ancestorsOf, isNode, nameOf, type FunctionNode } from '../../typed/node-views.mts';
 import { chainSteps } from '../query-chains.mts';
-import { growthsOf } from './grown-lists.mts';
+import { grownParts, type Parts } from './grown-lists.mts';
 import { copiedSource, sameSizeSource } from './same-size.mts';
 import {
   chunkedCallback,
@@ -159,59 +160,62 @@ function hasArrayEvidence(context: Context, target: TSESTree.Node): boolean {
   return isArrayMaking(target);
 }
 
-function ungrownInit(context: Context, name: TSESTree.Identifier): MaybeNode {
-  return growthsOf(context, name).length > 0 ? undefined : constInit(context, name);
-}
-
-function sourcesOf(context: Context, node: TSESTree.Node): Set<string> {
-  const pending: TSESTree.Node[] = [unwrapped(node)];
-  for (const current of pending) {
-    const next =
-      current.type === AST_NODE_TYPES.Identifier
-        ? ungrownInit(context, current)
-        : sameSizeSource(current);
-    if (next !== undefined && pending.length < MAX_SOURCES) {
-      pending.push(next);
-    }
-  }
-  return new Set(pending.map((current) => context.sourceCode.getText(current)));
-}
-
 function enclosingFunctions(node: TSESTree.Node): FunctionNode[] {
   return ancestorsOf(node).filter(isFunctionNode);
 }
 
-function checksSize(context: Context, fn: FunctionNode, texts: Set<string>): boolean {
-  return [...descendants(fn.body)]
-    .filter(isNode)
-    .some(
-      (child) =>
-        (child.type === AST_NODE_TYPES.MemberExpression &&
-          SIZE_MEMBERS.has(memberName(child)) &&
-          texts.has(context.sourceCode.getText(unwrapped(child.object)))) ||
-        (child.type === AST_NODE_TYPES.CallExpression &&
-          EMPTY_CHECKS.has(callName(child)) &&
-          child.arguments.length === 1 &&
-          texts.has(context.sourceCode.getText(unwrapped(child.arguments[0])))),
-    );
+function checkedList(child: TSESTree.Node): MaybeNode {
+  if (child.type === AST_NODE_TYPES.MemberExpression) {
+    return SIZE_MEMBERS.has(memberName(child)) ? unwrapped(child.object) : undefined;
+  }
+  return child.type === AST_NODE_TYPES.CallExpression &&
+    EMPTY_CHECKS.has(callName(child)) &&
+    child.arguments.length === 1
+    ? unwrapped(child.arguments[0])
+    : undefined;
 }
 
-/** Whether the code around `call` checks the array's size or splits it into chunks first. */
-export function isBounded(
+function checkedLists(context: Context, call: TSESTree.CallExpression): Set<string> {
+  const lists = enclosingFunctions(call)
+    .flatMap((fn) => [...descendants(fn.body)].filter(isNode))
+    .map(checkedList)
+    .filter((list) => list !== undefined);
+  return new Set(lists.map((list) => context.sourceCode.getText(list)));
+}
+
+/**
+ * The lists that were added to `array` after its size was known, when the code around `call` checks the size of it or
+ * of the list it is made from. `undefined` without such a check.
+ */
+export function checkedParts(
   context: Context,
   call: TSESTree.CallExpression,
   array: TSESTree.Node,
-): boolean {
-  const texts = sourcesOf(context, array);
-  const functions = enclosingFunctions(call);
+): Parts {
+  const checked = checkedLists(context, call);
+  const sources: TSESTree.Node[] = [unwrapped(array)];
+  const parts: TSESTree.Node[] = [];
+  for (const source of sources) {
+    if (checked.has(context.sourceCode.getText(source))) {
+      return parts;
+    }
+    const grown = grownParts(context, source);
+    const isName = source.type === AST_NODE_TYPES.Identifier;
+    const next = isName ? constInit(context, source) : sameSizeSource(source);
+    if (grown !== undefined && next !== undefined && sources.length < MAX_SOURCES) {
+      appendAll(parts, grown);
+      sources.push(next);
+    }
+  }
+  return undefined;
+}
+
+/** Whether `call` only gets chunks of a list. */
+export function isChunked(context: Context, call: TSESTree.CallExpression): boolean {
   return (
     chunkedLoop(context, call) ||
-    functions.some(
-      (fn) =>
-        checksSize(context, fn, texts) ||
-        chunkedCallback(context, fn) ||
-        isLimitedLoader(context, fn) ||
-        decorated(fn),
+    enclosingFunctions(call).some(
+      (fn) => chunkedCallback(context, fn) || isLimitedLoader(context, fn) || decorated(fn),
     )
   );
 }

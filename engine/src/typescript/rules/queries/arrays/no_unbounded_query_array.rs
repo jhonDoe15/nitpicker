@@ -1,6 +1,6 @@
 //! `no-unbounded-query-array`: a runtime array expanded into an SQL `in` list or a multi-row insert with no
 //! empty check, size check or chunking around it.
-use super::bounds::{Evidence, is_bounded, is_runtime_array};
+use super::bounds::{Evidence, checked_parts, is_chunked, is_runtime_array};
 use super::elements::is_list_of_choices;
 use super::sinks::{SinkKind, array_sinks};
 use super::sources::chunks::const_init;
@@ -52,7 +52,7 @@ impl<'s> Sink<'_, '_, '_, 's> {
         is_identifier(Some(node), "undefined")
             || (node.is("Literal") && node.text("raw").as_deref() == Some("null"))
             || !is_runtime_array(scopes, node, evidence)
-            || is_bounded(&self.scope.module, self.call, node)
+            || is_chunked(scopes, self.call)
             || is_list_of_choices(Module { scopes, path: self.path, imported: false }, node)
     }
 
@@ -65,7 +65,7 @@ impl<'s> Sink<'_, '_, '_, 's> {
             return Some(Vec::new());
         }
         let init = Some(node).filter(|node| node.is("Identifier")).and_then(|name| const_init(self.scope.module.scopes, name));
-        let parts = limited_parts(self.scope, node).or_else(|| choices_of(init?));
+        let parts = checked_parts(&self.scope.module, self.call, node).or_else(|| limited_parts(self.scope, node)).or_else(|| choices_of(init?));
         parts.map(|parts| parts.into_iter().map(|part| (part, Evidence::Spread)).collect())
     }
 

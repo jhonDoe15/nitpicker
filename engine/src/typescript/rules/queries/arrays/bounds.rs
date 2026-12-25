@@ -1,6 +1,6 @@
 //! `arrays/array-bounds.mts`: whether an expression holds an array whose length is only known at run time, and
 //! whether the code around a call checks that array's size or splits it into chunks first.
-use super::grown::growths_of;
+use super::grown::grown_parts;
 use super::sources::chunks::{chunked_callback, chunked_loop, const_init, decorated, has, is_limited_loader};
 use super::sources::fixed_lists::is_fixed_list;
 use crate::typescript::rules::queries::chains::chain_steps;
@@ -9,6 +9,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::database::modules::ModuleScope;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
+use std::collections::HashSet;
 
 const FLAT_MAP: &str = "flatMap";
 const ARRAY_MAKERS: [&str; 8] = ["map", "filter", FLAT_MAP, "flat", "concat", "split", "toSorted", "toReversed"];
@@ -114,41 +115,42 @@ fn source_kept_by<'s>(methods: &[&str], node: Node<'s>) -> Option<Node<'s>> {
     node.nodes("arguments").first().copied().map(unwrapped)
 }
 
-fn sources_of<'s>(module: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Vec<String> {
-    let mut pending = vec![unwrapped(node)];
-    let mut at = 0;
-    while at < pending.len() {
-        let current = pending[at];
-        at += 1;
-        let next = match current.is("Identifier") {
-            true if growths_of(module.scopes, current).is_empty() => const_init(module.scopes, current),
-            true => None,
-            false => same_size_source(current),
-        };
-        if let Some(next) = next.filter(|_| pending.len() < MAX_SOURCES) {
-            pending.push(next);
-        }
+fn checked_list(child: Node) -> Option<Node> {
+    if child.is("MemberExpression") {
+        return child.node("object").map(unwrapped).filter(|_| has(&SIZE_MEMBERS, member_name(child)));
     }
-    pending.into_iter().map(|current| module.source(current).to_string()).collect()
+    if !child.is("CallExpression") || !has(&EMPTY_CHECKS, call_name(child)) {
+        return None;
+    }
+    child.nodes("arguments").first().copied().map(unwrapped).filter(|_| child.nodes("arguments").len() == 1)
 }
 
-fn checks_size(module: &ModuleScope, function: Node, texts: &[String]) -> bool {
-    let named = |node: Option<Node>| node.is_some_and(|node| texts.iter().any(|text| text == module.source(unwrapped(node))));
-    let body = function.node("body").map(|body| body.descendants()).unwrap_or_default();
-    body.into_iter().any(|child| {
-        let sized = child.is("MemberExpression") && has(&SIZE_MEMBERS, member_name(child)) && named(child.node("object"));
-        let arguments = child.nodes("arguments");
-        let checked = child.is("CallExpression") && has(&EMPTY_CHECKS, call_name(child)) && arguments.len() == 1 && named(arguments.first().copied());
-        sized || checked
-    })
+fn enclosing_functions(call: Node) -> Vec<Node> {
+    call.ancestors().filter(|ancestor| is_function_node(*ancestor)).collect()
 }
 
-/// `isBounded`: the code around `call` checks the array's size or splits it into chunks first.
-pub fn is_bounded<'s>(module: &ModuleScope<'_, '_, 's>, call: Node<'s>, array: Node<'s>) -> bool {
-    let texts = sources_of(module, array);
-    chunked_loop(module.scopes, call)
-        || call
-            .ancestors()
-            .filter(|ancestor| is_function_node(*ancestor))
-            .any(|function| checks_size(module, function, &texts) || chunked_callback(module.scopes, function) || is_limited_loader(module.scopes, function) || decorated(function))
+fn checked_lists<'m>(module: &'m ModuleScope, call: Node) -> HashSet<&'m str> {
+    let bodies = enclosing_functions(call).into_iter().filter_map(|function| function.node("body"));
+    bodies.flat_map(|body| body.descendants()).filter_map(checked_list).map(|list| module.source(list)).collect()
+}
+
+/// `checkedParts`: the lists added to an array whose size, or that of the list it is made from, the code checks.
+pub fn checked_parts<'s>(module: &ModuleScope<'_, '_, 's>, call: Node<'s>, array: Node<'s>) -> Option<Vec<Node<'s>>> {
+    let checked = checked_lists(module, call);
+    let mut source = unwrapped(array);
+    let mut parts = Vec::new();
+    for _ in 0..MAX_SOURCES {
+        if checked.contains(module.source(source)) {
+            return Some(parts);
+        }
+        parts.extend(grown_parts(module.scopes, source)?);
+        source = if source.is("Identifier") { const_init(module.scopes, source) } else { same_size_source(source) }?;
+    }
+    None
+}
+
+/// `isChunked`: `call` only gets chunks of a list.
+pub fn is_chunked<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> bool {
+    chunked_loop(scopes, call)
+        || enclosing_functions(call).into_iter().any(|function| chunked_callback(scopes, function) || is_limited_loader(scopes, function) || decorated(function))
 }
