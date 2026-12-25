@@ -6,6 +6,7 @@ pub mod declared;
 pub mod early_errors;
 pub mod estree;
 pub mod fixes;
+pub mod follow;
 pub mod globals;
 pub mod nodes;
 pub mod scope;
