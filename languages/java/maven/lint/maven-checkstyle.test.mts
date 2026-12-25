@@ -48,7 +48,8 @@ function engineAt(root: string, unparsed: string): string {
       'const at = (flag) => process.argv[process.argv.indexOf(flag) + 1];',
       "const files = fs.readFileSync(at('--files'), 'utf8').split('\\n').filter(Boolean);",
       `const named = files.filter((file) => file.endsWith(${JSON.stringify(unparsed)}));`,
-      "fs.writeFileSync(at('--out'), JSON.stringify({ files: files.length, findings: [], syntaxErrorFiles: named }));",
+      "const handBacks = named.map((file) => ({ file, rules: ['*'], reason: 'unparsed' }));",
+      "fs.writeFileSync(at('--out'), JSON.stringify({ schemaVersion: 1, files: files.length, findings: [], handBacks }));",
     ].join('\n'),
   );
   chmodSync(engine, 0o755);

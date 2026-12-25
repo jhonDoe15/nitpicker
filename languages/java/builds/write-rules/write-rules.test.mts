@@ -221,10 +221,10 @@ describe('write-rules', () => {
 });
 
 const WRITING_ENGINE =
-  '#!/bin/sh\nfor last; do :; done\nprintf \'{"findings":[],"syntaxErrorFiles":[]}\' > "$last"\n';
+  '#!/bin/sh\nfor last; do :; done\nprintf \'{"schemaVersion":1,"findings":[],"handBacks":[]}\' > "$last"\n';
 
 const HANDING_BACK_ENGINE =
-  '#!/bin/sh\nfor last; do :; done\nprintf \'{"findings":[],"syntaxErrorFiles":["/src/A.java"]}\' > "$last"\n';
+  '#!/bin/sh\nfor last; do :; done\nprintf \'{"schemaVersion":1,"findings":[],"handBacks":[{"file":"/src/A.java","rules":["*"],"reason":"unparsed"}]}\' > "$last"\n';
 
 function spotbugsEngineRun(
   detectors: string | undefined,
