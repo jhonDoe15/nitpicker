@@ -51,6 +51,43 @@ public class WalkedDays {
         return cleanings.search(from.atStartOfDay(), to.atStartOfDay()).size() / days; // reported
     }
 
+    public int beforeOrOnTheLast(LocalDate from, LocalDate to) {
+        int days = 0;
+        for (LocalDate day = from; day.isBefore(to) || day.isEqual(to); day = day.plusDays(1)) {
+            days++;
+        }
+        return cleanings.search(from.atStartOfDay(), to.atStartOfDay()).size() / days; // reported
+    }
+
+    public int beforeOrTheSameAsTheLast(LocalDate from, LocalDate to) {
+        int days = 0;
+        for (LocalDate day = from; day.isBefore(to) || day.equals(to); day = day.plusDays(1)) {
+            days++;
+        }
+        return cleanings.search(from.atStartOfDay(), to.atStartOfDay()).size() / days; // reported
+    }
+
+    public int theLastIsLaterOrTheSame(LocalDate from, LocalDate to) {
+        int days = 0;
+        for (LocalDate day = from; to.isAfter(day) || to.isEqual(day); day = day.plusDays(1)) {
+            days++;
+        }
+        return cleanings.search(from.atStartOfDay(), to.atStartOfDay()).size() / days; // reported
+    }
+
+    public boolean theDayBeforeIsShown(LocalDate from, LocalDate to, LocalDate shown) {
+        boolean near = shown.equals(to.minusDays(1));
+        return near && cleanings.search(from.atStartOfDay(), to.atStartOfDay()).isEmpty(); // reported
+    }
+
+    public int upToTheDayBefore(LocalDate from, LocalDate to) {
+        int days = 0;
+        for (LocalDate day = from; !day.isAfter(to.minusDays(1)); day = day.plusDays(1)) {
+            days++;
+        }
+        return cleanings.search(from.atStartOfDay(), to.atStartOfDay()).size() / days;
+    }
+
     public List<Cleaning> inOrder(LocalDate from, LocalDate to) {
         if (to.isBefore(from)) {
             throw new IllegalArgumentException("the wrong way round");

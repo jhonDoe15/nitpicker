@@ -6,11 +6,19 @@ use crate::java::effects::flow::origins::Origins;
 use std::rc::Rc;
 
 const DAY: &str = "java/time/LocalDate";
+const COMPARISONS: &[&str] = &["equals", "isEqual", "isBefore", "isAfter", "compareTo"];
 
 fn steps(flow: &MethodFlow, index: usize, operand: usize) -> bool {
     let from = Origins::new(flow).identity(flow.operands(index).get(operand).copied()).terminals;
     loop_around(flow, index).is_some()
         && from.items().iter().any(|at| flow.calls_one_of(*at as usize, &["plusDays", "plus"]))
+}
+
+fn only_compared(flow: &MethodFlow, day: usize) -> bool {
+    (0..flow.len()).filter(|at| flow.calls_one_of(*at, COMPARISONS)).any(|at| {
+        let of = flow.operands(at);
+        of.iter().any(|one| one.contains(&(day as u32))) && !(0..of.len()).any(|operand| steps(flow, at, operand))
+    })
 }
 
 pub fn stops_before(eval: &Eval, flow: &Rc<MethodFlow>, ends: &[Id]) -> bool {
@@ -30,8 +38,14 @@ pub fn stops_before(eval: &Eval, flow: &Rc<MethodFlow>, ends: &[Id]) -> bool {
             name == before && is_end(right) && steps(flow, at, 0) || name == after && is_end(left) && steps(flow, at, 1)
         })
     };
-    let the_day_before = calls(&["minusDays"])
-        .any(|(_, of)| matches!(of[..], [day, days] if is_end(day) && eval.exprs.get(days) == Expr::Int(1)));
+    let meets = calls(&["isEqual", "equals"]).any(|(at, of)| {
+        let [left, right] = of[..] else { return false };
+        is_end(right) && steps(flow, at, 0) || is_end(left) && steps(flow, at, 1)
+    });
+    let the_day_before = calls(&["minusDays"]).any(|(at, of)| {
+        let one = matches!(of[..], [day, days] if is_end(day) && eval.exprs.get(days) == Expr::Int(1));
+        one && !only_compared(flow, at)
+    });
     let listed = calls(&["datesUntil"]).any(|(_, of)| of.get(1).is_some_and(|end| is_end(*end)));
-    the_day_before || listed || loops("isBefore", "isAfter") && !loops("isAfter", "isBefore")
+    the_day_before || listed || loops("isBefore", "isAfter") && !loops("isAfter", "isBefore") && !meets
 }
