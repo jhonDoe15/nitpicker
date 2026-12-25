@@ -235,10 +235,11 @@ impl<'v, 'f> Context<'v, 'f> {
         if view.kind(at) == "field_expression" {
             let known = |node: u32| self.bindings.resolve(node).map_or(Hint::Unknown, |found| found.hint.clone());
             let Hint::Written(written) = self.typer.value(at, &known) else { return None };
+            let kind = of_type(&written)?;
             let subject = self.subject(at)?;
             let name = subject.name.clone().unwrap_or_default();
             let device = assigned_to(view, &name).into_iter().any(|value| of_the_system(view, bare(view, value)));
-            return Some(File { subject, kind: of_type(&written).filter(|_| !device)?, borrowed: false });
+            return (!device).then_some(File { subject, kind, borrowed: false });
         }
         let kind = made(view, expression)?;
         let subject = Subject { key: Key::Made(at), born: Some(at), name: None };
