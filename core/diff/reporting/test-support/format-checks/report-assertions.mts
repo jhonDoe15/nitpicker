@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { escapeRegExp } from '../output-expectations.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { expectMatchesSarifSchema } from './sarif-schema.mts';
 import { isSarifLog } from './sarif-shapes.mts';
 import type {

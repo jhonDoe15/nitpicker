@@ -4,12 +4,12 @@ import path from 'node:path';
 import { tsconfigTransformFor } from '../preset/tool-configs.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import type { FixFile, FixStep } from '../../../core/fix/typed/fix-types.mts';
+import type { LinkedPolicyFile } from '../adapters/typed/tooling.mts';
+import { linkPolicyFile } from '../../../core/tooling/policy-links.mts';
 import {
-  linkPolicyFile,
-  type LinkedPolicyFile,
   trackTemporaryPath,
   untrackTemporaryPath,
-} from '../adapters/typed/tooling.mts';
+} from '../../../core/tooling/temporary-files.mts';
 import { forOlderCompilers } from '../adapters/typecheck/removed-options/inherited-config.mts';
 import { selectedEslintRules } from './selection/selected-fixes.mts';
 import { newPassBudget, TOOL, writeOutputs, type Reported } from './selection/write-planned.mts';
@@ -21,12 +21,10 @@ import {
   lintPass,
   type LintPass,
 } from './eslint-loop/eslint-run.mts';
-import {
-  fixerError,
-  formatNotes,
-  readBytes,
-  type Bytes,
-} from '../../../core/fix/typed/views/fix-views.mts';
+import type { Bytes } from '../../../core/fix/typed/command-types.mts';
+import { fixerError } from '../../../core/fix/tool-steps/commands/fix-command.mts';
+import { formatNotes } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { readBytes } from '../../../core/fix/tool-steps/fix-files.mts';
 
 type Attempt = {
   readonly linked: LinkedPolicyFile | undefined;

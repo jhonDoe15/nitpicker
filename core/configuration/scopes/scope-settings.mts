@@ -1,7 +1,11 @@
-import { configError, validateFileGlobs, validateStringArray } from '../../../shared/config.mts';
-import { isPlainObject } from '../views/config-views.mts';
-import { isNonEmptyString, validateEntries } from '../views/validation-views.mts';
-import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
+import {
+  configError,
+  validateFileGlobs,
+  validateStringArray,
+  isNonEmptyString,
+} from '../../../shared/config.mts';
+import { validateEntries } from '../views/validation-views.mts';
+import { fieldOf, textsOf, isPlainObject } from '../../../shared/values/readers.mts';
 import { hasSpecificText } from '../../../shared/rules/console/console-messages.mts';
 import { suggestionOrAllowed } from '../../../shared/messages/closest-match.mts';
 

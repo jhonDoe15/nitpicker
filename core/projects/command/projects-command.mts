@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs';
 import { resolveProjectRoot } from '../../configuration/project-checks/project-root.mts';
-import { noProjectAdvice as untypedNoProjectAdvice } from '../plan/suggested-projects.mts';
+import { noProjectAdvice } from '../plan/suggested-projects.mts';
 import { readLayeredConfig } from '../../configuration/layers/read-layered.mts';
 import { inspectRepository } from '../plan/inspect.mts';
 import { isGitWorkTree } from '../plan/member-root.mts';
@@ -25,8 +25,6 @@ type ProjectsCli = {
   readonly environment: NodeJS.ProcessEnv;
   readonly stdout: TextOutput;
 };
-
-const noProjectAdvice: (repositoryRoot: string) => string | undefined = untypedNoProjectAdvice;
 
 function rootOf(cli: ProjectsCli): string {
   return cli.currentProjectRoot === undefined

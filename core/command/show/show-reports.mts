@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { outputRootFor as untypedOutputRoot } from '../../diff/reporting/reporters.mts';
-import { failingHeadTests as untypedFailingTests } from '../../diff/reporting/failing-tests/failing-tests.mts';
+import { outputRootFor } from '../../diff/reporting/reporters.mts';
+import { failingHeadTests } from '../../diff/reporting/failing-tests/failing-tests.mts';
 import { fieldOf, fieldsOf, listOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 
 type ReportKind = 'diff' | 'snapshot';
@@ -17,13 +17,6 @@ export type LoadedReport = {
   readonly toolErrors: readonly Entry[];
   readonly notes: readonly Entry[];
 };
-
-const outputRootFor: (
-  projectRoot: string,
-  outputOption: string | undefined,
-  kind: ReportKind,
-) => string = untypedOutputRoot;
-const failingTestsOf: (toolErrors: readonly Entry[]) => readonly unknown[] = untypedFailingTests;
 
 const SNAPSHOT: ReportKind = 'snapshot';
 const SUMMARY_FILE = 'summary.json';
@@ -119,7 +112,7 @@ export function runFailed(report: LoadedReport): boolean {
   );
   return (
     Math.max(enforceable, counted) > 0 ||
-    failingTestsOf(report.toolErrors).length > 0 ||
+    failingHeadTests(report.toolErrors).length > 0 ||
     textOf(fieldOf(report.summary, 'overallStatus')) === 'tool-error'
   );
 }

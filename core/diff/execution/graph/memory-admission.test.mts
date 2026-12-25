@@ -11,13 +11,8 @@ import {
   usableMemoryMegabytes,
   withNodeHeap,
 } from '../../../../shared/processes/memory/node-heap.mts';
-import { memoryScaleOf as untypedMemoryScaleOf } from '../../../../languages/typescript/preset/diff/memory-scales.mts';
+import { memoryScaleOf } from '../../../../languages/typescript/preset/diff/memory-scales.mts';
 
-const memoryScaleOf: (
-  name: string,
-  environment: Record<string, string>,
-) => { readonly perThousandFilesMegabytes: number; readonly baseMegabytes?: number } | undefined =
-  untypedMemoryScaleOf;
 const GIB = 1024 ** 3;
 const LARGE_PROJECT_THOUSAND_FILES = 15.3;
 

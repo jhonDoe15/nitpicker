@@ -3,10 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldAt } from '../scripts/json/fields.mts';
 import { parseJson } from '../shared/values/readers.mts';
-import { PACKAGE_ROOT as untypedPackageRoot } from './tooling/tool-resolution.mts';
+import { PACKAGE_ROOT } from './tooling/tool-resolution.mts';
 
-const repoRoot: string = untypedPackageRoot;
-const read = (file: string): string => readFileSync(path.join(repoRoot, file), 'utf8');
+const read = (file: string): string => readFileSync(path.join(PACKAGE_ROOT, file), 'utf8');
 const dockerfile = read('Dockerfile');
 const dockerignore = read('.dockerignore');
 const containerWorkflow = read('.github/workflows/container.yml');

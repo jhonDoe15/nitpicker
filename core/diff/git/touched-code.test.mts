@@ -13,12 +13,9 @@ import type {
   TouchedEntry,
   TrackedFinding,
 } from '../comparison/model/finding-types.mts';
-import {
-  type ChangedFile,
-  changedFile,
-  parseChangedLines,
-  readChangedLines,
-} from './test-support/projects/changed-lines-views.mts';
+import { changedFile } from './test-support/projects/changed-lines-views.mts';
+import type { ChangedFile } from './line-types.mts';
+import { parseChangedLines, readChangedLines } from './patches/changed-lines.mts';
 import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 const temporaryRoots: string[] = [];

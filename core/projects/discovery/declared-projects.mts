@@ -1,5 +1,5 @@
-import { CONFIG_FILE_NAME, configError as untypedConfigError } from '../../../shared/config.mts';
-import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
+import { CONFIG_FILE_NAME, configError } from '../../../shared/config.mts';
+import { globMatcher } from '../../../shared/paths/glob.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import type { DeclaredEntry } from '../../configuration/layers/settings.mts';
 import type { ProjectEntry } from '../project-types.mts';
@@ -11,9 +11,6 @@ import { directoriesWith, isInside, outermost, statInside } from './repository-f
 import { detectProjects } from './detect.mts';
 import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 
-type Matcher = { test(path: string): boolean };
-const globMatcher: (glob: string) => Matcher = untypedGlobMatcher;
-const configError: (message: string) => Error = untypedConfigError;
 const PATH_ORDER = new Intl.Collator('en', { numeric: true });
 
 export const DECLARED_ORIGIN = `${CONFIG_FILE_NAME} "projects"`;

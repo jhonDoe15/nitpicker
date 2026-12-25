@@ -1,7 +1,8 @@
 import { rm } from 'node:fs/promises';
 import { locate } from '../dry-run/journal.mts';
 import { currentOf, restoreOne, restoreUnlessEdited } from '../dry-run/restore.mts';
-import { restoreIndex, type Journal, type Original } from '../dry-run/journal-types.mts';
+import type { Journal, Original } from '../dry-run/journal-types.mts';
+import { restoreIndex } from '../engine/edits/untrack.mts';
 
 type Saved = { readonly name: string; readonly file: string; readonly original: Original };
 

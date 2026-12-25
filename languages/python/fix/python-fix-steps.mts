@@ -2,13 +2,13 @@ import { realpathSync } from 'node:fs';
 import type { FixFile } from '../../../core/fix/typed/fix-types.mts';
 import {
   changedFiles,
-  formatNotes,
   readBytes,
-  rewriteFormatted,
   splitByEncoding,
-  withFixedLineEndingsOf,
-  writeTexts,
-} from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/fix/tool-steps/fix-files.mts';
+import { formatNotes } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { rewriteFormatted } from '../../../core/fix/tool-steps/format-rewrite.mts';
+import { withFixedLineEndingsOf } from '../../../core/fix/tool-steps/rewrite/line-endings.mts';
+import { writeTexts } from '../../../core/fix/engine/write-texts.mts';
 import type { ToolContext } from '../adapters/typed/context/tool-context-types.mts';
 import type { FormatterInfo, RunSettings, StepInput } from './typed/python-fix-types.mts';
 import { failure } from '../adapters/execution/processes/python-process.mts';

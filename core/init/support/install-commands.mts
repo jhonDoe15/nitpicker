@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { repositoryDirectories as untypedRepositoryDirectories } from '../../../shared/filesystem.mts';
+import { repositoryDirectories } from '../../../shared/filesystem.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { hasProjectFile, insideProject } from './inside-project.mts';
 import type { NodeTooling } from '../init-types.mts';
@@ -22,8 +22,6 @@ type Commands = { readonly add: string; readonly install: string; readonly run: 
 const managerIn: (projectRoot: string) => DetectedInstaller =
   typescriptRuntime.detectPackageManager;
 const manifestOf: (projectRoot: string) => unknown = typescriptRuntime.readManifest;
-const repositoryDirectories: (directory: string) => string[] = untypedRepositoryDirectories;
-const matcherOf: (glob: string) => { readonly test: (relative: string) => boolean } = globMatcher;
 const loadModule: (id: string) => { readonly parse: (text: string) => unknown } = createRequire(
   import.meta.url,
 );
@@ -118,10 +116,10 @@ function isWorkspaceMember(projectRoot: string, manager: DetectedInstaller): boo
     .map((pattern) => pattern.replace(/^\.\//u, '').replace(/\/+$/u, ''));
   const included = patterns
     .filter((pattern) => !pattern.startsWith('!'))
-    .some((pattern) => matcherOf(pattern).test(relative));
+    .some((pattern) => globMatcher(pattern).test(relative));
   const excluded = patterns
     .filter((pattern) => pattern.startsWith('!'))
-    .some((pattern) => matcherOf(pattern.slice(1)).test(relative));
+    .some((pattern) => globMatcher(pattern.slice(1)).test(relative));
   return included && !excluded;
 }
 

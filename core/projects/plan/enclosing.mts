@@ -1,11 +1,11 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import { parseYaml as untypedParseYaml } from '../../tooling/yaml/yaml-documents.mts';
+import { parseYaml } from '../../tooling/yaml/yaml-documents.mts';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import { readOptional } from '../../../shared/filesystem.mts';
-import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
+import { chainOf } from '../../../shared/traversal.mts';
 import { runGit } from '../../diff/git/repository/command.mts';
-import { declaresUvWorkspace as untypedDeclaresUvWorkspace } from '../../configuration/project-checks/uv-workspace.mts';
+import { declaresUvWorkspace } from '../../configuration/project-checks/uv-workspace.mts';
 import { CARGO_MANIFEST, declaresCargoWorkspace } from '../discovery/cargo/cargo-manifest.mts';
 import { inspectRepository } from './inspect.mts';
 import { fieldOf, withoutByteOrderMark, fieldsOf } from '../../../shared/values/readers.mts';
@@ -15,11 +15,6 @@ type Parsed = { readonly value: unknown; readonly error?: unknown };
 type TextReader = (file: string) => string | undefined;
 
 export type EnclosingMember = Inspection & { readonly member: PlanProject };
-
-const parseYaml: (text: string) => unknown = untypedParseYaml;
-const chainOf: (start: string, next: (current: string) => string | undefined) => string[] =
-  untypedChainOf;
-const declaresUvWorkspace: (text: string) => boolean = untypedDeclaresUvWorkspace;
 
 const DECLARATION_FILES = [
   CONFIG_FILE_NAME,

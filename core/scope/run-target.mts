@@ -20,13 +20,6 @@ type RunTarget = {
 
 type Target = { readonly given: string; readonly absolute: string };
 
-const projectRootOf: (
-  start?: string,
-  hooks?: {
-    readonly noProjectAdvice?: ((repositoryRoot: string) => string | undefined) | undefined;
-  },
-) => string = resolveProjectRoot;
-
 const GIT_TIMEOUT_MS = 10 * 60 * 1000;
 
 export function resolveRunTarget({
@@ -41,7 +34,7 @@ export function resolveRunTarget({
     return {
       currentProjectRoot:
         currentProjectRoot === undefined
-          ? projectRootOf(workingDirectory, { noProjectAdvice })
+          ? resolveProjectRoot(workingDirectory, { noProjectAdvice })
           : realpathSync(currentProjectRoot),
     };
   }
@@ -108,7 +101,7 @@ function existingPath({
 }
 
 function projectOf(absolute: string): string {
-  return projectRootOf(statSync(absolute).isDirectory() ? absolute : path.dirname(absolute));
+  return resolveProjectRoot(statSync(absolute).isDirectory() ? absolute : path.dirname(absolute));
 }
 
 function scopePath(projectRoot: string, { given, absolute }: Target): string {

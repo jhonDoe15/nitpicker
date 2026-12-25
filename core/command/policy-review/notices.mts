@@ -19,10 +19,6 @@ const EXCLUDE_KEY = 'exclude';
 type NoticeContext = { readonly mergeBaseSha?: string; readonly touchedPaths?: readonly string[] };
 type Describer = (changedFiles: readonly string[], context?: NoticeContext) => readonly string[];
 
-const layoutNotices: (layout: unknown, files: unknown) => readonly string[] =
-  unmatchedLayoutRootNotices;
-const layoutRootKeys: readonly string[] = LAYOUT_ROOT_KEYS;
-
 function languageDescriber(
   config: NitpickerConfig,
   headPolicy: unknown,
@@ -45,8 +41,8 @@ function uncheckedDescriber(
 }
 
 function layoutDescriber(layout: unknown, projectRoot: string): Describer | undefined {
-  return layoutRootKeys.some((key) => fieldOf(layout, key) !== undefined)
-    ? () => layoutNotices(layout, projectFilePaths(projectRoot))
+  return LAYOUT_ROOT_KEYS.some((key) => fieldOf(layout, key) !== undefined)
+    ? () => unmatchedLayoutRootNotices(layout, projectFilePaths(projectRoot))
     : undefined;
 }
 

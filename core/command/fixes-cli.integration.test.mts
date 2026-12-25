@@ -7,19 +7,18 @@ import { policy } from '../diff/execution/test-support/analyzer-findings.mts';
 import { captureOutput } from '../diff/reporting/test-support/output-capture.mts';
 import { fixtureGit } from '../diff/git/test-support/git-repository.mts';
 import { fakeAnalyzer, useCliFixtures } from './test-support/cli-harness.mts';
-import { linkSentence } from './test-support/report-readers.mts';
+import { linkSentence } from '../../shared/messages/test-support/link-sentence.mts';
 import type { FixCommandCall } from './test-support/fixture-types.mts';
 import { fieldAt } from '../../scripts/json/fields.mts';
 import { parseJson, textOf } from '../../shared/values/readers.mts';
 import { fileURLToPath } from 'node:url';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
-import { PROJECT_LAYER_VARIABLE as projectLayerVariable } from '../../languages/typescript/adapters/lint-engine/project-layer.mts';
+import { PROJECT_LAYER_VARIABLE } from '../../languages/typescript/adapters/lint-engine/project-layer.mts';
 
 const anyNumber: unknown = expect.any(Number);
 const anyString: unknown = expect.any(String);
 const sha40: unknown = expect.stringMatching(exactText`${/[a-f0-9]{40}/}`);
 const sha64: unknown = expect.stringMatching(exactText`${/[a-f0-9]{64}/}`);
-const PROJECT_LAYER_VARIABLE: string = projectLayerVariable;
 
 const { createRepository, makeOutputRoot, makeTemporaryRoot, runCli } =
   useCliFixtures(nitpickerCli);

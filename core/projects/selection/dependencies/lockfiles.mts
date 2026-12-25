@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fieldOf, fieldsOf, isPlainObject, textOf } from '../../../../shared/values/readers.mts';
-import { parseToml as untypedParseToml } from '../../../configuration/project-checks/uv-workspace.mts';
-import { parseYaml as untypedParseYaml } from '../../../tooling/yaml/yaml-documents.mts';
+import { parseToml } from '../../../configuration/project-checks/uv-workspace.mts';
+import { parseYaml } from '../../../tooling/yaml/yaml-documents.mts';
 import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 export type Lock = {
@@ -10,9 +10,6 @@ export type Lock = {
 };
 type Parser = (text: string) => Lock | undefined;
 type YarnEntry = { readonly names: string[]; readonly version: string };
-
-const parseToml: (text: string) => unknown = untypedParseToml;
-const parseYaml: (text: string) => unknown = untypedParseYaml;
 
 const PACKAGES = 'packages';
 const NPM_LOCKFILES = new Set(['package-lock.json', 'npm-shrinkwrap.json']);

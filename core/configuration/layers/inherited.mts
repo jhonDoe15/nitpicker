@@ -7,12 +7,7 @@ import { insideFolder } from '../../../shared/paths/contained-path.mts';
 import { TYPESCRIPT_PRESETS } from '../scopes/layout-settings.mts';
 import { validateConfig } from '../validate.mts';
 import { readLayers } from './layers.mts';
-import { rebasedSettings as untypedRebasedSettings } from './rebase/rebase-paths.mts';
-
-const rebasedSettings: (
-  config: ConfigSettings,
-  memberSegments: readonly string[],
-) => ConfigSettings | undefined = untypedRebasedSettings;
+import { rebasedSettings } from './rebase/rebase-paths.mts';
 
 type Presets = {
   readonly preset: string | undefined;

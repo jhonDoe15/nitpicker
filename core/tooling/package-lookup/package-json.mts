@@ -9,8 +9,6 @@ const PACKAGE_MANIFEST = 'package.json';
 
 type FindPackageJson = (specifier: string, base: string | URL) => string | undefined;
 
-const chain: (start: string, next: (current: string) => string | undefined) => string[] = chainOf;
-
 class ModuleLookupError extends Error {
   code: string;
 
@@ -85,7 +83,7 @@ function packageName(specifier: string, importer: string): string {
 }
 
 function ancestors(directory: string): string[] {
-  return chain(directory, (current) => {
+  return chainOf(directory, (current) => {
     const parent = path.dirname(current);
     return parent === current ? undefined : parent;
   });

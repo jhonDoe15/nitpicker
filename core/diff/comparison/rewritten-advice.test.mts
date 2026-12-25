@@ -4,7 +4,8 @@ import { fieldOf } from '../../../shared/values/readers.mts';
 import { exceptionRoute } from '../../../shared/exceptions/rule-names.mts';
 import { namedReports } from '../snapshot-root/snapshot-root.mts';
 import { compareFindings } from './test-support/typed-compare.mts';
-import { type ParsedFinding, parseFinding } from './test-support/parsed-findings.mts';
+import type { ParsedFinding } from './test-support/parsed-findings.mts';
+import { parseFinding } from './finding-schema.mts';
 
 type Ratchet = Readonly<Record<string, unknown>> & {
   readonly worseMessage?: string;
