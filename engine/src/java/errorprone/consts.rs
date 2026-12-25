@@ -2,9 +2,11 @@
 use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::java_text::{double_to_string, float_to_string};
-use crate::engine::source::{children, walk};
+use crate::engine::source::{SourceFile, children, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::{Binding, Receiver, literal_text, unwrap};
+use crate::java::types::scope::Resolver;
+use std::collections::HashMap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -331,29 +333,34 @@ fn binary(operator: &str, left: Const, right: Const) -> Option<Const> {
     })
 }
 
-/// The initializer of a constant field written in this file.
-fn field_initializer<'a>(context: &Context<'a>, class: &str, name: &str) -> Option<Node<'a>> {
-    let root = context.file.tree.root_node();
-    let mut found = None;
-    walk(root, |node| {
-        if found.is_some() || !matches!(node.tag(), "field_declaration" | "constant_declaration") {
-            return;
-        }
+pub fn in_file<'a>(resolver: &Resolver, file: &SourceFile, declarations: &[Node<'a>]) -> HashMap<(String, String), Node<'a>> {
+    let mut constants = HashMap::new();
+    for &node in declarations {
         let owner = crate::engine::source::parent(node).and_then(crate::engine::source::parent);
-        if owner.and_then(|owner| context.resolver.scope.names.get(&owner.id())).is_none_or(|own| own != class) {
-            return;
-        }
+        let Some(own) = owner.and_then(|owner| resolver.scope.names.get(&owner.id())) else { continue };
         let interface = owner.is_some_and(|owner| matches!(owner.kind(), "interface_declaration" | "annotation_type_declaration"));
         if !interface && !has_modifier(node, "final") {
-            return;
+            continue;
         }
+        let mut declared = HashMap::new();
         for declarator in declarators(node) {
-            if declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name) {
-                found = declarator.child_by_field_name("value");
+            if let Some(written) = declarator.child_by_field_name("name") {
+                declared.insert(file.text_of(written), declarator.child_by_field_name("value"));
             }
         }
-    });
-    found
+        for (name, value) in declared {
+            if let Some(value) = value {
+                constants.entry((own.to_string(), name.to_string())).or_insert(value);
+            }
+        }
+    }
+    constants
+}
+
+impl<'a> Context<'a> {
+    fn constant_initializer(&self, class: &str, name: &str) -> Option<Node<'a>> {
+        self.constants.get(&(class.to_string(), name.to_string())).copied()
+    }
 }
 
 /// The constants of the JDK classes that code commonly uses; the class files give no numeric values here.
@@ -423,7 +430,7 @@ fn field_value(context: &Context, class: &str, name: &str, declared: &Type, dept
             _ => Some(Eval::plain(found)),
         };
     }
-    let value = field_initializer(context, class, name)?;
+    let value = context.constant_initializer(class, name)?;
     let result = evaluate(context, value, depth + 1)?;
     match declared {
         Type::Primitive(kind) => Eval::typed(kind, result.value),

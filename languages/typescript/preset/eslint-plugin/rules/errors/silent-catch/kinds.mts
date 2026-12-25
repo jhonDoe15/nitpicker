@@ -57,15 +57,15 @@ function comparesShape(comparison: TSESTree.BinaryExpression): boolean {
   );
 }
 
-function shapeAnswer(outer: TSESTree.Node): boolean | undefined {
+function asksType(outer: TSESTree.Node): boolean {
+  return outer.type === AST_NODE_TYPES.UnaryExpression && outer.operator === 'typeof';
+}
+
+function asksShape(outer: TSESTree.Node): boolean {
   if (outer.type === AST_NODE_TYPES.MemberExpression) {
     return SHAPE_MEMBERS.has(memberName(outer) ?? '');
   }
-  if (outer.type === AST_NODE_TYPES.BinaryExpression) {
-    return comparesShape(outer);
-  }
-  const typed = outer.type === AST_NODE_TYPES.UnaryExpression && outer.operator === 'typeof';
-  return typed ? true : undefined;
+  return outer.type === AST_NODE_TYPES.BinaryExpression ? comparesShape(outer) : asksType(outer);
 }
 
 function asksOnlyShape(value: TSESTree.Node, test: TSESTree.Node): boolean {
@@ -74,12 +74,8 @@ function asksOnlyShape(value: TSESTree.Node, test: TSESTree.Node): boolean {
     if (inner === test) {
       return true;
     }
-    const answer = shapeAnswer(outer);
-    if (answer !== undefined) {
-      return answer;
-    }
-    if (!PASSED_ON.has(outer.type)) {
-      return false;
+    if (asksType(outer) || !PASSED_ON.has(outer.type)) {
+      return asksShape(outer);
     }
     inner = outer;
   }

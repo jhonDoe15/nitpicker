@@ -82,11 +82,21 @@ describe('the shapes of Kotlin prefixes, spreads and parameters', () => {
     ['send(!b.c)', 'call(name=#send() unary=!(member=c(name=b)))'],
     ['send(-a.b.c())', 'call(name=#send() unary=-(call(member=c(member=b(name=a)))))'],
     ['send(!a[0])', 'call(name=#send() unary=!(index(name=a literal=0)))'],
+    ['send(!a[0, 1])', 'call(name=#send() unary=!(expression=[](name=a literal=0 literal=1)))'],
     ['send(!a!!.b)', 'call(name=#send() unary=!(member=b(expression=!!(name=a))))'],
     ['send((!a).b)', 'call(name=#send() member=b(unary=!(name=a)))'],
     ['send(*xs)', 'call(name=#send() expression=spread(name=xs))'],
   ])('converts %s', (statement, shape) => {
     expect(bodyOf(statement)).toBe(`block(evaluate(${shape}))`);
+  });
+
+  it.each([
+    ['for (i in xs);', 'foreach(none name=i name=xs block)'],
+    ['while (ready);', 'while(name=ready block)'],
+    ['do while (ready)', 'do(block name=ready)'],
+    ['if (ready);', 'if(name=ready block none)'],
+  ])('gives a statement without a body an empty block: %s', (statement, shape) => {
+    expect(bodyOf(statement)).toBe(`block(${shape})`);
   });
 
   it('marks the parameter a modifier precedes, not the one before it', () => {

@@ -5,9 +5,9 @@ import { createProject, lintProject } from '../test-support/oxlint-project.mts';
 import { spawnJsonAsync } from '../oxlint-process.mts';
 import type { ReportSpawner } from './stage-lint.mts';
 
-const rejection = { pending: 0 };
+type Rejection = { pending: number };
 
-function rejectingSpawn(): ReportSpawner {
+function rejectingSpawn(rejection: Rejection): ReportSpawner {
   return (...parameters) => {
     if (rejection.pending > 0) {
       rejection.pending -= 1;
@@ -67,19 +67,19 @@ afterAll(() => {
   rmSync(typedRoot, { recursive: true, force: true });
 });
 
-function linted(patterns: readonly string[]) {
+function linted(patterns: readonly string[], rejection: Rejection = { pending: 0 }) {
   return lintProject({
     root,
     patterns,
     runEslintCli: () => Promise.resolve([]),
-    spawnReport: rejectingSpawn(),
+    spawnReport: rejectingSpawn(rejection),
   });
 }
 
 describe('oxlint configurations rejected while linting', () => {
   it('bridges the rejected rule and lints again', async () => {
-    rejection.pending = 1;
-    const results = await linted(['src/**/*.ts']);
+    const rejection = { pending: 1 };
+    const results = await linted(['src/**/*.ts'], rejection);
 
     expect(rejection.pending).toBe(0);
     expect(
@@ -91,8 +91,7 @@ describe('oxlint configurations rejected while linting', () => {
   });
 
   it('stops when the same rule is rejected again after it was bridged', async () => {
-    rejection.pending = 2;
-    await expect(linted(['src/**/*.ts'])).rejects.toThrow(
+    await expect(linted(['src/**/*.ts'], { pending: 2 })).rejects.toThrow(
       'Invalid configuration for rule `no-debugger`',
     );
   });
