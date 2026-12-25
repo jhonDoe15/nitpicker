@@ -12,6 +12,7 @@ import { sharedConfigFiles } from '../../configuration/layers/shared-files.mts';
 import { isInside as untypedIsInside } from '../discovery/repository-files.mts';
 import { containedPath as untypedContainedPath } from '../../../shared/paths/contained-path.mts';
 import { derivedSourceRoots } from './layout/derived-roots.mts';
+import { isTestPackage, setsTestRoots } from './layout/test-package.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
 const { configuredJavaBuildTool } = DESCRIPTORS.java.discovery;
@@ -161,12 +162,6 @@ function presetOf(loaded: Loaded, overlay: ProjectOverlay | undefined): string {
   return loaded.config?.preset ?? overlay?.preset ?? DEFAULT_PRESET;
 }
 
-const TEST_FOLDERS = new Set(['test', 'tests', '__tests__', 'e2e']);
-
-function isTestPackage(folder: string): boolean {
-  return TEST_FOLDERS.has(folder.replace(/\/.*$/u, ''));
-}
-
 function rootsToDerive(
   entry: ProjectEntry,
   { absolute, overlay }: { absolute: string; overlay: ProjectOverlay | undefined },
@@ -181,12 +176,12 @@ function rootsToDerive(
 function withSourceRoots(
   overlay: ProjectOverlay | undefined,
   roots: readonly string[],
-  folder: string,
+  { folder, config }: { folder: string; config: NitpickerConfig | undefined },
 ): ProjectOverlay {
   const settings = overlay?.settings ?? {};
   const declared = fieldOf(settings, 'layout');
   const declaredLayout = isPlainObject(declared) ? declared : undefined;
-  const testPackage = isTestPackage(folder) && fieldOf(declaredLayout, 'testRoots') === undefined;
+  const testPackage = isTestPackage(folder) && !setsTestRoots(declaredLayout, config);
   const layout = testPackage
     ? { ...declaredLayout, sourceRoots: ['.'], testRoots: ['.'] }
     : { ...declaredLayout, sourceRoots: roots };
@@ -206,7 +201,7 @@ function withDerivedRoots(
   if (roots === undefined) {
     return { overlay, loaded };
   }
-  const derived = withSourceRoots(overlay, roots, entry.path);
+  const derived = withSourceRoots(overlay, roots, { folder: entry.path, config: loaded.config });
   return {
     overlay: derived,
     loaded: loadSettings(absolute, derived, repositoryRoot),

@@ -207,21 +207,28 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
       filename: '/repo/src/main/feature.ts',
       code: 'try { execute(); } catch (error) { res.serverError(); }',
     },
+    { filename: '/repo/src/main/feature.ts', code: 'try { execute(); } catch { useFallback(); }' },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { useFallback(); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { logger.error(error); setTimeout(() => { throw new Error(); }); }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "function read() { try { return load(); } catch { return compute('bad'); } }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { execute(); } catch (error) { cb(new Date()); }',
+    },
   ],
   invalid: [
     {
       filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch { useFallback(); }',
-      errors: [{ messageId: 'silent' }],
-    },
-    {
-      filename: '/repo/src/main/feature.ts',
       code: 'function read() { try { return load(); } catch { return undefined; } }',
-      errors: [{ messageId: 'silent' }],
-    },
-    {
-      filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch (error) { useFallback(); }',
       errors: [{ messageId: 'silent' }],
     },
     {
@@ -262,11 +269,6 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     {
       filename: '/repo/src/main/feature.ts',
       code: 'function read() { try { return load(); } catch (error) { return {}; } }',
-      errors: [{ messageId: 'silent' }],
-    },
-    {
-      filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch (error) { logger.error(error); setTimeout(() => { throw new Error(); }); }',
       errors: [{ messageId: 'silent' }],
     },
     {
@@ -346,22 +348,12 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
     },
     {
       filename: '/repo/src/main/feature.ts',
-      code: "function read() { try { return load(); } catch { return compute('bad'); } }",
-      errors: [{ messageId: 'silent' }],
-    },
-    {
-      filename: '/repo/src/main/feature.ts',
       code: "function read() { try { return load(); } catch { return format('x'); } }",
       errors: [{ messageId: 'silent' }],
     },
     {
       filename: '/repo/src/main/feature.ts',
       code: 'try { execute(); } catch (error) { reply.code(status); }',
-      errors: [{ messageId: 'silent' }],
-    },
-    {
-      filename: '/repo/src/main/feature.ts',
-      code: 'try { execute(); } catch (error) { cb(new Date()); }',
       errors: [{ messageId: 'silent' }],
     },
   ],

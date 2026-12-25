@@ -1,5 +1,4 @@
-//! The kind name of a Java node from a table by `kind_id`. `Node::kind` measures and validates the name on every call,
-//! and nearly every Error Prone check asks each named node for it.
+//! The kind name of a Java node from a table by `kind_id`, as `Node::kind` gives it too.
 use std::sync::LazyLock;
 use tree_sitter::{Language, Node};
 
