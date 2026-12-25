@@ -154,10 +154,12 @@ object`. Instance methods are left to the duplicates check, as class methods are
   variants of one Kotlin Multiplatform declaration are left out too: two units in different
   `src/<platform>Main/` source sets with the same name or the same path below the source set
   (`jvmMain` and `nativeMain` copies of `FileSink.write`), which the platform APIs keep apart
-  (`platform-variants.mts`). So are two files with the same path apart from the version of a folder
-  (`spark/v3.5` and `spark/v4.1`, `http-ee9` and `http-ee10`): a module kept once per supported version
-  is meant to repeat itself (`version-folders.mts`). A number counts as a version after a `v`, with a dot
-  or underscore in it, or at the end of the name of a folder that holds a `src/` folder.
+  (`platform-variants.mts`). Two files with the same path apart from the version of a folder
+  (`spark/v3.5` and `spark/v4.1`, `http-ee9` and `http-ee10`) belong to a module kept once per supported version.
+  Their copies give one finding for all versions of the module (`versions/version-modules.mts`), which names the
+  modules and how many functions they share. Copies inside such a module are reported in its newest version only,
+  unless the newest version does not have them (`versions/version-twins.mts`). A number counts as a version after a
+  `v`, with a dot or underscore in it, or at the end of the name of a folder that holds a `src/` folder.
   Two example programs are not compared with each other (`example-programs.mts`): a folder such as
   `demo` or `shop-quickstart` is one program, each folder or file in a folder such as `examples` or
   `samples` is one, and so is each file below a `benchmarks` folder. Below `src/main/java` only the

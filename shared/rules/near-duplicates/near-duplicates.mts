@@ -10,6 +10,9 @@ import { unitIdOf } from './unit-id.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
 import { onlyFillsFields } from './bodies/field-stores.mts';
 import { onlyPassOnCall } from './bodies/plain-calls.mts';
+import { isOtherVersion } from './versions/version-folders.mts';
+import { versionModuleFindings } from './versions/version-modules.mts';
+import { withoutOlderVersions } from './versions/version-twins.mts';
 import { isKeptApart } from './apart/kept-apart.mts';
 import { isSeparateRustPair } from './rust/separate-items.mts';
 import { isTypeSpecialized } from './type-families.mts';
@@ -17,6 +20,8 @@ import { present } from '../../near-duplicates/tree/nodes.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { FactUnit, RuleContext } from '../facts/typed/fact-types.mts';
 import type { NearFinding, NearMatch, NearPair, NearSide } from './near-types.mts';
+
+const WITH_CLONES = { exactCopies: 'reported' } as const;
 
 function sides(finding: NearFinding, units: ReadonlyMap<string, FactUnit>): NearPair {
   const located = finding.units.map((id, side): NearSide => ({ ...present(units.get(id)), side }));
@@ -45,10 +50,10 @@ export type NearDuplicateSearch = {
 
 type MatchOptions = Pick<RuleContext, 'isExcepted'> & NearDuplicateSearch;
 
-function isReported(match: NearMatch, { isExcepted, exactCopies }: MatchOptions): boolean {
+function isCopy(match: NearMatch, { isExcepted, exactCopies }: MatchOptions): boolean {
   const { finding, pair } = match;
   return !(
-    (exactCopies !== 'reported' && isLeftToCloneAnalyzer(finding, pair)) ||
+    (exactCopies !== WITH_CLONES.exactCopies && isLeftToCloneAnalyzer(finding, pair)) ||
     isTypeSpecialized(finding, pair) ||
     isObjectContractBoilerplate(finding, pair) ||
     isKeptApart(match) ||
@@ -59,14 +64,15 @@ function isReported(match: NearMatch, { isExcepted, exactCopies }: MatchOptions)
   );
 }
 
+function isReported(match: NearMatch, options: MatchOptions): boolean {
+  return isCopy(match, options) && !isOtherVersion(match.pair);
+}
+
 function identifiedUnits(units: readonly FactUnit[]) {
   return new Map(units.map((unit) => [unitIdOf(unit), { ...unit, id: unitIdOf(unit) }]));
 }
 
-export function nearDuplicateMatches(
-  units: readonly FactUnit[],
-  options: MatchOptions,
-): NearMatch[] {
+function allMatches(units: readonly FactUnit[], options: MatchOptions): NearMatch[] {
   const byId = identifiedUnits(units);
   const failed: SkippedPair[] = [];
   const identified = units.map((unit) => ({ ...unit, id: unitIdOf(unit) }));
@@ -76,15 +82,28 @@ export function nearDuplicateMatches(
     withoutEngine: options.withoutEngine ?? 'javascript',
   });
   warnOfSkipped(failed);
-  return findings
-    .map((finding) => ({ finding, pair: sides(finding, byId) }))
-    .filter((match) => isReported(match, options));
+  return findings.map((finding) => ({ finding, pair: sides(finding, byId) }));
+}
+
+export function nearDuplicateMatches(
+  units: readonly FactUnit[],
+  options: MatchOptions,
+): NearMatch[] {
+  return allMatches(units, options).filter((match) => isReported(match, options));
+}
+
+function versionCopies(matches: readonly NearMatch[], options: MatchOptions): NearMatch[] {
+  const withClones = { ...options, ...WITH_CLONES };
+  return matches.filter(
+    (match) =>
+      match.finding.run === undefined && isOtherVersion(match.pair) && isCopy(match, withClones),
+  );
 }
 
 function copyCheck(units: readonly FactUnit[], options: MatchOptions): CopyCheck {
   const byId = identifiedUnits(units);
   const wholeMatch = wholeMatchCheck();
-  const withClones = { ...options, exactCopies: 'reported' } as const;
+  const withClones = { ...options, ...WITH_CLONES };
   return (first, other) => {
     const finding = wholeMatch(present(byId.get(first)), present(byId.get(other)));
     const match = finding && { finding, pair: sides(finding, byId) };
@@ -98,8 +117,12 @@ export function nearDuplicateFindings(
   search: NearDuplicateSearch = {},
 ): Finding[] {
   const options = { ...search, isExcepted };
-  const matches = nearDuplicateMatches(units, options);
-  return copyGroups(matches, copyCheck(units, options)).map((group) =>
-    groupFinding(group, analyzerName),
-  );
+  const matches = allMatches(units, options);
+  const reported = matches.filter((match) => isReported(match, options));
+  const compared = units.filter(({ file }) => !isExcepted(RULE_IDS.nearDuplicate, file));
+  const groups = copyGroups(withoutOlderVersions(reported, compared), copyCheck(units, options));
+  return [
+    ...versionModuleFindings(versionCopies(matches, options), analyzerName),
+    ...groups.map((group) => groupFinding(group, analyzerName)),
+  ];
 }
