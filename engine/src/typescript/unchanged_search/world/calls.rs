@@ -38,6 +38,10 @@ const MADE: [&str; 17] = [
     "URL", "URLSearchParams", "Object", "Uint8Array", "Float32Array", "Float64Array",
 ];
 
+/// Functions of Node.js's `path` that only read the text they get.
+const PATHS: [&str; 9] =
+    ["join", "relative", "dirname", "basename", "extname", "normalize", "isAbsolute", "parse", "format"];
+
 pub fn changes(name: &str) -> bool {
     CHANGES.contains(&name)
 }
@@ -111,11 +115,38 @@ impl World {
             _ if *makes => return Called::Unread,
             _ => {}
         }
+        if let Some(name) = self.path_function(module, *callee) {
+            return Called::Global { name: format!("path.{name}"), does: Does::Nothing };
+        }
         match code.kind(*callee) {
             Kind::Member { object, name } => self.method_called(module, *object, name, given.len()),
             Kind::Name(symbol) => self.parameter(module, *symbol),
             _ => Called::Unread,
         }
+    }
+
+    /// The function of Node.js's `path` that a name stands for: `join`, `path.join` or `path.posix.join`.
+    fn path_function(&self, module: usize, id: Id) -> Option<String> {
+        let code = self.module(module);
+        let imported = |id: Id| match code.kind(id) {
+            Kind::Name(symbol) => match &code.symbols[*symbol].role {
+                Role::Import(source, name) if source.trim_start_matches("node:") == "path" => Some(name.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let name = match code.kind(id) {
+            Kind::Member { object, name } => {
+                let whole = |name: Option<String>| name.is_none_or(|name| ["default", "posix", "win32"].contains(&&*name));
+                let space = match code.kind(*object) {
+                    Kind::Member { object, name } if name == "posix" || name == "win32" => imported(*object),
+                    _ => imported(*object),
+                };
+                space.filter(|space| whole(space.clone())).map(|_| name.clone())
+            }
+            _ => imported(id).flatten(),
+        };
+        name.filter(|name| PATHS.contains(&name.as_str()))
     }
 
     pub fn parameter(&self, module: usize, symbol: usize) -> Called {

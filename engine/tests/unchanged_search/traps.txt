@@ -1,0 +1,263 @@
+=== a_getter_gives_the_list_that_the_loop_fills
+--- use.ts
+export class Tree {
+  private readonly edges: { from: string; to: string }[] = [];
+  private get all() { return this.edges; }
+  private below(start: string) {
+    const found = new Set([start]);
+    for (const id of found) for (const edge of this.all) if (edge.from === id) found.add(edge.to);
+    return found;
+  }
+  link(ids: string[], root: string) {
+    for (const id of ids) if (!this.below(root).has(id)) this.edges.push({ from: root, to: id });
+  }
+}
+=== two_fields_hold_the_same_map
+--- use.ts
+export class Tree {
+  private readonly links = new Map<string, string[]>();
+  private readonly graph: { links: Map<string, string[]> };
+  constructor() { this.graph = { links: this.links }; }
+  private below(start: string) {
+    const found = new Set([start]);
+    for (const id of found) for (const next of this.graph.links.get(id) ?? []) found.add(next);
+    return found;
+  }
+  link(ids: string[], root: string) {
+    for (const id of ids) if (!this.below(root).has(id)) this.links.set(id, [root]);
+  }
+}
+=== a_default_in_the_head_of_the_loop_changes_the_graph
+--- use.ts
+import { below, link } from './shared';
+type Row = { id: string; parent?: string };
+export function heads(links: Map<string, string[]>, rows: Row[], root: string) {
+  const found: string[] = [];
+  for (const { id, parent = link(links, id) } of rows) if (below(links, root).has(id)) found.push(parent);
+  return found;
+}
+export function parameters(links: Map<string, string[]>, rows: Row[], root: string) {
+  return rows.filter(({ id, parent = link(links, id) }) => below(links, root).has(parent));
+}
+export function assigned(links: Map<string, string[]>, rows: Row[], root: string) {
+  let parent = root;
+  return rows.filter((row) => {
+    ({ parent = link(links, row.id) } = row);
+    return below(links, root).has(row.id);
+  });
+}
+export function head(links: Map<string, string[]>, ids: string[], root: string) {
+  let count = 0;
+  for (links.get(root)![0] of ids) count += below(links, root).size;
+  return count;
+}
+export function caught(links: Map<string, string[]>, ids: string[], root: string) {
+  let count = 0;
+  for (const id of ids) {
+    try {
+      count += below(links, root).size;
+      if (id === '') throw new Error('empty');
+    } catch ({ message = link(links, id) }) {
+      count -= 1;
+    }
+  }
+  return count;
+}
+export function keyed(links: Map<string, string[]>, rows: Record<string, string>[], root: string) {
+  return rows.filter(({ [link(links, root)]: name }) => below(links, root).has(name));
+}
+--- shared.ts
+export const below = (links: Map<string, string[]>, start: string) => {
+  const found = new Set([start]);
+  for (const id of found) for (const next of links.get(id) ?? []) found.add(next);
+  return found;
+};
+export const link = (links: Map<string, string[]>, id: string) => {
+  links.set(id, [id]);
+  return id;
+};
+=== defaults_that_only_read
+--- use.ts
+import { below } from './shared';
+type Row = { id: string; name?: string };
+export function heads(links: Map<string, string[]>, rows: Row[], root: string) {
+  const found: string[] = [];
+  for (const { id, name = root } of rows) if («below(links, root).has(id)) found.push(name); //~ below
+  return found;
+}
+--- shared.ts
+export const below = (links: Map<string, string[]>, start: string) => {
+  const found = new Set([start]);
+  for (const id of found) for (const next of links.get(id) ?? []) found.add(next);
+  return found;
+};
+export const link = (links: Map<string, string[]>, id: string) => {
+  links.set(id, [id]);
+  return id;
+};
+=== a_path_is_only_text
+--- use.ts
+import path, { join } from 'node:path';
+import * as paths from 'path';
+import { below } from './shared';
+export function files(links: Map<string, string[]>, names: string[], root: string) {
+  const found: string[] = [];
+  for (const name of names) if («below(links, root).has(name)) found.push(join(root, name)); //~ below
+  for (const name of names) if («below(links, root).has(name)) found.push(path.posix.relative(root, name)); //~ below
+  for (const name of names) if («below(links, root).has(paths.basename(name))) found.push(name); //~ below
+  return found;
+}
+export function unknown(links: Map<string, string[]>, names: string[], root: string) {
+  const found: string[] = [];
+  for (const name of names) if (below(links, root).has(name)) found.push(path.other(name));
+  return found;
+}
+--- shared.ts
+export const below = (links: Map<string, string[]>, start: string) => {
+  const found = new Set([start]);
+  for (const id of found) for (const next of links.get(id) ?? []) found.add(next);
+  return found;
+};
+export const link = (links: Map<string, string[]>, id: string) => {
+  links.set(id, [id]);
+  return id;
+};
+=== an_installed_package_cannot_be_read
+--- package.json
+{ "name": "root", "private": true }
+--- node_modules/@own/graphs/package.json
+{ "name": "@own/graphs", "main": "index.js" }
+--- node_modules/@own/graphs/index.js
+exports.below = (links, start) => new Set([start]);
+--- use.ts
+import { below } from '@own/graphs';
+export function files(links: Map<string, string[]>, names: string[], root: string) {
+  return names.filter((name) => below(links, root).has(name));
+}
+=== a_pattern_with_memory
+--- use.ts
+export function match(links: Map<string, string[]>, names: string[], root: string) {
+  const pattern = /a/g;
+  const below = (start: string) => {
+    const found = new Set([start]);
+    for (const id of found) for (const next of links.get(id) ?? []) if (pattern.test(next)) found.add(next);
+    return found;
+  };
+  return names.filter((name) => below(root).has(name));
+}
+=== a_pattern_without_memory
+--- use.ts
+export function match(links: Map<string, string[]>, names: string[], root: string) {
+  const pattern = /a/i;
+  const below = (start: string) => {
+    const found = new Set([start]);
+    for (const id of found) for (const next of links.get(id) ?? []) if (pattern.test(next)) found.add(next);
+    return found;
+  };
+  return names.filter((name) => «below(root).has(name)); //~ below
+}
+=== an_iterator_is_used_up
+--- use.ts
+type Tree = { id: string; children: Tree[] };
+const ids = (trees: Iterable<Tree>): string[] => {
+  const found: string[] = [];
+  for (const tree of trees) found.push(tree.id, ...ids(tree.children));
+  return found;
+};
+export function match(trees: Map<string, Tree>, names: string[]) {
+  const all = trees.values();
+  return names.filter((name) => ids(all).includes(name));
+}
+export function* roots(trees: Tree[]) {
+  for (const tree of trees) if (tree.id !== '') yield tree;
+}
+export function generated(trees: Tree[], names: string[]) {
+  const all = roots(trees);
+  return names.filter((name) => ids(all).includes(name));
+}
+export function handed(trees: IterableIterator<Tree>, names: string[]) {
+  return names.filter((name) => ids(trees).includes(name));
+}
+export function kept(trees: Map<string, Tree>, names: string[]) {
+  const all = [...trees.values()];
+  return names.filter((name) => «ids(all).includes(name)); //~ ids
+}
+=== only_the_first_turn_gets_there
+--- use.ts
+import { below } from './shared';
+export function first(links: Map<string, string[]>, names: string[], root: string) {
+  let count = 0;
+  names.forEach((name, index) => { if (!index) count += below(links, root).size; });
+  names.forEach((name, index) => { count += index ? 1 : below(links, root).size; });
+  for (let index = 0; index < names.length; index++) if (index < 1) count += below(links, root).size;
+  return count;
+}
+export function others(links: Map<string, string[]>, names: string[], root: string) {
+  let count = 0;
+  names.forEach((name, index) => { if (index) count += «below(links, root).size; }); //~ below
+  return count;
+}
+--- shared.ts
+export const below = (links: Map<string, string[]>, start: string) => {
+  const found = new Set([start]);
+  for (const id of found) for (const next of links.get(id) ?? []) found.add(next);
+  return found;
+};
+export const link = (links: Map<string, string[]>, id: string) => {
+  links.set(id, [id]);
+  return id;
+};
+=== a_function_that_follows_one_of_two_links
+--- use.ts
+type Node = { type: string; name: string; object: Node; callee: Node; left?: Node; right?: Node };
+const nameOf = (node: Node): string => {
+  if (node.type === 'name') return node.name;
+  if (node.type === 'member') {
+    const property = node.name;
+    return `${nameOf(node.object)}.${property}`;
+  }
+  if (node.type === 'call') return nameOf(node.callee);
+  return node.type;
+};
+const smallest = (node: Node, name: string): string =>
+  name < node.name ? smallest(node.left ?? node, name) : smallest(node.right ?? node, name);
+function last(node: Node): string {
+  switch (node.type) {
+    case 'member': return last(node.object);
+    case 'call': return last(node.callee);
+    default: return node.name;
+  }
+}
+function either(node: Node): string {
+  if (node.left) {
+    return either(node.left);
+  } else if (node.right) {
+    return either(node.right);
+  }
+  return node.name;
+}
+export const rows = (names: string[], node: Node) =>
+  names.map((name) => name + nameOf(node) + smallest(node, 'a') + last(node) + either(node));
+=== a_function_that_may_follow_both_links
+--- use.ts
+type Node = { type: string; name: string; left?: Node; right?: Node };
+function count(node: Node): number {
+  let sum = 1;
+  if (node.left) sum += count(node.left);
+  if (node.right) sum += count(node.right);
+  return sum;
+}
+function has(node: Node | undefined, name: string): boolean {
+  if (!node) return false;
+  if (node.name === name) return true;
+  return has(node.left, name) || has(node.right, name);
+}
+function deepest(node?: Node): number {
+  if (!node) return 0;
+  const left = deepest(node.left);
+  if (left > 100) return left;
+  return Math.max(left, deepest(node.right)) + 1;
+}
+export const counts = (names: string[], node: Node) => names.map((name) => name + «count(node)); //~ count
+export const known = (names: string[], node: Node) => names.filter((name) => «has(node, 'a') && name !== ''); //~ has
+export const depths = (names: string[], node: Node) => names.map((name) => name + «deepest(node)); //~ deepest

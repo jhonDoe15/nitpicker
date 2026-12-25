@@ -26,6 +26,8 @@ pub enum Literal {
     Number(f64),
     Flag(bool),
     Null,
+    /// A regular expression. With the flag `g` or `y` it remembers where it stopped.
+    Pattern { remembers: bool },
     Other,
 }
 
@@ -129,6 +131,8 @@ pub struct Function {
     pub node: Id,
     pub name: Option<String>,
     pub parameters: Vec<Parameter>,
+    /// What stands in for missing parts of its parameters.
+    pub defaults: Vec<Id>,
     pub body: Id,
     pub is_expression: bool,
     pub waits: bool,

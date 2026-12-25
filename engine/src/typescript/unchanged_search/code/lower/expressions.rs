@@ -4,7 +4,7 @@ use super::Builder;
 use oxc_ast::ast::{
     Argument, ArrayExpressionElement, AssignmentExpression, AssignmentOperator, BinaryOperator, ChainElement,
     Expression, JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXChild, JSXElement, JSXElementName,
-    LogicalOperator, MemberExpression, ObjectExpression, ObjectPropertyKind, PropertyKind, UnaryOperator,
+    LogicalOperator, MemberExpression, ObjectExpression, ObjectPropertyKind, PropertyKind, RegExpFlags, UnaryOperator,
 };
 use oxc_span::{GetSpan, Span};
 
@@ -39,6 +39,11 @@ impl Builder<'_> {
             }
             Expression::NumericLiteral(number) => Kind::Literal(Literal::Number(number.value)),
             Expression::BooleanLiteral(flag) => Kind::Literal(Literal::Flag(flag.value)),
+            Expression::RegExpLiteral(pattern) => {
+                let flags = pattern.regex.flags;
+                let remembers = flags.contains(RegExpFlags::G) || flags.contains(RegExpFlags::Y);
+                Kind::Literal(Literal::Pattern { remembers })
+            }
             Expression::NullLiteral(_) => Kind::Literal(Literal::Null),
             Expression::Identifier(name) if name.name == "undefined" => Kind::Literal(Literal::Null),
             Expression::Identifier(name) => return self.name(name),

@@ -12,6 +12,7 @@ impl Builder<'_> {
             node: 0,
             name,
             parameters: Vec::new(),
+            defaults: Vec::new(),
             body: 0,
             is_expression: false,
             waits: false,
@@ -34,10 +35,13 @@ impl Builder<'_> {
             }
             let default = one.initializer.as_ref().map(|value| self.expression(value));
             let default = default.or_else(|| bound.defaults.first().copied().filter(|_| symbol.is_some()));
+            let others = bound.defaults.into_iter().filter(|id| Some(*id) != default);
+            self.module.functions[function].defaults.extend(others);
             found.push(Parameter { symbol, default, written, rest: false });
         }
         if let Some(rest) = &parameters.rest {
-            self.pattern(&rest.rest.argument, Some(From::Parameter(function, found.len())));
+            let bound = self.pattern(&rest.rest.argument, Some(From::Parameter(function, found.len())));
+            self.module.functions[function].defaults.extend(bound.defaults);
             let symbol = rest.rest.argument.get_binding_identifier().and_then(Self::bound);
             let written = annotation(rest.type_annotation.as_deref());
             if let Some(symbol) = symbol {

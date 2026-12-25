@@ -1,6 +1,7 @@
 //! Whether a search gives the same answer on every turn of a loop.
 use super::Judge;
 use super::loops::Turn;
+use crate::typescript::unchanged_search::code::types::Type;
 use crate::typescript::unchanged_search::code::{From, Id, Item, Kind, Role, Symbol};
 use crate::typescript::unchanged_search::flow::effects::Effects;
 use crate::typescript::unchanged_search::flow::values::Root;
@@ -41,12 +42,33 @@ impl Judge<'_> {
             && effects.assigns.iter().all(|(home, symbol)| *home == 0 && self.code.declares(region, *symbol))
     }
 
+    /// An iterator can be gone through only once.
+    fn is_used_up(&self, module: usize, symbol: Symbol) -> bool {
+        let world = self.world();
+        let code = world.module(module);
+        let gives_iterator = |id: Id| match world.called(module, id) {
+            Called::Method { name, .. } => ["keys", "values", "entries", "matchAll"].contains(&name.as_str()),
+            Called::Project { module, function, .. } => world.module(module).function(function).yields,
+            _ => false,
+        };
+        let named = &code.symbols[symbol];
+        let made = named.sources.iter().any(|source| match source.from {
+            From::Value(id) => source.path.is_empty() && gives_iterator(id),
+            _ => false,
+        });
+        let is_iterator = |name: &str| name.contains("Iterator") || name.ends_with("Generator");
+        made || matches!(&named.written, Some(Type::Named(name, _)) if is_iterator(name))
+    }
+
     /// Collects what the code reads from outside itself, also through constants made in the loop.
     fn gathered(&self, region: Id, effects: &Effects, turn: &Turn, read: &mut Read) -> bool {
         if !self.is_pure(region, effects) {
             return false;
         }
         effects.reads.iter().all(|(home, symbol)| {
+            if self.is_used_up(*home, *symbol) {
+                return false;
+            }
             if *home != 0 {
                 read.insert((*home, *symbol));
                 return true;

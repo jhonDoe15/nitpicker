@@ -1,5 +1,5 @@
 use super::super::types::{self, Declared};
-use super::super::{From, Id, Kind, Literal, Part, Role, Source, Turns};
+use super::super::{From, How, Id, Kind, Literal, Part, Role, Source, Turns};
 use super::{Builder, annotation};
 use oxc_ast::ast::{Declaration, Expression, ForStatementInit, ForStatementLeft, Statement, VariableDeclaration};
 use oxc_ast::ast::{TSInterfaceHeritage, TSNamespaceDeclarationBody, VariableDeclarator};
@@ -64,27 +64,37 @@ impl Builder<'_> {
         self.add(Kind::List(declared), variables.span)
     }
 
-    /// The variables a `for (x of list)` loop sets on every turn.
-    fn left(&mut self, left: &ForStatementLeft, from: From) -> Vec<usize> {
+    /// The variables a `for (x of list)` loop sets on every turn, and the code that does it.
+    fn left(&mut self, left: &ForStatementLeft, from: From) -> (Vec<usize>, Vec<Id>) {
         match left {
             ForStatementLeft::VariableDeclaration(variables) => {
-                for each in &variables.declarations {
-                    self.pattern(&each.id, Some(from));
-                }
-                Vec::new()
+                let each = variables.declarations.iter();
+                (Vec::new(), each.flat_map(|each| self.pattern(&each.id, Some(from)).defaults).collect())
             }
             other => {
-                let mut written = Vec::new();
+                let (mut written, mut before) = (Vec::new(), Vec::new());
                 if let Some(target) = other.as_assignment_target() {
-                    self.target(target, Some(from), &mut written);
+                    let target = self.target(target, Some(from), &mut written);
+                    let value = self.other(left.span());
+                    before.push(self.add(Kind::Assign { target, value, how: How::Set }, left.span()));
                 }
-                written
+                (written, before)
             }
         }
     }
 
-    fn turning(&mut self, turns: Turns, body: &Statement, written: Vec<usize>, span: Span) -> Id {
-        let body = self.statement(body);
+    fn turning(
+        &mut self,
+        turns: Turns,
+        body: &Statement,
+        (written, mut before): (Vec<usize>, Vec<Id>),
+        span: Span,
+    ) -> Id {
+        let mut body = self.statement(body);
+        if !before.is_empty() {
+            before.push(body);
+            body = self.add(Kind::List(before), span);
+        }
         let id = self.add(Kind::Loop { turns, body }, span);
         for symbol in written {
             self.module.symbols[symbol].assigned.push(id);
@@ -126,15 +136,15 @@ impl Builder<'_> {
                 });
                 let test = each.test.as_ref().map(|test| self.expression(test));
                 let step = each.update.as_ref().map(|step| self.expression(step));
-                return self.turning(Turns::Test { start, test, step }, &each.body, Vec::new(), span);
+                return self.turning(Turns::Test { start, test, step }, &each.body, Default::default(), span);
             }
             Statement::WhileStatement(each) => {
                 let test = Some(self.expression(&each.test));
-                return self.turning(Turns::Test { start: None, test, step: None }, &each.body, Vec::new(), span);
+                return self.turning(Turns::Test { start: None, test, step: None }, &each.body, Default::default(), span);
             }
             Statement::DoWhileStatement(each) => {
                 let test = Some(self.expression(&each.test));
-                return self.turning(Turns::Test { start: None, test, step: None }, &each.body, Vec::new(), span);
+                return self.turning(Turns::Test { start: None, test, step: None }, &each.body, Default::default(), span);
             }
             Statement::SwitchStatement(choice) => {
                 let on = self.expression(&choice.discriminant);
@@ -147,10 +157,11 @@ impl Builder<'_> {
             Statement::TryStatement(attempt) => Kind::Try {
                 body: self.block(&attempt.block.body, attempt.block.span),
                 catch: attempt.handler.as_ref().map(|handler| {
-                    if let Some(caught) = &handler.param {
-                        self.pattern(&caught.pattern, Some(From::Unknown));
-                    }
-                    self.block(&handler.body.body, handler.span)
+                    let caught = handler.param.as_ref();
+                    let caught = caught.map(|caught| self.pattern(&caught.pattern, Some(From::Unknown)));
+                    let mut body = caught.unwrap_or_default().defaults;
+                    body.extend(self.statements(&handler.body.body));
+                    self.add(Kind::List(body), handler.span)
                 }),
                 last: attempt.finalizer.as_ref().map(|last| self.block(&last.body, last.span)),
             },
@@ -216,6 +227,7 @@ impl Builder<'_> {
                     self.module.symbols[symbol].role = Role::Enum;
                     let id = self.add(Kind::Literal(Literal::Other), span);
                     self.source(symbol, Source { from: From::Value(id), path: Vec::new() });
+                    return id;
                 }
             }
             Declaration::TSNamespaceDeclaration(space) => {

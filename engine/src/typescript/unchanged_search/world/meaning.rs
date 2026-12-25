@@ -151,7 +151,7 @@ impl World {
         code.symbols[symbol].uses.iter().any(|used| {
             let mut at = *used;
             loop {
-                let above = code.parent(at);
+                let Some(above) = code.above(at).next() else { return false };
                 match code.kind(above) {
                     Kind::Member { .. } => at = above,
                     Kind::Index { object, .. } if *object == at => at = above,

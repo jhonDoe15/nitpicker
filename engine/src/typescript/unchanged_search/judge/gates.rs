@@ -106,6 +106,7 @@ impl Judge<'_> {
             return self.pins(value, outcome, turn);
         }
         match self.code.kind(test) {
+            Kind::Name(_) => !outcome && self.is_position(test, turn),
             Kind::Not(inner) => self.pins(*inner, !outcome, turn),
             Kind::Logic { joint, left, right } => {
                 let (left, right) = (self.pins(*left, outcome, turn), self.pins(*right, outcome, turn));

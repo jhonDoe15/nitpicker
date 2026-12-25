@@ -1,8 +1,9 @@
 //! What running a piece of code writes, reads and calls, also through the functions of the project that it calls.
-use super::Flow;
+use super::{Flow, Grows};
 use super::values::{Root, Value};
-use crate::typescript::unchanged_search::code::{FunctionId, Id, Item, Kind, Role, Symbol, Turns};
+use crate::typescript::unchanged_search::code::{FunctionId, Id, Item, Kind, Literal, Role, Symbol, Turns};
 use crate::typescript::unchanged_search::world::calls::{Called, Does, changes, runs_for_each};
+use crate::typescript::unchanged_search::world::Meaning;
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -29,7 +30,14 @@ impl Effects {
         Effects { is_unread: true, ..Effects::default() }
     }
 
-    fn add(&mut self, other: Effects) {
+    /// Everything it does can be followed.
+    pub fn is_known(&self) -> bool {
+        !self.is_unread && !self.waits && self.calls.is_empty()
+    }
+}
+
+impl Grows for Effects {
+    fn grow(&mut self, other: Effects) {
         self.writes.extend(other.writes);
         self.assigns.extend(other.assigns);
         self.reads.extend(other.reads);
@@ -40,11 +48,6 @@ impl Effects {
         self.waits |= other.waits;
         self.logs |= other.logs;
         self.varies |= other.varies;
-    }
-
-    /// Everything it does can be followed.
-    pub fn is_known(&self) -> bool {
-        !self.is_unread && !self.waits && self.calls.is_empty()
     }
 }
 
@@ -101,7 +104,7 @@ impl Flow {
             Kind::This => match code.kind(code.parent(id)) {
                 Kind::Member { object, name } => match self.own_field(module, *object, name) {
                     Some(field) => drop(found.fields.insert(field)),
-                    None => {}
+                    None => found.hands_on_this |= !self.is_kept_apart(module, *object, name),
                 },
                 _ => found.hands_on_this = true,
             },
@@ -115,7 +118,7 @@ impl Flow {
         let code = self.world.module(module);
         if let Kind::Function(function) = code.kind(item.value) {
             let waits = code.function(*function).waits;
-            found.add(self.region(module, item.value));
+            found.grow(self.region(module, item.value));
             found.waits |= waits;
             return;
         }
@@ -126,7 +129,7 @@ impl Flow {
                 summary.writes.insert(Root::Outside);
             }
             summary.is_unread |= summary.calls.iter().any(|(of, by, _)| (*of, *by) == (home, function));
-            return found.add(summary);
+            return found.grow(summary);
         }
         match code.kind(item.value) {
             Kind::Global(name) => found.is_unread |= !matches!(name.as_str(), "Boolean" | "String" | "Number"),
@@ -140,12 +143,21 @@ impl Flow {
         }
     }
 
+    /// A pattern with the flag `g` or `y` starts its next match where the last one stopped.
+    fn moves_on(&self, module: usize, object: Id, name: &str) -> bool {
+        if name != "test" && name != "exec" || matches!(self.world.module(module).kind(object), Kind::Literal(_)) {
+            return false;
+        }
+        let Meaning::Value(home, value) = self.world.meaning(module, object) else { return true };
+        !matches!(self.world.module(home).kind(value), Kind::Literal(Literal::Pattern { remembers: false }))
+    }
+
     fn call(&self, module: usize, id: Id, given: &[Item], found: &mut Effects) {
         let code = self.world.module(module);
         let is_function = |item: &&Item| matches!(code.kind(item.value), Kind::Function(_));
         match self.world.called(module, id) {
             Called::Method { object, name } => {
-                if changes(&name) {
+                if changes(&name) || self.moves_on(module, object, &name) {
                     found.writes.extend(self.value_at(module, object).top);
                 }
                 if let Some(first) = given.first().filter(|_| runs_for_each(&name)) {
@@ -191,7 +203,7 @@ impl Flow {
                     if summary.writes.contains(&Root::Outside) {
                         inner.writes.insert(Root::Outside);
                     }
-                    found.add(inner);
+                    found.grow(inner);
                 }
             }
             Called::Parameter(function, index) => drop(found.calls.insert((module, function, index))),
@@ -226,7 +238,7 @@ impl Flow {
                 self.run(module, item, true, found);
             }
         }
-        found.add(summary);
+        found.grow(summary);
     }
 
     /// What a call of a function does, without what it does only to its own variables and new objects.

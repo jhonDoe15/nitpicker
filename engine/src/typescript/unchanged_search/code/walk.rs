@@ -61,7 +61,8 @@ impl Module {
             }
             Kind::Function(function) => {
                 let function = &self.functions[*function];
-                function.parameters.iter().filter_map(|one| one.default).chain([function.body]).collect()
+                let parameters = function.parameters.iter().filter_map(|one| one.default);
+                parameters.chain(function.defaults.iter().copied()).chain([function.body]).collect()
             }
             Kind::Class(class) => {
                 let class = &self.classes[*class];

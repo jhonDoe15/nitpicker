@@ -59,6 +59,9 @@ impl Builder<'_> {
                 self.module.nodes[child].parent = id;
             }
         }
+        let alone = |(id, node): &(Id, &Node)| node.parent == *id && *id != self.module.root;
+        let lost = self.module.nodes.iter().enumerate().find(alone).map(|(_, node)| node);
+        debug_assert!(lost.is_none(), "lost node {lost:?}");
         self.module
     }
 

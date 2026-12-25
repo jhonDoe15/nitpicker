@@ -1,4 +1,5 @@
 //! Whether a function searches a graph or tree that it is given.
+mod apart;
 mod climb;
 mod recursion;
 mod worklist;

@@ -127,7 +127,7 @@ impl Flow {
         let all = |items: &[Item]| Stored::Values(items.iter().map(|item| item.value).collect());
         let mut at = used;
         loop {
-            let above = code.parent(at);
+            let Some(above) = code.above(at).next() else { return all(&[]) };
             match code.kind(above) {
                 Kind::Member { .. } | Kind::Logic { .. } | Kind::Choice { .. } => at = above,
                 Kind::Index { object, .. } if *object == at => at = above,

@@ -1,5 +1,6 @@
 //! What values may be parts of, what code writes to, and where the parts that a search visits come from.
 pub mod effects;
+mod fields;
 mod parts;
 pub mod trace;
 pub mod values;
@@ -16,6 +17,17 @@ use values::Value;
 /// How deep one question may lead to others before the answer is the one that says least.
 const MAX_DEPTH: usize = 300;
 
+/// An answer that only ever gets more, so that asking again comes to an end.
+pub trait Grows {
+    fn grow(&mut self, other: Self);
+}
+
+impl<T: Ord> Grows for BTreeSet<T> {
+    fn grow(&mut self, other: Self) {
+        self.extend(other);
+    }
+}
+
 /// Answers that may depend on each other. They start out empty and grow until nothing changes.
 pub struct Table<K, V> {
     known: RefCell<HashMap<K, V>>,
@@ -29,14 +41,16 @@ impl<K, V> Default for Table<K, V> {
     }
 }
 
-impl<K: Clone + Eq + Hash, V: Clone + Default + PartialEq> Table<K, V> {
+impl<K: Clone + Eq + Hash, V: Clone + Default + PartialEq + Grows> Table<K, V> {
     fn answer(&self, flow: &Flow, key: K, work: impl FnOnce() -> V) -> V {
         let known = || self.known.borrow().get(&key).cloned().unwrap_or_default();
         if self.done.borrow().contains(&key) || !self.asked.borrow_mut().insert(key.clone()) {
             return known();
         }
-        let found = work();
-        if found != known() {
+        let before = known();
+        let mut found = work();
+        found.grow(before.clone());
+        if found != before {
             flow.changed.set(true);
             self.known.borrow_mut().insert(key, found.clone());
         }

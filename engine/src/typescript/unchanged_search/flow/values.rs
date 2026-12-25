@@ -1,6 +1,6 @@
 //! Which existing objects a value may be, or may be a part of.
-use super::Flow;
-use crate::typescript::unchanged_search::code::{From, FunctionId, Id, Item, Key, Kind, Part, Role, Source, Symbol};
+use super::{Flow, Grows};
+use crate::typescript::unchanged_search::code::{From, FunctionId, Id, Item, Key, Kind, Literal, Part, Role, Source, Symbol};
 use crate::typescript::unchanged_search::world::calls::{Called, runs_for_each};
 use std::collections::BTreeSet;
 
@@ -40,8 +40,7 @@ impl Value {
     }
 
     pub fn joined(mut self, other: Value) -> Value {
-        self.top.extend(other.top);
-        self.inner.extend(other.inner);
+        self.grow(other);
         self
     }
 
@@ -63,6 +62,13 @@ impl Value {
 
     fn held_by(self, root: Root) -> Value {
         Value { inner: self.all(), top: BTreeSet::from([root]) }
+    }
+}
+
+impl Grows for Value {
+    fn grow(&mut self, other: Value) {
+        self.top.extend(other.top);
+        self.inner.extend(other.inner);
     }
 }
 
@@ -112,35 +118,10 @@ impl Flow {
             Kind::Sequence(all) => all.last().map_or_else(Value::default, |last| self.value_at(module, *last)),
             Kind::Await(value) => self.value_at(module, *value).joined(Value::outside()),
             Kind::Yield(_) => Value::outside(),
-            Kind::Element { .. } => Value::one(made),
+            Kind::Element { .. } | Kind::Literal(Literal::Pattern { .. }) => Value::one(made),
             Kind::Call { given, .. } => self.call_value(module, id, given),
             _ => Value::default(),
         }
-    }
-
-    /// A private field that only ever holds the list, map or object it starts as.
-    pub(super) fn own_field(&self, module: usize, object: Id, name: &str) -> Option<Root> {
-        let code = self.world.module(module);
-        if !matches!(code.kind(object), Kind::This) {
-            return None;
-        }
-        let class = self.world.class_at(module, object)?;
-        let place = code.classes[class].fields.iter().position(|field| field.name == name)?;
-        let field = &code.classes[class].fields[place];
-        let is_new = |value: Id| match code.kind(value) {
-            Kind::Array(items) => items.is_empty(),
-            Kind::Object(entries) => entries.is_empty(),
-            Kind::Call { given, makes, .. } => *makes && given.is_empty(),
-            _ => false,
-        };
-        let replaced = || {
-            code.nodes.iter().any(|node| {
-                let Kind::Assign { target, value, .. } = node.kind else { return false };
-                matches!(code.kind(target), Kind::Member { name: written, .. } if written == name) && !is_new(value)
-            })
-        };
-        let own = field.is_private && field.value.is_some_and(is_new) && !replaced();
-        own.then_some(Root::Field(module, class, place))
     }
 
     fn variable(&self, module: usize, symbol: Symbol) -> Value {

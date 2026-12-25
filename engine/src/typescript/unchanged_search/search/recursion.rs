@@ -1,4 +1,5 @@
 //! A function that calls itself, directly or through others, for what it reached from its own arguments.
+use super::apart::are_apart;
 use super::{MAX_FUNCTIONS, Passed, Searches, Target, goes_deeper};
 use crate::typescript::unchanged_search::code::{Id, Kind, Part};
 use crate::typescript::unchanged_search::flow::trace::{EACH, FOUND, LOOKED_UP, NAMED, Origin, Trail};
@@ -37,18 +38,24 @@ impl Searches<'_> {
         }
     }
 
-    /// The function calls itself for two members or more, as a walk over a binary tree does.
+    /// The function calls itself for two members or more in one run, as a walk over a binary tree does.
     fn branches(&self, target: Target, calls: &[Passed]) -> BTreeSet<Origin> {
-        let mut members: BTreeMap<Origin, BTreeSet<String>> = BTreeMap::new();
-        for passed in calls.iter().filter(|passed| passed.to == target && passed.call.is_some()) {
+        let mut members: BTreeMap<Origin, Vec<(Id, String)>> = BTreeMap::new();
+        for passed in calls.iter().filter(|passed| passed.to == target) {
+            let Some(call) = passed.call else { continue };
             for (_, id, trails) in &passed.given {
                 let Some(name) = self.member(target.0, *id) else { continue };
                 for trail in trails.iter().filter(|trail| trail.steps & (NAMED | EACH | LOOKED_UP) == NAMED) {
-                    members.entry(trail.origin).or_default().insert(name.clone());
+                    members.entry(trail.origin).or_default().push((call, name.clone()));
                 }
             }
         }
-        members.into_iter().filter(|(_, names)| names.len() > 1).map(|(origin, _)| origin).collect()
+        let code = self.flow.world.module(target.0);
+        let both = |(one, name): &(Id, String), (other, second): &(Id, String)| {
+            one != other && name != second && !are_apart(&code, *one, *other)
+        };
+        members.retain(|_, calls| calls.iter().any(|one| calls.iter().any(|other| both(one, other))));
+        members.into_keys().collect()
     }
 
     pub fn recursions(&self, target: Target) -> BTreeSet<Origin> {

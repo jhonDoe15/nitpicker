@@ -41,6 +41,9 @@ impl Builder<'_> {
             BindingPattern::ObjectPattern(object) => {
                 for property in &object.properties {
                     let part = named(key_name(&property.key).filter(|_| !property.computed));
+                    if let Some(key) = property.key.as_expression().filter(|_| property.computed) {
+                        bound.defaults.push(self.expression(key));
+                    }
                     self.bind(&property.value, from, &longer(path, part), bound);
                 }
                 if let Some(rest) = &object.rest {
@@ -109,6 +112,7 @@ impl Builder<'_> {
                         AssignmentTargetProperty::AssignmentTargetPropertyIdentifier(short) => {
                             let id = self.name(&short.binding);
                             inner.push(id);
+                            inner.extend(short.init.as_ref().map(|init| self.expression(init)));
                             if let (Kind::Name(symbol), Some(from)) = (&self.module.nodes[id].kind, from) {
                                 let symbol = *symbol;
                                 written.push(symbol);
@@ -118,6 +122,9 @@ impl Builder<'_> {
                         }
                         AssignmentTargetProperty::AssignmentTargetPropertyProperty(property) => {
                             let part = named(key_name(&property.name).filter(|_| !property.computed));
+                            if let Some(key) = property.name.as_expression().filter(|_| property.computed) {
+                                inner.push(self.expression(key));
+                            }
                             inner.push(self.maybe_default(&property.binding, from, &longer(path, part), written));
                         }
                     }
@@ -140,8 +147,9 @@ impl Builder<'_> {
     ) -> Id {
         match target {
             AssignmentTargetMaybeDefault::AssignmentTargetWithDefault(with) => {
-                self.expression(&with.init);
-                self.write_to(&with.binding, Some(From::Unknown), path, written)
+                let default = self.expression(&with.init);
+                let id = self.write_to(&with.binding, Some(From::Unknown), path, written);
+                self.add(Kind::Targets(vec![id, default]), with.span)
             }
             other => match other.as_assignment_target() {
                 Some(target) => self.write_to(target, from, path, written),
