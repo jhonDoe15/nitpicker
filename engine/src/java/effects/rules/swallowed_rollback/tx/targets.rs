@@ -8,6 +8,8 @@ use crate::java::effects::flow::functions::Function;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{Program, is_abstract};
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -17,6 +19,10 @@ const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
 pub const REPOSITORY: &str = "Lorg/springframework/stereotype/Repository;";
 /// Libraries that run a function object before they return.
 const RUNS: &[&str] = &["java/util/", "java/lang/Iterable", "kotlin/collections/", "kotlin/sequences/"];
+
+/// The function interfaces of libraries that code calls itself.
+const FUNCTIONS: &[&str] =
+    &["java/util/function/", "java/lang/Runnable", "java/util/concurrent/Callable", "kotlin/jvm/functions/"];
 
 /// A function object: the method it runs, and the method a reference to another object's names.
 #[derive(Clone)]
@@ -82,39 +88,128 @@ pub enum Target {
     Unclear,
 }
 
-/// The body the call runs: that of a `super`, static or private call, or the only one there is for an interface or
-/// a method that is overridden. The body of an abstract class counts only when a class below keeps it. `direct` when
-/// the class of the call cannot be replaced.
-pub fn target(program: &Program, direct: bool, call: &Member) -> Target {
-    let body = |owner: &str| {
-        let (declaring, method) = program.declaration(owner, &call.name, &call.desc)?;
-        (!is_abstract(declaring.method(method))).then(|| program.flow(&declaring, method))
-    };
-    let Some((declaring, method)) = program.declaration(&call.owner, &call.name, &call.desc) else {
-        return Target::Outside;
-    };
-    let own = body(&call.owner);
-    if direct {
-        return own.map_or(Target::Outside, Target::One);
+/// The bodies a call can run in the project, however it is reached: a failure is looked for in them and what a
+/// handler calls is judged by them. `functions` when a function object can stand for the method as well.
+#[derive(Default)]
+pub struct Found {
+    pub bodies: Vec<Rc<MethodFlow>>,
+    pub functions: bool,
+    /// The project declares the method and has no body for it.
+    pub missing: bool,
+}
+
+/// What each call finds, by whether its class can be replaced.
+type Known = RefCell<HashMap<(bool, Arc<Member>), Rc<Found>>>;
+
+/// Finds those bodies, each method once.
+pub struct Bodies<'a> {
+    program: &'a Program,
+    known: Known,
+}
+
+impl<'a> Bodies<'a> {
+    pub fn new(program: &'a Program) -> Bodies<'a> {
+        Bodies { program, known: RefCell::default() }
     }
-    let mut found: Vec<Rc<MethodFlow>> = Vec::new();
-    found.extend(own.filter(|_| declaring.class.access & (ACC_ABSTRACT | ACC_INTERFACE) == 0));
-    if found.is_empty() || !program.sealed(&call.owner, &call.name, &call.desc) {
-        for class in program.index.implementations(&call.owner) {
-            let below = body(&class.class.name);
-            found.extend(below.filter(|one| !found.iter().any(|known| known.id == one.id)));
-            if found.len() > 1 {
-                return Target::Unclear;
-            }
+
+    pub fn of(&self, flow: &MethodFlow, at: usize) -> Rc<Found> {
+        let Some(call) = flow.call(at) else { return Rc::default() };
+        self.named(direct(flow, at), call)
+    }
+
+    /// `direct` when the class of the call cannot be replaced.
+    pub fn named(&self, direct: bool, call: &Arc<Member>) -> Rc<Found> {
+        let key = (direct, call.clone());
+        if let Some(known) = self.known.borrow().get(&key) {
+            return known.clone();
+        }
+        let found = Rc::new(self.find(direct, call));
+        self.known.borrow_mut().insert(key, found.clone());
+        found
+    }
+
+    pub fn target(&self, flow: &MethodFlow, at: usize) -> Target {
+        let found = self.of(flow, at);
+        match &found.bodies[..] {
+            _ if found.functions => Target::Unclear,
+            [] => Target::Outside,
+            [one] => Target::One(one.clone()),
+            _ => Target::Unclear,
         }
     }
-    let same = |made: &Function| program.index.is_subtype(&made.interface, &call.owner);
-    let functions = program.functions().get(&call.name).is_some_and(|made| made.iter().any(same));
-    if functions && is_abstract(declaring.method(method)) {
-        return Target::Unclear;
+
+    /// The body of a `super`, static or private call, or all there are for an interface or a method that is
+    /// overridden. The body of an abstract class counts only when a class below keeps it.
+    fn find(&self, direct: bool, call: &Member) -> Found {
+        let program = self.program;
+        let body = |owner: &str| {
+            let (declaring, method) = program.declaration(owner, &call.name, &call.desc)?;
+            (!is_abstract(declaring.method(method))).then(|| program.flow(&declaring, method))
+        };
+        let Some((declaring, method)) = program.declaration(&call.owner, &call.name, &call.desc) else {
+            return Found::default();
+        };
+        let own = body(&call.owner);
+        if direct {
+            return Found { bodies: own.into_iter().collect(), ..Found::default() };
+        }
+        let mut bodies: Vec<Rc<MethodFlow>> = Vec::new();
+        bodies.extend(own.filter(|_| declaring.class.access & (ACC_ABSTRACT | ACC_INTERFACE) == 0));
+        let below = program.index.implementations(&call.owner);
+        if bodies.is_empty() || !program.sealed(&call.owner, &call.name, &call.desc) {
+            for class in below {
+                let one = body(&class.class.name);
+                bodies.extend(one.filter(|one| !bodies.iter().any(|known| known.id == one.id)));
+            }
+        }
+        if bodies.is_empty() && below.is_empty() {
+            bodies.extend(body(&call.owner));
+        }
+        let functions = is_abstract(declaring.method(method)) && self.functions(call).next().is_some();
+        let missing = bodies.is_empty() && !functions;
+        Found { bodies, functions, missing }
     }
-    let fallback = || body(&call.owner).filter(|_| program.index.implementations(&call.owner).is_empty());
-    found.pop().or_else(fallback).map_or(Target::Outside, Target::One)
+
+    /// The function objects of the project that can stand for the method of the call.
+    fn functions<'s>(&'s self, call: &'s Member) -> impl Iterator<Item = &'s Function> {
+        let made = self.program.functions().get(&call.name).into_iter().flatten();
+        made.filter(|made| self.program.index.is_subtype(&made.interface, &call.owner))
+    }
+
+    /// The bodies of the function objects that the call can run: those that callers hand to the parameter it is made
+    /// on, the one the method makes itself, else all of the kind. `None` when nothing shows which function it is.
+    pub fn functions_run(&self, flow: &MethodFlow, at: usize) -> Option<Vec<Rc<MethodFlow>>> {
+        let call = flow.call(at)?;
+        let receiver = Origins::new(flow).identity(flow.receiver(at));
+        let handed = |made: &Function| {
+            let maker = self.program.flow(&made.class, made.method);
+            let uses = self.program.lambdas(&maker);
+            let used = uses.iter().find(|used| used.index == made.index);
+            used.is_some_and(|used| {
+                let taker = used.consumer.and_then(|at| maker.call(at));
+                taker.is_some_and(|taker| taker.name == flow.def().name && taker.desc == flow.def().desc)
+                    && receiver.parameters.contains(flow.parameter_slot(used.argument))
+            })
+        };
+        let own = |made: &Function| {
+            made.class.class.name == flow.owner.class.name
+                && *made.class.method(made.method).name == *flow.def().name
+                && made.class.method(made.method).desc == flow.def().desc
+                && receiver.terminals.contains(made.index as u32)
+        };
+        let all: Vec<&Function> = self.functions(call).collect();
+        let mut chosen: Vec<&Function> = all.iter().copied().filter(|made| handed(made) || own(made)).collect();
+        if chosen.is_empty() && receiver.parameters.is_empty() {
+            chosen = all;
+        }
+        let bodies = chosen.iter().flat_map(|made| self.named(false, &made.runs).bodies.clone()).collect();
+        (!chosen.is_empty()).then_some(bodies)
+    }
+}
+
+/// Whether the call is to the method of a function interface of a library.
+pub fn is_function(call: &Member) -> bool {
+    FUNCTIONS.iter().any(|one| call.owner.starts_with(one))
 }
 
 /// Whether the receiver is a bean asked of the context of another object, which can have a manager of its own.

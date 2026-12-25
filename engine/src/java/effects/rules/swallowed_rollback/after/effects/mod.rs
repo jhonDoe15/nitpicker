@@ -7,7 +7,7 @@ use super::values::{Locals, onward};
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::*;
 use crate::java::bytecode::code::{Operand, TryCatch};
-use crate::java::bytecode::pool::Member;
+use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::{self, Origins};
 use crate::java::effects::flow::program::Program;
@@ -118,10 +118,14 @@ impl Effects {
         same.flat_map(|node| state(program, flow, node)).collect()
     }
 
-    /// Whether the handler makes the value with a call or a `new`.
+    /// Whether the handler makes the value with a call or a `new`, or names a text or a constant such as that of an
+    /// `enum`.
     pub fn makes(&self, flow: &MethodFlow, value: Sources<'_>) -> bool {
         let identity = Origins::new(flow).identity(Some(value));
-        let made = |at: usize| self.nodes[at] && (flow.call(at).is_some() || flow.is(at, NEW));
+        let text = |at: usize| matches!(flow.insn(at).map(|insn| &insn.operand), Some(Operand::Ldc(Const::Text(_))));
+        let made = |at: usize| {
+            self.nodes[at] && (flow.call(at).is_some() || flow.is(at, NEW) || flow.is(at, GETSTATIC) || text(at))
+        };
         identity.terminals.items().iter().any(|at| made(*at as usize))
     }
 

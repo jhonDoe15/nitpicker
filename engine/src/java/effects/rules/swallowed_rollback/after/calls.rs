@@ -1,7 +1,7 @@
 //! What a call does to the path it is on: it can throw always, roll the transaction back on purpose, or throw when
 //! what it is handed says that something failed.
 use super::super::tx::managers::MANAGER;
-use super::super::tx::targets;
+use super::super::tx::targets::{self, Bodies};
 use super::values::onward;
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::code::opcodes::*;
@@ -13,9 +13,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+const REFLECTION: &[&str] =
+    &["rethrowRuntimeException", "rethrowException", "handleReflectionException", "handleInvocationTargetException"];
 /// Methods of libraries that always throw.
 const RETHROW: &[(&str, &[&str])] = &[
-    ("org/springframework/util/ReflectionUtils", &["rethrowRuntimeException", "rethrowException"]),
+    ("org/springframework/util/ReflectionUtils", REFLECTION),
     ("org/apache/commons/lang3/exception/ExceptionUtils", &["rethrow", "wrapAndThrow"]),
     ("com/google/common/base/Throwables", &["propagate"]),
     ("org/junit/Assert", &["fail"]),
@@ -38,8 +40,9 @@ pub enum Outcome {
 
 pub struct Calls<'a> {
     program: &'a Program,
+    bodies: Rc<Bodies<'a>>,
     known: RefCell<HashMap<(usize, usize), Outcome>>,
-    bodies: RefCell<HashMap<usize, Outcome>>,
+    ran: RefCell<HashMap<usize, Outcome>>,
     returning: RefCell<HashMap<usize, Rc<Vec<bool>>>>,
 }
 
@@ -53,9 +56,9 @@ fn returns(flow: &MethodFlow, at: usize) -> bool {
 }
 
 impl<'a> Calls<'a> {
-    pub fn new(program: &'a Program) -> Calls<'a> {
-        let (known, bodies, returning) = (RefCell::default(), RefCell::default(), RefCell::default());
-        Calls { program, known, bodies, returning }
+    pub fn new(program: &'a Program, bodies: Rc<Bodies<'a>>) -> Calls<'a> {
+        let (known, ran, returning) = (RefCell::default(), RefCell::default(), RefCell::default());
+        Calls { program, bodies, known, ran, returning }
     }
 
     fn library(&self, call: &Member) -> Outcome {
@@ -86,7 +89,7 @@ impl<'a> Calls<'a> {
         }
         let found = match self.library(call) {
             Outcome::Passes if self.work_throws(flow, at) => Outcome::Checks,
-            Outcome::Passes => self.body(call, depth),
+            Outcome::Passes => self.any(flow, at, depth),
             found => found,
         };
         if depth == 0 {
@@ -102,31 +105,47 @@ impl<'a> Calls<'a> {
             return false;
         }
         let throwing = |body: &Rc<MethodFlow>| throws(body.def());
-        let referred = |target: &Arc<Member>| {
-            let found = self.program.declaration(&target.owner, &target.name, &target.desc);
-            found.is_some_and(|(owner, method)| throws(owner.method(method)))
-        };
+        let referred = |target: &Arc<Member>| self.bodies.named(false, target).bodies.iter().any(throwing);
         let uses = self.program.lambdas(flow);
         let mut here = uses.iter().filter(|made| made.consumer == Some(at));
         here.any(|made| made.bodies.iter().any(throwing) || made.reference.as_ref().is_some_and(referred))
     }
 
-    fn body(&self, call: &Member, depth: usize) -> Outcome {
-        let Some((owner, method)) = self.program.declaration(&call.owner, &call.name, &call.desc) else {
-            return Outcome::Passes;
-        };
-        if owner.method(method).code.is_none() || depth >= DEPTH {
+    /// The methods of the project that the call can run, and whether each is a function object. `None` when the code
+    /// does not show what runs.
+    pub fn runs(&self, flow: &MethodFlow, at: usize) -> Option<Vec<(Rc<MethodFlow>, bool)>> {
+        let found = self.bodies.of(flow, at);
+        let mut runs: Vec<_> = found.bodies.iter().map(|body| (body.clone(), false)).collect();
+        if found.functions || flow.call(at).is_some_and(|call| targets::is_function(call)) {
+            let functions = self.bodies.functions_run(flow, at);
+            if functions.is_none() && runs.is_empty() {
+                return None;
+            }
+            runs.extend(functions.into_iter().flatten().map(|body| (body, true)));
+        }
+        (!found.missing).then_some(runs)
+    }
+
+    /// What the call does when any of the methods it can run does it. Code that is not shown can throw what it gets.
+    fn any(&self, flow: &MethodFlow, at: usize, depth: usize) -> Outcome {
+        let Some(runs) = self.runs(flow, at) else { return Outcome::Checks };
+        let found: Vec<Outcome> = runs.iter().map(|(body, _)| self.body(body, depth)).collect();
+        let order = [Outcome::RollsBack, Outcome::Throws, Outcome::Checks];
+        order.into_iter().find(|one| found.contains(one)).unwrap_or(Outcome::Passes)
+    }
+
+    fn body(&self, flow: &Rc<MethodFlow>, depth: usize) -> Outcome {
+        if depth >= DEPTH {
             return Outcome::Passes;
         }
-        let flow = self.program.flow(&owner, method);
-        if let Some(known) = self.bodies.borrow().get(&flow.id) {
+        if let Some(known) = self.ran.borrow().get(&flow.id) {
             return *known;
         }
-        self.bodies.borrow_mut().insert(flow.id, Outcome::Passes);
-        let inner: Vec<Outcome> = (0..flow.len()).map(|at| self.outcome_within(&flow, at, depth + 1)).collect();
+        self.ran.borrow_mut().insert(flow.id, Outcome::Passes);
+        let inner: Vec<Outcome> = (0..flow.len()).map(|at| self.outcome_within(flow, at, depth + 1)).collect();
         let found = if inner.contains(&Outcome::RollsBack) {
             Outcome::RollsBack
-        } else if !going_on(&flow, &inner)[0] {
+        } else if !going_on(flow, &inner)[0] {
             Outcome::Throws
         } else if throws(flow.def()) {
             Outcome::Checks
@@ -134,8 +153,8 @@ impl<'a> Calls<'a> {
             Outcome::Passes
         };
         match depth {
-            0 => self.bodies.borrow_mut().insert(flow.id, found),
-            _ => self.bodies.borrow_mut().remove(&flow.id),
+            0 => self.ran.borrow_mut().insert(flow.id, found),
+            _ => self.ran.borrow_mut().remove(&flow.id),
         };
         found
     }

@@ -3,7 +3,7 @@ use super::constants::Fixed;
 use super::tx::attributes::{self, Proxy};
 use super::tx::library::Library;
 use super::tx::managers::{Manager, Managers};
-use super::tx::targets::{self, Target, Work};
+use super::tx::targets::{self, Bodies, Target, Work};
 use super::tx::templates::{Template, Templates};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::MethodFlow;
@@ -45,7 +45,7 @@ pub struct Facts<'a> {
     proxies: Memo<Method, Proxy>,
     live: Memo<(usize, Fixed), Rc<Vec<bool>>>,
     apart: Memo<usize, bool>,
-    targets: Memo<(bool, Arc<Member>), Target>,
+    pub bodies: Rc<Bodies<'a>>,
 }
 
 impl<'a> Facts<'a> {
@@ -54,8 +54,9 @@ impl<'a> Facts<'a> {
         let templates = Templates::new(program, managers.clone());
         let library = Library::of(&program.index);
         let (sites, proxies) = (RefCell::default(), RefCell::default());
-        let (live, apart, targets) = (RefCell::default(), RefCell::default(), RefCell::default());
-        Facts { program, managers, templates, library, sites, proxies, live, apart, targets }
+        let (live, apart) = (RefCell::default(), RefCell::default());
+        let bodies = Rc::new(Bodies::new(program));
+        Facts { program, managers, templates, library, sites, proxies, live, apart, bodies }
     }
 
     /// What the proxy of an object of the class does when the method is called.
@@ -86,21 +87,11 @@ impl<'a> Facts<'a> {
         found
     }
 
-    fn target(&self, direct: bool, call: &Arc<Member>) -> Target {
-        let key = (direct, call.clone());
-        if let Some(known) = self.targets.borrow().get(&key) {
-            return known.clone();
-        }
-        let found = targets::target(self.program, direct, call);
-        self.targets.borrow_mut().insert(key, found.clone());
-        found
-    }
-
     fn kind(&self, flow: &Rc<MethodFlow>, at: usize, call: &Arc<Member>) -> Kind {
         if targets::is_template(self.program, call) {
             return Kind::Template(self.template(flow, at));
         }
-        let body = match self.target(targets::direct(flow, at), call) {
+        let body = match self.bodies.target(flow, at) {
             Target::Outside => return Kind::Library(targets::run_here(self.program, flow, at)),
             Target::Unclear => return Kind::Unclear,
             Target::One(body) => body,

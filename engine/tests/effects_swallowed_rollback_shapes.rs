@@ -146,6 +146,12 @@ shapes!(thrown_by_the_object_in_the_handler, "Handled.Worker", 0: work);
 shapes!(not_thrown_by_a_helper_in_the_handler, "Handled", 1:
     lenient_helper made_result_only_exists field_of_the_same_name
 );
+shapes!(thrown_behind_an_interface_or_a_function, "Behind", 0:
+    only_one_throws only_one_throws_the_known only_one_rolls_back verified_afterwards level_given name_given
+    one_of_two_throws function_that_throws or_else reflection_handled
+);
+shapes!(thrown_by_a_subclass, "Behind.Steps", 0: step);
+shapes!(not_thrown_behind_an_interface_or_a_function, "Behind", 1: only_one_is_quiet or_answer);
 shapes!(kept_and_not_thrown, "Kept", 1:
     notes_only_read each_logged future_with_another_answer created_or_read helper_that_checks_its_text
     helper_that_writes_a_report

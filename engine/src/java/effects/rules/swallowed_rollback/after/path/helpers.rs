@@ -1,5 +1,4 @@
 //! Whether a method that is called after a failure throws because of what the failure left behind.
-use super::super::super::tx::targets::{self, Target};
 use super::super::calls::Outcome;
 use super::super::effects::{Changed, Effects, Key};
 use super::super::values::{self, Value};
@@ -18,23 +17,28 @@ const DEPTH: usize = 3;
 const ASKS: &[&str] = &["get", "orElseThrow", "requireNonNull"];
 
 impl Paths<'_> {
-    fn helper(&self, flow: &MethodFlow, at: usize) -> Option<Rc<MethodFlow>> {
-        let call = flow.call(at)?;
-        if !self.program.index.is_project(&call.owner) || &*call.name == "<init>" {
-            return None;
+    fn helpers(&self, flow: &MethodFlow, at: usize) -> Vec<(Rc<MethodFlow>, bool)> {
+        if flow.call(at).is_none_or(|call| &*call.name == "<init>") {
+            return Vec::new();
         }
-        match targets::target(self.program, targets::direct(flow, at), call) {
-            Target::One(body) if body.analyzed() => Some(body),
-            _ => None,
-        }
+        let runs = self.calls.runs(flow, at).unwrap_or_default();
+        runs.into_iter().filter(|(body, _)| body.analyzed()).collect()
     }
 
-    /// The operands of the call with the slots of the parameters they go to.
-    fn passed<'f>(&self, flow: &'f MethodFlow, at: usize, body: &MethodFlow) -> Vec<(u32, Sources<'f>)> {
+    /// The operands of the call with the slots of the parameters they go to. Those of a `function` object come after
+    /// the values it was made with.
+    fn passed<'f>(
+        &self,
+        flow: &'f MethodFlow,
+        at: usize,
+        (body, function): &(Rc<MethodFlow>, bool),
+    ) -> Vec<(u32, Sources<'f>)> {
         let receiver = usize::from(body.def().access & ACC_STATIC == 0);
         let count = descriptor::argument_count(&body.def().desc);
         let slots = (0..receiver).map(|_| 0).chain((0..count).map(|position| body.parameter_slot(position)));
-        slots.zip(flow.operands(at).iter().copied()).collect()
+        let operands = &flow.operands(at)[usize::from(*function)..];
+        let made_with = if *function { (receiver + count).saturating_sub(operands.len()) } else { 0 };
+        slots.skip(made_with).zip(operands.iter().copied()).collect()
     }
 
     /// Whether the call throws because of the failure. In a handler that is so when a test in the helper depends on
@@ -54,28 +58,34 @@ impl Paths<'_> {
         if !inside && !nested && effects.changed.of_the_object().is_empty() {
             return false;
         }
-        let Some(body) = self.helper(flow, at) else { return false };
-        let passed = self.passed(flow, at, &body);
+        let helpers = self.helpers(flow, at);
+        if helpers.is_empty() {
+            return false;
+        }
         let before = if inside { effects.changed_without(program, flow, at) } else { effects.changed.clone() };
-        let mut changed = before.of_the_object();
-        changed.keys.extend(effects.state_of(program, flow, at));
-        if inside {
-            for (position, (slot, value)) in passed.iter().enumerate() {
-                let object = position == 0 && flow.receiver(at).is_some();
-                let known = Changed { keys: before.keys.clone(), ..Changed::default() };
+        let mut state = before.of_the_object();
+        state.keys.extend(effects.state_of(program, flow, at));
+        let known = Changed { keys: before.keys.clone(), ..Changed::default() };
+        helpers.iter().any(|helper| {
+            let passed = self.passed(flow, at, helper);
+            let mut changed = state.clone();
+            for (position, (slot, value)) in passed.iter().enumerate().filter(|_| inside) {
+                let object = position == 0 && !helper.1 && flow.receiver(at).is_some();
                 let shown = if object { &known } else { &before }.shows(program, flow, value);
                 if shown || effects.makes(flow, value) {
                     changed.keys.insert(Key::Parameter(*slot));
                 }
             }
-        }
-        self.depends_on(&body, &changed, 0) || ((inside || nested) && self.decided(flow, &body, &passed, made))
+            self.depends_on(&helper.0, &changed, 0)
+                || ((inside || nested) && self.decided(flow, &helper.0, &passed, made))
+        })
     }
 
     fn library_checks(&self, flow: &MethodFlow, at: usize) -> bool {
         self.calls.outcome(flow, at) == Outcome::Checks
             && !flow.calls_one_of(at, ASKS)
             && flow.call(at).is_some_and(|call| !self.program.index.is_project(&call.owner))
+            && self.helpers(flow, at).is_empty()
     }
 
     /// Whether a test of the method, or of one it calls, throws on one side and shows one of the changes.
@@ -94,16 +104,17 @@ impl Paths<'_> {
                 if self.library_checks(body, node) {
                     return effects.show_at(self.program, body, node);
                 }
-                let Some(next) = self.helper(body, node) else { return false };
-                let mut inner = changed.of_the_object();
-                for (slot, value) in self.passed(body, node, &next) {
-                    let this = slot == 0 && Origins::new(body).identity(Some(value)).parameters.contains(0);
-                    if changed.shows(self.program, body, value) && !(this && !changed.keys.contains(&Key::Parameter(0)))
-                    {
-                        inner.keys.insert(Key::Parameter(slot));
+                self.helpers(body, node).iter().filter(|next| next.0.id != body.id).any(|next| {
+                    let mut inner = changed.of_the_object();
+                    for (slot, value) in self.passed(body, node, next) {
+                        let this = slot == 0 && Origins::new(body).identity(Some(value)).parameters.contains(0);
+                        let other = !this || changed.keys.contains(&Key::Parameter(0));
+                        if other && changed.shows(self.program, body, value) {
+                            inner.keys.insert(Key::Parameter(slot));
+                        }
                     }
-                }
-                next.id != body.id && self.depends_on(&next, &inner, depth + 1)
+                    self.depends_on(&next.0, &inner, depth + 1)
+                })
             }
             _ => false,
         })

@@ -68,7 +68,7 @@ pub struct Follower<'a> {
 
 impl<'a> Follower<'a> {
     pub fn new(facts: Rc<Facts<'a>>) -> Follower<'a> {
-        let paths = Paths::new(facts.program);
+        let paths = Paths::new(facts.program, facts.bodies.clone());
         Follower { facts, paths, known: RefCell::default(), before: RefCell::default() }
     }
 

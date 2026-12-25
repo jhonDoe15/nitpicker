@@ -2,6 +2,7 @@
 mod helpers;
 
 use super::super::failures::exceptions::Exc;
+use super::super::tx::targets::Bodies;
 use super::calls::{Calls, Outcome};
 use super::effects::Effects;
 use super::values::{self, Locals, Value};
@@ -12,6 +13,7 @@ use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
 use std::cell::Cell;
 use std::collections::HashSet;
+use std::rc::Rc;
 
 /// After so many nodes the walk forgets the values, and later it stops and takes the method as ending in a throw.
 const EXACT: usize = 20_000;
@@ -57,8 +59,8 @@ fn asks_class(flow: &MethodFlow, at: usize) -> bool {
 }
 
 impl<'a> Paths<'a> {
-    pub fn new(program: &'a Program) -> Paths<'a> {
-        Paths { program, calls: Calls::new(program), depth: Cell::new(0) }
+    pub fn new(program: &'a Program, bodies: Rc<Bodies<'a>>) -> Paths<'a> {
+        Paths { program, calls: Calls::new(program, bodies), depth: Cell::new(0) }
     }
 
     /// The call at the node as this path sees it.
