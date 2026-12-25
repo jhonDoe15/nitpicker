@@ -12,6 +12,7 @@ export const INTERNAL_ERROR_REPORT =
   '  This is a bug in nitpicker, not in the project. Please report it with the lines above: ' +
   'https://github.com/jhonDoe15/nitpicker/issues';
 
+export const INTERNAL_ERROR_RULE = 'internal-error';
 const PROGRAM_ERRORS = [TypeError, RangeError, ReferenceError, SyntaxError];
 
 export function isProgramError(error: unknown): boolean {

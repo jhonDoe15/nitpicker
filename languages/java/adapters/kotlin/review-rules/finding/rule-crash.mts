@@ -1,4 +1,5 @@
 import {
+  INTERNAL_ERROR_RULE,
   isProgramError,
   withInternalFrames,
 } from '../../../../../../shared/messages/crashes/internal-error.mts';
@@ -10,14 +11,18 @@ import type { Finding } from '../../../../../../shared/values/findings.mts';
 import { messageOf, textOf } from '../../../../../../shared/values/readers.mts';
 
 function crashFinding(checks: string, error: unknown): Finding {
-  const summary = `Internal error in the kotlin analyzer, so its ${checks} checks did not run: ${messageOf(error)}`;
   return {
     tool: 'kotlin',
-    rule: 'internal-error',
+    rule: INTERNAL_ERROR_RULE,
     path: '.',
-    identity: `internal-error:${checks}`,
+    identity: `${INTERNAL_ERROR_RULE}:${checks}`,
     message: withInternalFrames(
-      textOf(withTroubleshooting(summary, TROUBLESHOOTING_ANCHORS.analyzerCrashed)),
+      textOf(
+        withTroubleshooting(
+          `Internal error in the kotlin analyzer, so its ${checks} checks did not run: ${messageOf(error)}`,
+          TROUBLESHOOTING_ANCHORS.analyzerCrashed,
+        ),
+      ),
       error,
     ),
     classification: 'tool-error',

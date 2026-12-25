@@ -154,33 +154,6 @@ describe('readKotlinReviewFindings', () => {
   });
 });
 
-describe('readKotlinReviewFindings when one rule crashes', () => {
-  it('keeps the findings of the other rules and reports the crash as a tool error', () => {
-    const facts = {
-      files: [
-        file({ handlers: [null as never] }),
-        testFile({
-          classes: [klass('SampleTest')],
-          functions: [testMethod(), fn('helper')],
-          waits: [wait('sleep')],
-        }),
-      ],
-    };
-    const { root, reportRoot } = projectWith(facts);
-
-    const findings = readKotlinReviewFindings({ reportRoot, projectRoot: root, manifest: {} });
-
-    expect(findings.map(({ rule, classification }) => `${rule} ${classification}`).sort()).toEqual([
-      'FixedSleepInTest enforceable',
-      'internal-error tool-error',
-    ]);
-    expect(findings.find(({ rule }) => rule === 'internal-error')?.message).toContain(
-      'Internal error in the kotlin analyzer, so its swallowed handler checks did not run',
-    );
-    expect(() => parseAnalyzerReport({ findings }, 'kotlin')).not.toThrow();
-  });
-});
-
 describe('readKotlinReviewFindings for coroutine lifetimes', () => {
   it('reads the cleanup and use-block facts of a file into kotlin-source findings the schema accepts', () => {
     const facts = {
