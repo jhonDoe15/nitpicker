@@ -95,8 +95,8 @@ def map_in_workers(
     task: Callable[[int], Checked], indexes: Sequence[int], workers: int
 ) -> list[Checked]:
     gc.freeze()
-    pool = started_pool(workers, task)
-    if isinstance(pool, Exception):
+    pool = None if len(indexes) < 2 else started_pool(min(workers, len(indexes)), task)
+    if pool is None or isinstance(pool, Exception):
         return [task(index) for index in indexes]
     with pool:
         return list(pool.map(run_one, indexes))

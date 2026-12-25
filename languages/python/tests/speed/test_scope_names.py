@@ -12,6 +12,7 @@ BINDINGS = {
     "from elsewhere import *": (True, None),
     "def trio(): pass": (True, None),
     "class trio: pass": (True, None),
+    "async def trio(): pass": (True, None),
     "for trio in items: pass": (True, None),
     "try: pass\nexcept E as trio: pass": (True, None),
     "del trio": (True, None),
@@ -41,6 +42,10 @@ class ScopeNamesTest(unittest.TestCase):
 
     def test_a_parameter_binds_its_name(self) -> None:
         function = ast.parse("def f(trio): pass").body[0]
+        self.assertEqual(names.binding_in(function, "trio"), (True, None))
+
+    def test_a_nonlocal_statement_binds_its_name(self) -> None:
+        function = ast.parse("def f(): nonlocal trio").body[0]
         self.assertEqual(names.binding_in(function, "trio"), (True, None))
 
     def test_a_function_declares_what_its_own_statements_name(self) -> None:

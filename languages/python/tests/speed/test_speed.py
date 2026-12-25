@@ -25,6 +25,7 @@ Walk = tuple[list[ast.AST], list[list[ast.AST]]]
 FILES = {
     "shop/__init__.py": "from shop.tax import rate\n__all__ = ['rate', 1]\n",
     "shop/tax.py": "def rate():\n    return 7\n",
+    "shop/price.py": "def price():\n    return 8\n",
     "shop/broken.py": "def (:\n",
 }
 SOURCES = (
@@ -72,7 +73,7 @@ def checked_paths(module: type, limit: str) -> tuple[list[str], list[str]]:
         options = {"workerLimit": limit}
         results = nitpicker_rules.check_all(paths, options, [module])
     found = results.findings
-    return [item["path"] for item in found if item["rule"] == "named"], paths[:2]
+    return [item["path"] for item in found if item["rule"] == "named"], paths[:3]
 
 
 class FailsOnce(list[ast.stmt]):
@@ -122,7 +123,7 @@ class ScanTest(unittest.TestCase):
             scanned = import_scan.scan(root, list(FILES))
         package = scanned["shop/__init__.py"]
         exported = [item["names"] for item in package if item.get("exported")]
-        read = ["shop/__init__.py", "shop/tax.py"]
+        read = ["shop/__init__.py", "shop/price.py", "shop/tax.py"]
         self.assertEqual((sorted(scanned), exported), (read, [["rate"]]))
 
     def test_a_segment_is_the_one_the_standard_library_cuts(self) -> None:
@@ -180,7 +181,29 @@ class CheckAllTest(unittest.TestCase):
         self.assertEqual([item for item in found if item["line"] == 0], [])
 
 
+class WhereChecked:
+    __name__ = "where"
+
+    @staticmethod
+    def check(context: object) -> list[dict[str, object]]:
+        path = getattr(context, "path", "")
+        return [{"rule": "where", "path": path, "subject": os.getpid(), "line": 1}]
+
+
 class LongestTest(unittest.TestCase):
+    def test_the_longest_file_is_checked_before_the_workers_start(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            paths = [str(Path(root) / f"{size}.py") for size in (1, 3, 2, 1.5)]
+            for path in paths:
+                size = float(Path(path).stem)
+                Path(path).write_text("a = 1\n" * int(size * 2), encoding="utf-8")
+            with linux_with_cores(2):
+                found = nitpicker_rules.check_all(paths, {}, [WhereChecked]).findings
+        here = [
+            Path(item["path"]).stem for item in found if item["subject"] == os.getpid()
+        ]
+        self.assertEqual(here, ["3"])
+
     def test_the_longest_production_file_and_the_longest_test_file(self) -> None:
         files = [(False, "aa"), (True, "a"), (False, "aaa"), (True, "aaaa")]
         contexts = [SimpleNamespace(tests=tests, text=text) for tests, text in files]
@@ -232,6 +255,19 @@ class WorkerTest(unittest.TestCase):
         ]
         named = [found[0][0] for found, _ in checked]
         self.assertEqual((named, here), (items, [False, False, True, False]))
+
+    def test_no_more_workers_than_files_that_are_left(self) -> None:
+        with (
+            linux_with_cores(4),
+            mock.patch(
+                "workers.forked.ProcessPoolExecutor", side_effect=OSError("read-only")
+            ) as pool,
+        ):
+            for items in ("abc", "ab"):
+                forked.forked_map(
+                    checked_in, items, forked.Sharing("4", frozenset({0}))
+                )
+        self.assertEqual([call.args for call in pool.call_args_list], [(2,)])
 
     def test_the_collector_runs_again_after_the_project_is_read(self) -> None:
         with forked.built_to_stay():
@@ -292,6 +328,27 @@ class KeptWalksTest(unittest.TestCase):
         build = mock.Mock(return_value=1, __name__="size")
         size = kept.kept_per_node(build)
         self.assertEqual((size(tree), size(tree), build.call_count), (1, 1, 2))
+
+    def test_a_listed_answer_is_complete_every_time_and_built_once(self) -> None:
+        tree = ast.parse("a = 1\nb = 2\n")
+        build = mock.Mock(side_effect=lambda node: iter(node.body), __name__="body")
+        body = kept.kept_list(build)
+        with kept.kept_walks():
+            answers = [list(body(tree)) for _ in range(2)]
+        self.assertEqual((answers, build.call_count), ([tree.body, tree.body], 1))
+
+    def test_a_node_that_was_asked_about_lives_until_the_file_is_done(self) -> None:
+        name_of = kept.kept_per_node(lambda node: node.id)
+        with kept.kept_walks():
+            names = [name_of(ast.Name(str(number))) for number in range(50)]
+        self.assertEqual(names, [str(number) for number in range(50)])
+
+    def test_a_function_that_yields_cannot_be_kept_as_one_answer(self) -> None:
+        def body(node: ast.Module) -> Iterator[ast.stmt]:
+            yield from node.body
+
+        with self.assertRaises(TypeError):
+            kept.kept_per_node(body)
 
     def test_an_answer_that_failed_is_not_kept(self) -> None:
         tree = ast.parse("a = 1\n")

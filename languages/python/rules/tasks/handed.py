@@ -1,12 +1,10 @@
 import ast
 
 from checks.common import dotted_name, parameter_names
-from walking.kept import kept_per_node
 
 PARTIAL = "functools.partial"
 
 
-@kept_per_node
 def loaded_names(node):
     return {
         part.id

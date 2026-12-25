@@ -142,7 +142,6 @@ def import_bindings(tree):
     return bindings
 
 
-@kept_per_node
 def loaded_names(node):
     return {
         child.id
@@ -161,8 +160,11 @@ def free_bindings(node, name, module_names, bindings):
     return free
 
 
+kept_loaded_names = kept_per_node(loaded_names)
+
+
 def used_locally(tree, statement, name):
-    return any(name in loaded_names(other) for other in tree.body if other is not statement)
+    return any(name in kept_loaded_names(other) for other in tree.body if other is not statement)
 
 
 def is_overload(statement):

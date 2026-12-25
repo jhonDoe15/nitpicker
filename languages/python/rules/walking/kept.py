@@ -1,5 +1,6 @@
 import ast
 import functools
+import inspect
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -53,6 +54,8 @@ KEPT: ContextVar[KeptWalks] = ContextVar("kept")
 
 
 def kept_per_node(build: Callable[[Node], Answer]) -> Callable[[Node], Answer]:
+    if inspect.isgeneratorfunction(build):
+        raise TypeError(f"{build.__name__} yields: use kept_list")
     by_file: WeakKeyDictionary[KeptWalks, dict[int, tuple[Node, Answer]]] = (
         WeakKeyDictionary()
     )
