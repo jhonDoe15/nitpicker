@@ -1,0 +1,60 @@
+{
+  "issue": 6193,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["overwritten-merge"],
+  "runner": "command",
+  "command": ["overwritten-merge", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports a merged value that the options spread after it replace, such as headers with a token. No wrong reports.",
+  "cases": [
+    {
+      "name": "server-fetch-headers",
+      "kind": "seeded",
+      "repo": "https://github.com/origranot/reduced.to",
+      "commit": "37bec20d64046da9ce2754bf086cd0523a889734",
+      "files": ["apps/frontend/src/shared/auth.service.ts"],
+      "patch": "merged-headers-before-options.patch",
+      "at": [
+        {
+          "file": "apps/frontend/src/shared/auth.service.ts",
+          "lines": [72, 78]
+        }
+      ]
+    },
+    {
+      "name": "shortcut-client",
+      "kind": "sample",
+      "repo": "https://github.com/useshortcut/shortcut-client-js",
+      "commit": "7ff88bf4c477317915277b47730c097db6593bca",
+      "files": ["src"]
+    },
+    {
+      "name": "base-crud-service",
+      "kind": "sample",
+      "repo": "https://github.com/Crownstack-Technologies-Private-Limited/node-fullstack-boilerplate",
+      "commit": "cee1becceb26329226e67c524f1816acb9072357",
+      "files": ["apps/backend/src/commons"]
+    },
+    {
+      "name": "request-helpers",
+      "kind": "sample",
+      "repo": "https://github.com/Formscale/formscale",
+      "commit": "632ffc173f683481e38f5adc59046163c9e2ec3f",
+      "files": ["api/src/db", "frontend/src/hooks"]
+    },
+    {
+      "name": "monitor-client",
+      "kind": "sample",
+      "repo": "https://github.com/liyupi/yupi-hot-monitor",
+      "commit": "60bfd9c1c27aaa9778b65069f92a4f5385d14b51",
+      "files": ["client/src/services"]
+    }
+  ]
+}

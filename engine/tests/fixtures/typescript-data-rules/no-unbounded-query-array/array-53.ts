@@ -1,0 +1,22 @@
+import { inArray } from 'drizzle-orm';
+import { db, orders } from './db.ts';
+import { LIVE_STATES } from './states.ts';
+export async function f1(ids: string[], given: { ids: string[] }, id: string) { const found = await db.select().from(orders).where(id); if (found.length === 0) return []; const all = found.map((row) => row.id); all.push('all'); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f2(ids: string[], given: { ids: string[] }, id: string) { const all = ids.map(trim); if (ids.length > 0) { all.push('me'); } return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f3(ids: string[], given: { ids: string[] }, id: string) { const all = ids.map(trim); if (ids.length > 9) throw id; all.push(...LIVE_STATES); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f4(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 0; step < 10; step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f5(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 0; step <= MAX_STEPS; step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f6(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 0; step < limits.MAX_STEPS; step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f7(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 0; 10 > step; step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f8(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 9; step >= 0; step -= 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f9(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 0; id && step < 5 * 2; step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f10(ids: string[], given: { ids: string[] }, id: string) { const all = ids.map(trim); if (ids.length > 9) throw id; all.push(...given.ids); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f11(ids: string[], given: { ids: string[] }, id: string) { const all = ids.map(trim); if (ids.length > 9) throw id; while (id) all.push(next()); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f12(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (;;) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f13(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 0; step < id; step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f14(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 0; step !== 10; step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f15(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 0; next(step); step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f16(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = id; step > 0; step -= 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f17(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 0; id < 10; step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f18(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (let step = 0; id || step < 10; step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }
+export async function f19(ids: string[], given: { ids: string[] }, id: string) { const all = [id]; for (step = 0; step < 10; step += 1) all.push(next(id)); return db.select().from(orders).where(inArray(orders.id, all)); }

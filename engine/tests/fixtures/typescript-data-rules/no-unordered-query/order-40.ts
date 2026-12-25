@@ -1,0 +1,2 @@
+export async function f1(prisma, kind, n) { const rows = await prisma.job.findMany({ where: { [n]: 1 }, take: 100 }, n); for (const { id } of rows) await prisma.job.update({ where: { id }, data: { on: true } }); }
+export async function f2(prisma, kind, n) { const rows = await prisma.job.findMany({ where: { kind }, take: 100 }, n); for (const { id } of rows) await prisma.job.update({ where: { id }, data: { on: true } }); }

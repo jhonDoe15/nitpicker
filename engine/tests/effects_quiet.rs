@@ -171,15 +171,15 @@ fn a_worker_loop_until_stopped_is_not_per_item() {
 
 /// A query that a statement of its own gives a slice is the batching when the loop steps through slices: a stride it
 /// moves itself (whole or element by element) or the parts of a partition. A query given one item, a fixed slice
-/// next to an item of the loop or of a queue drain (also from a start set again each pass, or one part taken by a fixed
-/// index), a stride of one, a piece of a split string, a slice query inside a loop or a lambda over other items, or a
-/// query run for each element of a slice or part still counts.
+/// next to an item of the loop or of a queue drain (also from a start set again each pass or worked out from the
+/// item, or one part taken by a fixed index), a stride of one, a piece of a split string, a slice query inside a loop
+/// or a lambda over other items, or a query run for each element of a slice or part still counts.
 #[test]
 fn a_query_given_a_slice_by_its_own_statement_is_batched() {
     for method in ["Batches.eachSlice", "Batches.eachSliceRow", "Slices.eachPart", "Slices.eachSpan"] {
         assert!(!reported("IoCallInLoop", method), "{method}: {:?}", rows());
     }
-    let still = ["eachIdOfPart", "drainSliced", "eachSingle", "eachOwnerStrided"];
+    let still = ["eachIdOfPart", "drainSliced", "eachSingle", "eachOwnerRest", "eachOwnerStrided"];
     for method in still.into_iter().chain(["drainStartLocal", "drainFirstPart"]) {
         assert!(reported("IoCallInLoop", &format!("Slices.{method}")), "{method}: {:?}", rows());
     }

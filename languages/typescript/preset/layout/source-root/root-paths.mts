@@ -63,14 +63,27 @@ const CONFIG_BASENAMES = [
 ];
 const ROOT_ONLY_OUTPUT = ['out', 'public', 'storybook-static', 'tmp', 'temp', '.git'];
 const ROOT_SAMPLE_FOLDERS = ['examples', 'example', 'bench', 'benchmark', 'benchmarks', 'docs'];
+const ROOT_ONLY_FOLDERS = [...ROOT_ONLY_OUTPUT, ...ROOT_SAMPLE_FOLDERS];
+const HIDDEN_FOLDERS = '**/.*/**';
 
 export const PROJECT_ROOT_EXCLUDED_GLOBS = [
   '**/node_modules/**',
-  '**/.*/**',
+  HIDDEN_FOLDERS,
   ...CONFIG_BASENAMES,
-  ...ROOT_ONLY_OUTPUT.map((folder) => `${folder}/**`),
-  ...ROOT_SAMPLE_FOLDERS.map((folder) => `${folder}/**`),
+  ...ROOT_ONLY_FOLDERS.map((folder) => `${folder}/**`),
 ];
+
+const JSCPD_SPELLINGS: ReadonlyMap<string, string> = new Map([
+  [HIDDEN_FOLDERS, '**/.[!/]*/**'],
+  ...ROOT_ONLY_FOLDERS.map((folder): [string, string] => [`${folder}/**`, `./${folder}/**`]),
+]);
+
+export function jscpdIgnoreGlobs(
+  roots: readonly string[],
+  globs: readonly string[],
+): readonly string[] {
+  return roots.some(isProjectRoot) ? globs.map((glob) => JSCPD_SPELLINGS.get(glob) ?? glob) : globs;
+}
 
 const BRACE_GROUP = /\{([^{}]*)\}/u;
 
