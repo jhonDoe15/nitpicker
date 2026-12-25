@@ -152,7 +152,7 @@ export const withRunnerTestPaths: (layout: PresetLayout, projectRoot: string) =>
 export { testRunnerLintConfig } from '../eslint-config/runner/runner-lint-config.mts';
 export { domProductionConfigFor } from '../test-environment/dom-code/dom-code.mts';
 export const stubRestoresIn: (projectRoot: string) => unknown[] = untypedStubRestoresIn;
-export const mockClearingScopes: (projectRoot: string) => string[] = untypedMockClearingScopes;
+export const mockClearingScopes: (projectRoot: string) => unknown[] = untypedMockClearingScopes;
 export const existingRoots: (projectRoot: string, roots: readonly string[]) => string[] =
   untypedExistingRoots;
 export const testEnvironmentsFromVariables: (variables: NodeJS.ProcessEnv) => TestEnvironments =
@@ -246,7 +246,7 @@ export function testHonestyConfigFor(
     readonly setupFiles: readonly string[];
     readonly setupFilesBesideTests: readonly string[];
     readonly stubRestores: readonly unknown[];
-    readonly mockClearingScopes: readonly string[];
+    readonly mockClearingScopes: readonly unknown[];
     readonly testRootsOnDisk: readonly string[];
   },
 ): Entry[] {

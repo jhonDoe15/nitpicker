@@ -4450,11 +4450,18 @@
             "docs": {
               "description": "Report a mock shared by the tests of a file whose calls are counted and never cleared"
             },
-            "schema": [],
+            "schema": [
+              {
+                "type": "object",
+                "properties": { "restoresAll": { "type": "boolean" } },
+                "additionalProperties": false
+              }
+            ],
             "messages": {
               "sharedMock": "`{{name}}` is shared by {{tests}} tests and keeps its calls between them, so `{{form}}` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { {{reset}}; })`, or `clearMocks: true` in the runner config), or create the mock inside the test."
             }
-          }
+          },
+          "fields": { "defaultOptions": [] }
         },
         "no-uncleared-timeout": {
           "file": "rules/lifecycles/timers/no-uncleared-timeout.mjs",
@@ -5856,7 +5863,8 @@
             "schema": [],
             "messages": {
               "database": "{{client}} has no statement timeout, so a stuck query holds this request and its pool connection for good. Set one where the client is built: `statement_timeout: 30_000` in the pg options, TypeORM `extra`, Sequelize `dialectOptions`, or the Knex and postgres.js `connection`. An exception fits only when this client is meant to wait without a limit, such as a migration runner, or when the database role sets the timeout.",
-              "aws": "{{client}} has no request timeout, so a call that never answers holds this code for good. Set it once for the client: `requestHandler: { connectionTimeout: 5_000, requestTimeout: 30_000, throwOnRequestTimeout: true }`. An exception fits only when this client is meant to wait without a limit."
+              "aws": "{{client}} has no request timeout, so a call that never answers holds this code for good. Set it once for the client: `requestHandler: { connectionTimeout: 5_000, requestTimeout: 30_000, throwOnRequestTimeout: true }`. An exception fits only when this client is meant to wait without a limit.",
+              "awsLogsOnly": "{{client}} sets `requestTimeout`, but in the AWS SDK version of this project that only logs a warning, so a call that never answers still holds this code for good. Add `throwOnRequestTimeout: true` next to it. An exception fits only when this client is meant to wait without a limit."
             }
           }
         },

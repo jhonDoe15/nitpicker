@@ -18,6 +18,7 @@ type Clause = {
   readonly parts: readonly number[];
   readonly wildcard: boolean;
 };
+type Written = { readonly operator: string; readonly version: string; readonly build: string };
 
 const CLAUSE = /^(~=|==|!=|<=|>=|<|>|=|\^|~)?\s*v?(\d+(?:\.\d+){0,2})(\.\*)?([^\d\s]\S*)?$/u;
 const EXACT = new Set(['==', '=', '']);
@@ -41,18 +42,21 @@ function exactSpan({ release, parts, wildcard }: Clause): VersionSpan {
   return { from: release, before: releaseAfter(release, wildcard ? parts.length - 1 : 2) };
 }
 
+function isReadable({ operator, version, build }: Written): boolean {
+  if (version === '' || (operator === '~=' && !version.includes('.'))) {
+    return false;
+  }
+  return EXACT.has(operator) ? BUILD.test(build) : build === '';
+}
+
 function clauseSpan(clause: string): VersionSpan | undefined {
   const [, operator = '', version = '', wildcard, build = ''] = CLAUSE.exec(clause) ?? [];
-  const exact = EXACT.has(operator);
+  if (!isReadable({ operator, version, build })) {
+    return undefined;
+  }
   const parts = version.split('.').map(Number);
-  if (version === '' || (exact ? !BUILD.test(build) : build !== '')) {
-    return undefined;
-  }
-  if (operator === '~=' && parts.length === 1) {
-    return undefined;
-  }
   const read = { release: releaseOf(parts), parts, wildcard: wildcard !== undefined };
-  return exact ? exactSpan(read) : SPANS[operator]?.(read);
+  return EXACT.has(operator) ? exactSpan(read) : SPANS[operator]?.(read);
 }
 
 function spanOf(clauses: readonly string[]): VersionSpan | undefined {
