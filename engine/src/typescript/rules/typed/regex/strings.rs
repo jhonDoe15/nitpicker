@@ -8,7 +8,7 @@ const RUNTIME_STRING: u32 = type_flags::STRING | type_flags::TEMPLATE_LITERAL;
 
 impl Types {
     /// The members of a union, or the type alone.
-    pub(super) fn union_members(&mut self, kind: &Type) -> Vec<Type> {
+    pub(in crate::typescript::rules::typed) fn union_members(&mut self, kind: &Type) -> Vec<Type> {
         if kind.flags & type_flags::UNION == 0 {
             return vec![kind.clone()];
         }

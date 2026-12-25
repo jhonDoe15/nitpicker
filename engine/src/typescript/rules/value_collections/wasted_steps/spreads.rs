@@ -2,12 +2,14 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::{called_member, member_name, unwrapped};
 use crate::typescript::rules::support::fixes::Fixes;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::fixes::copies::{fallback_spread_fix, spread_copy_fix};
 use crate::typescript::rules::value_collections::fixes::fixing;
 
 const ARRAY_RESULTS: &[(&str, &[&str])] = &[("Array", &["from", "of"]), ("Object", &["entries", "keys", "values"])];
 const PROMISE_ARRAYS: &[(&str, &[&str])] = &[("Promise", &["all", "allSettled"])];
+const ARRAY_COPIES: &[&str] = &["concat", "flat", "slice", "toReversed", "toSorted", "toSpliced", "with"];
 const ITERABLE_ARGUMENT: &[(&str, &[&str])] =
     &[("Array", &["from"]), ("Promise", &["all", "allSettled", "any", "race"])];
 const ITERABLE_CONSTRUCTORS: &[&str] = &["Map", "Set", "WeakMap", "WeakSet"];
@@ -32,7 +34,17 @@ fn static_call(node: Node, owners: &[(&str, &[&str])]) -> bool {
         .any(|(candidate, names)| *candidate == owner && names.contains(&name.as_str()))
 }
 
-fn is_new_array(node: Node) -> bool {
+/// A method that returns a new array: `split` on any text, the others where the value is known to be an array.
+fn is_array_method_result(scopes: &Scopes, member: Node) -> bool {
+    let Some(name) = member_name(member).filter(|_| !member.flag("computed")) else {
+        return false;
+    };
+    let on_array =
+        |object: Node| scopes.ask(|types| types.holds_only_arrays(object.start(), object.end())) == Some(true);
+    name == "split" || (ARRAY_COPIES.contains(&name.as_str()) && member.node("object").is_some_and(on_array))
+}
+
+fn is_new_array(scopes: &Scopes, node: Node) -> bool {
     let value = unwrapped(node);
     if value.is("ArrayExpression") {
         return true;
@@ -43,8 +55,7 @@ fn is_new_array(node: Node) -> bool {
             .is_some_and(|argument| static_call(argument, PROMISE_ARRAYS));
     }
     let member = value.is("CallExpression").then(|| called_member(value)).flatten();
-    static_call(value, ARRAY_RESULTS)
-        || member.is_some_and(|member| !member.flag("computed") && member_name(member).as_deref() == Some("split"))
+    static_call(value, ARRAY_RESULTS) || member.is_some_and(|member| is_array_method_result(scopes, member))
 }
 
 fn takes_iterable(array: Node) -> bool {
@@ -72,7 +83,8 @@ pub fn useless_spread<'v>(context: &Context, array: Node<'v>) -> Option<(Node<'v
     if !only.is("SpreadElement") {
         return None;
     }
-    let what = if is_new_array(only.node("argument")?) {
+    let (_, scopes) = context.estree?;
+    let what = if is_new_array(scopes, only.node("argument")?) {
         "an array that is already new"
     } else if takes_iterable(array) {
         "an iterable that the receiver already takes"

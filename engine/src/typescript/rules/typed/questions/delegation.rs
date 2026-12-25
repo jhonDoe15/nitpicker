@@ -64,16 +64,14 @@ impl Types {
             let parameter = self.non_nullable(&parameter).unwrap_or(parameter);
             callbacks.extend(self.parts(&parameter).iter().cloned());
         }
-        if callbacks.len() > 1 {
-            self.refuse("a then with several callback types");
-            return Vec::new();
-        }
-        let mut values = Vec::new();
+        let mut values: Vec<Type> = Vec::new();
         for callback in callbacks {
             for signature in self.call_signatures(&callback) {
                 values.extend(self.first_parameter(&signature));
             }
         }
+        values.sort_by_key(|value| value.id);
+        values.dedup_by_key(|value| value.id);
         values
     }
 

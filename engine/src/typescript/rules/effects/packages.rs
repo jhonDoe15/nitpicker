@@ -281,6 +281,23 @@ fn is_expression_helper(package: &str, view: &CallView<impl Sized>) -> bool {
     prisma && first == "Prisma" && !rest && second.is_some_and(|second| PRISMA_FRAGMENTS.contains(&second))
 }
 
+/// `isKnownPackage`: a package whose calls are told apart by what the package does, not by their names.
+pub fn is_known_package(specifier: &str) -> bool {
+    let name = module_name(specifier);
+    BUILT_IN_CALLS.iter().any(|(built_in, _)| *built_in == name)
+        || message_packages().any(|package| package == name)
+        || is_database_package(name)
+        || is_remote_package(name)
+}
+
+/// `messagePackages`.
+pub fn message_packages() -> impl Iterator<Item = &'static str> {
+    MESSAGE_PACKAGES
+        .iter()
+        .map(|(name, _)| *name)
+        .chain(BROKER_CLIENTS.iter().map(|(name, _, _)| *name))
+}
+
 /// `isClientSetup`: a call that sets a client up, reads what it holds, or writes to its log.
 fn is_client_setup(package: &str, view: &CallView<impl Sized>) -> bool {
     let setup = SETUP_CALLS.iter().find(|(name, _)| *name == package);

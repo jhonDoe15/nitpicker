@@ -6,6 +6,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::summaries::State;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::rules::writes::imports::imported_bindings;
@@ -55,7 +56,8 @@ fn loops_in(body: Node) -> Vec<Node> {
     loops
 }
 
-fn check(types: &RefCell<Types>, state: &mut State, bindings: &Bindings, function: Node, found: &mut Found) {
+fn check(facts: (&RefCell<Types>, &Scopes), state: &mut State, bindings: &Bindings, function: Node, found: &mut Found) {
+    let (types, scopes) = facts;
     let Some(job) = job_kind(function, bindings) else {
         return;
     };
@@ -64,7 +66,7 @@ fn check(types: &RefCell<Types>, state: &mut State, bindings: &Bindings, functio
         if types.borrow().refused.is_some() {
             return;
         }
-        let work = item_work(types, state, loop_node);
+        let work = item_work(types, state, scopes, loop_node);
         let first = work.into_iter().find(|item| !is_isolated(item.call, loop_node));
         if let Some(first) = first.filter(|_| !settles_all(loop_node)) {
             let text = interpolate(MESSAGE, &[("job", &job), ("work", &describe_path(&first.path))]);
@@ -74,7 +76,7 @@ fn check(types: &RefCell<Types>, state: &mut State, bindings: &Bindings, functio
 }
 
 pub fn no_unisolated_job_loop(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
         return;
     };
     let setting = context.setting(&format!("{RULE}.test-sources")).map(str::to_string);
@@ -95,7 +97,7 @@ pub fn no_unisolated_job_loop(context: &mut Context) {
         if types.borrow().refused.is_some() {
             break;
         }
-        check(types, &mut state, &bindings, node, &mut found);
+        check((types, scopes), &mut state, &bindings, node, &mut found);
     }
     let refused = types.borrow().refused.is_some();
     types

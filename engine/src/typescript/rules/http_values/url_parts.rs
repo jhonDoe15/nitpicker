@@ -1,19 +1,20 @@
 //! `url-parts.mts` of the ESLint plugin: a `URL`'s protocol, host or origin compared with text that has capitals.
 use super::origins::{name_of, url_like};
 use crate::typescript::rules::security_values::unwrapped;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 
 const URL_PARTS: [&str; 4] = ["protocol", "hostname", "host", "origin"];
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
 
-fn url_part(node: Option<Node>) -> Option<String> {
+fn url_part(scopes: &Scopes, node: Option<Node>) -> Option<String> {
     let member = unwrapped(node?);
     if !member.is("MemberExpression") || member.flag("computed") {
         return None;
     }
     let part = name_of(Some(member)).filter(|part| URL_PARTS.contains(&part.as_str()))?;
-    url_like(unwrapped(member.node("object")?)).then_some(part)
+    url_like(scopes, unwrapped(member.node("object")?)).then_some(part)
 }
 
 /// Whether a node's text has a capital letter.
@@ -43,8 +44,11 @@ fn operands_of(node: Node) -> Option<(Option<Node>, Option<Node>)> {
 }
 
 /// `urlCase`: the part of the `URL` compared, when the text it is compared with has capitals.
-pub fn url_case(node: Node) -> Option<String> {
+pub fn url_case(scopes: &Scopes, node: Node) -> Option<String> {
     let (subject, other) = operands_of(node)?;
-    let part = url_part(subject)?;
-    capitals(other).then_some(part)
+    if capitals(other) {
+        url_part(scopes, subject)
+    } else {
+        None
+    }
 }

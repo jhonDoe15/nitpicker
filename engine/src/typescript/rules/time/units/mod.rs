@@ -1,5 +1,5 @@
 //! `time-unit-mismatch`: time values in different units mixed without a conversion, and epoch times cut to 32 bits.
-//! Written without type information, as the rule runs when the file has no program.
+//! The names of the parameters a call fills come from the compiler where it knows them.
 mod constants;
 mod names;
 mod nodes;
@@ -130,21 +130,29 @@ impl<'s> Checker<'_, 's> {
         let Some(callee_node) = node.node("callee") else { return };
         let callee = callee_text(callee_node).unwrap_or_else(|| self.text(callee_node));
         let arguments = node.nodes("arguments");
-        for parameter in parameter_units(self.env, node) {
-            let spread = |argument: &&Node| argument.is("SpreadElement");
-            let Some(argument_node) = arguments.get(parameter.index).filter(|argument| !spread(argument)) else {
-                continue;
-            };
-            let Some(found) = value_unit(self.env, *argument_node) else {
-                continue;
-            };
-            if found.unit != parameter.unit {
-                let text = self.text(*argument_node);
-                self.push(
-                    *argument_node,
-                    argument(&callee, &parameter.name, parameter.unit, (&text, found.unit)),
-                );
+        let unit_of = |argument: &Node<'s>| {
+            if argument.is("SpreadElement") {
+                None
+            } else {
+                value_unit(self.env, *argument).map(|found| found.unit)
             }
+        };
+        let units: Vec<Option<Unit>> = arguments.iter().map(unit_of).collect();
+        if units.iter().all(Option::is_none) {
+            return;
+        }
+        for parameter in parameter_units(self.env, node) {
+            let Some(unit) = units
+                .get(parameter.index)
+                .copied()
+                .flatten()
+                .filter(|unit| *unit != parameter.unit)
+            else {
+                continue;
+            };
+            let given = arguments[parameter.index];
+            let text = self.text(given);
+            self.push(given, argument(&callee, &parameter.name, parameter.unit, (&text, unit)));
         }
     }
 

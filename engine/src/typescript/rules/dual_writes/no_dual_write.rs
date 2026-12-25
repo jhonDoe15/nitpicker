@@ -5,11 +5,11 @@ use super::publishers::{Publishers, may_publish};
 use super::sites::{Site, sites_with};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
+use crate::typescript::rules::effects::callees::written::effects_of;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::{Effects, get};
 use crate::typescript::rules::held_scopes::estree_calls::{calls_within, is_function, runs_with_caller};
-use crate::typescript::rules::held_scopes::owners::compiler_call;
 use crate::typescript::rules::held_scopes::scopes::Held;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -41,8 +41,7 @@ impl<'v> Check<'_, 'v> {
 
     pub fn effects_of(&mut self, call: Node<'v>) -> Option<Rc<Effects>> {
         let mut types = self.types.borrow_mut();
-        let compiler = compiler_call(&mut types, call)?;
-        Some(self.state.call_effects(&mut types, &compiler))
+        effects_of(&mut types, &mut self.state, self.scopes, call)
     }
 
     fn check(&mut self, unit: Node<'v>, body: Node<'v>) -> Option<()> {
@@ -116,7 +115,7 @@ pub fn no_dual_write(context: &mut Context) {
         (borrowed.take_store(), borrowed.take_store())
     };
     state.with_tests(setting.as_deref());
-    let may = may_publish(&mut types.borrow_mut(), &mut publishers);
+    let may = may_publish(&mut types.borrow_mut(), &mut publishers, view.program());
     let mut check = Check {
         types,
         state,

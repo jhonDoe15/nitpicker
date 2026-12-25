@@ -2,7 +2,7 @@
 use super::super::bindings::{
     DecoratorCall, declaration_of, decorator_call, decorators_of, import_of, is_from_package, resolved_expression,
 };
-use super::super::tree::{T, Tree, inherited, key_name, name_of};
+use super::super::tree::{T, Tree, key_name, name_of};
 use super::{Finding, Kind, Problem, schema_problems};
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;
@@ -114,7 +114,6 @@ fn validator_kind(name: &str) -> Option<Kind> {
         .iter()
         .find(|(key, _)| *key == name)
         .map(|(_, kind)| kind.clone())
-        .or_else(|| inherited(name).map(Kind::Other))
 }
 
 fn decorator_role(tree: &Tree, decorator: Node) -> Role {
@@ -295,10 +294,10 @@ fn class_declaration<'v>(tree: &Tree<'v>, name: Node<'v>) -> Option<Node<'v>> {
     while index < pending.len() {
         let current = pending[index];
         index += 1;
-        let declaration = if current.is("Identifier") {
-            declaration_of(tree, current)
-        } else {
-            None
+        let declaration = match current.kind() {
+            "Identifier" => declaration_of(tree, current),
+            "TSQualifiedName" => current.node("right").and_then(|name| tree.checked_declaration(name)),
+            _ => None,
         };
         if let Some(declaration) = declaration.filter(|declaration| declaration.is("ClassDeclaration")) {
             return Some(declaration);

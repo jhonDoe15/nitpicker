@@ -2,8 +2,10 @@
 //! files are known by their package path; other files by the module names the compiler collects as their
 //! `imports`, read from the file's tree (static imports and re-exports, `import x = require()`, `import()` calls
 //! and types, and `require()` in JavaScript files).
-use crate::typescript::rules::effects::packages::{BROKER_CLIENTS, MESSAGE_PACKAGES, package_from_path};
+use crate::typescript::rules::effects::packages::{message_packages, package_from_path};
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
+use crate::typescript::rules::writes::imports::imported_bindings;
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as k;
 use std::borrow::Cow;
@@ -14,14 +16,6 @@ pub struct Publishers(Option<bool>);
 
 const CODE: [&str; 8] = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 const JAVASCRIPT: [&str; 4] = [".js", ".jsx", ".mjs", ".cjs"];
-
-fn broker_names() -> Vec<&'static str> {
-    MESSAGE_PACKAGES
-        .iter()
-        .map(|(name, _)| *name)
-        .chain(BROKER_CLIENTS.iter().map(|(name, _, _)| *name))
-        .collect()
-}
 
 fn is_relative(name: &str) -> bool {
     let rest = name.strip_prefix("..").or_else(|| name.strip_prefix('.'));
@@ -119,7 +113,7 @@ fn mentions_broker(table: &NodeTable, javascript: bool, names: &[&str]) -> bool 
 }
 
 fn program_mentions_broker(types: &mut Types) -> Option<bool> {
-    let names = broker_names();
+    let names: Vec<&str> = message_packages().collect();
     let files = types.program_files();
     let (declarations, sources): (Vec<String>, Vec<String>) =
         files.into_iter().partition(|file| is_declaration_file(file));
@@ -151,8 +145,13 @@ fn program_mentions_broker(types: &mut Types) -> Option<bool> {
     Some(false)
 }
 
-/// `programMayPublish`; `None` when the compiler refused a question (nothing is kept then).
-pub fn may_publish(types: &mut Types, known: &mut Publishers) -> Option<bool> {
+/// `mayPublish`: `programMayPublish`, or whether the checked file itself imports a broker where no types are known;
+/// `None` when the compiler refused a question (nothing is kept then).
+pub fn may_publish(types: &mut Types, known: &mut Publishers, program: Node) -> Option<bool> {
+    if !types.asks_types() {
+        let bindings = imported_bindings(program);
+        return Some(message_packages().any(|name| bindings.values().any(|binding| binding.module == name)));
+    }
     if known.0.is_none() {
         let found = program_mentions_broker(types);
         if types.refused.is_none() {

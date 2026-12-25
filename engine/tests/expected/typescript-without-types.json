@@ -1,0 +1,227 @@
+[
+ [
+  "typescript-without-types/src/loops.ts",
+  "nitpicker/no-accumulator-concat",
+  35,
+  29,
+  "This loop copies `all` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  35,
+  57
+ ],
+ [
+  "typescript-without-types/src/loops.ts",
+  "nitpicker/no-accumulator-concat",
+  38,
+  40,
+  "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  38,
+  60
+ ],
+ [
+  "typescript-without-types/src/loops.ts",
+  "nitpicker/no-array-spread-arguments",
+  32,
+  15,
+  "Spreading a list into `push`, `unshift`, `splice`, `Math.max`, `Math.min` or `String.fromCharCode` passes each item as an argument, and the call throws `RangeError: Maximum call stack size exceeded` once the list reaches about 125,000 items. Append with a loop (`for (const item of items) target.push(item)`), use `concat`, or compare item by item for a largest or smallest value. An exception fits only when the list is always short.",
+  32,
+  23
+ ],
+ [
+  "typescript-without-types/src/values.ts",
+  "nitpicker/no-dropped-delegate-result",
+  20,
+  5,
+  "`rename` delegates to `this.owner.rename` but drops its result; return it.",
+  20,
+  29
+ ],
+ [
+  "typescript-without-types/src/no-dual-write.ts",
+  "nitpicker/no-dual-write",
+  3,
+  7,
+  "This publishes `send()` in the same function that writes `orderRepository.save()`: if the write rolls back after the publish, consumers act on a change that never happened, and if the write commits and the process stops before the publish, the message is lost. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost or phantom message is acceptable.",
+  3,
+  18
+ ],
+ [
+  "typescript-without-types/src/loops.ts",
+  "nitpicker/no-io-in-loop",
+  8,
+  31,
+  "This runs `userRepository.findOne()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  8,
+  72
+ ],
+ [
+  "typescript-without-types/src/loops.ts",
+  "nitpicker/no-io-in-loop",
+  9,
+  31,
+  "This calls `axios.get()` once per item of a loop, one request after another. Use the API's batch endpoint when it has one; otherwise run the requests with bounded concurrency: `p-limit`, `p-map` with `{ concurrency }`, or `Promise.all` over fixed-size chunks. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (an API with no batch form and a rate limit).",
+  9,
+  56
+ ],
+ [
+  "typescript-without-types/src/loops.ts",
+  "nitpicker/no-io-in-loop",
+  13,
+  11,
+  "This runs `orderRepo.save()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  13,
+  32
+ ],
+ [
+  "typescript-without-types/src/loops.ts",
+  "nitpicker/no-io-in-loop",
+  16,
+  19,
+  "This runs `orderRepo.create()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  16,
+  43
+ ],
+ [
+  "typescript-without-types/src/loops.ts",
+  "nitpicker/no-io-in-loop",
+  20,
+  23,
+  "This runs `db.query()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  20,
+  74
+ ],
+ [
+  "typescript-without-types/src/loops.ts",
+  "nitpicker/no-io-in-loop",
+  26,
+  11,
+  "This runs `db.update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  26,
+  28
+ ],
+ [
+  "typescript-without-types/src/loops.ts",
+  "nitpicker/no-io-in-loop",
+  27,
+  11,
+  "This calls `axios.post()` once per item of a loop, one request after another. Use the API's batch endpoint when it has one; otherwise run the requests with bounded concurrency: `p-limit`, `p-map` with `{ concurrency }`, or `Promise.all` over fixed-size chunks. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (an API with no batch form and a rate limit).",
+  27,
+  40
+ ],
+ [
+  "typescript-without-types/src/no-unisolated-job-loop.ts",
+  "nitpicker/no-io-in-loop",
+  2,
+  79,
+  "This calls `fetch()` once per item of a loop, one request after another. Use the API's batch endpoint when it has one; otherwise run the requests with bounded concurrency: `p-limit`, `p-map` with `{ concurrency }`, or `Promise.all` over fixed-size chunks. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (an API with no batch form and a rate limit).",
+  2,
+  99
+ ],
+ [
+  "typescript-without-types/src/values.ts",
+  "nitpicker/no-known-value-widening",
+  1,
+  20,
+  "`config` is annotated `unknown` although the type of its value is known, so every use needs a cast or a guard to get the type back. Drop the annotation and let TypeScript infer the type, or check the value with `satisfies` against the wider type. An exception fits only when the value is genuinely opaque to this code.",
+  1,
+  29
+ ],
+ [
+  "typescript-without-types/src/no-loaded-rows-saved-back.ts",
+  "nitpicker/no-loaded-rows-saved-back",
+  1,
+  80,
+  "These rows are loaded only to be deleted. Delete them in one statement: delete(criteria) (TypeORM), deleteMany (Prisma), destroy({ where }) (Sequelize), nativeDelete (MikroORM), or delete().where() (Drizzle). An exception fits only when the model has hooks, subscribers, a version column or a cascade that a bulk statement skips.",
+  1,
+  157
+ ],
+ [
+  "typescript-without-types/src/values.ts",
+  "nitpicker/no-local-time-zone",
+  7,
+  10,
+  "`getHours()` uses the server's local time zone, so the result changes with the server's `TZ`. Use `getUTCHours()`, or compute in an explicit zone (luxon `DateTime.fromJSDate(date, { zone })`).",
+  7,
+  24
+ ],
+ [
+  "typescript-without-types/src/no-lookup-per-element.ts",
+  "nitpicker/no-lookup-per-element",
+  2,
+  16,
+  "`concatMap` runs `fetch()` once for every element of `ids`: N elements make N queries or requests, with or without a concurrency limit. Fetch them in one batched query (`findByIds`, `WHERE id IN (...)`, a batch endpoint) before the pipeline and join the rows to the elements in memory. An exception fits only when the collection is always tiny.",
+  2,
+  50
+ ],
+ [
+  "typescript-without-types/src/resolvers.ts",
+  "nitpicker/no-query-per-parent",
+  18,
+  12,
+  "This field resolver runs `this.commentRepository.find()` once per `Post` object, and `Post` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `Post` objects is always tiny.",
+  18,
+  71
+ ],
+ [
+  "typescript-without-types/src/scopes.ts",
+  "nitpicker/no-remote-call-in-transaction",
+  10,
+  11,
+  "This calls `fetch()` inside the transaction of `prisma.$transaction()`, so a database connection stays held for the remote call's latency and the pool runs dry under load. Make the remote call before the transaction starts or after it commits; when its side effect must match the transaction's outcome, write an outbox row inside the transaction and send it from a worker. An exception fits only when the remote call must see uncommitted state and has a short timeout.",
+  10,
+  21
+ ],
+ [
+  "typescript-without-types/src/scopes.ts",
+  "nitpicker/no-remote-call-under-lock",
+  19,
+  11,
+  "This calls `httpClient.post()` while `mutex.runExclusive()` holds a lock, so every waiter queues behind the remote call's latency (lock exhaustion under load). Make the remote call before taking the lock or after releasing it, and keep only the shared-state change under the lock; when the remote side effect must match it, record it in an outbox row and send it from a worker. A fill-once block stays allowed: the call under an `if` that tests the state the block then sets (a token refresh, a cached download), so callers wait for one request instead of each sending their own. An exception fits only when the lock exists to serialize that remote call.",
+  19,
+  31
+ ],
+ [
+  "typescript-without-types/src/scopes.ts",
+  "nitpicker/no-retry-without-idempotency",
+  24,
+  22,
+  "This retries `prisma.$executeRaw()` inside `pRetry()`: when a timeout hits after the server accepted the write, the retry runs it twice. Give the write a stable idempotency key derived from the request (Stripe `{ idempotencyKey }`), a provider deduplication id (SQS or SNS FIFO `MessageDeduplicationId`, BullMQ `jobId`), an upsert (`ON CONFLICT`), or retry only the read. An exception fits only when running the write twice is harmless.",
+  24,
+  76
+ ],
+ [
+  "typescript-without-types/src/scopes.ts",
+  "nitpicker/no-stale-retry-after-conflict",
+  30,
+  28,
+  "This retry after an optimistic-lock conflict saves `order`, which was loaded before the retried scope and carries the old version: every attempt fails the same way. Retry the whole read-modify-write: re-read the row by id and re-apply the change inside the retried scope (`retry(async () => { const row = await repo.findOneByOrFail({ id }); row.status = next; return repo.save(row); })`). An exception fits only when the retry is not meant for a version conflict.",
+  30,
+  49
+ ],
+ [
+  "typescript-without-types/src/no-unisolated-job-loop.ts",
+  "nitpicker/no-unisolated-job-loop",
+  2,
+  37,
+  "This loop in the queue worker awaits `fetch()` for each item with no per-item `try`/`catch` or `.catch(...)`, so the first item that throws skips every item after it until the next run, and an item that keeps failing blocks the rest for good. Catch and record the failure per item (`try { ... } catch (error) { logger.error(...) }` or `.catch((error) => logger.error(error))`), enqueue one job per item, or use `Promise.allSettled` and report the failures. An exception fits only when the whole run must fail so that it is retried.",
+  2,
+  102
+ ],
+ [
+  "typescript-without-types/src/no-unknown-in-domain.ts",
+  "nitpicker/no-unknown-in-domain",
+  1,
+  19,
+  "domain/ code takes typed values, not unknown (also through a type alias). Write a readonly type for this value in domain/; adapters/ parses the input with a zod schema and passes the result in (the parsed value is assignable to a readonly type; do not import the schema type from adapters/). A caught error may be typed unknown as `cause` or `error`. An exception fits only when the value is genuinely opaque.",
+  1,
+  26
+ ],
+ [
+  "typescript-without-types/src/no-whole-rows-for-one-value.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  1,
+  94,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  1,
+  123
+ ]
+]

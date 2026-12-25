@@ -147,7 +147,7 @@ fn is_length_read(member: Node) -> bool {
     member_name(member).as_deref() == Some("length") && !assigned && !parent.is("UpdateExpression")
 }
 
-fn extreme_of_map(call: Node<'_>) -> Option<Node<'_>> {
+fn extreme_of_map<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Node<'s>> {
     let spread = outer_of(call).parent().filter(|spread| spread.is("SpreadElement"))?;
     let outer = spread.parent().filter(|outer| outer.is("CallExpression"))?;
     let callee = outer
@@ -160,7 +160,7 @@ fn extreme_of_map(call: Node<'_>) -> Option<Node<'_>> {
         .filter(|object| object.is("Identifier"))?;
     let extreme = matches!(member_name(callee).as_deref(), Some("max" | "min"));
     let is_math = object.name().as_deref() == Some("Math") && extreme;
-    (is_math && reads_only_fields(call.nodes("arguments").first().copied(), ONE_ROW)).then_some(outer)
+    (is_math && reads_only_fields(scopes, call.nodes("arguments").first().copied(), ONE_ROW)).then_some(outer)
 }
 
 fn method_shape<'s>(scopes: &Scopes<'_, 's>, member: Node<'s>) -> Option<Use<'s>> {
@@ -174,7 +174,7 @@ fn method_shape<'s>(scopes: &Scopes<'_, 's>, member: Node<'s>) -> Option<Use<'s>
     let object = member.node("object")?;
     if FILTER_METHODS.contains(&method)
         && is_column_comparison(scopes, callback, object)
-        && reads_only_fields(callback, ONE_ROW)
+        && reads_only_fields(scopes, callback, ONE_ROW)
     {
         return Some(Use {
             node: call,
@@ -183,6 +183,7 @@ fn method_shape<'s>(scopes: &Scopes<'_, 's>, member: Node<'s>) -> Option<Use<'s>
     }
     if SORT_METHODS.contains(&method)
         && reads_only_fields(
+            scopes,
             callback,
             ReadOptions {
                 rows: 2,
@@ -197,6 +198,7 @@ fn method_shape<'s>(scopes: &Scopes<'_, 's>, member: Node<'s>) -> Option<Use<'s>
     }
     if REDUCE_METHODS.contains(&method)
         && reads_only_fields(
+            scopes,
             callback,
             ReadOptions {
                 rows: 1,
@@ -210,7 +212,7 @@ fn method_shape<'s>(scopes: &Scopes<'_, 's>, member: Node<'s>) -> Option<Use<'s>
         });
     }
     let extreme = if method == "map" && member_name(member).is_some() {
-        extreme_of_map(call)
+        extreme_of_map(scopes, call)
     } else {
         None
     };
@@ -230,7 +232,7 @@ fn member_shape<'s>(scopes: &Scopes<'_, 's>, member: Node<'s>) -> Option<Use<'s>
     method_shape(scopes, member)
 }
 
-fn is_iteratee(node: Option<Node>) -> bool {
+fn is_iteratee<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
     let Some(target) = node.map(unwrapped) else {
         return false;
     };
@@ -241,7 +243,7 @@ fn is_iteratee(node: Option<Node>) -> bool {
         let elements = target.list("elements");
         return !elements.is_empty() && elements.iter().all(|element| string_value(*element).is_some());
     }
-    reads_only_fields(Some(target), ONE_ROW)
+    reads_only_fields(scopes, Some(target), ONE_ROW)
 }
 
 fn lodash_name<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> Option<String> {
@@ -265,7 +267,7 @@ fn lodash_shape<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Use<'s>> 
     let counted = if shape == Shape::Count {
         arguments.len() == 1
     } else {
-        is_iteratee(arguments.get(1).copied())
+        is_iteratee(scopes, arguments.get(1).copied())
     };
     counted.then_some(Use { node: call, shape })
 }
@@ -280,7 +282,7 @@ fn argument_shape<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Use<'s>
         owner.is_some_and(|owner| owner.is("Identifier") && matches!(owner.name().as_deref(), Some("Object" | "Map")));
     let grouping = owned && member.and_then(member_name).as_deref() == Some("groupBy");
     if grouping {
-        return reads_only_fields(call.nodes("arguments").get(1).copied(), ONE_ROW).then_some(Use {
+        return reads_only_fields(scopes, call.nodes("arguments").get(1).copied(), ONE_ROW).then_some(Use {
             node: call,
             shape: Shape::Aggregate,
         });

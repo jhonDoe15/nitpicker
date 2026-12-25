@@ -1409,7 +1409,7 @@ loaded once and types both checks ask about are computed once.
 A parallel run starts one `typescript-typed-serve` and keeps a compiler in it for the whole run, so a file that
 several packages' programs hold is parsed once when their calls run one after another. `typescript-typed --server <address>` and `typescript-lint
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
-alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
+alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, or on which an untyped rule asked for a type, and gets
 their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
 once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone. The diff
 type check sends the server a `{"command": "typescript-typecheck", "args": ["--compiler", <tsc>, "--project",

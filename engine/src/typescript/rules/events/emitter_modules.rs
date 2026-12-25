@@ -1,4 +1,4 @@
-//! `emitter-modules.mts`: the modules, functions and methods the rule knows, without the type-based tables.
+//! `emitter-modules.mts`: the modules, functions and methods the rule knows.
 
 pub type Modules = &'static [&'static str];
 
@@ -152,6 +152,34 @@ pub static HANDLING_STATICS: [Handler; 4] = [
     handler(node!("stream"), &["from", "toWeb"], Some("Readable"), true),
     handler(node!("stream"), &["toWeb"], Some("Duplex"), true),
 ];
+
+const EMITTER_TYPES: [(&str, &[&str]); 4] = [
+    (
+        "node",
+        &[
+            "ReadStream",
+            "WriteStream",
+            "ClientRequest",
+            "ChildProcess",
+            "Worker",
+            "Socket",
+            "Http2Session",
+        ],
+    ),
+    ("imapflow", &["ImapFlow"]),
+    ("pg", &["Client", "Pool"]),
+    ("ws", &["WebSocket"]),
+];
+pub const STREAM_WAITERS: [&str; 2] = ["pipeline", "finished"];
+pub const HELPER_HANDLING_NAMES: [&str; 4] = ["pipeline", "finished", "once", "on"];
+pub const HANDLING_LIBRARIES: [&str; 2] = ["fastify", "@nestjs/common"];
+
+/// Whether a module declares an emitter class of this name.
+pub fn is_emitter_type(module: &str, name: &str) -> bool {
+    EMITTER_TYPES
+        .iter()
+        .any(|(known, names)| *known == module && names.contains(&name))
+}
 
 fn has(list: &[&str], name: Option<&str>) -> bool {
     name.is_some_and(|name| list.contains(&name))
