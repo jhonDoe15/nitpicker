@@ -7,15 +7,16 @@ const ENDS_IN_DOLLAR = /[\w$.]*\$(?:"|%)|'\$'/u;
 type Texts = readonly ProjectText[];
 
 function heirsByParent(texts: Texts): Map<string, Set<string>> {
-  const heirs = new Map<string, Set<string>>();
-  for (const { named } of texts.filter(({ code }) => code !== undefined)) {
-    for (const [, name = '', rest = ''] of named.matchAll(HEADER)) {
-      for (const parent of namesIn(rest)) {
-        heirs.set(parent, (heirs.get(parent) ?? new Set()).add(name));
-      }
-    }
-  }
-  return heirs;
+  const pairs = texts
+    .filter(({ code }) => code !== undefined)
+    .flatMap(({ named }) => [...named.matchAll(HEADER)])
+    .flatMap(([, name = '', rest = '']) => namesIn(rest).map((parent) => ({ parent, name })));
+  return new Map(
+    [...Map.groupBy(pairs, ({ parent }) => parent)].map(([parent, heirs]) => [
+      parent,
+      new Set(heirs.map(({ name }) => name)),
+    ]),
+  );
 }
 
 export function reachedThrough(texts: Texts): (outer: string) => ReadonlySet<string> {

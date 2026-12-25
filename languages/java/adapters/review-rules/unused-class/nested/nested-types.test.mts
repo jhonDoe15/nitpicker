@@ -1,29 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { useTempProjects } from '../../../../../../shared/test-support/temp-projects.mts';
+import { SHOP, useShopClasses } from '../../test-support/shop-classes.mts';
 import { module, type Pair } from '../../test-support/test-only-modules.mts';
 import { readCompleteProjects } from '../../test-only/test-only-classes.mts';
 import { wholeBuild } from '../../whole-build/whole-build.mts';
-import { readUnusedClassFindings } from '../unused-classes.mts';
 import { nestedCandidates, unnamedNested } from './nested-types.mts';
 
-const projectWith = useTempProjects('nitpicker-nested-types-');
-const MAIN = 'src/main/java/shop';
-const APP = 'class App {\n  public static void main(String[] args) {}\n}\n';
-
-function findingsOf(files: Readonly<Record<string, string>>, main: readonly Pair[]) {
-  const sources = Object.entries({ App: APP, ...files }).map(([name, body]): [string, string] => [
-    `${MAIN}/${name}.java`,
-    `package shop;\n${body}`,
-  ]);
-  const root = projectWith(Object.fromEntries(sources));
-  const declared = ['App', ...Object.keys(files)].map((name) => `shop.${name}`);
-  const classes = [...new Set([...declared, ...main.flat()])];
-  const projects = [module(root, '', { classes, main, tests: [] })];
-  return readUnusedClassFindings(wholeBuild(root, readCompleteProjects(projects)), {
-    projects,
-    unseenModules: false,
-  });
-}
+const { projectWith, findingsOf } = useShopClasses('nitpicker-nested-types-');
 
 function symbolsOf(body: string, main: readonly Pair[] = [], more = {}) {
   const files = { Report: `class Report {\n${body}\n}\n`, ...more };
@@ -131,7 +113,7 @@ it('never fails the run', () => {
 
 it('judges a nested type whose file is not among the project texts', () => {
   const root = projectWith({
-    [`${MAIN}/Report.java`]: 'package shop;\nclass Report {\n  record Page(int at) {}\n}\n',
+    [`${SHOP}/Report.java`]: 'package shop;\nclass Report {\n  record Page(int at) {}\n}\n',
   });
   const projects = [module(root, '', { classes: ['shop.Report'], main: [], tests: [] })];
   const build = { ...wholeBuild(root, readCompleteProjects(projects)), texts: () => [] };
