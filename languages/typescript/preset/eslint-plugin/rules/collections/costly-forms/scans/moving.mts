@@ -129,13 +129,10 @@ export function movesMeanwhile(
   const loops = ancestorsOf(search.node).filter(
     (ancestor) => !contains(ancestor, search.boundary) && repeats(ancestor),
   );
-  const [nearest] = loops;
-  const outermost = loops.at(-1);
+  const nearest = loops[0] as TSESTree.Node;
+  const outermost = loops.at(-1) as TSESTree.Node;
   if (compared.some((value) => someNode(value, (node) => takes(sourceCode, node, outermost)))) {
     return true;
-  }
-  if (nearest === undefined || outermost === undefined) {
-    return false;
   }
   return (
     writesKey(sourceCode, outermost, search, keys) ||

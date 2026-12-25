@@ -217,9 +217,7 @@ export function someNode(
 }
 
 export function memberNames(links: readonly TSESTree.Node[]): string[] | undefined {
-  const names = links
-    .map((link) => (link.type === AST_NODE_TYPES.MemberExpression ? memberName(link) : undefined))
-    .toReversed();
+  const names = links.map((link) => memberName(link as TSESTree.MemberExpression)).toReversed();
   return names.every((name) => name !== undefined) ? names : undefined;
 }
 

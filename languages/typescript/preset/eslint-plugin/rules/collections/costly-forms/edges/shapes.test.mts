@@ -196,3 +196,19 @@ tester.run('no-costly-collection-form: more edge shapes', rule, {
     },
   ],
 });
+
+tester.run('no-costly-collection-form: lodash behind a namespace or an alias', rule, {
+  valid: [],
+  invalid: [
+    {
+      name: 'a lookup through a namespace import',
+      code: `import * as _ from 'lodash'; function f(rows: R[], users: U[]) { return rows.map((r) => _.find(users, { id: r.id })); }`,
+      errors: [{ messageId: 'lookupInLoop' }],
+    },
+    {
+      name: 'a list taken out of an object and read by lodash',
+      code: `import { map } from 'lodash'; function f(rows: R[], s: S) { const { users } = s; map(users, (u) => u.id); return rows.map((r) => s.users.find((u) => u.id === r.id)); }`,
+      errors: [{ messageId: 'lookupInLoop' }],
+    },
+  ],
+});

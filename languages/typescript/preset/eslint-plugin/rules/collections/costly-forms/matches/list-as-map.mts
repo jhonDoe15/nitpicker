@@ -216,10 +216,7 @@ function isCollectedByKey(
 ): boolean {
   const repeating = sourceCode
     .getAncestors(call)
-    .find((node) => repeats(node) && !contains(node, boundary));
-  if (repeating === undefined) {
-    return false;
-  }
+    .find((node) => repeats(node) && !contains(node, boundary)) as TSESTree.Node;
   const uses = variable.references
     .filter((reference) => !reference.init && contains(repeating, reference.identifier))
     .map((reference) => useOf(sourceCode, reference.identifier, comparison));
