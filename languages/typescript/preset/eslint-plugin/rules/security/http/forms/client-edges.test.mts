@@ -1,9 +1,5 @@
-import { withoutFixes } from '../../../../../eslint-config/rule-hints.mts';
-import { ruleModule, typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule as requireHttpTimeout } from '../require-http-timeout.mts';
-
-const rule = withoutFixes(ruleModule(requireHttpTimeout));
-const missing = (call: string) => [{ messageId: 'noTimeout', data: { call } }];
+import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
+import { missing, timeoutRule as rule } from './test-support/timeout-rule.mts';
 
 function superagent(body: string): string {
   return `import superagent from "superagent";\nexport async function run(url, limits, more) {\n  ${body}\n}`;
