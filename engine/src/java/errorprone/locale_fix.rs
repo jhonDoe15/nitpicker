@@ -4,7 +4,7 @@ use super::Context;
 use super::fixes::Fix;
 use super::fix_helpers::qualify_type;
 use super::values::value_name;
-use crate::engine::source::{named_children, walk};
+use crate::engine::source::named_children;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -26,15 +26,11 @@ pub fn qualify_static_import(context: &Context, at: Node, qualified: &str, fix: 
     let scope = context.resolver.scope;
     let imported = scope.static_single.get(name).is_some_and(|owners| owners.iter().any(|owner| owner == class))
         || scope.static_on_demand.iter().any(|owner| owner == class);
-    let mut conflict = false;
-    walk(context.file.tree.root_node(), |part| {
-        let used = match part.kind() {
-            "identifier" | "type_identifier" => value_name(part) || part.up().is_some_and(|holder| holder.kind() == "method_invocation" && holder.child_by_field_name("object").is_none()),
-            _ => false,
-        };
-        let declared = part.kind() == "method_declaration" && part.child_by_field_name("name").is_some_and(|written| context.text(written) == name);
-        conflict |= declared || (used && context.text(part) == name && !imported);
-    });
+    let used = |part: &Node| {
+        value_name(*part) || part.up().is_some_and(|holder| holder.kind() == "method_invocation" && holder.child_by_field_name("object").is_none())
+    };
+    let mut written = context.scopes.uses(name).iter().filter(|part| part.kind() != "field_access");
+    let conflict = !context.scopes.methods(name).is_empty() || (!imported && written.any(used));
     if conflict {
         return format!("{}.{name}", qualify_type(context, at, class, fix));
     }

@@ -42,6 +42,8 @@ mod thread_locals;
 pub mod validation;
 mod typed_rules;
 pub(crate) mod types;
+#[cfg(test)]
+mod test_run;
 mod visibility;
 mod wiring;
 

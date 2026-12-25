@@ -11,13 +11,15 @@ import { fieldOf, listOf, textsOf } from '../../../../shared/values/readers.mts'
 import { isProjectRoot, mavenReportProjects, moduleProjectOf } from '../java-modules.mts';
 import { reportModuleProjects } from '../project-wide.mts';
 import {
+  claimPlannedReuse,
   claimPlannedReview,
   type PlannedReview,
+  startPlannedReuse,
   startPlannedReview,
-  startReuseAhead,
-} from './reuse-ahead.mts';
+} from './planned/planned-runs.mts';
+import { startReuseAhead } from './reuse-ahead.mts';
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
-import { reuseRequest, reviewPolicy, reviewRequest } from './reuse-request.mts';
+import { reusePolicy, reuseRequest, reviewPolicy, reviewRequest } from './reuse-request.mts';
 
 const KOTLIN = 'kotlin';
 const JVM_SOURCE = /\.(?:java|kts?)$/u;
@@ -67,13 +69,16 @@ type Parts = {
 function startFor(projectRoot: string, projects: readonly unknown[], parts: Parts): void {
   const { policy, reuse, reviewProjects = projects, planned } = parts;
   if (!hasManySources(projectRoot, projects)) {
+    claimPlannedReuse(planned, undefined);
     claimPlannedReview(planned, undefined);
     return;
   }
   const options = readOptions(policy);
   const kotlin = options['preset'] === KOTLIN;
   if (reuse) {
-    startReuseAhead(reuseRequest(projectRoot, { projects, kotlin, policy: options }));
+    const reused = reuseRequest(projectRoot, { projects, kotlin, policy: options });
+    claimPlannedReuse(planned, reused);
+    startReuseAhead(reused);
   }
   const request = reviewRequest(projectRoot, { projects: reviewProjects, kotlin, policy: options });
   claimPlannedReview(planned, request);
@@ -173,8 +178,8 @@ export function startMavenReuse(
 }
 
 /**
- * Starts the review part before Gradle runs: the run waits for the module plan the init script
- * writes once the task graph is ready. Undefined when the review inputs cannot go to a process.
+ * Starts the review and reuse parts before Gradle runs: each waits for the module plan the init
+ * script writes once the task graph is ready. Undefined when the review inputs cannot go to a process.
  */
 export function planGradleReview(
   projectRoot: string,
@@ -190,7 +195,10 @@ export function planGradleReview(
   if (reviewRequest(projectRoot, inputs) === undefined) {
     return undefined;
   }
-  return startPlannedReview({ projectRoot, reportBase, kotlin, policy: reviewPolicy(options) });
+  const shared = { projectRoot, reportBase, kotlin };
+  const planned = startPlannedReview({ ...shared, policy: reviewPolicy(options) });
+  startPlannedReuse(planned, { ...shared, policy: reusePolicy(options) });
+  return planned;
 }
 
 export function startGradleReuse(
