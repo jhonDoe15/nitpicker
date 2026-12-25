@@ -3,6 +3,9 @@
 //!
 //! The types have the names and methods of the `tree-sitter` crate, and the crate root offers them as `tree_sitter`,
 //! so `use tree_sitter::Node` in a check means the `Node` of this module.
+//!
+//! Known bug of the library, not copied: its sibling methods pass over an empty node, such as the `;` the grammar
+//! adds where one is missing, although it is among the children. Here it is a sibling like any other.
 mod build;
 mod cursor;
 mod grammar;

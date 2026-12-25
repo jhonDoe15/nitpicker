@@ -935,6 +935,9 @@ requests so far.
   and the byte and row positions are lookups; `child(n)`, `named_child(n)` and `child_count` step over the children
   before, so walk `children` instead of asking for child after child by number. The library is the crate
   `tree_sitter_library`, which only that folder uses.
+- Known bug of the parser library, not copied: its `next_sibling`, `prev_sibling` and their named forms pass over an
+  empty node, such as the `;` the grammar adds in `return 1 }`, although it is among the children. The engine's node
+  gives it. No valid file compared so far showed a difference.
 - `tests/spotbugs_deep_nesting.rs` guards the time of a method with a 3,000-branch `else if` chain.
 
 ## Context facts for XPath rules

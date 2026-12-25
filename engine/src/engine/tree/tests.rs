@@ -9,6 +9,9 @@ type Theirs<'t> = library::Node<'t>;
 /// How many children of a node are compared, as each step back through them starts over in the library.
 const CHILDREN: usize = 200;
 
+/// The grammar puts an empty `;` after the `1`.
+const MISSING_TOKEN: &str = "class A { int f() { return 1 } }";
+
 /// One file read both ways: the nodes of both trees in the same order, and the place of each by its id.
 struct Pair<'t> {
     theirs: Vec<Theirs<'t>>,
@@ -80,6 +83,19 @@ impl<'t> Pair<'t> {
         self.same(root.named_descendant_for_byte_range(start, end), own, at);
     }
 
+    /// The library's own steps to the siblings, which pass over an empty one (see `missing_token_is_a_sibling`).
+    fn same_siblings(&self, their: Theirs, our: Node, at: Arguments) {
+        let empty = |child: Node| child.byte_range().is_empty();
+        let beside_empty = our.parent().is_some_and(|above| above.children(&mut above.walk()).any(empty));
+        if beside_empty {
+            return;
+        }
+        self.same(their.next_sibling(), our.next_sibling(), at);
+        self.same(their.prev_sibling(), our.prev_sibling(), at);
+        self.same(their.next_named_sibling(), our.next_named_sibling(), at);
+        self.same(their.prev_named_sibling(), our.prev_named_sibling(), at);
+    }
+
     fn same_children(&self, their: Theirs, our: Node, at: Arguments) {
         let mut cursor = their.walk();
         let below: Vec<Theirs> = their.children(&mut cursor).collect();
@@ -121,6 +137,7 @@ fn compare(name: &str, text: &str, grammar: &library::Language) -> usize {
         for (start, end) in [(start, end), (start, start), (end, end), (start + 1, end)] {
             pair.same_lowest(start, end, format_args!("{name}: {our:?} {start} {end}"));
         }
+        pair.same_siblings(*their, *our, format_args!("{name}: {our:?}"));
         pair.same_children(*their, *our, format_args!("{name}: {our:?}"));
     }
     if !tree.root_node().has_error() {
@@ -148,6 +165,7 @@ fn java_nodes_answer_as_the_parser_library_does() {
         "class A { void f( { = ) } ) @@ class",
         "class A { int x = ; é }\n// end",
         "class A { int f( return 1 } }",
+        MISSING_TOKEN,
         "class int f() String name = 1; } class B extends { }",
     ];
     compare_all("fixtures", 20, &crate::java::Java, &broken);
@@ -164,4 +182,23 @@ fn rust_nodes_answer_as_the_parser_library_does() {
         "#[a] /* b */ fn /* c */ f /* d */ () {}",
     ];
     compare_all("", 1, &crate::rust::Rust, &broken);
+}
+
+#[test]
+fn missing_token_is_a_sibling() {
+    let grammar = crate::java::Java.grammar();
+    let mut parser = library::Parser::new();
+    parser.set_language(&grammar).expect("grammar");
+    let tree = parser.parse(MISSING_TOKEN, None).expect("tree");
+    let mut own = Parser::new();
+    own.set_language(&grammar).expect("grammar");
+    let flat = own.parse(MISSING_TOKEN, None).expect("flat tree");
+    let at = MISSING_TOKEN.find('1').expect("the literal");
+    let their = tree.root_node().descendant_for_byte_range(at, at + 1).expect("their literal");
+    let our = flat.root_node().descendant_for_byte_range(at, at + 1).expect("our literal");
+    let missing = our.next_sibling().expect("the missing token");
+    assert_eq!((our.kind(), missing.kind(), missing.is_missing()), ("decimal_integer_literal", ";", true));
+    assert_eq!(missing.prev_sibling(), Some(our));
+    assert_eq!(their.parent().map(|above| above.child_count()), our.parent().map(|above| above.child_count()));
+    assert!(their.next_sibling().is_none(), "the library now gives the missing token too");
 }
