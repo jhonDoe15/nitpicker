@@ -156,3 +156,84 @@ fn expires() {
     let paused = SLEEPS.replace("#[tokio::test]", "#[tokio::test(start_paused = true)]");
     assert_eq!(lines(&SleepBeforeAssertion, "src/a.rs", &paused), Vec::<usize>::new());
 }
+
+const NOT_TOO_SHORT: &str = r#"
+use std::thread::sleep;
+#[test]
+fn only_the_clock_moves() {
+    let stamps = Stamps::default();
+    sleep(STEP);
+    std::fs::write(&path, "longer").unwrap();
+    assert_eq!(stamps.of(&path), 6);
+}
+#[test]
+fn nothing_has_happened() {
+    let child = session(&inbox);
+    sleep(STEP);
+    assert!(!inbox.join("a.json").exists() && !inbox.join("b.json").exists());
+    finish(&inbox, child);
+    assert_eq!(answer(&inbox), "done");
+}
+#[test]
+fn nothing_was_sent() {
+    let (sender, receiver) = channel();
+    start(sender);
+    sleep(STEP);
+    assert!(receiver.try_recv().is_err());
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert!(seen.lock().unwrap().is_empty());
+}
+"#;
+
+const TOO_SHORT: &str = r#"
+use std::thread::sleep;
+fn settle() {
+    sleep(STEP);
+}
+#[test]
+fn a_watcher_sees_the_file() {
+    let watcher = Watcher::spawn(&folder);
+    sleep(STEP);
+    std::fs::write(&path, "longer").unwrap();
+    assert_eq!(watcher.seen(), 1);
+}
+#[test]
+fn the_queue_is_worked_off() {
+    queue.lock().unwrap().push(job);
+    sleep(STEP);
+    assert!(queue.lock().unwrap().is_empty());
+}
+#[test]
+fn both_kinds() {
+    start();
+    sleep(STEP);
+    assert!(!failed.exists());
+    assert_eq!(done.load(Ordering::SeqCst), 3);
+}
+#[test]
+fn through_a_helper() {
+    start();
+    settle();
+    assert!(path.exists());
+}
+#[test]
+fn the_worker_has_stopped() {
+    worker.stop();
+    sleep(STEP);
+    assert!(!worker.is_running());
+}
+#[test]
+fn a_value_is_read_first() {
+    start();
+    sleep(STEP);
+    let answer = read();
+    assert_eq!(answer, 3);
+}
+"#;
+
+#[test]
+fn a_wait_that_cannot_be_too_short_is_left_alone() {
+    let found = lines(&SleepBeforeAssertion, "src/a.rs", NOT_TOO_SHORT);
+    assert!(found.is_empty(), "{found:?}");
+    assert_eq!(lines(&SleepBeforeAssertion, "src/a.rs", TOO_SHORT), [9, 16, 22, 29, 35, 41]);
+}
