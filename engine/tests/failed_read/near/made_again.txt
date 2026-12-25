@@ -1,0 +1,313 @@
+=== gitlab tag
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await gitlab.Tags.show(id, x).catch(() => null);
+  if (!row) await gitlab.Tags.create(id, x, 'main');
+}
+=== github environment
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await octokit.repos.getEnvironment({ owner: 'a', repo: id, environment_name: x }).catch(() => null);
+  if (!row) await octokit.repos.createOrUpdateEnvironment({ owner: 'a', repo: id, environment_name: x });
+}
+=== log group
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await logs.send(new DescribeLogGroupCommand({ logGroupName: x })).catch(() => null);
+  if (!row) await logs.send(new CreateLogGroupCommand({ logGroupName: x }));
+}
+=== dynamo style user pool client name
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await iam.send(new GetUserCommand({ UserName: x })).catch(() => null);
+  if (!row) await iam.send(new CreateUserCommand({ UserName: x, Path: '/' }));
+}
+=== secret by id then by name
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await sm.send(new DescribeSecretCommand({ SecretId: x })).catch(() => null);
+  if (!row) await sm.send(new CreateSecretCommand({ Name: x, SecretString: id }));
+}
+=== docker volume
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await docker.getVolume(x).inspect().catch(() => null);
+  if (!row) await docker.createVolume({ Name: x });
+}
+=== docker container fixed text
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await docker.getContainer('np-db').inspect().catch(() => null);
+  if (!row) await docker.createContainer({ name: 'np-db', Image: 'pg' });
+}
+=== k8s config map in core api
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await coreV1Api.readNamespacedConfigMap({ name: x, namespace: id }).catch(() => null);
+  if (!row) await coreV1Api.createNamespacedConfigMap({ namespace: id, body: { metadata: { name: x } } });
+}
+=== npm dist tag
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await registry.getDistTag({ tag: x }).catch(() => null);
+  if (!row) await registry.addDistTag({ tag: x, version: id });
+}
+=== slack channel name
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await slack.getChannelByName(x).catch(() => null);
+  if (!row) await slack.createChannel({ name: x });
+}
+=== builder chain
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const reports = await listReports(id).catch(() => []);
+  show(reports);
+  if (reports.length) return null;
+  return await createReportQuery(id).where('a', 1).first();
+}
+=== create catch looks again with other call
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  let row = await findMember(id).catch(() => null);
+  if (row) return row;
+  return createMember({ id }).catch(() => getMember(id));
+}
+=== vscode file system
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+import * as vscode from 'vscode';
+const read = async (uri) => {
+  try {
+    return JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)));
+  } catch {
+    return {};
+  }
+};
+export async function f(uri, k) {
+  const all = await read(uri);
+  await writeSettings(uri, { ...all, k });
+}
+=== storage adapter files
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export class A {
+  constructor(private fileSystem: any) {}
+  async load(p) {
+    try {
+      return await this.fileSystem.readJson(p);
+    } catch {
+      return {};
+    }
+  }
+  async add(p, k) {
+    const all = await this.load(p);
+    all[k] = 1;
+    await this.fileSystem.writeJson(p, all);
+  }
+}
+=== made once: ensure
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await findMember(id).catch(() => null);
+  if (!row) await db.member.create({ id }).onConflictDoNothing();
+}
+=== made once: upsert word
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await findMember(id).catch(() => null);
+  if (!row) await memberStore.createOrGet({ id });
+}
+=== made once: unique flag
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await findMember(id).catch(() => null);
+  if (!row) await addMemberOnce({ id });
+}
+=== made once: code error
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await findMember(id).catch(() => null);
+  if (!row) await db.member.create({ data: { id } }).catch((e) => { if (e.code !== 'P2002') throw e; });
+}
+=== made once: NX
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await findMember(id).catch(() => null);
+  if (!row) await members.create({ id }, { NX: true });
+}
+=== made once: if none match
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await findMember(id).catch(() => null);
+  if (!row) await api.put(`/members/${id}`, { id }, { headers: { 'If-None-Match': '*' } });
+}
+=== bulk rows
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const rows = await itemStore.list().catch(() => []);
+  await itemStore.bulkPut(rows.map((r) => ({ ...r, seen: 1 })));
+}
+=== update each in one transaction
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const rows = await db.item.findMany().catch(() => []);
+  await db.$transaction(rows.map((r) => db.item.update({ where: { id: r.id }, data: { seen: true } })));
+}
+=== firestore batch style merge
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const old = await ref.get().catch(() => ({}));
+  await ref.set({ ...old, x }, { merge: true });
+}
+=== sends not found mail
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await getInvoice(id).catch(() => null);
+  if (!row) await sendMail({ to: x, text: 'Your invoice is gone' });
+}
+=== trial
+--- src/a.ts
+import { db, api, octokit, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await getSubscription(id).catch(() => null);
+  if (!row) await createTrialBanner(id);
+}
+=== text says it is gone
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const found = await getEmail(id).catch(() => null);
+  if (!found) await sendEmail(x, 'gone');
+}
+=== message gone
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const found = await api.getMessage(id).catch(() => null);
+  if (!found) await api.sendMessage('gone');
+}
+=== volume
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const found = await docker.getVolume(x).catch(() => null);
+  if (!found) await docker.createVolume({ name: x });
+}
+=== repository by slug
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const found = await github.findTeamBySlug(x).catch(() => null);
+  if (!found) await github.createTeam({ slug: x });
+}
+=== existing of another thing
+--- src/a.ts
+import { db, api, mailer, repo, listSessions, revokeSession, revokeSessions, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const existingFile = await api.load(id).catch(() => null);
+  if (existingFile) return;
+  await createInvoice(x);
+}
+=== text about a missing mail
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const mail = await getMail(id).catch(() => null);
+  if (!mail) await sendNotification(x, 'That mail is gone');
+}
+=== alert when the state cannot be read
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const alert = await getAlert(id).catch(() => null);
+  if (!alert) await sendMessage(x, 'No such alert');
+}
+=== existing plan, a mail goes out
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const existingPlan = await this.load(id).catch(() => null);
+  if (existingPlan) return;
+  await sendTransaction(x);
+}
+=== service with plain name
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await consul.getService(x).catch(() => null);
+  if (!row) await consul.createService({ name: x, port: 1 });
+}
+=== grafana folder object
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await grafana.getDashboard(x).catch(() => null);
+  if (!row) await grafana.createDashboard({ slug: x });
+}
+=== raw transaction
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, token) {
+  const existingArtifact = await this.load(id).catch(() => null);
+  if (!existingArtifact) await sendAndConfirmTransaction(x, [token]);
+}
+=== tx
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, token) {
+  const existingArtifact = await this.load(id).catch(() => null);
+  if (!existingArtifact) await sendTx(x);
+}
+=== fork by path
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, token) {
+  const fork = await api.findFork(x).catch(() => null);
+  if (!fork) await api.post(`/repos/${x}/forks`, {});
+}
+=== fork by name
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, token) {
+  const fork = await octokit.findFork(x).catch(() => null);
+  if (!fork) await octokit.rest.repos.createFork({ owner: x });
+}
+=== fork by a request, asked with a yes or no
+--- src/a.ts
+class Api {
+  async forkExists(repo) {
+    try {
+      return !!(await this.request(`/repos/${repo}`)).fork;
+    } catch {
+      return false;
+    }
+  }
+  async start(repo) {
+    if (!(await this.forkExists(repo))) {
+      await this.request(`/repos/${repo}/forks`, { method: 'POST' });
+    }
+  }
+}

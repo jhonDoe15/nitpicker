@@ -28,7 +28,7 @@ fn findings(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &
         let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
         let shown = path.to_string_lossy().into_owned();
         let (names, lone_returns) = Default::default();
-        let file = SourceFile { path: shown, text: text.to_string(), tree, names, lone_returns };
+        let file = SourceFile { path: shown, text: text.to_string(), tree, names, lone_returns, above: Default::default() };
         rule.check(&file, &mut found);
     }
     let project: Box<crate::engine::Project> = Box::new(());

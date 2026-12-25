@@ -10,7 +10,6 @@ import { startWorkerPool } from './worker-pool.mts';
 
 const WORKER = path.join(import.meta.dirname, 'test-support/echo-worker.mts');
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-worker-pool-'));
-const progress: string[] = [];
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
@@ -24,7 +23,7 @@ function launchOf(name: string) {
   return { label: name, job };
 }
 
-function pool() {
+function pool(progress: string[] = []) {
   return startWorkerPool({
     workerScript: WORKER,
     environment: process.env,
@@ -34,7 +33,8 @@ function pool() {
 
 describe('project worker pool', () => {
   it('runs package jobs one after another in the same worker', async () => {
-    const workers = pool();
+    const progress: string[] = [];
+    const workers = pool(progress);
     const first = await workers.run(launchOf('web'));
     const second = await workers.run(launchOf('api'));
     await workers.close();
