@@ -1,0 +1,447 @@
+== a method of the project that never returns
+struct Out;
+impl Out { fn fatal(&self, m: &str) -> ! { panic!("{m}") } }
+pub async fn a(pool: &PgPool, id: i64, out: &Out) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    match sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await {
+        Ok(_) => {}
+        Err(e) => out.fatal(&e.to_string()),
+    }
+    tx.commit().await?;
+    Ok(())
+}
+== failure read after the commit in a handler
+pub async fn a(pool: &PgPool, id: i64) -> StatusCode {
+    let Ok(mut tx) = pool.begin().await else { return StatusCode::BAD_GATEWAY };
+    let one = sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await;
+    let two = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    let done = tx.commit().await;
+    if one.is_ok() && two.is_ok() && done.is_ok() { StatusCode::OK } else { StatusCode::BAD_GATEWAY }
+}
+== after the commit, if else tail, err first
+pub async fn a(pool: &PgPool, id: i64) -> StatusCode {
+    let Ok(mut tx) = pool.begin().await else { return StatusCode::BAD_GATEWAY };
+    let one = sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await;
+    let two = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    let _ = tx.commit().await;
+    if one.is_err() || two.is_err() { return StatusCode::BAD_GATEWAY; }
+    StatusCode::OK
+}
+== single result asked after the commit
+pub async fn a(pool: &PgPool, id: i64) -> StatusCode {
+    let Ok(mut tx) = pool.begin().await else { return StatusCode::BAD_GATEWAY };
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await.unwrap();
+    let two = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    let _ = tx.commit().await;
+    if two.is_ok() { StatusCode::OK } else { StatusCode::BAD_GATEWAY }
+}
+== if let after the commit
+pub async fn a(pool: &PgPool, id: i64) -> StatusCode {
+    let Ok(mut tx) = pool.begin().await else { return StatusCode::BAD_GATEWAY };
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await.unwrap();
+    let two = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    let _ = tx.commit().await;
+    if let Err(e) = two { return StatusCode::BAD_GATEWAY; }
+    StatusCode::OK
+}
+== match after the commit
+pub async fn a(pool: &PgPool, id: i64) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let two = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await?;
+    if two.is_err() { anyhow::bail!("no note"); }
+    Ok(())
+}
+== bool answer after the commit
+pub async fn a(pool: &PgPool, id: i64) -> sqlx::Result<bool> {
+    let mut tx = pool.begin().await?;
+    let one = sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await;
+    let two = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await?;
+    Ok(one.is_ok() && two.is_ok())
+}
+== the other write is in a branch that has returned
+pub async fn a(pool: &PgPool, id: i64, good: bool) -> sqlx::Result<bool> {
+    let mut tx = pool.begin().await?;
+    if good {
+        sqlx::query("UPDATE cards SET tries = 0 WHERE id = $1").bind(id).execute(&mut *tx).await?;
+        tx.commit().await?;
+        return Ok(true);
+    }
+    let _ = sqlx::query("UPDATE cards SET tries = tries + 1 WHERE id = $1").bind(id).execute(&mut *tx).await;
+    tx.commit().await?;
+    Ok(false)
+}
+== the same in a helper
+pub async fn a(pool: &PgPool, id: i64) -> sqlx::Result<bool> {
+    let mut tx = pool.begin().await?;
+    let done = verify(&mut tx, id, true).await?;
+    tx.commit().await?;
+    Ok(done)
+}
+async fn verify(tx: &mut PgConnection, id: i64, good: bool) -> sqlx::Result<bool> {
+    if good {
+        let _ = sqlx::query("UPDATE cards SET tries = 0 WHERE id = $1").bind(id).execute(&mut *tx).await;
+        return Ok(true);
+    }
+    let _ = sqlx::query("UPDATE cards SET tries = tries + 1 WHERE id = $1").bind(id).execute(&mut *tx).await;
+    Ok(false)
+}
+== continue in place of return
+pub async fn a(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    for id in ids {
+        let mut tx = pool.begin().await?;
+        if *id == 0 {
+            sqlx::query("DELETE FROM cards").execute(&mut *tx).await?;
+            tx.commit().await?;
+            continue;
+        }
+        let _ = sqlx::query("UPDATE cards SET tries = tries + 1 WHERE id = $1").bind(id).execute(&mut *tx).await;
+        tx.commit().await?;
+    }
+    Ok(())
+}
+== match arm that returned
+pub async fn a(pool: &PgPool, kind: Kind) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    match kind {
+        Kind::One => { sqlx::query("DELETE FROM cards").execute(&mut *tx).await?; return tx.commit().await; }
+        Kind::Two => {}
+    }
+    let _ = sqlx::query("UPDATE cards SET tries = tries + 1").execute(&mut *tx).await;
+    tx.commit().await
+}
+== savepoint in a wrapped formatted text
+## sqlx = { version = "0.9", features = ["postgres"] }
+pub async fn a(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    for id in ids {
+        sqlx::query(sqlx::AssertSqlSafe(format!("SAVEPOINT sp_{id}"))).execute(&mut *tx).await?;
+        if sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await.is_err() {
+            sqlx::query(sqlx::AssertSqlSafe(format!("ROLLBACK TO SAVEPOINT sp_{id}"))).execute(&mut *tx).await?;
+        }
+    }
+    tx.commit().await
+}
+== savepoint helpers with neutral names
+pub async fn a(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    for id in ids {
+        sp_begin(&mut tx, "s").await;
+        let ok = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await.is_ok();
+        sp_end(&mut tx, "s", ok).await;
+    }
+    tx.commit().await
+}
+async fn sp_begin(tx: &mut Transaction<'_, Postgres>, name: &str) -> bool {
+    sqlx::query(&format!("SAVEPOINT {name}")).execute(&mut **tx).await.is_ok()
+}
+async fn sp_end(tx: &mut Transaction<'_, Postgres>, name: &str, ok: bool) {
+    if !ok { let _ = sqlx::query(&format!("ROLLBACK TO SAVEPOINT {name}")).execute(&mut **tx).await; }
+    let _ = sqlx::query(&format!("RELEASE SAVEPOINT {name}")).execute(&mut **tx).await;
+}
+== savepoint helpers with a wrapped formatted text
+## sqlx = { version = "0.9", features = ["postgres"] }
+pub async fn a(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    sp_end(&mut tx, "s", true).await;
+    tx.commit().await
+}
+async fn sp_end(tx: &mut Transaction<'_, Postgres>, name: &str, ok: bool) {
+    if !ok { let _ = sqlx::query(sqlx::AssertSqlSafe(format!("ROLLBACK TO SAVEPOINT {name}"))).execute(&mut **tx).await; }
+    let _ = sqlx::query(sqlx::AssertSqlSafe(format!("RELEASE SAVEPOINT {name}"))).execute(&mut **tx).await;
+}
+== a match in the failure arm, every arm gives an error (helper)
+pub async fn a(pool: &PgPool, id: i64) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    note(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(())
+}
+async fn note(tx: &mut PgConnection, id: i64) -> Result<(), StoreError> {
+    match sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await {
+        Ok(_) => Ok(()),
+        Err(sqlx::Error::Database(e)) => match e.code().as_deref() {
+            Some("23505") => Err(StoreError::Twice),
+            _ => Err(StoreError::Other(sqlx::Error::Database(e))),
+        },
+        Err(e) => Err(StoreError::Other(e)),
+    }
+}
+== the inner match in a closure
+## diesel = { version = "2.2", features = ["postgres"] }
+pub fn a(conn: &mut PgConnection, order: &NewOrder) -> Result<(), StoreError> {
+    conn.transaction(|conn| {
+        diesel::insert_into(orders::table).values(order).execute(conn)?;
+        match diesel::insert_into(notes::table).values(order).execute(conn) {
+            Ok(_) => Ok(()),
+            Err(e) => match e {
+                diesel::result::Error::DatabaseError(k, _) => Err(StoreError::Kind(k)),
+                other => Err(StoreError::Other(other)),
+            },
+        }
+    })
+}
+== the inner match in a match with a question mark
+pub async fn a(pool: &PgPool, id: i64) -> Result<(), StoreError> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let row = match sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await {
+        Ok(row) => Ok(row),
+        Err(e) => match e {
+            sqlx::Error::Database(_) => Err(StoreError::Twice),
+            _ => Err(StoreError::Other),
+        },
+    }?;
+    log(row);
+    tx.commit().await?;
+    Ok(())
+}
+== an error made by into or a function
+pub async fn a(pool: &PgPool, id: i64) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    note(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(())
+}
+async fn note(tx: &mut PgConnection, id: i64) -> Result<(), StoreError> {
+    match sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await {
+        Ok(_) => Ok(()),
+        Err(e) => store_failure(e),
+    }
+}
+fn store_failure(e: sqlx::Error) -> Result<(), StoreError> { Err(StoreError::Other(e)) }
+== the later statement always runs because the value was set
+pub async fn a(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    let mut last = None;
+    for id in ids {
+        sqlx::query("INSERT INTO items VALUES ($1)").bind(id).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await.unwrap_or_else(|e| { warn(e); Default::default() });
+        last = Some(id);
+    }
+    if let Some(last) = last {
+        sqlx::query("UPDATE marks SET last = $1").bind(last).execute(&mut *tx).await?;
+    }
+    tx.commit().await
+}
+== a function of another file that never returns
+pub async fn place(pool: &PgPool, id: i64) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    if let Err(error) = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await {
+        give_up(&error.to_string());
+    }
+    let Ok(plan) = sqlx::query("SELECT name FROM plans").fetch_one(&mut *tx).await else { crate::out::give_up("no plan") };
+    show(plan);
+    sqlx::query("INSERT INTO tags VALUES ($1)").bind(id).execute(&mut *tx).await.unwrap_or_else(|error| give_up(&error));
+    tx.commit().await?;
+    Ok(())
+}
+@@ src/out.rs
+pub fn give_up(message: &str) -> ! {
+    eprintln!("{message}");
+    std::process::exit(1)
+}
+== support for tests in a folder of the sources
+pub mod tests;
+@@ src/tests/load.rs
+pub async fn load(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== a tests module behind a feature
+#[cfg(feature = "test-utils")]
+pub mod tests {
+    pub async fn load(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+        let mut tx = pool.begin().await?;
+        sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+        let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+        tx.commit().await
+    }
+}
+== the later statement always runs because something was noted
+pub async fn load(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    let mut count = 0;
+    let mut has_any = false;
+    for id in ids {
+        sqlx::query("INSERT INTO items VALUES ($1)").bind(id).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await.ok();
+        count += 1;
+        has_any = true;
+    }
+    if count > 0 {
+        sqlx::query("UPDATE marks SET count = $1").bind(count).execute(&mut *tx).await?;
+    }
+    if has_any {
+        tracing::info!("done");
+    }
+    tx.commit().await
+}
+== the savepoint is released and the failure of that is passed on
+pub async fn load(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO items VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    note(&mut tx, id).await;
+    sqlx::query("SAVEPOINT later").execute(&mut *tx).await?;
+    tx.commit().await
+}
+async fn note(tx: &mut PgConnection, id: i64) {
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+}
+== the failure is turned into a response after the commit
+pub async fn a(pool: &PgPool, id: i64) -> Response {
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await.unwrap();
+    let two = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await.unwrap();
+    match two {
+        Ok(_) => StatusCode::OK.into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+== the commit and the result are asked in one condition
+pub async fn a(pool: &PgPool, id: i64) -> Outcome {
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await.unwrap();
+    let two = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    if tx.commit().await.is_err() || two.is_err() { return Outcome::Failed; }
+    Outcome::Done
+}
+== a handler in a closure answers with a value after the commit
+pub fn routes(pool: PgPool) -> Router {
+    Router::new().route("/", post(move || async move {
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("INSERT INTO orders VALUES (1)").execute(&mut *tx).await.unwrap();
+        let two = sqlx::query("INSERT INTO notes VALUES (1)").execute(&mut *tx).await;
+        tx.commit().await.unwrap();
+        match two {
+            Ok(_) => StatusCode::OK,
+            Err(_) => StatusCode::BAD_GATEWAY,
+        }
+    }))
+}
+== call in condition
+pub async fn a(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    for id in ids {
+        if !allowed(&mut tx, *id).await { refuse(&mut tx, *id).await?; continue; }
+        refuse(&mut tx, *id).await?;
+    }
+    tx.commit().await
+}
+async fn allowed(tx: &mut PgConnection, id: i64) -> bool { let n = names(tx, id).await; !n.is_empty() }
+async fn direct(tx: &mut PgConnection, id: i64) -> bool { let n: Vec<i64> = sqlx::query_scalar("SELECT id FROM n").fetch_all(&mut *tx).await.unwrap_or_default(); !n.is_empty() }
+async fn names(tx: &mut PgConnection, id: i64) -> Vec<i64> { sqlx::query_scalar("SELECT id FROM n WHERE id = $1").bind(id).fetch_all(&mut *tx).await.unwrap_or_default() }
+async fn refuse(tx: &mut PgConnection, id: i64) -> sqlx::Result<()> { sqlx::query("INSERT INTO r VALUES ($1)").bind(id).execute(&mut *tx).await?; Ok(()) }
+== names in condition
+pub async fn a(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    for id in ids {
+        if names(&mut tx, *id).await.is_empty() { refuse(&mut tx, *id).await?; continue; }
+        refuse(&mut tx, *id).await?;
+    }
+    tx.commit().await
+}
+async fn allowed(tx: &mut PgConnection, id: i64) -> bool { let n = names(tx, id).await; !n.is_empty() }
+async fn direct(tx: &mut PgConnection, id: i64) -> bool { let n: Vec<i64> = sqlx::query_scalar("SELECT id FROM n").fetch_all(&mut *tx).await.unwrap_or_default(); !n.is_empty() }
+async fn names(tx: &mut PgConnection, id: i64) -> Vec<i64> { sqlx::query_scalar("SELECT id FROM n WHERE id = $1").bind(id).fetch_all(&mut *tx).await.unwrap_or_default() }
+async fn refuse(tx: &mut PgConnection, id: i64) -> sqlx::Result<()> { sqlx::query("INSERT INTO r VALUES ($1)").bind(id).execute(&mut *tx).await?; Ok(()) }
+== as the public case: a pass that refuses and goes on
+pub async fn a(pool: &PgPool, list: &[Effect]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    step(&mut tx, list).await?;
+    tx.commit().await
+}
+async fn step(tx: &mut PgConnection, list: &[Effect]) -> sqlx::Result<()> {
+    for effect in list {
+        match effect {
+            Effect::Run { retry } => {
+                let fences = if retry.is_some() {
+                    if !allowed(tx, 1).await {
+                        refuse(tx, 1).await?;
+                        continue;
+                    }
+                    let Some(f) = fences(tx, 1).await? else {
+                        refuse(tx, 1).await?;
+                        continue;
+                    };
+                    Some(f)
+                } else { None };
+                refuse(tx, 2).await?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+async fn allowed(tx: &mut PgConnection, id: i64) -> bool { let n = names(tx, id).await; !n.is_empty() }
+async fn names(tx: &mut PgConnection, id: i64) -> Vec<i64> { sqlx::query_scalar("SELECT id FROM n WHERE id = $1").bind(id).fetch_all(&mut *tx).await.unwrap_or_default() }
+async fn refuse(tx: &mut PgConnection, id: i64) -> sqlx::Result<()> { sqlx::query("INSERT INTO r VALUES ($1)").bind(id).execute(&mut *tx).await?; Ok(()) }
+async fn fences(tx: &mut PgConnection, id: i64) -> sqlx::Result<Option<i64>> { sqlx::query_scalar("SELECT id FROM f").fetch_optional(&mut *tx).await }
+== as C1, a value set on the way
+pub async fn a(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    let mut last: Option<i64> = None;
+    let mut found = Vec::new();
+    for id in ids {
+        sqlx::query("INSERT INTO runs VALUES ($1)").bind(id).execute(&mut *tx).await?;
+        found.push(*id);
+        last = Some(*id);
+    }
+    if !found.is_empty() {
+        settle(&mut tx, &found).await.unwrap_or_else(|e| warn!("{e}"));
+    }
+    if let Some(id) = last {
+        sqlx::query("UPDATE marks SET at = $1").bind(id).execute(&mut *tx).await?;
+    }
+    tx.commit().await
+}
+async fn settle(tx: &mut PgConnection, ids: &[i64]) -> sqlx::Result<()> { sqlx::query("INSERT INTO s VALUES ($1)").bind(ids).execute(&mut *tx).await?; Ok(()) }
+== a setting whose text has a name, in a helper, and only reads
+pub async fn stats(pool: &PgPool, tenant: &Tenant) -> anyhow::Result<i64> {
+    let mut tx = pool.begin().await?;
+    tenant.apply(&mut *tx).await?;
+    let total: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM users").fetch_one(&mut *tx).await.unwrap_or((0,));
+    tx.commit().await?;
+    Ok(total.0)
+}
+impl Tenant {
+    pub async fn apply<'c, E>(&self, executor: E) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'c, Database = sqlx::Postgres>,
+    {
+        let query = format!("SET LOCAL app.tenant = '{}';", self.id);
+        sqlx::query(&query).execute(executor).await?;
+        Ok(())
+    }
+}
+== a response built by a call after the commit, in let
+pub async fn a(pool: &PgPool, ids: &[i64], c: bool) -> sqlx::Result<Reply> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let two = sqlx::query("UPDATE cards SET tries = 1").execute(&mut *tx).await;
+    tx.commit().await?;
+    let answer = match two { Ok(_) => Reply::good(), Err(e) => Reply::failed(e.to_string()) };
+    Ok(answer)
+}
+== commit and result in one condition, positive
+pub async fn a(pool: &PgPool, ids: &[i64], c: bool) -> sqlx::Result<bool> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let two = sqlx::query("UPDATE cards SET tries = 1").execute(&mut *tx).await;
+    if tx.commit().await.is_ok() && two.is_ok() { return Ok(true); }
+    Ok(false)
+}

@@ -60,12 +60,29 @@ fn is_recursive(function: Node) -> bool {
     }
 }
 
+fn is_handler_name(name: &str) -> bool {
+    name.strip_prefix("on").is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()))
+}
+
+fn is_handler_value(function: Node) -> bool {
+    let Some(parent) = outer_of(function).parent() else { return false };
+    let name = match parent.kind() {
+        "JSXExpressionContainer" => parent.parent().filter(|attribute| attribute.is("JSXAttribute")).and_then(|attribute| attribute.node("name")),
+        "Property" => parent.node("key").filter(|key| key.is("Identifier")),
+        _ => None,
+    };
+    name.and_then(|name| name.name()).is_some_and(|name| is_handler_name(&name))
+}
+
 fn role_of(node: Node, child: Node, recursion: bool) -> Option<Role> {
     if repeats_child(node, child) {
         return Some(Role::Loop);
     }
     if !is_function(node) {
         return None;
+    }
+    if is_handler_value(node) {
+        return Some(Role::Handler);
     }
     match callback_role(node) {
         Some(Called::Callback) => Some(Role::Callback),
