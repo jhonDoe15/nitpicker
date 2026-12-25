@@ -563,6 +563,15 @@
                         "structure/stale-prop-copy",
                         "lossy-json-type",
                         "structure/lossy-json-type",
+                        "failed-read-as-empty",
+                        "structure/failed-read-as-empty",
+                        "rescanned-stream-text",
+                        "structure/rescanned-stream-text",
+                        "overwritten-optional-spread",
+                        "structure/overwritten-optional-spread",
+                        "overwritten-merge",
+                        "structure/overwritten-merge",
+                        "no-imported-state-change",
                         "skipped-request-validation",
                         "structure/skipped-request-validation"
                       ]
@@ -678,7 +687,7 @@
               "enum": ["oxlint", "eslint"]
             },
             "typedLinter": {
-              "description": "\"tsgolint\" runs the type-aware lint rules of oxlint (the default); \"tsrs\" runs them in the linter inside tsrs, which is faster and still a release candidate",
+              "description": "\"tsrs\" runs the type-aware lint rules of oxlint in the linter inside tsrs (the default, except on Windows, with \"compiler\": \"tsgo\", and where nitpicker's engine cannot check its reports); \"tsgolint\" runs them in tsgolint",
               "enum": ["tsgolint", "tsrs"]
             },
             "precedence": {
@@ -1826,6 +1835,11 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "failed-read-as-empty",
+                    "rescanned-stream-text",
+                    "overwritten-optional-spread",
+                    "overwritten-merge",
+                    "no-imported-state-change",
                     "skipped-request-validation"
                   ]
                 }
@@ -2134,6 +2148,11 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "failed-read-as-empty",
+                    "rescanned-stream-text",
+                    "overwritten-optional-spread",
+                    "overwritten-merge",
+                    "no-imported-state-change",
                     "skipped-request-validation"
                   ]
                 }
@@ -2292,6 +2311,15 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "failed-read-as-empty",
+                          "structure/failed-read-as-empty",
+                          "rescanned-stream-text",
+                          "structure/rescanned-stream-text",
+                          "overwritten-optional-spread",
+                          "structure/overwritten-optional-spread",
+                          "overwritten-merge",
+                          "structure/overwritten-merge",
+                          "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
                         ]
@@ -2706,6 +2734,15 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "failed-read-as-empty",
+                          "structure/failed-read-as-empty",
+                          "rescanned-stream-text",
+                          "structure/rescanned-stream-text",
+                          "overwritten-optional-spread",
+                          "structure/overwritten-optional-spread",
+                          "overwritten-merge",
+                          "structure/overwritten-merge",
+                          "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
                         ]
@@ -3016,6 +3053,7 @@
                             "effects/StaticIoAccess",
                             "effects/EntityReloadedAfterBulkUpdate",
                             "effects/AsyncReadBeforeCommit",
+                            "effects/LostUpdate",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
@@ -3829,7 +3867,9 @@
                             "repeated-condition",
                             "structure/repeated-condition",
                             "unused-dependency",
-                            "dead-code/unused-dependency"
+                            "dead-code/unused-dependency",
+                            "package-cycle",
+                            "coupling/package-cycle"
                           ]
                         },
                         { "pattern": "^(?:clippy|rustc)/[\\s\\S]" }
@@ -4267,6 +4307,15 @@
         "structure/stale-prop-copy",
         "lossy-json-type",
         "structure/lossy-json-type",
+        "failed-read-as-empty",
+        "structure/failed-read-as-empty",
+        "rescanned-stream-text",
+        "structure/rescanned-stream-text",
+        "overwritten-optional-spread",
+        "structure/overwritten-optional-spread",
+        "overwritten-merge",
+        "structure/overwritten-merge",
+        "no-imported-state-change",
         "skipped-request-validation",
         "structure/skipped-request-validation"
       ]

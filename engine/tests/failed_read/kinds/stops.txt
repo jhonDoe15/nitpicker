@@ -1,0 +1,329 @@
+=== logAndThrow arrow
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch((e) => logAndThrow(e));
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== logAndRethrow clause
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  try {
+    sessions = await listSessions(id);
+  } catch (e) {
+    logAndRethrow(e);
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== redirect stops
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+import { redirect } from 'next/navigation';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (sessions.length === 0) redirect('/error');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== notFound stops
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+import { notFound } from 'next/navigation';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (!sessions.length) notFound();
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== invariant stops
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+import invariant from 'tiny-invariant';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  invariant(sessions.length > 0, 'no sessions');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== assert stops
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+import assert from 'node:assert';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  assert(sessions.length);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== process.exit
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (!sessions.length) process.exit(1);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== own function that never returns
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+function fail(m: string): never {
+  throw new Error(m);
+}
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (!sessions.length) fail('none');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== empty prefs refused
+--- src/a.ts
+export async function f(id, theme) {
+  const prefs = await getPreferences(id).catch(() => ({}));
+  if (Object.keys(prefs).length === 0) throw new Error('no');
+  await savePreferences(id, { ...prefs, theme });
+}
+=== couldLoad member
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function sessionsOf(id) {
+  try {
+    return { items: await listSessions(id), couldLoad: true };
+  } catch {
+    return { items: [], couldLoad: false };
+  }
+}
+export async function f(id) {
+  const { items, couldLoad } = await sessionsOf(id);
+  if (!couldLoad) throw new Error('x');
+  for (const s of items) await revokeSession(s.id);
+  return { ok: true };
+}
+=== tuple
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function sessionsOf(id) {
+  try {
+    return [await listSessions(id), null];
+  } catch (e) {
+    return [[], e];
+  }
+}
+export async function f(id) {
+  const [items, error] = await sessionsOf(id);
+  if (error) throw error;
+  for (const s of items) await revokeSession(s.id);
+  return { ok: true };
+}
+=== rethrow after log unless 404
+--- src/a.ts
+export async function f(email) {
+  const customer = await getCustomer(email).catch((e) => {
+    if (e.status !== 404) throw e;
+    return null;
+  });
+  return customer ?? createCustomer(email);
+}
+=== retried in a loop
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = null;
+  for (let i = 0; i < 3 && !sessions; i++) sessions = await listSessions(id).catch(() => null);
+  if (!sessions) throw new Error('x');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== result is checked again
+--- src/a.ts
+import { db, listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  for (const s of sessions) await revokeSession(s.id);
+  const left = await db.session.count({ where: { user: id } });
+  if (left > 0) throw new Error('left');
+  return { ok: true };
+}
+=== switch on result
+--- src/a.ts
+export async function f(id) {
+  const order = await getOrder(id).catch(() => null);
+  switch (order) {
+    case null:
+      throw new Error('x');
+    default:
+      await createOrder({ copy: order });
+  }
+}
+=== trpc error
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (!sessions.length) throw new TRPCError({ code: 'NOT_FOUND' });
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== redirect returned by return
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (!sessions.length) return redirect('/x');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== catch of the create looks it up again
+--- src/a.ts
+import { fetchThread, createThread } from './lib';
+const findThread = async (id) => {
+  try {
+    return (await fetchThread(id)).id;
+  } catch {}
+  return undefined;
+};
+export async function f(id) {
+  try {
+    const existing = await findThread(id);
+    if (existing) return existing;
+    const made = await createThread(id, { name: 'x' });
+    return made.id;
+  } catch (error) {
+    const refetched = await findThread(id);
+    if (refetched) return refetched;
+    throw error;
+  }
+}
+=== stop forbidden()
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (sessions.length === 0) forbidden();
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== stop unauthorized()
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (sessions.length === 0) unauthorized();
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== stop Deno.exit(1)
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (sessions.length === 0) Deno.exit(1);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== stop throwNotFound()
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (sessions.length === 0) throwNotFound();
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== check assert.ok(sessions.length > 0)
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  assert.ok(sessions.length > 0);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== check assertNotEmpty(sessions)
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  assertNotEmpty(sessions);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== check invariant(sessions.length)
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  invariant(sessions.length);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== check assert.notEqual(sessions.length, 0)
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  assert.notEqual(sessions.length, 0);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== arrow never
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+const die = (m) => {
+  console.error(m);
+  process.exit(1);
+};
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (!sessions.length) die('x');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== bail class
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+class A {
+  bail(m) {
+    throw new Error(m);
+  }
+  async f(id) {
+    const sessions = await listSessions(id).catch(() => []);
+    if (!sessions.length) this.bail('x');
+    for (const s of sessions) await revokeSession(s.id);
+    return { ok: true };
+  }
+}
+=== reportAndThrow
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = [];
+  try {
+    sessions = await listSessions(id);
+  } catch (e) {
+    reportAndThrow(e);
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== own rethrow
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+function logFailure(e) {
+  console.error(e);
+  throw e;
+}
+export async function f(id) {
+  let sessions = [];
+  try {
+    sessions = await listSessions(id);
+  } catch (e) {
+    logFailure(e);
+  }
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}

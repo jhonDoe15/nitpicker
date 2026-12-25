@@ -4,10 +4,12 @@
 //! external library. Ported from the compiler's `moduleNameResolver.ts`, so that every engine rule that follows an
 //! import reads the file the TypeScript rule reads.
 pub mod config;
+mod extends;
 mod files;
 pub mod json;
 mod packages;
 pub mod paths;
+pub mod strictness;
 
 use config::Options;
 

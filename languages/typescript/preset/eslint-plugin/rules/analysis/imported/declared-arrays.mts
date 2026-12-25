@@ -1,5 +1,6 @@
-import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
+import { chainEnd } from '../../../../../../../shared/traversal.mts';
 import { isFunctionNode } from '../constant-resolution.mts';
 import { buildsArray } from '../static-shapes.mts';
 import {
@@ -12,7 +13,8 @@ import {
 } from '../../typed/node-views.mts';
 import type { FunctionNode } from '../../typed/syntax-views.mts';
 import { EMPTY_TYPES, LIST_TYPE_NAMES } from './declared-types.mts';
-import { constantValue, declarationAt, type Place } from './source-modules.mts';
+import { isConstAssertion, memberStep, propertyValue } from './member-steps.mts';
+import { declarationAt, functionAt, valueAt, type Place } from './source-modules.mts';
 
 type Candidate = Place & { readonly awaited: boolean };
 type Shape = 'array' | 'other' | readonly Candidate[];
@@ -24,7 +26,6 @@ type Wrapper =
   | TSESTree.TSSatisfiesExpression
   | TSESTree.TSTypeAssertion;
 
-const { DefinitionType } = TSESLint.Scope;
 const ARRAY = 'array';
 const OTHER = 'other';
 const MAX_CANDIDATES = 200;
@@ -63,7 +64,7 @@ function referenceShape(candidate: Candidate, type: TSESTree.TSTypeReference): S
   if (LIST_TYPE_NAMES.has(nameOf(type.typeName))) {
     return ARRAY;
   }
-  const alias = declarationAt(candidate.module, type.typeName);
+  const alias = declarationAt(candidate.module, type.typeName, 'type');
   return alias?.definition.node.type === AST_NODE_TYPES.TSTypeAliasDeclaration
     ? [{ ...candidate, module: alias.module, node: alias.definition.node.typeAnnotation }]
     : OTHER;
@@ -117,24 +118,38 @@ function callShape(candidate: Candidate, call: TSESTree.CallExpression): Shape {
   if (buildsArray(candidate.module, call)) {
     return ARRAY;
   }
-  const declaration = declarationAt(candidate.module, call.callee);
-  const called =
-    declaration?.definition.type === DefinitionType.FunctionName
-      ? declaration.definition.node
-      : declaration && constantValue(declaration);
-  return declaration !== undefined && isFunctionNode(called)
-    ? returnedShape({ ...candidate, module: declaration.module }, called)
+  const called = functionAt(candidate.module, call.callee);
+  return called !== undefined && isFunctionNode(called.node)
+    ? returnedShape({ ...candidate, module: called.module }, called.node)
     : OTHER;
 }
 
-function nameShape(candidate: Candidate, identifier: TSESTree.Identifier): Shape {
-  const declaration = declarationAt(candidate.module, identifier);
-  const name = declaration?.definition.name;
-  if (declaration === undefined || name?.type !== AST_NODE_TYPES.Identifier) {
-    return OTHER;
+function literalOf(node: TSESTree.Node): TSESTree.Node {
+  return chainEnd<TSESTree.Node>(node, (current) =>
+    current.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+    (current.type === AST_NODE_TYPES.TSAsExpression && isConstAssertion(current))
+      ? current.expression
+      : undefined,
+  );
+}
+
+function memberShape(candidate: Candidate, member: TSESTree.MemberExpression): Shape {
+  const holder = valueAt(candidate.module, member.object);
+  const node = holder && propertyValue(literalOf(holder.node), memberStep(member));
+  return holder === undefined || node === undefined
+    ? OTHER
+    : [{ ...candidate, module: holder.module, node }];
+}
+
+function namedShape(
+  candidate: Candidate,
+  name: TSESTree.Identifier | TSESTree.MemberExpression,
+): Shape {
+  const place = valueAt(candidate.module, name);
+  if (place !== undefined) {
+    return [{ ...candidate, module: place.module, node: place.node }];
   }
-  const value = name.typeAnnotation?.typeAnnotation ?? constantValue(declaration);
-  return value === undefined ? OTHER : [{ ...candidate, module: declaration.module, node: value }];
+  return name.type === AST_NODE_TYPES.MemberExpression ? memberShape(candidate, name) : OTHER;
 }
 
 function valueShape(candidate: Candidate): Shape {
@@ -142,8 +157,8 @@ function valueShape(candidate: Candidate): Shape {
   if (node.type === AST_NODE_TYPES.ArrayExpression) {
     return ARRAY;
   }
-  if (node.type === AST_NODE_TYPES.Identifier) {
-    return nameShape(candidate, node);
+  if (node.type === AST_NODE_TYPES.Identifier || node.type === AST_NODE_TYPES.MemberExpression) {
+    return namedShape(candidate, node);
   }
   if (node.type === AST_NODE_TYPES.CallExpression) {
     return callShape(candidate, node);

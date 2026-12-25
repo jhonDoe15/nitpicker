@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathInside as untypedPathInside } from '../../../../../shared/filesystem.mts';
 import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import BROWSER_FRAMEWORKS from '../../../../../shared/library-behaviours/browser-frameworks.json' with { type: 'json' };
 import { SQL_LIBRARIES } from '../../eslint-plugin/rules/security/sql/no-sql-string-building.mts';
 import { codeExtensions } from '../../layout.mts';
 import { nonProductionFolders } from '../../structure/reuse/reuse-paths.mts';
@@ -40,14 +41,6 @@ export const SECURITY_RULES = [
   'nitpicker/require-http-timeout',
 ];
 
-const BROWSER_FRAMEWORKS = new Set([
-  'react',
-  'preact',
-  'vue',
-  'svelte',
-  'solid-js',
-  '@angular/core',
-]);
 const SUPPORT_FOLDERS = [...nonProductionFolders(), 'test-support', '.storybook', 'mocks'];
 const SUPPORT_FILES = ['setupTests', 'setup-tests', 'test-setup', 'vitest.setup', 'jest.setup'];
 const DEFAULTS_SEARCH = 'defaults\\.timeout|setGlobalDispatcher';
@@ -130,7 +123,7 @@ export function securityFactsFor(
     ? packageMajorOf(projectRoot, 'node-fetch')
     : undefined;
   return {
-    browser: names.some((name) => BROWSER_FRAMEWORKS.has(name)),
+    browser: names.some((name) => BROWSER_FRAMEWORKS.includes(name)),
     sqlLibrary: SQL_LIBRARIES.find((name) => names.includes(name)),
     yamlMajor: names.includes('js-yaml') ? packageMajorOf(projectRoot, 'js-yaml') : undefined,
     nodeFetchTimeout: nodeFetch === undefined || nodeFetch < FIRST_NODE_FETCH_WITHOUT_TIMEOUT,
@@ -139,11 +132,11 @@ export function securityFactsFor(
 }
 
 export function httpClientOptions({ react, security = {} }: SecurityScope): {
-  fetch: boolean;
+  fetch: true | 'server-code';
   nodeFetchTimeout: boolean;
 } {
   return {
-    fetch: !(react || security.browser === true),
+    fetch: react || security.browser === true ? 'server-code' : true,
     nodeFetchTimeout: security.nodeFetchTimeout !== false,
   };
 }

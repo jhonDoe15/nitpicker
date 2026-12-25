@@ -33,6 +33,11 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   TypeScript projects).
 - Build an `Intl` formatter or an `Ajv` instance with fixed options once, at module scope or in a
   class field, not per call (`nitpicker/reusable-object-per-call`).
+- The same holds for a `zod` object schema made of fixed parts in a handler, loop, component or
+  hook, and for `Handlebars.compile`, `ejs.compile`, `_.template` and `MarkdownIt` with fixed
+  arguments. In a loop, a callback or a
+  comparator, use one `Intl` formatter or collator instead of `toLocaleString` or `localeCompare`
+  with options.
 - Test an environment variable for a value, not only for `undefined`: `if (!process.env.API_URL)`,
   `process.env.PORT || '3000'`, or a schema with `z.string().min(1)`. `API_URL=` gives `''`, which passes
   `!== undefined`, `in` and `??` (`nitpicker/no-undefined-only-env-check`).
@@ -73,6 +78,8 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   (`"$schema": "./node_modules/nitpicker/spec/config.schema.json"`)
   lets the editor flag a misspelled key or a value the run refuses; nitpicker ignores it. Keep it
   when you edit the file.
+- Return only fields that a caller reads (`structure/unread-result-field`), and add no parameter that every call
+  leaves out or passes as the same constant (`structure/needless-parameter`). Both fail.
 - Follow neighbouring signatures (parameter order, naming) and reuse helpers that exist. Match the
   module format of the files around you (ESM `import`/`export`, or CommonJS where the project is).
 - A file stays within 300 lines (a test file 500) and a line within 120 characters. A folder holds

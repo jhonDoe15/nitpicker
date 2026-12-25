@@ -123,6 +123,6 @@ pub fn check(context: &mut Context) {
             continue;
         }
         let group = Group { node, message, data: ("operator", operator), sites };
-        report_sites(context, &scope, &group, |collection| env.text(skipped(collection)).to_string(), RULE);
+        report_sites(context, &scope, &group, (&|collection| env.text(skipped(collection)).to_string(), RULE), None);
     }
 }

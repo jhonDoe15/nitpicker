@@ -127,6 +127,57 @@ pub fn called(view: &View, call: u32) -> Option<String> {
     if method || wrapped { None } else { resolved(view, call) }
 }
 
+fn method(view: &View, function: u32) -> bool {
+    let holder = view.parent(function).and_then(|list| view.parent(list));
+    holder.is_some_and(|holder| view.kind(holder) == "impl_item")
+}
+
+pub fn in_file(view: &View, function: u32) -> Option<String> {
+    let name = view.text(view.field(function, "name")?);
+    let namesakes = view.all().filter(|node| {
+        view.kind(*node) == "function_item" && view.field(*node, "name").is_some_and(|other| view.text(other) == name)
+    });
+    (namesakes.count() == 1).then(|| format!("{}#{name}", view.file.path))
+}
+
+pub fn called_in_file(view: &View, call: u32) -> Option<String> {
+    Namesakes::of(view).called(view, call)
+}
+
+pub struct Namesakes<'f>(HashMap<&'f str, Vec<u32>>);
+
+impl<'f> Namesakes<'f> {
+    pub fn of(view: &View<'f>) -> Namesakes<'f> {
+        let mut found: HashMap<&str, Vec<u32>> = HashMap::new();
+        for function in view.all().filter(|node| view.kind(*node) == "function_item") {
+            if let Some(name) = view.field(function, "name") {
+                found.entry(view.text(name)).or_default().push(function);
+            }
+        }
+        Namesakes(found)
+    }
+
+    pub fn in_file(&self, view: &View, function: u32) -> Option<String> {
+        let name = view.text(view.field(function, "name")?);
+        self.0.get(name).filter(|all| all.len() == 1).map(|_| format!("{}#{name}", view.file.path))
+    }
+
+    pub fn first(&self, name: &str) -> Option<u32> {
+        self.0.get(name).and_then(|all| all.first().copied())
+    }
+
+    pub fn called(&self, view: &View, call: u32) -> Option<String> {
+        let function = view.field(call, "function")?;
+        let free = view.kind(function) == "identifier";
+        let on_self = receiver(view, call).is_some_and(|on| view.text(on) == "self");
+        if !free && !on_self && !view.text(function).starts_with("Self::") {
+            return None;
+        }
+        let target = self.first(callee(view, call)?)?;
+        self.in_file(view, target).filter(|_| free != method(view, target))
+    }
+}
+
 #[derive(Default)]
 pub struct Holders(HashMap<u32, Option<String>>);
 

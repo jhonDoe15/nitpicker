@@ -105,6 +105,7 @@ describe('the dependencies a project declares', () => {
       normalized: 'psycopg',
       group: 'optional',
       file: 'pyproject.toml',
+      versions: '',
     });
   });
   it('reads Poetry dependencies and groups, leaving out python itself', () => {
@@ -420,8 +421,14 @@ describe('optional poetry dependencies and unclosed setup.py lists', () => {
     });
 
     expect(readPythonDependencies(root).dependencies).toEqual([
-      { name: 'rich', normalized: 'rich', group: 'optional', file: 'pyproject.toml' },
-      { name: 'mock', normalized: 'mock', group: 'dev', file: 'pyproject.toml' },
+      {
+        name: 'rich',
+        normalized: 'rich',
+        group: 'optional',
+        file: 'pyproject.toml',
+        versions: '1',
+      },
+      { name: 'mock', normalized: 'mock', group: 'dev', file: 'pyproject.toml', versions: '1' },
     ]);
   });
 

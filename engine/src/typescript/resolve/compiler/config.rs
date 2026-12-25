@@ -1,11 +1,10 @@
 //! The compiler options a `tsconfig.json` or `jsconfig.json` gives module resolution, read as
 //! `parseJsonConfigFileContent` reads them: `extends` chains, options made absolute against their own config,
 //! `${configDir}`, and an option that is there but has no usable value clearing what a parent set.
+use super::extends::{extended_file, extended_list};
 use super::json::{self, Json, insert};
 use super::paths;
-use oxc_resolver::{ResolveOptions, Resolver};
 use std::path::Path;
-use std::sync::OnceLock;
 
 const TEMPLATE: &str = "${configDir}";
 
@@ -24,6 +23,8 @@ pub struct Options {
     pub package_exports: Option<bool>,
     pub package_imports: Option<bool>,
     pub preserve_symlinks: bool,
+    /// An import that nothing uses stays, instead of being removed.
+    pub keeps_unused_imports: bool,
     pub unsure: Option<String>,
 }
 
@@ -67,7 +68,11 @@ fn converted(name: &str, value: &Json, base: &str) -> Option<Json> {
         "rootDirs" => text_list(false, true),
         "customConditions" => text_list(false, false),
         "moduleSuffixes" => text_list(true, false),
-        "resolvePackageJsonExports" | "resolvePackageJsonImports" | "preserveSymlinks" => match value {
+        "resolvePackageJsonExports"
+        | "resolvePackageJsonImports"
+        | "preserveSymlinks"
+        | "verbatimModuleSyntax"
+        | "preserveValueImports" => match value {
             Json::Bool(flag) => Json::Bool(*flag),
             _ => Json::Undefined,
         },
@@ -87,47 +92,6 @@ fn own_options(config: &Json, base: &str) -> Bag {
         insert(&mut bag, "pathsBasePath".into(), Json::Text(base.to_string()));
     }
     bag
-}
-
-/// How the compiler finds a config named like a package in `extends`: its `exports`, else the `tsconfig` field of
-/// its `package.json`, else its `tsconfig.json`.
-fn package_configs() -> &'static Resolver {
-    static PACKAGES: OnceLock<Resolver> = OnceLock::new();
-    PACKAGES.get_or_init(|| {
-        Resolver::new(ResolveOptions {
-            condition_names: vec!["node".into(), "import".into()],
-            extensions: vec![".json".into()],
-            main_fields: vec!["tsconfig".into()],
-            main_files: vec!["tsconfig".into()],
-            ..ResolveOptions::default()
-        })
-    })
-}
-
-/// The file an `extends` entry names, as `getExtendsConfigPath` finds it.
-fn extended_file(written: &str, base: &str) -> Option<String> {
-    let written = paths::slashes(written);
-    if paths::is_rooted(&written) || written.starts_with("./") || written.starts_with("../") {
-        let found = paths::absolute(&written, base);
-        if paths::file_exists(&found) || found.ends_with(".json") {
-            return Some(found);
-        }
-        let with_json = format!("{found}.json");
-        return paths::file_exists(&with_json).then_some(with_json);
-    }
-    if written.is_empty() {
-        return None;
-    }
-    let found = package_configs().resolve(Path::new(base), &written).ok()?;
-    Some(paths::slashes(&found.into_path_buf().to_string_lossy()))
-}
-
-fn extended_list(config: &Json) -> Vec<String> {
-    match config.get("extends") {
-        Some(Json::Text(one)) => vec![one.clone()],
-        Some(Json::List(many)) => many.iter().filter_map(Json::text).map(String::from).collect(),
-        _ => Vec::new(),
-    }
 }
 
 /// The options of one config with those of its parents under them; `None` for a parent that cannot be used.
@@ -226,6 +190,7 @@ pub fn options_of(bag: &Bag) -> Options {
         package_exports: flag("resolvePackageJsonExports"),
         package_imports: flag("resolvePackageJsonImports"),
         preserve_symlinks: flag("preserveSymlinks").unwrap_or(false),
+        keeps_unused_imports: flag("verbatimModuleSyntax").or(flag("preserveValueImports")).unwrap_or(false),
         unsure: None,
     }
 }
@@ -276,8 +241,7 @@ pub fn configured(file: &str) -> Options {
         Json::List(items) => items.iter().any(|item| item.text().is_none()),
         other => *other == Json::Null,
     };
-    let throws =
-        matches!(get(&bag, "paths"), Some(Json::Object(entries)) if entries.iter().any(|(_, targets)| unusable(targets)));
+    let throws = matches!(get(&bag, "paths"), Some(Json::Object(entries)) if entries.iter().any(|(_, targets)| unusable(targets)));
     Options { unsure: unsure.or_else(|| throws.then(|| file.to_string())), ..options_of(&bag) }
 }
 
@@ -292,6 +256,7 @@ fn unsure_in(file: &str, seen: &mut Vec<String>) -> Option<String> {
         return Some(file.to_string());
     }
     let base = paths::directory(file);
-    let parents: Vec<String> = extended_list(&read.value).iter().filter_map(|parent| extended_file(parent, &base)).collect();
+    let parents: Vec<String> =
+        extended_list(&read.value).iter().filter_map(|parent| extended_file(parent, &base)).collect();
     parents.iter().find_map(|parent| unsure_in(parent, seen))
 }

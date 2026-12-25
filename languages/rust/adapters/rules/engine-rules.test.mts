@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
-import { RUST_PRESET_RULE_IDS, RUST_TEST_RULE_IDS } from '../../reference/rule-entries.mts';
+import { RUST_PRESET_RULE_IDS, RUST_TEST_RULE_IDS } from '../../catalog/rules/rule-ids.mts';
 import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
 import type { RustContext, RustSource } from '../rust-types.mts';
 
@@ -87,6 +87,22 @@ describe('rustRuleFindings', () => {
       'Sliced. If the code is right as it is, add an exception with a reason to nitpicker.config.json.',
     );
     expect(rows[0]?.identity).toMatch(/^[0-9a-f]+:occurrence:1$/u);
+  });
+
+  it('lists an unused public item without failing the run', () => {
+    const found = ['no-unused-public-item', 'no-unchecked-byte-slice'].map((rule) => ({
+      file: 'src/lib.rs',
+      rule,
+      line: 1,
+      column: 4,
+      message: 'Found.',
+    }));
+    const rows = rustRuleFindings(context(process.execPath), [LIB], { run: reporting(found, []) });
+
+    expect(rows.map(({ rule, classification }) => [rule, classification])).toEqual([
+      ['no-unused-public-item', 'descriptive'],
+      ['no-unchecked-byte-slice', 'enforceable'],
+    ]);
   });
 
   it('runs the rules on tests on test code that declares a test, uses the temp folder or runs git', () => {

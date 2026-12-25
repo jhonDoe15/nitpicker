@@ -141,3 +141,62 @@ export function readsDecide(order: Order): boolean {
   }
   return false;
 }
+
+export function answers(mode: Mode): boolean {
+  switch (mode) {
+    case 'fast':
+    case 'slow': {
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+export function answersPartly(mode: Mode): boolean | undefined {
+  switch (mode) {
+    case 'fast':
+    case 'slow':
+      return true;
+    case 'off':
+      return undefined;
+  }
+}
+
+function assertNever(value: never): never {
+  throw new Error(String(value));
+}
+
+export function answersOrThrows(mode: Mode): boolean {
+  switch (mode) {
+    case 'fast':
+    case 'slow':
+      return true;
+    case 'off':
+      break;
+    default:
+      return assertNever(mode);
+  }
+  return false;
+}
+
+export function answersOrFails(mode: Mode): boolean {
+  switch (mode) {
+    case 'fast':
+    case 'slow':
+      return true;
+    default: {
+      throw new Error(mode);
+    }
+  }
+}
+
+export function answersByCall(mode: Mode): boolean {
+  switch (mode) {
+    case 'fast':
+    case 'slow':
+      return true;
+    default:
+      return Boolean(mode);
+  }
+}

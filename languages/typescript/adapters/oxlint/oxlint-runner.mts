@@ -38,6 +38,7 @@ import {
   oxlintDirectiveLocations,
   rewriteDirectiveComments,
 } from './stage/oxlint-directives.mts';
+import { overlayMarkedFiles } from './stage/oxlint-inline-config.mts';
 import {
   type StageConfig,
   createStage,
@@ -60,6 +61,7 @@ type AttemptContext = LintTiming & {
   readonly residualRuns: Map<string, Promise<LintResult[]>>;
   readonly treeFile: string;
   readonly replay: NodeReplay | undefined;
+  readonly unfilteredKeys: boolean;
 };
 
 type Accepted = { readonly results: LintResult[]; readonly residual: LintResult[] };
@@ -89,6 +91,7 @@ export async function lintWithOxlint(request: StagedLint): Promise<LintResult[]>
     if (projectConfigPath !== undefined) {
       hideNestedTypeScriptConfigs(stage, options.projectRoot, files);
     }
+    overlayMarkedFiles({ stage, projectRoot: options.projectRoot, files });
     return await withTreeFile((treeFile) =>
       lintStage({ ...request, plan, files, stage, treeFile }),
     );
@@ -126,6 +129,7 @@ async function lintStage({
       ...(await lintUntilAccepted({
         plan: withNodeReplay(withTypedCoverage(plan, engine.coverage), engine.replay),
         replay: engine.replay,
+        unfilteredKeys: engine.unfilteredKeys,
         stage,
         projectRoot,
         runEslintCli,

@@ -1,3 +1,4 @@
+import { isInRootFolder } from '../../../layout/source-root/root-paths.mts';
 import { readFileSync, statSync } from 'node:fs';
 import { vocabularyOf } from '../../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../../rules/typed/policy-views.mts';
@@ -31,9 +32,8 @@ function optionJson(options: readonly unknown[], name: string): string {
   return JSON.stringify(Reflect.get(Object(options[0]), name) ?? null);
 }
 
-function isIntegrationTest(filename: string): boolean {
-  const normalized = filename.replaceAll('\\', '/');
-  return readLayout().testRoots.some((root) => normalized.includes(`/${root}/integration/`));
+function isIntegrationTest(filename: string, cwd: string): boolean {
+  return isInRootFolder(filename, { roots: readLayout().testRoots, folder: 'integration', cwd });
 }
 
 function containerFixtureFact(filename: string): Record<string, string> {
@@ -47,8 +47,8 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   [
     'integration-test-uses-approved-harness',
     {
-      facts: (filename, options) => ({
-        integration: String(isIntegrationTest(filename)),
+      facts: (filename, options, { root }) => ({
+        integration: String(isIntegrationTest(filename, root)),
         'approved-functions': optionJson(options, 'approvedFunctions'),
         'approved-subprocesses': optionJson(options, 'approvedSubprocesses'),
       }),
@@ -123,7 +123,14 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ],
   ['no-shared-temp-path-in-tests', {}],
   ['no-test-retry', {}],
-  ['no-uncleared-shared-mock', {}],
+  [
+    'no-uncleared-shared-mock',
+    {
+      facts: (_filename, options) => ({
+        'restores-all': String(Reflect.get(Object(options[0]), 'restoresAll') === true),
+      }),
+    },
+  ],
   ['no-undefined-orm-filter', {}],
   [
     'no-uncollected-tests',

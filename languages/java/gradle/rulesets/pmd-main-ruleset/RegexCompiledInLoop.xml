@@ -17,6 +17,7 @@ return
 //MethodCall[pmd-java:matchesSig('java.lang.String#matches(_)') or pmd-java:matchesSig('java.lang.String#replaceAll(_,_)')
      or pmd-java:matchesSig('java.lang.String#replaceFirst(_,_)') or pmd-java:matchesSig('java.util.regex.Pattern#matches(_,_)')]
   [$constant(ArgumentList/*[1])]
+  [not(nitpicker:leavesLoops())]
   [let $m := .
    return exists(ancestor::ForeachStatement[*[last()]//MethodCall[. is $m]])
    or exists(ancestor::ForStatement[not(ForInit//MethodCall[. is $m])]) or exists(ancestor::WhileStatement) or exists(ancestor::DoStatement)

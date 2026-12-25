@@ -1,0 +1,262 @@
+=== after loop: ws close
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.ws.close();
+}
+=== after loop: mongoose
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await mongoose.connection.close();
+}
+=== after loop: close db function
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await closeDatabase();
+}
+=== after loop: stop event bus
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.bus.stop();
+}
+=== after loop: playwright context
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await context.close();
+}
+=== after loop: http server
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.server.close();
+}
+=== after loop: kill all children
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await killAll();
+}
+=== after loop: typing off
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await stopTyping(x.chat);
+}
+=== after loop: temporary row file
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await removeTemporaryFile(x);
+}
+=== after loop: worker terminate
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.workerThread.terminate();
+}
+=== after loop: prisma
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await prisma.$disconnect();
+}
+=== after loop: queue events
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.queueEvents.close();
+}
+=== after loop: cancel subscription of rx
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.sub.unsubscribe();
+}
+=== after loop: subscription iterator
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.changeStream.close();
+}
+=== after loop: scheduler shutdown
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.scheduler.stop({ gracefully: true });
+}
+=== all of the user at the end
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const sessions = await listSessions(id).catch(() => []);
+  for (const s of sessions) await revokeSession(s.id);
+  await revokeAllSessions(id);
+  return { ok: true };
+}
+=== by user id in sql
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const sessions = await listSessions(id).catch(() => []);
+  for (const s of sessions) await revokeSession(s.id);
+  await db.query('DELETE FROM sessions WHERE user_id = $1', [id]);
+  return { ok: true };
+}
+=== knex del where
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const sessions = await db.session.findMany({ where: { id } }).catch(() => []);
+  for (const s of sessions) await db.session.delete({ where: { id: s.id } });
+  await db.session.deleteMany({ where: { user: id } });
+  return { ok: true };
+}
+=== check of the project from another file
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+import { must } from './must';
+export async function f(id, x) {
+  const sessions = await listSessions(id).catch(() => []);
+  must(sessions, 'none');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+--- src/must.ts
+export const must = (value: unknown[], message: string) => {
+  if (value.length === 0) {
+    throw new Error(message);
+  }
+  return value;
+};
+=== redirect of sveltekit
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+import { redirect } from '@sveltejs/kit';
+export async function f(id, x) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (!sessions.length) redirect(303, '/x');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== pool
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await closePool(x.pool);
+}
+=== server with a timeout
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await closeWithTimeout(server);
+}
+=== safely
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await closeServerSafely(server);
+}
+=== quietly, by what is given
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await closeQuietly(x.connection);
+}
+=== ref of a browser
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.browserRef.current.close({ force: true });
+}
+=== second page
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.page2.close({ runBeforeUnload: true });
+}
+=== all connections
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await closeAllConnections(x);
+}
+=== worker thread
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.workerThread.destroy(1);
+}
+=== context of a browser
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await x.browserContext.close({ reason: "done" });
+}
+=== server with a callback
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await server.close(() => {});
+}
+=== http server instance
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, server) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await destroy(x.serverInstance);
+}

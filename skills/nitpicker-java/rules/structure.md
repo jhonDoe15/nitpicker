@@ -21,6 +21,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   one file, one fully qualified (`exported-name-collision`): rename one.
 - A main class only tests use belongs in the test sources (`coupling/test-only-export`).
 - A type only its own package uses is package-private (`coupling/needless-public-type`, report-only).
+- A condition on a type of the project that several files need is one method of that type, such as
+  `loan.isSettled()` for `loan.isClosed() || loan.isOverpaid()` (`structure/repeated-condition`, fails).
 - A setting of a `@ConfigurationProperties` type that nothing in the build reads is used where it was meant to
   apply, or deleted (`structure/unread-setting`, report-only).
 - Delete a class when its last use goes (`coupling/unused-class`): a class of an application fails when no code,

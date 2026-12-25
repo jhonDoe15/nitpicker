@@ -5,7 +5,9 @@ import { RULE_IDS } from '../../policy.mts';
 import { listNames } from '../../messages/messages.mts';
 import { reuseFinding } from '../reuse/reuse-finding.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
+import { localValueAdvice } from './local-values.mts';
 import { isPlatformVariant } from './platform-variants.mts';
+import { isSeparateRustPair } from './rust/separate-items.mts';
 import { isTypeSpecialized } from './type-families.mts';
 import { shortText } from '../../near-duplicates/unit-parts.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
@@ -54,6 +56,10 @@ function unitIdOf({ file, name }: { readonly file: string; readonly name: string
   return `${file}#${name}`;
 }
 
+function valueText({ value }: TreeNode): string {
+  return value ?? '';
+}
+
 function withoutSharedPrefix(value: string, other: string): string {
   const own = value.replace(/^[a-z]+:/u, '');
   const theirs = other.replace(/^[a-z]+:/u, '');
@@ -68,7 +74,7 @@ function placeOf({ kind, start }: TreeNode): string {
 
 function nodeText(node: TreeNode, other: TreeNode): string {
   if (node.kind === 'name' && node.text === other.text) {
-    return withoutSharedPrefix(node.value ?? '', other.value ?? '');
+    return withoutSharedPrefix(valueText(node), valueText(other));
   }
   return node.text === undefined ? placeOf(node) : shortText(node.text, SHOWN_TEXT);
 }
@@ -78,17 +84,17 @@ function holeText(node: TreeNode, other: TreeNode): string {
     return 'nothing';
   }
   if (node.kind === 'literal') {
-    return shortText(node.value ?? '', SHOWN_TEXT);
+    return shortText(valueText(node), SHOWN_TEXT);
   }
   if (node.kind === 'type') {
-    return shortText((node.value ?? '').replace(TYPE_HOME, '$<pointers>'), SHOWN_TEXT);
+    return shortText(valueText(node).replace(TYPE_HOME, '$<pointers>'), SHOWN_TEXT);
   }
   return nodeText(node, other);
 }
 
 function textFromDifference(node: TreeNode, other: TreeNode): string {
-  const own = Array.from(node.value ?? '');
-  const theirs = Array.from(other.value ?? '');
+  const own = Array.from(valueText(node));
+  const theirs = Array.from(valueText(other));
   const first = own.findIndex((character, index) => character !== theirs[index]);
   const start = Math.max(0, (first === -1 ? own.length : first) - SHOWN_BEFORE);
   return `...${shortText(own.slice(start).join(''), SHOWN_TEXT)}`;
@@ -214,7 +220,9 @@ function nearDuplicateFinding(
       name: here.name,
       other: `${other.name} (${other.file}:${String(other.start)})`,
       difference: differenceOf(finding, pair),
-      fix: fixOf(finding).replace('{run}', () => String(run)),
+      fix:
+        fixOf(finding).replace('{run}', () => String(run)) +
+        localValueAdvice(present(finding.parameters), pair),
     },
   });
 }
@@ -233,13 +241,14 @@ export type NearDuplicateSearch = {
   readonly search?: typeof findNearDuplicates;
   readonly proveLogic?: ProveLogic | undefined;
   readonly withoutEngine?: 'notice' | 'javascript';
+  readonly exactCopies?: 'reported' | 'left-to-duplicate-clone';
 };
 
 export function nearDuplicateMatches(
   units: readonly FactUnit[],
   options: Pick<RuleContext, 'isExcepted'> & NearDuplicateSearch,
 ): NearMatch[] {
-  const { isExcepted } = options;
+  const { isExcepted, exactCopies } = options;
   const byId = new Map(units.map((unit) => [unitIdOf(unit), unit]));
   const rule = RULE_IDS.nearDuplicate;
   const failed: SkippedPair[] = [];
@@ -255,20 +264,22 @@ export function nearDuplicateMatches(
   warnOfSkipped(failed);
   return findings
     .map((finding) => ({ finding, pair: sides(finding, byId) }))
-    .filter(({ finding, pair }) => !isLeftToCloneAnalyzer(finding, pair))
+    .filter(
+      ({ finding, pair }) => exactCopies === 'reported' || !isLeftToCloneAnalyzer(finding, pair),
+    )
     .filter(({ finding, pair }) => !isTypeSpecialized(finding, pair))
     .filter(({ finding, pair }) => !isObjectContractBoilerplate(finding, pair))
     .filter(({ pair }) => !isPlatformVariant(pair))
-    .filter(({ pair }) => !pair.some(({ file }) => isExcepted(rule, file)));
+    .filter(({ pair }) => !pair.some(({ file }) => isExcepted(rule, file)))
+    .filter((match) => !isSeparateRustPair(match));
 }
 
 export function nearDuplicateFindings(
   units: readonly FactUnit[],
   { analyzerName, isExcepted }: RuleContext,
-  { proveLogic, search, withoutEngine = 'javascript' }: NearDuplicateSearch = {},
+  search: NearDuplicateSearch = {},
 ): Finding[] {
-  const options = { isExcepted, proveLogic, withoutEngine, ...(search && { search }) };
-  return nearDuplicateMatches(units, options).map(({ finding, pair }) =>
+  return nearDuplicateMatches(units, { ...search, isExcepted }).map(({ finding, pair }) =>
     nearDuplicateFinding(finding, { pair, analyzerName }),
   );
 }

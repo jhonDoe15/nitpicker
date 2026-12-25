@@ -8,6 +8,7 @@ from kinds.index import io_scope
 from kinds.names import chain_names
 from retries.scopes import attempt_loops
 from smells.chunks import is_chunked
+from smells.leaving import leaves_loops
 
 COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
@@ -236,6 +237,10 @@ def skipped_loop(call, loop, scope, context, verdicts):
         or is_retry_attempt(call, loop, context.parents)
         or bool(attempt_loops(loop, context.aliases))
         or runs_each_item(call, loop)
+        or (
+            not isinstance(loop, COMPREHENSIONS)
+            and leaves_loops(call, context.parents, context.aliases)
+        )
         or (
             enclosing_loop(loop, context.parents) is None
             and is_chunked(call, loop, loop_variables(loop), context)

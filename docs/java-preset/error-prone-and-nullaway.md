@@ -699,7 +699,10 @@ file. The SpotBugs rows the engine does not report yet (#4420) are listed in
 one, `--check` fails and names it, so it can leave that list. `-- --build=maven`
 runs the same sources as a Maven project (`maven/fixtures/single/pom.xml` with the same two
 dependencies) instead, and `--gradle=<command>` or `--maven=<command>` names another Gradle or Maven.
-The overlap table serves both builds, so both must report the same findings. To probe a new case,
+The overlap table serves both builds, so both must report the same findings. The sources that show
+`DefaultCharset` and `spotbugs/DM_DEFAULT_ENCODING` (`CHARSET_SOURCES` in `probe-run.mts`) run as a project of their own
+for Java 17, because neither is reported for a target release of 18 or later. All others compile for Java 21, because
+`PreferJavaTimeOverload` needs `Thread.sleep(Duration)`, which came with Java 19. To probe a new case,
 add the source file to `sources` first and run the command. `node scripts/gen-overlap-probe.mts
 --check` writes nothing and exits 1 with the added and removed findings when the committed file
 differs from a fresh run; `adapters/java-e2e/overlap-probe.e2e.test.mts` runs the same check for
@@ -918,6 +921,10 @@ no fixture.
   on z/OS, the same literal encodes to other bytes, and the skip hides that difference. On the engine,
   `spotbugs/DM_DEFAULT_ENCODING` leaves out the same calls (#5139), so the finding does not come back under SpotBugs'
   name; `--spotbugs-exact` keeps SpotBugs' answer.
+- `DefaultCharset` and `spotbugs/DM_DEFAULT_ENCODING` (#6170): not reported for a module whose target release is 18 or
+  later. Such a module cannot run on an older JDK, and since JDK 18 the default charset is UTF-8 whatever the locale is.
+  A JVM started with another `-Dfile.encoding`, such as `COMPAT` or `ISO-8859-1`, still gets another default; that
+  option is not read, so nothing is reported there.
 - `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call submits a task to an executor
   (`submit` or `schedule...` on an `ExecutorService` or `ScheduledExecutorService`) whose body
   (a lambda, or an anonymous class whose every method does the same) is one `try` without `finally`, with a catch of
@@ -966,7 +973,10 @@ no fixture.
   type of that class is used (`@ClusterTemplate("configs")`, a repeated `@MethodSource`; not annotations whose
   strings name something else, such as `@GuardedBy`, `@SuppressWarnings`, Jackson, JPA, qualifier and Spring
   mapping annotations, nor annotations on fields), and Stapler web methods
-  (`doXxx` taking a `StaplerRequest`) and `@ConstructorBinding` constructors are kept.
+  (`doXxx` taking a `StaplerRequest`) and `@ConstructorBinding` constructors are kept. A method with any annotation
+  of `com.fasterxml.jackson.annotation`, `com.fasterxml.jackson.databind.annotation` or
+  `tools.jackson.databind.annotation` (Jackson 3) is used too, since Jackson finds it through the annotation, also a
+  private one (#6209); Error Prone keeps only `@JsonCreator`, `@JsonProperty`, `@JsonSetter` and `@JsonValue`.
 - `JavaUtilDate` (#3871): `new Date(...)` passed for a parameter of a JDK method declared as `java.util.Date`
   (`SimpleDateFormat.format`, `X509Certificate.checkValidity`), and a call on a `Date` that a JDK method other than
   `Date`'s own returns (`calendar.getTime().getTime()`), are not reported: the caller cannot use `java.time` there.

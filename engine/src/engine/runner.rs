@@ -52,10 +52,15 @@ pub(crate) fn parse_text(text: &str, language: &dyn Language) -> Option<tree_sit
             parser.set_language(&language.grammar()).expect("grammar");
             parser
         });
-        match language.grammar_text(text) {
+        let tree = match language.grammar_text(text) {
             Some(masked) => parser.parse(&masked, None),
             None => parser.parse(text, None),
+        }?;
+        if !tree.root_node().has_error() {
+            return Some(tree);
         }
+        let second = language.second_text(text).and_then(|second| parser.parse(&second, None));
+        Some(second.filter(|second| !second.root_node().has_error()).unwrap_or(tree))
     })
 }
 
@@ -67,14 +72,14 @@ pub(crate) fn parse_in(path: &PathBuf, language: &dyn Language, encoding: Option
     let (text, lone_returns) = super::source::read_source(path, encoding)?;
     let tree = parse_text(&text, language)?;
     let names = language.names(&text, &tree);
-    Some(SourceFile { path: path.to_string_lossy().into_owned(), text, tree, names, lone_returns })
+    Some(SourceFile { path: path.to_string_lossy().into_owned(), text, tree, names, lone_returns, above: Default::default() })
 }
 
 pub(crate) fn project_outline(file: SourceFile, language: &dyn Language) -> Option<SourceFile> {
     let Some(text) = language.outline(&file) else { return Some(file) };
     let tree = parse_text(&text, language)?;
     let names = language.names(&text, &tree);
-    Some(SourceFile { path: file.path, text, tree, names, lone_returns: Vec::new() })
+    Some(SourceFile { path: file.path, text, tree, names, lone_returns: Vec::new(), above: Default::default() })
 }
 
 /// What one file gives a run: its findings, facts and line count, whether it is broken, and its path.

@@ -145,6 +145,37 @@ fn factories_setters_and_accessors_in_a_loop_are_not_io_calls() {
     assert_eq!(lines_of("IoCallInLoop", "loop-io"), [33, 34, 35]);
 }
 
+/// Adding a row to a JDBC batch sends nothing, a batch sent every hundred rows is the advised form, and a query that
+/// takes a whole slice or part (directly, through a variable, in a map or in an early step) runs once per part. A
+/// batch sent for each row, a slice of one item, a query that ignores the part and a query per item of a part still
+/// are calls per item.
+#[test]
+fn a_loop_that_works_in_batches_is_not_per_item() {
+    assert_eq!(lines_of("IoCallInLoop", "chunk-loops"), [120, 128, 134, 142, 149, 156]);
+}
+
+/// The lines of a fixture that end in `// loud`.
+fn marked_lines(file: &str) -> Vec<u64> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/own-rule-fp").join(file);
+    let text = std::fs::read_to_string(path).expect("fixture");
+    text.lines().zip(1..).filter(|(line, _)| line.ends_with("// loud")).map(|(_, number)| number).collect()
+}
+
+/// The part may also be copied, streamed, assigned, put into a map or a parameter object, or added row by row to a
+/// batch. Its size, one of its items, a slice of one, slices per item of an outer loop and a batch per order still are
+/// calls per item.
+#[test]
+fn a_value_made_of_a_part_is_a_part_but_an_item_of_it_is_not() {
+    assert_eq!(lines_of("IoCallInLoop", "chunk-loop-edges"), marked_lines("chunk-loop-edges/p/ChunkLoopEdges.java"));
+}
+
+/// A `subList` whose start is worked out anew from the item of the pass doesn't move along the list, so the query
+/// runs per item. A start that comes from the counter, or from a list of starts, does move.
+#[test]
+fn a_start_worked_out_from_the_item_makes_no_part() {
+    assert_eq!(lines_of("IoCallInLoop", "slice-starts"), marked_lines("slice-starts/p/SliceStarts.java"));
+}
+
 /// A value after a manual backslash escape (`"\\" + separator`) is escaped and is not reported; a separator from a
 /// parameter and a value after an escaped backslash pair still are. A variable named as a regex or pattern holds one
 /// on purpose and is not reported.
@@ -372,7 +403,6 @@ fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
             "WeakGuards.java:260",
             "WeakGuards.java:268",
             "WeakGuards.java:276",
-            "WeakGuards.java:280",
             "WeakGuards.java:284",
             "WeakGuards.java:290",
         ]

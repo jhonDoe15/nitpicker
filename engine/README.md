@@ -1,15 +1,20 @@
-# nitpicker-engine (prototype)
+# nitpicker-engine
 
-A Rust program that runs nitpicker's Java rules without a JVM: tree-sitter parses the sources, a type index
-reads class files, and an XPath 3.1 evaluator runs the PMD XPath rules of the Java rulesets unchanged. The
-goal is the same findings as PMD in a fraction of the time. A Java run of nitpicker sends the XPath rules of a
-module to the engine and leaves PMD the rules it implements in Java (see "In a Java run").
+The Rust program behind much of nitpicker's static analysis. It runs rules for TypeScript, JavaScript, Java
+and Rust, the custom rules of a project, and checks that nitpicker used to need other tools for (see "What runs
+on the engine, per tool"). It has two goals: the same findings as the tool it replaces in a fraction of the
+time, and one shared picture of the project, so that a rule can see more than one file.
+
+For Java it needs no JVM: tree-sitter parses the sources, a type index reads class files, and an XPath 3.1
+evaluator runs the PMD XPath rules of the Java rulesets unchanged. A Java run of nitpicker sends the XPath
+rules of a module to the engine and leaves PMD the rules it implements in Java (see "In a Java run").
 
 ## Layout
 
 - `src/engine/`: language-neutral part (file walk, parallel run, findings, token duplicates). `engine::Options`
   holds what every language reads (encoding, test-only, the request); a language's own settings sit in
-  `Options::language`, parsed and read back by that language (Java's in `src/java/settings.rs`).
+  `Options::language`, parsed and read back by that language (Java's in `src/java/settings.rs`). `tree/` is the
+  syntax tree of the Java and Rust checks (see "Speed rules for engine code").
 - `src/near/`: the near-duplicate search, and the units every language hands it (`src/near/units/`, see
   "Near-duplicate units").
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
@@ -293,7 +298,7 @@ An `effects-module` line has no `files` or `parts`, and `store.effects` counts `
 
 The index (`src/java/index/`, #4445) holds, for every module of a build, its types, members and references, read from
 the class files and, for names only the source shows, from the source files. Gradle and Maven runs build it once the
-build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). The report's
+build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals/presets/java.md`). The report's
 `boundedThreadLocals` lists the lines of final instance `ThreadLocal` fields of classes that are only created while
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
 `fixedPaths` (`fixed_paths/`, #4273) lists the lines that build a path from parameters no caller passes input to; Gradle
@@ -527,7 +532,7 @@ tools in the engine's place (#4501): PMD runs only the rules the engine never co
 rules and the structure metrics write empty reports, Checkstyle runs only the project's own checks, and SpotBugs keeps
 the engine's detectors omitted. On TypeScript, the lint rules the engine would run are handed neither to the
 oxlint JavaScript plugin host nor to the residual ESLint run, and the coding-standards rules do not run at all.
-Each skipped step leaves one notice for the run (see "Engine notices" in [docs/internals.md](../docs/internals.md)). The same holds when the engine fails, and then the run reports a tool
+Each skipped step leaves one notice for the run (see "Engine notices" in [docs/internals/presets/java.md](../docs/internals/presets/java.md)). The same holds when the engine fails, and then the run reports a tool
 error. The PMD, SpotBugs and Spring architecture steps also need a JDK with a `jmods` folder or a readable
 `lib/modules`; without one they give the same notice. Error Prone is not covered yet. Each row below assumes the
 engine is found.
@@ -773,14 +778,14 @@ row per package that the `shallow-module` design rule reads. The model is langua
 Java fills it from the tree-sitter tree (`src/java/context/units.rs`), Rust from its own (`src/rust/context/`) and
 TypeScript and JavaScript from the oxc tree (`src/typescript/context/`); other languages follow (#4771). A file
 the grammar rejects is handed back and left out of every row. The format and the thresholds are in
-`docs/internals.md` (Engine code model); `tests/code_model.rs` and
+`docs/internals/engine/context.md` (Engine code model); `tests/code_model.rs` and
 `tests/code_model_typescript.rs` pin them on `tests/fixtures/code-model*/`.
 
 ## Where state is written (`src/context/state/`)
 
 `nitpicker-engine state --language <java|rust|typescript> --out <file> --project <folder> --files <list>` prints, per
 class, struct or React component, its fields, every write of them, the writes visible when control leaves a method,
-and why a field is `open` (a write may exist that is not listed). `docs/internals.md` (State facts) describes the
+and why a field is `open` (a write may exist that is not listed). `docs/internals/engine/context.md` (State facts) describes the
 fields; `tests/state_*.rs` cover them. `parity/state/` checks the listed writes against the `putfield` instructions of
 compiled Java classes, a second walk over the TypeScript compiler's tree, and the Rust compiler's MIR. Their inputs
 are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
@@ -924,11 +929,16 @@ requests so far.
 
 ## Speed rules for engine code
 
-- Ask `engine::source::parent(node)`, never `node.parent()`, in code that runs per node. tree-sitter finds a
-  parent by walking down from the root, so a walk up a tree of depth d costs d squared; the parent table that
-  `ParentTable::of` builds per file answers in constant time. A method with a 3,000-branch `else if` chain
-  took 10 s for one SpotBugs pattern before the statement patterns followed this rule;
-  `tests/spotbugs_deep_nesting.rs` guards the time.
+- `use tree_sitter::Node` names the engine's own node (`src/engine/tree/`), not the parser library's. Right after
+  parsing, a file's tree is read into one list of nodes, parents before children, and the library's tree is dropped,
+  because every step in it is a search. The types keep the library's method names. `parent`, `next_sibling`, `kind`
+  and the byte and row positions are lookups; `child(n)`, `named_child(n)` and `child_count` step over the children
+  before, so walk `children` instead of asking for child after child by number. The library is the crate
+  `tree_sitter_library`, which only that folder uses.
+- Known bug of the parser library, not copied: its `next_sibling`, `prev_sibling` and their named forms pass over an
+  empty node, such as the `;` the grammar adds in `return 1 }`, although it is among the children. The engine's node
+  gives it. No valid file compared so far showed a difference.
+- `tests/spotbugs_deep_nesting.rs` guards the time of a method with a 3,000-branch `else if` chain.
 
 ## Context facts for XPath rules
 
@@ -999,6 +1009,9 @@ method.
   followed by `test`. The name is matched across the run's sources, not by class, so a same-named field elsewhere
   counts too. Known limits: other source sets (`src/integrationTest`) and a checkout whose own path holds `src/test`
   count as test code too. The PMD path, which has no such fact, reads it as false.
+- `nitpicker:leavesLoops()` on a node in a loop: every path after it leaves all the loops around it in its method
+  or lambda (`return`, `throw`, or a `break` out of the outermost one), so it runs at most once. A `continue`, a
+  `break` that an outer loop repeats, and a `try` whose `catch` or `finally` can go on in the loop do not count.
 - `nitpicker:polling()` on a loop: it is a worker's polling loop, which runs for the life of the worker. The
   loop is in `run()` or in a lambda handed to `submit`, `execute`, `runAsync`, a thread start or a `Thread`
   constructor, and its test is `true` (or missing, `for (;;)`), a boolean field the loop does not assign, an
@@ -1208,7 +1221,7 @@ names in the units keep their module specifier; nitpicker resolves them to modul
 cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
 whose path holds a tab or a line break, with the JavaScript analyzer. When the engine is off (`NITPICKER_ENGINE=off` or
 `NITPICKER_STRUCTURE_ENGINE=off`), missing or fails, the structure analyzer reads no file and reports an engine notice
-instead (docs/internals.md, Engine notices); `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is
+instead (docs/internals/presets/java.md, Engine notices); `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is
 missing or stops.
 
 `java-reuse` writes the near-duplicate units of each listed Java file (`nearDuplicateUnits`: methods, constructors and
@@ -1247,6 +1260,20 @@ analyzer's web-tree-sitter converters one for one, and TypeScript builds its tre
 `src/rust/` reads `.rs` files with tree-sitter-rust (MIT) for what clippy does not do; type-aware Rust checks stay
 with clippy. A walk of folders leaves out `target`, `node_modules` and hidden folders.
 
+tree-sitter-rust 0.24 rejects some valid Rust. A text it rejects is parsed a second time with those places masked
+(`src/rust/grammar/`), and that tree is used only if it has no error. Every byte stays in place, so positions and names
+are those of the file, but the tree of such a file lacks what became spaces (also
+an attribute on a field of a struct literal that a `|` follows, which looks like a pattern):
+
+| Valid Rust the grammar rejects | Masked |
+| --- | --- |
+| an attribute on a field of a struct pattern: `let B { #[cfg(test)] x, .. } = b;` | every such attribute |
+| a second attribute on a function parameter: `#[files("x")] #[case] p: P` | all but the first |
+| a turbofish in the path of a struct pattern: `m::B::<F> { x }` | the turbofish |
+| a higher-ranked bound behind a `+`: `impl A + for<'a> B<'a>` | `for<'a>` |
+| a function or macro named like a primitive type: `char::<_, E>('#')`, `str![..]` | the last letter becomes `_`; rules still read the real name |
+| `safe fn`, `safe static` and `unsafe static` in an `extern` block | `safe`, `unsafe` |
+
 - `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
   model's row of each module, the design facts and the repeated conditions, `--imports` one row per import from a
   listed file to a listed file), each function's metrics
@@ -1260,18 +1287,20 @@ with clippy. A walk of folders leaves out `target`, `node_modules` and hidden fo
   cognitive complexity as SonarSource defines it (closures add nesting, `else if` and `else` add one, a sequence
   of one logical operator adds one, a labelled `break` or `continue` adds one). A closure counts in its function.
   Branches inside the arguments of a macro called with `(..)` or `[..]` count when the arguments read as
-  expressions (`assert!(a && b)`), and a `let .. else` is a branch. `test` is set inside `#[cfg(test)]` modules
+  expressions (`assert!(a && b)`), and a `let .. else` is a branch. `select!` and `select_biased!` (with any
+  path) count like a `match` with the same branches: the body of a branch counts like other code, a guard is a
+  condition, `biased;` is not a branch, and a `select!` that does not read as branches counts as any macro. `test` is set inside `#[cfg(test)]` modules
   and files (`#![cfg(test)]`), under conditions that need `test` (`cfg(all(test, ..))`), on `#[test]` and
   `#[<runtime>::test]` functions, and, in `rust-structure`, in the files of a module that a `#[cfg(test)] mod
   name;` (or one with `#[path]`) declares at the top of a listed file; a declaration inside an inline `mod { }`,
   or in a file not listed, is not followed. Functions in a `const` initializer or inside an item macro
-  (`cfg_if! { .. }`) are not reported, and a file the grammar cannot read (Rust 2024's `unsafe extern` blocks
-  with `safe fn` among them, with the grammar of tree-sitter-rust 0.24) is unparsed.
+  (`cfg_if! { .. }`) are not reported, and a file the grammar cannot read is unparsed.
   `tests/fixtures/rust/expected-structure.json` holds the hand-checked answers.
 - `rust-reuse`: one JSON line per file with `nearDuplicateUnits` shaped like the TypeScript units (`function`,
   `block`, `if`, `foreach`, `while` for `while` and `loop`, `call`, `member`, `name` bound or free...), so
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
+  A node's `item` is the declared item its names stand for, and `converts` holds the types of a conversion.
 - `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` decide questions (`conditions`, `query`, `options`
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
   settle it; `shared/logic` then asks Z3.
@@ -1410,7 +1439,7 @@ changed, appeared or went away since and still reuses what it parsed of unchange
 (`shared/engine/typed-server/`) sends a job whenever none runs, and each further one only while fewer than the
 machine's cores run and the run's memory ledger leases room for its compiler (half the compiler's memory limit); a
 call that gets no room runs once room is leased or no other call runs. The run's server and its job lines are in
-`docs/internals.md` (Shared typed server).
+`docs/internals/presets/typescript.md` (Shared typed server).
 
 A question costs more in the round trip than in the answer, so the checks ask in groups and keep what they learn
 (`src/typescript/types/`). The typed lint rules ask for one type at a time; after four such questions about the file
@@ -1428,7 +1457,7 @@ Exit status 3 with `types unavailable: <reason>` on standard error means the com
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
 TypeScript 7 removed such as `baseUrl` or `moduleResolution: node10`): nitpicker then runs the check with the
 JavaScript compiler in its own process. When the engine is off (`NITPICKER_ENGINE=off` or `NITPICKER_TYPED_ENGINE=off`),
-missing or stops in any other way, the checks report nothing and an engine notice instead (docs/internals.md, Engine
+missing or stops in any other way, the checks report nothing and an engine notice instead (docs/internals/presets/java.md, Engine
 notices); `NITPICKER_TYPED_ENGINE=required` fails instead when the engine or the compiler is missing or the engine stops
 in any other way.
 

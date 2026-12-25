@@ -1,11 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import {
-  fieldOf,
-  listOf,
-  optionalText,
-  parseJson,
-  textsOf,
-} from '../../../../shared/values/readers.mts';
+import { fieldOf, optionalText, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import {
   callUntyped,
   findingsOf,
@@ -256,7 +250,7 @@ export function readReusePart(
   const exceptions = policy.exceptions ?? [];
   return {
     findings: [
-      ...jvmStatedValueFindings(projectRoot, kotlin ? [] : facts.modules, listOf(exceptions)),
+      ...jvmStatedValueFindings(projectRoot, kotlin ? [] : facts.modules, policy),
       ...findingsOf(
         callUntyped(sharedFactFindings, facts, {
           language: kotlin ? 'kotlin' : 'java',

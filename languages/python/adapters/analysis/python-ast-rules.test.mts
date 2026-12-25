@@ -101,6 +101,13 @@ describe('running the rules script', () => {
       entryPoints: [],
       blockingGetters: [],
       contractFaces: {},
+      libraryBehaviours: {
+        'torch/load-unpickles-by-default': {
+          library: 'torch',
+          spans: [{ from: [0, 0, 0], before: [2, 6, 0] }],
+          declared: 'unknown',
+        },
+      },
     });
     expect(readFileSync(path.join(reportRoot, 'python-files.txt'), 'utf8')).toBe('src/demo/a.py');
     expect(readFileSync(path.join(reportRoot, RULES_REPORT), 'utf8')).toBe('[{"rule":"x"}]');

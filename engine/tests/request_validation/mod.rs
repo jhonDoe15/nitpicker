@@ -1,5 +1,8 @@
 //! Small NestJS applications for the tests of `skipped-request-validation`.
 #![allow(dead_code)]
+pub mod cases;
+pub mod messages;
+
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -64,7 +67,8 @@ pub fn answered(case: &str, files: &[(&str, &str)]) -> serde_json::Value {
         std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
         std::fs::write(path, text).expect("fixture");
     }
-    let names: Vec<&str> = files.iter().map(|(file, _)| *file).collect();
+    let listed = files.iter().map(|(file, _)| *file);
+    let names: Vec<&str> = listed.filter(|file| !file.contains("node_modules/")).collect();
     std::fs::write(root.join("files.txt"), names.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["skipped-request-validation", "--project"])

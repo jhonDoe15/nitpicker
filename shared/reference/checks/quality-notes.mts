@@ -7,7 +7,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     undefined,
   ],
   'undefined-client-env': [
-    'A read of an environment variable, in code that the browser runs, that the bundler leaves undefined: a name without the public prefix, or in Next.js a public name that is destructured, looked up by a computed name or taken from `process.env` as a whole.',
+    'A read of an environment variable, in code that the browser runs, that the bundler leaves undefined: a name without the public prefix, or in Next.js a public name that is not spelled out as `process.env.NEXT_PUBLIC_NAME`.',
     'The build passes and the server renders the right value; only the browser gets `undefined`, often through a shared module that a client component imports.',
     'Read a private value on the server and pass on what the browser needs. Spell a public one out as `process.env.NEXT_PUBLIC_NAME`, or give the name the public prefix when its value may be public.',
   ],
@@ -21,13 +21,38 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',
     'Give the component a `key` that changes with the record, such as its id, or read the prop instead of a copy.',
   ],
+  'no-imported-state-change': [
+    'A function that changes an object, array or class that another module exports, such as `settings.verbose = true` or `languages.sort()` on an imported list.',
+    'Every module that uses the value now depends on who ran first, and nothing in the module that owns it shows that others change it.',
+    'Let the owning module change it through a function it exports, or work on a copy.',
+  ],
   'lossy-json-type': [
     'A value read with `.json()` or `JSON.parse` that is given a type with a `Date`, `Map` or `Set` in it.',
     'JSON has no such values: the date arrives as a string and the map as a plain object, so the first `getTime()` or `has()` throws although the types are right.',
     'Convert the member where the value is read, such as `{ ...raw, at: new Date(raw.at) }`, or declare what JSON holds.',
   ],
+  'failed-read-as-empty': [
+    'A read whose failure becomes `[]`, `null` or another empty value, where the code then acts as if nothing had been found.',
+    'Nobody can tell "there is nothing" from "I could not look": the user reads that all devices are signed out while no session was removed, a second row is made, or the stored settings are replaced by one new entry.',
+    'Let the failure through, stop with an answer that says it failed, or return a result that tells "none" from "could not load". A log line alone does not change what happens next.',
+  ],
+  'rescanned-stream-text': [
+    'A message that arrives in chunks and is searched, copied or parsed again from its start for every chunk.',
+    'The work grows with the square of the length, so one long message blocks the event loop for seconds.',
+    'Search only the new chunk for the end of the message, keep the parts in a list and join them once.',
+  ],
+  'overwritten-optional-spread': [
+    'Two optional spreads in one object that set the same key to two halves of one condition, such as `...(from && { at: { gte: from } })` before `...(to && { at: { lte: to } })`.',
+    'An object holds one value for each key, so when both are given the second replaces the first without an error, and the query answers with more than was asked for.',
+    'Put both halves into one value: `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`; two lists go into one `$and` or `AND` list, each as an item of its own.',
+  ],
+  'overwritten-merge': [
+    'A key whose value is made from `options.key`, such as merged headers, followed by `...options` in the same object or element.',
+    'The spread sets the key again with the value of the caller alone, so what was merged in, such as a token or a class name, is gone only for callers that pass the key.',
+    'Move the key after the spread, so that defaults before the spread can still be replaced.',
+  ],
   'skipped-request-validation': [
-    'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class, or the application registers no `ValidationPipe`.',
+    'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class or a type such as `Partial<Item>` that the compiled code does not keep, or no `ValidationPipe` reaches the handler or the message. A websocket handler is reported only below NestJS 12.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',
     'Write `@ValidateNested()` and `@Type(() => Item)` on the field, read a list with `new ParseArrayPipe({ items: Item })`, and register the pipe with `app.useGlobalPipes(new ValidationPipe())`.',
   ],
@@ -132,7 +157,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Give the class a method that answers the question, and call that.',
   ],
   'unused-result': [
-    'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a new promise, a forwarded call without a written type, and a value a test reads.',
+    'A function that builds a value none of its callers reads (TypeScript and JavaScript). Judged only when every caller is known: not published, not used as a value or a type, not a method. Left out: `void`, `any` and `unknown` results, `this`, a parameter handed back, a type parameter, a function (such as an unsubscribe callback), a new promise, a forwarded call without a written type, and a value a test reads.',
     "The value costs a type, the code that builds it and a reader's attention, and a result that carries an error hides a failure that every caller ignores.",
     'Stop building the value, or make the callers handle what it says.',
   ],

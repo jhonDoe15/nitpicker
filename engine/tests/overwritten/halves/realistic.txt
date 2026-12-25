@@ -1,0 +1,81 @@
+=== a_search_with_many_filters
+--- src/server/orders/search.ts
+import type { Prisma } from '@prisma/client';
+import { db } from '../db';
+
+interface Search {
+  text?: string;
+  status?: 'open' | 'paid' | 'all';
+  customerId?: string;
+  placedAfter?: string;
+  placedBefore?: string;
+  minTotal?: number;
+  maxTotal?: number;
+  paidFrom?: Date;
+  paidTo?: Date;
+  page: number;
+}
+
+const PAGE = 50;
+
+function period(from?: Date, to?: Date) {
+  if (!from && !to) return undefined;
+  return { ...(from && { gte: from }), ...(to && { lte: to }) };
+}
+
+export async function searchOrders(search: Search) {
+  const paidAt = period(search.paidFrom, search.paidTo);
+  const where: Prisma.OrderWhereInput = {
+    deletedAt: null,
+    ...(search.customerId && { customerId: search.customerId }),
+    ...(search.status === 'open' && { paidOn: { equals: null } }),
+    ...(search.status === 'paid' && { paidOn: { not: null } }),
+    ...(paidAt && { paidAt }),
+    ...(search.placedAfter && { placedAt: { gte: new Date(search.placedAfter) } }), //~ placedAt
+    ...(search.text && {
+      OR: [{ number: { contains: search.text } }, { note: { contains: search.text } }],
+    }),
+    ...(search.minTotal !== undefined && search.maxTotal !== undefined
+      ? { total: { gte: search.minTotal, lte: search.maxTotal } }
+      : {}),
+    ...(search.placedBefore && { placedAt: { lte: new Date(search.placedBefore) } }),
+  };
+
+  const [rows, count] = await Promise.all([
+    db.order.findMany({ where, skip: search.page * PAGE, take: PAGE }),
+    db.order.count({ where }),
+  ]);
+  return { rows, count, pages: Math.ceil(count / PAGE) };
+}
+=== a_route_with_a_right_and_a_wrong_query
+--- src/routes/tickets.js
+import { Router } from 'express';
+import { Ticket } from '../models/ticket.js';
+
+export const router = Router();
+
+router.get('/tickets', async (req, res) => {
+  const { from, to, search, team } = req.query;
+  const filter = {
+    ...(from && { openedAt: { $gte: new Date(from) } }), //~ openedAt
+    ...(to && { openedAt: { $lte: new Date(to) } }),
+    ...(search && { $or: [{ title: search }, { body: search }] }), //~ $or
+    ...(team && { $or: [{ team }, { sharedWith: team }] }),
+  };
+  res.json(await Ticket.find(filter).limit(100));
+});
+
+router.get('/tickets/closed', async (req, res) => {
+  const { from, to, search, team } = req.query;
+  const closedAt = {};
+  if (from) closedAt.$gte = new Date(from);
+  if (to) closedAt.$lte = new Date(to);
+  const filter = {
+    ...((from || to) && { closedAt }),
+    $and: [
+      ...(search ? [{ $or: [{ title: search }, { body: search }] }] : []),
+      ...(team ? [{ $or: [{ team }, { sharedWith: team }] }] : []),
+    ],
+  };
+  res.json(await Ticket.find(filter).limit(100));
+});

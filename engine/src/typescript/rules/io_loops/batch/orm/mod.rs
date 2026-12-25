@@ -6,6 +6,7 @@ pub mod prisma;
 pub mod project_files;
 
 use super::Ask;
+use crate::behaviours::npm::package_version;
 use crate::typescript::rules::effects::callees::declarations::{callee_declaration, container_name};
 use crate::typescript::rules::held_scopes::owners::compiler_call;
 use crate::typescript::rules::support::view::Node;
@@ -14,7 +15,7 @@ use crate::typescript::types::nodes::parse_handle;
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::{kind as k, object_flags, type_flags};
 use columns::KeyColumn;
-use project_files::{package_version, project_dependencies};
+use project_files::project_dependencies;
 use regex::Regex;
 use std::sync::LazyLock;
 

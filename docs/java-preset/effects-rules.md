@@ -67,7 +67,7 @@ leads with the allowed form, and ends with the exception route
 `RetryWithStaleObject`, `AsyncMethodDoesBlockingWork`, `WaitOnAsyncTwin`,
 `CheckThenWriteWithoutLock`, `JobLoopWithoutItemIsolation`,
 `SoftDeleteFilterMissing`, `DeletedItemInMemory`, `HandlerWithoutAuth`, `OverrideDropsBaseState`,
-`StaticIoAccess`, `EntityReloadedAfterBulkUpdate` and `AsyncReadBeforeCommit`. A finding's
+`StaticIoAccess`, `EntityReloadedAfterBulkUpdate`, `AsyncReadBeforeCommit` and `LostUpdate`. A finding's
 identity is its rule, file, method and call path; a method is named as the source names it
 (`Outer.Inner.method`, a lambda by its enclosing method).
 
@@ -97,6 +97,7 @@ identity is its rule, file, method and call path; a method is named as the sourc
 | `StaticIoAccess`                | a Spring component (a stereotype annotation, direct or composed) that does `database`, `remote` or `message` I/O through a static method, a hand-written `getInstance()` singleton or a static instance of a class of the build (the same module or one it depends on) declared outside the component's own top-level class, when the I/O goes through state held in a static field. Not reported: a call that is handed a collaborator the component holds or was given (a client, or an interface, component or client-holding class of the build), a `ThreadLocal`, a static field a non-private method sets from its parameter, itself or through private methods of the class (#5717), a static method that builds the client for the call, the component's own or inherited static fields, JDK and library singletons, static methods of the component, classes without a stereotype and calls into a library. Not seen: a method reference, a client behind `Supplier.get()` or Kotlin `by lazy`, and a static field passed to another static method as its client (#5059)                                                                                                                                                                                                                                                                                                                                                                                                                                | a bean that holds the client, injected through the constructor                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `EntityReloadedAfterBulkUpdate` | a whole `@Transactional` method that loads an entity, changes its row with a `@Modifying` update query (JPQL or native) whose `where` names the row by identifier, and loads it again by the same identifier. The persistence context gives back the object from the first load, so the code reads the values from before the query, or writes them back when it changes another field (#5020). Loads, updates and clears in project helpers and default repository methods count, up to three calls deep, and so does an update in a `TransactionTemplate` callback or a `REQUIRES_NEW` method. `SpringDataModifyingQuery` asks for the clearing flag on every such query; this rule names the method that already reads old values. Not reported: a query with `clearAutomatically = true` (unless it runs in a `REQUIRES_NEW` method), a `clear`, `refresh`, `detach` or `evict` in between, a branch where the first load found nothing, code that sets the same field on the entity or hands it to a mapper, a second load that only serves as a reference or from which only fields the query leaves alone are read, locked, hinted or cached finders and projections. Not read: `delete` and `insert` queries, updates of several rows, `EntityManager.createQuery(...)`, an entity used after the query without a second load, a helper that holds two of the three steps, conditions that exclude each other, a `@Transactional` in another propagation than the default, `MANDATORY` or `REQUIRES_NEW` |
 | `AsyncReadBeforeCommit`         | work started on another thread inside a transaction that looks up a row the same method just added, before the commit makes it visible (#4975): the method saves a JPA entity it made itself (`save`, `saveAndFlush` or `persist`, with a generated or freshly made id) and then hands the id, the entity or an event that holds one of them to an `@Async` method, an `@Async` `@EventListener`, an executor, `CompletableFuture.runAsync`/`supplyAsync` or a thread, whose code asks for that entity by that id                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `LostUpdate`                    | Report-only: a stored number that is read, changed in the code and written back, so that one of two requests at the same moment loses its change (#6002): through a JPA entity (saved, or changed inside a transaction), an update query with the finished number, `JdbcTemplate`, MyBatis-Plus or a MongoDB repository. A transaction at its default isolation level does not prevent it on PostgreSQL and MySQL; inside a transaction the rule reports only when the settings or the driver show one of these. Not reported: a sum in the query, a row lock taken by the read, a compared `@Version`, an isolation level that prevents it on that database, a Java or distributed lock, also one that an aspect of the project takes, a row made in the same transaction, a job or listener that is the only one to write the number, an `@EventListener` for an event of the project (it runs inside the publisher). Not seen yet: a `@TransactionalEventListener` that runs in a transaction of its own after the commit, two Redis messages that one `MessageListener` handles at once, a row that `JdbcTemplate` reads through a `RowMapper` or `queryForMap`, a query of an `EntityManager`, `MongoTemplate.findOne`, a number in an `@Embedded` part                                                                                                                                                                                                                                                     | `set e.number = e.number - :amount` in a `@Modifying` query, `@Lock(LockModeType.PESSIMISTIC_WRITE)` on the read inside the transaction, or a `@Version` column and another try when the save fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 `IoCallInLoop` here is the type-resolved half of the PMD rule of the same name
 (#328): it also reports direct calls on
@@ -115,7 +116,8 @@ dropped, so a Kafka `send` per item or a `parallelStream()` of HTTP calls is not
 either tool. The last `parallel()` or `sequential()` on a stream decides for the whole pipeline, also when it
 comes after the call, as in the stream API (#3532). A line the engine records nothing for keeps its PMD finding.
 
-The same exemptions as PMD's rule apply: paging and polling loops (a loop exit whose condition
+The same exemptions as PMD's rule apply: a call on a path that always leaves the loop, so it runs at
+most once (`if (stale) { repo.save(x); return; }`; a `continue` or an outer loop still repeats it), paging and polling loops (a loop exit whose condition
 reads what an I/O call in the loop returned, as in
 `do { page = loader.page(n++); } while (page.hasNext())`; a loop that takes the next element of a
 collection or iterator each round is never a paging loop, so
@@ -124,7 +126,10 @@ collection or iterator each round is never a paging loop, so
 (`saveAll`, `findAllById`, `deleteAllById`, `batchUpdate`, `multiGet`, `executePipelined` and
 similar), chunk calls (the argument is the loop element and itself a collection, or a `subList`,
 `partition`, `chunked` or `windowed` slice of it, or a copy of one, as in
-`for (List<Long> chunk : chunks) loader.forget(chunk)`), batches accumulated and flushed in steps
+`for (List<Long> chunk : chunks) loader.forget(chunk)`; also inside a map or a parameter object made for
+the call, `Map.of("ids", chunk)` or `new MapSqlParameterSource("ids", chunk)`, in any step of the
+query's chain, `client.sql(...).param("ids", chunk).update()`, and as a new list that a loop over the whole
+chunk fills, which is what Kotlin compiles `chunk.map { it.id }` to), batches accumulated and flushed in steps
 (a call whose collection argument is a list or array declared before the loop and filled with
 `add`/`addAll`/`put` in it, as in
 `batch.add(id); if (batch.size() == 100) { repo.findByIdIn(batch); batch = new ArrayList<>(); }`; a
@@ -158,7 +163,7 @@ not count; a `Map.of` field counts through `forEach`, `keySet()`, `values()` and
 `entrySet()`; this rule only: `JobLoopWithoutItemIsolation`
 still wants each item kept apart); a query that a `setParameter` of its own gives a slice in the one loop that
 repeats it, when that loop steps through slices: a `subList` from the loop's own counter that it moves by more than
-one each time round, once, by a constant or by the slice's width (whole, or element by element in a loop of its
+one each time round, once, by a constant, by the slice's width or to the slice's end (`from = to`) (whole, or element by element in a loop of its
 own), or the element the loop takes itself from what `partition`, `chunked` or `windowed` returns, when no other
 item is taken and the method is not itself run per item (a `forEach` lambda over the parts still counts); a call
 given the element of the one loop that repeats it, or of the lambda run per element with no loop of its own around
@@ -286,6 +291,15 @@ tell the body from real work.
 `RetryWithStaleObject` covers the first wrong shape of the issue (the same object sent again); the second one, a row
 re-read but written back without the change, cannot be told from a plain read-modify-write in bytecode and is not
 reported. Coroutine retry helpers are covered only when they loop with a `catch` of the conflict.
+
+`LostUpdate` is report-only until more real code was judged: it is listed and never fails the run. A change whose store
+`CheckThenWriteWithoutLock` already reports is left to that rule, so one mistake gives one finding. It follows a request
+from the method nothing in the module calls (a controller or a public bean method) through the project's own helpers.
+It is silent when the code does not show what decides: a database or isolation level it cannot read, a named transaction
+manager, a lock or aspect it does not know, or a statement of a MyBatis mapper XML. A method that only other
+modules of the build call is judged without their locks and transactions. Not seen: fluent updates of a MyBatis-Plus
+service, changes stored only by a cascade, reactive repositories, `NamedParameterJdbcTemplate`, and jobs or start-up code
+that nothing else competes with.
 
 `WaitOnAsyncTwin` reports only a wait written on the call itself (`dao.findAsync(id).get()`); a future first stored in a
 variable and waited on later is the overlap pattern and is not reported. Nor is a wait inside the blocking twin itself

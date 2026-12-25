@@ -1,15 +1,15 @@
 //! `analysis/imported/declared-arrays.mts`: whether an expression is a list by the types, constants and functions it
 //! names, in this file or in the ones it imports from.
-use super::{Declared, Module, constant_value, declaration_of, module_name};
-use crate::typescript::resolve::{note_unread, take_unread};
-use crate::typescript::rules::security_values::{defs, is_function_node};
+use super::members::{literal_of, member_step, property_value};
+use super::{Answers, Declared, Import, Module, declaration_of, namespace_import, wanted_import};
+use crate::typescript::rules::security_values::is_function_node;
+use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
-use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_checks::builds_array;
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::LazyLock;
 
 const MAX_CANDIDATES: usize = 200;
 
@@ -21,13 +21,13 @@ enum Role {
     Called,
 }
 
-/// The folder a name is imported into, the module and the exported name, what it is asked for, and if it is awaited.
-type Question = (PathBuf, String, String, Role, bool);
+/// The folder a name is imported into, the import, what it is asked for, and if it is awaited.
+type Question = (PathBuf, Import, Role, bool);
 
 /// `None` for anything that may not be a list, else whether a list was found; a cycle alone finds none.
 type Shape = Option<bool>;
 
-static ANSWERS: LazyLock<Mutex<HashMap<Question, (Shape, Option<String>)>>> = LazyLock::new(Default::default);
+static ANSWERS: LazyLock<Answers<Question, Shape>> = LazyLock::new(Answers::default);
 
 #[derive(Default)]
 struct Search {
@@ -35,11 +35,8 @@ struct Search {
 }
 
 fn question(module: Module, identifier: Node, role: Role, awaited: bool) -> Option<Question> {
-    let found = defs(module.scopes, identifier);
-    let [definition] = found.as_slice() else { return None };
-    let source = definition.node.parent().filter(|_| definition.kind == DefKind::ImportBinding && !module.imported)?;
-    let folder = module.path.parent().map(Path::to_path_buf)?;
-    Some((folder, module_name(source.node("source"))?, module_name(definition.node.node("imported"))?, role, awaited))
+    let folder = module.path.parent().filter(|_| !module.imported)?;
+    Some((folder.to_path_buf(), wanted_import(module, identifier)?, role, awaited))
 }
 
 fn splits_text(node: Node) -> bool {
@@ -69,13 +66,13 @@ impl Search {
     }
 
     fn reference(&mut self, module: Module, node: Node, awaited: bool) -> Shape {
-        let name = node.node("typeName").filter(|name| name.is("Identifier"))?;
-        let text = name.name().unwrap_or_default();
+        let name = node.node("typeName")?;
+        let text = name_of(Some(name)).unwrap_or_default();
         let argument = node.node("typeArguments").and_then(|arguments| arguments.nodes("params").into_iter().next());
         if let Some(argument) = argument.filter(|_| text == "Readonly" || (text == "Promise" && awaited)) {
             return self.shape(module, argument, awaited);
         }
-        if matches!(text.as_ref(), "Array" | "ReadonlyArray") {
+        if matches!(text.as_str(), "Array" | "ReadonlyArray") {
             return Some(true);
         }
         self.named(module, name, Role::Type, awaited)
@@ -101,21 +98,15 @@ impl Search {
     }
 
     fn declared(&mut self, declared: Declared, role: Role, awaited: bool) -> Shape {
-        let Declared::Here(module, definition) = declared else { return None };
+        let (Declared::Here(module, _) | Declared::Default(module, _)) = declared else { return None };
         match role {
             Role::Type => {
+                let Declared::Here(_, definition) = declared else { return None };
                 let alias = Some(definition.node).filter(|node| node.is("TSTypeAliasDeclaration"))?;
                 self.shape(module, alias.node("typeAnnotation")?, awaited)
             }
-            Role::Value => {
-                let stated = definition.name.node("typeAnnotation").and_then(|stated| stated.node("typeAnnotation"));
-                self.shape(module, stated.or_else(|| constant_value(definition))?, awaited)
-            }
-            Role::Called => {
-                let function = definition.kind == DefKind::FunctionName;
-                let called = if function { Some(definition.node) } else { constant_value(definition) };
-                self.returned(module, called.filter(|called| is_function_node(*called))?, awaited)
-            }
+            Role::Value => self.shape(module, declared.value()?, awaited),
+            Role::Called => self.returned(module, declared.function()?, awaited),
         }
     }
 
@@ -131,20 +122,18 @@ impl Search {
         let Some(question) = question(module, identifier, role, awaited) else {
             return self.asked(module, identifier, role, awaited);
         };
-        let known = ANSWERS.lock().expect("lock").get(&question).cloned();
-        let (shape, unread) = known.unwrap_or_else(|| {
-            let earlier = take_unread();
-            let shape = Search::default().asked(module, identifier, role, awaited);
-            let answer = (shape, take_unread());
-            if let Some(file) = earlier {
-                note_unread(Path::new(&file));
-            }
-            ANSWERS.lock().expect("lock").insert(question, answer.clone());
-            answer
+        ANSWERS.answer(question, || Search::default().asked(module, identifier, role, awaited))
+    }
+
+    /// `memberShape`: a property of a constant object literal.
+    fn member(&mut self, module: Module, node: Node, awaited: bool) -> Shape {
+        let (object, step) = (node.node("object")?, member_step(node)?);
+        let mut shape = None;
+        declaration_of(module, object, &mut |declared| {
+            let (Declared::Here(module, _) | Declared::Default(module, _)) = declared else { return };
+            let value = declared.value().and_then(|value| property_value(literal_of(value), Some(&step)));
+            shape = value.and_then(|value| self.shape(module, value, awaited));
         });
-        if let Some(file) = unread {
-            note_unread(Path::new(&file));
-        }
         shape
     }
 
@@ -168,8 +157,10 @@ impl Search {
             }
             "TSTypeReference" => self.reference(module, node, awaited),
             "Identifier" => self.named(module, node, Role::Value, awaited),
+            "MemberExpression" if namespace_import(module, node).is_some() => self.named(module, node, Role::Value, awaited),
+            "MemberExpression" => self.member(module, node, awaited),
             "CallExpression" if builds_array(module.scopes, node) => Some(true),
-            "CallExpression" => self.named(module, node.node("callee").filter(|callee| callee.is("Identifier"))?, Role::Called, awaited),
+            "CallExpression" => self.named(module, node.node("callee")?, Role::Called, awaited),
             "AwaitExpression" => self.shape(module, node.node("argument")?, true),
             "ConditionalExpression" => self.all(module, &[node.node("consequent")?, node.node("alternate")?], awaited),
             "ChainExpression" | "TSAsExpression" | "TSNonNullExpression" | "TSSatisfiesExpression" | "TSTypeAssertion" => {

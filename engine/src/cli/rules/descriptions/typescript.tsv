@@ -212,14 +212,14 @@ no-runtime-exclusive-props-check	eslint/nitpicker/no-runtime-exclusive-props-che
 no-scan-per-call-over-fixed-collection	eslint/nitpicker/no-scan-per-call-over-fixed-collection	Disallow scanning an unchanging collection for a parameter in a function called from a loop or many places.
 no-secret-in-log	eslint/nitpicker/no-secret-in-log	Disallow secrets passed to a log call or an error message.
 no-self-recursion	eslint/nitpicker/no-self-recursion	Disallow a function that calls itself, directly or through another function.
-no-send-without-return	eslint/nitpicker/no-send-without-return	Report an if branch that sends a response or calls next or a callback without returning, so the code after it runs too.
+no-send-without-return	eslint/nitpicker/no-send-without-return	Report a branch, catch or awaited .catch callback that answers a request, calls back or rejects without returning, so work meant for the other runs follows.
 no-sequential-independent-reads	eslint/nitpicker/no-sequential-independent-reads	Start independent reads together instead of awaiting them one after another.
 no-server-or-worker-per-test	eslint/nitpicker/no-server-or-worker-per-test	Do not start a server or worker thread in each test or beforeEach.
 no-service-locator	eslint/nitpicker/no-service-locator	Disallow service lookups in a DI container (inversify, tsyringe, typedi, awilix, NestJS ModuleRef and application context), direct or through project helpers, outside the composition root.
 no-shadowed-spread-key	eslint/nitpicker/no-shadowed-spread-key	Disallow an explicit key and a spread of the same key where the wrong one wins.
 no-shared-stateful-regex	eslint/nitpicker/no-shared-stateful-regex	Disallow reusing a regex with the g or y flag across calls through test(), exec() or a sticky match().
 no-shared-temp-path-in-tests	eslint/nitpicker/no-shared-temp-path-in-tests	Report a test temp path that is the same for every test, or unique only per process.
-no-shared-test-state	eslint/nitpicker/no-shared-test-state	Ban initialised let state shared by the tests of a file.
+no-shared-test-state	eslint/nitpicker/no-shared-test-state	Ban state shared and changed by the tests of a file.
 no-shell-string-command	eslint/nitpicker/no-shell-string-command	Disallow running a shell command built from a string.
 no-shrinking-worklist-join	eslint/nitpicker/no-shrinking-worklist-join	Disallow a worklist pass that joins into a stored state while the transfer can take facts back.
 no-silent-catch	eslint/nitpicker/no-silent-catch	Require a catch clause to throw, return a failure result or answer with an error, not only log or discard the failure.
@@ -420,7 +420,7 @@ require-readable-spacing	eslint/nitpicker/require-readable-spacing	Separate decl
 require-staged-parent-node-modules	eslint/nitpicker/require-staged-parent-node-modules	Require a project staged in a temporary folder to carry the node_modules of its parent folders.
 require-test-process-timeout	eslint/nitpicker/require-test-process-timeout	Require a timeout on synchronous test subprocesses.
 require-tree-sitter-error-check	eslint/nitpicker/require-tree-sitter-error-check	Require tree-sitter walkers to decide what happens with parser error nodes.
-reusable-object-per-call	eslint/nitpicker/reusable-object-per-call	Disallow building an Intl formatter or an Ajv instance with fixed options on every call.
+reusable-object-per-call	eslint/nitpicker/reusable-object-per-call	Disallow building an Intl formatter, a validator, a schema or a template again on every call.
 settle-pending-on-close	eslint/nitpicker/settle-pending-on-close	Require a close function to settle the pending requests a scope keeps in a map before it clears them.
 shorter-boolean-logic	eslint/nitpicker/shorter-boolean-logic	Report a condition that has an exactly equivalent form with fewer operands, print it, and write it.
 simpler-boolean-logic	eslint/nitpicker/simpler-boolean-logic	Report boolean logic that has a strictly simpler exact form, print that form, and write it when it keeps every effect.

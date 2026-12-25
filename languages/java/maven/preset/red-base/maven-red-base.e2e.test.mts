@@ -142,11 +142,7 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')(
 
       expect({ failed: result.failed, newEnforceable: summarize(result.newEnforceable) }).toEqual({
         failed: true,
-        newEnforceable: [
-          'errorprone DefaultCharset Bad.java',
-          'errorprone EmptyCatch Bad.java',
-          'pit mutant-nocoverage Bad.java',
-        ],
+        newEnforceable: ['errorprone EmptyCatch Bad.java', 'pit mutant-nocoverage Bad.java'],
       });
     });
 

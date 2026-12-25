@@ -25,8 +25,10 @@ fn matches/3
 fn max/1
 fn min/1
 fn name/1
+fn nitpicker:callKind/0
 fn nitpicker:declaresBean/0
 fn nitpicker:injected/0
+fn nitpicker:leavesLoops/0
 fn nitpicker:polling/0
 fn nitpicker:reflectedInTests/0
 fn nitpicker:runsAsync/0
@@ -75,6 +77,7 @@ node ArrayDimExpr
 node ArrayDimensions
 node ArrayInitializer
 node ArrayType
+node AssertStatement
 node AssignmentExpression
 node Block
 node BooleanLiteral
@@ -217,6 +220,7 @@ attr BooleanLiteral@Name
 attr BooleanLiteral@Operator
 attr BooleanLiteral@SimpleName
 attr BooleanLiteral@True
+attr BreakStatement@Label
 attr CatchParameter@Name
 attr ClassDeclaration@Abstract
 attr ClassDeclaration@Anonymous
@@ -292,6 +296,7 @@ attr InfixExpression@SimpleName
 attr InfixExpression@True
 attr InfixExpression@ValueAsInt
 attr Initializer@Static
+attr LabeledStatement@Label
 attr LambdaExpression@Arity
 attr LambdaParameterList@Size
 attr LocalVariableDeclaration@Image

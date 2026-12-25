@@ -107,3 +107,12 @@ fn the_requires_new_message_names_the_write_it_is_right_for() {
     let message = rule("SpringNoRequiresNew", &[])["message"].to_string();
     assert!(message.contains("such as recording a failure status"), "{message}");
 }
+
+/// A write in a branch that returns or breaks out of every loop runs once (#5831).
+#[test]
+fn a_write_in_a_branch_that_leaves_the_loops_runs_once() {
+    check("leaving-loops", "SpringDataNoSaveInLoop", &[]);
+    check("leaving-helpers", "SpringDataSaveInLoopHelper", &[]);
+    check("leaving-updates", "SpringDataRowWriteInLoop", &[]);
+    check("leaving-batches", "SpringDataBatchOfOne", &[]);
+}

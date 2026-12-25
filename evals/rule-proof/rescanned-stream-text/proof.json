@@ -1,0 +1,91 @@
+{
+  "issue": 6078,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["rescanned-stream-text"],
+  "runner": "command",
+  "command": ["rescanned-stream-text", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports the place that adds a chunk where all of a long message is read again for every chunk. No wrong reports.",
+  "cases": [
+    {
+      "name": "next-ipc-frames",
+      "kind": "fix",
+      "repo": "https://github.com/vercel/next.js",
+      "commit": "dd546473deb9401ba127eb175a9c03eb8f9ca4b2",
+      "fixed": "17125736c5b18b3987e3526f6de9e02f6e08c324",
+      "files": ["turbopack/crates/turbopack-node/js/src/child_process/index.ts"],
+      "at": [
+        {
+          "file": "turbopack/crates/turbopack-node/js/src/child_process/index.ts",
+          "lines": [86, 86]
+        }
+      ]
+    },
+    {
+      "name": "vscode-child-process-messages",
+      "kind": "fix",
+      "repo": "https://github.com/microsoft/vscode",
+      "commit": "1b8232ee3aa5a7ffaa4948cbe52dc2de18c471ec",
+      "fixed": "a7da32c72f55923bb72295de3ff57fbd57b7c875",
+      "files": ["src/vs/platform/agentHost/node/codex/codexAppServerClient.ts"],
+      "at": [
+        {
+          "file": "src/vs/platform/agentHost/node/codex/codexAppServerClient.ts",
+          "lines": [238, 238]
+        }
+      ]
+    },
+    {
+      "name": "biome-json-rpc",
+      "kind": "sample",
+      "repo": "https://github.com/biomejs/biome",
+      "commit": "1d7f6a4f8d978fd8961b4d864591e61181a985e4",
+      "files": ["packages/@biomejs/backend-jsonrpc/src"]
+    },
+    {
+      "name": "vscode-go-debug-adapter",
+      "kind": "sample",
+      "repo": "https://github.com/golang/vscode-go",
+      "commit": "909aa7c4b75c6730ed1ada6daa8e960e9a1cb395",
+      "files": ["extension/src/goDebugFactory.ts"]
+    },
+    {
+      "name": "cline-mcp-client",
+      "kind": "sample",
+      "repo": "https://github.com/cline/cline",
+      "commit": "9989d14323e87ca176c90916100e9437751b9129",
+      "files": ["sdk/packages/core/src/extensions/mcp/client.ts"]
+    },
+    {
+      "name": "inspector-daemon",
+      "kind": "sample",
+      "repo": "https://github.com/modelcontextprotocol/inspector",
+      "commit": "635d44578c626287ecc31344199f28aaa1372c36",
+      "files": ["clients/mcpdo/src/daemon", "clients/mcpdo/src/connection/auth-helper.ts"]
+    },
+    {
+      "name": "playwright-pipe",
+      "kind": "sample",
+      "repo": "https://github.com/microsoft/playwright",
+      "commit": "d1e04e6a123802949452704adbae8126e7f86165",
+      "files": [
+        "packages/utils/pipeTransport.ts",
+        "packages/playwright-core/src/tools/dashboard/dashboardApp.ts"
+      ]
+    },
+    {
+      "name": "tsx-ipc",
+      "kind": "sample",
+      "repo": "https://github.com/privatenumber/tsx",
+      "commit": "1cf040bd70669f726953ca2029d376b1756e8906",
+      "files": ["src/utils/ipc"]
+    }
+  ]
+}

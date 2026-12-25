@@ -53,6 +53,22 @@ pub fn mapped_paths(config: &Path) -> Option<Vec<(String, Vec<String>)>> {
     mapping.keys().into_iter().map(|key| Some((key.to_string(), targets(key)?))).collect()
 }
 
+/// The configs a build may follow instead of the `tsconfig.json` beside them.
+const BUILD_CONFIGS: [&str; 2] = ["tsconfig.app.json", "tsconfig.build.json"];
+
+/// Whether the nearest `tsconfig.json` of a file, up to `root`, turns strict null checks on.
+pub fn strict_null_checks(file: &Path, root: &Path) -> Option<bool> {
+    let mut beside = Vec::new();
+    let mut folders = file.ancestors().skip(1).take_while(|folder| folder.starts_with(root));
+    let config = folders.find_map(|folder| {
+        beside.extend(BUILD_CONFIGS.iter().map(|name| folder.join(name)).filter(|config| config.exists()));
+        Some(folder.join(CONFIG_NAMES[0])).filter(|config| config.exists())
+    })?;
+    let said = |config: &Path| compiler::strictness::null_checks(&compiler::paths::slashes(&config.to_string_lossy()));
+    let own = said(&config)?;
+    beside.iter().all(|one| said(one).is_none_or(|other| other == own)).then_some(own)
+}
+
 /// How far `Modules::reaches` follows imports.
 #[derive(Clone, Copy)]
 pub struct Limits {
@@ -178,6 +194,12 @@ impl Modules {
         }
         let (found, _) = project.resolved(specifier, containing)?;
         (!is_installed(&found) && !is_declaration(&found)).then_some(found)
+    }
+
+    /// Whether the compiler keeps an import of `file` that nothing uses. A config it may read otherwise says nothing.
+    pub fn keeps_unused_imports(&self, file: &Path) -> bool {
+        let project = file.parent().map(|directory| self.nearest(directory));
+        project.is_some_and(|project| project.options.unsure.is_none() && project.options.keeps_unused_imports)
     }
 
     /// Whether `resolveModuleSpecifier` calls `specifier` a package whose source is not in this repository.

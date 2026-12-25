@@ -1,8 +1,8 @@
 //! Where a function looks up the variable whose name it is given: `required('NEXT_PUBLIC_API')`.
 use super::super::apps::Bundler;
-use super::super::names::is_public;
-use super::guards::is_server_only;
-use super::live::{Asked, Found, Live, Want};
+use super::super::apps::names::Source;
+use super::guards::fallbacks::has_stand_in;
+use super::live::{Asked, Handed, Live, Want};
 use super::module::{Module, literal};
 use super::reads::{Kind, is_written};
 use oxc_ast::AstKind;
@@ -42,11 +42,15 @@ pub fn element(module: &Module, mut id: NodeId) -> Option<SymbolId> {
         match kind {
             AstKind::SpreadElement(_) | AstKind::ArrayExpression(_) => id = above,
             AstKind::ForOfStatement(each) if each.right.span().start == start => {
-                let ForStatementLeft::VariableDeclaration(declared) = &each.left else { return None };
+                let ForStatementLeft::VariableDeclaration(declared) = &each.left else {
+                    return None;
+                };
                 return bound(&declared.declarations.first()?.id);
             }
             AstKind::StaticMemberExpression(member) if PER_ELEMENT.contains(&member.property.name.as_str()) => {
-                let AstKind::CallExpression(call) = module.above(above).1 else { return None };
+                let AstKind::CallExpression(call) = module.above(above).1 else {
+                    return None;
+                };
                 let position = usize::from(member.property.name == "reduce");
                 return match call.arguments.first()?.as_expression()?.get_inner_expression() {
                     Expression::ArrowFunctionExpression(arrow) => parameter(&arrow.params, position),
@@ -61,21 +65,29 @@ pub fn element(module: &Module, mut id: NodeId) -> Option<SymbolId> {
 
 impl<'b> Live<'_, 'b> {
     /// One place where a variable's name is used: as a key of the environment, or handed to the next function.
-    pub fn looked_up(&mut self, id: NodeId, asked: &Asked) {
+    pub fn looked_up(&mut self, id: NodeId, asked: &Asked, name: &str) {
         let (above, kind) = self.module.above(id);
         match kind {
-            AstKind::ComputedMemberExpression(member) if self.module.is_env(&member.object) => {
-                if self.has_another_way(above, &asked.name) {
+            AstKind::ComputedMemberExpression(member) => {
+                let Some(env) = self.module.env(&member.object) else {
+                    return;
+                };
+                if self.has_another_way(above, name) {
                     return;
                 }
-                self.found.push(Found {
-                    file: asked.file.clone(),
-                    place: asked.place,
-                    kind: Kind::Computed(asked.name.clone()),
-                });
+                let kind = match self.app.is_left_out(name, env.source) {
+                    true => Kind::Private,
+                    false if self.app.bundler == Bundler::Next && self.app.is_public(name) => Kind::Computed,
+                    false => return,
+                };
+                let is_private = kind == Kind::Private;
+                if is_private && has_stand_in(self.module, member.span) {
+                    return;
+                }
+                self.add(asked.file.clone(), asked.place, name.to_string(), kind, env.source);
             }
             AstKind::CallExpression(call) => {
-                let start = self.module.semantic.nodes().kind(id).span().start;
+                let start = self.module.span(id).start;
                 let argument = call.arguments.iter().position(|argument| argument.span().start == start);
                 if let Some(argument) = argument {
                     self.ask(call, Asked { argument, ..asked.clone() });
@@ -126,22 +138,32 @@ impl<'b> Live<'_, 'b> {
             members.insert(0, member.property.name.to_string());
             callee = member.object.get_inner_expression();
         }
-        let Expression::Identifier(identifier) = callee else { return };
+        let Expression::Identifier(identifier) = callee else {
+            return;
+        };
         if let Some(symbol) = self.module.symbol(identifier) {
-            self.symbol(symbol, &Want { name: None, members, asked: Some(asked) });
+            self.symbol(symbol, &Want { members, asked: Some(asked), ..Want::default() });
         }
     }
 
-    /// Follows a call that hands over the name of a public variable.
+    /// Follows a call that hands over the name of a variable.
     pub fn call(&mut self, id: NodeId, call: &'b CallExpression<'b>) {
-        if self.app.bundler != Bundler::Next || self.app.is_unreadable {
-            return;
-        }
         for (argument, given) in call.arguments.iter().enumerate() {
-            let name = given.as_expression().and_then(literal).filter(|name| is_public(name));
-            let Some(name) = name.filter(|_| !is_server_only(self.module, id)) else { continue };
-            let place = self.module.place(call.span);
-            self.ask(call, Asked { file: self.module.parsed.path.to_string(), place, name, argument });
+            let name = given.as_expression().and_then(literal).filter(|name| is_variable(name));
+            let is_missing = |name: &String| {
+                [Source::Process, Source::ImportMeta].iter().any(|source| self.app.is_left_out(name, *source))
+                    || self.app.bundler == Bundler::Next && self.app.is_public(name)
+            };
+            let Some(name) = name.filter(is_missing) else {
+                continue;
+            };
+            let place = self.module.place(self.module.span(id));
+            let file = self.module.parsed.path.to_string();
+            self.ask(call, Asked { file, place, argument, handed: Handed::Name(name) });
         }
     }
+}
+
+fn is_variable(name: &str) -> bool {
+    !name.is_empty() && name.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '_')
 }

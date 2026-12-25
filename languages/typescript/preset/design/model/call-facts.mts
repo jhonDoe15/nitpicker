@@ -1,12 +1,14 @@
 import path from 'node:path';
 import { callRows } from '../../../../../shared/engine/model/call-facts.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
+import { isRecord } from '../../../../../shared/rules/facts/shape/checks.mts';
 import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { isPackageReportFolder } from '../../layout/code-files/report-folders.mts';
 import { globMatcher, toPosix } from '../../unused-api/test-only/typed/layout-views.mts';
 import type { PackagesInfo } from '../../unused-api/workspace/workspace-types.mts';
 import type { DesignFacts } from '../design-types.mts';
 import type { DesignLayout, Frameworks } from '../typed/views.mts';
+import { PAGE_FILE } from './outside-importers.mts';
 import { modelPackages } from './model-facts.mts';
 
 type Request = {
@@ -15,10 +17,22 @@ type Request = {
   readonly layout: DesignLayout;
   readonly frameworks: Frameworks | undefined;
   readonly environment: NodeJS.ProcessEnv;
+  readonly importers: readonly string[];
 };
 
 const SOURCE = /(?<!\.d)\.(?:[cm]?[jt]s|[jt]sx|vue|svelte|astro|mdx)$/u;
 const LIBRARY_FIELDS = ['exports', 'types', 'typings', 'module', 'main'];
+
+function commandsWithoutEnding({ projectRoot, packagesInfo }: Request): string[] {
+  return packagesInfo.packages.flatMap(({ dir, manifest }) => {
+    const bin = fieldOf(manifest, 'bin');
+    const named = isRecord(bin) ? Object.values(bin) : [bin];
+    return named
+      .filter((file) => typeof file === 'string')
+      .filter((file) => path.extname(file) === '')
+      .map((file) => toPosix(path.relative(projectRoot, path.join(dir, file))));
+  });
+}
 
 function publishedDirectories({ projectRoot, packagesInfo }: Request): (file: string) => boolean {
   const packages = packagesInfo.packages
@@ -46,10 +60,9 @@ function reportable(list: readonly unknown[], { judged, published }: RowFilter):
 }
 
 export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts {
-  const { projectRoot, layout, frameworks, environment } = request;
-  const files = projectFilePaths(projectRoot, { skipDirectory: isPackageReportFolder }).filter(
-    (file) => SOURCE.test(file),
-  );
+  const { projectRoot, layout, frameworks, environment, importers } = request;
+  const all = projectFilePaths(projectRoot, { skipDirectory: isPackageReportFolder });
+  const files = all.filter((file) => SOURCE.test(file));
   const called = [...(layout.entryPoints ?? []), ...(frameworks?.defaultExports ?? [])].map(
     (glob) => globMatcher(glob),
   );
@@ -62,6 +75,11 @@ export function withCallFacts(facts: DesignFacts, request: Request): DesignFacts
     tests: files.filter((file) => layout.isTestPath(file) || layout.isTestFile(file)),
     entries: files.filter((file) => called.some((matcher) => matcher.test(file))),
     packages: modelPackages(files, request),
+    callers: [
+      ...all.filter((file) => PAGE_FILE.test(file)),
+      ...commandsWithoutEnding(request),
+      ...importers,
+    ],
   });
   const filter = { judged, published };
   return {

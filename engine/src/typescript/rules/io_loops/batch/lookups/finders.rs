@@ -2,10 +2,11 @@
 //! `findOne`/`find` into `find`, Prisma `findUnique`/`findFirst`/`findMany` into `findMany`), with the options each
 //! may carry and the printed row type of the map.
 use super::plan::{Lookup, LookupPlan, Site, select_includes, value_of};
+use crate::behaviours::npm::package_version;
 use crate::typescript::rules::io_loops::batch::Ask;
 use crate::typescript::rules::io_loops::batch::loops::result_uses::ResultKind;
 use crate::typescript::rules::io_loops::batch::orm::OrmCall;
-use crate::typescript::rules::io_loops::batch::orm::project_files::{is_at_least, is_modern_typeorm, package_version};
+use crate::typescript::rules::io_loops::batch::orm::project_files::{is_at_least, is_modern_typeorm};
 use crate::typescript::rules::io_loops::batch::text::is_typescript_file;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::types::server::Type;

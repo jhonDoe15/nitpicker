@@ -1,0 +1,162 @@
+=== a_shop_with_an_env_module_a_client_and_server_code
+--- next.config.ts
+import type { NextConfig } from 'next';
+const imageHost = process.env.IMAGE_HOST ?? 'images.example.com';
+const nextConfig: NextConfig = {
+  env: { RELEASE: process.env.RELEASE ?? 'local' },
+  images: { remotePatterns: [{ hostname: imageHost }] },
+  async redirects() {
+    return process.env.MAINTENANCE === 'on' ? [{ source: '/', destination: '/down', permanent: false }] : [];
+  },
+};
+export default nextConfig;
+--- tsconfig.json
+{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }
+--- src/lib/env.ts
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable ${name}`);
+  return value;
+}
+export const serverEnv = () => ({
+  databaseUrl: required('DATABASE_URL'),
+  stripeKey: required('STRIPE_SECRET_KEY'),
+});
+export const publicEnv = {
+  site: process.env.NEXT_PUBLIC_SITE ?? 'https://shop.example.com',
+  mapKey: required('NEXT_PUBLIC_MAP_KEY'), //~ NEXT_PUBLIC_MAP_KEY
+};
+--- src/lib/http.ts
+import axios from 'axios';
+import { publicEnv } from './env';
+const serverHttp = axios.create({ baseURL: process.env.INTERNAL_API_URL });
+const browserHttp = axios.create({ baseURL: publicEnv.site });
+export const http = () => (typeof window === 'undefined' ? serverHttp : browserHttp);
+export const search = axios.create({
+  baseURL: process.env.SEARCH_URL || 'http://localhost:7700', //~ SEARCH_URL
+  timeout: 2000,
+});
+--- src/lib/orders.ts
+import 'server-only';
+import { serverEnv } from './env';
+export const orders = () => fetch(`${process.env.ORDERS_URL}/orders`, { headers: { key: serverEnv().stripeKey } });
+--- src/app/actions.ts
+'use server';
+import { orders } from '@/lib/orders';
+export async function reload() { return (await orders()).json(); }
+--- src/app/page.tsx
+import { orders } from '@/lib/orders';
+import { Search } from '@/components/search';
+export default async function Page() {
+  const list = await (await orders()).json();
+  return <Search count={list.length} region={process.env.REGION_NAME} />;
+}
+--- src/components/badge.tsx
+export function Badge({ children }: { children: React.ReactNode }) {
+  const isStaging = process.env.APP_STAGE === 'staging'; //~ APP_STAGE
+  return <span data-release={process.env.RELEASE}>{isStaging ? 'staging' : children}</span>;
+}
+--- src/components/search.tsx
+'use client';
+import { useState } from 'react';
+import { reload } from '@/app/actions';
+import { Badge } from '@/components/badge';
+import { publicEnv } from '@/lib/env';
+import { http, search } from '@/lib/http';
+export function Search({ count, region }: { count: number; region?: string }) {
+  const [found, setFound] = useState<string[]>([]);
+  const find = async (text: string) => {
+    const answer = await search.get('/find', { params: { text } });
+    setFound(answer.data);
+    if (process.env.NODE_ENV !== 'production') console.log(await http().get('/debug'));
+  };
+  return (
+    <form action={reload}>
+      <Badge>{count}</Badge>
+      <input aria-label={region} onChange={(event) => find(event.target.value)} />
+      <a href={publicEnv.site}>{found.join(', ')}</a>
+      <a href={process.env.HELP_URL}>help</a> {/* a link for people */} //~ HELP_URL
+    </form>
+  );
+}
+=== a_vite_app_with_its_own_server_in_one_package
+--- package.json
+{ "scripts": { "dev": "vite", "start": "node server/index.js" }, "dependencies": { "express": "5.0.0", "react": "19.0.0" }, "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+import react from '@vitejs/plugin-react';
+import { defineConfig, loadEnv } from 'vite';
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  return {
+    plugins: [react()],
+    define: { 'import.meta.env.RELEASE': JSON.stringify(env.RELEASE) },
+    server: { port: Number(env.PORT), proxy: { '/api': env.API_URL } },
+  };
+});
+--- index.html
+<!doctype html>
+<html><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+--- src/main.tsx
+import { createRoot } from 'react-dom/client';
+import { App } from './app';
+createRoot(document.getElementById('root')!).render(<App />);
+--- src/app.tsx
+import { settings } from './settings';
+import { track } from '../shared/track';
+export function App() {
+  track('open');
+  return <a href={settings.api} data-release={import.meta.env.RELEASE}>{settings.title}</a>;
+}
+--- src/settings.ts
+export const settings = {
+  api: import.meta.env.API_URL ?? 'https://api.example.com', //~ API_URL
+  title: import.meta.env.VITE_TITLE ?? 'Shop',
+  isDebug: import.meta.env.DEV,
+};
+--- shared/track.ts
+export function track(event: string) {
+  return fetch(`${process.env.TRACK_URL}/track`, { method: 'POST', body: event }); //~ TRACK_URL
+}
+export const flush = () => fetch(`${process.env.FLUSH_URL}/flush`);
+--- server/index.ts
+import express from 'express';
+import { flush } from '../shared/track';
+const app = express();
+app.get('/health', async (_request, response) => { await flush(); response.send(process.env.RELEASE); });
+app.listen(process.env.SERVER_PORT);
+=== an_older_shop_on_the_pages_router
+--- next.config.js
+module.exports = {
+  publicRuntimeConfig: { CDN_URL: process.env.CDN_URL },
+  webpack: (config) => config,
+};
+--- lib/api.js
+class ApiClient {
+  constructor() { this.base = process.env.API_BASE; } //~ API_BASE
+  get(path) { return fetch(`${this.base}${path}`).then((answer) => answer.json()); }
+  admin(path) { return fetch(`${process.env.ADMIN_BASE}${path}`); }
+}
+export const api = new ApiClient();
+export const secret = () => process.env.SESSION_SECRET;
+--- lib/analytics.js
+export const analyticsId = process.env.NEXT_PUBLIC_ANALYTICS_ID;
+export const isTracked = Boolean(analyticsId) && process.env.APP_ENV === 'production'; //~ APP_ENV
+--- pages/_app.js
+import { isTracked } from '../lib/analytics';
+export default function App({ Component, pageProps }) {
+  return <Component {...pageProps} isTracked={isTracked} />;
+}
+--- pages/index.js
+import { useEffect, useState } from 'react';
+import { api, secret } from '../lib/api';
+export async function getServerSideProps() {
+  return { props: { first: await api.admin(`/first?key=${secret()}`), region: process.env.REGION_NAME } };
+}
+export default function Home({ first, region }) {
+  const [items, setItems] = useState([first]);
+  useEffect(() => { api.get('/items').then(setItems); }, []);
+  return <img alt={region} src={`${process.env.CDN_URL}/${items.length}.png`} />; //~ CDN_URL
+}
+--- pages/api/items.js
+import { api } from '../../lib/api';
+export default async (request, response) => response.json(await api.admin(`/items?region=${process.env.REGION_NAME}`));

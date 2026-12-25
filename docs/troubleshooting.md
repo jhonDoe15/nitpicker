@@ -1068,7 +1068,8 @@ but drops tests and coverage too.
 (NITPICKER_ENGINE=off) or has no binary for this platform. nitpicker does not start PMD CPD in their
 place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
 Checkstyle checks, the structure metrics, the Spring architecture rules or the engine's SpotBugs
-patterns, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
+patterns, the shallow-module rule, conditions and conversions written again, or restated formats, lists and
+settings, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
 (unused API, design signals, public contract use), the structure metrics and the reuse checks, or the near-duplicate
 check.
 
@@ -1121,7 +1122,7 @@ it), add a `jdkHome` entry in `~/.m2/toolchains.xml`, or install it with SDKMAN 
 
 **Symptom.** A Maven or Gradle run with several modules prints `nitpicker: Java tools run in separate JVMs per module (tool hosting is off: ...)`, or a Java tool reports something a run on one module does not, or `java` processes named `nitpicker.host.ToolHost` stay after a crashed run.
 
-**Cause.** Maven runs with two or more modules, and Gradle runs with three or more projects, keep one resident JVM per tool (see [Shared tool JVMs on Maven](internals.md#shared-tool-jvms-on-maven)). The first line is only a notice: the run went on with a JVM per tool and module, which is slower, not different. A tool whose static state leaks between modules, or a sandbox that blocks Unix sockets, can make the hosted result differ.
+**Cause.** Maven runs with two or more modules, and Gradle runs with three or more projects, keep one resident JVM per tool (see [Shared tool JVMs on Maven](internals/presets/java.md#shared-tool-jvms-on-maven)). The first line is only a notice: the run went on with a JVM per tool and module, which is slower, not different. A tool whose static state leaks between modules, or a sandbox that blocks Unix sockets, can make the hosted result differ.
 
 **Fix.** Set `NITPICKER_NO_TOOL_HOSTS=1` to turn hosting off; the results are those of a separate JVM per tool and module. Set `NITPICKER_TOOL_HOSTS_TRACE=<file>` to see which jobs ran hosted. Report a difference with the trace and the tool's name. A host exits by itself when the run that started it is gone; if one remains, kill it by its process id.
 

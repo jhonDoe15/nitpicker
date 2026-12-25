@@ -1,0 +1,82 @@
+{
+  "a94bfc79f968": {
+    "verdict": "true",
+    "reason": "Any error of the lookup, such as a rate limit, counts as a removed comment, so a second preview comment is posted. The fix updates the comment and makes a new one only for a 404."
+  },
+  "61a1df8db86c": {
+    "verdict": "debatable",
+    "reason": "A failed list of comments posts the security notice a second time. A comment in the code says that this is on purpose, so as not to block the notice."
+  },
+  "c71617465d17": {
+    "verdict": "true",
+    "reason": "The state is read to merge with it because setState replaces the whole payload. After any failed read the stored organizationHandle is gone."
+  },
+  "ed8a2b078602": {
+    "verdict": "true",
+    "reason": "The comment says that the merge keeps the installation id of the OAuth callback. After any failed read setState stores the new member alone and the id is gone."
+  },
+  "4879185ce01f": {
+    "verdict": "true",
+    "reason": "The empty clause is meant for a state that does not exist yet, but any failure ends there, and the subscriptions of all other libraries are lost."
+  },
+  "059fffecc512": {
+    "verdict": "true",
+    "reason": "Subscriptions that were added later are read so that a new registration keeps them. A failed read drops them, and their webhooks are never cleaned up."
+  },
+  "2bde42bdc115": {
+    "verdict": "true",
+    "reason": "A patch made of getState and setState. After a failed read the stored tokens are replaced by the few members of the patch."
+  },
+  "b1468f1cce17": {
+    "verdict": "true",
+    "reason": "After a token refresh the stored credentials are read and merged. When that read fails, the refresh token and the data center are stored as undefined."
+  },
+  "db8cfd7bd3c8": {
+    "verdict": "true",
+    "reason": "The old webhooks are listed to be deleted before a new one is made. When the list fails, the old ones stay and one more is added, so each event arrives twice."
+  },
+  "db7eae81b077": {
+    "verdict": "true",
+    "reason": "A failed list of gateways reads as an account without one, and another gateway is made for it."
+  },
+  "e1b70a980797": {
+    "verdict": "true",
+    "reason": "A failed read of the stored installation id makes a new random one and stores it over the old one, so one installation counts as two."
+  },
+  "998c6f2f6834": {
+    "verdict": "true",
+    "reason": "A failed read leaves an empty object, and storing it with only isEnabled drops the rest of the registration."
+  },
+  "92268a139e30": {
+    "verdict": "true",
+    "reason": "The new key is added to the translations that were read. After any failed request the saved content holds only the new key and all other translations are gone."
+  },
+  "6e64b03aa2d3": {
+    "verdict": "true",
+    "reason": "The changed value is put into the translations that were read. After any failed request the saved content holds only this value."
+  },
+  "84b6142966e4": {
+    "verdict": "true",
+    "reason": "A failed query for the pending review reads as none, so a new review is made and the pending one, with its comments, is not submitted."
+  },
+  "5304997577ee": {
+    "verdict": "true",
+    "reason": "The memory is read, extended and written back whole. A failed read drops all earlier delegations and other members."
+  },
+  "737387894cc4": {
+    "verdict": "debatable",
+    "reason": "A failed lookup counts as a missing row, and the seed script tries to make a second one. A unique index in a migration refuses it, so the script only counts one more error."
+  },
+  "7e07eb0ec0e3": {
+    "verdict": "debatable",
+    "reason": "The stored pickle key is replaced after a failed read. A comment in the code explains why no data depends on it at this point."
+  },
+  "82b612823ed9": {
+    "verdict": "true",
+    "reason": "The old tools are listed to be deleted before all tools are registered again. When the list fails, the old ones stay and every tool exists twice."
+  },
+  "6dce658760ad": {
+    "verdict": "debatable",
+    "reason": "After a failed list of agents the tool is deleted without taking it out of them first. The service may refuse to delete a tool in use."
+  }
+}

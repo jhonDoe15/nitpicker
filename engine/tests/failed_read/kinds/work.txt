@@ -1,0 +1,276 @@
+=== typeorm save of mapped list is a no-op
+--- src/a.ts
+import { repo } from './lib';
+export async function f() {
+  const users = await repo.find().catch(() => []);
+  await repo.save(users.map((u) => ({ ...u, seen: true })));
+}
+=== save several users
+--- src/a.ts
+import { db } from './lib';
+export async function f() {
+  const users = await db.users.findAll().catch(() => []);
+  await db.users.saveMany(users.map((u) => ({ ...u, seen: true })));
+}
+=== close browser after loop
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(browser) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await closeBrowser(browser);
+}
+=== close pool
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(pool) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await closePool(pool);
+}
+=== stop spinner
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(spinner) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await stopSpinner(spinner);
+}
+=== stop worker
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(worker) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await worker.stop();
+}
+=== terminate worker
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(worker) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await worker.terminate();
+}
+=== next(error)
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(req, res, next) {
+  try {
+    const sessions = await listSessions(req.id);
+    for (const s of sessions) await revokeSession(s.id);
+    res.json({ ok: true });
+  } catch (e) {
+    next(e);
+  }
+}
+=== failures list
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const failures = [];
+  const sessions = await listSessions(id).catch((e) => {
+    failures.push(e);
+    return [];
+  });
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: failures.length === 0 };
+}
+=== shadowed name
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id, sessions) {
+  const shown = await listSessions(id).catch(() => []);
+  render(shown);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== reassigned before use
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  let sessions = await listSessions(id).catch(() => []);
+  sessions = await listSessions(id);
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== success with unloaded list told by count of null
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => null);
+  let done = 0;
+  for (const s of sessions ?? []) {
+    await revokeSession(s.id);
+    done++;
+  }
+  return { success: true, done };
+}
+=== returned ids
+--- src/a.ts
+import { db, listSessions } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  const ids = sessions.map((s) => s.id);
+  await db.session.deleteMany({ where: { id: { in: ids } } });
+  return { success: true, ids };
+}
+=== delete all is run instead
+--- src/a.ts
+import { db, listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (sessions.length === 0) await db.session.deleteMany({ where: { user: id } });
+  else for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== main delete by its own condition follows
+--- src/a.ts
+import { db, listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  for (const s of sessions) await revokeSession(s.id);
+  await db.session.deleteMany({ where: { user: id } });
+  return { ok: true };
+}
+=== handler ternary logs then rejects
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch((e) => (log(e), Promise.reject(e)));
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== filter keeps, all removed told by thrown count
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (sessions.length !== 3) return { success: false };
+  for (const s of sessions) await revokeSession(s.id);
+  return { success: true };
+}
+=== return !!sessions
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => null);
+  for (const s of sessions ?? []) await revokeSession(s.id);
+  return !!sessions;
+}
+=== stop permanentRedirect('/x')
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  if (sessions.length === 0) permanentRedirect('/x');
+  for (const s of sessions) await revokeSession(s.id);
+  return { ok: true };
+}
+=== close await stopServer(server)
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await stopServer(server);
+}
+=== close await closeConnection(conn)
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await closeConnection(conn);
+}
+=== close await terminateWorkers()
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await terminateWorkers();
+}
+=== close await pool.close()
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await pool.close();
+}
+=== close await killProcess(child)
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await killProcess(child);
+}
+=== close await loadingToast.remove()
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await loadingToast.remove();
+}
+=== close await typingIndicator.delete()
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await typingIndicator.delete();
+}
+=== close await shutdown(app)
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await shutdown(app);
+}
+=== close await context.close()
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await context.close();
+}
+=== close await destroySpinner(spin)
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await destroySpinner(spin);
+}
+=== close await closeAll()
+--- src/a.ts
+import { listUsers, notifyUser } from './lib';
+export async function f(server, conn, pool, child, loadingToast, typingIndicator, app, context, spin) {
+  const users = await listUsers().catch(() => []);
+  for (const u of users) await notifyUser(u.id);
+  await closeAll();
+}
+=== count again
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  for (const s of sessions) await revokeSession(s.id);
+  const rest = await listSessions(id);
+  if (rest.length) return { ok: false };
+  return { ok: true };
+}
+=== sweep
+--- src/a.ts
+import { listSessions, revokeSession } from './lib';
+export async function f(id) {
+  const sessions = await listSessions(id).catch(() => []);
+  for (const s of sessions) await revokeSession(s.id);
+  await revokeSessionsOf(id);
+  return { ok: true };
+}

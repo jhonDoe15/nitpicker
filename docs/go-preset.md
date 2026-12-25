@@ -1,14 +1,10 @@
 # Go preset
 
-Status: slices GO1 (ticket #414), GO5 (ticket #418) and GO7 (ticket #433) implemented, the first
-four parts of slice GO2 (#415): staticcheck, errcheck, modernize, the extra `golang.org/x/tools`
-passes, gosec, revive and the first catalog linters, and slice GO3 (#416): nitpicker's own rules
-for errors, concurrency, package state, design and I/O. The remaining slices are listed under
-[Remaining slices](#remaining-slices).
-
-The Go preset gates a Go module (`go.mod` at the project root) with the same differential gate as
-the other presets: run the tools on the merge base and on head, turn each report into findings,
-and fail only on new enforceable findings.
+The Go preset checks a Go module (`go.mod` at the project root) and fails a change only for the
+problems it adds. It runs `go vet`, a set of linters, the tests and
+[nitpicker's own rules](#own-rules) for errors, concurrency, package state, design and I/O on the commit
+your branch started from and on your change, and compares the two reports. What is done and what is
+still to come is under [Remaining slices](#remaining-slices).
 
 Go already settles more than most languages: gofmt fixes the layout, the compiler rejects unused
 imports and variables, and `go vet` ships with the toolchain. A condition must be a `bool`, so
@@ -16,8 +12,8 @@ imports and variables, and `go vet` ships with the toolchain. A condition must b
 `nitpicker/strict-boolean-expressions` and `number-truthiness`, and the same for an optional string
 or boolean (`nitpicker/no-presence-truthiness`, `presence-truthiness`), which Go cannot write. What is left open is how a function
 is shaped, how errors are handled, which of several equivalent forms to write, how tests are
-written, and the mistakes `go vet` does not look for. The preset is smaller than the others, and
-its later slices add the linters and one-way rules for that remaining room.
+written, and the mistakes `go vet` does not look for. The preset is smaller than the others,
+and its linters and own rules cover that remaining room.
 
 ## Selection
 
@@ -845,7 +841,7 @@ The metrics program writes, per `.go` file, its top-level functions, types, cons
 (methods are not listed) and the names the file uses: names defined in another file of the same
 package, `alias.Name` selectors into packages of the same module (an import of the module path or a
 path below it), dot imports, and names a file defines and uses itself. From these the adapter builds
-the shared facts (`shared/rules/facts/`, see "Facts schema" in [internals](internals.md)), so the
+the shared facts (`shared/rules/facts/`, see "Facts schema" in [internals](internals/shared/facts.md)), so the
 fact rules the other presets run reach Go with the same definitions. Names are resolved without type
 information: a local variable that shadows a package-level name is seen as local, and a struct key
 in a composite literal (`Item{Name: name}`) counts as a use of a package-level `Name` if there is
@@ -879,7 +875,7 @@ imports two packages exporting one name does not compile.
 program does not give: they come from web-tree-sitter with the tree-sitter-go grammar (MIT,
 WebAssembly, kept compressed in `core/tooling/tree-sitter/grammar/` next to the Java
 and Kotlin ones), in the same node shapes as the Java and Kotlin trees, so every fact the shared
-engine learns applies to Go unchanged (see [internals](internals.md#near-duplicate-engine-sharednear-duplicates)).
+engine learns applies to Go unchanged (see [internals](internals/shared/analysis.md#near-duplicate-engine-sharednear-duplicates)).
 Findings are `facts/decided-condition`, `facts/duplicate-branch`, `facts/near-duplicate`,
 `facts/shorter-condition`, `facts/result-slip` and `facts/integer-slip`, and take an exception as printed.
 
@@ -1071,7 +1067,8 @@ type of the project (`case pay.Card, pay.Paypal:`), or literals and named consta
 struct of the project (`o.Status == "open"`, subject `Order.Status`). A subject that has an enum
 type is the enum, whether it is a variable or a field. A decision with any other arm (a variable,
 a call, `!=`, `&&`) is not listed, nor is a `switch` on a type. `default` and the last `else` are
-`otherwise`.
+`otherwise`. At least two of the places have to ask a yes or no question: an equality test, or a
+`switch` whose cases only `return true` or `return false`.
 
 **`foreign-state-decision`.** Report-only. Two functions in other files than a struct with methods
 that branch on the same 2 or more of its fields. A field is decided when it is selected on a

@@ -110,7 +110,18 @@ counts code of another workspace package.
 - `nitpicker/no-fixed-sleep-synchronization` (existing, extended): besides `await sleep()` and
   `await new Promise((resolve) => setTimeout(resolve, n))`, it also flags
   `setTimeout(() => resolve(), n)`, `await setTimeout(n)` from `node:timers/promises` and
-  `scheduler.wait(n)`. Wait on a condition with `vi.waitFor` or `expect.poll` (a Jest project is
+  `scheduler.wait(n)`, and a call named `sleep`, `delay` or `pause` (also as the start of the name,
+  `sleepMs` or `delaySeconds`) with one positive number, alone, or (not `pause`) on an imported object or on `Bun`. A timer the test
+  joins in `Promise.all`, keeps and awaits, or returns is a sleep too, and so is a `setTimeout` whose
+  callback asserts while the test waits for `done`, or is `done` itself (a timer that calls `done`
+  with an error is a limit). A helper of the file that returns the timer is
+  reported once, at its timer, when a test waits for it. A sleep in a function handed to other code
+  (an argument, an object property, an array element, a returned function, a local function passed by
+  name, a class member or a generator) plays slow work and is silent, unless an assertion follows it
+  in that function and the function is no `vi.fn` or mock; callbacks of the runner and of `act`
+  still count as the test. The forms without `await new Promise` or `await sleep()` are silent in a
+  file that uses fake timers that replace `setTimeout`. An awaited sleep in a polling loop (`while`,
+  `do`, or a `for` that tests more than its counter or leaves early) is silent too. Wait on a condition with `vi.waitFor` or `expect.poll` (a Jest project is
   pointed at Testing Library's `waitFor` or `jest.advanceTimersByTimeAsync`, a `node:test` project
   at an awaited event or `mock.timers.tick`, a Mocha project at a fake clock). It also flags waits
   on wall-clock time. A timeout-based negative assertion, `expect(waitFor(...)).rejects`,
@@ -264,9 +275,11 @@ counts code of another workspace package.
   in the Chai `include` and `assert.ok(list.includes('x'))` forms. A chain that starts from `split` is still
   reported: the lines of a text are still the text. A name, member or call also counts as a
   list when a type, a constant or a function of this file or of another project file shows it: an alias or
-  interface with an array type, a constant that builds an array, or a function that declares or returns one.
+  interface with an array type, a constant that builds an array, a property of a constant object literal
+  without a type, or a function that declares or returns one. Named, default and namespace imports,
+  re-exports and `export *` are followed.
   Still reported, so declare the type: a function that returns the pieces of a `split`, a `let` without a type,
-  a default or namespace import, a name that reaches the file through `export *`, and a value whose type comes from an installed package.
+  a property of an object literal with a spread or a computed key, and a value whose type comes from an installed package.
   The same holds for `toMatchObject` and for `toEqual`/`toStrictEqual` given `expect.objectContaining`,
   `expect.stringContaining` or `expect.arrayContaining`, even nested inside an object or array
   literal: pass the whole expected value, using `expect.any(Type)` for a field that varies. Asymmetric
@@ -333,7 +346,11 @@ counts code of another workspace package.
     `not.toBeUndefined` stay with `vitest/no-restricted-matchers`, and `assert.ok(x)` on a value
     that is not a `.length` or `.size` is not reported.
 - `nitpicker/no-shared-test-state`: no `let` with a value at module level or directly in a `describe`
-  callback. Keep the state in the test, or declare it without a value and set it in `beforeEach`.
+  callback. Keep the state in the test, or declare it without a value and set it in `beforeEach`. A `const` array, object, `Map` or `Set` declared there is reported too when one test changes it
+  (a mutating method, a property or element write, `delete`, also through a function of the file)
+  and another test reads it, unless a `beforeEach` or `afterEach` empties or writes it, or the tests empty it themselves, first or
+  in a `finally`. A memo cache that a helper fills (it looks the key up and returns what it finds) is
+  not reported.
 - `nitpicker/no-copy-pasted-tests`: three `it`/`test` calls in one block whose callbacks are the same
   once literals are ignored are reported from the third on. Write one `it.each` table (on
   `node:test` and Mocha, one `for...of` over the cases with an `it` per case).
@@ -403,16 +420,22 @@ counts code of another workspace package.
   test's own, so `toHaveBeenLastCalledWith` is not counted. The rule reports such a mock when two or
   more tests use it (an `it.each` with two or more rows counts as two; a use in
   `beforeEach`/`beforeAll` or in a top-level helper counts for the tests that run it). Clear it in
-  `beforeEach` (`send.mockClear()`, `mockReset`, `mockRestore`, `vi.clearAllMocks()` and the other
-  `*AllMocks` calls, also passed as `beforeEach(vi.clearAllMocks)`, `send.mock.resetCalls()` under
+  `beforeEach` (`send.mockClear()`, `mockReset`, `mockRestore`, `vi.clearAllMocks()` or
+  `vi.resetAllMocks()`, also passed as `beforeEach(vi.clearAllMocks)`, `send.mock.resetCalls()` under
   `node:test`), give it a new `vi.fn()` in `beforeEach`, or create it inside the test. A clear in a
   hook or helper whose target the rule cannot name (a loop over mocks) counts as clearing every
   mock. The rule is off for the folders whose runner clears mocks itself: a Vitest or Jest config
-  (or the `jest` key of `package.json`) that sets `clearMocks`, `resetMocks`, `mockReset` or
-  `restoreMocks` (to anything but `false`), a setup file or module the config names (followed
+  (or the `jest` key of `package.json`) that sets `clearMocks`, `resetMocks` or `mockReset`
+  (to anything but `false`), a setup file or module the config names (followed
   through its imports) that clears mocks, `react-scripts` (and CRACO or `react-app-rewired`), which
   reset mocks by default, and a config that builds on a shared config, a preset or a project alias
   (`@/`, `~/`, `#`) that cannot be read, since that one may clear them.
+  What a runner does by itself depends on its version, which the rule reads from the installed package,
+  the lockfile or `package.json`. Vitest 5 clears every mock before each test, so a Vitest mock is
+  reported only below 5 (a Vitest 5 config with `clearMocks: false` is missed), and not when the version
+  is unknown. `restoreAllMocks()` and the `restoreMocks` setting clear the calls only below Vitest 4.
+  From Vitest 4 and in every Jest version a mock keeps them, also one made with `spyOn`; so does a mock
+  after `mock.reset()` or `mock.restoreAll()` of `node:test`.
 - `nitpicker/no-worker-state-in-concurrent-tests`: concurrent tests (`it.concurrent`,
   `describe.concurrent`, `{ concurrent: true }`, or every test when the root Vitest config, or a
   project with its own `root`, sets `test.sequence.concurrent: true`) run interleaved in one worker,
