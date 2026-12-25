@@ -53,6 +53,8 @@ const SILENT = [
   upload('if (parts.length > 100) return;'),
   upload('if (parts.length > 10 * 10) return;'),
   upload('if (parts.length >= 101) return;'),
+  upload('if (this.parts.length > 16) return;', 'this.parts'),
+  upload('if (options.items.length > 16) return;\n  options.name = await load();', 'options.items'),
   batched('options.size'),
   batched('this.settings.size'),
   collected([PUSH, 'if (pending.length < 8) continue;', WAIT, EMPTY]),
@@ -91,6 +93,10 @@ const REPORTED_ONCE = [
   ].join('\n'),
   upload('if (parts.length > 16) return;\n  ({ parts } = await load());'),
   upload('if (options.items.length > 16) return;\n  options = await load();', 'options.items'),
+  upload(
+    'if (options.items.length > 16) return;\n  options.items = await load();',
+    'options.items',
+  ),
 ];
 
 const REPORTED_TWICE = [
