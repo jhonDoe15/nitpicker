@@ -10,6 +10,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use tree_sitter::Node;
 
+pub type ChangingMethods = std::sync::Mutex<std::collections::HashMap<(String, String, usize, bool), bool>>;
+
 #[derive(Default)]
 pub struct JavaProject {
     pub index: TypeIndex,
@@ -29,6 +31,7 @@ pub struct JavaProject {
     pub numbers: HashMap<String, Option<i64>>,
     /// Names of the fields the code stores into outside constructors and initializers, read when first asked.
     pub rewritten: std::sync::OnceLock<HashSet<(String, String)>>,
+    pub changing: ChangingMethods,
     /// The source files that store into each field (`?` for a class the store does not tell), read when first asked.
     pub writers: std::sync::OnceLock<HashMap<(String, String), HashSet<String>>>,
     /// The one string value every store of each field gives, as SpotBugs sums them up, read when first asked.
@@ -323,6 +326,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         request: options.request.clone(),
         run: crate::engine::request::cache::next_number(),
         rewritten: Default::default(),
+        changing: Default::default(),
         writers: Default::default(),
         string_fields: Default::default(),
     }

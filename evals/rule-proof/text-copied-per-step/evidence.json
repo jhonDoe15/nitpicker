@@ -1,0 +1,129 @@
+{
+  "id": "text-copied-per-step",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "xchart-csv-importer",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "782c9d36f222",
+          "rule": "TextCopiedPerStep",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 170,
+          "message": "The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining().",
+          "verdict": "true"
+        },
+        {
+          "key": "4c516c7ed114",
+          "rule": "TextCopiedPerStep",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 171,
+          "message": "The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining().",
+          "verdict": "true"
+        },
+        {
+          "key": "248919799ca3",
+          "rule": "TextCopiedPerStep",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 173,
+          "message": "The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining().",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "jersey-template-variable",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "76e1c1d77425",
+          "rule": "TextCopiedPerStep",
+          "file": "core-common/src/main/java/org/glassfish/jersey/uri/internal/TemplateVariable.java",
+          "line": 121,
+          "message": "The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining().",
+          "verdict": "true"
+        },
+        {
+          "key": "c1e5485b2048",
+          "rule": "TextCopiedPerStep",
+          "file": "core-common/src/main/java/org/glassfish/jersey/uri/internal/TemplateVariable.java",
+          "line": 127,
+          "message": "The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining().",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "xchart-joined-names",
+      "kind": "seeded",
+      "total": 4,
+      "findings": [
+        {
+          "key": "782c9d36f222",
+          "rule": "TextCopiedPerStep",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 170,
+          "message": "The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining().",
+          "verdict": "true"
+        },
+        {
+          "key": "4c516c7ed114",
+          "rule": "TextCopiedPerStep",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 171,
+          "message": "The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining().",
+          "verdict": "true"
+        },
+        {
+          "key": "248919799ca3",
+          "rule": "TextCopiedPerStep",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 173,
+          "message": "The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining().",
+          "verdict": "true"
+        },
+        {
+          "key": "1bf20424853a",
+          "rule": "TextCopiedPerStep",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 281,
+          "message": "The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining().",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

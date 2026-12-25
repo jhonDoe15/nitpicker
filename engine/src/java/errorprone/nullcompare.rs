@@ -159,7 +159,7 @@ fn replacement(context: &Context, fixer: Fixer, negated: bool) -> Option<String>
     }
 }
 
-fn effective<'t>(context: &Context, tree: Node<'t>) -> Node<'t> {
+fn effective<'t>(context: &Context<'t>, tree: Node<'t>) -> Node<'t> {
     if tree.kind() != "identifier" {
         return tree;
     }
@@ -185,7 +185,7 @@ fn effective<'t>(context: &Context, tree: Node<'t>) -> Node<'t> {
     }
 }
 
-fn fixer_of<'t>(context: &Context, tree: Node<'t>) -> Option<Fixer<'t>> {
+fn fixer_of<'t>(context: &Context<'t>, tree: Node<'t>) -> Option<Fixer<'t>> {
     matches_fixer(context, effective(context, tree))
 }
 
