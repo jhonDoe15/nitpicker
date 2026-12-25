@@ -48,7 +48,7 @@ fn element(part: &TsNode) -> bool {
 pub(super) type Runs<'a, 't, 's> = Vec<&'a [Tok<'t, 's>]>;
 
 /// A run of macro text re-read as one expression, or as the `match_pattern` of a `match` arm.
-pub(super) struct Parsed {
+pub struct Parsed {
     tree: tree_sitter::Tree,
     pub shift: isize,
     pattern: bool,

@@ -9,6 +9,7 @@ mod follow;
 mod glob;
 mod inputs;
 pub mod installed;
+pub mod loaded_folders;
 pub mod picomatch;
 pub mod report;
 mod resolve;

@@ -2232,8 +2232,14 @@ remove it. The same rules run on every preset whose column in the
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
   the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
   showing, and saving, the first record.
+- `overwritten-optional-spread` (TypeScript and JavaScript): two optional spreads in one object that set the same
+  key to two halves of one condition, such as the start and the end of a period, so only the last one is left.
+- `overwritten-merge` (TypeScript and JavaScript): a value made from `options.headers` or `props.className` that
+  `...options` or `{...props}` after it sets again, so what was merged in is thrown away.
 - `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
   `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
+- `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
+  searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
   is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.
@@ -3948,8 +3954,35 @@ as unused; this is a known difference from knip
 
 In a workspace, a file that another workspace package imports by a subpath of this package's name
 (`@acme/lib/fetchUsername` from `apps/web`, outside its tests) is an entry of this package's run, since
-the run of one package does not see the code of the others. Its exports all count as used, where knip
+the run of one package does not see the code of the others. So is the file that such an import reaches by a
+relative path (`../lib/src/date`) or by an alias from the `paths` of that package's own `tsconfig.json`
+([#6207](https://github.com/jhonDoe15/nitpicker/issues/6207)). Its exports all count as used, where knip
 analysing the whole workspace at once would still report the ones nobody imports.
+
+Files that production code loads by a path it makes at run time are entries too, where knip reports them as
+unused ([#6208](https://github.com/jhonDoe15/nitpicker/issues/6208)):
+
+- `import()` or `require()` of a path with a fixed start: ``import(`./jobs/${name}.ts`)`` uses the files directly
+  in `jobs` and the `index` file of each folder in it, and a path that can go deeper
+  (``import(`./jobs/${group}/${name}`)``) uses the subfolders as well;
+- names from `readdir`, `readdirSync` or a glob call that are imported from the same folder, also when the folder is
+  joined with `path.join`, `path.resolve` or `new URL` to `__dirname`, `import.meta.dirname` or `import.meta.url`;
+- a path that the code makes of fixed parts, or of the names in a written list: ``import(`./jobs/${name}.ts`)`` in
+  `for (const name of ['mail'])` uses `jobs/mail.ts` only
+  ([#6309](https://github.com/jhonDoe15/nitpicker/issues/6309));
+- the folder of an `import.meta.glob` (Vite) or `require.context` (webpack) call;
+- the folder that a call passes to a function, a method or a constructor of the project that loads the folder it
+  gets, alone or as a property of an object, also when another module exports it under a new name;
+- `migrations-path`, `seeders-path`, `models-path` and `config` of `.sequelizerc`.
+
+A loader that is itself unused, or that is a test, uses nothing, and a folder that is only listed or read as text
+is not loaded. Names that the code keeps for an ending without code (`.filter((f) => f.endsWith('.json'))`) use no
+code files; the same condition in an `if` is not read. Patterns count by their folder and what they leave open, not
+file by file. A written list counts as complete until the same module changes it; a function that gets the list and
+adds to it is not seen. A folder that a constant or a function of another module holds, or that a method gets through a
+parameter typed as a class, is not followed. When the code does not say which folder it is (`import(name)` with a name from outside), the files are
+still reported: name them in `layout.entryPoints`. This part needs the engine; without it, a note says that
+the search did not run.
 
 A package a tool config file (`vitest.config.ts`, `oxlint.config.ts`, `.eslintrc.js` and the like) uses
 is not an `unlisted-dependency` when the workspace root (the nearest folder above the project with a

@@ -18,7 +18,7 @@ import {
   type VisitorKeys,
 } from '../shapes/loop-shapes.mts';
 import {
-  ABSENT,
+  NOTHING,
   type Attempt,
   FAILURE,
   outcomeOf,
@@ -141,7 +141,7 @@ function isOnlyKeptBy(branch: TSESTree.Node, attempt: Attempt, pass: Pass): bool
 
 function leavesOnSuccess(attempt: Attempt & { readonly call: Call }, pass: Pass): boolean {
   const { visitorKeys } = pass;
-  const wanted = new Set(takesNewValue(attempt.call, pass) ? [SUCCESS, ABSENT] : [SUCCESS]);
+  const wanted = new Set(takesNewValue(attempt.call, pass) ? [SUCCESS, NOTHING] : [SUCCESS]);
   return ownBranches(pass).some(({ test, consequent, alternate }) => {
     const outcome = outcomeOf(test, attempt, visitorKeys);
     const leaving = outcome === FAILURE ? alternate : consequent;
@@ -159,7 +159,7 @@ function lastStatement({ body }: TestedLoop): TSESTree.Statement | undefined {
 }
 
 function repeatsOn(attempt: Attempt, kept: boolean, pass: Pass): boolean {
-  const wanted = new Set(kept ? [FAILURE, ABSENT, SUCCESS] : [FAILURE, ABSENT]);
+  const wanted = new Set(kept ? [FAILURE, NOTHING, SUCCESS] : [FAILURE, NOTHING]);
   const repeats = pass.nodes
     .filter((node) => node.type === AST_NODE_TYPES.ContinueStatement)
     .filter((node) => isOwnStatement(node, pass));

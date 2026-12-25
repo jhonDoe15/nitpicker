@@ -1,6 +1,7 @@
 //! The built-in Rust rules: forms of the shared design rules rules from bugs fixed in the engine, and rules on
 //! code the language has a simpler form for.
 pub mod crates;
+pub mod dropped;
 pub mod flags;
 pub mod honesty;
 pub mod http;
@@ -63,6 +64,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(tokio::unflushed::UnflushedAsyncWriter),
         Box::new(tokio::select::CancelUnsafeSelect::default()),
         Box::new(unused::UnusedPublicItem::default()),
+        Box::new(dropped::SilentErrorDrop::default()),
     ];
     rules.extend(locks::rules());
     rules

@@ -791,6 +791,9 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   the key never references (directly or through a local variable). Parameters named or typed as a logger, abort
   signal or context, tokens and credentials, parameters that are only called, and parameters only passed to
   logging are left out, and so is a module-level cache that the same file clears with `.clear()`.
+  With `cache.get(namespace, key)` and `cache.set(namespace, key, value)` both arguments are the key. A value that is
+  built from the entry that was read (`{ ...known, data }`) is an item that changes, not a cached result, and is not
+  reported, unless a newly computed value stands beside the old part; `known ?? compute(data)` still is.
   Allowed form: every input of the computation is part of the key
   (`` `${base}:${variant}:${table ?? ''}` ``, `['preview', environmentId, slug]`).
 - `nitpicker/no-listen-on-all-interfaces`: a local callback or companion server that calls `listen` without a host, which
@@ -864,7 +867,8 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   `String(chunk)` and
   `chunk.toString('utf8')`) into a variable declared outside the callback, `decoder.decode(chunk)` on a `TextDecoder`
   without `{ stream: true }`, and `includes`, `indexOf`, `startsWith`, `endsWith`, `match`, `search` or a regex `test` on
-  the chunk or on a local variable holding its text. A stream with `setEncoding(...)` on the same receiver, string
+  the chunk or on a local variable holding its text. A search for one byte or one ASCII
+  character (`chunk.includes(10)`, `text.indexOf('\n')`) cannot be split and is not reported. A stream with `setEncoding(...)` on the same receiver, string
   chunks (`Readable.from(...)`, `createReadStream(path, 'utf8')`), `hex` or `base64` conversions and an accumulated
   buffer are not reported. Allowed form: keep the chunks
   (`parts.push(chunk)`) and decode once (`Buffer.concat(parts).toString('utf8')`), pass `{ stream: true }`, or search an

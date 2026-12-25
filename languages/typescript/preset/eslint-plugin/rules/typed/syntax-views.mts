@@ -267,3 +267,10 @@ export function onlySpread(list: TSESTree.ArrayExpression): TSESTree.Node | unde
 export function isUndefined(node: TSESTree.Node): boolean {
   return node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined';
 }
+
+/** Whether `node` is written as `undefined` or `null`. */
+export function isNothing(node: TSESTree.Node): boolean {
+  return (
+    nameOf(node) === 'undefined' || (node.type === AST_NODE_TYPES.Literal && node.value === null)
+  );
+}
