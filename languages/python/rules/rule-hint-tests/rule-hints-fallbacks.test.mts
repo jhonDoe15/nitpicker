@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeRuleFinding, withHint } from '../typed/rule-hint-views.mts';
+import { describeRuleFinding, withHint } from '../rule-hints.mts';
 import { route, sample } from '../test-support/hint-samples.mts';
 
 describe('hints at their edges', () => {

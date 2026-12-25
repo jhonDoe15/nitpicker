@@ -1,4 +1,5 @@
-import type { Optional } from './typed/optional.mts';
+import { leadingSpaces } from '../../../../shared/conventions/lines.mts';
+
 const SECTION = /^\[(.+)\]$/;
 const COMMENT = /^\s*[#;]/;
 const EXTENSIONS = /^\*\.(?:\{([^}]*)\}|(\w+))$/;
@@ -37,26 +38,21 @@ export function kotlinEditorconfigValues(text: string): Record<string, string> {
   return Object.fromEntries(entries);
 }
 
-function indentOfLine(line: string): number {
-  return line.length - line.trimStart().length;
-}
-
 function ruleBody(lines: string[], rule: RegExp): string[] {
   const start = lines.findIndex((line) => rule.test(line));
   if (start === -1) {
     return [];
   }
-  const indent = indentOfLine(String(lines[start]));
+  const indent = leadingSpaces(String(lines[start]));
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => line.trim() !== '' && indentOfLine(line) <= indent);
+  const end = rest.findIndex((line) => line.trim() !== '' && leadingSpaces(line) <= indent);
   return end === -1 ? rest : rest.slice(0, end);
 }
 
-export function detektWildcardActive(text: string): Optional<boolean> {
-  const active = ruleBody(text.split(/\r?\n/), WILDCARD_RULE)
+export function detektWildcardActive(text: string): string | undefined {
+  return ruleBody(text.split(/\r?\n/), WILDCARD_RULE)
     .map((line) => ACTIVE.exec(line))
-    .find((match) => match !== null);
-  return active === undefined ? undefined : active[1] === 'true';
+    .find((match) => match !== null)?.[1];
 }
 
 const INACTIVE = /^\s*active:\s*false\b/;

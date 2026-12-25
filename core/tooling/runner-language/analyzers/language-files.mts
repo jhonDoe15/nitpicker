@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { hashConfigurationFiles } from '../../../../shared/input-sets/configuration-hash.mts';
 import { importClosure } from '../../../../shared/import-closure.mts';
 import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { filesUnder } from '../../../../shared/filesystem.mts';
 import { PROBE_TIMEOUT_MS } from '../../../../shared/processes/deadlines.mts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -28,10 +28,12 @@ function resourceFiles({
     throw new Error(`${language} is not a language folder`);
   }
   const skipped = new Set([...TEST_ONLY_FOLDERS, ...skippedFolders]);
-  return readdirSync(root, { recursive: true, encoding: 'utf8' })
+  const files = filesUnder(root, {
+    skipDirectory: (_absolute, entry) => entry.name.startsWith('.') || skipped.has(entry.name),
+  });
+  return [...files]
     .filter((file) => path.extname(file) !== '' && !testFile.test(file))
-    .filter((file) => !file.split(path.sep).some((folder) => skipped.has(folder)))
-    .map((file) => path.relative(PACKAGE_ROOT, path.join(root, file)));
+    .map((file) => path.relative(PACKAGE_ROOT, file));
 }
 
 export function configurationFiles(files: LanguageFiles): string[] {

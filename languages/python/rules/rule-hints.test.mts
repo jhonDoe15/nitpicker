@@ -12,7 +12,7 @@ import {
   hintFor,
   RULE_HINTS,
   withHint,
-} from './typed/rule-hint-views.mts';
+} from './rule-hints.mts';
 
 const RULE_CASES = ruleCases();
 

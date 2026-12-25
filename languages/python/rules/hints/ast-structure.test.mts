@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { exceptionRoute, withHint } from '../typed/rule-hint-views.mts';
-import type { LibrariesInput } from '../typed/rule-hint-views.mts';
-
-const route = (rule: string): string =>
-  exceptionRoute({ rule, path: 'src/a.py', key: 'python.exceptions' });
+import { route } from '../test-support/hint-samples.mts';
+import { withHint } from '../rule-hints.mts';
+import type { Libraries } from '../libraries/typed/library-types.mts';
 
 const sample = ({ tool, rule }: { tool: string; rule: string }) => ({
   tool,
@@ -15,7 +13,7 @@ const sample = ({ tool, rule }: { tool: string; rule: string }) => ({
 });
 
 describe('type laundering messages', () => {
-  const cast = (subject: string, libraries?: LibrariesInput) =>
+  const cast = (subject: string, libraries?: Libraries) =>
     withHint(
       { ...sample({ tool: 'python-rules', rule: 'type-cast' }), subject, message: 'x' },
       libraries,

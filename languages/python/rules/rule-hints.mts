@@ -191,7 +191,10 @@ export function hintFor(finding: HintTarget): RuleHint | undefined {
 
 const PYTHON_EXCEPTIONS_KEY = 'python.exceptions';
 
-type DescribeOptions = { readonly libraries?: Libraries; readonly data?: HintData };
+type DescribeOptions = {
+  readonly libraries?: Libraries | undefined;
+  readonly data?: HintData | undefined;
+};
 
 export function describeRuleFinding(
   rule: string,

@@ -26,8 +26,8 @@ import type {
   TaskMap,
 } from './in-process-types.mts';
 
-function javaRunner(argv: readonly string[], options: { readonly spawn?: unknown }): unknown {
-  return callUntyped(runJava, argv, options);
+function withFakes(runner: typeof runJava | typeof runPython): Runner {
+  return (argv, options) => callUntyped(runner, argv, options);
 }
 
 const MAX_ANALYZER_OUTPUT_BYTES = 50 * 1024 * 1024;
@@ -48,8 +48,8 @@ const inProcessScripts = new Map<string, Script>([
   [cliPath, inProcessHygiene],
   [binPath, inProcessHygiene],
   [fakeAnalyzerPath, runFakeAnalyzer],
-  [javaRunnerPath, inProcessRunner(javaRunner)],
-  [pythonRunnerPath, inProcessRunner(runPython)],
+  [javaRunnerPath, inProcessRunner(withFakes(runJava))],
+  [pythonRunnerPath, inProcessRunner(withFakes(runPython))],
 ]);
 
 export function runTasksInProcess(

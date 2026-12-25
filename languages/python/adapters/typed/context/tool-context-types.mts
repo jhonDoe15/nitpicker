@@ -53,11 +53,11 @@ export type ToolContextOptions = {
   readonly liveRoot: string;
   readonly settings?: ToolSettings;
   readonly reportRoot?: string | undefined;
-  readonly exclude?: readonly string[];
+  readonly exclude?: readonly string[] | undefined;
   readonly duplicateSkippedFolders?: unknown;
-  readonly snapshot?: string;
+  readonly snapshot?: string | undefined;
   readonly baselineRoot?: string | undefined;
-  readonly conventions?: Readonly<Record<string, unknown>>;
+  readonly conventions?: Readonly<Record<string, unknown>> | undefined;
   readonly layout?: Readonly<Record<string, unknown>>;
   readonly policyRoot?: string | undefined;
   readonly toolPrecedence?: Readonly<Record<string, string[] | undefined>> | undefined;

@@ -12,7 +12,7 @@ import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import { toolchainJdkHome } from '../../configuration/toolchain/toolchain-jdk.mts';
 import type { JdkRequirements, ToolchainContext } from '../../typed/toolchain-types.mts';
 import { type JavaSpawn, callUntyped } from '../../../adapters/typed/java-values.mts';
-import { fieldOf, numberOr, optionalText, textOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, numberOr, optionalText } from '../../../../../shared/values/readers.mts';
 import { resolvedTool } from '../../typed/kotlin-types.mts';
 import type {
   KotlinClasspaths,
@@ -32,13 +32,9 @@ const STDLIB_JAR = /^kotlin-stdlib/u;
 const JAVA_HOME_LINE = /java\.home = (.+)/u;
 
 function runningJdkHome(spawn: JavaSpawn): string {
-  const result = spawn(
-    textOf(callUntyped(javaCommand, 'java')),
-    ['-XshowSettings:properties', '-version'],
-    {
-      encoding: 'utf8',
-    },
-  );
+  const result = spawn(javaCommand('java'), ['-XshowSettings:properties', '-version'], {
+    encoding: 'utf8',
+  });
   const found = JAVA_HOME_LINE.exec(`${result.stderr}${result.stdout}`)?.[1]?.trim();
   if (found === undefined) {
     throw new Error(
@@ -155,12 +151,11 @@ export function runDetekt({
   });
   const jdk = jdkHome(module.kotlin, options.toolchains);
   writeKotlinNotes(reportDir, jdk.note === undefined ? [] : [jdk.note]);
-  callUntyped(
-    skipWithoutJdk,
+  skipWithoutJdk(
     { reportDir, file: DETEKT_SKIPPED, placeholders: { 'detekt.sarif': EMPTY_SARIF } },
     () => {
       callUntyped(runJava, {
-        java: callUntyped(detektJava, {
+        java: detektJava({
           spawn: options.spawn,
           environment: options.toolchains.environment,
         }),

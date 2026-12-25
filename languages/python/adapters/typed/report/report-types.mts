@@ -1,5 +1,6 @@
 import type { ImportsReport, PythonModule } from '../../analysis/typed/python-graph-types.mts';
 import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';
+import type { FormOptions } from '../../../rules/filters/typed/allowed-form-types.mts';
 import type { ExceptionEntry } from '../../configuration/python-exceptions.mts';
 
 export type Manifest = {
@@ -16,19 +17,20 @@ export type ReportPolicy = {
   readonly layout?: unknown;
   readonly snapshot?: string;
   readonly history?: unknown;
-  readonly headPolicy?: object | undefined;
+  readonly headPolicy?: Readonly<Record<string, unknown>> | undefined;
   readonly baselineRoot?: string | undefined;
-  readonly fileLimits?: Readonly<Record<string, unknown>>;
-  readonly exceptions?: readonly unknown[];
-  readonly crapLimit?: unknown;
+  readonly fileLimits?: Readonly<Record<string, unknown>> | undefined;
+  readonly exceptions?: readonly ExceptionEntry[];
+  readonly crapLimit?: number | undefined;
   readonly testSeconds?: unknown;
+  readonly baselineMovesFile?: string | undefined;
   readonly [field: string]: unknown;
 };
 
 export type ReadFindingsOptions = {
   readonly projectRoot: string;
   readonly reportRoot: string;
-  readonly crapLimit?: unknown;
+  readonly crapLimit?: number | undefined;
   readonly policy?: ReportPolicy;
   readonly exceptions?: readonly ExceptionEntry[] | undefined;
 };
@@ -36,13 +38,13 @@ export type ReadFindingsOptions = {
 export type RuffExtras = {
   readonly testFiles?: readonly string[];
   readonly supportFiles?: readonly string[];
-  readonly allowed?: readonly unknown[];
+  readonly allowed?: FormOptions['allowed'];
   readonly exceptions?: readonly ExceptionEntry[];
 };
 
 export type { IngestedFinding };
 
-export type { ImportsReport, PythonModule };
+export type { PythonModule };
 
 export type FindingsReport = {
   findings: IngestedFinding[];
@@ -61,7 +63,7 @@ export type CrapInput = {
   readonly coverage: string;
   readonly projectRoot: string;
   readonly roots: readonly string[];
-  readonly crapLimit?: unknown;
+  readonly crapLimit?: number | undefined;
 };
 
 export type RunInput = Omit<CrapInput, 'coverage'> & { readonly manifest: Manifest };
@@ -72,12 +74,6 @@ export type ShapeInput = {
   readonly policy: ReportPolicy;
   readonly imports: ImportsReport;
   readonly manifest: Manifest;
-};
-
-export type AllowedSite = {
-  readonly owner?: string;
-  readonly path: string;
-  readonly line: number;
 };
 
 export type SarifResult = { readonly message?: { readonly text?: string } };

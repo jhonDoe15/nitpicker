@@ -170,7 +170,7 @@ function reportingOf(options: Options, module: unknown, preset: string): Options
     jacoco:
       options['quick'] === true || fieldOf(fieldOf(module, MANIFEST), 'testsFailed') === true
         ? undefined
-        : callUntyped(readModuleJacoco, module, preset),
+        : readModuleJacoco(module, preset),
   };
 }
 
@@ -195,7 +195,7 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
     buildIndex: options['buildIndex'],
     mutationOff: options['mutationOff'] === true,
     ...reportingOf(options, module, preset),
-    mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),
+    mainCheckstyle: readMainCheckstyle(projectRoot, module, preset),
   };
   const finish = readModuleFindings(context, options['crapLimit'], {
     nullFacts: all.nullFacts,
@@ -228,7 +228,7 @@ function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): Ja
     classUses: run.options['classUses'],
   });
   joinedPart(run.options, 'awaitDuplicates');
-  const duplicates = callUntyped(readProjectDuplicateFindings, reportBase, {
+  const duplicates = readProjectDuplicateFindings(reportBase, {
     preset: textOf(run.options['preset'] ?? 'java'),
     projectRoot,
     skip: coveredByCpd(run.modules, projectRoot),
@@ -255,9 +255,7 @@ function moduleRunOf(
 
 function springFindingsOf(projectRoot: string, run: ModuleRun): () => Findings {
   const started = run.options['springFindings'];
-  return isJoin(started)
-    ? () => listOf(callUntyped(started))
-    : startSpringFindings(projectRoot, run);
+  return isJoin(started) ? () => listOf(started()) : startSpringFindings(projectRoot, run);
 }
 
 export function readJavaFindings(projectRoot: string, options: Options = {}): JavaReadout {

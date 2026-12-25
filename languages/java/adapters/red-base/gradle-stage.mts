@@ -15,7 +15,7 @@ import { failingTestsError } from '../../builds/test-failures.mts';
 import { presetLabel, withCompileErrors } from '../../builds/compile-errors/compile-findings.mts';
 import { MINUTE_MS } from '../../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { type JavaPolicy, callUntyped } from '../typed/java-values.mts';
+import { type JavaPolicy } from '../typed/java-values.mts';
 import type { JavaBudget } from '../typed/java-run-options.mts';
 
 type StageCheck = {
@@ -114,7 +114,7 @@ function noteOrThrowFailure(
   if (result.error !== undefined) {
     throw error;
   }
-  const failure: unknown = callUntyped(withCompileErrors, error, outputOf(result), projectRoot);
+  const failure = withCompileErrors(error, outputOf(result), projectRoot);
   if (failedTools?.noteTasks({ output: outputOf(result), error: failure }) !== true) {
     throw failure;
   }

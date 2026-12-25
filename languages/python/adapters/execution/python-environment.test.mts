@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createScratch } from '../test-support/scratch.mts';
 import { installFakePoetry } from '../test-support/fake-toolchain.mts';
-import { detectEnvironment, openEnvironment } from '../typed/environment/environment-views.mts';
+import { openEnvironment, detectEnvironment } from './python-environment.mts';
 
 const scratch = createScratch();
 

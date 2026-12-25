@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import {
   withHeadPolicy,
   withPitDeadline,
 } from './java-runner.mts';
+import { unbuiltTopBuildNote } from './notices/unbuilt-top-build.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingLinkOf,
@@ -248,6 +249,21 @@ describe('the message of a build that failed', () => {
 
     expect(failedWith(thrown).map(({ path: file }) => file)).toEqual(['src/A.java', '.']);
     expect(failedWith(thrown, 'base').map(({ rule }) => rule)).toEqual([GRADLE_FAILURE_RULE]);
+  });
+
+  it('is a note for a top build that only its folders made a project', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-unbuilt-'));
+    roots.push(root);
+    mkdirSync(path.join(root, 'svc'));
+    writeFileSync(path.join(root, 'settings.gradle'), "includeBuild 'svc'\n");
+    writeFileSync(path.join(root, 'svc/settings.gradle'), '');
+    writeFileSync(path.join(root, 'svc/App.java'), 'class App {}\n');
+    spawnMock.mockReturnValue({ error: explained("Task 'nitpickerJava' not found") });
+
+    expect(analyzeJavaSnapshot(root, { gradle: 'gradle' })).toEqual({
+      findings: [],
+      runNotes: [unbuiltTopBuildNote(explained("Task 'nitpickerJava' not found"), root, 'java')],
+    });
   });
 
   it('reads the project of the arguments with no options given', () => {
