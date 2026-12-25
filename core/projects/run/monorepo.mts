@@ -20,6 +20,7 @@ import {
 } from '../messages/messages.mts';
 import {
   comparisonOf,
+  warnOfBasePlan,
   selectedPaths,
   selectionOf,
   submodulePaths,
@@ -124,6 +125,7 @@ function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProjec
   const startedAt = Date.now();
   const prepared = prepare(plan, cli);
   const { outputRoot, analyzers, comparison, outside, rows } = prepared;
+  warnOfBasePlan(comparison, cli.stderr);
   const notices = noticesOf(plan, prepared, cli);
   cli.stdout.write(renderPlan({ plan, rows, outside, details: cli.options.details }));
   const finish = finisher(planned, prepared, { cli, notices, startedAt });
@@ -163,6 +165,7 @@ function runMember(
 ): ExitCode {
   const { member } = planned;
   const comparison = comparisonOf(planned.plan, cli);
+  warnOfBasePlan(comparison, cli.stderr);
   const extras = extrasOf(member, { comparison, analyzers: new Map() });
   return runProject(cli.options, extras.cli);
 }

@@ -84,12 +84,13 @@ describe('the plan of the base', () => {
     ]);
   });
 
-  it('has no plan for a base whose projects cannot be read', () => {
+  it('has no plan for a base whose projects cannot be read, and says why', () => {
     const { root, baseSha } = repository({ 'nitpicker.config.json': '{"projects":["gone"]}' });
 
-    expect(basePlanOf({ repositoryRoot: root, prefix: '.', mergeBaseSha: baseSha }).plan).toBe(
-      undefined,
-    );
+    const result = basePlanOf({ repositoryRoot: root, prefix: '.', mergeBaseSha: baseSha });
+
+    expect(result.plan).toBe(undefined);
+    expect(result.problem).toContain('gone');
   });
 });
 
@@ -120,9 +121,9 @@ describe('the base of a folder the base does not have', () => {
     const { root, baseSha } = repository(WORKSPACE);
 
     expect(
-      ['gone', '..'].map(
-        (prefix) => basePlanOf({ repositoryRoot: root, prefix, mergeBaseSha: baseSha }).plan,
+      ['gone', '..'].map((prefix) =>
+        basePlanOf({ repositoryRoot: root, prefix, mergeBaseSha: baseSha }),
       ),
-    ).toEqual([undefined, undefined]);
+    ).toEqual([{ plan: undefined }, { plan: undefined }]);
   });
 });
