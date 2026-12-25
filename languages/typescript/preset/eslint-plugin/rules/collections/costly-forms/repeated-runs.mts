@@ -149,17 +149,16 @@ function isRecursive(fn: FunctionNode): boolean {
 
 const HANDLER_NAME = /^on[A-Z]/u;
 
-function isHandlerValue(fn: TSESTree.Node): boolean {
-  const { parent } = outerOf(fn);
+function handlerName(parent: TSESTree.Node | undefined): unknown {
   if (parent?.type === AST_NODE_TYPES.JSXExpressionContainer) {
-    const { name } = parent.parent.type === AST_NODE_TYPES.JSXAttribute ? parent.parent : {};
-    return typeof name?.name === 'string' && HANDLER_NAME.test(name.name);
+    return parent.parent.type === AST_NODE_TYPES.JSXAttribute ? parent.parent.name.name : '';
   }
-  return (
-    parent?.type === AST_NODE_TYPES.Property &&
-    parent.key.type === AST_NODE_TYPES.Identifier &&
-    HANDLER_NAME.test(parent.key.name)
-  );
+  const named = parent?.type === AST_NODE_TYPES.Property ? parent.key : undefined;
+  return named?.type === AST_NODE_TYPES.Identifier ? named.name : '';
+}
+
+function isHandlerValue(fn: TSESTree.Node): boolean {
+  return HANDLER_NAME.test(String(handlerName(outerOf(fn).parent)));
 }
 
 function roleOf(

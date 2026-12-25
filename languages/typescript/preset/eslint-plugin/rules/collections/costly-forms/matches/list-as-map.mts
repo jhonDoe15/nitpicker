@@ -46,15 +46,10 @@ function startsEmpty(fn: TSESTree.Node): boolean {
   );
 }
 
-function collectedList(
-  sourceCode: SourceCode,
-  identifier: TSESTree.Identifier,
+function collectedAs(
+  variable: TSESLint.Scope.Variable,
+  definition: TSESLint.Scope.Definition,
 ): Collected | undefined {
-  const variable = variableNamed(sourceCode, identifier);
-  const definition = variable?.defs[0];
-  if (variable === undefined || definition === undefined) {
-    return undefined;
-  }
   if (definition.type === DefinitionType.Variable) {
     return isEmptyArray(definition.node.init)
       ? { variable, boundary: definition.parent }
@@ -67,6 +62,15 @@ function collectedList(
   return fn.params[0] === definition.name && startsEmpty(fn)
     ? { variable, boundary: fn.parent }
     : undefined;
+}
+
+function collectedList(
+  sourceCode: SourceCode,
+  identifier: TSESTree.Identifier,
+): Collected | undefined {
+  const variable = variableNamed(sourceCode, identifier);
+  const definition = variable?.defs[0];
+  return variable && definition && collectedAs(variable, definition);
 }
 
 function isObject(node: TSESTree.Node | null | undefined): node is TSESTree.ObjectExpression {
@@ -168,6 +172,30 @@ function assignedItem(member: TSESTree.MemberExpression): TSESTree.Node | undefi
     : undefined;
 }
 
+function callUse(
+  sourceCode: SourceCode,
+  { name, call }: { name: string | undefined; call: TSESTree.CallExpression },
+  comparison: Comparison,
+): Use {
+  const [added] = call.arguments;
+  if (name === 'push' && added && carries(sourceCode, added, comparison)) {
+    return 'adds';
+  }
+  return SEARCHES.has(name ?? '') ? KEEPS : OTHER;
+}
+
+function memberUse(
+  sourceCode: SourceCode,
+  member: TSESTree.MemberExpression,
+  comparison: Comparison,
+): Use {
+  const item = assignedItem(member);
+  if (item !== undefined) {
+    return carries(sourceCode, item, comparison) ? KEEPS : OTHER;
+  }
+  return isAssignmentTarget(member) ? OTHER : KEEPS;
+}
+
 function useOf(sourceCode: SourceCode, node: TSESTree.Node, comparison: Comparison): Use {
   if (node.parent?.type === AST_NODE_TYPES.ReturnStatement) {
     return KEEPS;
@@ -176,18 +204,9 @@ function useOf(sourceCode: SourceCode, node: TSESTree.Node, comparison: Comparis
   if (method === undefined) {
     return OTHER;
   }
-  if (method.call !== undefined) {
-    const [added] = method.call.arguments;
-    if (method.name === 'push' && added && carries(sourceCode, added, comparison)) {
-      return 'adds';
-    }
-    return SEARCHES.has(method.name ?? '') ? KEEPS : OTHER;
-  }
-  const item = assignedItem(method.member);
-  if (item !== undefined) {
-    return carries(sourceCode, item, comparison) ? KEEPS : OTHER;
-  }
-  return isAssignmentTarget(method.member) ? OTHER : KEEPS;
+  return method.call === undefined
+    ? memberUse(sourceCode, method.member, comparison)
+    : callUse(sourceCode, { name: method.name, call: method.call }, comparison);
 }
 
 function isCollectedByKey(
@@ -215,35 +234,56 @@ function keyChanges(sourceCode: SourceCode, call: TSESTree.Node, keys: readonly 
   });
 }
 
-export function listAsMap(
-  sourceCode: SourceCode,
-  call: TSESTree.CallExpression,
-): Finding | undefined {
+type Sought = {
+  readonly receiver: TSESTree.Identifier;
+  readonly comparison: Comparison;
+};
+
+function soughtBy(call: TSESTree.CallExpression): Sought | undefined {
   const callee = unwrapped(call.callee);
   const [callback, more] = call.arguments;
   if (callee.type !== AST_NODE_TYPES.MemberExpression || !callback || more !== undefined) {
     return undefined;
   }
-  const receiver = unwrapped(callee.object);
-  const comparison = SEARCHES.has(memberName(callee) ?? '')
-    ? callbackComparison(callback)
-    : undefined;
-  if (receiver.type !== AST_NODE_TYPES.Identifier || comparison === undefined) {
+  if (!SEARCHES.has(memberName(callee) ?? '')) {
     return undefined;
   }
+  const receiver = unwrapped(callee.object);
+  const comparison = callbackComparison(callback);
+  return receiver.type === AST_NODE_TYPES.Identifier && comparison
+    ? { receiver, comparison }
+    : undefined;
+}
+
+function isKeyedCollection(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  { receiver, comparison }: Sought,
+): boolean {
   const collected = collectedList(sourceCode, receiver);
-  if (
-    collected === undefined ||
-    !isRepeated(sourceCode, call, collected.boundary) ||
-    isDedupe(sourceCode, call, { list: receiver, compared: comparison.compared }) ||
-    !isCollectedByKey(sourceCode, collected, { call, comparison }) ||
-    keyChanges(sourceCode, call, comparison.keys)
-  ) {
+  if (collected === undefined || !isRepeated(sourceCode, call, collected.boundary)) {
+    return false;
+  }
+  if (isDedupe(sourceCode, call, { list: receiver, compared: comparison.compared })) {
+    return false;
+  }
+  return (
+    isCollectedByKey(sourceCode, collected, { call, comparison }) &&
+    !keyChanges(sourceCode, call, comparison.keys)
+  );
+}
+
+export function listAsMap(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+): Finding | undefined {
+  const sought = soughtBy(call);
+  if (sought === undefined || !isKeyedCollection(sourceCode, call, sought)) {
     return undefined;
   }
   return {
     node: call,
     messageId: 'listAsMap',
-    data: { name: receiver.name, key: comparison.keys.join(' and ') },
+    data: { name: sought.receiver.name, key: sought.comparison.keys.join(' and ') },
   };
 }

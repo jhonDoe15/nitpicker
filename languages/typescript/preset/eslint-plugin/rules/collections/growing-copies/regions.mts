@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, contains, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import {
+  calledMember,
   callbackRole,
   LOOPS,
   memberChain,
@@ -12,7 +13,13 @@ import { onlyFixedRepeats } from '../costly-forms/scans/fixed-repeats.mts';
 import { runsOnce } from '../costly-forms/scans/repetition.mts';
 import { addsNothingNew, rewrites, staysShort } from './kept-short.mts';
 
-export type Rewrite = {
+export type Held = {
+  readonly region: TSESTree.Node;
+  readonly boundary: TSESTree.Node;
+  readonly listeners: boolean;
+};
+
+type Rewrite = {
   readonly site: TSESTree.AssignmentExpression;
   readonly listeners: boolean;
 };
@@ -20,19 +27,19 @@ export type Rewrite = {
 const LISTENING = new Set(['addEventListener', 'addListener', 'on', 'prependListener']);
 const STREAMED = new Set<unknown>(['data', 'message']);
 
+function isStreamEvent(event: TSESTree.Node | undefined): boolean {
+  return event?.type === AST_NODE_TYPES.Literal && STREAMED.has(event.value);
+}
+
 function isDataListener(fn: TSESTree.Node): boolean {
   const call = fn.parent;
   if (call?.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
   const [event, listener] = call.arguments;
-  return (
-    call.callee.type === AST_NODE_TYPES.MemberExpression &&
-    LISTENING.has(memberName(call.callee) ?? '') &&
-    event?.type === AST_NODE_TYPES.Literal &&
-    STREAMED.has(event.value) &&
-    listener === fn
-  );
+  const callee = calledMember(call);
+  const listens = callee !== undefined && LISTENING.has(memberName(callee) ?? '');
+  return listens && listener === fn && isStreamEvent(event);
 }
 
 function isRepeatedPart(loop: TSESTree.Node, child: TSESTree.Node): boolean {
@@ -122,23 +129,39 @@ function rewrittenElsewhere(
   });
 }
 
+function isStartedAgain(
+  sourceCode: SourceCode,
+  site: TSESTree.AssignmentExpression,
+  { region, boundary, listeners }: Held,
+): boolean {
+  if (contains(region, boundary) || rewrites(sourceCode, region, site)) {
+    return true;
+  }
+  const listening = listeners && isDataListener(region) ? region : undefined;
+  return listening !== undefined && rewrittenElsewhere(sourceCode, site, { boundary, listening });
+}
+
+function isBounded(
+  sourceCode: SourceCode,
+  site: TSESTree.AssignmentExpression,
+  { region, boundary }: Held,
+): boolean {
+  return (
+    staysShort(sourceCode, region, site) ||
+    addsNothingNew(sourceCode, region, site) ||
+    runsOnce(site, boundary) ||
+    onlyFixedRepeats(sourceCode, site, boundary)
+  );
+}
+
 export function growsEveryPass(sourceCode: SourceCode, { site, listeners }: Rewrite): boolean {
   const region = repeatedRegion(site, listeners);
   const root = targetRoot(site.left);
   if (region === undefined || root === undefined || isLiveGlobal(sourceCode, root)) {
     return false;
   }
-  const boundary = boundaryOf(sourceCode, root);
-  const listening = listeners && isDataListener(region) ? region : undefined;
-  return !(
-    contains(region, boundary) ||
-    rewrites(sourceCode, region, site) ||
-    (listening && rewrittenElsewhere(sourceCode, site, { boundary, listening })) ||
-    staysShort(sourceCode, region, site) ||
-    addsNothingNew(sourceCode, region, site) ||
-    runsOnce(site, boundary) ||
-    onlyFixedRepeats(sourceCode, site, boundary)
-  );
+  const held = { region, boundary: boundaryOf(sourceCode, root), listeners };
+  return !isStartedAgain(sourceCode, site, held) && !isBounded(sourceCode, site, held);
 }
 
 export function assignedFrom(value: TSESTree.Node): TSESTree.AssignmentExpression | undefined {

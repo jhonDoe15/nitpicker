@@ -17,11 +17,8 @@ function walksList(sourceCode: SourceCode, fn: TSESTree.Node, list: string): boo
   if (call?.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
-  const receiver = calledMember(call)?.object;
-  const [first] = call.arguments;
-  return (
-    (receiver !== undefined && mentions(sourceCode, receiver, list)) ||
-    (first !== undefined && first !== fn && mentions(sourceCode, first, list))
+  return [calledMember(call)?.object, call.arguments[0]].some(
+    (walked) => walked !== undefined && walked !== fn && mentions(sourceCode, walked, list),
   );
 }
 

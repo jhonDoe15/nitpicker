@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
-import { memberName, methodCallOn } from '../costly-forms/repeated-runs.mts';
+import { calledMember, memberName, methodCallOn } from '../costly-forms/repeated-runs.mts';
 import { isForeignBuffer, readsUntilEnough } from './kept-short.mts';
 import { assignedFrom, growsEveryPass, repeatedRegion } from './regions.mts';
 
@@ -49,55 +49,72 @@ function localWrite(
   return onlyAdds && grows && more === undefined ? only : undefined;
 }
 
+function copiedSource(copy: TSESTree.NewExpression): TSESTree.Node | undefined {
+  const [source, more] = copy.arguments;
+  const { callee } = copy;
+  const collection = callee.type === AST_NODE_TYPES.Identifier && COLLECTIONS.has(callee.name);
+  return collection && more === undefined ? source : undefined;
+}
+
 export function collectionCopy(
   sourceCode: SourceCode,
   copy: TSESTree.NewExpression,
 ): Copied | undefined {
-  const [source, more] = copy.arguments;
-  const { callee } = copy;
+  const source = copiedSource(copy);
+  const site = source && (chainedWrite(copy) ?? localWrite(sourceCode, copy));
+  if (!source || !site) {
+    return undefined;
+  }
+  const name = sourceCode.getText(source);
+  return sourceCode.getText(site.left) === name &&
+    growsEveryPass(sourceCode, { site, listeners: false })
+    ? { name, copy: `new ${sourceCode.getText(copy.callee)}` }
+    : undefined;
+}
+
+type Joined = { readonly buffer: TSESTree.Identifier; readonly parts: TSESTree.ArrayExpression };
+
+function joinOf({ callee, arguments: [parts] }: TSESTree.CallExpression): Joined | undefined {
   if (
-    callee.type !== AST_NODE_TYPES.Identifier ||
-    !COLLECTIONS.has(callee.name) ||
-    source === undefined ||
-    more !== undefined
+    callee.type !== AST_NODE_TYPES.MemberExpression ||
+    callee.object.type !== AST_NODE_TYPES.Identifier
   ) {
     return undefined;
   }
-  const site = chainedWrite(copy) ?? localWrite(sourceCode, copy);
-  const name = sourceCode.getText(source);
-  return site !== undefined &&
-    sourceCode.getText(site.left) === name &&
-    growsEveryPass(sourceCode, { site, listeners: false })
-    ? { name, copy: `new ${callee.name}` }
+  return callee.object.name === 'Buffer' &&
+    memberName(callee) === 'concat' &&
+    parts?.type === AST_NODE_TYPES.ArrayExpression
+    ? { buffer: callee.object, parts }
     : undefined;
+}
+
+function keptSite(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+): TSESTree.AssignmentExpression | undefined {
+  const join = joinOf(call);
+  const site = join && assignedFrom(call);
+  if (!join || !site || isForeignBuffer(sourceCode, join.buffer)) {
+    return undefined;
+  }
+  const name = sourceCode.getText(site.left);
+  const keeps = join.parts.elements.some(
+    (part) => part !== null && sourceCode.getText(part) === name,
+  );
+  return keeps ? site : undefined;
 }
 
 export function joinedBytes(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression,
 ): string | undefined {
-  const { callee } = call;
-  const [parts] = call.arguments;
-  if (
-    callee.type !== AST_NODE_TYPES.MemberExpression ||
-    callee.object.type !== AST_NODE_TYPES.Identifier ||
-    callee.object.name !== 'Buffer' ||
-    memberName(callee) !== 'concat' ||
-    parts?.type !== AST_NODE_TYPES.ArrayExpression
-  ) {
+  const site = keptSite(sourceCode, call);
+  const region = site && repeatedRegion(site, true);
+  if (!site || !region || readsUntilEnough(sourceCode, region, site)) {
     return undefined;
   }
-  const site = assignedFrom(call);
-  const name = site && sourceCode.getText(site.left);
-  const keeps = parts.elements.some((part) => part !== null && sourceCode.getText(part) === name);
-  if (!keeps || !site || isForeignBuffer(sourceCode, callee.object)) {
-    return undefined;
-  }
-  const region = repeatedRegion(site, true);
-  return region !== undefined &&
-    !readsUntilEnough(sourceCode, region, site) &&
-    growsEveryPass(sourceCode, { site, listeners: true })
-    ? name
+  return growsEveryPass(sourceCode, { site, listeners: true })
+    ? sourceCode.getText(site.left)
     : undefined;
 }
 
@@ -117,23 +134,27 @@ function fieldStart(member: TSESTree.MemberExpression): TSESTree.Node | undefine
     : undefined;
 }
 
+function concatenated(site: TSESTree.AssignmentExpression): TSESTree.Node | undefined {
+  const { right, operator } = site;
+  const callee =
+    operator === '=' && right.type === AST_NODE_TYPES.CallExpression
+      ? calledMember(right)
+      : undefined;
+  return callee && memberName(callee) === 'concat' ? callee.object : undefined;
+}
+
 export function propertyConcat(
   sourceCode: SourceCode,
   site: TSESTree.AssignmentExpression,
   isArray: (node: TSESTree.Node, start: TSESTree.Node | undefined) => boolean,
 ): string | undefined {
-  const { left, right, operator } = site;
-  if (
-    operator !== '=' ||
-    left.type !== AST_NODE_TYPES.MemberExpression ||
-    right.type !== AST_NODE_TYPES.CallExpression ||
-    right.callee.type !== AST_NODE_TYPES.MemberExpression ||
-    memberName(right.callee) !== 'concat'
-  ) {
+  const { left } = site;
+  const object = concatenated(site);
+  if (left.type !== AST_NODE_TYPES.MemberExpression || !object) {
     return undefined;
   }
   const name = sourceCode.getText(left);
-  return sourceCode.getText(right.callee.object) === name &&
+  return sourceCode.getText(object) === name &&
     growsEveryPass(sourceCode, { site, listeners: false }) &&
     isArray(left, fieldStart(left))
     ? name

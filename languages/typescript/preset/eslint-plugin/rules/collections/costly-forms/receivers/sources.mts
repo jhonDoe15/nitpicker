@@ -8,6 +8,7 @@ import {
   outerOf,
   unwrapped,
 } from '../repeated-runs.mts';
+import { aliasedReferences, stepAbove, type Held, type Step } from './aliases.mts';
 import { fieldSource, thisField } from './field.mts';
 import { isMutation, KEEPING_METHODS } from './uses.mts';
 import { isShortList } from './written/short-lists.mts';
@@ -64,38 +65,30 @@ function isObjectRead(call: TSESTree.Node): boolean {
 function containerOf(node: TSESTree.Node): TSESTree.Node | undefined {
   const outer = outerOf(node);
   const { parent } = outer;
-  if (parent?.type === AST_NODE_TYPES.ArrayExpression) {
-    return isHookDependency(parent) ? undefined : parent;
+  switch (parent?.type) {
+    case AST_NODE_TYPES.ArrayExpression:
+      return isHookDependency(parent) ? undefined : parent;
+    case AST_NODE_TYPES.ObjectExpression:
+      return parent;
+    case AST_NODE_TYPES.Property:
+      return parent.value === outer ? parent : undefined;
+    default:
+      return undefined;
   }
-  if (parent?.type === AST_NODE_TYPES.ObjectExpression) {
-    return parent;
-  }
-  return parent?.type === AST_NODE_TYPES.Property && parent.value === outer ? parent : undefined;
 }
 
 function handsOver(node: TSESTree.Node): boolean {
-  const outer = outerOf(chainOf(node, containerOf).at(-1) ?? node);
+  const outer = outerOf(chainOf(node, containerOf).at(-1) as TSESTree.Node);
   const { parent } = outer;
-  if (
-    parent?.type === AST_NODE_TYPES.CallExpression ||
-    parent?.type === AST_NODE_TYPES.NewExpression
-  ) {
-    return parent.callee !== outer && !isObjectRead(parent);
+  switch (parent?.type) {
+    case AST_NODE_TYPES.CallExpression:
+    case AST_NODE_TYPES.NewExpression:
+      return parent.callee !== outer && !isObjectRead(parent);
+    case AST_NODE_TYPES.VariableDeclarator:
+      return parent.init === outer && parent.id.type === AST_NODE_TYPES.Identifier;
+    default:
+      return parent?.type === AST_NODE_TYPES.AssignmentExpression;
   }
-  if (parent?.type === AST_NODE_TYPES.VariableDeclarator) {
-    return parent.init === outer && parent.id.type === AST_NODE_TYPES.Identifier;
-  }
-  return parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.right === outer;
-}
-
-type Step = { readonly member: TSESTree.MemberExpression; readonly name: string | undefined };
-
-function stepAbove(node: TSESTree.Node): Step | undefined {
-  const outer = outerOf(node);
-  const { parent } = outer;
-  return parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === outer
-    ? { member: parent, name: memberName(parent) }
-    : undefined;
 }
 
 function isCallee(node: TSESTree.Node): boolean {
@@ -111,59 +104,18 @@ function memberReadFrom(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function writesBelow(node: TSESTree.Node): boolean {
-  const step = stepAbove(chainOf(node, memberReadFrom).at(-1) ?? node);
+  const step = stepAbove(chainOf(node, memberReadFrom).at(-1) as TSESTree.Node);
   if (step === undefined) {
     return false;
   }
   return (
     isAssignmentTarget(step.member) ||
-    (isCallee(step.member) && !KEEPING_METHODS.has(step.name ?? ''))
+    (isCallee(step.member) && !KEEPING_METHODS.has(String(step.name)))
   );
 }
 
 function changesElsewhere({ member, name }: Step): boolean {
   return isAssignmentTarget(member) ? name === undefined : isCallee(member);
-}
-
-type Held = { readonly reference: TSESTree.Node; readonly path: readonly string[] };
-
-function patternAlias(
-  pattern: TSESTree.ObjectPattern,
-  [name, ...path]: readonly string[],
-): { alias: TSESTree.Node; path: readonly string[] } | undefined {
-  const property = pattern.properties.find(
-    (entry): entry is TSESTree.Property =>
-      entry.type === AST_NODE_TYPES.Property &&
-      entry.key.type === AST_NODE_TYPES.Identifier &&
-      entry.key.name === name,
-  );
-  return property && { alias: property.value, path };
-}
-
-function aliasOf({ reference, path }: Held) {
-  const outer = outerOf(reference);
-  const { parent } = outer;
-  if (parent?.type === AST_NODE_TYPES.VariableDeclarator && parent.init === outer) {
-    return parent.id.type === AST_NODE_TYPES.ObjectPattern
-      ? patternAlias(parent.id, path)
-      : undefined;
-  }
-  const holder = parent?.type === AST_NODE_TYPES.SpreadElement ? parent.parent : undefined;
-  const declarator = holder?.type === AST_NODE_TYPES.ObjectExpression ? holder.parent : undefined;
-  return declarator?.type === AST_NODE_TYPES.VariableDeclarator
-    ? { alias: declarator.id, path }
-    : undefined;
-}
-
-function aliasedReferences(sourceCode: SourceCode, held: Held): Held[] {
-  const found = aliasOf(held);
-  if (found?.alias.type !== AST_NODE_TYPES.Identifier) {
-    return [];
-  }
-  const references = variableNamed(sourceCode, found.alias)?.references ?? [];
-  return references
-    .filter((reference) => !reference.init && !reference.isWrite())
-    .map(({ identifier }) => ({ reference: identifier, path: found.path }));
 }
 
 function changesPath(
@@ -239,23 +191,29 @@ export function unchangedBoundary(
   return changed === false ? declarationOf(variable) : undefined;
 }
 
-function valuesOf(node: TSESTree.Node): TSESTree.Node | undefined {
-  if (node.type === AST_NODE_TYPES.CallExpression) {
-    const [only] = node.arguments;
-    const callee = calledMember(node);
-    return isObjectRead(node) && callee && memberName(callee) === VALUES ? only : undefined;
-  }
-  const [only, more] = node.type === AST_NODE_TYPES.ArrayExpression ? node.elements : [];
-  if (more !== undefined || only?.type !== AST_NODE_TYPES.SpreadElement) {
+function objectValuesOf(call: TSESTree.CallExpression): TSESTree.Node | undefined {
+  const callee = calledMember(call);
+  return isObjectRead(call) && callee && memberName(callee) === VALUES
+    ? call.arguments[0]
+    : undefined;
+}
+
+function ownValuesOf(node: TSESTree.Node): TSESTree.Node | undefined {
+  const call = unwrapped(node);
+  if (call.type !== AST_NODE_TYPES.CallExpression || call.arguments.length > 0) {
     return undefined;
   }
-  const call = unwrapped(only.argument);
-  const callee =
-    call.type === AST_NODE_TYPES.CallExpression && call.arguments.length === 0
-      ? unwrapped(call.callee)
-      : undefined;
-  return callee?.type === AST_NODE_TYPES.MemberExpression && memberName(callee) === VALUES
-    ? callee.object
+  const callee = calledMember(call);
+  return callee && memberName(callee) === VALUES ? callee.object : undefined;
+}
+
+function valuesOf(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    return objectValuesOf(node);
+  }
+  const [only, more] = node.type === AST_NODE_TYPES.ArrayExpression ? node.elements : [];
+  return more === undefined && only?.type === AST_NODE_TYPES.SpreadElement
+    ? ownValuesOf(only.argument)
     : undefined;
 }
 

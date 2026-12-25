@@ -97,13 +97,13 @@ function statementsOf(body: TSESTree.Node): readonly TSESTree.Node[] {
   return body.type === AST_NODE_TYPES.BlockStatement ? body.body : [body];
 }
 
+function isBare(node: TSESTree.Node): boolean {
+  return node.type !== AST_NODE_TYPES.ReturnStatement || node.argument === null;
+}
+
 function skips(node: TSESTree.Node, skip: AST_NODE_TYPES): boolean {
   const [only, more] = statementsOf(node);
-  return (
-    more === undefined &&
-    only?.type === skip &&
-    !(only.type === AST_NODE_TYPES.ReturnStatement && only.argument !== null)
-  );
+  return more === undefined && only?.type === skip && isBare(only);
 }
 
 function matched({ item, body, skip }: Inner): Comparison | undefined {

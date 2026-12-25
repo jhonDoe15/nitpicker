@@ -8,7 +8,14 @@ import {
 import { isFunction } from '../../../typed/syntax-views.mts';
 import { sourceOf, unchangedBoundary, type Source } from '../receivers/sources.mts';
 import { isDedupeComparison } from '../receivers/read-only-uses.mts';
-import { memberName, repeats, returnedExpression, someNode, unwrapped } from '../repeated-runs.mts';
+import {
+  calledMember,
+  memberName,
+  repeats,
+  returnedExpression,
+  someNode,
+  unwrapped,
+} from '../repeated-runs.mts';
 import { isShortList } from '../receivers/written/short-lists.mts';
 import { readsElement } from './fixed-repeats.mts';
 import { isRepeated } from './repetition.mts';
@@ -90,23 +97,28 @@ function changesPerPass(
   });
 }
 
-function mappedSource(sourceCode: SourceCode, mapped: TSESTree.Node): Source | undefined {
+type Mapping = { readonly object: TSESTree.Node; readonly callback: TSESTree.Node };
+
+function mappingOf(mapped: TSESTree.Node): Mapping | undefined {
   if (mapped.type !== AST_NODE_TYPES.CallExpression) {
     return undefined;
   }
-  const callee = unwrapped(mapped.callee);
+  const callee = calledMember(mapped);
   const [callback] = mapped.arguments;
-  if (
-    callee.type !== AST_NODE_TYPES.MemberExpression ||
-    memberName(callee) !== 'map' ||
-    callback === undefined ||
-    !isFunction(callback) ||
-    isShortList(sourceCode, callee.object) ||
-    changesPerPass(sourceCode, callback, mapped)
-  ) {
+  return callee && memberName(callee) === 'map' && callback && isFunction(callback)
+    ? { object: callee.object, callback }
+    : undefined;
+}
+
+function mappedSource(sourceCode: SourceCode, mapped: TSESTree.Node): Source | undefined {
+  const found = mappingOf(mapped);
+  if (!found || isShortList(sourceCode, found.object)) {
     return undefined;
   }
-  const boundary = unchangedBoundary(sourceCode, callee.object);
+  if (changesPerPass(sourceCode, found.callback, mapped)) {
+    return undefined;
+  }
+  const boundary = unchangedBoundary(sourceCode, found.object);
   return boundary && { boundary, plain: false, name: sourceCode.getText(mapped) };
 }
 

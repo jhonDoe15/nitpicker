@@ -134,6 +134,13 @@ function hasLiteralLength(node: TSESTree.Node | undefined): boolean {
   );
 }
 
+function isListedObject(sourceCode: SourceCode, method: string, argument: TSESTree.Node): boolean {
+  return (
+    OBJECT_LISTS.has(method) &&
+    (isEnum(sourceCode, argument) || writtenObject(sourceCode, argument) !== undefined)
+  );
+}
+
 function staticParts(
   sourceCode: SourceCode,
   object: string,
@@ -143,11 +150,7 @@ function staticParts(
   if (object === 'Array') {
     return method === 'from' && mapper === undefined && hasLiteralLength(argument) ? [] : undefined;
   }
-  const listed =
-    OBJECT_LISTS.has(method) &&
-    argument !== undefined &&
-    (isEnum(sourceCode, argument) || writtenObject(sourceCode, argument) !== undefined);
-  return listed ? [] : undefined;
+  return argument && isListedObject(sourceCode, method, argument) ? [] : undefined;
 }
 
 function memoParts(call: TSESTree.CallExpression): Parts {
@@ -162,6 +165,17 @@ function memoParts(call: TSESTree.CallExpression): Parts {
   return made && [made];
 }
 
+function methodParts(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  { method, object }: { method: string; object: TSESTree.Node },
+): Parts {
+  if (object.type === AST_NODE_TYPES.Identifier && ['Array', 'Object'].includes(object.name)) {
+    return staticParts(sourceCode, object.name, method, call.arguments);
+  }
+  return KEEPING_LENGTH.has(method) ? [object] : memoParts(call);
+}
+
 function callParts(sourceCode: SourceCode, call: TSESTree.CallExpression): Parts {
   const callee = calledMember(call);
   const method = callee && memberName(callee);
@@ -171,11 +185,7 @@ function callParts(sourceCode: SourceCode, call: TSESTree.CallExpression): Parts
   if (method === 'slice' && hasLiteralBounds(call)) {
     return [];
   }
-  const object = unwrapped(callee.object);
-  if (object.type === AST_NODE_TYPES.Identifier && ['Array', 'Object'].includes(object.name)) {
-    return staticParts(sourceCode, object.name, method, call.arguments);
-  }
-  return KEEPING_LENGTH.has(method) ? [object] : memoParts(call);
+  return methodParts(sourceCode, call, { method, object: unwrapped(callee.object) });
 }
 
 function partsOf(sourceCode: SourceCode, node: TSESTree.Node): Parts {

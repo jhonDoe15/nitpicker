@@ -255,7 +255,11 @@ function replaces(sourceCode: SourceCode, node: TSESTree.Node, read: string): bo
   if (sourceCode.getText(node) === read) {
     return true;
   }
+  return heldFrom(sourceCode, node) === read;
+}
+
+function heldFrom(sourceCode: SourceCode, node: TSESTree.Node): string | undefined {
   const held =
     node.type === AST_NODE_TYPES.Identifier ? constDeclarator(sourceCode, node) : undefined;
-  return held?.init !== undefined && held.init !== null && sourceCode.getText(held.init) === read;
+  return held?.init ? sourceCode.getText(held.init) : undefined;
 }

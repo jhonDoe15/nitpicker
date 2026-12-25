@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
-import { memberName, outerOf } from '../costly-forms/repeated-runs.mts';
+import { calledMember, memberName, outerOf } from '../costly-forms/repeated-runs.mts';
 import { isShortList } from '../costly-forms/receivers/written/short-lists.mts';
 import { addsEntry } from './kept-short.mts';
 import { assignedFrom, growsEveryPass } from './regions.mts';
@@ -47,16 +47,12 @@ function reducingCall(
   use: TSESTree.Node,
 ): TSESTree.CallExpression | undefined {
   const call = use.parent;
-  if (
-    call?.type !== AST_NODE_TYPES.CallExpression ||
-    call.arguments[0] !== use ||
-    call.callee.type !== AST_NODE_TYPES.MemberExpression
-  ) {
+  if (call?.type !== AST_NODE_TYPES.CallExpression || call.arguments[0] !== use) {
     return undefined;
   }
-  return REDUCERS.has(memberName(call.callee) ?? '') && !isShortList(sourceCode, call.callee.object)
-    ? call
-    : undefined;
+  const callee = calledMember(call);
+  const reduces = callee !== undefined && REDUCERS.has(String(memberName(callee)));
+  return reduces && !isShortList(sourceCode, callee.object) ? call : undefined;
 }
 
 export function namedReduceCall(
@@ -97,24 +93,33 @@ function feedsBack(
   );
 }
 
-function growsThroughHelper(
+function fedSite(
   sourceCode: SourceCode,
-  use: TSESTree.Node,
-  { uses, at }: { uses: ReadonlySet<TSESTree.Node>; at: number },
+  site: TSESTree.AssignmentExpression,
+  helper: { uses: ReadonlySet<TSESTree.Node>; at: number },
 ): boolean {
-  const call = use.parent;
-  const site = call?.type === AST_NODE_TYPES.CallExpression ? assignedFrom(call) : undefined;
-  if (site?.left.type !== AST_NODE_TYPES.Identifier) {
+  if (site.left.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
   const variable = variableNamed(sourceCode, site.left);
-  const writes =
-    variable?.references.filter((reference) => reference.isWrite() && reference.init !== true) ??
-    [];
-  const declared = variable?.defs[0]?.name;
+  if (variable?.defs[0] === undefined) {
+    return false;
+  }
+  return variable.references
+    .filter((reference) => reference.isWrite() && reference.init !== true)
+    .every((write) => feedsBack(sourceCode, write, helper));
+}
+
+function growsThroughHelper(
+  sourceCode: SourceCode,
+  use: TSESTree.Node,
+  helper: { uses: ReadonlySet<TSESTree.Node>; at: number },
+): boolean {
+  const call = use.parent;
+  const site = call?.type === AST_NODE_TYPES.CallExpression ? assignedFrom(call) : undefined;
   return (
-    declared !== undefined &&
-    writes.every((write) => feedsBack(sourceCode, write, { uses, at })) &&
+    site !== undefined &&
+    fedSite(sourceCode, site, helper) &&
     growsEveryPass(sourceCode, { site, listeners: false })
   );
 }
