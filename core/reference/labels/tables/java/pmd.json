@@ -157,7 +157,6 @@
   "pmd/MapValueCastToNumber": ["bug"],
   "pmd/MethodWithSameNameAsEnclosingClass": ["style"],
   "pmd/MissingSerialVersionUID": ["maintainability"],
-  "pmd/MixedCondition": ["maintainability"],
   "pmd/MixedTimeUnits": ["bug"],
   "pmd/MkdirsResultAsFailure": ["bug", "reliability"],
   "pmd/MockedSubjectInTest": ["tests"],

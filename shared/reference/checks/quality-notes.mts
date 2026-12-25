@@ -46,11 +46,6 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The spread sets the key again with the value of the caller alone, so what was merged in, such as a token or a class name, is gone only for callers that pass the key.',
     'Move the key after the spread, so that defaults before the spread can still be replaced.',
   ],
-  'mixed-condition': [
-    'One condition of five or more checks that uses both `&&` and `||`.',
-    'A reader has to work out which checks belong together, and a wrong grouping still compiles.',
-    'Give each group a name: a `const` or a small function.',
-  ],
   'skipped-request-validation': [
     'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class or a type such as `Partial<Item>` that the compiled code does not keep, or no `ValidationPipe` reaches the handler or the message. A websocket handler is reported only below NestJS 12.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',

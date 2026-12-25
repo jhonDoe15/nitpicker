@@ -197,12 +197,6 @@ A fallback such as `x.k ?? d` (also inside `String` or `Number`), a copy with no
 function that gets `x.k` are left alone, as are test files. A value that takes more than 10,000 expressions or 64
 variables in a row to follow is left alone too. It does not see `Object.assign({ headers: .. }, options)`.
 
-## Conditions that mix too many checks (`engine/src/typescript/mixed_condition/`)
-
-`nitpicker-engine mixed-condition --out <file> --project <folder> --files <list>` reads the TypeScript and JavaScript
-files and reports one logical expression of five or more operands that uses both `&&` and `||`, at its start. The same
-check answers `typescript-lint --rules mixed-condition`.
-
 ## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
 
 `nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>` reads the TypeScript files and reports a

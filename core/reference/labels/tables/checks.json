@@ -103,7 +103,6 @@
   "structure/rescanned-stream-text": ["performance"],
   "structure/overwritten-optional-spread": ["bug"],
   "structure/overwritten-merge": ["bug"],
-  "structure/mixed-condition": ["maintainability"],
   "structure/no-imported-state-change": ["maintainability"],
   "structure/skipped-request-validation": ["bug", "security"],
   "structure/protocol-contract": ["reliability"],

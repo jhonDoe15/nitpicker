@@ -6,8 +6,7 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   initializer block is a unit with the same limits, counted on its own and not toward the method around it, except that a lambda given to a list or stream call counts as a level of nesting.
   Return early instead of nesting; past 3 parameters, pass a `record`.
 - No `else` after a branch that always leaves (`pmd/ElseAfterJump`, report-only), and no ternary inside a ternary
-  (`pmd/NestedTernary`, report-only). A condition that mixes `&&` and `||` over five or more checks names its groups first
-  (`pmd/MixedCondition`, report-only).
+  (`pmd/NestedTernary`, report-only).
 - A file: at most 300 lines (test file 500). A folder: at most 6 source files and, separately, 6
   test files directly in it; group the rest into sub-packages.
 - Keep classes small: split by responsibility and prefer holding a collaborator to extending one.

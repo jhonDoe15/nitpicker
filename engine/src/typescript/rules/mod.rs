@@ -508,7 +508,6 @@ pub const ALL: &[(&str, Rule)] = &[
     ("test-tsconfig-pins-lib-and-types", test_fixes::test_tsconfig_pins_lib_and_types),
     ("time-unit-mismatch", time::units::check),
     ("require-readable-spacing", spacing::check),
-    ("mixed-condition", crate::typescript::mixed_condition::check),
 ];
 
 pub(crate) fn known() -> impl Iterator<Item = (&'static str, Rule)> {

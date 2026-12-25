@@ -190,8 +190,6 @@ nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <
 nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
     internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
 nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>"),
-    internal("mixed-condition", "conditions that mix && and || over many operands", "\
-nitpicker-engine mixed-condition --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\

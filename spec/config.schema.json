@@ -569,8 +569,6 @@
                         "structure/overwritten-optional-spread",
                         "overwritten-merge",
                         "structure/overwritten-merge",
-                        "mixed-condition",
-                        "structure/mixed-condition",
                         "no-imported-state-change",
                         "skipped-request-validation",
                         "structure/skipped-request-validation"
@@ -1838,7 +1836,6 @@
                     "rescanned-stream-text",
                     "overwritten-optional-spread",
                     "overwritten-merge",
-                    "mixed-condition",
                     "no-imported-state-change",
                     "skipped-request-validation"
                   ]
@@ -2151,7 +2148,6 @@
                     "rescanned-stream-text",
                     "overwritten-optional-spread",
                     "overwritten-merge",
-                    "mixed-condition",
                     "no-imported-state-change",
                     "skipped-request-validation"
                   ]
@@ -2317,8 +2313,6 @@
                           "structure/overwritten-optional-spread",
                           "overwritten-merge",
                           "structure/overwritten-merge",
-                          "mixed-condition",
-                          "structure/mixed-condition",
                           "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
@@ -2740,8 +2734,6 @@
                           "structure/overwritten-optional-spread",
                           "overwritten-merge",
                           "structure/overwritten-merge",
-                          "mixed-condition",
-                          "structure/mixed-condition",
                           "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
@@ -4313,8 +4305,6 @@
         "structure/overwritten-optional-spread",
         "overwritten-merge",
         "structure/overwritten-merge",
-        "mixed-condition",
-        "structure/mixed-condition",
         "no-imported-state-change",
         "skipped-request-validation",
         "structure/skipped-request-validation"

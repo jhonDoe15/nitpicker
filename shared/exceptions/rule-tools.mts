@@ -112,7 +112,6 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.skippedRequestValidation, [STRUCTURE_TOOL]],
   [RULE_IDS.overwrittenOptionalSpread, [STRUCTURE_TOOL]],
   [RULE_IDS.overwrittenMerge, [STRUCTURE_TOOL]],
-  [RULE_IDS.mixedCondition, [STRUCTURE_TOOL]],
   [RULE_IDS.conflictingDefault, [STRUCTURE_TOOL]],
   [RULE_IDS.unreadSetting, [STRUCTURE_TOOL]],
   [RULE_IDS.libraryCopy, [STRUCTURE_TOOL]],

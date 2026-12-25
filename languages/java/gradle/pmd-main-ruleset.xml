@@ -3884,43 +3884,6 @@ return (
       </property>
     </properties>
   </rule>
-  <rule name="MixedCondition" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This condition joins five or more checks with both &amp;&amp; and ||, so a reader has to work out which belong together. Give each group a name: a boolean variable or a small method.">
-    <priority>4</priority>
-    <properties>
-      <property name="xpath">
-        <value><![CDATA[
-let $joins := function($n) { exists($n[self::InfixExpression[@Operator = ('&&', '||')]]) },
-    $negates := function($n) { exists($n[self::UnaryExpression[@Operator = '!']]) },
-    $operands := function($n, $self) {
-      if ($joins($n) or $negates($n)) then (for $part in $n/* return $self($part, $self)) else $n
-    },
-    $operators := function($n, $self) {
-      if ($joins($n) or $negates($n))
-      then ($n[self::InfixExpression]/@Operator/string(.), for $part in $n/* return $self($part, $self))
-      else ()
-    },
-    $constant := function($n) {
-      exists($n[self::NumericLiteral or self::CharLiteral or self::StringLiteral])
-      or exists($n[self::UnaryExpression[@Operator = '-']]/NumericLiteral)
-      or exists($n[self::VariableAccess or self::FieldAccess][matches(@Name, '^[A-Z][A-Z0-9_]*$')])
-    },
-    $compared := function($n) {
-      for $comparison in $n[self::InfixExpression[@Operator = ('<', '>', '<=', '>=', '==', '!=')]],
-          $side in $comparison/*[self::VariableAccess or self::FieldAccess][not($constant(.))]
-      return if ($constant($comparison/*[not(. is $side)])) then string($side/@Name) else ()
-    }
-return
-//InfixExpression[@Operator = ('&&', '||')]
-  [not(ancestor::*[not(self::UnaryExpression[@Operator = '!'])][1][self::InfixExpression[@Operator = ('&&', '||')]])]
-  [not(ancestor::MethodDeclaration[@Name = 'equals'][@Arity = 1])]
-  [let $found := $operators(., $operators), $parts := $operands(., $operands)
-   return $found = '&&' and $found = '||' and count($parts) >= 5
-     and not(count(distinct-values(for $p in $parts return ($compared($p), '')[1])) = 1 and $compared($parts[1]) != '')]
-]]></value>
-      </property>
-    </properties>
-  </rule>
   <rule name="MixedTimeUnits" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="Time values in two different units meet here without a conversion: seconds with milliseconds, nanoseconds or minutes, in a +, -, comparison, assignment or argument, so the result is off by a factor such as 1000. Convert once where the value enters (TimeUnit.SECONDS.toMillis(seconds), Duration.ofSeconds(seconds).toMillis() or seconds * 1000) and name the result with its unit; if a name gives the wrong unit, rename it to the real one.">
     <priority>3</priority>

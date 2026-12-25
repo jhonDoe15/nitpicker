@@ -51,12 +51,6 @@ const CHECKS = [
     reads: SCRIPTS,
   },
   {
-    rule: PROJECT_CHECK_RULE_IDS.mixedCondition,
-    label: 'the check for conditions that mix too many checks',
-    unchecked: 'Conditions that mix && and || over many checks',
-    reads: SCRIPTS,
-  },
-  {
     rule: PROJECT_CHECK_RULE_IDS.importedStateChange,
     label: 'the check for changes to what another module exports',
     unchecked: "Changes to other modules' objects",

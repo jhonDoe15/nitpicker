@@ -3314,14 +3314,6 @@
   "properties": {}
  },
  {
-  "name": "MixedCondition",
-  "file": "pmd-main-ruleset.xml",
-  "xpath": "\nlet $joins := function($n) { exists($n[self::InfixExpression[@Operator = ('&&', '||')]]) },\n    $negates := function($n) { exists($n[self::UnaryExpression[@Operator = '!']]) },\n    $operands := function($n, $self) {\n      if ($joins($n) or $negates($n)) then (for $part in $n/* return $self($part, $self)) else $n\n    },\n    $operators := function($n, $self) {\n      if ($joins($n) or $negates($n))\n      then ($n[self::InfixExpression]/@Operator/string(.), for $part in $n/* return $self($part, $self))\n      else ()\n    },\n    $constant := function($n) {\n      exists($n[self::NumericLiteral or self::CharLiteral or self::StringLiteral])\n      or exists($n[self::UnaryExpression[@Operator = '-']]/NumericLiteral)\n      or exists($n[self::VariableAccess or self::FieldAccess][matches(@Name, '^[A-Z][A-Z0-9_]*$')])\n    },\n    $compared := function($n) {\n      for $comparison in $n[self::InfixExpression[@Operator = ('<', '>', '<=', '>=', '==', '!=')]],\n          $side in $comparison/*[self::VariableAccess or self::FieldAccess][not($constant(.))]\n      return if ($constant($comparison/*[not(. is $side)])) then string($side/@Name) else ()\n    }\nreturn\n//InfixExpression[@Operator = ('&&', '||')]\n  [not(ancestor::*[not(self::UnaryExpression[@Operator = '!'])][1][self::InfixExpression[@Operator = ('&&', '||')]])]\n  [not(ancestor::MethodDeclaration[@Name = 'equals'][@Arity = 1])]\n  [let $found := $operators(., $operators), $parts := $operands(., $operands)\n   return $found = '&&' and $found = '||' and count($parts) >= 5\n     and not(count(distinct-values(for $p in $parts return ($compared($p), '')[1])) = 1 and $compared($parts[1]) != '')]\n",
-  "message": "This condition joins five or more checks with both && and ||, so a reader has to work out which belong together. Give each group a name: a boolean variable or a small method.",
-  "suppress": "",
-  "properties": {}
- },
- {
   "name": "NestedTernary",
   "file": "pmd-main-ruleset.xml",
   "xpath": "\n//ConditionalExpression\n  [not(ancestor::*[not(self::CastExpression)][1][self::ConditionalExpression])]\n  [*[self::ConditionalExpression] or .//CastExpression[ancestor::*[not(self::CastExpression)][1]\n       [self::ConditionalExpression]]/ConditionalExpression]\n",

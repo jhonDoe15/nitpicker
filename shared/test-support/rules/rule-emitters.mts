@@ -79,7 +79,6 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [PROJECT_CHECK_RULE_IDS.skippedRequestValidation, 'skippedRequestValidation'],
   [PROJECT_CHECK_RULE_IDS.overwrittenOptionalSpread, 'overwrittenOptionalSpread'],
   [PROJECT_CHECK_RULE_IDS.overwrittenMerge, 'overwrittenMerge'],
-  [PROJECT_CHECK_RULE_IDS.mixedCondition, 'mixedCondition'],
   [STATED_RULE_IDS.conflictingDefault, STATED_TABLE],
   [STATED_RULE_IDS.unreadSetting, STATED_TABLE],
   [STATED_RULE_IDS.libraryCopy, STATED_TABLE],

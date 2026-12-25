@@ -2240,9 +2240,6 @@ remove it. The same rules run on every preset whose column in the
   `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
 - `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
   searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
-- `mixed-condition` (TypeScript and JavaScript): one condition of five or more checks that uses both `&&` and
-  `||`, so a reader has to work out which belong together. An operand is what is left after taking away
-  parentheses, `!`, `&&` and `||`. Ranges over one value, `equals` methods and type guards are left alone.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
   is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.

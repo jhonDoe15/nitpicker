@@ -11,7 +11,6 @@ pub mod js_regex;
 pub mod knip;
 pub mod lines;
 pub mod lossy_json;
-pub mod mixed_condition;
 pub mod nest;
 pub mod overwritten;
 pub mod request_rules;

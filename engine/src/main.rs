@@ -83,7 +83,6 @@ fn run(command: &str, rest: &[String]) {
         "rescanned-stream-text" => typescript::rescanned_stream::run(rest),
         "overwritten-merge" => typescript::overwritten::merges::run(rest),
         "overwritten-optional-spread" => typescript::overwritten::halves::run(rest),
-        "mixed-condition" => typescript::mixed_condition::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),

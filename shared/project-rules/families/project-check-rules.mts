@@ -10,7 +10,6 @@ export const PROJECT_CHECK_RULE_IDS = {
   skippedRequestValidation: 'skipped-request-validation',
   overwrittenOptionalSpread: 'overwritten-optional-spread',
   overwrittenMerge: 'overwritten-merge',
-  mixedCondition: 'mixed-condition',
   importedStateChange: 'no-imported-state-change',
 };
 
@@ -54,15 +53,6 @@ function overwrittenRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEnt
   ];
 }
 
-function mixedConditionRule(id: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>['mixedCondition']) {
-  return {
-    id,
-    ...IN_SCRIPTS,
-    limit:
-      'report-only: one condition of five or more checks that uses both `&&` and `||`; conditions of one operator, ranges over one value, `equals` methods, type guards and the element at the end of `ready && <List />` are left alone',
-  };
-}
-
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     {
@@ -97,7 +87,6 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     },
     rescannedStreamTextRule(ids.rescannedStreamText),
     ...overwrittenRules(ids),
-    mixedConditionRule(ids.mixedCondition),
     {
       id: ids.importedStateChange,
       ...IN_SCRIPTS,
