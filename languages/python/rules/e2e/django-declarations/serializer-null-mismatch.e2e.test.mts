@@ -1,5 +1,9 @@
 import { describe } from 'vitest';
-import { code, declaredBuilder, useDeclarationScripts } from './declaration-support.mts';
+import {
+  code,
+  declaredBuilder,
+  useDeclarationScripts,
+} from './test-support/declaration-support.mts';
 
 const enabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 const { itOutcomes } = useDeclarationScripts(enabled);

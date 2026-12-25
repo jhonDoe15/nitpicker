@@ -4,7 +4,7 @@ import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 import { type Fields, listOf, requiredFields, requiredText } from '../json/fields.mts';
 
 const RECORDED_RESULT_TOOLS = new Set(['coverage', 'crap']);
-const CRASHED_RULE = 'rule-crashed';
+const UNRUN_RULES = new Set(['rule-crashed', 'rule-not-run']);
 const UNRUN_NOTE = /^\S+ \(head\): .* did not run: /u;
 
 export type CleanAreas = {
@@ -69,8 +69,8 @@ export function keepCleanProblems(run: KeptRun, areas: CleanAreas): string[] {
     (error) => `${String(error['tool'])} did not finish: ${String(error['message'])}`,
   );
   const found = entries(run.findings);
-  const crashed = found
-    .filter((finding) => finding['rule'] === CRASHED_RULE)
+  const unrunRules = found
+    .filter((finding) => UNRUN_RULES.has(String(finding['rule'])))
     .map((finding) => String(finding['message']));
   const enforceable = found
     .filter((finding) => finding['classification'] === 'enforceable')
@@ -78,7 +78,7 @@ export function keepCleanProblems(run: KeptRun, areas: CleanAreas): string[] {
   return [
     ...failed,
     ...unrunNotes(run.report),
-    ...crashed,
+    ...unrunRules,
     ...uncleanFindings(enforceable, areas).map(
       ({ tool, rule, path: file }) => `${file}: ${tool}/${rule}`,
     ),

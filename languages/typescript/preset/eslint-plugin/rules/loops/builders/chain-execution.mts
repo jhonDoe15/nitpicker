@@ -55,7 +55,7 @@ export function innerCalls(call: Call): Call[] {
   );
 }
 
-export function outerCalls(call: Call): Call[] {
+export function outerCalls(call: TSESTree.Node): Call[] {
   return chainFrom(call)
     .slice(1)
     .filter(
@@ -205,6 +205,13 @@ function isRunLater(variable: ReturnType<typeof findVariable>): boolean {
     (reference) =>
       !reference.init && !reference.isWrite() && directExecution(reference.identifier) === EXECUTED,
   );
+}
+
+export function storedIn(call: Call, context: Context): ReturnType<typeof findVariable> {
+  const target = assignmentTarget(lastOf(chainFrom(call), call));
+  return target?.type === AST_NODE_TYPES.Identifier
+    ? findVariable(context, target, target.name)
+    : undefined;
 }
 
 export function executionOf(call: Call, context: Context): Execution {

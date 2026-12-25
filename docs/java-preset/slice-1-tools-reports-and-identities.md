@@ -37,6 +37,11 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
   stderr in `pmd-log.txt` next to `pmd.sarif`, and each crashing rule becomes one descriptive
   `pmd/rule-crashed` note that names the files it skipped. Its identity is the rule name, so the same crash
   on both sides is not new. The report's notification for that file is not also read as a processing error.
+- **Rules PMD did not run.** PMD drops a rule it cannot initialize or finds misconfigured, and a
+  whole ruleset it cannot load, then runs the rest and writes its report without them. Only its stderr
+  says so. Each becomes one descriptive `pmd/rule-not-run` note with PMD's reason, for a rule of
+  nitpicker or of the project, and a diff also lists it under its notices when the base had it too. A
+  Java end-to-end test loads every shipped ruleset in the pinned PMD and fails when a rule is refused.
 - **Keys built from a runtime value.** PMD's `HardCodedCryptoKey` reports any key that contains a string
   literal, so `new SecretKeySpec((timestamp + "\n" + secret).getBytes(), ...)` is reported although the
   secret is configured. `crypto-keys/crypto-key-filter.mjs` reads the source at the finding (PMD points

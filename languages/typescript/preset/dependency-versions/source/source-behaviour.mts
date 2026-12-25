@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../../../shared/filesystem.mts';
 import {
@@ -14,6 +14,7 @@ import {
   spansAnswer,
   type VersionSpan,
 } from '../../../../../shared/library-behaviours/version-spans.mts';
+import { readJson } from '../../../../../shared/values/json/json-read.mts';
 import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';
 import { lockRootOf, repositoryFolders } from '../lockfile-versions.mts';
 import { lockedVersions, LOCKFILES } from './locked-copies.mts';
@@ -27,23 +28,26 @@ export type Wanted = {
 
 type Declared = { readonly folder: string; readonly range: string };
 
+const UNKNOWN = 'unknown';
 const MANIFEST = 'package.json';
 const NODE_MODULES = 'node_modules';
 const ALIAS = 'npm:';
 const SECTIONS = ['dependencies', 'optionalDependencies', 'devDependencies', 'peerDependencies'];
 
 function readManifest(folder: string): unknown {
-  try {
-    return JSON.parse(readFileSync(path.join(folder, MANIFEST), 'utf8'));
-  } catch {
-    return {};
-  }
+  return readJson(path.join(folder, MANIFEST)).value;
 }
 
 function installedFolder(from: string, name: string): string | undefined {
   return ancestorDirectories(from)
     .map((folder) => path.join(folder, NODE_MODULES, name))
     .find((folder) => existsSync(path.join(folder, MANIFEST)));
+}
+
+function versionIn(installed: string, library: string): string {
+  const manifest = readManifest(installed);
+  const isRenamed = (fieldOf(manifest, 'name') ?? library) !== library;
+  return isRenamed ? '' : (optionalText(fieldOf(manifest, 'version')) ?? '');
 }
 
 function installedVersion(
@@ -58,9 +62,7 @@ function installedVersion(
   if (found === undefined) {
     return through === undefined ? undefined : [];
   }
-  const manifest = readManifest(found);
-  const isRenamed = (fieldOf(manifest, 'name') ?? library) !== library;
-  return [isRenamed ? '' : (optionalText(fieldOf(manifest, 'version')) ?? '')];
+  return [versionIn(found, library)];
 }
 
 function declaredIn(folder: string, library: string): Declared[] {
@@ -92,6 +94,28 @@ function isInRange(version: string, spans: readonly VersionSpan[]): boolean {
   return release !== undefined && isWithinSpans(release, spans);
 }
 
+export function declaresAnyOf(filename: string, libraries: readonly string[]): boolean {
+  return repositoryFolders(path.dirname(filename)).some((folder) =>
+    libraries.some((library) => declaredIn(folder, library).length > 0),
+  );
+}
+
+function agreedAnswer(
+  used: readonly string[],
+  versions: string,
+  spans: readonly VersionSpan[] | undefined,
+): BehaviourAnswer {
+  const behaviour = npmRangeSpans(versions);
+  const fromRange = spans && behaviour ? spansAnswer(spans, behaviour) : UNKNOWN;
+  const [first = fromRange, ...others] = used.map((version) => rangeAnswer(versions, version));
+  const isAgreed = others.every((answer) => answer === first);
+  const isExpected =
+    first === fromRange ||
+    spans === undefined ||
+    used.every((version) => isInRange(version, spans));
+  return isAgreed && isExpected ? first : UNKNOWN;
+}
+
 export function sourceAnswer(filename: string, wanted: Wanted): BehaviourAnswer {
   const { library, versions, through } = wanted;
   const folder = path.dirname(path.resolve(filename));
@@ -101,20 +125,11 @@ export function sourceAnswer(filename: string, wanted: Wanted): BehaviourAnswer 
       : [];
   const alias = `${ALIAS}${library}@`;
   if (found?.range.startsWith(ALIAS) === true && !found.range.startsWith(alias)) {
-    return 'unknown';
+    return UNKNOWN;
   }
   const declared = found && { ...found, range: found.range.replace(alias, '') };
-  const spans = declared && npmRangeSpans(declared.range);
-  const behaviour = npmRangeSpans(versions);
-  const fromRange = spans && behaviour ? spansAnswer(spans, behaviour) : 'unknown';
   const used = installedVersion(folder, wanted) ?? statedVersions(folder, library, declared);
-  const [first = fromRange, ...others] = used.map((version) => rangeAnswer(versions, version));
-  const isAgreed = others.every((answer) => answer === first);
-  const isExpected =
-    first === fromRange ||
-    spans === undefined ||
-    used.every((version) => isInRange(version, spans));
-  return isAgreed && isExpected ? first : 'unknown';
+  return agreedAnswer(used, versions, declared && npmRangeSpans(declared.range));
 }
 
 export function behaviourForSource(id: BehaviourId, filename: string): BehaviourAnswer {
