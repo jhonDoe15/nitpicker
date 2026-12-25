@@ -24,6 +24,7 @@ later.set(provider {
     []
 })
 configurations.derived.dependencies.addAllLater(later)
+configurations.implementation.dependencies.addAllLater(later)
 `;
 const temporary: string[] = [];
 
