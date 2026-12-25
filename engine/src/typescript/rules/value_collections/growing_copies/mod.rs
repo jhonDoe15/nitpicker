@@ -27,10 +27,15 @@ fn is_repeated_part(parent: Node, child: Node) -> bool {
     LOOPS.contains(&parent.kind()) && ["body", "test", "update"].iter().any(|key| parent.node(key) == Some(child))
 }
 
+pub(super) fn is_called_at_once(function: Node) -> bool {
+    let outer = outer_of(function);
+    outer.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(outer))
+}
+
 pub(super) fn repeated_region(node: Node, listeners: bool) -> Option<Node> {
     let mut child = node;
     for parent in node.ancestors() {
-        if is_function(parent) {
+        if is_function(parent) && !is_called_at_once(parent) {
             let repeats = callback_role(parent) == Some(Role::Callback) || (listeners && is_data_listener(parent));
             return repeats.then_some(parent);
         }
@@ -50,6 +55,12 @@ fn target_root(node: Node) -> Option<Node> {
     chain.last().copied().filter(|root| fixed_keys && (root.is("Identifier") || root.is("ThisExpression")))
 }
 
+fn sets_up(write: Node, listener: Node) -> bool {
+    let added = listener.parent().unwrap_or(listener);
+    let within = |node: Node| node.ancestors().find(|ancestor| is_function(*ancestor)).map(|function| function.start());
+    write.end() <= added.start() && within(write) == within(added)
+}
+
 fn boundary_of<'v>(scopes: &Scopes<'_, 'v>, root: Node<'v>) -> Node<'v> {
     let declared = if root.is("Identifier") {
         first_def(scopes, root).map(|definition| definition.name)
@@ -67,7 +78,8 @@ pub fn grows_every_pass<'v>(scopes: &Scopes<'_, 'v>, text: &str, site: Node<'v>,
     let boundary = boundary_of(scopes, root);
     let listening = listeners && is_function(region) && is_data_listener(region);
     let file = site.ancestors().last().unwrap_or(region);
-    let same_holder = |node: Node<'v>| target_root(node).is_some_and(|other| boundary_of(scopes, other) == boundary);
+    let same_holder =
+        |node: Node<'v>| target_root(node).is_some_and(|other| boundary_of(scopes, other) == boundary) && !sets_up(node, region);
     !live
         && !region.contains(boundary)
         && !rewrites(text, region, site, &|_| true)

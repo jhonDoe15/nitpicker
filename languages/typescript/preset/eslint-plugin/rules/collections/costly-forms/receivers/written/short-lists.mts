@@ -60,6 +60,7 @@ function writtenObject(sourceCode: SourceCode, node: TSESTree.Node) {
   const held = heldValue(sourceCode, node);
   const value = held && unwrapped(held);
   return value?.type === AST_NODE_TYPES.ObjectExpression &&
+    value.properties.length > 0 &&
     value.properties.every((property) => property.type === AST_NODE_TYPES.Property)
     ? (value.properties as readonly TSESTree.Property[])
     : undefined;

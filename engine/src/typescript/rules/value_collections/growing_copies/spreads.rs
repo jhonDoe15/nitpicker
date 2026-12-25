@@ -69,7 +69,7 @@ fn grows_through_helper<'v>(scopes: &Scopes<'_, 'v>, text: &str, used: Node<'v>,
 pub fn helped_copy<'v>(scopes: &Scopes<'_, 'v>, text: &str, spread: Node<'v>, function: Node<'v>, name: Node<'v>) -> bool {
     let Some(container) = spread.parent() else { return false };
     let Some(at) = function.list("params").iter().position(|parameter| *parameter == Some(name)) else { return false };
-    if !returned_from(function, container) || !adds_entry(text, container) {
+    if !returned_from(function, container) || !adds_entry(scopes, text, container) {
         return false;
     }
     let uses = uses_of(scopes, function);

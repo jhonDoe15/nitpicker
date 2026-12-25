@@ -58,7 +58,8 @@ pub fn keeps_snapshots(text: &str, region: Node, target: &str) -> bool {
 
 fn own_method_writes<'v>(text: &str, node: Node<'v>, site: Node<'v>) -> bool {
     let Some((object, name)) = called(node) else { return false };
-    if !object.is("ThisExpression") {
+    let own_target = site.node("left").is_some_and(|left| text_of(text, left).starts_with("this."));
+    if !object.is("ThisExpression") || !own_target {
         return false;
     }
     let Some(body) = node.ancestors().find(|ancestor| ancestor.is("ClassBody")) else { return false };
@@ -89,7 +90,7 @@ pub fn reads_until_enough(text: &str, region: Node, site: Node) -> bool {
         } else {
             return false;
         };
-        number_value(Some(other)).map_or_else(|| text_of(text, other).contains(target), |number| number <= FEW_BYTES)
+        number_value(Some(other)).map_or_else(|| text_of(text, other).contains(target), |number| number > 0.0 && number <= FEW_BYTES)
     })
 }
 
@@ -118,7 +119,20 @@ fn loop_names(region: Node) -> Vec<String> {
     names
 }
 
-fn for_one_key(region: Node, site: Node) -> bool {
+fn computed_keys(value: Node) -> Vec<Node> {
+    let properties = value.nodes("properties");
+    properties.into_iter().filter(|property| property.is("Property") && property.flag("computed")).filter_map(|property| property.node("key")).collect()
+}
+
+fn keyed_by_element<'v>(scopes: &Scopes<'_, 'v>, value: Node<'v>, site: Node<'v>) -> bool {
+    computed_keys(value).into_iter().any(|key| std::iter::once(site).chain(site.ancestors()).any(|node| reads_element(scopes, key, node)))
+}
+
+fn for_one_key<'v>(scopes: &Scopes<'_, 'v>, region: Node<'v>, site: Node<'v>) -> bool {
+    let value = site.node("right").filter(|value| value.is("ObjectExpression"));
+    if value.is_none_or(|value| keyed_by_element(scopes, value, site)) {
+        return false;
+    }
     let names = loop_names(region);
     let mut child = site;
     for node in site.ancestors() {
@@ -140,18 +154,16 @@ fn for_one_key(region: Node, site: Node) -> bool {
 
 fn same_every_pass<'v>(scopes: &Scopes<'_, 'v>, site: Node<'v>) -> bool {
     let Some(value) = site.node("right").map(unwrapped).filter(|value| value.is("ObjectExpression")) else { return false };
-    let properties = value.nodes("properties");
-    let keys: Vec<Node> = properties.iter().filter(|property| property.is("Property") && property.flag("computed")).filter_map(|property| property.node("key")).collect();
-    let spreads = properties.iter().filter(|property| property.is("SpreadElement")).count();
-    !keys.is_empty() && spreads == 1 && keys.into_iter().all(|key| !reads_element(scopes, key, site))
+    let spreads = value.nodes("properties").into_iter().filter(|property| property.is("SpreadElement")).count();
+    !computed_keys(value).is_empty() && spreads == 1 && !keyed_by_element(scopes, value, site)
 }
 
 pub fn adds_nothing_new<'v>(scopes: &Scopes<'_, 'v>, region: Node<'v>, site: Node<'v>) -> bool {
-    for_one_key(region, site) || same_every_pass(scopes, site)
+    for_one_key(scopes, region, site) || same_every_pass(scopes, site)
 }
 
 /// Whether what a helper or a named reducer returns has an entry the source did not.
-pub fn adds_entry(text: &str, container: Node) -> bool {
+pub fn adds_entry<'v>(scopes: &Scopes<'_, 'v>, text: &str, container: Node<'v>) -> bool {
     if container.is("ArrayExpression") {
         return container.list("elements").len() > 1;
     }
@@ -167,6 +179,21 @@ pub fn adds_entry(text: &str, container: Node) -> bool {
         }
         let (Some(key), Some(value)) = (property.node("key"), property.node("value")) else { return false };
         let read = format!("{base}[{}]", text_of(text, key));
-        !some_node(value, &mut |node| text_of(text, node) == read)
+        !some_node(value, &mut |node| replaces(scopes, text, node, &read))
     })
+}
+
+fn replaces<'v>(scopes: &Scopes<'_, 'v>, text: &str, node: Node<'v>, read: &str) -> bool {
+    let falls_back = node.parent().is_some_and(|parent| {
+        parent.is("LogicalExpression") && parent.text("operator").as_deref() != Some("&&") && parent.node("left") == Some(node)
+    });
+    if falls_back {
+        return false;
+    }
+    if text_of(text, node) == read {
+        return true;
+    }
+    let definition = node.is("Identifier").then(|| first_def(scopes, node)).flatten();
+    let held = definition.filter(|definition| definition.node.parent().is_some_and(|parent| parent.text("kind").as_deref() == Some("const")));
+    held.and_then(|definition| definition.node.node("init")).is_some_and(|init| text_of(text, init) == read)
 }

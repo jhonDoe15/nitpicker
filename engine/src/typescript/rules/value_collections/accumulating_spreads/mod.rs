@@ -82,7 +82,7 @@ fn reduce_report<'v>(scopes: &Scopes<'_, 'v>, text: &str, function: Node<'v>, na
     }
     let inline = function.parent().filter(|call| is_reduce_call(*call) && call.nodes("arguments").first() == Some(&function));
     let inline = inline.filter(|_| !function.is("FunctionDeclaration"));
-    if inline.is_none() && !spread.parent().is_some_and(|container| adds_entry(text, container)) {
+    if inline.is_none() && !spread.parent().is_some_and(|container| adds_entry(scopes, text, container)) {
         return None;
     }
     let call = inline.or_else(|| named_reduce_call(scopes, function))?;

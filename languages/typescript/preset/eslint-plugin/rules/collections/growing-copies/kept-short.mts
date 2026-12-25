@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import {
   allNodes,
+  constDeclarator,
   memberName,
   numberValue,
   referencesName,
@@ -84,7 +85,8 @@ function ownMethodWrites(sourceCode: SourceCode, node: TSESTree.Node, site: Site
   if (
     node.type !== AST_NODE_TYPES.CallExpression ||
     node.callee.type !== AST_NODE_TYPES.MemberExpression ||
-    node.callee.object.type !== AST_NODE_TYPES.ThisExpression
+    node.callee.object.type !== AST_NODE_TYPES.ThisExpression ||
+    !sourceCode.getText(site.left).startsWith('this.')
   ) {
     return false;
   }
@@ -133,7 +135,9 @@ export function readsUntilEnough(
       return false;
     }
     const number = numberValue(other);
-    return number === undefined ? sourceCode.getText(other).includes(target) : number <= FEW_BYTES;
+    return number === undefined
+      ? sourceCode.getText(other).includes(target)
+      : number > 0 && number <= FEW_BYTES;
   });
 }
 
@@ -159,8 +163,14 @@ function loopNames(region: TSESTree.Node): TSESTree.Identifier[] {
     .filter((node): node is TSESTree.Identifier => node.type === AST_NODE_TYPES.Identifier);
 }
 
-function forOneKey(region: TSESTree.Node, site: Site): boolean {
+function forOneKey(sourceCode: SourceCode, region: TSESTree.Node, site: Site): boolean {
   const names = loopNames(region).map(({ name }) => name);
+  if (
+    site.right.type !== AST_NODE_TYPES.ObjectExpression ||
+    keyedByElement(sourceCode, site.right, site)
+  ) {
+    return false;
+  }
   const chain = [site, ...ancestorsOf(site)];
   return chain.some((node, at) => {
     if (node.type !== AST_NODE_TYPES.IfStatement || chain[at - 1] !== node.consequent) {
@@ -177,26 +187,40 @@ function forOneKey(region: TSESTree.Node, site: Site): boolean {
   });
 }
 
+function computedKeys(value: TSESTree.ObjectExpression): TSESTree.Node[] {
+  return value.properties.flatMap((property) =>
+    property.type === AST_NODE_TYPES.Property && property.computed ? [property.key] : [],
+  );
+}
+
+function keyedByElement(
+  sourceCode: SourceCode,
+  value: TSESTree.ObjectExpression,
+  site: Site,
+): boolean {
+  const chain: TSESTree.Node[] = [site, ...ancestorsOf(site)];
+  return computedKeys(value).some((key) =>
+    chain.some((node) => readsElement(sourceCode, key, node)),
+  );
+}
+
 function sameEveryPass(sourceCode: SourceCode, site: Site): boolean {
   const value = unwrapped(site.right);
   if (value.type !== AST_NODE_TYPES.ObjectExpression) {
     return false;
   }
-  const keys = value.properties.flatMap((property) =>
-    property.type === AST_NODE_TYPES.Property && property.computed ? [property.key] : [],
-  );
   const spreads = value.properties.filter(
     (property) => property.type === AST_NODE_TYPES.SpreadElement,
   );
   return (
-    keys.length > 0 &&
+    computedKeys(value).length > 0 &&
     spreads.length === 1 &&
-    keys.every((key) => !readsElement(sourceCode, key, site))
+    !keyedByElement(sourceCode, value, site)
   );
 }
 
 export function addsNothingNew(sourceCode: SourceCode, region: TSESTree.Node, site: Site): boolean {
-  return forOneKey(region, site) || sameEveryPass(sourceCode, site);
+  return forOneKey(sourceCode, region, site) || sameEveryPass(sourceCode, site);
 }
 
 export function addsEntry(sourceCode: SourceCode, container: TSESTree.Node): boolean {
@@ -215,6 +239,23 @@ export function addsEntry(sourceCode: SourceCode, container: TSESTree.Node): boo
       return false;
     }
     const read = `${base}[${sourceCode.getText(property.key)}]`;
-    return !allNodes(property.value).some((node) => sourceCode.getText(node) === read);
+    return !allNodes(property.value).some((node) => replaces(sourceCode, node, read));
   });
+}
+
+function replaces(sourceCode: SourceCode, node: TSESTree.Node, read: string): boolean {
+  const { parent } = node;
+  if (
+    parent?.type === AST_NODE_TYPES.LogicalExpression &&
+    parent.operator !== '&&' &&
+    parent.left === node
+  ) {
+    return false;
+  }
+  if (sourceCode.getText(node) === read) {
+    return true;
+  }
+  const held =
+    node.type === AST_NODE_TYPES.Identifier ? constDeclarator(sourceCode, node) : undefined;
+  return held?.init !== undefined && held.init !== null && sourceCode.getText(held.init) === read;
 }

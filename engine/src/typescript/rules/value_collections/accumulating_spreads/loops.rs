@@ -2,6 +2,7 @@
 use super::messages::Kind;
 use super::shapes::LOOPS;
 use crate::typescript::rules::repeated_runs::{callback_role, is_function, Role};
+use crate::typescript::rules::value_collections::growing_copies::is_called_at_once;
 use crate::typescript::rules::Context;
 use crate::typescript::strings::is_space;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
@@ -64,7 +65,7 @@ fn site_of<'v>(identifier: Node<'v>, declaration: Node, spreads: &[Node<'v>]) ->
     };
     let spread = spreads.iter().copied().find(|candidate| contains(value, *candidate))?;
     let repeats = |node: Node| LOOPS.contains(&node.kind()) || (is_function(node) && callback_role(node) == Some(Role::Callback));
-    let around = assignment.ancestors().find(|node| LOOPS.contains(&node.kind()) || is_function(*node));
+    let around = assignment.ancestors().find(|node| LOOPS.contains(&node.kind()) || (is_function(*node) && !is_called_at_once(*node)));
     let in_loop = around.is_some_and(|node| repeats(node) && !contains(node, declaration));
     in_loop.then_some((spread, kind))
 }

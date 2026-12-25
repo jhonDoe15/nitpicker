@@ -4,6 +4,7 @@ import { LOOP_TYPES } from '../spreads/spread-shapes.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import { callbackRole } from '../costly-forms/repeated-runs.mts';
 import type { SpreadKind } from '../accumulating-spread-messages.mts';
+import { isCalledAtOnce } from '../growing-copies/regions.mts';
 
 type Variable = TSESLint.Scope.Variable;
 type Reference = TSESLint.Scope.Reference;
@@ -51,7 +52,7 @@ function siteOf(
   const kind = LOOP_KINDS.get(value.type);
   const spread = context.spreads.find((candidate) => contains(value, candidate));
   const around = ancestorsOf(assignment).find(
-    (node) => LOOP_TYPES.has(node.type) || isFunction(node),
+    (node) => LOOP_TYPES.has(node.type) || (isFunction(node) && !isCalledAtOnce(node)),
   );
   const inLoop =
     around !== undefined &&

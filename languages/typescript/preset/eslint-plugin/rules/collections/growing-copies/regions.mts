@@ -44,10 +44,17 @@ function isRepeatedPart(loop: TSESTree.Node, child: TSESTree.Node): boolean {
   );
 }
 
+export function isCalledAtOnce(fn: TSESTree.Node): boolean {
+  const outer = outerOf(fn);
+  return outer.parent?.type === AST_NODE_TYPES.CallExpression && outer.parent.callee === outer;
+}
+
 export function repeatedRegion(node: TSESTree.Node, listeners: boolean): TSESTree.Node | undefined {
   const chain = [node, ...ancestorsOf(node)];
   const found = chain.findIndex(
-    (ancestor, at) => isFunction(ancestor) || isRepeatedPart(ancestor, chain[at - 1] ?? node),
+    (ancestor, at) =>
+      (isFunction(ancestor) && !isCalledAtOnce(ancestor)) ||
+      isRepeatedPart(ancestor, chain[at - 1] ?? node),
   );
   const region = chain[found];
   if (region === undefined || !isFunction(region)) {
@@ -95,14 +102,23 @@ function isLiveGlobal(sourceCode: SourceCode, root: TSESTree.Node): boolean {
   );
 }
 
+function setsUp(write: TSESTree.Node, listener: TSESTree.Node): boolean {
+  const added = listener.parent ?? listener;
+  const within = (node: TSESTree.Node) =>
+    ancestorsOf(node).find((ancestor) => isFunction(ancestor));
+  return write.range[1] <= added.range[0] && within(write) === within(added);
+}
+
 function rewrittenElsewhere(
   sourceCode: SourceCode,
   site: TSESTree.AssignmentExpression,
-  boundary: TSESTree.Node,
+  { boundary, listening }: { boundary: TSESTree.Node; listening: TSESTree.Node },
 ): boolean {
   return rewrites(sourceCode, sourceCode.ast, site, (node) => {
     const root = targetRoot(node);
-    return root !== undefined && boundaryOf(sourceCode, root) === boundary;
+    return (
+      root !== undefined && boundaryOf(sourceCode, root) === boundary && !setsUp(node, listening)
+    );
   });
 }
 
@@ -113,11 +129,11 @@ export function growsEveryPass(sourceCode: SourceCode, { site, listeners }: Rewr
     return false;
   }
   const boundary = boundaryOf(sourceCode, root);
-  const listening = listeners && isDataListener(region);
+  const listening = listeners && isDataListener(region) ? region : undefined;
   return !(
     contains(region, boundary) ||
     rewrites(sourceCode, region, site) ||
-    (listening && rewrittenElsewhere(sourceCode, site, boundary)) ||
+    (listening && rewrittenElsewhere(sourceCode, site, { boundary, listening })) ||
     staysShort(sourceCode, region, site) ||
     addsNothingNew(sourceCode, region, site) ||
     runsOnce(site, boundary) ||

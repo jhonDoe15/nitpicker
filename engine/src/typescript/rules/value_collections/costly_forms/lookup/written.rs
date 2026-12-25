@@ -48,7 +48,7 @@ fn held_value<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<Node<'v>> {
 fn written_object<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<Vec<Node<'v>>> {
     let value = unwrapped(held_value(scopes, node)?);
     let properties = value.is("ObjectExpression").then(|| value.nodes("properties"))?;
-    properties.iter().all(|property| property.is("Property")).then_some(properties)
+    (!properties.is_empty() && properties.iter().all(|property| property.is("Property"))).then_some(properties)
 }
 
 fn is_enum<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
