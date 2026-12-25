@@ -4,7 +4,10 @@ use crate::rust::rules::per_item::tests::{messages, run};
 fn lines(name: &str, version: &str, source: &str) -> Vec<usize> {
     let sources = [("src/lib.rs", "mod a;\n"), ("src/a.rs", source)];
     let name = format!("axum-{name}");
-    run(&AxumPathSyntax, &name, version, &sources).into_iter().map(|(_, line)| line).collect()
+    run(&AxumPathSyntax, &name, version, &sources)
+        .into_iter()
+        .map(|(_, line)| line)
+        .collect()
 }
 
 const ROUTES: &str = "
@@ -72,8 +75,15 @@ fn app() {
     make().route(\"/:id\", x());
 }
 ";
-    assert_eq!(lines("other", "axum = \"0.8\"\nactix-web = \"4\"\n", other), Vec::<usize>::new());
-    for (name, version) in [("none", ""), ("any", "axum = \"*\"\n"), ("range", "axum = \">=0.7, <0.9\"\n")] {
+    assert_eq!(
+        lines("other", "axum = \"0.8\"\nactix-web = \"4\"\n", other),
+        Vec::<usize>::new()
+    );
+    for (name, version) in [
+        ("none", ""),
+        ("any", "axum = \"*\"\n"),
+        ("range", "axum = \">=0.7, <0.9\"\n"),
+    ] {
         assert_eq!(lines(name, version, ROUTES), Vec::<usize>::new(), "{name}");
     }
     let off = "use axum::Router;\nfn app() { Router::new().without_v07_checks().route(\"/:id\", x()); }\n";

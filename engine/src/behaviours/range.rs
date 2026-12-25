@@ -4,7 +4,10 @@ use super::Answer;
 pub type Release = (u64, u64, u64);
 
 fn number(text: &str) -> Option<u64> {
-    text.bytes().all(|byte| byte.is_ascii_digit()).then(|| text.parse().ok()).flatten()
+    text.bytes()
+        .all(|byte| byte.is_ascii_digit())
+        .then(|| text.parse().ok())
+        .flatten()
 }
 
 /// The three numbers of a full version. A prerelease or build suffix is dropped, so `7.0.0-dev.3` counts as 7.0.0.
@@ -24,8 +27,13 @@ fn is_within(found: Release, bound: &str) -> bool {
 }
 
 pub fn answer(versions: &str, version: Option<&str>) -> Answer {
-    let Some(found) = version.and_then(release) else { return Answer::Unknown };
-    if versions.split("||").any(|range| range.split_whitespace().all(|bound| is_within(found, bound))) {
+    let Some(found) = version.and_then(release) else {
+        return Answer::Unknown;
+    };
+    if versions
+        .split("||")
+        .any(|range| range.split_whitespace().all(|bound| is_within(found, bound)))
+    {
         Answer::Holds
     } else {
         Answer::Differs

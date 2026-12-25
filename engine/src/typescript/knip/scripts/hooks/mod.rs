@@ -50,7 +50,11 @@ pub fn args(plugin: &str, digest: &str, values: &[String]) -> Option<Vec<String>
         "playwright" | "playwright-test" => keep(&|arg| arg == "install" || arg == "test"),
         "tsx" => keep(&|arg| arg == "watch"),
         "relay" => {
-            let first = parse_args(values, &Options::default())?.get("_").flat().into_iter().next();
+            let first = parse_args(values, &Options::default())?
+                .get("_")
+                .flat()
+                .into_iter()
+                .next();
             let mut args = vec!["-c".to_string()];
             args.extend(first.and_then(|first| first.text().map(str::to_string)));
             args
@@ -64,7 +68,9 @@ fn is_builtin_test_reporter(arg: &str) -> bool {
     ["--test-reporter=", "--test-reporter "].iter().any(|prefix| {
         arg.match_indices(prefix).any(|(at, _)| {
             let rest = &arg[at + prefix.len()..];
-            ["spec", "tap", "dot", "junit", "lcov"].iter().any(|name| rest.starts_with(name))
+            ["spec", "tap", "dot", "junit", "lcov"]
+                .iter()
+                .any(|name| rest.starts_with(name))
         })
     })
 }
@@ -82,7 +88,10 @@ fn rollup(values: &[String]) -> Vec<String> {
 }
 
 fn tsdown(values: &[String]) -> Vec<String> {
-    if values.first().is_some_and(|first| first == "create" || first == "migrate") {
+    if values
+        .first()
+        .is_some_and(|first| first == "create" || first == "migrate")
+    {
         return Vec::new();
     }
     let mut kept = Vec::new();
@@ -125,21 +134,34 @@ pub fn from_args(plugin: &str, digest: &str, parsed: &Js, args: &[String]) -> Op
             let quoted: Option<Vec<String>> = items
                 .iter()
                 .map(|item| {
-                    item.text().map(|text| if text.contains(' ') { format!("\"{text}\"") } else { text.into() })
+                    item.text().map(|text| {
+                        if text.contains(' ') {
+                            format!("\"{text}\"")
+                        } else {
+                            text.into()
+                        }
+                    })
                 })
                 .collect();
             vec![Js::Text(quoted?.join(" "))]
         }
         _ if first.is("exec") => {
             let rest = positionals[1..].to_vec();
-            if matches!(after, Js::Undefined) { rest } else { [rest, after.flat()].concat() }
+            if matches!(after, Js::Undefined) {
+                rest
+            } else {
+                [rest, after.flat()].concat()
+            }
         }
         _ => Vec::new(),
     })
 }
 
 fn args_from(args: &[String], from: &Js) -> Vec<String> {
-    let start = args.iter().position(|arg| from.is(arg)).unwrap_or(args.len().saturating_sub(1));
+    let start = args
+        .iter()
+        .position(|arg| from.is(arg))
+        .unwrap_or(args.len().saturating_sub(1));
     args[start..].to_vec()
 }
 
@@ -148,5 +170,9 @@ pub fn config_path(plugin: &str, digest: &str, path: &str) -> Option<String> {
     if !is_ported("config", plugin, digest) {
         return None;
     }
-    Some(if path.ends_with(".json") { path.to_string() } else { join(path, "tsconfig.json") })
+    Some(if path.ends_with(".json") {
+        path.to_string()
+    } else {
+        join(path, "tsconfig.json")
+    })
 }

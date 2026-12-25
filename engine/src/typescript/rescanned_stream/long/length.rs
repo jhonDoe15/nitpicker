@@ -91,7 +91,9 @@ fn cuts_short<'b>(sources: &Sources<'b>, sum: &'b BinaryExpression<'b>) -> bool 
 
 impl Lengths {
     fn is_held(&self, sources: &Sources, expression: &Expression) -> bool {
-        sources.place(expression).is_some_and(|place| self.held.contains(&place))
+        sources
+            .place(expression)
+            .is_some_and(|place| self.held.contains(&place))
     }
 
     fn is_field(&self, object: &Expression, property: &str) -> bool {
@@ -155,7 +157,9 @@ impl Lengths {
 
     /// A variable that the length of each chunk is added to.
     pub fn is_counter(&self, sources: &Sources, expression: &Expression) -> bool {
-        let Some(place) = sources.place(expression) else { return false };
+        let Some(place) = sources.place(expression) else {
+            return false;
+        };
         sources.index.assignments.iter().any(|set| match set.operator {
             AssignmentOperator::Addition => {
                 let target = sources.target(&set.left);
@@ -168,16 +172,20 @@ impl Lengths {
 
     /// Whether what has arrived of a place is compared with a length from the data.
     pub fn awaits<'b>(&self, sources: &Sources<'b>, place: &Place) -> bool {
-        sources.index.comparisons.iter().any(|compare| match is_relational(compare) {
-            true => {
-                let met = |arrived: &'b Expression<'b>, needed: &'b Expression<'b>| {
-                    measures(sources, arrived, place)
-                        && !measures(sources, needed, place)
-                        && self.is_length(sources, needed)
-                };
-                met(&compare.left, &compare.right) || met(&compare.right, &compare.left)
-            }
-            _ => false,
-        })
+        sources
+            .index
+            .comparisons
+            .iter()
+            .any(|compare| match is_relational(compare) {
+                true => {
+                    let met = |arrived: &'b Expression<'b>, needed: &'b Expression<'b>| {
+                        measures(sources, arrived, place)
+                            && !measures(sources, needed, place)
+                            && self.is_length(sources, needed)
+                    };
+                    met(&compare.left, &compare.right) || met(&compare.right, &compare.left)
+                }
+                _ => false,
+            })
     }
 }

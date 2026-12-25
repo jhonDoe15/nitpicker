@@ -81,7 +81,11 @@ pub fn is_chain_interior(parent: &Node, child: &Node) -> bool {
 }
 
 pub fn negation_of(node: &Node) -> Option<&Tree> {
-    if node.is("unary") && node.value_is("!") { node.children.first() } else { None }
+    if node.is("unary") && node.value_is("!") {
+        node.children.first()
+    } else {
+        None
+    }
 }
 
 pub fn rewrite_expression(node: &Tree, mode: &KeyMode) -> Tree {
@@ -98,7 +102,10 @@ pub fn rewrite_expression(node: &Tree, mode: &KeyMode) -> Tree {
     let first = node.children.first().filter(|_| node.is("conditional"));
     let negated = first.and_then(|first| negation_of(first));
     match negated {
-        Some(negated) => with_children(node, vec![negated.clone(), node.child(2).clone(), node.child(1).clone()]),
+        Some(negated) => with_children(
+            node,
+            vec![negated.clone(), node.child(2).clone(), node.child(1).clone()],
+        ),
         None => node.clone(),
     }
 }
@@ -106,7 +113,11 @@ pub fn rewrite_expression(node: &Tree, mode: &KeyMode) -> Tree {
 fn as_condition(node: &Tree) -> Tree {
     if node.is("binary") && is_logical(node.value.as_deref()) {
         let children = node.children.iter().map(as_condition).collect();
-        return Arc::new(Node { commutes: Some(true), children, ..(**node).clone() });
+        return Arc::new(Node {
+            commutes: Some(true),
+            children,
+            ..(**node).clone()
+        });
     }
     if negation_of(node).is_some() {
         return with_children(node, node.children.iter().map(as_condition).collect());

@@ -1,10 +1,19 @@
 //! The function helpers of `close-scopes.mts` and the cleanup-function test of `cleanup-steps.mts`.
-use crate::typescript::rules::support::nodes::{key_name, literal_string};
 use crate::typescript::rules::runtime::walk::name_of;
+use crate::typescript::rules::support::nodes::{key_name, literal_string};
 use crate::typescript::rules::support::view::Node;
 
 const CLOSE_NAMES: &[&str] = &[
-    "close", "dispose", "destroy", "shutdown", "stop", "teardown", "disconnect", "end", "onModuleDestroy", "onApplicationShutdown",
+    "close",
+    "dispose",
+    "destroy",
+    "shutdown",
+    "stop",
+    "teardown",
+    "disconnect",
+    "end",
+    "onModuleDestroy",
+    "onApplicationShutdown",
     "beforeApplicationShutdown",
 ];
 const TEST_HOOKS: &[&str] = &["afterAll", "afterEach", "after"];
@@ -27,18 +36,28 @@ pub fn function_name(function: Node) -> Option<String> {
         "VariableDeclarator" if parent.node("init") == Some(function) => name_of(parent.node("id")),
         "AssignmentExpression" if parent.node("right") == Some(function) => {
             let left = parent.node("left")?;
-            name_of(Some(left)).or_else(|| left.is("MemberExpression").then(|| name_of(left.node("property"))).flatten())
+            name_of(Some(left)).or_else(|| {
+                left.is("MemberExpression")
+                    .then(|| name_of(left.node("property")))
+                    .flatten()
+            })
         }
         _ => None,
     }
 }
 
 fn callee_name(callee: Node) -> Option<String> {
-    name_of(if callee.is("MemberExpression") { callee.node("property") } else { Some(callee) })
+    name_of(if callee.is("MemberExpression") {
+        callee.node("property")
+    } else {
+        Some(callee)
+    })
 }
 
 fn hook_callback(function: Node) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
     let arguments = call.list("arguments");
     if !arguments.iter().any(|argument| *argument == Some(function)) {
         return false;

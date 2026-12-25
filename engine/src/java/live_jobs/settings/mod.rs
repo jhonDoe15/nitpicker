@@ -29,7 +29,10 @@ pub struct Settings {
 
 impl Settings {
     pub fn new(files: Arc<Files>, test: &str) -> Settings {
-        let added = ADDED.captures_iter(test).map(|pair| (squashed(&pair[1]), pair[2].to_string())).collect();
+        let added = ADDED
+            .captures_iter(test)
+            .map(|pair| (squashed(&pair[1]), pair[2].to_string()))
+            .collect();
         let rest = ADDED.replace_all(test, "");
         let mut lines = Vec::new();
         for literal in LITERAL.captures_iter(&rest) {
@@ -42,8 +45,12 @@ impl Settings {
 
     /// The values the test itself gives a key; `None` when it names the key and the value is not clear.
     fn own_values(&self, key: &str) -> Option<Vec<String>> {
-        let mut found: Vec<String> =
-            self.added.iter().filter(|(name, _)| name == key).map(|(_, value)| value.clone()).collect();
+        let mut found: Vec<String> = self
+            .added
+            .iter()
+            .filter(|(name, _)| name == key)
+            .map(|(_, value)| value.clone())
+            .collect();
         for line in &self.lines {
             let pair = line.split_once(['=', ':']).filter(|(name, _)| NAME.is_match(name));
             match pair.map(|(name, value)| (squashed(name.trim()) == key, value.trim())) {
@@ -110,10 +117,19 @@ mod tests {
         let yaml = "jobs:\n  # how often\n  delay-ms: ${DELAY:5000} # ms\n  on: \"true\"\nother: {deep: 1}\n";
         let of = |test: &str, text: &str| settings(yaml, test).resolve(text);
         let known = |values: &[&str]| Some(values.iter().map(|value| value.to_string()).collect::<Vec<_>>());
-        assert_eq!(of("(properties = \"jobs.delayMs=9\")", "${jobs.delay-ms:7}"), known(&["5000", "9"]));
+        assert_eq!(
+            of("(properties = \"jobs.delayMs=9\")", "${jobs.delay-ms:7}"),
+            known(&["5000", "9"])
+        );
         assert_eq!(of("add(\"jobs.on\", () -> own())", "${jobs.on}"), None);
-        assert_eq!(of("add(\"jobs.on\", () -> \"false\")", "${jobs.on}"), known(&["true", "false"]));
-        assert_eq!(of("(args = \"--jobs.on=false\")", "${jobs.on}"), known(&["true", "false"]));
+        assert_eq!(
+            of("add(\"jobs.on\", () -> \"false\")", "${jobs.on}"),
+            known(&["true", "false"])
+        );
+        assert_eq!(
+            of("(args = \"--jobs.on=false\")", "${jobs.on}"),
+            known(&["true", "false"])
+        );
         assert_eq!(
             of("(properties = \"\"\"\n  a=1\n  jobs.on=false\n\"\"\")", "${jobs.on}"),
             known(&["true", "false"])
@@ -130,7 +146,10 @@ mod tests {
     fn a_file_that_cannot_be_read_or_another_place_that_names_the_key_leaves_it_unknown() {
         assert_eq!(settings("jobs: [\n", "").resolve("${jobs.on:1}"), None);
         let others = vec![super::squashed("<systemPropertyVariables><jobs.on>false</jobs.on>")];
-        let files = Files { others, ..Files::default() };
+        let files = Files {
+            others,
+            ..Files::default()
+        };
         assert_eq!(Settings::new(Arc::new(files), "").resolve("${jobs.on:1}"), None);
     }
 

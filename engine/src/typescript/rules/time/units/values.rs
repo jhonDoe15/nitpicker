@@ -18,22 +18,35 @@ const CLAIMS_OWNERS: [&str; 5] = ["token", "claim", "payload", "jwt", "decode"];
 const ROUNDING: [&str; 5] = ["floor", "round", "ceil", "trunc", "abs"];
 const NUMBER_WRAPPERS: [&str; 4] = ["Number", "parseInt", "parseFloat", "BigInt"];
 const EPOCH_CALLS: [&str; 3] = ["Date.now", "Date.parse", "Date.UTC"];
-const CLOCK_CALLS: [(&str, Unit); 3] =
-    [("performance.now", Unit::Ms), ("process.uptime", Unit::S), ("hrtime.bigint", Unit::Ns)];
+const CLOCK_CALLS: [(&str, Unit); 3] = [
+    ("performance.now", Unit::Ms),
+    ("process.uptime", Unit::S),
+    ("hrtime.bigint", Unit::Ns),
+];
 const NARROWING: [&str; 5] = ["|", ">>", "<<", ">>>", "^"];
 const ARITHMETIC: [&str; 4] = ["*", "/", "+", "-"];
 const KEEPING_CALLS: [&str; 2] = ["Math.max", "Math.min"];
 
 fn named(name: &str, unit: Option<Unit>) -> Found {
-    unit.map(|unit| UnitValue { unit, epoch: is_epoch_name(name) })
+    unit.map(|unit| UnitValue {
+        unit,
+        epoch: is_epoch_name(name),
+    })
 }
 
 fn member_unit(node: Node) -> Found {
     let name = property_name(node)?;
     if CLAIMS.contains(&&*name) {
-        let owner = node.node("object").and_then(callee_text).unwrap_or_default().to_lowercase();
+        let owner = node
+            .node("object")
+            .and_then(callee_text)
+            .unwrap_or_default()
+            .to_lowercase();
         if CLAIMS_OWNERS.iter().any(|word| owner.contains(word)) {
-            return Some(UnitValue { unit: Unit::S, epoch: true });
+            return Some(UnitValue {
+                unit: Unit::S,
+                epoch: true,
+            });
         }
     }
     named(&name, unit_of_name(&name))
@@ -55,7 +68,10 @@ fn last_segment(text: &str) -> &str {
 
 fn clock_unit(text: &str) -> Option<Unit> {
     let matches = |call: &str| text == call || text.strip_suffix(call).is_some_and(|head| head.ends_with('.'));
-    CLOCK_CALLS.iter().find(|(call, _)| matches(call)).map(|(_, unit)| *unit)
+    CLOCK_CALLS
+        .iter()
+        .find(|(call, _)| matches(call))
+        .map(|(_, unit)| *unit)
 }
 
 fn call_operands<'s>(node: Node<'s>) -> Vec<Node<'s>> {
@@ -64,20 +80,30 @@ fn call_operands<'s>(node: Node<'s>) -> Vec<Node<'s>> {
     if passes_unit(&text, last_segment(&text)) {
         return arguments.into_iter().take(1).collect();
     }
-    if KEEPING_CALLS.contains(&text.as_str()) { arguments } else { Vec::new() }
+    if KEEPING_CALLS.contains(&text.as_str()) {
+        arguments
+    } else {
+        Vec::new()
+    }
 }
 
 fn call_unit(node: Node, values: &[Found]) -> Found {
     let text = node.node("callee").and_then(callee_text).unwrap_or_default();
     let last = last_segment(&text);
     if EPOCH_CALLS.contains(&text.as_str()) {
-        return Some(UnitValue { unit: Unit::Ms, epoch: true });
+        return Some(UnitValue {
+            unit: Unit::Ms,
+            epoch: true,
+        });
     }
     if let Some(unit) = clock_unit(&text) {
         return Some(UnitValue { unit, epoch: false });
     }
     if last == "getTime" && node.nodes("arguments").is_empty() {
-        return Some(UnitValue { unit: Unit::Ms, epoch: true });
+        return Some(UnitValue {
+            unit: Unit::Ms,
+            epoch: true,
+        });
     }
     if passes_unit(&text, last) {
         return values.first().copied().flatten();
@@ -92,10 +118,16 @@ fn scaled<'a, 's>(env: Env<'a, 's>, node: Node<'s>, operator: &str, (left, right
     let left_factor = constant_number(env, node.node("left"));
     let right_factor = constant_number(env, node.node("right"));
     if let (Some(left), None, Some(factor)) = (left, right, right_factor) {
-        return converted_unit(left.unit, factor, operator).map(|unit| UnitValue { unit, epoch: left.epoch });
+        return converted_unit(left.unit, factor, operator).map(|unit| UnitValue {
+            unit,
+            epoch: left.epoch,
+        });
     }
     if let (true, Some(right), None, Some(factor)) = (operator == "*", right, left, left_factor) {
-        return converted_unit(right.unit, factor, "*").map(|unit| UnitValue { unit, epoch: right.epoch });
+        return converted_unit(right.unit, factor, "*").map(|unit| UnitValue {
+            unit,
+            epoch: right.epoch,
+        });
     }
     None
 }
@@ -125,15 +157,24 @@ fn additive<'a, 's>(env: Env<'a, 's>, node: Node<'s>, operator: &str, (left, rig
 
 pub fn is_narrowing<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> bool {
     node.is("BinaryExpression")
-        && node.text("operator").is_some_and(|operator| NARROWING.contains(&&*operator))
+        && node
+            .text("operator")
+            .is_some_and(|operator| NARROWING.contains(&&*operator))
         && constant_number(env, node.node("right")) == Some(0.0)
 }
 
 fn binary_operands<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> Vec<Node<'s>> {
-    if node.text("operator").is_some_and(|operator| ARITHMETIC.contains(&&*operator)) {
+    if node
+        .text("operator")
+        .is_some_and(|operator| ARITHMETIC.contains(&&*operator))
+    {
         return node.node("left").into_iter().chain(node.node("right")).collect();
     }
-    if is_narrowing(env, node) { node.node("left").into_iter().collect() } else { Vec::new() }
+    if is_narrowing(env, node) {
+        node.node("left").into_iter().collect()
+    } else {
+        Vec::new()
+    }
 }
 
 fn binary_unit<'a, 's>(env: Env<'a, 's>, node: Node<'s>, values: &[Found]) -> Found {
@@ -153,11 +194,19 @@ fn operands<'a, 's>(env: Env<'a, 's>, node: Node<'s>, depth: usize) -> Vec<Node<
     match target.kind() {
         "Identifier" => {
             let named_unit = target.name().is_some_and(|name| unit_of_name(&name).is_some());
-            if named_unit { Vec::new() } else { const_init(env, target).into_iter().collect() }
+            if named_unit {
+                Vec::new()
+            } else {
+                const_init(env, target).into_iter().collect()
+            }
         }
         "CallExpression" => call_operands(target),
         "BinaryExpression" => binary_operands(env, target),
-        "ConditionalExpression" => target.node("consequent").into_iter().chain(target.node("alternate")).collect(),
+        "ConditionalExpression" => target
+            .node("consequent")
+            .into_iter()
+            .chain(target.node("alternate"))
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -179,7 +228,10 @@ fn combined<'a, 's>(env: Env<'a, 's>, node: Node<'s>, values: &[Found]) -> Found
 
 fn fold<'a, 's>(env: Env<'a, 's>, node: Node<'s>, depth: usize) -> Found {
     let children = operands(env, node, depth);
-    let values: Vec<Found> = children.into_iter().map(|operand| fold(env, operand, depth + 1)).collect();
+    let values: Vec<Found> = children
+        .into_iter()
+        .map(|operand| fold(env, operand, depth + 1))
+        .collect();
     combined(env, node, &values)
 }
 

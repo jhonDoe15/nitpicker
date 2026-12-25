@@ -86,9 +86,21 @@ pub const CRLF: u8 = 2;
 pub const THIS: u64 = 1 << 63;
 
 impl Value {
-    pub const SAFE: Value = Value { level: Level::Safe, params: 0, tags: 0 };
-    pub const UNKNOWN: Value = Value { level: Level::Unknown, params: 0, tags: 0 };
-    pub const TAINTED: Value = Value { level: Level::Tainted, params: 0, tags: 0 };
+    pub const SAFE: Value = Value {
+        level: Level::Safe,
+        params: 0,
+        tags: 0,
+    };
+    pub const UNKNOWN: Value = Value {
+        level: Level::Unknown,
+        params: 0,
+        tags: 0,
+    };
+    pub const TAINTED: Value = Value {
+        level: Level::Tainted,
+        params: 0,
+        tags: 0,
+    };
 
     /// A value from no parameter that is safe anyway: it keeps no tags, and merging it changes no tags.
     fn plain(self) -> bool {
@@ -97,7 +109,14 @@ impl Value {
 
     /// The value with tags added; a plain safe value stays `SAFE`.
     pub fn tagged(self, tags: u8) -> Value {
-        if self.plain() { Value::SAFE } else { Value { tags: self.tags | tags, ..self } }
+        if self.plain() {
+            Value::SAFE
+        } else {
+            Value {
+                tags: self.tags | tags,
+                ..self
+            }
+        }
     }
 
     /// Both values: the worse level, the parameters of either, and the tags both have.
@@ -109,12 +128,20 @@ impl Value {
         } else {
             self.tags & other.tags
         };
-        Value { level: self.level.max(other.level), params: self.params | other.params, tags }
+        Value {
+            level: self.level.max(other.level),
+            params: self.params | other.params,
+            tags,
+        }
     }
 
     /// The value at a call site of a method whose result or parameter is `self`, given what the call hands over.
     pub fn at(self, this: Value, arguments: &[Value]) -> Value {
-        let mut found = Value { level: self.level, params: 0, tags: 0 };
+        let mut found = Value {
+            level: self.level,
+            params: 0,
+            tags: 0,
+        };
         if self.params & THIS != 0 {
             found = found.merge(this);
         }

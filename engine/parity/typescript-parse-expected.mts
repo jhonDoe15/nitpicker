@@ -1,5 +1,5 @@
-// Writes which files of a case list typescript-estree refuses to parse, for comparison with the `!parse` rows of
-// `nitpicker-engine typescript-lint`. The parser runs as ESLint runs it: `.cjs` files as CommonJS, the rest as
+// Writes which files of a case list typescript-estree refuses to parse, for comparison with the `unparsed`
+// hand-backs of `nitpicker-engine typescript-lint`. The parser runs as ESLint runs it: `.cjs` files as CommonJS, the rest as
 // modules.
 // Usage: node engine/parity/typescript-parse-expected.mts <cases.txt> <out.json>
 // A case starts with a line `=== <file name>`; the lines after it, up to the next case, are the file's text.

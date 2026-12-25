@@ -10,7 +10,11 @@ fn is_reported(statement: &str) -> bool {
 }
 
 fn wrong(statements: &[&'static str], expected: bool) -> Vec<&'static str> {
-    statements.iter().copied().filter(|statement| is_reported(statement) != expected).collect()
+    statements
+        .iter()
+        .copied()
+        .filter(|statement| is_reported(statement) != expected)
+        .collect()
 }
 
 #[test]
@@ -123,24 +127,37 @@ fn test_code_is_left_alone() {
 
 #[test]
 fn the_message_names_the_list() {
-    let found = messages(&AllocatingSortKey, "fn f() { self.names.sort_by_key(|name| name.to_lowercase()); }");
-    assert!(found[0].starts_with("Building the sort key of `self.names` allocates"), "{found:?}");
+    let found = messages(
+        &AllocatingSortKey,
+        "fn f() { self.names.sort_by_key(|name| name.to_lowercase()); }",
+    );
+    assert!(
+        found[0].starts_with("Building the sort key of `self.names` allocates"),
+        "{found:?}"
+    );
 }
 
 /// Texts that are often equal once in lower case, with their place in the list, from a small generator.
 fn generated(seed: u64) -> Vec<(String, usize)> {
     let mut state = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
     let mut below = |limit: u64| {
-        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
         (state >> 33) % limit
     };
     let size = below(40) as usize;
-    (0..size).map(|at| (["a", "A", "b", "B", "ab", "Ab", ""][below(7) as usize].to_string(), at)).collect()
+    (0..size)
+        .map(|at| (["a", "A", "b", "B", "ab", "Ab", ""][below(7) as usize].to_string(), at))
+        .collect()
 }
 
 #[test]
 fn both_forms_give_the_same_order_on_generated_lists() {
-    assert_eq!(PAIRS.iter().map(|pair| pair.id.as_str()).collect::<Vec<_>>(), ["sort-by-built-key"]);
+    assert_eq!(
+        PAIRS.iter().map(|pair| pair.id.as_str()).collect::<Vec<_>>(),
+        ["sort-by-built-key"]
+    );
     for seed in 0..2000 {
         let (mut slow, mut fast, mut loose) = (generated(seed), generated(seed), generated(seed));
         slow.sort_by_key(|(text, _)| text.to_lowercase());

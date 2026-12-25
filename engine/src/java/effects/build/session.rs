@@ -55,7 +55,9 @@ fn read(request: &Path) -> Result<Unit, String> {
     let text = std::fs::read_to_string(request).map_err(|error| error.to_string())?;
     let unit: Unit = serde_json::from_str(&text).map_err(|error| error.to_string())?;
     let complete = !unit.module.id.is_empty() && !unit.module.output.is_empty();
-    complete.then_some(unit).ok_or_else(|| "a module needs an id and an output".into())
+    complete
+        .then_some(unit)
+        .ok_or_else(|| "a module needs an id and an output".into())
 }
 
 fn id_of(request: &Path) -> Option<String> {
@@ -90,7 +92,9 @@ impl EffectsModules {
     }
 
     fn store_for(&self, module: &Module, behind: &[Arc<str>]) -> Arc<Store> {
-        let entries = class_path(module).map(String::as_str).chain(behind.iter().map(|entry| &**entry));
+        let entries = class_path(module)
+            .map(String::as_str)
+            .chain(behind.iter().map(|entry| &**entry));
         let stamps = self.stamps();
         let stamped: Vec<(String, Entry)> = entries
             .map(|entry| {
@@ -100,7 +104,10 @@ impl EffectsModules {
             .collect();
         let mut state = self.state();
         let changed = |(key, now): &(String, Entry)| {
-            state.entries.get(key).is_some_and(|known| (&known.target, known.stamp) != (&now.target, now.stamp))
+            state
+                .entries
+                .get(key)
+                .is_some_and(|known| (&known.target, known.stamp) != (&now.target, now.stamp))
         };
         if stamped.iter().any(changed) {
             state.retired_reads += state.store.reads() as u64;
@@ -130,7 +137,10 @@ impl Units for EffectsModules {
         if let Some(id) = &id {
             self.state().analysed.remove(id);
         }
-        let mut estimate = Estimate { provides: id.as_deref().map(key), ..Estimate::default() };
+        let mut estimate = Estimate {
+            provides: id.as_deref().map(key),
+            ..Estimate::default()
+        };
         let Ok(unit) = read(request) else { return estimate };
         if !consumer_view() {
             let others = unit.needs.iter().filter(|id| **id != unit.module.id);
@@ -158,12 +168,18 @@ impl Units for EffectsModules {
     fn serve(&self, request: &Path) -> Served {
         let started = Instant::now();
         let unit = read(request).unwrap_or_else(|problem| fail(&format!("{}: {problem}", request.display())));
-        let earlier = if consumer_view() { Vec::new() } else { self.behind_it(&unit) };
+        let earlier = if consumer_view() {
+            Vec::new()
+        } else {
+            self.behind_it(&unit)
+        };
         let module = &unit.module;
         let behind: Vec<Arc<str>> = earlier
             .iter()
             .flat_map(|other| {
-                class_path(&other.module).map(|entry| Arc::from(entry.as_str())).chain(other.behind.clone())
+                class_path(&other.module)
+                    .map(|entry| Arc::from(entry.as_str()))
+                    .chain(other.behind.clone())
             })
             .collect();
         let store = self.store_for(module, &behind);
@@ -172,22 +188,46 @@ impl Units for EffectsModules {
         let build = Build::last(&store, &modules, &behind);
         let at = earlier.len();
         let summaries = |home: usize| earlier.get(home).map(|other| other.found.clone());
-        let (json, dump, found) = analyse(&store, module, &View { build: &build, at, summaries: &summaries });
+        let (json, dump, found) = analyse(
+            &store,
+            module,
+            &View {
+                build: &build,
+                at,
+                summaries: &summaries,
+            },
+        );
         emit(module, &json, dump);
-        let line = format!("effects-module: {}; {:.0} ms", module.id, started.elapsed().as_secs_f64() * 1e3);
+        let line = format!(
+            "effects-module: {}; {:.0} ms",
+            module.id,
+            started.elapsed().as_secs_f64() * 1e3
+        );
         let behind = build.behind(at).to_vec();
         let found = Arc::new(found.unwrap_or_default());
-        let analysed = Analysed { module: unit.module, behind, found };
-        self.state().analysed.insert(analysed.module.id.clone(), Arc::new(analysed));
-        Served { line, ..Served::default() }
+        let analysed = Analysed {
+            module: unit.module,
+            behind,
+            found,
+        };
+        self.state()
+            .analysed
+            .insert(analysed.module.id.clone(), Arc::new(analysed));
+        Served {
+            line,
+            ..Served::default()
+        }
     }
 
     fn keep(&self) {}
 
     fn evict(&self, named: &HashSet<PathBuf>, free: u64) -> (usize, u64) {
         let state = self.state();
-        let mut unnamed: Vec<(&String, &Entry)> =
-            state.entries.iter().filter(|(_, entry)| !named.contains(&entry.target)).collect();
+        let mut unnamed: Vec<(&String, &Entry)> = state
+            .entries
+            .iter()
+            .filter(|(_, entry)| !named.contains(&entry.target))
+            .collect();
         unnamed.sort_by_key(|(key, entry)| (entry.used, *key));
         let (mut dropped, mut freed) = (0, 0);
         for (key, entry) in unnamed {

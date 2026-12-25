@@ -36,7 +36,10 @@ fn text<'s>(context: &'s Context, node: Node, name: &str) -> &'s str {
 
 /// What a node does to its two operands, when it is one the comparisons look at.
 pub fn op(context: &Context, node: Node) -> Option<Op> {
-    let kind = |name: &str| node.child_by_field_name(name).and_then(|part| context.resolver.type_of(part));
+    let kind = |name: &str| {
+        node.child_by_field_name(name)
+            .and_then(|part| context.resolver.type_of(part))
+    };
     match node.kind() {
         "binary_expression" => {
             let (left, right) = (kind("left"), kind("right"));
@@ -74,7 +77,10 @@ fn used(node: Node) -> bool {
 /// Whether the operator works on `long` values.
 pub fn long(context: &Context, node: Node) -> bool {
     let long = |kind: Option<Type>| matches!(kind.map(|kind| kind.unboxed_or_same()), Some(Type::Primitive("long")));
-    ["left", "right"].iter().filter_map(|name| node.child_by_field_name(name)).any(|part| long(context.resolver.type_of(part)))
+    ["left", "right"]
+        .iter()
+        .filter_map(|name| node.child_by_field_name(name))
+        .any(|part| long(context.resolver.type_of(part)))
 }
 
 /// The variable FindSelfComparison2 names: of those holding the value, the one declared first.
@@ -88,7 +94,10 @@ pub fn first_declared(context: &Context, site: &Site) -> Option<String> {
         Some(Found::Local(declared)) => declared.start_byte(),
         _ => usize::MAX,
     };
-    site.holders.iter().min_by_key(|name| (at(name), (*name).clone())).cloned()
+    site.holders
+        .iter()
+        .min_by_key(|name| (at(name), (*name).clone()))
+        .cloned()
 }
 
 /// The called method as SpotBugs names it: by the class that declares it, but by the interface it is called on
@@ -96,7 +105,20 @@ pub fn first_declared(context: &Context, site: &Site) -> Option<String> {
 pub fn called(context: &Context, node: Node) -> Option<String> {
     let call = context.resolver.resolve_call(unwrap(node))?;
     let receiver = call.receiver.erased().name();
-    let interface = context.resolver.index.get(&receiver).is_some_and(|info| info.is_interface);
-    let owner = if interface && call.declaring == "java.lang.Object" { receiver } else { call.declaring.clone() };
-    Some(idioms::called(context, &owner, &call.method.name, &call.method.parameters))
+    let interface = context
+        .resolver
+        .index
+        .get(&receiver)
+        .is_some_and(|info| info.is_interface);
+    let owner = if interface && call.declaring == "java.lang.Object" {
+        receiver
+    } else {
+        call.declaring.clone()
+    };
+    Some(idioms::called(
+        context,
+        &owner,
+        &call.method.name,
+        &call.method.parameters,
+    ))
 }

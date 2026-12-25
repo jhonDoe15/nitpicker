@@ -48,7 +48,12 @@ fn group(members: &[&Row], reach: &Reach) -> Group {
         }
         calls.extend(answers);
     }
-    Group { members: members.iter().map(|row| row.id.clone()).collect(), exact, shared, calls }
+    Group {
+        members: members.iter().map(|row| row.id.clone()).collect(),
+        exact,
+        shared,
+        calls,
+    }
 }
 
 fn by_result(members: Vec<&Row>) -> Vec<Vec<&Row>> {
@@ -56,15 +61,25 @@ fn by_result(members: Vec<&Row>) -> Vec<Vec<&Row>> {
     if written.len() < 2 {
         return vec![members];
     }
-    written.iter().map(|one| members.iter().copied().filter(|row| result(row) == Some(one)).collect()).collect()
+    written
+        .iter()
+        .map(|one| members.iter().copied().filter(|row| result(row) == Some(one)).collect())
+        .collect()
 }
 
 pub fn groups(rows: &[Row], reach: &Reach) -> Vec<Group> {
     let mut alike: BTreeMap<(&str, Option<&str>), Vec<&Row>> = BTreeMap::new();
     for row in rows.iter().filter(|row| usable(row)) {
-        alike.entry((&row.key, row.traits.guard.as_deref())).or_default().push(row);
+        alike
+            .entry((&row.key, row.traits.guard.as_deref()))
+            .or_default()
+            .push(row);
     }
-    let alike: Vec<Vec<&Row>> = alike.into_values().flat_map(by_result).filter(|members| members.len() > 1).collect();
+    let alike: Vec<Vec<&Row>> = alike
+        .into_values()
+        .flat_map(by_result)
+        .filter(|members| members.len() > 1)
+        .collect();
     let mut found: Vec<Group> = alike.par_iter().map(|members| group(members, reach)).collect();
     found.sort_by(|left, right| left.members.cmp(&right.members));
     found

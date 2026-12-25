@@ -3,8 +3,13 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
 use std::borrow::Cow;
 
-const WRAPPERS: [&str; 5] =
-    ["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression", "ChainExpression"];
+const WRAPPERS: [&str; 5] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+    "ChainExpression",
+];
 const MAX_TEXT: usize = 40;
 const ELLIPSIS: &str = "...";
 
@@ -18,7 +23,11 @@ pub fn unwrap(mut node: Node) -> Node {
 
 /// `typeof node.value === 'string'` on a `Literal`.
 pub fn string_literal<'v>(node: Node<'v>) -> Option<Cow<'v, str>> {
-    if node.is("Literal") && !node.has("bigint") && !node.has("regex") { node.text("value") } else { None }
+    if node.is("Literal") && !node.has("bigint") && !node.has("regex") {
+        node.text("value")
+    } else {
+        None
+    }
 }
 
 pub fn property_name<'v>(node: Node<'v>) -> Option<Cow<'v, str>> {
@@ -42,7 +51,11 @@ pub fn callee_text(callee: Node) -> Option<String> {
             names.extend(property_name(current));
         }
         let named_member = current.is("MemberExpression") && property_name(current).is_some();
-        link = if named_member { current.node("object").map(unwrap) } else { None };
+        link = if named_member {
+            current.node("object").map(unwrap)
+        } else {
+            None
+        };
     }
     if names.is_empty() {
         return None;

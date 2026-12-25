@@ -24,7 +24,10 @@ fn reported_lines(project: &Path, out: &Path) -> Vec<u64> {
     let written = std::fs::read_to_string(out).expect("report");
     let report: serde_json::Value = serde_json::from_str(&written).expect("json");
     let findings = report["findings"].as_array().expect("findings");
-    findings.iter().map(|finding| finding["line"].as_u64().expect("line")).collect()
+    findings
+        .iter()
+        .map(|finding| finding["line"].as_u64().expect("line"))
+        .collect()
 }
 
 fn copy(from: &Path, to: &Path) {
@@ -42,7 +45,10 @@ fn copy(from: &Path, to: &Path) {
 
 fn cases(kind: &str) -> Vec<PathBuf> {
     let folder = fixtures().join("live-scheduled-job-cases").join(kind);
-    std::fs::read_dir(folder).expect("cases").map(|entry| entry.expect("entry").path()).collect()
+    std::fs::read_dir(folder)
+        .expect("cases")
+        .map(|entry| entry.expect("entry").path())
+        .collect()
 }
 
 /// The cases of a kind that do not have `findings` findings.
@@ -66,7 +72,10 @@ fn wrong_cases(kind: &str, findings: usize) -> Vec<String> {
 
 #[test]
 fn a_test_that_races_with_the_timer_of_the_job_it_runs_is_reported() {
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-live-scheduled-job-{}.json", std::process::id()));
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-live-scheduled-job-{}.json",
+        std::process::id()
+    ));
     let lines = reported_lines(&fixtures().join("live-scheduled-job"), &out);
     let _ = std::fs::remove_file(&out);
     assert_eq!(lines, vec![40, 46, 53]);

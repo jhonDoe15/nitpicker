@@ -3,11 +3,35 @@ use crate::engine::source::{SourceFile, named_children, walk};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
-const SKIPPED: &[&str] = &["line_comment", "block_comment", "attribute_item", "inner_attribute_item"];
-const VIEWS: &[&str] = &["clone", "as_ref", "as_mut", "as_str", "as_slice", "as_deref", "to_string", "to_owned"];
+const SKIPPED: &[&str] = &[
+    "line_comment",
+    "block_comment",
+    "attribute_item",
+    "inner_attribute_item",
+];
+const VIEWS: &[&str] = &[
+    "clone",
+    "as_ref",
+    "as_mut",
+    "as_str",
+    "as_slice",
+    "as_deref",
+    "to_string",
+    "to_owned",
+];
 const CONTAINERS: &[&str] = &[
-    "Vec", "VecDeque", "HashMap", "BTreeMap", "HashSet", "BTreeSet", "BinaryHeap", "LinkedList", "String",
-    "IndexMap", "IndexSet", "SmallVec",
+    "Vec",
+    "VecDeque",
+    "HashMap",
+    "BTreeMap",
+    "HashSet",
+    "BTreeSet",
+    "BinaryHeap",
+    "LinkedList",
+    "String",
+    "IndexMap",
+    "IndexSet",
+    "SmallVec",
 ];
 const BUILDERS: &[&str] = &["new", "default", "from"];
 
@@ -16,7 +40,9 @@ pub fn container(name: &str) -> bool {
 }
 
 pub fn parameter_names<'f>(file: &'f SourceFile, item: Node) -> (Vec<&'f str>, bool) {
-    let Some(list) = item.child_by_field_name("parameters") else { return (Vec::new(), true) };
+    let Some(list) = item.child_by_field_name("parameters") else {
+        return (Vec::new(), true);
+    };
     let mut plain = true;
     let names = named_children(list)
         .into_iter()
@@ -79,18 +105,26 @@ impl Signature<'_> {
     }
 
     fn view(&self, value: Node) -> bool {
-        let Some(function) = value.child_by_field_name("function") else { return false };
-        let named = function.child_by_field_name("field").map(|field| self.file.text_of(field));
+        let Some(function) = value.child_by_field_name("function") else {
+            return false;
+        };
+        let named = function
+            .child_by_field_name("field")
+            .map(|field| self.file.text_of(field));
         value.kind() == "call_expression"
             && named.is_some_and(|name| VIEWS.contains(&name))
-            && function.child_by_field_name("value").is_some_and(|object| self.field(object))
+            && function
+                .child_by_field_name("value")
+                .is_some_and(|object| self.field(object))
     }
 
     fn builds(&self, value: Node) -> bool {
         if value.kind() == "struct_expression" {
             return true;
         }
-        let Some(function) = value.child_by_field_name("function") else { return false };
+        let Some(function) = value.child_by_field_name("function") else {
+            return false;
+        };
         let written = self.file.text_of(function).split("::").map(str::trim);
         let path: Vec<&str> = written.filter(|part| !part.starts_with('<')).collect();
         let upper = |part: &str| part.starts_with(|letter: char| letter.is_ascii_uppercase());
@@ -103,9 +137,10 @@ impl Signature<'_> {
         if value.kind() != "call_expression" || !self.plain {
             return false;
         }
-        let (Some(function), Some(arguments)) =
-            (value.child_by_field_name("function"), value.child_by_field_name("arguments"))
-        else {
+        let (Some(function), Some(arguments)) = (
+            value.child_by_field_name("function"),
+            value.child_by_field_name("arguments"),
+        ) else {
             return false;
         };
         let function = match function.kind() {
@@ -117,8 +152,10 @@ impl Signature<'_> {
             "field_expression" => function.child_by_field_name("value").is_some_and(own),
             _ => false,
         };
-        let passed: Vec<&str> =
-            named_children(arguments).into_iter().map(|argument| self.file.text_of(argument)).collect();
+        let passed: Vec<&str> = named_children(arguments)
+            .into_iter()
+            .map(|argument| self.file.text_of(argument))
+            .collect();
         reached && passed == self.parameters
     }
 
@@ -132,8 +169,12 @@ impl Signature<'_> {
     }
 
     fn rewrapped<'t>(&self, value: Node<'t>) -> Node<'t> {
-        let ok = value.child_by_field_name("function").is_some_and(|name| self.file.text_of(name) == "Ok");
-        let inner = value.child_by_field_name("arguments").and_then(|list| list.named_child(0));
+        let ok = value
+            .child_by_field_name("function")
+            .is_some_and(|name| self.file.text_of(name) == "Ok");
+        let inner = value
+            .child_by_field_name("arguments")
+            .and_then(|list| list.named_child(0));
         match inner.filter(|inner| ok && inner.kind() == "try_expression") {
             Some(inner) => peeled(inner),
             None => value,
@@ -145,8 +186,12 @@ impl Signature<'_> {
             .child_by_field_name("function")
             .filter(|function| function.kind() == "field_expression")
             .and_then(|function| function.child_by_field_name("value"));
-        let Some(object) = object.filter(|object| self.field(*object)) else { return false };
-        let field = object.child_by_field_name("field").map_or("", |field| self.file.text_of(field));
+        let Some(object) = object.filter(|object| self.field(*object)) else {
+            return false;
+        };
+        let field = object
+            .child_by_field_name("field")
+            .map_or("", |field| self.file.text_of(field));
         self.wrapped.is_some_and(|wrapped| wrapped.contains(field))
     }
 

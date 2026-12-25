@@ -11,18 +11,25 @@ fn reports(source: &str) -> Vec<(u64, String)> {
         .arg(&dir)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
-        .arg("--errorprone-only").arg("MemorySegmentReferenceEquality")
+        .arg("--errorprone-only")
+        .arg("MemorySegmentReferenceEquality")
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut rows: Vec<(u64, String)> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"] == "MemorySegmentReferenceEquality")
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string()))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["message"].as_str().expect("message").to_string(),
+            )
+        })
         .collect();
     rows.sort();
     rows
@@ -55,5 +62,12 @@ fn memory_segments_compared_by_reference_are_reported() {
     let rows = reports(SOURCE);
     let lines: Vec<u64> = rows.iter().map(|(line, _)| *line).collect();
     assert_eq!(lines, vec![6, 9], "{rows:?}");
-    assert!(rows[0].1.contains("Do not compare MemorySegments using reference equality.") && rows[0].1.contains("a.equals(b)"), "{}", rows[0].1);
+    assert!(
+        rows[0]
+            .1
+            .contains("Do not compare MemorySegments using reference equality.")
+            && rows[0].1.contains("a.equals(b)"),
+        "{}",
+        rows[0].1
+    );
 }

@@ -114,7 +114,9 @@ impl World {
 
     fn imported(&self, from: usize, source: &str, name: Option<&str>, links: usize) -> Option<Target> {
         let path = PathBuf::from(&self.module(from).path);
-        let Some(file) = Modules::shared().followed(source, &path) else { return Some(Target::Library) };
+        let Some(file) = Modules::shared().followed(source, &path) else {
+            return Some(Target::Library);
+        };
         let module = self.load(file)?;
         match name {
             None => Some(Target::Space(module)),
@@ -142,9 +144,9 @@ impl World {
 
     fn linked(&self, module: usize, symbol: Symbol, links: usize) -> Target {
         match &self.module(module).symbols[symbol].role {
-            Role::Import(source, name) => {
-                self.imported(module, source, name.as_deref(), links + 1).unwrap_or(Target::Symbol(module, symbol))
-            }
+            Role::Import(source, name) => self
+                .imported(module, source, name.as_deref(), links + 1)
+                .unwrap_or(Target::Symbol(module, symbol)),
             _ => Target::Symbol(module, symbol),
         }
     }

@@ -60,13 +60,23 @@ fn listener(owner: &Arc<Loaded>, at: usize) -> Option<Listener> {
     let mut events = annotations::strings(Some(annotation), "classes");
     events.extend(annotations::strings(Some(annotation), "value"));
     if events.is_empty() {
-        events
-            .extend(descriptor::arguments(&method.desc).first().and_then(|first| object_name(first)).map(String::from));
+        events.extend(
+            descriptor::arguments(&method.desc)
+                .first()
+                .and_then(|first| object_name(first))
+                .map(String::from),
+        );
     }
     let phase = annotations::enum_value(Some(annotation), "phase");
     let deferred = transactional.is_some() && phase != Some("BEFORE_COMMIT");
     let conditional = annotations::value(Some(annotation), "condition").is_some();
-    Some(Listener { owner: owner.clone(), method: at, events, deferred, conditional })
+    Some(Listener {
+        owner: owner.clone(),
+        method: at,
+        events,
+        deferred,
+        conditional,
+    })
 }
 
 impl Events {
@@ -91,7 +101,11 @@ impl Events {
             return one(WRITE);
         }
         if kind == Some(MESSAGE_KIND) {
-            return one(if self.after_commit(program, &call.flow) { DEFERRED } else { MESSAGE });
+            return one(if self.after_commit(program, &call.flow) {
+                DEFERRED
+            } else {
+                MESSAGE
+            });
         }
         kind.map(|_| Sum::default())
     }
@@ -115,7 +129,10 @@ impl Events {
                 }
                 let key = if listener.deferred { DEFERRED.to_string() } else { kind };
                 if !found.contains(&key) {
-                    let full = [label.clone(), handler.clone()].into_iter().chain(path.iter().cloned()).collect();
+                    let full = [label.clone(), handler.clone()]
+                        .into_iter()
+                        .chain(path.iter().cloned())
+                        .collect();
                     found.0.push((key, Rc::new(full)));
                 }
             }
@@ -133,7 +150,9 @@ impl Events {
         let event = self.event_type(call);
         self.listeners.iter().filter(move |listener| {
             let events: Vec<&str> = listener.events.iter().map(String::as_str).collect();
-            event.as_deref().is_some_and(|event| program.index.is_subtype_of_any(event, &events))
+            event
+                .as_deref()
+                .is_some_and(|event| program.index.is_subtype_of_any(event, &events))
         })
     }
 
@@ -144,7 +163,12 @@ impl Events {
             return None;
         }
         let identity = Origins::new(flow).identity(flow.argument(call.index, 0));
-        if let Some(kind) = identity.terminals.items().iter().find_map(|terminal| type_of(flow, *terminal as usize)) {
+        if let Some(kind) = identity
+            .terminals
+            .items()
+            .iter()
+            .find_map(|terminal| type_of(flow, *terminal as usize))
+        {
             return Some(kind.to_string());
         }
         let parameters = descriptor::arguments(&flow.def().desc);

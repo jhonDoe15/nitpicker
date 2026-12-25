@@ -3,7 +3,9 @@
 mod definition;
 mod jsx_like;
 
-pub use definition::{component_id, function_id, is_class_component, is_component_name, is_create_element_call, is_loose_component_name};
+pub use definition::{
+    component_id, function_id, is_class_component, is_component_name, is_create_element_call, is_loose_component_name,
+};
 use definition::{is_definition, is_loose_component};
 use jsx_like::is_jsx_like;
 
@@ -50,14 +52,21 @@ pub mod hint {
 
 /// `isHookName`.
 pub fn is_hook_name(name: &str) -> bool {
-    name == "use" || name.strip_prefix("use").and_then(|rest| rest.chars().next()).is_some_and(|next| next.is_ascii_uppercase() || next.is_ascii_digit())
+    name == "use"
+        || name
+            .strip_prefix("use")
+            .and_then(|rest| rest.chars().next())
+            .is_some_and(|next| next.is_ascii_uppercase() || next.is_ascii_digit())
 }
 
 /// `isHookId`: an identifier, or a member whose property has a name, named as a hook.
 pub fn is_hook_id(id: Node) -> bool {
     match id.kind() {
         "Identifier" => id.name().is_some_and(|name| is_hook_name(&name)),
-        "MemberExpression" => id.node("property").and_then(|property| property.name()).is_some_and(|name| is_hook_name(&name)),
+        "MemberExpression" => id
+            .node("property")
+            .and_then(|property| property.name())
+            .is_some_and(|name| is_hook_name(&name)),
         _ => false,
     }
 }
@@ -73,16 +82,26 @@ fn is_hook_tag(node: Node) -> bool {
 
 /// `entry.rets`: what the function's own returns give back, and an arrow's expression body.
 pub fn rets(function: Node) -> Vec<Node> {
-    if let Some(body) = function.node("body").filter(|body| function.is("ArrowFunctionExpression") && !body.is("BlockStatement")) {
+    if let Some(body) = function
+        .node("body")
+        .filter(|body| function.is("ArrowFunctionExpression") && !body.is("BlockStatement"))
+    {
         return vec![body];
     }
-    function.subtree().filter(|node| node.is("ReturnStatement") && enclosing_function(*node) == Some(function)).filter_map(|node| node.node("argument")).collect()
+    function
+        .subtree()
+        .filter(|node| node.is("ReturnStatement") && enclosing_function(*node) == Some(function))
+        .filter_map(|node| node.node("argument"))
+        .collect()
 }
 
 fn has_memo_directive(function: Node) -> bool {
-    let Some(body) = function.node("body").filter(|body| body.is("BlockStatement")) else { return false };
+    let Some(body) = function.node("body").filter(|body| body.is("BlockStatement")) else {
+        return false;
+    };
     body.nodes("body").into_iter().any(|statement| {
-        statement.is("ExpressionStatement") && matches!(statement.text("directive").as_deref(), Some("use memo" | "use no memo"))
+        statement.is("ExpressionStatement")
+            && matches!(statement.text("directive").as_deref(), Some("use memo" | "use no memo"))
     })
 }
 
@@ -101,7 +120,9 @@ fn inside<'v>(context: &Context<'_, 'v>) -> HashMap<u32, Inside<'v>> {
         if !hook && !node.is("ReturnStatement") {
             continue;
         }
-        let Some(function) = enclosing_function(node) else { continue };
+        let Some(function) = enclosing_function(node) else {
+            continue;
+        };
         let entry = found.entry(function.index).or_default();
         if hook {
             entry.hook_calls = true;
@@ -114,7 +135,9 @@ fn inside<'v>(context: &Context<'_, 'v>) -> HashMap<u32, Inside<'v>> {
 
 /// `getFunctionComponentCollector(context, { hint }).api.getAllComponents()`, in source order.
 pub fn components<'v>(context: &Context<'_, 'v>, hint: u32) -> Vec<Node<'v>> {
-    let Some((view, _)) = context.estree else { return Vec::new() };
+    let Some((view, _)) = context.estree else {
+        return Vec::new();
+    };
     let inside = inside(context);
     let mut found = Vec::new();
     for function in view.nodes().filter(|node| is_function(*node)) {
@@ -122,11 +145,15 @@ pub fn components<'v>(context: &Context<'_, 'v>, hint: u32) -> Vec<Node<'v>> {
             continue;
         }
         let directed = has_memo_directive(function) && is_loose_component(context, function, false);
-        let expression = function.node("body").filter(|body| function.is("ArrowFunctionExpression") && !body.is("BlockStatement"));
+        let expression = function
+            .node("body")
+            .filter(|body| function.is("ArrowFunctionExpression") && !body.is("BlockStatement"));
         let own = inside.get(&function.index);
         let component = directed
             || expression.is_some_and(|body| is_jsx_like(context, Some(body), hint))
-            || own.is_some_and(|own| own.hook_calls || own.returns.iter().any(|argument| is_jsx_like(context, *argument, hint)));
+            || own.is_some_and(|own| {
+                own.hook_calls || own.returns.iter().any(|argument| is_jsx_like(context, *argument, hint))
+            });
         if component {
             found.push(function);
         }
@@ -136,8 +163,12 @@ pub fn components<'v>(context: &Context<'_, 'v>, hint: u32) -> Vec<Node<'v>> {
 
 /// `getHookCollector(context).api.getAllHooks()`, in source order.
 pub fn hooks<'v>(context: &Context<'_, 'v>) -> Vec<Node<'v>> {
-    let Some((view, _)) = context.estree else { return Vec::new() };
-    view.nodes().filter(|node| is_function(*node) && function_id(*node).is_some_and(is_hook_id)).collect()
+    let Some((view, _)) = context.estree else {
+        return Vec::new();
+    };
+    view.nodes()
+        .filter(|node| is_function(*node) && function_id(*node).is_some_and(is_hook_id))
+        .collect()
 }
 
 /// `isComponentOrHookLikeFunction` of `set-state-in-render`.
@@ -145,7 +176,10 @@ pub fn is_component_or_hook_like(function: Node) -> bool {
     let Some(id) = function_id(function) else { return false };
     let name = match id.kind() {
         "Identifier" => id.name(),
-        "MemberExpression" => id.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name()),
+        "MemberExpression" => id
+            .node("property")
+            .filter(|property| property.is("Identifier"))
+            .and_then(|property| property.name()),
         _ => None,
     };
     name.is_some_and(|name| is_component_name(&name) || is_hook_name(&name))

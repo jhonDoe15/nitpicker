@@ -19,8 +19,14 @@ pub fn bounded_thread_locals(view: &View) -> Vec<Value> {
     let mut found = Vec::new();
     for module in view.index.modules.values() {
         for owner in module.types.iter().filter(|owner| owner.role != Role::Test) {
-            let fields: Vec<&str> = owner.members.iter().filter_map(|member| thread_local(view, member)).collect();
-            let Some(source) = owner.source.as_deref().filter(|_| !fields.is_empty()) else { continue };
+            let fields: Vec<&str> = owner
+                .members
+                .iter()
+                .filter_map(|member| thread_local(view, member))
+                .collect();
+            let Some(source) = owner.source.as_deref().filter(|_| !fields.is_empty()) else {
+                continue;
+            };
             if !made_only_at_startup(view, &reflected, owner.name) {
                 continue;
             }
@@ -38,7 +44,10 @@ fn reflected(view: &View) -> HashSet<Symbol> {
     for module in view.index.modules.values() {
         let tests = module.types.iter().filter(|found| found.role == Role::Test);
         let tests: HashSet<&str> = tests.map(|found| view.index.names.text(found.name)).collect();
-        let taken = module.references.iter().filter(|reference| matches!(reference.kind, Kind::Literal | Kind::Lambda));
+        let taken = module
+            .references
+            .iter()
+            .filter(|reference| matches!(reference.kind, Kind::Literal | Kind::Lambda));
         for reference in taken {
             let from = view.index.names.text(reference.from);
             if !tests.contains(from.split('#').next().unwrap_or(from)) {
@@ -58,7 +67,9 @@ fn thread_local<'a>(view: &View<'a>, member: &Member) -> Option<&'a str> {
 }
 
 fn made_only_at_startup(view: &View, reflected: &HashSet<Symbol>, owner: Symbol) -> bool {
-    let Answer::Known(mut family) = view.subtypes(owner) else { return false };
+    let Answer::Known(mut family) = view.subtypes(owner) else {
+        return false;
+    };
     family.push(owner);
     let mut created_in_initializer = false;
     for name in &family {
@@ -72,14 +83,18 @@ fn made_only_at_startup(view: &View, reflected: &HashSet<Symbol>, owner: Symbol)
         if found.access & (ABSTRACT | INTERFACE) != 0 {
             continue;
         }
-        let Some(at_startup) = creations(view, found, &family) else { return false };
+        let Some(at_startup) = creations(view, found, &family) else {
+            return false;
+        };
         created_in_initializer |= at_startup;
     }
     created_in_initializer
 }
 
 fn harmless(view: &View, annotations: &[Symbol]) -> bool {
-    annotations.iter().all(|annotation| view.index.names.text(*annotation) == HARMLESS)
+    annotations
+        .iter()
+        .all(|annotation| view.index.names.text(*annotation) == HARMLESS)
 }
 
 fn closed(view: &View, found: &Type) -> bool {
@@ -91,10 +106,15 @@ fn closed(view: &View, found: &Type) -> bool {
 }
 
 fn creations(view: &View, found: &Type, family: &[Symbol]) -> Option<bool> {
-    let constructors = found.members.iter().filter(|member| view.index.names.text(member.name).contains("#<init>("));
+    let constructors = found
+        .members
+        .iter()
+        .filter(|member| view.index.names.text(member.name).contains("#<init>("));
     let (mut used, mut at_startup) = (false, false);
     for constructor in constructors {
-        let Answer::Known(users) = view.users(constructor.name) else { return None };
+        let Answer::Known(users) = view.users(constructor.name) else {
+            return None;
+        };
         if !harmless(view, &constructor.annotations) {
             return None;
         }
@@ -123,7 +143,9 @@ fn has_initializer_lambda(view: &View, class: Symbol) -> bool {
 }
 
 fn lines(source: &Path, owner: &str, fields: &[&str]) -> Vec<usize> {
-    let Some(file) = crate::engine::runner::parse(&source.to_path_buf(), &crate::java::Java) else { return Vec::new() };
+    let Some(file) = crate::engine::runner::parse(&source.to_path_buf(), &crate::java::Java) else {
+        return Vec::new();
+    };
     let mut found = Vec::new();
     walk(below_root(file.tree.root_node(), "program"), |node| {
         if node.kind() == "field_declaration" && binary_name(&file, node) == owner {
@@ -138,7 +160,9 @@ fn values<'t>(file: &SourceFile, field: Node<'t>, fields: &[&str]) -> Vec<Node<'
     field
         .children_by_field_name("declarator", &mut cursor)
         .filter(|declarator| {
-            declarator.child_by_field_name("name").is_some_and(|name| fields.contains(&file.text_of(name)))
+            declarator
+                .child_by_field_name("name")
+                .is_some_and(|name| fields.contains(&file.text_of(name)))
         })
         .filter_map(|declarator| declarator.child_by_field_name("value"))
         .collect()
@@ -170,5 +194,8 @@ pub(super) fn binary_name(file: &SourceFile, node: Node) -> String {
         .find(|child| child.kind() == "package_declaration")
         .and_then(|declaration| declaration.named_child(u32::try_from(declaration.named_child_count() - 1).ok()?));
     let nested = types.join("$");
-    package.map_or_else(|| nested.clone(), |name| format!("{}/{nested}", file.text_of(name).replace('.', "/")))
+    package.map_or_else(
+        || nested.clone(),
+        |name| format!("{}/{nested}", file.text_of(name).replace('.', "/")),
+    )
 }

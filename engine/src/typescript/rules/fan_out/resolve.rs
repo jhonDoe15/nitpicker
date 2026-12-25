@@ -6,8 +6,19 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::string_value;
 
 const MAX_RESOLVE_DEPTH: usize = 8;
-const TYPE_WRAPPERS: [&str; 5] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
-const TYPE_ONLY_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
+const TYPE_WRAPPERS: [&str; 5] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "ChainExpression",
+];
+const TYPE_ONLY_WRAPPERS: [&str; 4] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+];
 const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 
 #[derive(Clone, Copy)]
@@ -51,7 +62,9 @@ pub fn is_function_node(node: Node) -> bool {
 pub fn member_name(member: Node) -> Option<String> {
     let property = member.node("property");
     if !member.flag("computed") {
-        return property.filter(|property| property.is("Identifier")).and_then(|property| name_of(Some(property)));
+        return property
+            .filter(|property| property.is("Identifier"))
+            .and_then(|property| name_of(Some(property)));
     }
     string_value(property)
 }
@@ -102,7 +115,9 @@ impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
     }
 
     pub fn text(&self, node: Node) -> &'s str {
-        self.source.get(node.start() as usize..node.end() as usize).unwrap_or_default()
+        self.source
+            .get(node.start() as usize..node.end() as usize)
+            .unwrap_or_default()
     }
 
     fn constant_initializer(&self, node: Node<'v>, depth: usize) -> Option<Node<'v>> {
@@ -143,7 +158,11 @@ impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
     /// `constantNumber`.
     pub fn constant_number(&self, node: Option<Node<'v>>) -> Option<f64> {
         let entry = |node: Option<Node<'v>>, depth: usize, parent: Option<usize>| {
-            let node = if depth > MAX_RESOLVE_DEPTH { None } else { self.resolve_constant(node) };
+            let node = if depth > MAX_RESOLVE_DEPTH {
+                None
+            } else {
+                self.resolve_constant(node)
+            };
             (node, depth, parent)
         };
         let mut entries = vec![entry(node, 0, None)];
@@ -157,7 +176,10 @@ impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
         }
         let mut values: Vec<Option<f64>> = vec![None; entries.len()];
         for at in (0..entries.len()).rev() {
-            let operands: Vec<Option<f64>> = (0..entries.len()).filter(|index| entries[*index].2 == Some(at)).map(|index| values[index]).collect();
+            let operands: Vec<Option<f64>> = (0..entries.len())
+                .filter(|index| entries[*index].2 == Some(at))
+                .map(|index| values[index])
+                .collect();
             values[at] = numeric_value(entries[at].0, &operands);
         }
         values[0]
@@ -165,7 +187,13 @@ impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
 }
 
 fn is_const(definition: &Def) -> bool {
-    definition.kind == DefKind::Variable && definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const")
+    definition.kind == DefKind::Variable
+        && definition
+            .node
+            .parent()
+            .and_then(|declaration| declaration.text("kind"))
+            .as_deref()
+            == Some("const")
 }
 
 fn operand_nodes(node: Option<Node>) -> Vec<Node> {
@@ -193,7 +221,11 @@ pub fn numeric_value(node: Option<Node>, operands: &[Option<f64>]) -> Option<f64
         return None;
     }
     if node.is("UnaryExpression") {
-        return Some(if node.text("operator").as_deref() == Some("-") { -left } else { left });
+        return Some(if node.text("operator").as_deref() == Some("-") {
+            -left
+        } else {
+            left
+        });
     }
     let right = *numbers.get(1)?;
     if !node.is("BinaryExpression") {

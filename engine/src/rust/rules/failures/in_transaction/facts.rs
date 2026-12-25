@@ -57,7 +57,9 @@ impl<C> Doubt<C> {
             Doubt::Statement(at) => Doubt::Statement(*at),
             Doubt::Call(call) => Doubt::Call(name(call)),
             Doubt::Each(branches) => {
-                let branches = branches.iter().map(|branch| branch.iter().map(|one| one.named(name)).collect());
+                let branches = branches
+                    .iter()
+                    .map(|branch| branch.iter().map(|one| one.named(name)).collect());
                 Doubt::Each(branches.collect())
             }
         }

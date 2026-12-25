@@ -24,7 +24,11 @@ fn a_field_is_open_when_an_unlisted_write_may_exist() {
          }
          @Entity class C { private int row; void s() { row = 1; } }",
     );
-    for (field, open) in [("visible", "visible"), ("bound", "annotated"), ("far", "unknown-receiver")] {
+    for (field, open) in [
+        ("visible", "visible"),
+        ("bound", "annotated"),
+        ("far", "unknown-receiver"),
+    ] {
         assert_eq!(found.field("A", field)["open"], open, "{field}");
     }
     assert_eq!(found.field("A", "silent")["open"], "never-written");
@@ -44,7 +48,10 @@ fn flags_set_in_opposite_branches_are_never_one_group() {
            }
          }",
     );
-    assert_eq!(found.groups("A", "end"), ["return: loading=false failed=true", "return: loading=true failed=false"]);
+    assert_eq!(
+        found.groups("A", "end"),
+        ["return: loading=false failed=true", "return: loading=true failed=false"]
+    );
 }
 
 #[test]
@@ -57,9 +64,15 @@ fn a_call_that_may_throw_shows_the_writes_made_so_far() {
            void guarded() { busy = true; try { fetch(); } finally { busy = false; } }
          }",
     );
-    assert_eq!(found.groups("A", "run"), ["call: busy=true", "return: busy=false", "throw: busy=true"]);
+    assert_eq!(
+        found.groups("A", "run"),
+        ["call: busy=true", "return: busy=false", "throw: busy=true"]
+    );
     assert_eq!(found.groups("A", "safe"), ["return: busy=false"]);
-    assert_eq!(found.groups("A", "guarded"), ["call: busy=true", "return: busy=false", "throw: busy=false"]);
+    assert_eq!(
+        found.groups("A", "guarded"),
+        ["call: busy=true", "return: busy=false", "throw: busy=false"]
+    );
 }
 
 #[test]
@@ -75,8 +88,14 @@ fn a_value_says_what_it_reads() {
     );
     let value = |field: &str| found.writes("A", field)[0]["value"].clone();
     let next = json!({"origin": "name", "name": "next"});
-    assert_eq!(value("count"), json!({"class": "derived", "from": next, "how": {"as": "length"}}));
-    assert_eq!(value("empty"), json!({"class": "derived", "from": next, "how": {"as": "empty"}}));
+    assert_eq!(
+        value("count"),
+        json!({"class": "derived", "from": next, "how": {"as": "length"}})
+    );
+    assert_eq!(
+        value("empty"),
+        json!({"class": "derived", "from": next, "how": {"as": "empty"}})
+    );
     assert_eq!(value("status"), json!({"class": "constant", "text": "Status.PAID"}));
     assert_eq!(found.writes("A", "count")[1]["value"], json!({"class": "opaque"}));
 }
@@ -97,7 +116,10 @@ fn a_check_counts_before_or_after_the_write() {
     };
     let zero = json!({"class": "literal", "text": "0"});
     let sizes = found.writes("A", "size");
-    assert_eq!(sizes[0]["later_checks"], json!([{"subject": name("size"), "operator": ">", "other": zero}]));
+    assert_eq!(
+        sizes[0]["later_checks"],
+        json!([{"subject": name("size"), "operator": ">", "other": zero}])
+    );
     assert_eq!(sizes[1]["later_checks"], json!([]));
     assert_eq!(sizes[1]["checks"], json!([]));
     let paid = &found.writes("A", "status")[0]["checks"][0];
@@ -116,7 +138,10 @@ fn a_change_in_place_is_a_write_and_an_escaping_value_is_shared() {
            java.util.List<String> kept() { return kept; }
          }",
     );
-    assert_eq!(found.writes("A", "used")[1]["value"], json!({"class": "changed", "by": "add"}));
+    assert_eq!(
+        found.writes("A", "used")[1]["value"],
+        json!({"class": "changed", "by": "add"})
+    );
     assert_eq!(found.field("A", "used")["shared"], false);
     assert_eq!(found.field("A", "kept")["shared"], true);
     assert_eq!(found.field("A", "label")["shared"], false);
@@ -137,9 +162,16 @@ fn writes_that_run_later_or_in_nested_types_are_their_own_methods() {
     assert_eq!(found.method("A", "start$lambda@3")["deferred"], true);
     assert_eq!(found.method("A", "Inner.stop")["deferred"], true);
     assert_eq!(found.method("A", "shadow")["groups"], json!([]));
-    let others: Vec<_> = found.writes("A", "done").iter().map(|write| write["other_instance"].clone()).collect();
+    let others: Vec<_> = found
+        .writes("A", "done")
+        .iter()
+        .map(|write| write["other_instance"].clone())
+        .collect();
     assert!(others.contains(&json!(true)));
-    assert_eq!(found.method("A", "helper")["reads"], json!([{"field": "done", "before_write": true}]));
+    assert_eq!(
+        found.method("A", "helper")["reads"],
+        json!([{"field": "done", "before_write": true}])
+    );
 }
 
 #[test]

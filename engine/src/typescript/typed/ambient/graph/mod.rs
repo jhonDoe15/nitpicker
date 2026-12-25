@@ -6,9 +6,9 @@ pub(super) mod order;
 use super::facts::{self, Facts};
 use super::packages::{self, Homes};
 use crate::typescript::resolve::{is_builtin, pattern_matches};
+use order::Order;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
-use order::Order;
 use std::path::{Component, Path, PathBuf};
 
 /// What makes a file matter to a program.
@@ -64,10 +64,19 @@ impl Known<'_> {
     fn placed(&mut self, specifier: &str, file: &str) -> Option<HashSet<String>> {
         let folder = Path::new(file).parent().unwrap_or(Path::new(""));
         if specifier.starts_with('.') {
-            return self.homes.of(&normalized(&folder.join(specifier))).map(|home| HashSet::from([home]));
+            return self
+                .homes
+                .of(&normalized(&folder.join(specifier)))
+                .map(|home| HashSet::from([home]));
         }
-        let elsewhere = is_builtin(specifier) || is_named(specifier, self.declared.iter()) || is_named(specifier, self.mapped.iter());
-        if elsewhere { None } else { packages::candidates(specifier, folder, &mut self.homes) }
+        let elsewhere = is_builtin(specifier)
+            || is_named(specifier, self.declared.iter())
+            || is_named(specifier, self.mapped.iter());
+        if elsewhere {
+            None
+        } else {
+            packages::candidates(specifier, folder, &mut self.homes)
+        }
     }
 
     fn passed(&mut self, files: &[String], facts: &[Facts]) -> Passed {
@@ -77,7 +86,10 @@ impl Known<'_> {
             for specifier in &facts.passes {
                 let placed = self.placed(specifier, file);
                 let known = passed.entry(home.clone()).or_insert_with(|| Some(HashSet::new()));
-                *known = known.take().zip(placed).map(|(known, placed)| known.into_iter().chain(placed).collect());
+                *known = known
+                    .take()
+                    .zip(placed)
+                    .map(|(known, placed)| known.into_iter().chain(placed).collect());
             }
         }
         passed
@@ -86,7 +98,9 @@ impl Known<'_> {
     /// A module of the file's own package can pass on another one of it, so the whole package counts as augmented,
     /// and with it every package whose exports it passes on.
     fn need_of(&mut self, specifier: &str, file: &str, passed: &Passed) -> Need {
-        self.placed(specifier, file).and_then(|names| reached(names, passed)).map_or(Need::Always, Need::Package)
+        self.placed(specifier, file)
+            .and_then(|names| reached(names, passed))
+            .map_or(Need::Always, Need::Package)
     }
 }
 
@@ -110,7 +124,12 @@ fn needs_of(files: &[String], facts: &[Facts], known: &mut Known) -> Vec<(usize,
     let mut needs = Vec::new();
     for (at, (file, facts)) in files.iter().zip(facts).enumerate() {
         let mut found: Vec<Need> = facts.libs.iter().map(|lib| Need::NoLibrary(lib.clone())).collect();
-        found.extend(facts.augments.iter().map(|specifier| known.need_of(specifier, file, &passed)));
+        found.extend(
+            facts
+                .augments
+                .iter()
+                .map(|specifier| known.need_of(specifier, file, &passed)),
+        );
         if facts.global || found.contains(&Need::Always) {
             found = vec![Need::Always];
         }
@@ -126,13 +145,26 @@ impl Graph {
     /// patterns of the config they were listed with.
     pub fn of(files: Vec<String>, mapped: &[String]) -> Graph {
         let facts: Vec<Facts> = files.par_iter().map(|file| facts::of(file)).collect();
-        let declared = facts.iter().flat_map(|facts| facts.declares.iter().map(String::as_str)).collect();
-        let mut known = Known { declared, mapped, homes: Homes::default() };
+        let declared = facts
+            .iter()
+            .flat_map(|facts| facts.declares.iter().map(String::as_str))
+            .collect();
+        let mut known = Known {
+            declared,
+            mapped,
+            homes: Homes::default(),
+        };
         let needs = needs_of(&files, &facts, &mut known);
         let homes = files.iter().map(|file| known.homes.of(file)).collect();
         let loads: Vec<&[String]> = facts.iter().map(|facts| facts.loads.as_slice()).collect();
         let order = Order::of(&files, &loads);
         let types = facts.into_iter().flat_map(|facts| facts.types).collect();
-        Graph { files, needs, types, homes, order }
+        Graph {
+            files,
+            needs,
+            types,
+            homes,
+            order,
+        }
     }
 }

@@ -70,11 +70,21 @@ pub(super) struct Issue {
 
 impl Issue {
     pub(super) fn at(kind: Kind, file: &str, name: &str, place: Place) -> Issue {
-        Issue { kind, file: file.to_string(), name: name.to_string(), place: Some(place) }
+        Issue {
+            kind,
+            file: file.to_string(),
+            name: name.to_string(),
+            place: Some(place),
+        }
     }
 
     pub(super) fn of_input(kind: Kind, file: &str, name: &str) -> Issue {
-        Issue { kind, file: file.to_string(), name: name.to_string(), place: None }
+        Issue {
+            kind,
+            file: file.to_string(),
+            name: name.to_string(),
+            place: None,
+        }
     }
 
     fn to_json(&self) -> Value {
@@ -98,7 +108,9 @@ impl Ignored {
         if !text.contains(['*', '+', '\\', '(', '|', '{', '^', '$']) {
             return Ok(Ignored::Text(text.to_string()));
         }
-        JsRegex::new(text, "").map(Ignored::Pattern).ok_or_else(|| vec![format!("ignore pattern {text}")])
+        JsRegex::new(text, "")
+            .map(Ignored::Pattern)
+            .ok_or_else(|| vec![format!("ignore pattern {text}")])
     }
 
     fn matches(&self, name: &str) -> Result<bool, Hand> {
@@ -106,7 +118,9 @@ impl Ignored {
             Ignored::Text(text) => Ok(text == name),
             Ignored::Pattern(pattern) => {
                 let units: Vec<u16> = name.encode_utf16().collect();
-                pattern.test(&units).ok_or_else(|| vec!["ignore pattern that runs too long".to_string()])
+                pattern
+                    .test(&units)
+                    .ok_or_else(|| vec!["ignore pattern that runs too long".to_string()])
             }
         }
     }
@@ -154,7 +168,10 @@ impl Issues {
             return Ok(());
         }
         if OBJECT_KEYS.contains(&issue.name.as_str()) {
-            return hand(format!("a dependency named {}, which every JavaScript object has", issue.name));
+            return hand(format!(
+                "a dependency named {}, which every JavaScript object has",
+                issue.name
+            ));
         }
         if self.seen.insert((issue.kind, issue.file.clone(), issue.name.clone())) {
             self.issues.push(issue);
@@ -193,7 +210,11 @@ impl Issues {
         let mut rows: BTreeMap<&str, BTreeMap<Kind, Vec<&Issue>>> = BTreeMap::new();
         for issue in &self.issues {
             if !self.is_removed(issue, manifest)? {
-                rows.entry(&issue.file).or_default().entry(issue.kind).or_default().push(issue);
+                rows.entry(&issue.file)
+                    .or_default()
+                    .entry(issue.kind)
+                    .or_default()
+                    .push(issue);
             }
         }
         let row = |(file, mut kinds): (&str, BTreeMap<Kind, Vec<&Issue>>)| {

@@ -59,12 +59,43 @@ const OF_A_PERSON: &[&str] = &[
     "invalid",
 ];
 const AMOUNTS: &[&str] = &["stock", "inventory"];
-const ONE_WRITER: &[&str] =
-    &["job", "task", "queue", "import", "migration", "outbox", "worker", "scheduler", "checkpoint", "cursor"];
-const LOCKS: &[&str] = &["lock", "locked", "locking", "mutex", "semaphore", "synchronized", "exclusive"];
-const NO_LOCK_WHEN_FIRST: &[&str] = &["is", "has", "set", "un", "release", "check", "clear", "remove", "delete"];
-const VERSIONS: &[&str] =
-    &["version", "revision", "etag", "updated", "update", "modified", "modify", "changed", "timestamp", "date", "time"];
+const ONE_WRITER: &[&str] = &[
+    "job",
+    "task",
+    "queue",
+    "import",
+    "migration",
+    "outbox",
+    "worker",
+    "scheduler",
+    "checkpoint",
+    "cursor",
+];
+const LOCKS: &[&str] = &[
+    "lock",
+    "locked",
+    "locking",
+    "mutex",
+    "semaphore",
+    "synchronized",
+    "exclusive",
+];
+const NO_LOCK_WHEN_FIRST: &[&str] = &[
+    "is", "has", "set", "un", "release", "check", "clear", "remove", "delete",
+];
+const VERSIONS: &[&str] = &[
+    "version",
+    "revision",
+    "etag",
+    "updated",
+    "update",
+    "modified",
+    "modify",
+    "changed",
+    "timestamp",
+    "date",
+    "time",
+];
 
 fn single(name: &str) -> Vec<String> {
     let shortened = |word: String| match word.strip_suffix('s') {
@@ -92,7 +123,9 @@ pub fn one_writer(class: &str) -> bool {
 
 pub fn lock(name: &str) -> bool {
     let words = words(name);
-    let state = words.first().is_some_and(|first| NO_LOCK_WHEN_FIRST.contains(&first.as_str()));
+    let state = words
+        .first()
+        .is_some_and(|first| NO_LOCK_WHEN_FIRST.contains(&first.as_str()));
     has(&words, LOCKS) && !state
 }
 
@@ -110,7 +143,12 @@ pub fn slot(table: &str, column: &str) -> String {
 }
 
 pub fn plain(name: &str) -> String {
-    let bare = name.trim().trim_matches(['"', '`', '[', ']']).rsplit('.').next().unwrap_or(name);
+    let bare = name
+        .trim()
+        .trim_matches(['"', '`', '[', ']'])
+        .rsplit('.')
+        .next()
+        .unwrap_or(name);
     bare.trim_matches(['"', '`', '[', ']'])
         .chars()
         .filter(|letter| *letter != '_')

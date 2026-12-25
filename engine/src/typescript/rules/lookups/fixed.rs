@@ -4,8 +4,27 @@ use crate::typescript::rules::fan_out::resolve::{Env, member_name, name_of, skip
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 
-pub const CHUNKERS: [&str; 8] = ["chunk", "chunked", "chunks", "splitEvery", "cluster", "batch", "batches", "inGroupsOf"];
-const KEEPS_SIZE: [&str; 9] = ["filter", "map", "sort", "toSorted", "reverse", "toReversed", "flat", "fill", "keys"];
+pub const CHUNKERS: [&str; 8] = [
+    "chunk",
+    "chunked",
+    "chunks",
+    "splitEvery",
+    "cluster",
+    "batch",
+    "batches",
+    "inGroupsOf",
+];
+const KEEPS_SIZE: [&str; 9] = [
+    "filter",
+    "map",
+    "sort",
+    "toSorted",
+    "reverse",
+    "toReversed",
+    "flat",
+    "fill",
+    "keys",
+];
 const OBJECT_VIEWS: [&str; 3] = ["keys", "values", "entries"];
 const SIZES: [&str; 2] = ["length", "size"];
 const SETTINGS: [&str; 5] = ["config", "options", "opts", "params", "settings"];
@@ -18,12 +37,20 @@ pub enum Step<'v> {
 }
 
 fn is_setting(member: Node) -> bool {
-    let owner = member.node("object").and_then(|object| if object.is("MemberExpression") { member_name(object) } else { name_of(Some(object)) });
+    let owner = member.node("object").and_then(|object| {
+        if object.is("MemberExpression") {
+            member_name(object)
+        } else {
+            name_of(Some(object))
+        }
+    });
     owner.is_some_and(|owner| SETTINGS.contains(&owner.as_str()))
 }
 
 fn reads_size(node: Node) -> bool {
-    let name = Some(node).filter(|node| node.is("MemberExpression")).and_then(member_name);
+    let name = Some(node)
+        .filter(|node| node.is("MemberExpression"))
+        .and_then(member_name);
     name.is_some_and(|name| SIZES.contains(&name.as_str()) && !(name == "size" && is_setting(node)))
 }
 
@@ -38,7 +65,9 @@ fn numeric_parts(target: Node) -> Option<Vec<Node>> {
     if target.is("UnaryExpression") {
         return Some(target.node("argument").into_iter().collect());
     }
-    target.is("BinaryExpression").then(|| target.node("left").into_iter().chain(target.node("right")).collect())
+    target
+        .is("BinaryExpression")
+        .then(|| target.node("left").into_iter().chain(target.node("right")).collect())
 }
 
 pub fn called_name(call: Node) -> Option<String> {
@@ -46,7 +75,11 @@ pub fn called_name(call: Node) -> Option<String> {
     if callee.is("Identifier") {
         return name_of(Some(callee));
     }
-    if callee.is("MemberExpression") { member_name(callee) } else { None }
+    if callee.is("MemberExpression") {
+        member_name(callee)
+    } else {
+        None
+    }
 }
 
 fn is_length_property(property: &Node) -> bool {
@@ -58,8 +91,17 @@ fn array_step(target: Node) -> Step {
     if elements.is_empty() || elements.iter().any(Option::is_none) {
         return Step::Done(false);
     }
-    let spreads: Vec<Option<Node>> = elements.into_iter().flatten().filter(|element| element.is("SpreadElement")).map(|element| element.node("argument")).collect();
-    if spreads.is_empty() { Step::Done(true) } else { Step::Next(spreads) }
+    let spreads: Vec<Option<Node>> = elements
+        .into_iter()
+        .flatten()
+        .filter(|element| element.is("SpreadElement"))
+        .map(|element| element.node("argument"))
+        .collect();
+    if spreads.is_empty() {
+        Step::Done(true)
+    } else {
+        Step::Next(spreads)
+    }
 }
 
 pub struct Fixed<'e, 's, 'a, 'v> {
@@ -94,13 +136,17 @@ impl<'v> Fixed<'_, '_, '_, 'v> {
     }
 
     fn is_enum(&self, identifier: Node<'v>) -> bool {
-        self.env.first_def(identifier).is_some_and(|definition| definition.kind == DefKind::Other && definition.node.is("TSEnumDeclaration"))
+        self.env
+            .first_def(identifier)
+            .is_some_and(|definition| definition.kind == DefKind::Other && definition.node.is("TSEnumDeclaration"))
     }
 
     fn sized_window(&self, call: Node<'v>) -> bool {
         let arguments = call.nodes("arguments");
         let (first, second) = (arguments.first().copied(), arguments.get(1).copied());
-        let slice = call.node("callee").is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("slice"));
+        let slice = call
+            .node("callee")
+            .is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("slice"));
         if slice && second.is_none() {
             return first.is_some_and(|first| self.numeric(first));
         }
@@ -118,15 +164,28 @@ impl<'v> Fixed<'_, '_, '_, 'v> {
     }
 
     fn is_chunk_call(&self, node: Node<'v>) -> bool {
-        let Some(target) = self.env.resolve_constant(Some(skipped(node))).filter(|target| target.is("CallExpression")) else { return false };
+        let Some(target) = self
+            .env
+            .resolve_constant(Some(skipped(node)))
+            .filter(|target| target.is("CallExpression"))
+        else {
+            return false;
+        };
         let size = target.nodes("arguments").get(1).copied();
         called_name(target).is_some_and(|name| CHUNKERS.contains(&name.as_str())) && size.is_some_and(explicit_size)
     }
 
     fn is_chunk_variable(&self, identifier: Node<'v>) -> bool {
-        let definition = self.env.first_def(identifier).filter(|definition| definition.kind == DefKind::Variable);
-        let lp = definition.and_then(|definition| definition.node.parent()).and_then(|declaration| declaration.parent());
-        lp.filter(|lp| lp.is("ForOfStatement")).and_then(|lp| lp.node("right")).is_some_and(|right| self.is_chunk_call(right))
+        let definition = self
+            .env
+            .first_def(identifier)
+            .filter(|definition| definition.kind == DefKind::Variable);
+        let lp = definition
+            .and_then(|definition| definition.node.parent())
+            .and_then(|declaration| declaration.parent());
+        lp.filter(|lp| lp.is("ForOfStatement"))
+            .and_then(|lp| lp.node("right"))
+            .is_some_and(|right| self.is_chunk_call(right))
     }
 
     fn fixed_call(&self, call: Node<'v>) -> Step<'v> {
@@ -147,13 +206,22 @@ impl<'v> Fixed<'_, '_, '_, 'v> {
             return Step::Next(vec![first]);
         }
         if name_of(owner).as_deref() == Some(ARRAY) && name == "from" {
-            let object = self.resolved_value(first).filter(|source| source.is("ObjectExpression"));
-            return object.map_or_else(|| Step::Next(vec![first]), |object| Step::Done(self.sized_by_length(object)));
+            let object = self
+                .resolved_value(first)
+                .filter(|source| source.is("ObjectExpression"));
+            return object.map_or_else(
+                || Step::Next(vec![first]),
+                |object| Step::Done(self.sized_by_length(object)),
+            );
         }
         if name == ARRAY && arguments.len() == 1 {
             return Step::Done(self.count_of(first));
         }
-        if KEEPS_SIZE.contains(&name.as_str()) && owner.is_some() { Step::Next(vec![owner]) } else { Step::Done(false) }
+        if KEEPS_SIZE.contains(&name.as_str()) && owner.is_some() {
+            Step::Next(vec![owner])
+        } else {
+            Step::Done(false)
+        }
     }
 
     fn fixed_step(&self, target: Node<'v>) -> Step<'v> {
@@ -169,7 +237,11 @@ impl<'v> Fixed<'_, '_, '_, 'v> {
         }
         if target.is("NewExpression") {
             let arguments = target.list("arguments");
-            return Step::Done(name_of(target.node("callee")).as_deref() == Some(ARRAY) && arguments.len() == 1 && self.count_of(arguments[0]));
+            return Step::Done(
+                name_of(target.node("callee")).as_deref() == Some(ARRAY)
+                    && arguments.len() == 1
+                    && self.count_of(arguments[0]),
+            );
         }
         Step::Done(target.is("Identifier") && (self.is_enum(target) || self.is_chunk_variable(target)))
     }
@@ -186,7 +258,9 @@ impl<'v> Fixed<'_, '_, '_, 'v> {
         while at < pending.len() {
             let (node, depth) = pending[at];
             at += 1;
-            let Some(target) = self.resolved_value(node).filter(|_| depth <= MAX_DEPTH) else { return false };
+            let Some(target) = self.resolved_value(node).filter(|_| depth <= MAX_DEPTH) else {
+                return false;
+            };
             let step = match step_beyond(target) {
                 Step::Done(false) => self.fixed_step(target),
                 step => step,

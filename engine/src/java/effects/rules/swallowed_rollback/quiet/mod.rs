@@ -4,7 +4,6 @@ mod library;
 
 use super::facts::{Facts, Kind};
 use super::tx::targets;
-use library::Taken;
 use crate::java::bytecode::code::TryCatch;
 use crate::java::bytecode::code::opcodes::INVOKESTATIC;
 use crate::java::bytecode::descriptor;
@@ -13,6 +12,7 @@ use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::report::Report;
+use library::Taken;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
@@ -26,8 +26,13 @@ const TEMPLATES: &[&str] = &[
     "org/springframework/jdbc/core/namedparam/NamedParameterJdbcOperations",
 ];
 /// The callbacks a query runs, which must be shown by the code around the call.
-const CALLBACKS: &[&str] =
-    &["RowMapper;", "ResultSetExtractor;", "RowCallbackHandler;", "PreparedStatementSetter;", "PreparedStatementCreator;"];
+const CALLBACKS: &[&str] = &[
+    "RowMapper;",
+    "ResultSetExtractor;",
+    "RowCallbackHandler;",
+    "PreparedStatementSetter;",
+    "PreparedStatementCreator;",
+];
 fn template(program: &Program, call: &Member) -> bool {
     TEMPLATES.iter().any(|kind| program.index.is_subtype(&call.owner, kind))
 }
@@ -53,7 +58,9 @@ impl Reads<'_, '_> {
             return call.name.starts_with("query") && self.callbacks_shown(flow, at, call);
         }
         match self.facts.site(flow, at).as_deref().map(|site| &site.kind) {
-            Some(Kind::Body { body, proxied: false, .. }) => self.body(body),
+            Some(Kind::Body {
+                body, proxied: false, ..
+            }) => self.body(body),
             Some(Kind::Library(_)) => self.harmless(flow, at, call),
             _ => false,
         }
@@ -65,7 +72,9 @@ impl Reads<'_, '_> {
             .into_iter()
             .enumerate()
             .filter(|(_, kind)| CALLBACKS.iter().any(|one| kind.ends_with(one)));
-        callbacks.into_iter().all(|(position, _)| self.followed(flow, operands.get(position + 1).copied()))
+        callbacks
+            .into_iter()
+            .all(|(position, _)| self.followed(flow, operands.get(position + 1).copied()))
     }
 
     fn harmless(&mut self, flow: &MethodFlow, at: usize, call: &Member) -> bool {
@@ -79,14 +88,17 @@ impl Reads<'_, '_> {
         }
         let operands = flow.operands(at);
         let first = usize::from(!fixed);
-        descriptor::arguments(&call.desc).into_iter().enumerate().all(|(position, kind)| {
-            let given = operands.get(first + position).copied();
-            match library::taken(kind) {
-                Taken::Plain => true,
-                Taken::Collection => library::made_here(flow, given),
-                Taken::Code => self.followed(flow, given),
-            }
-        })
+        descriptor::arguments(&call.desc)
+            .into_iter()
+            .enumerate()
+            .all(|(position, kind)| {
+                let given = operands.get(first + position).copied();
+                match library::taken(kind) {
+                    Taken::Plain => true,
+                    Taken::Collection => library::made_here(flow, given),
+                    Taken::Code => self.followed(flow, given),
+                }
+            })
     }
 
     /// Whether the value can only be a function that the walk follows, or one of Spring's JDBC library.
@@ -131,11 +143,16 @@ pub fn run(program: &Program, report: &mut Report) {
         let caught = handlers(blocks);
         for block in blocks.iter().filter(|block| block.kind.is_some()) {
             let handler = block.handler as usize;
-            let Some(first) = (handler..flow.len()).find(|at| flow.insn(*at).is_some()) else { continue };
+            let Some(first) = (handler..flow.len()).find(|at| flow.insn(*at).is_some()) else {
+                continue;
+            };
             let line = (flow.owner_name().to_string(), flow.line(first));
             let reads_only = caught.get(&block.handler).is_some_and(|ranges| {
                 let facts = facts.get_or_insert_with(|| Facts::new(program));
-                let mut reads = Reads { facts, seen: HashSet::new() };
+                let mut reads = Reads {
+                    facts,
+                    seen: HashSet::new(),
+                };
                 let mut covered = ranges.iter().flat_map(|(start, end)| *start as usize..*end as usize);
                 flow.analyzed() && covered.all(|at| reads.node(&flow, at))
             });

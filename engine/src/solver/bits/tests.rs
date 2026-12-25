@@ -3,8 +3,8 @@
 use super::answered;
 use super::sat::{Lit, Sat};
 use crate::solver::theory::Outcome;
-use crate::solver::{decide, question, Options, Verdict};
-use crate::typescript::rules::logic_terms::{not, Term};
+use crate::solver::{Options, Verdict, WORK_LIMIT, Work, decide, question};
+use crate::typescript::rules::logic_terms::{Term, not};
 
 const STEPS: u64 = 3_000_000;
 const OPERATORS: [&str; 11] = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", ">>>"];
@@ -44,8 +44,16 @@ fn number(dice: &mut Dice, depth: usize) -> Term {
         0 => name("a", 4, true),
         1 => name("b", 4, false),
         2 => literal(dice.below(20) as i64 - 4, bits, signed),
-        3 => sized(Term::new("unary", Some(["-", "~"][dice.below(2)]), vec![number(dice, depth - 1)]), bits, signed),
-        4 => sized(Term::new("cast", Some("cast"), vec![number(dice, depth - 1)]), bits, signed),
+        3 => sized(
+            Term::new("unary", Some(["-", "~"][dice.below(2)]), vec![number(dice, depth - 1)]),
+            bits,
+            signed,
+        ),
+        4 => sized(
+            Term::new("cast", Some("cast"), vec![number(dice, depth - 1)]),
+            bits,
+            signed,
+        ),
         5 => sized(Term::new("abs", None, vec![number(dice, depth - 1)]), bits, signed),
         6 => {
             let parts = vec![relation(dice, 0), number(dice, depth - 1), number(dice, depth - 1)];
@@ -53,7 +61,11 @@ fn number(dice: &mut Dice, depth: usize) -> Term {
         }
         _ => {
             let (left, right) = (number(dice, depth - 1), number(dice, depth - 1));
-            sized(binary(OPERATORS[dice.below(OPERATORS.len())], left, right), bits, signed)
+            sized(
+                binary(OPERATORS[dice.below(OPERATORS.len())], left, right),
+                bits,
+                signed,
+            )
         }
     }
 }
@@ -65,7 +77,11 @@ fn relation(dice: &mut Dice, depth: usize) -> Term {
 
 fn read(value: i64, bits: u32, signed: bool) -> i64 {
     let low = value & ((1 << bits) - 1);
-    if signed && low >> (bits - 1) == 1 { low - (1 << bits) } else { low }
+    if signed && low >> (bits - 1) == 1 {
+        low - (1 << bits)
+    } else {
+        low
+    }
 }
 
 fn calculated(operator: &str, left: i64, right: i64, bits: u32, signed: bool) -> i64 {
@@ -75,7 +91,13 @@ fn calculated(operator: &str, left: i64, right: i64, bits: u32, signed: bool) ->
         "+" => first + second,
         "-" => first - second,
         "*" => first * second,
-        "/" if second == 0 => if first < 0 { 1 } else { -1 },
+        "/" if second == 0 => {
+            if first < 0 {
+                1
+            } else {
+                -1
+            }
+        }
         "/" => first / second,
         "%" if second == 0 => first,
         "%" => first % second,
@@ -93,9 +115,21 @@ fn value(term: &Term, pair: (i64, i64)) -> i64 {
     let of = |index: usize| value(&term.children[index], pair);
     let text = term.value().unwrap_or("");
     let made = match term.kind {
-        "name" => if text == "a" { pair.0 } else { pair.1 },
+        "name" => {
+            if text == "a" {
+                pair.0
+            } else {
+                pair.1
+            }
+        }
         "literal" => text.parse().expect("a number"),
-        "unary" => if text == "-" { -of(0) } else { !of(0) },
+        "unary" => {
+            if text == "-" {
+                -of(0)
+            } else {
+                !of(0)
+            }
+        }
         "cast" => of(0),
         "abs" => read(of(0), bits, true).abs(),
         "conditional" => of(if truth(&term.children[0], pair) { 1 } else { 2 }),
@@ -125,13 +159,22 @@ fn random_questions_are_answered_as_trying_every_value_answers_them() {
     for _ in 0..1_500 {
         let (known, asked_term) = (relation(&mut dice, 2), relation(&mut dice, 2));
         let known_terms = std::slice::from_ref(&known);
-        let (encoding, facts, asked) = question(known_terms, &asked_term, Options::default()).ok().expect("encodes");
+        let (encoding, facts, asked) = question(known_terms, &asked_term, Options::default(), &Work::new(WORK_LIMIT))
+            .ok()
+            .expect("encodes");
         for holds in [true, false] {
             let pairs = || (-8..8).flat_map(|a| (0..16).map(move |b| (a, b)));
             let can = pairs().any(|pair| truth(&known, pair) && truth(&asked_term, pair) == holds);
-            let expected = if can { Outcome::Satisfiable } else { Outcome::Unsatisfiable };
+            let expected = if can {
+                Outcome::Satisfiable
+            } else {
+                Outcome::Unsatisfiable
+            };
             let (outcome, model) = answered(&encoding, &facts, &asked, holds, STEPS);
-            assert!(outcome == expected && model.is_some() == can, "{known:?} {asked_term:?} {holds}: {outcome:?}");
+            assert!(
+                outcome == expected && model.is_some() == can,
+                "{known:?} {asked_term:?} {holds}: {outcome:?}"
+            );
             tally[usize::from(can)] += 1;
         }
     }
@@ -151,7 +194,10 @@ fn questions_about_single_bits_are_decided() {
     let mixed = made(">>>", made("^", int("h"), high()), whole(16));
     assert_eq!(decided(&[], &equal(mixed, high())), Verdict::True);
     let pinned = [equal(int("x"), whole(12)), equal(int("y"), whole(10))];
-    assert_eq!(decided(&pinned, &equal(made("&", int("x"), int("y")), whole(8))), Verdict::True);
+    assert_eq!(
+        decided(&pinned, &equal(made("&", int("x"), int("y")), whole(8))),
+        Verdict::True
+    );
     let byte = || name("a", 8, true);
     let square = made("<<", made("*", byte(), byte()), whole(2));
     assert_eq!(decided(&[], &not(equal(square, whole(32)))), Verdict::True);
@@ -160,10 +206,18 @@ fn questions_about_single_bits_are_decided() {
 #[test]
 fn a_number_without_limits_is_found_but_never_ruled_out() {
     let plain = || Term::new("name", Some("n"), Vec::new());
-    let far = |operator: &str| binary(operator, plain(), Term::new("literal", Some("9007199254740991"), Vec::new()));
+    let far = |operator: &str| {
+        binary(
+            operator,
+            plain(),
+            Term::new("literal", Some("9007199254740991"), Vec::new()),
+        )
+    };
     let known = [binary(">", plain(), name("x", 8, true))];
     for (claim, outcome) in [(far(">"), Outcome::Unknown), (far("<"), Outcome::Satisfiable)] {
-        let (encoding, facts, asked) = question(&known, &claim, Options::default()).ok().expect("encodes");
+        let (encoding, facts, asked) = question(&known, &claim, Options::default(), &Work::new(WORK_LIMIT))
+            .ok()
+            .expect("encodes");
         assert_eq!(answered(&encoding, &facts, &asked, true, STEPS).0, outcome);
     }
 }
@@ -171,7 +225,9 @@ fn a_number_without_limits_is_found_but_never_ruled_out() {
 /// Every one of `birds` sits in one of `holes`, no two in the same one.
 fn pigeons(birds: usize, holes: usize) -> Sat {
     let mut sat = Sat::new();
-    let sits: Vec<Vec<Lit>> = (0..birds).map(|_| (0..holes).map(|_| sat.variable()).collect()).collect();
+    let sits: Vec<Vec<Lit>> = (0..birds)
+        .map(|_| (0..holes).map(|_| sat.variable()).collect())
+        .collect();
     sits.iter().for_each(|bird| sat.require(bird));
     for hole in 0..holes {
         for bird in 0..birds {

@@ -40,7 +40,12 @@ pub struct Hit {
 }
 
 pub fn hit(pattern: &'static str, message: &str, priority: u8) -> Hit {
-    Hit { pattern, message: message.to_string(), priority, arguments: Vec::new() }
+    Hit {
+        pattern,
+        message: message.to_string(),
+        priority,
+        arguments: Vec::new(),
+    }
 }
 
 /// The findings of a digest named by its algorithm, such as `MD5` or `SHA-1`.
@@ -52,7 +57,12 @@ pub fn digest(name: &str) -> Option<Hit> {
         _ => return None,
     };
     let message = format!("This API {upper} ({family}) is not a recommended cryptographic hash function");
-    Some(Hit { pattern, message, priority, arguments: vec![upper] })
+    Some(Hit {
+        pattern,
+        message,
+        priority,
+        arguments: vec![upper],
+    })
 }
 
 const SAFE_MODES: &[&str] = &["/GCM/", "/CCM/", "/EAX/", "/OCB/", "/CWC/", "/GCM-SIV/"];
@@ -62,9 +72,15 @@ fn cipher(name: &str, found: &mut Vec<Hit>) {
     if !integral {
         found.push(hit(INTEGRITY, "The cipher does not provide data integrity", 1));
     }
-    let ecb = ["AES", "DES", "DESede"].iter().any(|block| name == *block || name.starts_with(&format!("{block}/ECB/")));
+    let ecb = ["AES", "DES", "DESede"]
+        .iter()
+        .any(|block| name == *block || name.starts_with(&format!("{block}/ECB/")));
     if ecb {
-        found.push(hit(ECB, "The cipher uses ECB mode, which provides poor confidentiality for encrypted data", 1));
+        found.push(hit(
+            ECB,
+            "The cipher uses ECB mode, which provides poor confidentiality for encrypted data",
+            1,
+        ));
     }
     if name.contains("/CBC/PKCS5Padding") {
         found.push(hit(ORACLE, "The cipher is susceptible to padding oracle attacks", 1));

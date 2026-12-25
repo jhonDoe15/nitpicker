@@ -10,13 +10,21 @@ const USER: &str = "class Prices { Shop shop; void go() { shop.open(); } }";
 fn unused(shop: &str, user: &str) -> Vec<String> {
     let root = scratch(&format!("forms-{}", RUNS.fetch_add(1, Ordering::Relaxed)));
     let inside = |code: &str| format!("package app; import java.util.*; {code}");
-    compile(&root, "core", &[("app/Shop.java", &inside(shop)), ("app/Prices.java", &inside(user))], &[]);
+    compile(
+        &root,
+        "core",
+        &[("app/Shop.java", &inside(shop)), ("app/Prices.java", &inside(user))],
+        &[],
+    );
     let request = json!({ "id": "core", "published": false, "sets": [set(&root, "main", "core")] });
     let built = build(&root, "inbox", &[request], json!([{ "id": "core" }]));
     let _ = std::fs::remove_dir_all(&root);
     let rows = built.report["findings"].as_array().expect("rows").clone();
     let symbol = |row: &Value| row["symbol"].as_str().expect("symbol").to_string();
-    rows.iter().filter(|row| row["rule"] == "coupling/unused-method").map(symbol).collect()
+    rows.iter()
+        .filter(|row| row["rule"] == "coupling/unused-method")
+        .map(symbol)
+        .collect()
 }
 
 fn wrong(forms: &[(&str, &str, &[&str])]) -> Vec<String> {
@@ -52,13 +60,21 @@ fn a_call_of_the_same_name_on_a_library_type_hides_nothing() {
 #[test]
 fn a_method_only_its_own_recursion_calls_is_reported() {
     let forms: [(&str, &str, &[&str]); 3] = [
-        ("on itself", "int down(int left) { return left == 0 ? 0 : down(left - 1); }", &["app.Shop#down(int)"]),
+        (
+            "on itself",
+            "int down(int left) { return left == 0 ? 0 : down(left - 1); }",
+            &["app.Shop#down(int)"],
+        ),
         (
             "on another object",
             "int down(Shop next, int left) { return left == 0 ? 0 : next.down(this, left - 1); }",
             &["app.Shop#down(Shop, int)"],
         ),
-        ("in a lambda", "void walk(List<Shop> all) { all.forEach(shop -> shop.walk(all)); }", &["app.Shop#walk(List)"]),
+        (
+            "in a lambda",
+            "void walk(List<Shop> all) { all.forEach(shop -> shop.walk(all)); }",
+            &["app.Shop#walk(List)"],
+        ),
     ];
     assert_eq!(wrong(&forms), Vec::<String>::new());
 }
@@ -67,7 +83,10 @@ fn a_method_only_its_own_recursion_calls_is_reported() {
 fn methods_that_only_call_each_other_are_reported() {
     let pair =
         "boolean even(int n) { return n == 0 || odd(n - 1); } boolean odd(int n) { return n != 0 && even(n - 1); }";
-    assert_eq!(wrong(&[("pair", pair, &["app.Shop#even(int)", "app.Shop#odd(int)"])]), Vec::<String>::new());
+    assert_eq!(
+        wrong(&[("pair", pair, &["app.Shop#even(int)", "app.Shop#odd(int)"])]),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

@@ -8,13 +8,29 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 const UNREAD: &[&str] = &[
-    "md", "markdown", "txt", "rst", "adoc", "svg", "map", "lock", "snap", "csv", "po", "example",
-    "png", "jpg", "jpeg", "gif", "webp", "avif", "ico", "woff", "woff2", "ttf", "otf", "pdf", "mp4", "webm", "zip",
-    "gz", "wasm",
+    "md", "markdown", "txt", "rst", "adoc", "svg", "map", "lock", "snap", "csv", "po", "example", "png", "jpg", "jpeg",
+    "gif", "webp", "avif", "ico", "woff", "woff2", "ttf", "otf", "pdf", "mp4", "webm", "zip", "gz", "wasm",
 ];
 const SETTINGS: &[&str] = &[
-    "yml", "yaml", "json", "jsonc", "json5", "toml", "tf", "tfvars", "hcl", "conf", "ini", "cfg", "properties", "sh",
-    "bash", "zsh", "tpl", "html", "mdx",
+    "yml",
+    "yaml",
+    "json",
+    "jsonc",
+    "json5",
+    "toml",
+    "tf",
+    "tfvars",
+    "hcl",
+    "conf",
+    "ini",
+    "cfg",
+    "properties",
+    "sh",
+    "bash",
+    "zsh",
+    "tpl",
+    "html",
+    "mdx",
 ];
 const PUBLIC: &[&str] = &["NEXT_PUBLIC_", "EXPO_PUBLIC_", "REACT_APP_", "PUBLIC_", "VITE_"];
 const PLATFORM: &[&str] = &[
@@ -22,7 +38,10 @@ const PLATFORM: &[&str] = &[
     "no", "debug", "otel", "java", "python", "docker", "google", "azure", "github", "ssl", "uv", "force",
 ];
 const ALIASES: &[(&str, &str)] = &[
-    ("langchain", "langsmith"), ("genai", "gemini"), ("generative", "gemini"), ("huggingface", "hf"),
+    ("langchain", "langsmith"),
+    ("genai", "gemini"),
+    ("generative", "gemini"),
+    ("huggingface", "hf"),
     ("lighthouse", "chrome"),
 ];
 const MOST_AROUND: usize = 200;
@@ -69,7 +88,10 @@ pub fn words(text: &str) -> impl Iterator<Item = (usize, &str)> {
 }
 
 fn around(text: &str, at: usize) -> (&str, &str) {
-    let mut start = text[..at].rfind('\n').map_or(0, |end| end + 1).max(at.saturating_sub(MOST_AROUND));
+    let mut start = text[..at]
+        .rfind('\n')
+        .map_or(0, |end| end + 1)
+        .max(at.saturating_sub(MOST_AROUND));
     while !text.is_char_boundary(start) {
         start += 1;
     }
@@ -86,7 +108,8 @@ fn piece(text: &str, at: usize, word: &str) -> Option<String> {
     let (before, after) = around(text, at);
     let after = &after[word.len().min(after.len())..];
     let written = |word: &str| {
-        word.bytes().all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+        word.bytes()
+            .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
             && word.bytes().any(|byte| byte.is_ascii_uppercase())
     };
     if before.contains("env_prefix") && word.ends_with('_') {
@@ -133,12 +156,17 @@ fn scanned<'k>(file: &File, keys: &HashMap<&str, &'k str>, own: &HashSet<String>
 
 fn own_words(repository: &Repository) -> HashSet<String> {
     let parts = repository.own_names().flat_map(|name| name.split(['@', '/']));
-    parts.filter(|part| !part.is_empty()).map(|part| part.to_ascii_lowercase().replace(['.', '-'], "")).collect()
+    parts
+        .filter(|part| !part.is_empty())
+        .map(|part| part.to_ascii_lowercase().replace(['.', '-'], ""))
+        .collect()
 }
 
 fn library_words(repository: &Repository) -> HashSet<String> {
     let parts = |name: &str| -> Vec<String> {
-        name.split(|letter: char| !letter.is_ascii_alphanumeric()).map(str::to_ascii_lowercase).collect()
+        name.split(|letter: char| !letter.is_ascii_alphanumeric())
+            .map(str::to_ascii_lowercase)
+            .collect()
     };
     let mut names: HashSet<String> = HashSet::new();
     let shipped = repository.libraries().map(|name| (name, true));
@@ -152,7 +180,11 @@ fn library_words(repository: &Repository) -> HashSet<String> {
         }
     }
     for (library, prefix) in ALIASES {
-        if repository.libraries().chain(repository.tools()).any(|name| name.contains(library)) {
+        if repository
+            .libraries()
+            .chain(repository.tools())
+            .any(|name| name.contains(library))
+        {
             names.insert((*prefix).to_string());
         }
     }
@@ -165,7 +197,11 @@ impl<'k> Mentions<'k> {
     pub fn read(repository: &Repository, keys: &HashSet<&'k str>) -> Mentions<'k> {
         let own = own_words(repository);
         let named: HashMap<&str, &'k str> = keys.iter().map(|key| (*key, *key)).collect();
-        let scanned: Vec<_> = repository.files.par_iter().map(|file| (file, scanned(file, &named, &own))).collect();
+        let scanned: Vec<_> = repository
+            .files
+            .par_iter()
+            .map(|file| (file, scanned(file, &named, &own)))
+            .collect();
         let mut files: HashMap<&'k str, Vec<String>> = HashMap::new();
         let mut pieces = HashSet::new();
         for (file, (found, written)) in scanned {
@@ -174,7 +210,11 @@ impl<'k> Mentions<'k> {
             }
             pieces.extend(written);
         }
-        Mentions { files, pieces, libraries: library_words(repository) }
+        Mentions {
+            files,
+            pieces,
+            libraries: library_words(repository),
+        }
     }
 
     pub fn reads(&self, schema: &str, key: &str) -> bool {
@@ -182,7 +222,10 @@ impl<'k> Mentions<'k> {
         let first = bare.split('_').next().unwrap_or(bare).to_ascii_lowercase();
         self.libraries.contains(&first)
             || (first.starts_with("pg") && first.len() > 2)
-            || self.files.get(key).is_some_and(|files| files.iter().any(|file| file != schema))
+            || self
+                .files
+                .get(key)
+                .is_some_and(|files| files.iter().any(|file| file != schema))
             || self.pieces.iter().any(|piece| {
                 (piece.ends_with('_') && key.starts_with(piece.as_str()))
                     || (piece.starts_with('_') && key.ends_with(piece.as_str()))

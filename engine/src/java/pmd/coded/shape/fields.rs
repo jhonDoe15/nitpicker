@@ -2,10 +2,24 @@
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::hit;
 
-const LITERALS: &[&str] = &["StringLiteral", "NumericLiteral", "CharLiteral", "BooleanLiteral", "NullLiteral"];
+const LITERALS: &[&str] = &[
+    "StringLiteral",
+    "NumericLiteral",
+    "CharLiteral",
+    "BooleanLiteral",
+    "NullLiteral",
+];
 const BODY_DECLARATIONS: &[&str] = &[
-    "MethodDeclaration", "ConstructorDeclaration", "CompactConstructorDeclaration", "FieldDeclaration", "Initializer",
-    "EnumConstant", "ClassDeclaration", "EnumDeclaration", "RecordDeclaration", "AnnotationTypeDeclaration",
+    "MethodDeclaration",
+    "ConstructorDeclaration",
+    "CompactConstructorDeclaration",
+    "FieldDeclaration",
+    "Initializer",
+    "EnumConstant",
+    "ClassDeclaration",
+    "EnumDeclaration",
+    "RecordDeclaration",
+    "AnnotationTypeDeclaration",
 ];
 
 /// The variable a name stands for, when it is a static field.
@@ -26,10 +40,17 @@ fn allowed(ctx: &Ctx, expr: u32) -> bool {
     }
     let array_length = name == "FieldAccess"
         && ctx.text(expr, "Name") == "length"
-        && ctx.nth(expr, 0).and_then(|on| ctx.type_of(on)).is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_)));
+        && ctx
+            .nth(expr, 0)
+            .and_then(|on| ctx.type_of(on))
+            .is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_)));
     if array_length {
-        let Some(on) = ctx.nth(expr, 0).filter(|on| ctx.is(*on, "VariableAccess")) else { return false };
-        let Some(variable) = ctx.usages().declaration(on) else { return false };
+        let Some(on) = ctx.nth(expr, 0).filter(|on| ctx.is(*on, "VariableAccess")) else {
+            return false;
+        };
+        let Some(variable) = ctx.usages().declaration(on) else {
+            return false;
+        };
         return ctx.flag(variable, "Field")
             && ctx.flag(variable, "Static")
             && initializer(ctx, variable).is_some_and(|value| ctx.flag(value, "CompileTimeConstant"));
@@ -38,13 +59,18 @@ fn allowed(ctx: &Ctx, expr: u32) -> bool {
         "VariableAccess" | "FieldAccess" => static_field(ctx, expr),
         "ArrayAllocation" => match ctx.kid(expr, "ArrayInitializer") {
             Some(initializer) => ctx.kids(initializer).is_empty(),
-            None => ctx.kid(expr, "ArrayType").and_then(|kind| ctx.kid(kind, "ArrayDimensions")).is_some_and(|dims| {
-                ctx.kids_named(dims, "ArrayDimExpr").all(|dim| {
-                    ctx.nth(dim, 0).is_some_and(|length| {
-                        ctx.is(length, "NumericLiteral") && ctx.flag(length, "IntLiteral") && ctx.whole(length, "ValueAsInt") == Some(0)
+            None => ctx
+                .kid(expr, "ArrayType")
+                .and_then(|kind| ctx.kid(kind, "ArrayDimensions"))
+                .is_some_and(|dims| {
+                    ctx.kids_named(dims, "ArrayDimExpr").all(|dim| {
+                        ctx.nth(dim, 0).is_some_and(|length| {
+                            ctx.is(length, "NumericLiteral")
+                                && ctx.flag(length, "IntLiteral")
+                                && ctx.whole(length, "ValueAsInt") == Some(0)
+                        })
                     })
-                })
-            }),
+                }),
         },
         "InfixExpression" => ctx.kids(expr).len() == 2 && ctx.kids(expr).iter().all(|operand| allowed(ctx, *operand)),
         _ => false,
@@ -52,14 +78,19 @@ fn allowed(ctx: &Ctx, expr: u32) -> bool {
 }
 
 fn initializer(ctx: &Ctx, variable: u32) -> Option<u32> {
-    let declarator = ctx.parent(variable).filter(|parent| ctx.is(*parent, "VariableDeclarator"))?;
+    let declarator = ctx
+        .parent(variable)
+        .filter(|parent| ctx.is(*parent, "VariableDeclarator"))?;
     ctx.kids(declarator).iter().copied().find(|kid| *kid != variable)
 }
 
 fn used_for_synchronization(ctx: &Ctx, variable: u32) -> bool {
     ctx.usages().of_variable(variable).iter().any(|usage| {
-        ctx.parent(*usage).is_some_and(|parent| ctx.is(parent, "SynchronizedStatement"))
-            && ctx.enclosing(*usage, BODY_DECLARATIONS).is_some_and(|owner| !body_static(ctx, owner))
+        ctx.parent(*usage)
+            .is_some_and(|parent| ctx.is(parent, "SynchronizedStatement"))
+            && ctx
+                .enclosing(*usage, BODY_DECLARATIONS)
+                .is_some_and(|owner| !body_static(ctx, owner))
     })
 }
 
@@ -82,8 +113,12 @@ pub fn final_field_could_be_static(ctx: &Ctx, out: &mut Vec<Hit>) {
             continue;
         }
         for declarator in ctx.kids_named(field, "VariableDeclarator") {
-            let Some(variable) = ctx.kid(declarator, "VariableId") else { continue };
-            let Some(value) = initializer(ctx, variable) else { continue };
+            let Some(variable) = ctx.kid(declarator, "VariableId") else {
+                continue;
+            };
+            let Some(value) = initializer(ctx, variable) else {
+                continue;
+            };
             if allowed(ctx, value) && !used_for_synchronization(ctx, variable) {
                 out.push(hit(variable));
             }

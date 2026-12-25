@@ -12,7 +12,11 @@ thread_local! {
 }
 
 fn known(name: &str) -> Option<u32> {
-    NUMBERS.read().unwrap_or_else(|held| held.into_inner()).get(name).copied()
+    NUMBERS
+        .read()
+        .unwrap_or_else(|held| held.into_inner())
+        .get(name)
+        .copied()
 }
 
 fn number(name: &str) -> u32 {
@@ -37,7 +41,10 @@ pub struct Name {
 
 impl Name {
     pub fn new(text: &str) -> Name {
-        Name { text: Own(Arc::from(text)), number: number(text) }
+        Name {
+            text: Own(Arc::from(text)),
+            number: number(text),
+        }
     }
 }
 

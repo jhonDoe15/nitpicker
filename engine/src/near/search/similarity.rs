@@ -21,7 +21,13 @@ pub fn searchable(tokens: Vec<u32>, skeleton: String, hashes: Vec<(bool, u32, u3
         *bag.entry(*token).or_insert(0) += 1;
         masks.entry(*token).or_insert_with(|| vec![0; words])[index >> 5] |= 1 << (index & 31);
     }
-    Searchable { tokens, bag, masks, skeleton, hashes }
+    Searchable {
+        tokens,
+        bag,
+        masks,
+        skeleton,
+        hashes,
+    }
 }
 
 pub fn partner_limit(size: usize) -> usize {
@@ -33,8 +39,15 @@ fn similar_enough(common: usize, left: usize, right: usize) -> bool {
 }
 
 fn bag_overlap(left: &HashMap<u32, usize>, right: &HashMap<u32, usize>) -> usize {
-    let (small, large) = if left.len() <= right.len() { (left, right) } else { (right, left) };
-    small.iter().map(|(token, count)| (*count).min(large.get(token).copied().unwrap_or(0))).sum()
+    let (small, large) = if left.len() <= right.len() {
+        (left, right)
+    } else {
+        (right, left)
+    };
+    small
+        .iter()
+        .map(|(token, count)| (*count).min(large.get(token).copied().unwrap_or(0)))
+        .sum()
 }
 
 fn lcs_length(left: &Searchable, tokens: &[u32]) -> usize {

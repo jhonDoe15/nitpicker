@@ -17,7 +17,10 @@ pub struct Entity {
 }
 
 const DECORATOR_ORMS: [(&str, &str); 2] = [("typeorm", "TypeORM"), ("@mikro-orm/*", "MikroORM")];
-const BASE_CLASS_ORMS: [(&str, &str, &str); 2] = [("sequelize", "Model", "Sequelize"), ("mongoose", "Document", "Mongoose")];
+const BASE_CLASS_ORMS: [(&str, &str, &str); 2] = [
+    ("sequelize", "Model", "Sequelize"),
+    ("mongoose", "Document", "Mongoose"),
+];
 const PRISMA: &str = "@prisma/client";
 const MONGOOSE_DOCUMENT: &str = "Document";
 const MONGOOSE_DOC_TYPE: usize = 2;
@@ -29,12 +32,24 @@ fn package_of_symbol(symbol: &Symbol) -> Option<String> {
 
 fn decorated_orm(types: &mut Types, symbol: &Symbol) -> Option<&'static str> {
     let classes = types.class_declarations(symbol);
-    DECORATOR_ORMS.iter().find(|(package, _)| classes.iter().any(|class| decorator_names(types, class, &[package]).iter().any(|name| name == "Entity"))).map(|(_, orm)| *orm)
+    DECORATOR_ORMS
+        .iter()
+        .find(|(package, _)| {
+            classes.iter().any(|class| {
+                decorator_names(types, class, &[package])
+                    .iter()
+                    .any(|name| name == "Entity")
+            })
+        })
+        .map(|(_, orm)| *orm)
 }
 
 fn base_class_orm(symbol: &Symbol) -> Option<&'static str> {
     let package = package_of_symbol(symbol);
-    BASE_CLASS_ORMS.iter().find(|(owner, name, _)| Some(*owner) == package.as_deref() && *name == symbol.name).map(|(_, _, orm)| *orm)
+    BASE_CLASS_ORMS
+        .iter()
+        .find(|(owner, name, _)| Some(*owner) == package.as_deref() && *name == symbol.name)
+        .map(|(_, _, orm)| *orm)
 }
 
 fn class_orm(types: &mut Types, kind: &Type) -> Option<&'static str> {
@@ -62,8 +77,12 @@ fn class_orm(types: &mut Types, kind: &Type) -> Option<&'static str> {
 }
 
 fn is_prisma_model(types: &mut Types, symbol: &Symbol) -> bool {
-    let Some(facts) = types.alias_facts(symbol) else { return false };
-    facts.top_level && package_of_symbol(symbol).as_deref() == Some(PRISMA) && (facts.literal || facts.default_selection)
+    let Some(facts) = types.alias_facts(symbol) else {
+        return false;
+    };
+    facts.top_level
+        && package_of_symbol(symbol).as_deref() == Some(PRISMA)
+        && (facts.literal || facts.default_selection)
 }
 
 fn payload_pattern() -> &'static Regex {
@@ -72,7 +91,11 @@ fn payload_pattern() -> &'static Regex {
 }
 
 fn prisma_payload_model(types: &mut Types, kind: &Type) -> Option<String> {
-    let first = if kind.flags & type_flags::OBJECT == 0 { None } else { types.properties(kind).into_iter().next() };
+    let first = if kind.flags & type_flags::OBJECT == 0 {
+        None
+    } else {
+        types.properties(kind).into_iter().next()
+    };
     let declaration = first.as_ref()?.declarations.first()?.clone();
     let (alias, file) = types.enclosing_alias(&declaration)?;
     let model = payload_pattern().captures(&alias)?.get(1)?.as_str().to_string();
@@ -81,29 +104,56 @@ fn prisma_payload_model(types: &mut Types, kind: &Type) -> Option<String> {
 
 fn entity_name(types: &mut Types, kind: &Type, orm: &str) -> Option<String> {
     let symbol = types.symbol(kind)?;
-    if orm != "Mongoose" || symbol.name != MONGOOSE_DOCUMENT || package_of_symbol(&symbol).as_deref() != Some("mongoose") {
+    if orm != "Mongoose"
+        || symbol.name != MONGOOSE_DOCUMENT
+        || package_of_symbol(&symbol).as_deref() != Some("mongoose")
+    {
         return Some(symbol.name.clone());
     }
-    let arguments = if Types::is_reference(kind) && kind.flags & type_flags::OBJECT != 0 { types.type_arguments(kind) } else { Vec::new() };
-    let model = arguments.get(MONGOOSE_DOC_TYPE).and_then(|argument| types.symbol(argument));
-    Some(model.filter(|model| !model.name.starts_with("__")).map_or(symbol.name.clone(), |model| model.name.clone()))
+    let arguments = if Types::is_reference(kind) && kind.flags & type_flags::OBJECT != 0 {
+        types.type_arguments(kind)
+    } else {
+        Vec::new()
+    };
+    let model = arguments
+        .get(MONGOOSE_DOC_TYPE)
+        .and_then(|argument| types.symbol(argument));
+    Some(
+        model
+            .filter(|model| !model.name.starts_with("__"))
+            .map_or(symbol.name.clone(), |model| model.name.clone()),
+    )
 }
 
 fn entity_of(types: &mut Types, kind: &Type) -> Option<Entity> {
     if let Some(alias) = types.alias_symbol(kind)
         && is_prisma_model(types, &alias)
     {
-        return Some(Entity { name: alias.name, orm: "Prisma" });
+        return Some(Entity {
+            name: alias.name,
+            orm: "Prisma",
+        });
     }
     if let Some(model) = prisma_payload_model(types, kind) {
-        return Some(Entity { name: model, orm: "Prisma" });
+        return Some(Entity {
+            name: model,
+            orm: "Prisma",
+        });
     }
-    let orm = if kind.flags & type_flags::OBJECT == 0 { None } else { class_orm(types, kind) }?;
-    Some(Entity { name: entity_name(types, kind, orm)?, orm })
+    let orm = if kind.flags & type_flags::OBJECT == 0 {
+        None
+    } else {
+        class_orm(types, kind)
+    }?;
+    Some(Entity {
+        name: entity_name(types, kind, orm)?,
+        orm,
+    })
 }
 
 pub fn entities_in(types: &mut Types, kind: &Type) -> Vec<Entity> {
     let mut found = find_in_type(types, kind, entity_of);
-    found.sort_by(|left, right| compare_utf16(&left.name, &right.name).then_with(|| compare_utf16(left.orm, right.orm)));
+    found
+        .sort_by(|left, right| compare_utf16(&left.name, &right.name).then_with(|| compare_utf16(left.orm, right.orm)));
     found
 }

@@ -9,11 +9,11 @@ mod values;
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::INVOKESTATIC;
 use crate::java::bytecode::pool::Member;
-use crate::java::effects::races::beans;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{Program, is_abstract};
 use crate::java::effects::kinds::summaries::{Call, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, MESSAGE, REMOTE};
+use crate::java::effects::races::beans;
 use crate::java::effects::report::Report;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -42,19 +42,33 @@ fn static_context(flow: &MethodFlow) -> bool {
         Some(rest) => rest.split('$').next(),
         None => name.split_once("$lambda").map(|(outer, _)| outer),
     };
-    let Some(outer) = written_in else { return flow.def().access & ACC_STATIC != 0 };
+    let Some(outer) = written_in else {
+        return flow.def().access & ACC_STATIC != 0;
+    };
     match outer {
         "static" => true,
         "new" => false,
         _ => {
-            let mut same = flow.owner.class.methods.iter().filter(|method| *method.name == *outer).peekable();
+            let mut same = flow
+                .owner
+                .class
+                .methods
+                .iter()
+                .filter(|method| *method.name == *outer)
+                .peekable();
             same.peek().is_some() && same.all(|method| method.access & ACC_STATIC != 0)
         }
     }
 }
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
-    let mut access = Access { program, summaries, through: HashMap::new(), open: HashSet::new(), cut: false };
+    let mut access = Access {
+        program,
+        summaries,
+        through: HashMap::new(),
+        open: HashSet::new(),
+        cut: false,
+    };
     for flow in program.all() {
         let component = beans::stereotype(&program.index, &flow.owner.class);
         if flow.external || !component || !flow.analyzed() || static_context(&flow) {
@@ -62,12 +76,20 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
         }
         for index in 0..flow.len() {
             let Some(call) = flow.call(index) else { continue };
-            let Some((kind, path)) = access.io(&flow, index, call) else { continue };
-            let Some(holder) = access.holder(&flow, index, call) else { continue };
+            let Some((kind, path)) = access.io(&flow, index, call) else {
+                continue;
+            };
+            let Some(holder) = access.holder(&flow, index, call) else {
+                continue;
+            };
             let holder = holder.replace(['/', '$'], ".");
             let holder = holder.rsplit('.').next().unwrap_or_default().to_string();
             let detail = format!("{}|{}", flow.name, path.join(">"));
-            let extra = vec![("holder", holder.into()), ("kind", kind.into()), ("path", (*path).clone().into())];
+            let extra = vec![
+                ("holder", holder.into()),
+                ("kind", kind.into()),
+                ("path", (*path).clone().into()),
+            ];
             report.add(RULE, &flow, index, detail, extra);
         }
     }
@@ -75,9 +97,15 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
 
 impl Access<'_> {
     fn io(&self, flow: &Rc<MethodFlow>, index: usize, call: &Arc<Member>) -> Option<(&'static str, Rc<Vec<String>>)> {
-        let site = Call { flow: flow.clone(), index, target: call.clone() };
+        let site = Call {
+            flow: flow.clone(),
+            index,
+            target: call.clone(),
+        };
         let sum = self.summaries.at(self.program, &site);
-        KINDS.iter().find_map(|kind| sum.get(kind).map(|path| (*kind, path.clone())))
+        KINDS
+            .iter()
+            .find_map(|kind| sum.get(kind).map(|path| (*kind, path.clone())))
     }
 
     /// The other class of the build whose static member gives the call its I/O.
@@ -124,7 +152,9 @@ impl Access<'_> {
             self.cut = true;
             return false;
         }
-        let Some(body) = self.body(call).filter(|body| body.analyzed()) else { return false };
+        let Some(body) = self.body(call).filter(|body| body.analyzed()) else {
+            return false;
+        };
         let before = std::mem::replace(&mut self.cut, false);
         self.open.insert(key.clone());
         let found = (0..body.len()).any(|at| self.site(&body, at, held, depth));

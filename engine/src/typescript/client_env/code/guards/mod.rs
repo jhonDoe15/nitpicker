@@ -24,7 +24,11 @@ enum Side {
 
 impl Side {
     fn other(self) -> Side {
-        if self == Side::Browser { Side::Server } else { Side::Browser }
+        if self == Side::Browser {
+            Side::Server
+        } else {
+            Side::Browser
+        }
     }
 }
 
@@ -68,7 +72,11 @@ fn is_process_type(expression: &Expression) -> bool {
 fn compared_side(module: &Module, one: &Expression, other: &Expression, aliases: usize) -> Option<Side> {
     let value = literal(other);
     if is_process_type(one) {
-        return Some(if is_undefined(other) { Side::Browser } else { Side::Server });
+        return Some(if is_undefined(other) {
+            Side::Browser
+        } else {
+            Side::Server
+        });
     }
     if let Some(value) = value.as_deref().filter(|_| !is_browser_global(one)) {
         let Expression::StaticMemberExpression(member) = one.get_inner_expression() else {
@@ -81,7 +89,11 @@ fn compared_side(module: &Module, one: &Expression, other: &Expression, aliases:
         };
     }
     if is_browser_global(one) {
-        return if is_undefined(other) { Some(Side::Server) } else { Some(Side::Browser) };
+        return if is_undefined(other) {
+            Some(Side::Server)
+        } else {
+            Some(Side::Browser)
+        };
     }
     match other.get_inner_expression() {
         Expression::BooleanLiteral(truth) => {
@@ -125,7 +137,9 @@ fn side(module: &Module, test: &Expression, aliases: usize) -> Option<Side> {
             _ => None,
         },
         Expression::Identifier(identifier) => {
-            let init = (aliases < MAX_ALIASES).then(|| module.initializer(identifier)).flatten();
+            let init = (aliases < MAX_ALIASES)
+                .then(|| module.initializer(identifier))
+                .flatten();
             let request = matches!(identifier.name.as_str(), "req" | "request").then_some(Side::Server);
             init.and_then(|init| side(module, init, aliases + 1))
                 .or_else(|| names::of_value(module, identifier))
@@ -168,7 +182,10 @@ pub fn leaves(statement: &Statement) -> bool {
         Statement::IfStatement(branch) => leaves(&branch.consequent) && branch.alternate.as_ref().is_some_and(leaves),
         Statement::TryStatement(attempt) => {
             attempt.block.body.last().is_some_and(leaves)
-                && attempt.handler.as_ref().is_none_or(|handler| handler.body.body.last().is_some_and(leaves))
+                && attempt
+                    .handler
+                    .as_ref()
+                    .is_none_or(|handler| handler.body.body.last().is_some_and(leaves))
         }
         _ => false,
     }
@@ -187,18 +204,21 @@ fn asserts_server(module: &Module, expression: &Expression) -> bool {
 
 /// An earlier `if (typeof window !== 'undefined') return` of the same block.
 fn left_before(module: &Module, statements: &[Statement], span: Span) -> bool {
-    statements.iter().take_while(|statement| statement.span().end <= span.start).any(|statement| match statement {
-        Statement::IfStatement(branch) => {
-            let browser_leaves = side(module, &branch.test, 0) == Some(Side::Browser)
-                && !is_joined(module, &branch.test)
-                && leaves(&branch.consequent);
-            let server_stays = side(module, &branch.test, 0) == Some(Side::Server)
-                && branch.alternate.as_ref().is_some_and(|other| leaves(other));
-            browser_leaves || server_stays
-        }
-        Statement::ExpressionStatement(plain) => asserts_server(module, &plain.expression),
-        _ => false,
-    })
+    statements
+        .iter()
+        .take_while(|statement| statement.span().end <= span.start)
+        .any(|statement| match statement {
+            Statement::IfStatement(branch) => {
+                let browser_leaves = side(module, &branch.test, 0) == Some(Side::Browser)
+                    && !is_joined(module, &branch.test)
+                    && leaves(&branch.consequent);
+                let server_stays = side(module, &branch.test, 0) == Some(Side::Server)
+                    && branch.alternate.as_ref().is_some_and(|other| leaves(other));
+                browser_leaves || server_stays
+            }
+            Statement::ExpressionStatement(plain) => asserts_server(module, &plain.expression),
+            _ => false,
+        })
 }
 
 /// The test also asks something else, so its opposite says nothing about where the code runs.
@@ -219,9 +239,11 @@ fn only_on_server(module: &Module, above: AstKind, span: Span) -> bool {
         None => false,
     };
     match above {
-        AstKind::IfStatement(branch) => {
-            branches(&branch.test, branch.consequent.span(), branch.alternate.as_ref().map(|other| other.span()))
-        }
+        AstKind::IfStatement(branch) => branches(
+            &branch.test,
+            branch.consequent.span(),
+            branch.alternate.as_ref().map(|other| other.span()),
+        ),
         AstKind::ConditionalExpression(choice) => {
             branches(&choice.test, choice.consequent.span(), Some(choice.alternate.span()))
         }
@@ -233,7 +255,9 @@ fn only_on_server(module: &Module, above: AstKind, span: Span) -> bool {
             LogicalOperator::Coalesce => false,
         },
         AstKind::FunctionBody(body) => {
-            body.directives.iter().any(|directive| directive.directive.as_str() == "use server")
+            body.directives
+                .iter()
+                .any(|directive| directive.directive.as_str() == "use server")
                 || left_before(module, &body.statements, span)
         }
         AstKind::BlockStatement(block) => left_before(module, &block.body, span),

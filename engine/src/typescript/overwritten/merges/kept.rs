@@ -51,6 +51,9 @@ impl<'b> Sought<'_, 'b> {
             "Object.assign" | "Reflect.set" | "Reflect.deleteProperty"
         );
         let target = call.arguments.first().and_then(Argument::as_expression);
-        writes && target.and_then(|target| self.inputs.path(target)).is_some_and(|path| self.path.starts_with(&path))
+        writes
+            && target
+                .and_then(|target| self.inputs.path(target))
+                .is_some_and(|path| self.path.starts_with(&path))
     }
 }

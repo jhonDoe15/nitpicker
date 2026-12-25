@@ -32,11 +32,19 @@ pub fn has_trailing_separator(path: &str) -> bool {
 }
 
 pub fn with_trailing_separator(path: &str) -> String {
-    if has_trailing_separator(path) { path.to_string() } else { format!("{path}/") }
+    if has_trailing_separator(path) {
+        path.to_string()
+    } else {
+        format!("{path}/")
+    }
 }
 
 fn without_trailing_separator(path: &str) -> &str {
-    if path.len() > 1 && has_trailing_separator(path) { &path[..path.len() - 1] } else { path }
+    if path.len() > 1 && has_trailing_separator(path) {
+        &path[..path.len() - 1]
+    } else {
+        path
+    }
 }
 
 pub fn combine(base: &str, relative: &str) -> String {
@@ -86,8 +94,14 @@ fn reduced(parts: Vec<String>) -> Vec<String> {
 }
 
 pub fn from_components(parts: &[String]) -> String {
-    let Some((root, rest)) = parts.split_first() else { return String::new() };
-    let root = if root.is_empty() { String::new() } else { with_trailing_separator(root) };
+    let Some((root, rest)) = parts.split_first() else {
+        return String::new();
+    };
+    let root = if root.is_empty() {
+        String::new()
+    } else {
+        with_trailing_separator(root)
+    };
     format!("{root}{}", rest.join("/"))
 }
 
@@ -107,7 +121,11 @@ fn simple(path: &str) -> Option<String> {
 }
 
 fn without_trailing(path: String) -> String {
-    if path.len() > 1 && has_trailing_separator(&path) { path[..path.len() - 1].to_string() } else { path }
+    if path.len() > 1 && has_trailing_separator(&path) {
+        path[..path.len() - 1].to_string()
+    } else {
+        path
+    }
 }
 
 /// `getNormalizedAbsolutePath`, step by step as the compiler writes it, separators and all.
@@ -121,7 +139,11 @@ pub fn absolute(path: &str, base: &str) -> String {
         slashes(path)
     };
     if let Some(simple) = simple(&path) {
-        return if simple.len() > root { without_trailing(simple) } else { simple };
+        return if simple.len() > root {
+            without_trailing(simple)
+        } else {
+            simple
+        };
     }
     let bytes = path.as_bytes();
     let length = bytes.len();
@@ -136,7 +158,11 @@ pub fn absolute(path: &str, base: &str) -> String {
             normalized.get_or_insert_with(|| path[..start.saturating_sub(1)].to_string());
             start = index;
         }
-        let end = bytes.iter().skip(index + 1).position(|byte| *byte == b'/').map_or(length, |found| found + index + 1);
+        let end = bytes
+            .iter()
+            .skip(index + 1)
+            .position(|byte| *byte == b'/')
+            .map_or(length, |found| found + index + 1);
         let segment = &path[start..end];
         if segment == "." {
             normalized.get_or_insert_with(|| path[..up_to].to_string());
@@ -172,7 +198,13 @@ pub fn absolute(path: &str, base: &str) -> String {
         }
         index = end + 1;
     }
-    normalized.unwrap_or_else(|| if length > root { without_trailing(path.clone()) } else { path.clone() })
+    normalized.unwrap_or_else(|| {
+        if length > root {
+            without_trailing(path.clone())
+        } else {
+            path.clone()
+        }
+    })
 }
 
 /// `normalizePath`: `.` and `..` reduced; a trailing separator stays.
@@ -182,7 +214,11 @@ pub fn normalize(path: &str) -> String {
         return simple;
     }
     let found = absolute(&path, "");
-    if !found.is_empty() && has_trailing_separator(&path) { with_trailing_separator(&found) } else { found }
+    if !found.is_empty() && has_trailing_separator(&path) {
+        with_trailing_separator(&found)
+    } else {
+        found
+    }
 }
 
 pub fn directory(path: &str) -> String {
@@ -219,11 +255,13 @@ pub fn contains(parent: &str, child: &str) -> bool {
     let parent = reduced(components(parent));
     let child = reduced(components(child));
     child.len() >= parent.len()
-        && parent
-            .iter()
-            .zip(&child)
-            .enumerate()
-            .all(|(index, (one, other))| if index == 0 { one.eq_ignore_ascii_case(other) } else { one == other })
+        && parent.iter().zip(&child).enumerate().all(|(index, (one, other))| {
+            if index == 0 {
+                one.eq_ignore_ascii_case(other)
+            } else {
+                one == other
+            }
+        })
 }
 
 pub fn file_exists(path: &str) -> bool {
@@ -241,7 +279,13 @@ pub fn relative(from: &str, to: &str) -> String {
     if from.first() != to.first() {
         return from_components(&to);
     }
-    let shared = from.iter().zip(&to).skip(1).take_while(|(one, other)| one == other).count() + 1;
+    let shared = from
+        .iter()
+        .zip(&to)
+        .skip(1)
+        .take_while(|(one, other)| one == other)
+        .count()
+        + 1;
     let ups = std::iter::repeat_n("..".to_string(), from.len() - shared);
     ups.chain(to[shared..].iter().cloned()).collect::<Vec<_>>().join("/")
 }
@@ -251,7 +295,9 @@ pub fn read_text(path: &str) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
     let units = |high: usize| -> String {
         let pairs = bytes[2..].chunks_exact(2);
-        let codes: Vec<u16> = pairs.map(|pair| u16::from(pair[high]) << 8 | u16::from(pair[1 - high])).collect();
+        let codes: Vec<u16> = pairs
+            .map(|pair| u16::from(pair[high]) << 8 | u16::from(pair[1 - high]))
+            .collect();
         String::from_utf16_lossy(&codes)
     };
     Some(match bytes.as_slice() {

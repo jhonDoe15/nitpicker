@@ -15,7 +15,11 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 const ALWAYS_IN_MEMORY: &[&str] = &[
-    "java/lang/CharSequence", "java/lang/Comparable", "java/lang/Enum", "java/lang/Number", "java/util/Map$Entry",
+    "java/lang/CharSequence",
+    "java/lang/Comparable",
+    "java/lang/Enum",
+    "java/lang/Number",
+    "java/util/Map$Entry",
 ];
 
 pub struct Reading<'a> {
@@ -27,7 +31,12 @@ pub struct Reading<'a> {
 
 impl<'a> Reading<'a> {
     pub fn new(program: &'a Program) -> Reading<'a> {
-        Reading { program, fields: HashSet::new(), values: HashSet::new(), in_field: false }
+        Reading {
+            program,
+            fields: HashSet::new(),
+            values: HashSet::new(),
+            in_field: false,
+        }
     }
 
     pub fn receiver_free(&self, target: &Member) -> bool {
@@ -42,15 +51,20 @@ impl<'a> Reading<'a> {
     }
 
     fn given_in_memory(&mut self, flow: &MethodFlow, at: usize, call: &Member) -> bool {
-        descriptor::arguments(&call.desc).iter().enumerate().all(|(position, kind)| {
-            let replaceable = descriptor::object_name(kind).is_some_and(|name| self.replaceable(name));
-            !replaceable || self.made(flow, flow.argument(at, position))
-        })
+        descriptor::arguments(&call.desc)
+            .iter()
+            .enumerate()
+            .all(|(position, kind)| {
+                let replaceable = descriptor::object_name(kind).is_some_and(|name| self.replaceable(name));
+                !replaceable || self.made(flow, flow.argument(at, position))
+            })
     }
 
     fn replaceable(&self, name: &str) -> bool {
         let header = self.program.index.header(name);
-        let open = header.class().is_none_or(|class| class.access & (ACC_INTERFACE | ACC_ABSTRACT) != 0);
+        let open = header
+            .class()
+            .is_none_or(|class| class.access & (ACC_INTERFACE | ACC_ABSTRACT) != 0);
         open && !ALWAYS_IN_MEMORY.contains(&name)
     }
 
@@ -86,7 +100,12 @@ impl<'a> Reading<'a> {
     }
 
     fn constructed(&mut self, flow: &MethodFlow, at: usize) -> bool {
-        let made_here = |init: usize| Origins::new(flow).identity(flow.receiver(init)).terminals.contains(at as u32);
+        let made_here = |init: usize| {
+            Origins::new(flow)
+                .identity(flow.receiver(init))
+                .terminals
+                .contains(at as u32)
+        };
         (at..flow.len()).all(|init| match flow.call(init) {
             Some(call) if &*call.name == "<init>" && made_here(init) => self.given_in_memory(flow, init, call),
             _ => true,
@@ -94,7 +113,9 @@ impl<'a> Reading<'a> {
     }
 
     fn field(&mut self, field: &Member) -> bool {
-        let Some(owner) = self.program.index.node(&field.owner) else { return false };
+        let Some(owner) = self.program.index.node(&field.owner) else {
+            return false;
+        };
         if !stored_only_by_its_class(&owner.class, field) {
             return false;
         }
@@ -104,7 +125,11 @@ impl<'a> Reading<'a> {
         let home = top(&field.owner);
         let program = self.program;
         let mut stores = 0;
-        let classes = program.index.project_classes().iter().filter(|class| top(&class.class.name) == home);
+        let classes = program
+            .index
+            .project_classes()
+            .iter()
+            .filter(|class| top(&class.class.name) == home);
         for (class, method) in classes.flat_map(methods) {
             let flow = program.flow(class, method);
             for at in (0..flow.len()).filter(|at| stores_to(&flow, *at, field)) {
@@ -135,5 +160,8 @@ fn stored_only_by_its_class(class: &ClassFile, field: &Member) -> bool {
 
 fn stores_to(flow: &MethodFlow, at: usize, field: &Member) -> bool {
     let stores = flow.is(at, PUTFIELD) || flow.is(at, PUTSTATIC);
-    stores && flow.field(at).is_some_and(|found| found.owner == field.owner && found.name == field.name)
+    stores
+        && flow
+            .field(at)
+            .is_some_and(|found| found.owner == field.owner && found.name == field.name)
 }

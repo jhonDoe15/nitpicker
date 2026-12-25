@@ -62,7 +62,7 @@ function declaratorRoute(route: Route, declarator: TSESTree.VariableDeclarator):
   return declarator.init === null ? undefined : { ...route, node: declarator.init };
 }
 
-function nameRoute(route: Route, name: TSESTree.Node): Route | undefined {
+export function nameRoute(route: Route, name: TSESTree.Node): Route | undefined {
   const declared = declarationOf(route.module, name);
   if (declared === undefined || 'package' in declared) {
     return undefined;
@@ -87,7 +87,7 @@ function holderRoute(route: Route, holder: TSESTree.Node): Route | undefined {
     : undefined;
 }
 
-function patternRoute(route: Route): Route | undefined {
+export function patternRoute(route: Route): Route | undefined {
   const { parent } = route.node;
   const annotation = annotationOf(route.node);
   return annotation === undefined

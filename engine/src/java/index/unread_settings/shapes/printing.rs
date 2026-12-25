@@ -10,7 +10,19 @@ const LOGGERS: [&str; 4] = [
     "java/util/logging/Logger",
 ];
 const LEVELS: [&str; 14] = [
-    "trace", "debug", "info", "warn", "error", "fatal", "log", "severe", "warning", "config", "fine", "finer", "finest",
+    "trace",
+    "debug",
+    "info",
+    "warn",
+    "error",
+    "fatal",
+    "log",
+    "severe",
+    "warning",
+    "config",
+    "fine",
+    "finer",
+    "finest",
     "getLogger",
 ];
 
@@ -26,16 +38,20 @@ fn only_prints(method: &Method) -> bool {
     let Some(code) = method.code.as_ref().filter(|_| is_action) else {
         return false;
     };
-    code.nodes.iter().filter_map(|node| node.insn()).all(|insn| match &insn.operand {
-        Operand::Field(_) => !matches!(insn.opcode, opcodes::PUTFIELD | opcodes::PUTSTATIC),
-        Operand::Method(member) => {
-            let getter = member.desc.starts_with("()") && !member.desc.ends_with(")V");
-            let named = member.name.starts_with("get") || member.name.starts_with("is") || &*member.name == "toString";
-            let logs = LOGGERS.contains(&&*member.owner) && LEVELS.contains(&&*member.name);
-            let text = TEXT.iter().any(|known| member.owner.starts_with(known));
-            text || logs || (getter && named) || &*member.name == "valueOf"
-        }
-        Operand::Dynamic(call) => &*call.bootstrap.member.owner == "java/lang/invoke/StringConcatFactory",
-        _ => true,
-    })
+    code.nodes
+        .iter()
+        .filter_map(|node| node.insn())
+        .all(|insn| match &insn.operand {
+            Operand::Field(_) => !matches!(insn.opcode, opcodes::PUTFIELD | opcodes::PUTSTATIC),
+            Operand::Method(member) => {
+                let getter = member.desc.starts_with("()") && !member.desc.ends_with(")V");
+                let named =
+                    member.name.starts_with("get") || member.name.starts_with("is") || &*member.name == "toString";
+                let logs = LOGGERS.contains(&&*member.owner) && LEVELS.contains(&&*member.name);
+                let text = TEXT.iter().any(|known| member.owner.starts_with(known));
+                text || logs || (getter && named) || &*member.name == "valueOf"
+            }
+            Operand::Dynamic(call) => &*call.bootstrap.member.owner == "java/lang/invoke/StringConcatFactory",
+            _ => true,
+        })
 }

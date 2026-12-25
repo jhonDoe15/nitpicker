@@ -190,7 +190,7 @@ describe('pmdRulesets with a project ruleset', () => {
       ];
 
       const rulesets = pmdRulesets(plan, environment, {
-        run: engineWriting({ findings, syntaxErrorFiles: [] }, started),
+        run: engineWriting({ findings, unparsed: [] }, started),
         loadCheck: loadsFine,
         log,
       });
@@ -218,7 +218,7 @@ describe('pmdRulesets with a project ruleset', () => {
     const { lines, log } = logged();
 
     const rulesets = pmdRulesets(plan, environment, {
-      run: engineWriting({ findings, syntaxErrorFiles: [broken] }, []),
+      run: engineWriting({ findings, unparsed: [broken] }, []),
       loadCheck: loadsFine,
       log,
     });

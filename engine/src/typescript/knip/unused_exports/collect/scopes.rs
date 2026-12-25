@@ -52,19 +52,34 @@ impl Scopes {
         match pattern {
             BindingPattern::BindingIdentifier(id) => self.hide(id.name.as_str(), range),
             BindingPattern::ObjectPattern(object) => {
-                object.properties.iter().for_each(|property| self.hide_pattern(&property.value, range));
-                object.rest.iter().for_each(|rest| self.hide_pattern(&rest.argument, range));
+                object
+                    .properties
+                    .iter()
+                    .for_each(|property| self.hide_pattern(&property.value, range));
+                object
+                    .rest
+                    .iter()
+                    .for_each(|rest| self.hide_pattern(&rest.argument, range));
             }
             BindingPattern::ArrayPattern(array) => {
-                array.elements.iter().flatten().for_each(|element| self.hide_pattern(element, range));
-                array.rest.iter().for_each(|rest| self.hide_pattern(&rest.argument, range));
+                array
+                    .elements
+                    .iter()
+                    .flatten()
+                    .for_each(|element| self.hide_pattern(element, range));
+                array
+                    .rest
+                    .iter()
+                    .for_each(|rest| self.hide_pattern(&rest.argument, range));
             }
             BindingPattern::AssignmentPattern(assigned) => self.hide_pattern(&assigned.left, range),
         }
     }
 
     pub(super) fn hides(&self, name: &str, at: u32) -> bool {
-        self.hidden.get(name).is_some_and(|ranges| ranges.iter().any(|range| range.start <= at && at <= range.end))
+        self.hidden
+            .get(name)
+            .is_some_and(|ranges| ranges.iter().any(|range| range.start <= at && at <= range.end))
     }
 }
 

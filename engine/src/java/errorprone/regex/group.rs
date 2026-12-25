@@ -3,7 +3,16 @@ use super::parse::{Item, Kind, Parser, digit, is, letter};
 use super::study::{Node, bounded};
 use super::{COMMENTS, Parsed, fail};
 
-const FLAG_LETTERS: &[(char, u32)] = &[('i', 2), ('d', 1), ('m', 8), ('s', 32), ('u', 64), ('c', 128), ('x', COMMENTS), ('U', 320)];
+const FLAG_LETTERS: &[(char, u32)] = &[
+    ('i', 2),
+    ('d', 1),
+    ('m', 8),
+    ('s', 32),
+    ('u', 64),
+    ('c', 128),
+    ('x', COMMENTS),
+    ('U', 320),
+];
 
 enum Shape {
     Capturing,
@@ -75,7 +84,10 @@ impl Parser {
                         let name = self.group_name()?;
                         if self.names.contains(&name) {
                             let shown: String = name.iter().filter_map(|c| char::from_u32(*c)).collect();
-                            return fail(format!("Named capturing group <{shown}> is already defined"), self.at - 1);
+                            return fail(
+                                format!("Named capturing group <{shown}> is already defined"),
+                                self.at - 1,
+                            );
                         }
                         self.names.push(name);
                         Shape::Capturing

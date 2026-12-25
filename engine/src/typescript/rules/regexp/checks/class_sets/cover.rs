@@ -15,15 +15,23 @@ pub struct Cover {
 impl Cover {
     /// The cover of the characters and of the elements not yet reported, each of which is one of the elements.
     pub fn new(run: &Run, elements: &[Id], reported: &[Id], characters: &UnicodeSet) -> Cover {
-        let sets: Vec<Rc<UnicodeSet>> =
-            elements.iter().filter(|at| !reported.contains(at)).map(|at| run.analysis.set(*at)).collect();
-        let max = sets.iter().fold(characters.chars.max, |max, set| max.max(set.chars.max));
+        let sets: Vec<Rc<UnicodeSet>> = elements
+            .iter()
+            .filter(|at| !reported.contains(at))
+            .map(|at| run.analysis.set(*at))
+            .collect();
+        let max = sets
+            .iter()
+            .fold(characters.chars.max, |max, set| max.max(set.chars.max));
         let twice = CharSet::covered_twice(max, sets.iter().map(|set| &set.chars));
         let mut counts: BTreeMap<&Vec<u32>, usize> = BTreeMap::new();
         for word in sets.iter().flat_map(|set| set.words.iter()) {
             *counts.entry(word).or_default() += 1;
         }
-        let twice_words = counts.into_iter().filter(|(_, count)| *count >= 2).map(|(word, _)| word.clone());
+        let twice_words = counts
+            .into_iter()
+            .filter(|(_, count)| *count >= 2)
+            .map(|(word, _)| word.clone());
         Cover {
             chars: characters.chars.union(&twice),
             words: characters.words.iter().cloned().chain(twice_words).collect(),

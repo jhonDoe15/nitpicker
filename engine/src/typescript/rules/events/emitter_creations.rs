@@ -1,9 +1,9 @@
 //! `emitter-creations.mts` without type information: where an expression creates an emitter nobody listens to yet.
-use crate::typescript::rules::patterns::syntax::string_value;
 use super::emitter_modules::{EMITTER_SOURCES, Modules, is_chainable_method, is_listen_method};
 use super::names::Env;
 use super::names::bindings::{imported_function, is_module_value};
 use super::names::resolve::{is_call, member_name, resolve_constant, unwrapped};
+use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::support::view::Node;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -53,8 +53,13 @@ fn chained_calls(node: Node) -> Vec<Node> {
     let mut chain = vec![unwrapped(node)];
     loop {
         let current = *chain.last().unwrap_or(&node);
-        let callee = current.node("callee").filter(|callee| current.is("CallExpression") && callee.is("MemberExpression"));
-        match callee.filter(|callee| is_chainable_method(member_name(*callee).as_deref())).and_then(|callee| callee.node("object")) {
+        let callee = current
+            .node("callee")
+            .filter(|callee| current.is("CallExpression") && callee.is("MemberExpression"));
+        match callee
+            .filter(|callee| is_chainable_method(member_name(*callee).as_deref()))
+            .and_then(|callee| callee.node("object"))
+        {
             Some(object) => chain.push(unwrapped(object)),
             None => return chain,
         }
@@ -72,13 +77,20 @@ fn branches_of(node: Node) -> Vec<Option<Node>> {
 
 fn is_unheard_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
     let chain = chained_calls(node);
-    let (root, calls) = chain.split_last().map_or((None, &chain[..0]), |(root, calls)| (Some(*root), calls));
-    let heard = calls.iter().any(|call| is_member_call(*call) && listens_for_errors(env, *call));
+    let (root, calls) = chain
+        .split_last()
+        .map_or((None, &chain[..0]), |(root, calls)| (Some(*root), calls));
+    let heard = calls
+        .iter()
+        .any(|call| is_member_call(*call) && listens_for_errors(env, *call));
     !heard && root.is_some_and(|root| is_direct_creation(env, root))
 }
 
 pub fn is_emitter_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
-    branches_of(node).into_iter().flatten().any(|branch| is_unheard_creation(env, branch))
+    branches_of(node)
+        .into_iter()
+        .flatten()
+        .any(|branch| is_unheard_creation(env, branch))
 }
 
 fn is_direct_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
@@ -91,5 +103,6 @@ fn is_direct_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
 }
 
 pub fn is_server_creation<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> bool {
-    node.map(unwrapped).is_some_and(|target| is_call(target) && source_of(env, target, SourceField::Servers))
+    node.map(unwrapped)
+        .is_some_and(|target| is_call(target) && source_of(env, target, SourceField::Servers))
 }

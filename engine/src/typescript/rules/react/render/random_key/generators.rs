@@ -1,26 +1,51 @@
 //! `render/key-generators.mts`: which calls generate a value that changes on every render, and which exports of an
 //! imported file return one.
+use crate::typescript::resolve::{note_unread, with_side_parsed};
 use crate::typescript::rules::react::string_of;
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::{Node, View};
-use crate::typescript::resolve::{note_unread, with_side_parsed};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::SystemTime;
 
 const GLOBAL_GENERATORS: [&str; 11] = [
-    "Math.random", "Date.now", "performance.now", "crypto.randomUUID", "randomUUID", "uuid", "uuidv4", "v4", "nanoid",
-    "cuid", "createId",
+    "Math.random",
+    "Date.now",
+    "performance.now",
+    "crypto.randomUUID",
+    "randomUUID",
+    "uuid",
+    "uuidv4",
+    "v4",
+    "nanoid",
+    "cuid",
+    "createId",
 ];
-const GENERATOR_MODULES: [&str; 7] =
-    ["uuid", "nanoid", "nanoid/non-secure", "cuid", "@paralleldrive/cuid2", "ulid", "short-uuid"];
+const GENERATOR_MODULES: [&str; 7] = [
+    "uuid",
+    "nanoid",
+    "nanoid/non-secure",
+    "cuid",
+    "@paralleldrive/cuid2",
+    "ulid",
+    "short-uuid",
+];
 const CRYPTO_MODULES: [&str; 2] = ["crypto", "node:crypto"];
 const GLOBAL_OBJECTS: [&str; 3] = ["window", "globalThis", "self"];
 const FUNCTION_LIKE: [&str; 13] = [
-    "FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "TSDeclareFunction",
-    "TSEmptyBodyFunctionExpression", "TSFunctionType", "TSConstructorType", "TSMethodSignature",
-    "TSCallSignatureDeclaration", "TSConstructSignatureDeclaration", "TSIndexSignature", "MethodDefinition",
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "TSDeclareFunction",
+    "TSEmptyBodyFunctionExpression",
+    "TSFunctionType",
+    "TSConstructorType",
+    "TSMethodSignature",
+    "TSCallSignatureDeclaration",
+    "TSConstructSignatureDeclaration",
+    "TSIndexSignature",
+    "MethodDefinition",
     "TSAbstractMethodDefinition",
 ];
 
@@ -88,20 +113,38 @@ fn statement_bindings(statement: Node, bindings: &mut HashMap<String, Binding>) 
             let source = statement.node("source").and_then(string_of);
             for specifier in statement.nodes("specifiers") {
                 if let Some(local) = name_of(specifier.node("local")) {
-                    bindings.insert(local, Binding { bound: true, source: source.clone() });
+                    bindings.insert(
+                        local,
+                        Binding {
+                            bound: true,
+                            source: source.clone(),
+                        },
+                    );
                 }
             }
         }
         "FunctionDeclaration" | "TSDeclareFunction" => {
             if let Some(name) = name_of(statement.node("id")) {
-                bindings.insert(name, Binding { bound: true, source: None });
+                bindings.insert(
+                    name,
+                    Binding {
+                        bound: true,
+                        source: None,
+                    },
+                );
             }
         }
         "VariableDeclaration" => {
             for declarator in statement.nodes("declarations") {
                 let id = declarator.node("id").filter(|id| id.is("Identifier"));
                 if let Some(name) = name_of(id) {
-                    bindings.insert(name, Binding { bound: true, source: None });
+                    bindings.insert(
+                        name,
+                        Binding {
+                            bound: true,
+                            source: None,
+                        },
+                    );
                 }
             }
         }
@@ -113,7 +156,9 @@ fn statement_bindings(statement: Node, bindings: &mut HashMap<String, Binding>) 
 fn exported_statement(statement: Node) -> Option<Node> {
     match statement.kind() {
         "ExportNamedDeclaration" => statement.node("declaration"),
-        "ExportDefaultDeclaration" => statement.node("declaration").filter(|declaration| declaration.node("id").is_some()),
+        "ExportDefaultDeclaration" => statement
+            .node("declaration")
+            .filter(|declaration| declaration.node("id").is_some()),
         _ => None,
     }
 }
@@ -124,8 +169,18 @@ fn opens_parenthesis(text: &str, from: usize, to: usize) -> bool {
     let mut at = 0;
     while at < bytes.len() {
         match (bytes[at], bytes.get(at + 1)) {
-            (b'/', Some(b'/')) => at += bytes[at..].iter().position(|byte| matches!(byte, b'\n' | b'\r')).unwrap_or(bytes.len() - at),
-            (b'/', Some(b'*')) => at += 2 + bytes[at + 2..].windows(2).position(|pair| pair == b"*/").map_or(bytes.len(), |end| end + 2),
+            (b'/', Some(b'/')) => {
+                at += bytes[at..]
+                    .iter()
+                    .position(|byte| matches!(byte, b'\n' | b'\r'))
+                    .unwrap_or(bytes.len() - at)
+            }
+            (b'/', Some(b'*')) => {
+                at += 2 + bytes[at + 2..]
+                    .windows(2)
+                    .position(|pair| pair == b"*/")
+                    .map_or(bytes.len(), |end| end + 2)
+            }
             (b'(', _) => return true,
             _ => at += 1,
         }
@@ -136,16 +191,25 @@ fn opens_parenthesis(text: &str, from: usize, to: usize) -> bool {
 /// Whether the initializer is written in parentheses: the compiler keeps those as a node of their own.
 fn is_parenthesized(text: &str, declarator: Node, init: Node) -> bool {
     let Some(id) = declarator.node("id") else { return false };
-    let after_id = id.node("typeAnnotation").map_or(id.end(), |annotation| annotation.end().max(id.end()));
+    let after_id = id
+        .node("typeAnnotation")
+        .map_or(id.end(), |annotation| annotation.end().max(id.end()));
     opens_parenthesis(text, after_id as usize, init.start() as usize)
 }
 
 /// `exportedFunctionsOf`: the functions a statement declares by name.
 fn declared_functions<'v>(statement: Node<'v>, text: &str) -> Vec<(String, Node<'v>)> {
     if statement.is("FunctionDeclaration") || statement.is("TSDeclareFunction") {
-        return name_of(statement.node("id")).map(|name| (name, statement)).into_iter().collect();
+        return name_of(statement.node("id"))
+            .map(|name| (name, statement))
+            .into_iter()
+            .collect();
     }
-    let declarations = if statement.is("VariableDeclaration") { statement.nodes("declarations") } else { Vec::new() };
+    let declarations = if statement.is("VariableDeclaration") {
+        statement.nodes("declarations")
+    } else {
+        Vec::new()
+    };
     declarations
         .into_iter()
         .filter_map(|declarator| {
@@ -159,7 +223,9 @@ fn declared_functions<'v>(statement: Node<'v>, text: &str) -> Vec<(String, Node<
 
 /// `returnedExpressions`: the values a function returns, not looking into the functions inside it.
 fn returned_expressions(function: Node) -> Vec<Node> {
-    let Some(body) = function.node("body") else { return Vec::new() };
+    let Some(body) = function.node("body") else {
+        return Vec::new();
+    };
     if !body.is("BlockStatement") {
         return vec![body];
     }
@@ -192,11 +258,12 @@ fn generates_in(expression: Node, bindings: &HashMap<String, Binding>, text: &st
             && node.node("callee").is_some_and(plain_date)
             && node.list("arguments").is_empty()
             && !bindings.contains_key("Date");
-        let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.start() == node.start());
+        let callee = node
+            .node("callee")
+            .filter(|callee| node.is("CallExpression") && callee.start() == node.start());
         let names = callee.and_then(chain_names);
-        let generated = names.is_some_and(|names| {
-            generator_call(&names, bindings.get(&names[0]).unwrap_or(&unbound)).is_some()
-        });
+        let generated =
+            names.is_some_and(|names| generator_call(&names, bindings.get(&names[0]).unwrap_or(&unbound)).is_some());
         if clock || generated {
             return true;
         }
@@ -222,7 +289,9 @@ fn generating_exports(file: &Path) -> Option<Option<HashSet<String>>> {
             .filter_map(|statement| exported_statement(*statement))
             .flat_map(|statement| declared_functions(statement, &text))
             .filter(|(_, function)| {
-                returned_expressions(*function).into_iter().any(|expression| generates_in(expression, &bindings, &text))
+                returned_expressions(*function)
+                    .into_iter()
+                    .any(|expression| generates_in(expression, &bindings, &text))
             })
             .map(|(name, _)| name)
             .collect::<HashSet<String>>()
@@ -238,10 +307,20 @@ fn stamp_of(file: &Path) -> Option<Stamped> {
 /// `exportGenerates`: whether the file exports a function of that name whose returned value is generated.
 pub fn export_generates(file: &Path, name: &str) -> bool {
     let Some(stamp) = stamp_of(file) else { return false };
-    let cached = CACHE.lock().expect("lock").get(file).filter(|(known, _)| *known == stamp).map(|(_, found)| found.clone());
+    let cached = CACHE
+        .lock()
+        .expect("lock")
+        .get(file)
+        .filter(|(known, _)| *known == stamp)
+        .map(|(_, found)| found.clone());
     let exports = cached.unwrap_or_else(|| {
-        let found = generating_exports(file).unwrap_or_else(|| Some(HashSet::new())).map(Arc::new);
-        CACHE.lock().expect("lock").insert(file.to_path_buf(), (stamp, found.clone()));
+        let found = generating_exports(file)
+            .unwrap_or_else(|| Some(HashSet::new()))
+            .map(Arc::new);
+        CACHE
+            .lock()
+            .expect("lock")
+            .insert(file.to_path_buf(), (stamp, found.clone()));
         found
     });
     if exports.is_none() {

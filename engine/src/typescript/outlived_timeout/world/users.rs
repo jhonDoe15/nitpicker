@@ -31,12 +31,18 @@ impl<'w> World<'w> {
             AstKind::AssignmentExpression(it) => above.to(&it.left).member().map(|(_, name)| name.to_string()),
             _ => None,
         };
-        let mut names: Vec<String> = own.into_iter().chain(held).filter(|name| name != "constructor").collect();
+        let mut names: Vec<String> = own
+            .into_iter()
+            .chain(held)
+            .filter(|name| name != "constructor")
+            .collect();
         if matches!(self.exported(function.file, "default"), Some(Value::Code(found)) if found == function) {
             let path = &function.file.path;
             let stem = path.file_stem().map(|stem| stem.to_string_lossy().into_owned());
-            let folder =
-                path.parent().and_then(|folder| folder.file_name()).map(|name| name.to_string_lossy().into_owned());
+            let folder = path
+                .parent()
+                .and_then(|folder| folder.file_name())
+                .map(|name| name.to_string_lossy().into_owned());
             names.extend(if stem.as_deref() == Some("index") { folder } else { stem });
         }
         names
@@ -59,7 +65,9 @@ impl<'w> World<'w> {
             let mentions: Vec<_> = self.index.mentions(name).take(MAX_MENTIONS + 1).collect();
             found.has_others |= mentions.len() > MAX_MENTIONS;
             for path in mentions.into_iter().take(MAX_MENTIONS) {
-                if let Some(file) = self.file(path).filter(|file| files.iter().all(|known| known.number != file.number))
+                if let Some(file) = self
+                    .file(path)
+                    .filter(|file| files.iter().all(|known| known.number != file.number))
                 {
                     files.push(file);
                 }
@@ -77,7 +85,10 @@ impl<'w> World<'w> {
         let is_named = |name: &str| names.iter().any(|known| known == name);
         let is_import = |at: At<'w>| {
             let declared = at.name().map(|name| name.declaration().kind());
-            matches!(declared, Some(AstKind::ImportSpecifier(_) | AstKind::ImportDefaultSpecifier(_)))
+            matches!(
+                declared,
+                Some(AstKind::ImportSpecifier(_) | AstKind::ImportDefaultSpecifier(_))
+            )
         };
         let is_wanted = match at.member() {
             Some((_, name)) => is_named(name),

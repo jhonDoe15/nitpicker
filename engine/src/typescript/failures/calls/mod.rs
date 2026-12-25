@@ -4,11 +4,11 @@ mod nature;
 pub mod view;
 
 use crate::typescript::support::words::words;
+use crate::wording::things::{names_transaction, of_path, table, things};
+pub use crate::wording::verbs::Act;
 use given::{Given, given};
 use oxc_ast::ast::{CallExpression, Expression};
 use oxc_span::Span;
-use crate::wording::things::{names_transaction, of_path, table, things};
-pub use crate::wording::verbs::Act;
 use view::{View, argument, literal, member_name, method, options, property, view};
 
 /// How the thing of one call relates to that of another.
@@ -63,8 +63,12 @@ const RUNS_SQL: &[&str] = &[
 ];
 /// Calls whose argument is the table that the rest of the chain works on.
 const NAMING_A_TABLE: &[&str] = &["collection", "from", "table", "into"];
-const OUTDATED: &[&str] = &["expired", "stale", "orphan", "unused", "outdated", "obsolete", "expires", "expiry"];
-const OLDER: &[&str] = &["old", "older", "oldest", "previous", "stale", "expired", "outdated", "obsolete", "orphans"];
+const OUTDATED: &[&str] = &[
+    "expired", "stale", "orphan", "unused", "outdated", "obsolete", "expires", "expiry",
+];
+const OLDER: &[&str] = &[
+    "old", "older", "oldest", "previous", "stale", "expired", "outdated", "obsolete", "orphans",
+];
 
 /// The names of a callee from its root on, with the calls in it.
 fn chain<'b>(callee: &'b Expression<'b>, names: &mut Vec<String>, calls: &mut Vec<(String, &'b CallExpression<'b>)>) {
@@ -86,8 +90,14 @@ fn chain<'b>(callee: &'b Expression<'b>, names: &mut Vec<String>, calls: &mut Ve
 
 /// The request that an AWS client sends: `DeleteObject` of `client.send(new DeleteObjectCommand(..))`.
 fn sent_command(call: &CallExpression) -> Option<String> {
-    let Expression::NewExpression(made) = argument(call, 0)?.get_inner_expression() else { return None };
-    made.callee.get_identifier_reference()?.name.strip_suffix("Command").map(str::to_string)
+    let Expression::NewExpression(made) = argument(call, 0)?.get_inner_expression() else {
+        return None;
+    };
+    made.callee
+        .get_identifier_reference()?
+        .name
+        .strip_suffix("Command")
+        .map(str::to_string)
 }
 
 fn sql_of(call: &CallExpression) -> Option<String> {
@@ -116,8 +126,12 @@ fn table_given(name: &str, call: &CallExpression) -> Option<String> {
 
 /// How many calls at the start of a chain only build what the rest is called on: `createStore({ .. }).lookup(key)`.
 fn built_only(calls: &[(String, &CallExpression)]) -> usize {
-    let is_plain = calls.first().is_some_and(|(_, call)| matches!(view(&call.callee), View::Name(_)));
-    let goes_on = calls.get(1).is_some_and(|(name, _)| !HANDING_ON.contains(&name.as_str()));
+    let is_plain = calls
+        .first()
+        .is_some_and(|(_, call)| matches!(view(&call.callee), View::Name(_)));
+    let goes_on = calls
+        .get(1)
+        .is_some_and(|(name, _)| !HANDING_ON.contains(&name.as_str()));
     usize::from(is_plain && goes_on)
 }
 
@@ -158,9 +172,14 @@ impl Called {
         chain(&call.callee, &mut names, &mut calls);
         let mut called = Called::named(&call.callee);
         calls.push((called.name.clone(), call));
-        let sql = calls.iter().filter(|(name, _)| RUNS_SQL.contains(&name.as_str())).find_map(|(_, call)| sql_of(call));
+        let sql = calls
+            .iter()
+            .filter(|(name, _)| RUNS_SQL.contains(&name.as_str()))
+            .find_map(|(_, call)| sql_of(call));
         let made = built_only(&calls);
-        let acts = calls[made..].iter().filter_map(|(name, _)| Some((name, Act::of_name(name)?)));
+        let acts = calls[made..]
+            .iter()
+            .filter_map(|(name, _)| Some((name, Act::of_name(name)?)));
         let acts: Vec<(&String, Act)> = acts.collect();
         let told = acts.iter().find(|(_, act)| act.is_change()).or(acts.last());
         if let Some((name, act)) = told {
@@ -183,13 +202,18 @@ impl Called {
             called.act = Act::of_method(&method);
         }
         let named = calls.iter().find_map(|(name, call)| table_named(name, call));
-        called.thing = named.or(called.thing).or_else(|| calls.iter().find_map(|(name, call)| table_given(name, call)));
+        called.thing = named
+            .or(called.thing)
+            .or_else(|| calls.iter().find_map(|(name, call)| table_given(name, call)));
         called.thing = called.thing.or_else(|| {
             let table = options(call).find_map(|given| property(given, "table").or(property(given, "collection")));
-            table.and_then(literal).and_then(|table| things(&table).pop()).or_else(|| {
-                let path = calls.iter().find_map(|(_, call)| literal(argument(call, 0)?))?;
-                of_path(&path)
-            })
+            table
+                .and_then(literal)
+                .and_then(|table| things(&table).pop())
+                .or_else(|| {
+                    let path = calls.iter().find_map(|(_, call)| literal(argument(call, 0)?))?;
+                    of_path(&path)
+                })
         });
         if called.is_of_language() {
             called.act = None;
@@ -232,7 +256,11 @@ impl Called {
     pub fn is_other_than(&self, name: &str) -> bool {
         let known = things(name);
         let is_other = |thing: &String| !known.contains(thing);
-        !known.is_empty() && self.thing.as_ref().map_or_else(|| names_transaction(&self.name), is_other)
+        !known.is_empty()
+            && self
+                .thing
+                .as_ref()
+                .map_or_else(|| names_transaction(&self.name), is_other)
     }
 
     pub fn root(&self) -> &str {
@@ -255,7 +283,9 @@ pub fn hands_on(name: &str) -> bool {
 
 /// The call that starts a promise: `find()` of `find().then(..).catch(..)`.
 pub fn started<'b>(expression: &'b Expression<'b>) -> Option<&'b CallExpression<'b>> {
-    let View::Call(call) = view(expression) else { return None };
+    let View::Call(call) = view(expression) else {
+        return None;
+    };
     match method(call) {
         Some((object, name)) if HANDING_ON.contains(&name) => started(object),
         _ => Some(call),

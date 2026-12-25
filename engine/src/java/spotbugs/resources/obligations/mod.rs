@@ -18,18 +18,26 @@ use crate::java::types::scope::enclosing_types;
 use std::collections::BTreeMap;
 use tree_sitter::Node;
 
-pub const PATTERNS: &[&str] = &["OBL_UNSATISFIED_OBLIGATION", "OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE"];
+pub const PATTERNS: &[&str] = &[
+    "OBL_UNSATISFIED_OBLIGATION",
+    "OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE",
+];
 const WORDS: &[&str] = &["new ", "Statement", "prepare", "executeQuery", "getResourceAsStream"];
 
 /// The bodies to follow, each with the name SpotBugs gives its method.
 fn units<'a>(context: &Context<'a>) -> Vec<(Node<'a>, String)> {
-    let mut found: Vec<(Node, String)> = super::bodies(context).into_iter().filter_map(|body| Some((body, names::around(context, body)?))).collect();
+    let mut found: Vec<(Node, String)> = super::bodies(context)
+        .into_iter()
+        .filter_map(|body| Some((body, names::around(context, body)?)))
+        .collect();
     walk(context.file.tree.root_node(), |node| {
         if node.kind() != "static_initializer" {
             return;
         }
         let body = named_children(node).into_iter().find(|part| part.kind() == "block");
-        let Some(own) = enclosing_types(context.resolver.scope, node).into_iter().next() else { return };
+        let Some(own) = enclosing_types(context.resolver.scope, node).into_iter().next() else {
+            return;
+        };
         let binary = names::binary(context, &own);
         let simple = binary.rsplit(['.', '$']).next().unwrap_or(&binary).to_string();
         found.extend(body.map(|body| (body, format!("{binary}.<static initializer for {simple}>()"))));
@@ -52,16 +60,30 @@ pub fn unsatisfied(context: &Context) {
             continue;
         }
         let graph = cfg::build_with(context.file, body, &|_| Vec::new(), true);
-        let steps: Vec<Node> = graph.blocks.iter().flat_map(|block| block.steps.iter().copied()).collect();
-        let rank: BTreeMap<usize, (usize, usize)> = steps.iter().zip(ranks(&graph, &steps)).map(|(step, rank)| (step.id(), (line(context, *step), rank))).collect();
+        let steps: Vec<Node> = graph
+            .blocks
+            .iter()
+            .flat_map(|block| block.steps.iter().copied())
+            .collect();
+        let rank: BTreeMap<usize, (usize, usize)> = steps
+            .iter()
+            .zip(ranks(&graph, &steps))
+            .map(|(step, rank)| (step.id(), (line(context, *step), rank)))
+            .collect();
         let outcome = flow::run(context, &graph, &rank, closing::Closing::of(context, body, &graph));
         if outcome.given_up {
             continue;
         }
         let at: BTreeMap<usize, Node> = steps.iter().map(|step| (rank[&step.id()].1, *step)).collect();
         let first = |kind: usize, exceptional: bool| {
-            let leaking = outcome.exits.iter().filter(|(state, _)| state.exceptional == exceptional && state.open[kind] > 0);
-            leaking.map(|(_, starts)| (starts[kind].2, starts[kind])).min().map(|(_, start)| start)
+            let leaking = outcome
+                .exits
+                .iter()
+                .filter(|(state, _)| state.exceptional == exceptional && state.open[kind] > 0);
+            leaking
+                .map(|(_, starts)| (starts[kind].2, starts[kind]))
+                .min()
+                .map(|(_, start)| start)
         };
         let normal = (0..policy::TYPES.len()).any(|kind| first(kind, false).is_some());
         for (kind, name) in policy::TYPES.iter().enumerate() {
@@ -70,7 +92,9 @@ pub fn unsatisfied(context: &Context) {
                 (None, Some(start)) if !normal => (PATTERNS[1], start, " on checked exception"),
                 _ => continue,
             };
-            let Some(site) = at.get(&start).copied().filter(|_| context.wants(&[pattern])) else { continue };
+            let Some(site) = at.get(&start).copied().filter(|_| context.wants(&[pattern])) else {
+                continue;
+            };
             let message = format!("{label} may fail to clean up {name}{suffix}");
             context.report_placed(pattern, site, line, message, place::function(&label), 2);
         }

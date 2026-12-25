@@ -35,13 +35,18 @@ impl<'a> Scan<'a> {
     }
 
     fn selected(&self, node: Node, name: &str) -> Target {
-        let Some(object) = node.child_by_field_name("object") else { return Target::Unknown };
+        let Some(object) = node.child_by_field_name("object") else {
+            return Target::Unknown;
+        };
         let class = match self.resolver.receiver(object) {
             Some(Receiver::Value(Type::Class(class, _)) | Receiver::Static(class)) => class,
             Some(Receiver::Value(Type::Array(_) | Type::Primitive(_))) => return Target::Other,
             _ => {
                 let text: String = self.file.text_of(node).split_whitespace().collect();
-                let named = self.resolver.class_name(node, &text).is_some_and(|class| self.index.has(&class));
+                let named = self
+                    .resolver
+                    .class_name(node, &text)
+                    .is_some_and(|class| self.index.has(&class));
                 return if named { Target::Other } else { Target::Unknown };
             }
         };
@@ -49,7 +54,11 @@ impl<'a> Scan<'a> {
     }
 
     fn bare(&self, node: Node, name: &str) -> Target {
-        if self.resolver.binding_from(node, name).is_some_and(|(_, kind)| kind != "field") {
+        if self
+            .resolver
+            .binding_from(node, name)
+            .is_some_and(|(_, kind)| kind != "field")
+        {
             return Target::Other;
         }
         let around = enclosing_types(self.scope, node);
@@ -78,9 +87,14 @@ fn reference(node: Node) -> bool {
 
 fn static_imports(file: &SourceFile) -> (HashSet<String>, bool) {
     let (mut names, mut any) = (HashSet::new(), false);
-    for import in children(file.tree.root_node()).into_iter().filter(|node| node.kind() == "import_declaration") {
+    for import in children(file.tree.root_node())
+        .into_iter()
+        .filter(|node| node.kind() == "import_declaration")
+    {
         let words: Vec<&str> = file.text_of(import).split_whitespace().collect();
-        let [_, "static", path @ ..] = words.as_slice() else { continue };
+        let [_, "static", path @ ..] = words.as_slice() else {
+            continue;
+        };
         match path.concat().trim_end_matches(';').rsplit('.').next() {
             Some("*") => any = true,
             Some(name) => {
@@ -95,7 +109,14 @@ fn static_imports(file: &SourceFile) -> (HashSet<String>, bool) {
 pub fn of<'t>(index: &TypeIndex, file: &'t SourceFile, scope: &FileScope, fields: &HashSet<String>) -> Vec<Access<'t>> {
     let (imported, any_imported) = static_imports(file);
     let resolver = Resolver::new(index, file, scope);
-    let scan = Scan { index, file, scope, resolver, imported, any_imported };
+    let scan = Scan {
+        index,
+        file,
+        scope,
+        resolver,
+        imported,
+        any_imported,
+    };
     let mut found = Vec::new();
     walk(file.tree.root_node(), |node| {
         let named = match node.kind() {
@@ -103,7 +124,9 @@ pub fn of<'t>(index: &TypeIndex, file: &'t SourceFile, scope: &FileScope, fields
             "identifier" => Some(node).filter(|node| reference(*node)),
             _ => None,
         };
-        let Some(name) = named.map(|it| file.text_of(it)).filter(|name| fields.contains(*name)) else { return };
+        let Some(name) = named.map(|it| file.text_of(it)).filter(|name| fields.contains(*name)) else {
+            return;
+        };
         let target = match node.kind() {
             "identifier" => scan.bare(node, name),
             _ => scan.selected(node, name),
@@ -113,7 +136,12 @@ pub fn of<'t>(index: &TypeIndex, file: &'t SourceFile, scope: &FileScope, fields
             Target::Unknown => None,
             Target::Other => return,
         };
-        found.push(Access { node, name: name.to_string(), target, written: written(file, node) });
+        found.push(Access {
+            node,
+            name: name.to_string(),
+            target,
+            written: written(file, node),
+        });
     });
     found
 }

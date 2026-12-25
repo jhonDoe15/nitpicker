@@ -16,9 +16,15 @@ const EXCEPTION: &str = "An exception fits only when the table is known to stay 
 
 fn message(store: Store, property: &str, columns: &str) -> String {
     match store {
-        Store::TypeOrm => format!("The many-to-one relation {property} has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. {WHY} {EXCEPTION}"),
-        Store::MikroOrm => format!("The many-to-one relation {property} has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. {WHY} {EXCEPTION}"),
-        Store::Drizzle => format!("The foreign key on {property} has no index that starts with it. Add index().on({columns}) to the table's extra config, or .unique() on a single column. {WHY} {EXCEPTION}"),
+        Store::TypeOrm => format!(
+            "The many-to-one relation {property} has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. {WHY} {EXCEPTION}"
+        ),
+        Store::MikroOrm => format!(
+            "The many-to-one relation {property} has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. {WHY} {EXCEPTION}"
+        ),
+        Store::Drizzle => format!(
+            "The foreign key on {property} has no index that starts with it. Add index().on({columns}) to the table's extra config, or .unique() on a single column. {WHY} {EXCEPTION}"
+        ),
     }
 }
 
@@ -28,12 +34,21 @@ pub fn check(context: &mut Context) {
     for node in view.nodes() {
         if node.is("ClassDeclaration") || node.is("ClassExpression") {
             for relation in entities::unindexed_relations(scopes, node) {
-                let store = if relation.orm == Orm::TypeOrm { Store::TypeOrm } else { Store::MikroOrm };
+                let store = if relation.orm == Orm::TypeOrm {
+                    Store::TypeOrm
+                } else {
+                    Store::MikroOrm
+                };
                 found.push((relation.node, store, relation.property, String::new()));
             }
         } else if node.is("CallExpression") {
             for key in drizzle::unindexed_table_keys(scopes, node) {
-                let columns = key.columns.iter().map(|column| format!("table.{column}")).collect::<Vec<_>>().join(", ");
+                let columns = key
+                    .columns
+                    .iter()
+                    .map(|column| format!("table.{column}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 found.push((key.node, Store::Drizzle, key.columns.join(", "), columns));
             }
         }
@@ -47,7 +62,12 @@ pub fn check(context: &mut Context) {
     }
     for (node, store, property, columns) in found {
         if !indexes_itself(&source, store) {
-            context.report_range(RULE, node.start(), Some(node.end()), message(store, &property, &columns));
+            context.report_range(
+                RULE,
+                node.start(),
+                Some(node.end()),
+                message(store, &property, &columns),
+            );
         }
     }
 }

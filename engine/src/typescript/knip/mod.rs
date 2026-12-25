@@ -33,7 +33,12 @@ pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value 
     let text = crate::engine::encoding::read_typescript(dir.join("package.json")).unwrap_or_default();
     let parsed: Option<Value> = serde_json::from_str(&text).ok().filter(Value::is_object);
     let manifest = parsed.clone().unwrap_or(json!({}));
-    let workspace = Workspace { dir, manifest: &manifest, dependencies: dependencies_of(&manifest), config };
+    let workspace = Workspace {
+        dir,
+        manifest: &manifest,
+        dependencies: dependencies_of(&manifest),
+        config,
+    };
     let monorepo = manifest.get("workspaces").is_some() || dir.join("pnpm-workspace.yaml").exists();
     let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     let mut store = follow::Store::new(scripts::absolute(&real), &manifest, monorepo);
@@ -53,14 +58,22 @@ pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value 
         if setting == Some(&Value::Bool(false)) {
             continue;
         }
-        let state = if enable::is_set(setting) { Enabled::Yes } else { enabled(plugin, &workspace) };
+        let state = if enable::is_set(setting) {
+            Enabled::Yes
+        } else {
+            enabled(plugin, &workspace)
+        };
         match state {
             Enabled::No => continue,
             Enabled::Undecided => undecided.push(plugin.name.clone()),
             Enabled::Yes => {
                 let files = store.take(&plugin.name);
                 let mut seen = store.take_seen(&plugin.name);
-                let given = inputs::Given { files, resolved: false, seen: &mut seen };
+                let given = inputs::Given {
+                    files,
+                    resolved: false,
+                    seen: &mut seen,
+                };
                 let answer = inputs::run_plugin(plugin, &workspace, production, given);
                 store.keep_seen(&plugin.name, seen);
                 names.push(plugin.name.clone());
@@ -124,7 +137,11 @@ fn second_pass(
             store.keep_seen(&name, seen);
             continue;
         }
-        let given = inputs::Given { files: unprocessed, resolved: true, seen: &mut seen };
+        let given = inputs::Given {
+            files: unprocessed,
+            resolved: true,
+            seen: &mut seen,
+        };
         let answer = inputs::run_plugin(plugin, workspace, production, given);
         store.keep_seen(&name, seen);
         for input in &answer.configs {

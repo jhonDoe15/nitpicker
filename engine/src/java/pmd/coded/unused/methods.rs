@@ -6,7 +6,13 @@ use crate::java::pmd::coded::message::{receiver, signature};
 use crate::java::types::model::{Method, Type};
 use std::collections::HashSet;
 
-const SERIALIZATION: &[&str] = &["readObject", "readObjectNoData", "writeObject", "readResolve", "writeReplace"];
+const SERIALIZATION: &[&str] = &[
+    "readObject",
+    "readObjectNoData",
+    "writeObject",
+    "readResolve",
+    "writeReplace",
+];
 const IGNORED: &[&str] = &[
     "java.lang.Deprecated",
     "jakarta.annotation.PostConstruct",
@@ -15,7 +21,9 @@ const IGNORED: &[&str] = &[
 ];
 
 fn flat_values(ctx: &Ctx, annotation: u32) -> Vec<u32> {
-    let Some(list) = ctx.kid(annotation, "AnnotationMemberList") else { return Vec::new() };
+    let Some(list) = ctx.kid(annotation, "AnnotationMemberList") else {
+        return Vec::new();
+    };
     let mut values = Vec::new();
     for pair in ctx.kids_named(list, "MemberValuePair") {
         for value in ctx.kids(pair).iter().copied() {
@@ -30,8 +38,11 @@ fn flat_values(ctx: &Ctx, annotation: u32) -> Vec<u32> {
 }
 
 fn value_named(ctx: &Ctx, annotation: u32, name: &str) -> bool {
-    let Some(list) = ctx.kid(annotation, "AnnotationMemberList") else { return false };
-    ctx.kids_named(list, "MemberValuePair").any(|pair| ctx.text(pair, "Name") == name)
+    let Some(list) = ctx.kid(annotation, "AnnotationMemberList") else {
+        return false;
+    };
+    ctx.kids_named(list, "MemberValuePair")
+        .any(|pair| ctx.text(pair, "Name") == name)
 }
 
 fn used_by_annotations(ctx: &Ctx) -> HashSet<String> {
@@ -62,17 +73,30 @@ struct Candidate {
 }
 
 fn candidate(ctx: &Ctx, method: u32) -> Candidate {
-    let owner = ctx.enclosing_type(method).and_then(|owner| ctx.class_name(owner)).unwrap_or_default();
+    let owner = ctx
+        .enclosing_type(method)
+        .and_then(|owner| ctx.class_name(owner))
+        .unwrap_or_default();
     let parameters = ctx
         .kid(method, "FormalParameters")
         .map(|list| {
             ctx.kids_named(list, "FormalParameter")
                 .filter(|formal| !receiver(ctx, *formal))
-                .map(|formal| ctx.kid(formal, "VariableId").and_then(|id| ctx.type_of(id)).filter(|kind| !ctx.machine.unresolved(kind)).map(|kind| kind.erased()))
+                .map(|formal| {
+                    ctx.kid(formal, "VariableId")
+                        .and_then(|id| ctx.type_of(id))
+                        .filter(|kind| !ctx.machine.unresolved(kind))
+                        .map(|kind| kind.erased())
+                })
                 .collect()
         })
         .unwrap_or_default();
-    Candidate { method, owner, name: ctx.text(method, "Name"), parameters }
+    Candidate {
+        method,
+        owner,
+        name: ctx.text(method, "Name"),
+        parameters,
+    }
 }
 
 fn names(candidate: &Candidate, declaring: &str, method: &Method) -> bool {
@@ -80,7 +104,11 @@ fn names(candidate: &Candidate, declaring: &str, method: &Method) -> bool {
     owner_fits
         && candidate.name == method.name
         && candidate.parameters.len() == method.parameters.len()
-        && candidate.parameters.iter().zip(&method.parameters).all(|(own, called)| own.as_ref().is_none_or(|own| own == called))
+        && candidate
+            .parameters
+            .iter()
+            .zip(&method.parameters)
+            .all(|(own, called)| own.as_ref().is_none_or(|own| own == called))
 }
 
 fn reference_target(ctx: &Ctx, reference: u32) -> Option<(String, Method)> {
@@ -89,7 +117,11 @@ fn reference_target(ctx: &Ctx, reference: u32) -> Option<(String, Method)> {
     let target = resolver.lambda_target(source)?;
     let (info, function) = resolver.index.functional_method(&target.erased().name())?;
     let map = resolver.index.member_map(&target, &info.name);
-    let taken: Vec<Type> = function.generic_parameters.iter().map(|kind| kind.substitute(&map)).collect();
+    let taken: Vec<Type> = function
+        .generic_parameters
+        .iter()
+        .map(|kind| kind.substitute(&map))
+        .collect();
     let (_, declaring, method, _) = resolver.reference_method(source, &taken)?;
     Some((declaring.name.clone(), method.clone()))
 }
@@ -98,12 +130,16 @@ fn reference_target(ctx: &Ctx, reference: u32) -> Option<(String, Method)> {
 fn imported(ctx: &Ctx, written: &str) -> bool {
     let first = written.split('.').next().unwrap_or(written).trim();
     ctx.all("ImportDeclaration").iter().any(|&import| {
-        !ctx.flag(import, "ImportOnDemand") && !ctx.flag(import, "Static") && ctx.text(import, "ImportedSimpleName") == first
+        !ctx.flag(import, "ImportOnDemand")
+            && !ctx.flag(import, "Static")
+            && ctx.text(import, "ImportedSimpleName") == first
     })
 }
 
 fn unresolved_receiver_may_be_this(ctx: &Ctx, usage: u32) -> bool {
-    let Some(qualifier) = ctx.qualifier(usage) else { return true };
+    let Some(qualifier) = ctx.qualifier(usage) else {
+        return true;
+    };
     let own = ctx.enclosing_type(usage).and_then(|owner| ctx.class_name(owner));
     if ctx.is(qualifier, "TypeExpression") {
         return match ctx.type_of(qualifier) {
@@ -111,7 +147,9 @@ fn unresolved_receiver_may_be_this(ctx: &Ctx, usage: u32) -> bool {
             None => !imported(ctx, ctx.source_text(qualifier)),
         };
     }
-    let Some(kind) = ctx.type_of(qualifier) else { return true };
+    let Some(kind) = ctx.type_of(qualifier) else {
+        return true;
+    };
     let name = kind.erased().name();
     let unresolved = matches!(kind, Type::Class(..)) && ctx.machine.resolver.index.get(&name).is_none();
     unresolved || Some(name) == own
@@ -137,10 +175,15 @@ pub fn unused_private_method(ctx: &Ctx, out: &mut Vec<Hit>) {
     usages.sort_unstable();
     for usage in usages {
         let target = if ctx.is(usage, "MethodCall") {
-            ctx.resolved(usage).map(|(call, _)| (call.declaring, call.method)).or_else(|| {
-                let source = ctx.tree.nodes[usage as usize].source?;
-                ctx.machine.resolver.resolve_call_as_pmd(source).map(|call| (call.declaring, call.method))
-            })
+            ctx.resolved(usage)
+                .map(|(call, _)| (call.declaring, call.method))
+                .or_else(|| {
+                    let source = ctx.tree.nodes[usage as usize].source?;
+                    ctx.machine
+                        .resolver
+                        .resolve_call_as_pmd(source)
+                        .map(|call| (call.declaring, call.method))
+                })
         } else {
             reference_target(ctx, usage)
         };

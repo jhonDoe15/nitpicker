@@ -22,7 +22,10 @@ fn node_timer_method(apis: &Apis, callee: Node) -> Option<String> {
 /// The clock whose fake timers a callee restores, when it does: `vi.useRealTimers`, `clock.restore`, `mock.timers.reset`.
 pub fn restored_clock(apis: &Apis, callee: Node) -> Option<&'static str> {
     let called = match node_timer_method(apis, callee) {
-        Some(method) => Called { kind: Some("node"), method: Some(method) },
+        Some(method) => Called {
+            kind: Some("node"),
+            method: Some(method),
+        },
         None => apis.called(callee)?,
     };
     let (kind, method) = (called.kind?, called.method?);

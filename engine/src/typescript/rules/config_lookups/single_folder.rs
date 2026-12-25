@@ -1,10 +1,10 @@
 //! `no-single-folder-config-lookup`: looking for a tool config file in one folder and falling back to a default,
 //! where the tool itself searches the parent folders.
-use crate::typescript::rules::support::nodes::{enclosing_function, unwrap};
 use super::walk_up::{every_node, function_binding, searches_parents, walks_up};
 use super::{first_argument, name, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::nodes::{enclosing_function, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
@@ -12,10 +12,25 @@ use std::sync::LazyLock;
 
 const RULE: &str = "no-single-folder-config-lookup";
 const MESSAGE: &str = "This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default.";
-const CHECKS: [&str; 9] = ["existsSync", "statSync", "lstatSync", "accessSync", "stat", "lstat", "access", "pathExists", "pathExistsSync"];
+const CHECKS: [&str; 9] = [
+    "existsSync",
+    "statSync",
+    "lstatSync",
+    "accessSync",
+    "stat",
+    "lstat",
+    "access",
+    "pathExists",
+    "pathExistsSync",
+];
 const READS: [&str; 2] = ["readFileSync", "readFile"];
 const JOINS: [&str; 2] = ["join", "resolve"];
-const TYPE_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
+const TYPE_WRAPPERS: [&str; 4] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+];
 const MAX_RESOLVE_DEPTH: usize = 8;
 
 static CONFIG_NAMES: LazyLock<Regex> = LazyLock::new(|| {
@@ -28,15 +43,25 @@ static CONFIG_NAMES: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&names.join("|")).expect("pattern")
 });
 static ROOT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)root|repository|repo$").expect("pattern"));
-static FILE_LIKE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_./-]+\.[A-Za-z0-9_]+$").expect("pattern"));
-static DEFAULT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][A-Z0-9_]*$|^[a-z][A-Za-z0-9_]*Default|^default").expect("pattern"));
+static FILE_LIKE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_./-]+\.[A-Za-z0-9_]+$").expect("pattern"));
+static DEFAULT_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Z][A-Z0-9_]*$|^[a-z][A-Za-z0-9_]*Default|^default").expect("pattern"));
 static DEFAULT_CALL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^default|Default").expect("pattern"));
 
 /// What a branch ends with: `Some(None)` is a bare `return`.
 type Outcome<'v> = Option<Option<Node<'v>>>;
 
 fn last_name(node: Option<Node>) -> String {
-    let target = node.map(|node| if node.is("MemberExpression") { node.node("property") } else { Some(node) }).flatten();
+    let target = node
+        .map(|node| {
+            if node.is("MemberExpression") {
+                node.node("property")
+            } else {
+                Some(node)
+            }
+        })
+        .flatten();
     name(target)
 }
 
@@ -53,11 +78,17 @@ fn is_default(node: Option<Node>) -> bool {
 
 fn is_nothing(node: Option<Node>) -> bool {
     let Some(node) = node else { return true };
-    (node.is("Identifier") && node.name().as_deref() == Some("undefined")) || node.is_null_value() || (node.is("Literal") && node.get("value") == Value::Bool(false))
+    (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
+        || node.is_null_value()
+        || (node.is("Literal") && node.get("value") == Value::Bool(false))
 }
 
 fn last_statement(branch: Node) -> Option<Node> {
-    if branch.is("BlockStatement") { branch.nodes("body").last().copied() } else { Some(branch) }
+    if branch.is("BlockStatement") {
+        branch.nodes("body").last().copied()
+    } else {
+        Some(branch)
+    }
 }
 
 fn ending_outcome(last: Option<Node>) -> Outcome {
@@ -65,13 +96,22 @@ fn ending_outcome(last: Option<Node>) -> Outcome {
     if last.is("ReturnStatement") {
         return Some(last.node("argument"));
     }
-    let assigned = last.node("expression").filter(|expression| last.is("ExpressionStatement") && expression.is("AssignmentExpression"))?;
+    let assigned = last
+        .node("expression")
+        .filter(|expression| last.is("ExpressionStatement") && expression.is("AssignmentExpression"))?;
     Some(assigned.node("right"))
 }
 
 fn branch_outcome(branch: Option<Node>) -> Outcome {
     let branch = branch?;
-    if matches!(branch.kind(), "BlockStatement" | "ReturnStatement" | "ExpressionStatement") { ending_outcome(last_statement(branch)) } else { Some(Some(branch)) }
+    if matches!(
+        branch.kind(),
+        "BlockStatement" | "ReturnStatement" | "ExpressionStatement"
+    ) {
+        ending_outcome(last_statement(branch))
+    } else {
+        Some(Some(branch))
+    }
 }
 
 fn constant_initializer<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, depth: usize) -> Option<Node<'v>> {
@@ -79,9 +119,14 @@ fn constant_initializer<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, depth: usiz
         return None;
     }
     let definitions = scopes.defs(variable_of(scopes, node)?);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     let constant = definition.kind == DefKind::Variable
-        && definition.node.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"))
+        && definition
+            .node
+            .parent()
+            .is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"))
         && definition.node.node("id").is_some_and(|id| id.is("Identifier"));
     if constant { definition.node.node("init") } else { None }
 }
@@ -99,7 +144,10 @@ fn resolve_constant<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Node<'v> {
 fn joined_name(scopes: &Scopes, argument: Node) -> Option<String> {
     let joined = resolve_constant(scopes, argument);
     let arguments = joined.list("arguments");
-    if !joined.is("CallExpression") || !JOINS.contains(&last_name(joined.node("callee")).as_str()) || arguments.len() != 2 {
+    if !joined.is("CallExpression")
+        || !JOINS.contains(&last_name(joined.node("callee")).as_str())
+        || arguments.len() != 2
+    {
         return None;
     }
     let file = arguments[1].map(|file| resolve_constant(scopes, file));
@@ -109,7 +157,9 @@ fn joined_name(scopes: &Scopes, argument: Node) -> Option<String> {
 }
 
 fn is_transparent_parent(node: Node) -> bool {
-    node.is("AwaitExpression") || node.is("ChainExpression") || (node.is("UnaryExpression") && node.text("operator").as_deref() == Some("!"))
+    node.is("AwaitExpression")
+        || node.is("ChainExpression")
+        || (node.is("UnaryExpression") && node.text("operator").as_deref() == Some("!"))
 }
 
 fn absent_target(call: Node) -> (Node, bool) {
@@ -125,10 +175,18 @@ fn absent_target(call: Node) -> (Node, bool) {
 }
 
 fn following_return(statement: Node) -> Outcome {
-    let siblings = statement.parent().filter(|parent| parent.is("BlockStatement")).map(|parent| parent.nodes("body")).unwrap_or_default();
-    let next = siblings.iter().position(|sibling| *sibling == statement).and_then(|at| siblings.get(at + 1).copied());
+    let siblings = statement
+        .parent()
+        .filter(|parent| parent.is("BlockStatement"))
+        .map(|parent| parent.nodes("body"))
+        .unwrap_or_default();
+    let next = siblings
+        .iter()
+        .position(|sibling| *sibling == statement)
+        .and_then(|at| siblings.get(at + 1).copied());
     let ending = statement.node("consequent").and_then(last_statement);
-    let returns = ending.is_some_and(|ending| ending.is("ReturnStatement")) && next.is_some_and(|next| next.is("ReturnStatement"));
+    let returns = ending.is_some_and(|ending| ending.is("ReturnStatement"))
+        && next.is_some_and(|next| next.is("ReturnStatement"));
     if returns { branch_outcome(next) } else { None }
 }
 
@@ -151,13 +209,17 @@ fn absent_outcome(call: Node) -> Outcome {
 }
 
 fn catch_outcome(call: Node) -> Outcome {
-    let guarded = std::iter::once(call).chain(call.ancestors()).find(|node| node.parent().is_some_and(|parent| parent.is("TryStatement") && parent.node("block") == Some(*node)))?;
+    let guarded = std::iter::once(call).chain(call.ancestors()).find(|node| {
+        node.parent()
+            .is_some_and(|parent| parent.is("TryStatement") && parent.node("block") == Some(*node))
+    })?;
     let handler = guarded.parent()?.node("handler");
     branch_outcome(handler.and_then(|handler| handler.node("body")))
 }
 
 fn defaulting_parent(node: Node) -> Option<Node> {
-    node.parent().filter(|parent| parent.is("LogicalExpression") && parent.text("operator").as_deref() != Some("&&"))
+    node.parent()
+        .filter(|parent| parent.is("LogicalExpression") && parent.text("operator").as_deref() != Some("&&"))
 }
 
 fn is_defaulted_call(call: Node) -> bool {
@@ -171,8 +233,14 @@ fn is_defaulted_call(call: Node) -> bool {
 }
 
 fn caller_falls_back_to_default(program: Node, call: Node) -> bool {
-    let Some(called) = enclosing_function(call).and_then(function_binding) else { return false };
-    every_node(program).any(|node| node.is("CallExpression") && node.node("callee").and_then(|callee| callee.name()).as_deref() == Some(called.as_str()) && is_defaulted_call(node))
+    let Some(called) = enclosing_function(call).and_then(function_binding) else {
+        return false;
+    };
+    every_node(program).any(|node| {
+        node.is("CallExpression")
+            && node.node("callee").and_then(|callee| callee.name()).as_deref() == Some(called.as_str())
+            && is_defaulted_call(node)
+    })
 }
 
 pub fn check(context: &mut Context) {
@@ -182,7 +250,9 @@ pub fn check(context: &mut Context) {
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         let called = last_name(node.node("callee"));
         let is_read = READS.contains(&called.as_str());
-        let Some(target) = first_argument(node).filter(|_| CHECKS.contains(&called.as_str()) || is_read) else { continue };
+        let Some(target) = first_argument(node).filter(|_| CHECKS.contains(&called.as_str()) || is_read) else {
+            continue;
+        };
         if joined_name(scopes, target).is_none() {
             continue;
         }

@@ -23,6 +23,7 @@ mod titles;
 mod valid_expect;
 
 use super::Context;
+use super::support::fixes::{Edit, Fixes};
 use super::support::view::Node;
 use calls::{Calls, Dialect, Kind, Runner};
 use conditional::{CONDITIONALS, ConditionalExpect, JestConditionalInTest};
@@ -30,9 +31,8 @@ use expect_expect::ExpectExpect;
 use floating::FloatingPromise;
 use jest_calls::JestCalls;
 use jest_tests::JestTests;
-use standalone::Standalone;
-use super::support::fixes::{Edit, Fixes};
 use serde_json::Value as Json;
+use standalone::Standalone;
 use titles::IdenticalTitle;
 use valid_expect::ValidExpect;
 
@@ -131,9 +131,15 @@ fn collect_bindings<'v>(pattern: Option<Node<'v>>, found: &mut Vec<Node<'v>>) {
     let Some(pattern) = pattern else { return };
     match pattern.kind() {
         "Identifier" => found.push(pattern),
-        "ObjectPattern" => pattern.nodes("properties").into_iter().for_each(|property| collect_bindings(Some(property), found)),
+        "ObjectPattern" => pattern
+            .nodes("properties")
+            .into_iter()
+            .for_each(|property| collect_bindings(Some(property), found)),
         "Property" => collect_bindings(pattern.node("value"), found),
-        "ArrayPattern" => pattern.list("elements").into_iter().for_each(|element| collect_bindings(element, found)),
+        "ArrayPattern" => pattern
+            .list("elements")
+            .into_iter()
+            .for_each(|element| collect_bindings(element, found)),
         "RestElement" => collect_bindings(pattern.node("argument"), found),
         "AssignmentPattern" => collect_bindings(pattern.node("left"), found),
         "TSParameterProperty" => collect_bindings(pattern.node("parameter"), found),
@@ -152,9 +158,14 @@ pub fn test_calls_of_function<'v>(declaration: Node<'v>, calls: &mut Calls<'_, '
     }
     let mut found = Vec::new();
     for name in names {
-        let Some(symbol) = scopes.declared_named(name) else { continue };
+        let Some(symbol) = scopes.declared_named(name) else {
+            continue;
+        };
         for reference in scopes.references(symbol) {
-            if let Some(call) = reference.identifier.parent().filter(|parent| parent.is("CallExpression"))
+            if let Some(call) = reference
+                .identifier
+                .parent()
+                .filter(|parent| parent.is("CallExpression"))
                 && calls.is(call, &[Kind::Test])
             {
                 found.push(call);
@@ -248,7 +259,9 @@ impl<'v> Walk<'_, '_, '_, 'v> {
         if node.is("IfStatement") && self.in_test {
             conditional::if_in_test(node, &mut self.calls, self.found);
         }
-        if CONDITIONALS.contains(&node.kind()) && let Some(rule) = &mut self.conditional {
+        if CONDITIONALS.contains(&node.kind())
+            && let Some(rule) = &mut self.conditional
+        {
             rule.enter_conditional();
         }
         if let Some(rule) = &self.jest_in_test {
@@ -281,7 +294,9 @@ impl<'v> Walk<'_, '_, '_, 'v> {
                 _ => {}
             }
         }
-        if CONDITIONALS.contains(&node.kind()) && let Some(rule) = &mut self.conditional {
+        if CONDITIONALS.contains(&node.kind())
+            && let Some(rule) = &mut self.conditional
+        {
             rule.exit_conditional();
         }
     }
@@ -315,9 +330,23 @@ fn run(context: &mut Context, runner: Runner) {
     let structure_only = runner != calls::JEST && dialect == Dialect::Jest;
     let on = |rule: &str| context.selected.contains(&rule_id(runner, rule).as_str());
     let known = |rule: &str| !structure_only || STRUCTURE_RULES.contains(&rule);
-    let given = |rule: &'static str| if known(rule) && on(rule) { options(context, &rule_id(runner, rule)) } else { None };
+    let given = |rule: &'static str| {
+        if known(rule) && on(rule) {
+            options(context, &rule_id(runner, rule))
+        } else {
+            None
+        }
+    };
     let jest = dialect == Dialect::Jest;
-    let jest_only: Vec<&str> = if jest { JEST_RULES[5..].iter().copied().filter(|rule| given(*rule).is_some()).collect() } else { Vec::new() };
+    let jest_only: Vec<&str> = if jest {
+        JEST_RULES[5..]
+            .iter()
+            .copied()
+            .filter(|rule| given(*rule).is_some())
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut found = Found::new();
     let mut walk = Walk {
         calls: Calls::new(scopes, runner),
@@ -326,7 +355,9 @@ fn run(context: &mut Context, runner: Runner) {
         expect_expect: given(rules[0]).and_then(|list| ExpectExpect::new(&list, dialect, rules[0])),
         conditional: given(rules[1]).map(|list| ConditionalExpect::new(&list, dialect, rules[1])),
         in_test: !jest && given(rules[2]).is_some(),
-        jest_in_test: given(rules[2]).filter(|_| jest).map(|list| JestConditionalInTest::new(&list, rules[2])),
+        jest_in_test: given(rules[2])
+            .filter(|_| jest)
+            .map(|list| JestConditionalInTest::new(&list, rules[2])),
         titles: given(rules[3]).map(|_| IdenticalTitle::new(dialect, rules[3])),
         valid: given(rules[4]).map(|list| ValidExpect::new(&list, dialect, rules[4])),
         jest_tests: JestTests::new(&jest_only),
@@ -336,7 +367,8 @@ fn run(context: &mut Context, runner: Runner) {
         focused: !jest && given(rules[5]).is_some(),
     };
     let commented = jest_only.contains(&jest_tests::COMMENTED);
-    let parity_idle = walk.expect_expect.is_none() && walk.conditional.is_none() && !walk.in_test && walk.jest_in_test.is_none();
+    let parity_idle =
+        walk.expect_expect.is_none() && walk.conditional.is_none() && !walk.in_test && walk.jest_in_test.is_none();
     if parity_idle && walk.titles.is_none() && walk.valid.is_none() && jest_only.is_empty() && !walk.focused {
         return;
     }
@@ -348,8 +380,18 @@ fn run(context: &mut Context, runner: Runner) {
         rule.exit_program(walk.found);
     }
     if commented {
-        for comment in context.file.program.comments.iter().filter(|comment| jest_tests::has_tests(context.text(comment.content_span()))) {
-            found.push((jest_tests::COMMENTED, Place::Range(comment.span.start, comment.span.end), "Do not comment out tests".to_string()));
+        for comment in context
+            .file
+            .program
+            .comments
+            .iter()
+            .filter(|comment| jest_tests::has_tests(context.text(comment.content_span())))
+        {
+            found.push((
+                jest_tests::COMMENTED,
+                Place::Range(comment.span.start, comment.span.end),
+                "Do not comment out tests".to_string(),
+            ));
         }
     }
     for (rule, place, message) in found {
@@ -362,7 +404,12 @@ fn run(context: &mut Context, runner: Runner) {
                 context.report_between(rule, (line, column), (line, column + 1), message);
             }
             Place::Fix(start, end, text) => {
-                context.report_fixing(rule, (start, Some(end)), message, &Fixes::fix(vec![Edit::replace(start, end, text)]));
+                context.report_fixing(
+                    rule,
+                    (start, Some(end)),
+                    message,
+                    &Fixes::fix(vec![Edit::replace(start, end, text)]),
+                );
             }
             Place::PastEnd(start, end) => {
                 let (line, column) = context.place(end);

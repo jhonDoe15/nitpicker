@@ -1,6 +1,7 @@
 // Writes what the preset's eslint-plugin-cypress and eslint-plugin-playwright rules report (with its hints and file
 // gates) for a list of files, for comparison with
-// `nitpicker-engine typescript-lint --format legacy --files <list> --rules <the same rules>`.
+// `nitpicker-engine typescript-lint --files <list> --rules <the same rules>`.
+// `engine/tests/lint_rows` reads the rows to compare from the engine's report.
 // Usage: node engine/parity/browser-test-rules-expected.mts <list> <out.json> [eslint|oxlint]
 // `eslint` (the default) lints with ESLint and typescript-eslint's parser; `oxlint` runs the same rule objects as JS
 // plugins of oxlint, as nitpicker runs them. Each line of the list is the path to read, a tab, and the path to report;

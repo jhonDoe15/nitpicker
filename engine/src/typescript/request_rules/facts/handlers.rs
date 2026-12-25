@@ -73,7 +73,11 @@ impl FileFacts {
         }
         let parameters = &method.value.params.items;
         let is_bare = parameters.iter().all(|parameter| parameter.decorators.is_empty());
-        let name = method.key.static_name().and_then(|name| name.as_str().map(String::from)).unwrap_or_default();
+        let name = method
+            .key
+            .static_name()
+            .and_then(|name| name.as_str().map(String::from))
+            .unwrap_or_default();
         let mut skipped = controller.type_parameters.clone();
         let declared = method.value.type_parameters.iter().flat_map(|list| &list.params);
         skipped.extend(declared.map(|one| one.name.name.as_str()));
@@ -93,7 +97,9 @@ impl FileFacts {
             if pipe == Pipe::Nest && transport != Transport::Socket {
                 self.piping.insert(controller.name.to_string());
             }
-            let Some(written) = self.typed(parameter, &skipped) else { continue };
+            let Some(written) = self.typed(parameter, &skipped) else {
+                continue;
+            };
             if pipe == Pipe::Other {
                 continue;
             }
@@ -101,7 +107,9 @@ impl FileFacts {
                 written,
                 place: place(parsed, parameter.pattern.span()),
                 has_pipe: pipe == Pipe::Nest,
-                wrappers: super::wrappers(&own).chain(controller.wrappers.iter().cloned()).collect(),
+                wrappers: super::wrappers(&own)
+                    .chain(controller.wrappers.iter().cloned())
+                    .collect(),
                 transport,
                 owner: controller.name.to_string(),
                 subject: format!("{}.{name}.{index}", controller.name),

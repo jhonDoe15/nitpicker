@@ -15,7 +15,14 @@ use std::sync::Arc;
 
 const DEEPEST: usize = 14;
 const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
-const REWRITES: &[&str] = &["copyProperties", "map", "updateValue", "populate", "merge", "copyNonNullProperties"];
+const REWRITES: &[&str] = &[
+    "copyProperties",
+    "map",
+    "updateValue",
+    "populate",
+    "merge",
+    "copyNonNullProperties",
+];
 
 impl Walk<'_> {
     pub(in super::super) fn call(
@@ -61,9 +68,15 @@ impl Walk<'_> {
 
     fn unknown_call(&mut self, at: Site, member: &Member, arguments: &[Value], fixed: bool) -> Value {
         if REWRITES.contains(&&*member.name) {
-            arguments.iter().skip(usize::from(!fixed)).for_each(|argument| self.rewrite(argument));
+            arguments
+                .iter()
+                .skip(usize::from(!fixed))
+                .for_each(|argument| self.rewrite(argument));
         }
-        let hidden = Context { hidden: true, ..self.context.clone() };
+        let hidden = Context {
+            hidden: true,
+            ..self.context.clone()
+        };
         let before = std::mem::replace(&mut self.context, hidden);
         for argument in arguments.iter().skip(usize::from(!fixed)) {
             if self.runs(argument) {
@@ -71,7 +84,11 @@ impl Walk<'_> {
             }
         }
         self.context = before;
-        if descriptor::returns(&member.desc) == "V" { Value::Unknown } else { self.make(None) }
+        if descriptor::returns(&member.desc) == "V" {
+            Value::Unknown
+        } else {
+            self.make(None)
+        }
     }
 
     fn runs(&self, value: &Value) -> bool {
@@ -82,7 +99,11 @@ impl Walk<'_> {
     fn abstract_call(&self, member: &Member) -> bool {
         let class = self.program().index.library(&member.owner);
         let method = class.as_ref().and_then(|class| {
-            class.class()?.methods.iter().find(|method| method.name == member.name && method.desc == member.desc)
+            class
+                .class()?
+                .methods
+                .iter()
+                .find(|method| method.name == member.name && method.desc == member.desc)
         });
         method.is_none_or(|method| method.access & ACC_ABSTRACT != 0)
     }
@@ -93,7 +114,10 @@ impl Walk<'_> {
             return known.clone();
         }
         let found = target(self.program(), member);
-        self.world.targets.borrow_mut().insert(key, (member.clone(), found.clone()));
+        self.world
+            .targets
+            .borrow_mut()
+            .insert(key, (member.clone(), found.clone()));
         found
     }
 
@@ -102,7 +126,9 @@ impl Walk<'_> {
         let declared = |class: &str| {
             let (owner, method) = program.declaration(class, &member.name, &member.desc)?;
             let abstracted = owner.method(method).access & ACC_ABSTRACT != 0;
-            program.body(&owner, method).filter(|flow| !abstracted && flow.analyzed())
+            program
+                .body(&owner, method)
+                .filter(|flow| !abstracted && flow.analyzed())
         };
         if opcode == INVOKESTATIC || opcode == INVOKESPECIAL {
             return declared(&member.owner);
@@ -113,11 +139,24 @@ impl Walk<'_> {
 
     pub(super) fn inside(&mut self, at: Site, body: &Rc<MethodFlow>, arguments: &[Value]) -> Value {
         let fixed = body.def().access & ACC_STATIC != 0;
-        let this = if fixed { Value::Unknown } else { arguments.first().cloned().unwrap_or(Value::Unknown) };
-        let slots = arguments.iter().enumerate().map(|(position, value)| (slot(body, position), value.clone()));
+        let this = if fixed {
+            Value::Unknown
+        } else {
+            arguments.first().cloned().unwrap_or(Value::Unknown)
+        };
+        let slots = arguments
+            .iter()
+            .enumerate()
+            .map(|(position, value)| (slot(body, position), value.clone()));
         let caller = &self.frames[at.frame].this;
         let own = this == *caller && this != Value::Unknown || self.class_made(&this).is_some();
-        self.enter(body, slots.collect(), this, Some(at), !fixed && (!own || self.world.woven))
+        self.enter(
+            body,
+            slots.collect(),
+            this,
+            Some(at),
+            !fixed && (!own || self.world.woven),
+        )
     }
 
     pub(super) fn enter(
@@ -134,7 +173,14 @@ impl Walk<'_> {
         let before = self.context.clone();
         let frame = self.frames.len();
         let (values, returned) = (Vec::new(), Vec::new());
-        self.frames.push(Frame { flow: flow.clone(), caller, this, slots, values, returned });
+        self.frames.push(Frame {
+            flow: flow.clone(),
+            caller,
+            this,
+            slots,
+            values,
+            returned,
+        });
         let opened = self.transactional(flow, proxied);
         let lock = flow.def().access & ACC_SYNCHRONIZED != 0
             || self.world.guards.everywhere && proxied
@@ -152,7 +198,10 @@ impl Walk<'_> {
             self.close(opened);
         }
         self.held -= usize::from(lock);
-        self.context = Context { hidden: self.context.hidden && !apart && opened.is_none(), ..before.clone() };
+        self.context = Context {
+            hidden: self.context.hidden && !apart && opened.is_none(),
+            ..before.clone()
+        };
         self.context.hidden |= before.hidden;
         let done = &mut self.frames[frame];
         done.values = Vec::new();
@@ -162,7 +211,9 @@ impl Walk<'_> {
     }
 
     pub(in super::super) fn apply(&mut self, at: Site, function: &Value, arguments: &[Value]) -> Value {
-        let Some(known) = self.function(function).cloned() else { return self.apply_object(at, function, arguments) };
+        let Some(known) = self.function(function).cloned() else {
+            return self.apply_object(at, function, arguments);
+        };
         match known {
             Function::Body { flow, captured } => {
                 let taken =
@@ -170,8 +221,16 @@ impl Walk<'_> {
                 let mut all = captured;
                 all.extend(arguments.iter().cloned());
                 all.resize(taken, Value::Unknown);
-                let this = if flow.def().access & ACC_STATIC == 0 { all[0].clone() } else { Value::Unknown };
-                let slots = all.iter().enumerate().map(|(at, value)| (slot(&flow, at), value.clone())).collect();
+                let this = if flow.def().access & ACC_STATIC == 0 {
+                    all[0].clone()
+                } else {
+                    Value::Unknown
+                };
+                let slots = all
+                    .iter()
+                    .enumerate()
+                    .map(|(at, value)| (slot(&flow, at), value.clone()))
+                    .collect();
                 self.enter(&flow, slots, this, Some(at), false)
             }
             Function::Reference { member, captured } => {
@@ -185,8 +244,9 @@ impl Walk<'_> {
                 }
                 let takes = descriptor::argument_count(&member.desc);
                 let found = self.program().declaration(&member.owner, &member.name, &member.desc);
-                let fixed =
-                    found.map_or(all.len() == takes, |(owner, method)| owner.method(method).access & ACC_STATIC != 0);
+                let fixed = found.map_or(all.len() == takes, |(owner, method)| {
+                    owner.method(method).access & ACC_STATIC != 0
+                });
                 all.resize(takes + usize::from(!fixed), Value::Unknown);
                 let opcode = if fixed { INVOKESTATIC } else { INVOKESPECIAL - 1 };
                 self.call(at, &member, all, opcode)
@@ -195,7 +255,9 @@ impl Walk<'_> {
     }
 
     fn apply_object(&mut self, at: Site, object: &Value, arguments: &[Value]) -> Value {
-        let class = self.class_made(object).and_then(|class| self.program().index.node(&class));
+        let class = self
+            .class_made(object)
+            .and_then(|class| self.program().index.node(&class));
         let Some(class) = class else { return Value::Unknown };
         let bodies = self.program().bodies(class);
         let [body] = &bodies[..] else { return Value::Unknown };

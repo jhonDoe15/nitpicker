@@ -65,7 +65,15 @@ fn calls<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
 fn parsed(path: &str, source: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(source, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(source, &tree);
-    SourceFile { path: path.to_string(), text: source.to_string(), tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() }
+    SourceFile {
+        path: path.to_string(),
+        text: source.to_string(),
+        tree,
+        names,
+        lone_returns: Vec::new(),
+        above: Default::default(),
+        patterns: Default::default(),
+    }
 }
 
 /// Each call of the file with the class that declares the method picked and that method's first parameter.
@@ -80,7 +88,11 @@ fn picked(source: &str, symbolic: bool) -> Vec<(String, Option<String>)> {
     all.into_iter()
         .map(|call| {
             let found = resolver.resolve_call(call).map(|found| {
-                let first = found.method.parameters.first().map_or(String::new(), |kind| kind.name());
+                let first = found
+                    .method
+                    .parameters
+                    .first()
+                    .map_or(String::new(), |kind| kind.name());
                 format!("{}({first})", found.declaring)
             });
             (file.text_of(call).to_string(), found)
@@ -91,21 +103,41 @@ fn picked(source: &str, symbolic: bool) -> Vec<(String, Option<String>)> {
 #[test]
 fn a_lambda_result_the_function_cannot_take_rules_the_overload_out() {
     let found = picked(LOGGING, false);
-    let warnings: Vec<Option<&str>> = found.iter().filter(|(call, _)| call.starts_with("logger.warn")).map(|(_, to)| to.as_deref()).collect();
+    let warnings: Vec<Option<&str>> = found
+        .iter()
+        .filter(|(call, _)| call.starts_with("logger.warn"))
+        .map(|(_, to)| to.as_deref())
+        .collect();
     let plain = Some("Logger(Supplier)");
     let message = Some("Logger(MessageSupplier)");
-    assert_eq!(warnings, [plain, plain, plain, plain, plain, plain, message, message, message, message, message, message, message]);
+    assert_eq!(
+        warnings,
+        [
+            plain, plain, plain, plain, plain, plain, message, message, message, message, message, message, message
+        ]
+    );
 }
 
 #[test]
 fn members_of_a_type_variable_come_from_its_bounds() {
     let wanted = [
         "java.lang.Object()",
-        "Text()", "List(int)",
-        "Text()", "List(int)",
-        "Text()", "Text()", "Box()",
-        "Text()", "List(int)", "Text()", "Named()",
-        "Text()", "List(int)", "Text()", "List(int)", "Shop()",
+        "Text()",
+        "List(int)",
+        "Text()",
+        "List(int)",
+        "Text()",
+        "Text()",
+        "Box()",
+        "Text()",
+        "List(int)",
+        "Text()",
+        "Named()",
+        "Text()",
+        "List(int)",
+        "Text()",
+        "List(int)",
+        "Shop()",
     ];
     for symbolic in [false, true] {
         let found: Vec<Option<String>> = picked(BOUNDS, symbolic).into_iter().map(|(_, to)| to).collect();
@@ -168,15 +200,28 @@ fn an_overload_whose_type_arguments_differ_does_not_apply() {
         .map(|(call, to)| (call.as_str(), to.clone().unwrap_or_default()))
         .collect();
     let wanted = [
-        "Collection", "Collection",
-        "Collection", "Iterable", "Collection", "Collection", "Collection", "Collection",
-        "Collection", "Iterable", "Collection",
-        "Collection", "Collection", "Iterable",
-        "Collection", "java.lang.Object[]",
-        "List", "Iterable",
         "Collection",
         "Collection",
-        "Iterable", "Collection",
+        "Collection",
+        "Iterable",
+        "Collection",
+        "Collection",
+        "Collection",
+        "Collection",
+        "Collection",
+        "Iterable",
+        "Collection",
+        "Collection",
+        "Collection",
+        "Iterable",
+        "Collection",
+        "java.lang.Object[]",
+        "List",
+        "Iterable",
+        "Collection",
+        "Collection",
+        "Iterable",
+        "Collection",
     ];
     for ((call, to), wanted) in first.iter().zip(wanted) {
         assert_eq!(*to, format!("Out({wanted})"), "{call}");
@@ -229,7 +274,11 @@ class Shop {
 #[test]
 fn a_lambda_takes_its_parameter_types_from_the_place_it_stands_in() {
     let found = picked(TARGETS, false);
-    let missing: Vec<&String> = found.iter().filter(|(_, to)| to.is_none()).map(|(call, _)| call).collect();
+    let missing: Vec<&String> = found
+        .iter()
+        .filter(|(_, to)| to.is_none())
+        .map(|(call, _)| call)
+        .collect();
     assert_eq!(missing, Vec::<&String>::new());
 }
 
@@ -272,12 +321,24 @@ fn a_static_import_brings_in_a_member_type_the_named_class_inherits() {
     let named = |import: &str, name: &str| resolved(import, "import w.*;", name);
     for name in ["Nullable", "Tag"] {
         let owner = if name == "Tag" { "q.Marked" } else { "q.Holder" };
-        assert_eq!(named(&format!("import static q.Sub.{name};"), name), Some(format!("{owner}.{name}")));
-        assert_eq!(resolved("import static q.Sub.*;", "", name), Some(format!("{owner}.{name}")));
+        assert_eq!(
+            named(&format!("import static q.Sub.{name};"), name),
+            Some(format!("{owner}.{name}"))
+        );
+        assert_eq!(
+            resolved("import static q.Sub.*;", "", name),
+            Some(format!("{owner}.{name}"))
+        );
     }
-    assert_eq!(named("import static q.Holder.Nullable;", "Nullable").as_deref(), Some("q.Holder.Nullable"));
+    assert_eq!(
+        named("import static q.Holder.Nullable;", "Nullable").as_deref(),
+        Some("q.Holder.Nullable")
+    );
     for name in ["Hidden", "Near"] {
-        assert_eq!(named(&format!("import static q.Sub.{name};"), name), Some(format!("w.{name}")));
+        assert_eq!(
+            named(&format!("import static q.Sub.{name};"), name),
+            Some(format!("w.{name}"))
+        );
     }
 }
 

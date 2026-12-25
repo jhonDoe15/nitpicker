@@ -13,7 +13,10 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let text = context.file.text;
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression") || node.is("NewExpression")) {
+    for node in view
+        .nodes()
+        .filter(|node| node.is("CallExpression") || node.is("NewExpression"))
+    {
         let arguments = node.list("arguments");
         if arguments.is_empty() || !constant_arguments(scopes, node) {
             continue;

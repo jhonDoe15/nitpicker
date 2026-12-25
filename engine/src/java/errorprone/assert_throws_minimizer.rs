@@ -1,6 +1,5 @@
 //! AssertThrowsMinimizer: `assertThrows` whose runnable computes its receiver or arguments, which could throw the
 //! expected exception before the call under test.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::already_pure::Constants;
 use super::assert_throws::block_statements;
@@ -10,6 +9,7 @@ use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::positions::arguments;
 use super::throws::thrown_by;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
@@ -45,7 +45,9 @@ fn sub(context: &Context, name: &str, of: &str) -> bool {
 }
 
 fn checked(context: &Context, name: &str) -> bool {
-    sub(context, name, "java.lang.Throwable") && !sub(context, name, "java.lang.RuntimeException") && !sub(context, name, "java.lang.Error")
+    sub(context, name, "java.lang.Throwable")
+        && !sub(context, name, "java.lang.RuntimeException")
+        && !sub(context, name, "java.lang.Error")
 }
 
 impl<'t> Scan<'_, 't, 't> {
@@ -59,12 +61,22 @@ impl<'t> Scan<'_, 't, 't> {
     fn known_safe(&self, tree: Node) -> bool {
         let context = self.context;
         match tree.kind() {
-            "method_invocation" => KNOWN_SAFE.iter().any(|(owner, name)| {
-                static_on_class(context, tree, owner, &[name]) && (*name != "create" || arguments(tree).is_empty())
-            }) || (static_on_class(context, tree, "com.google.net.rpc.RpcAuthority", &["self"]) && arguments(tree).is_empty()),
-            "object_creation_expression" => tree.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind)).is_some_and(|kind| {
-                sub(context, &kind.name(), "com.google.android.gms.tagmanager.internal.type.AbstractType")
-            }),
+            "method_invocation" => {
+                KNOWN_SAFE.iter().any(|(owner, name)| {
+                    static_on_class(context, tree, owner, &[name]) && (*name != "create" || arguments(tree).is_empty())
+                }) || (static_on_class(context, tree, "com.google.net.rpc.RpcAuthority", &["self"])
+                    && arguments(tree).is_empty())
+            }
+            "object_creation_expression" => tree
+                .child_by_field_name("type")
+                .and_then(|kind| context.resolver.type_node(kind))
+                .is_some_and(|kind| {
+                    sub(
+                        context,
+                        &kind.name(),
+                        "com.google.android.gms.tagmanager.internal.type.AbstractType",
+                    )
+                }),
             _ => false,
         }
     }
@@ -73,10 +85,16 @@ impl<'t> Scan<'_, 't, 't> {
         let context = self.context;
         match tree.kind() {
             "this" | "super" => true,
-            "identifier" => matches!(context.resolver.binding(tree, context.text(tree)), Some(crate::java::types::expr::Binding::Field(..))),
+            "identifier" => matches!(
+                context.resolver.binding(tree, context.text(tree)),
+                Some(crate::java::types::expr::Binding::Field(..))
+            ),
             "field_access" => {
-                tree.child_by_field_name("object").is_some_and(|object| object.kind() == "this")
-                    || tree.child(tree.child_count().saturating_sub(1)).is_some_and(|last| last.kind() == "this")
+                tree.child_by_field_name("object")
+                    .is_some_and(|object| object.kind() == "this")
+                    || tree
+                        .child(tree.child_count().saturating_sub(1))
+                        .is_some_and(|last| last.kind() == "this")
             }
             _ => false,
         }
@@ -87,15 +105,22 @@ impl<'t> Scan<'_, 't, 't> {
             return true;
         }
         let exception = self.exception.clone();
-        self.thrown(tree).iter().any(|thrown| sub(self.context, &exception, thrown))
+        self.thrown(tree)
+            .iter()
+            .any(|thrown| sub(self.context, &exception, thrown))
     }
 
     fn needs_hoisting(&mut self, tree: Node<'t>) -> bool {
         let context = self.context;
-        if self.known_safe(tree) && !arguments(tree).into_iter().any(|argument| self.needs_hoisting(argument)) {
+        if self.known_safe(tree)
+            && !arguments(tree)
+                .into_iter()
+                .any(|argument| self.needs_hoisting(argument))
+        {
             return false;
         }
-        let class = matches!(tree.kind(), "identifier" | "field_access") && matches!(context.resolver.receiver(tree), Some(Receiver::Static(_)));
+        let class = matches!(tree.kind(), "identifier" | "field_access")
+            && matches!(context.resolver.receiver(tree), Some(Receiver::Static(_)));
         if class || self.field_identifier(tree) || super::consts::constant(context, tree).is_some() {
             return false;
         }
@@ -106,20 +131,35 @@ impl<'t> Scan<'_, 't, 't> {
             "lambda_expression" => false,
             "method_reference" => match tree.named_child(0) {
                 Some(qualifier) if matches!(qualifier.kind(), "generic_type" | "array_type") => true,
-                Some(qualifier) if !matches!(qualifier.kind(), "type_identifier" | "scoped_type_identifier") => self.needs_hoisting(qualifier),
+                Some(qualifier) if !matches!(qualifier.kind(), "type_identifier" | "scoped_type_identifier") => {
+                    self.needs_hoisting(qualifier)
+                }
                 _ => false,
             },
             "array_creation_expression" => {
-                let mut parts: Vec<Node> = named_children(tree).into_iter().filter(|part| part.kind() == "dimensions_expr").filter_map(|part| part.named_child(0)).collect();
+                let mut parts: Vec<Node> = named_children(tree)
+                    .into_iter()
+                    .filter(|part| part.kind() == "dimensions_expr")
+                    .filter_map(|part| part.named_child(0))
+                    .collect();
                 if let Some(values) = tree.child_by_field_name("value") {
-                    parts.extend(named_children(values).into_iter().filter(|part| !part.kind().ends_with("comment")));
+                    parts.extend(
+                        named_children(values)
+                            .into_iter()
+                            .filter(|part| !part.kind().ends_with("comment")),
+                    );
                 }
                 parts.into_iter().any(|part| self.needs_hoisting(part))
             }
-            "array_initializer" => named_children(tree).into_iter().filter(|part| !part.kind().ends_with("comment")).any(|part| self.needs_hoisting(part)),
+            "array_initializer" => named_children(tree)
+                .into_iter()
+                .filter(|part| !part.kind().ends_with("comment"))
+                .any(|part| self.needs_hoisting(part)),
             "object_creation_expression" => self.new_class_needs_hoisting(tree),
             "cast_expression" => {
-                let Some(value) = tree.child_by_field_name("value") else { return true };
+                let Some(value) = tree.child_by_field_name("value") else {
+                    return true;
+                };
                 self.needs_hoisting(value) || !self.cast_widens(tree, value)
             }
             _ => true,
@@ -131,12 +171,19 @@ impl<'t> Scan<'_, 't, 't> {
     /// its first type. The engine hands back where an unknown class decides it.
     fn cast_widens(&mut self, cast: Node, value: Node) -> bool {
         let resolver = &self.context.resolver;
-        let (Some(from), Some(to)) = (resolver.type_of(value), cast.child_by_field_name("type").and_then(|kind| resolver.type_node(kind))) else {
+        let (Some(from), Some(to)) = (
+            resolver.type_of(value),
+            cast.child_by_field_name("type")
+                .and_then(|kind| resolver.type_node(kind)),
+        ) else {
             self.unknown = true;
             return true;
         };
         let (from, to) = (erased(from), erased(to));
-        let open = |kind: &Type| matches!(kind, Type::Variable(_) | Type::Wildcard | Type::Bounded(..)) || matches!(kind, Type::Class(name, _) if !resolver.index.complete(name));
+        let open = |kind: &Type| {
+            matches!(kind, Type::Variable(_) | Type::Wildcard | Type::Bounded(..))
+                || matches!(kind, Type::Class(name, _) if !resolver.index.complete(name))
+        };
         if open(&from) || open(&to) {
             self.unknown = true;
         }
@@ -144,12 +191,29 @@ impl<'t> Scan<'_, 't, 't> {
     }
 
     fn new_class_needs_hoisting(&self, tree: Node) -> bool {
-        let Some(body) = named_children(tree).into_iter().find(|part| part.kind() == "class_body") else { return true };
-        let interface = tree.child_by_field_name("type").and_then(|kind| self.context.resolver.type_node(kind)).and_then(|kind| self.context.resolver.index.get(&kind.name()).map(|info| info.is_interface));
+        let Some(body) = named_children(tree)
+            .into_iter()
+            .find(|part| part.kind() == "class_body")
+        else {
+            return true;
+        };
+        let interface = tree
+            .child_by_field_name("type")
+            .and_then(|kind| self.context.resolver.type_node(kind))
+            .and_then(|kind| {
+                self.context
+                    .resolver
+                    .index
+                    .get(&kind.name())
+                    .map(|info| info.is_interface)
+            });
         if interface != Some(true) {
             return true;
         }
-        !named_children(body).into_iter().filter(|member| !member.kind().ends_with("comment")).all(|member| member.kind() == "method_declaration")
+        !named_children(body)
+            .into_iter()
+            .filter(|member| !member.kind().ends_with("comment"))
+            .all(|member| member.kind() == "method_declaration")
     }
 }
 
@@ -168,9 +232,17 @@ fn erased(kind: Type) -> Type {
 fn statement<'t>(call: Node<'t>) -> Option<(Node<'t>, usize)> {
     let up = parent(call)?;
     match up.kind() {
-        "expression_statement" | "return_statement" | "throw_statement" | "yield_statement" | "assert_statement" => Some((up, up.start_byte())),
-        "variable_declarator" if up.child_by_field_name("value").is_some_and(|value| value.id() == call.id()) => {
-            let declaration = parent(up).filter(|declaration| matches!(declaration.kind(), "local_variable_declaration" | "field_declaration"))?;
+        "expression_statement" | "return_statement" | "throw_statement" | "yield_statement" | "assert_statement" => {
+            Some((up, up.start_byte()))
+        }
+        "variable_declarator"
+            if up
+                .child_by_field_name("value")
+                .is_some_and(|value| value.id() == call.id()) =>
+        {
+            let declaration = parent(up).filter(|declaration| {
+                matches!(declaration.kind(), "local_variable_declaration" | "field_declaration")
+            })?;
             Some((declaration, up.child_by_field_name("name")?.start_byte()))
         }
         _ => None,
@@ -183,8 +255,12 @@ fn runnable(lambda: Node) -> Option<Node> {
     if body.kind() == "method_invocation" {
         return Some(body);
     }
-    let [only] = block_statements(body)[..] else { return None };
-    let call = (body.kind() == "block" && only.kind() == "expression_statement").then(|| only.named_child(0)).flatten()?;
+    let [only] = block_statements(body)[..] else {
+        return None;
+    };
+    let call = (body.kind() == "block" && only.kind() == "expression_statement")
+        .then(|| only.named_child(0))
+        .flatten()?;
     (call.kind() == "method_invocation").then_some(call)
 }
 
@@ -244,7 +320,12 @@ fn find<'t>(context: &Context, call: Node<'t>, unknown: &mut bool) -> Option<Fou
     for (position, argument) in arguments(runnable).into_iter().enumerate() {
         sites.push((argument, Some(names.get(position).or(names.last())?.clone())));
     }
-    let mut scan = Scan { context, constants: Constants::new(context), exception, unknown: false };
+    let mut scan = Scan {
+        context,
+        constants: Constants::new(context),
+        exception,
+        unknown: false,
+    };
     let mut hoist = Vec::new();
     for (site, name) in sites {
         if !scan.needs_hoisting(site) {
@@ -256,14 +337,25 @@ fn find<'t>(context: &Context, call: Node<'t>, unknown: &mut bool) -> Option<Fou
         }
     }
     *unknown |= scan.unknown;
-    (!hoist.is_empty()).then_some(Found { statement, at, lambda, runnable, hoist })
+    (!hoist.is_empty()).then_some(Found {
+        statement,
+        at,
+        lambda,
+        runnable,
+        hoist,
+    })
 }
 
 pub fn assert_throws_minimizer(context: &Context, method: Node) {
-    if !matches!(method.tag(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
+    if !matches!(
+        method.tag(),
+        "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"
+    ) {
         return;
     }
-    let Some(body) = method.child_by_field_name("body") else { return };
+    let Some(body) = method.child_by_field_name("body") else {
+        return;
+    };
     let mut calls = Vec::new();
     walk(body, |node| {
         if node.tag() == "method_invocation" && !context.suppressed(CHECK, node) {
@@ -271,7 +363,10 @@ pub fn assert_throws_minimizer(context: &Context, method: Node) {
         }
     });
     let mut unknown = false;
-    let found: Vec<Found> = calls.into_iter().filter_map(|call| find(context, call, &mut unknown)).collect();
+    let found: Vec<Found> = calls
+        .into_iter()
+        .filter_map(|call| find(context, call, &mut unknown))
+        .collect();
     if unknown {
         context.hand_back(CHECK, method);
     }
@@ -286,8 +381,16 @@ pub fn assert_throws_minimizer(context: &Context, method: Node) {
     }
     let mut fix = Fix::new();
     if !checked_thrown.is_empty() {
-        let throwable = checked_thrown.iter().any(|name| !sub(context, name, "java.lang.Exception"));
-        fix = add_throws(context, method, body, if throwable { "Throwable" } else { "Exception" }, fix);
+        let throwable = checked_thrown
+            .iter()
+            .any(|name| !sub(context, name, "java.lang.Exception"));
+        fix = add_throws(
+            context,
+            method,
+            body,
+            if throwable { "Throwable" } else { "Exception" },
+            fix,
+        );
     }
     let mut namer = Namer::from(super::idents::all_idents(context, body));
     for current in &found {
@@ -301,15 +404,29 @@ pub fn assert_throws_minimizer(context: &Context, method: Node) {
             let shown = written(context, method, &kind, &mut fix);
             let mut value = *site;
             if site.kind() == "cast_expression" {
-                let inner = site.child_by_field_name("value").filter(|inner| context.resolver.type_of(*inner).is_some_and(|from| context.resolver.assignable(&erased(from), &erased(bounded.clone()), true)));
+                let inner = site.child_by_field_name("value").filter(|inner| {
+                    context.resolver.type_of(*inner).is_some_and(|from| {
+                        context
+                            .resolver
+                            .assignable(&erased(from), &erased(bounded.clone()), true)
+                    })
+                });
                 value = inner.unwrap_or(value);
             }
             hoisted.push_str(&format!("{shown} {identifier} = {};\n", context.text(value)));
             fix = fix.and(site.start_byte(), site.end_byte(), identifier);
         }
         fix = fix.insert(current.statement.start_byte(), hoisted);
-        if let Some(block) = current.lambda.child_by_field_name("body").filter(|block| block.kind() == "block") {
-            fix = fix.and(block.start_byte(), current.runnable.start_byte(), "").and(current.runnable.end_byte(), block.end_byte(), "");
+        if let Some(block) = current
+            .lambda
+            .child_by_field_name("body")
+            .filter(|block| block.kind() == "block")
+        {
+            fix = fix.and(block.start_byte(), current.runnable.start_byte(), "").and(
+                current.runnable.end_byte(),
+                block.end_byte(),
+                "",
+            );
         }
     }
     context.report_fixed(CHECK, first.statement, first.at, MESSAGE, &[fix]);

@@ -1,11 +1,19 @@
 //! The parts of `repeated-runs.mts` the costly-form rules use beyond `repeated_runs`: how a name is used as a
 //! receiver, the role of the code a node sits in, and the shape of a one-expression callback.
-use crate::typescript::rules::repeated_runs::{called_member, callback_role, is_function, member_name, outer_of, some_node, unwrapped, Role as Called};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::repeated_runs::{
+    Role as Called, callback_role, called_member, is_function, member_name, outer_of, some_node, unwrapped,
+};
 use crate::typescript::rules::support::scope::{Reference, Scopes};
+use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
 
-const SIGNATURES: &[&str] = &["TSFunctionType", "TSConstructorType", "TSMethodSignature", "TSCallSignatureDeclaration", "TSConstructSignatureDeclaration"];
+const SIGNATURES: &[&str] = &[
+    "TSFunctionType",
+    "TSConstructorType",
+    "TSMethodSignature",
+    "TSCallSignatureDeclaration",
+    "TSConstructSignatureDeclaration",
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Role {
@@ -29,10 +37,20 @@ pub fn method_call_on(node: Node) -> Option<MethodUse> {
         return None;
     }
     let name = member_name(member);
-    let call = outer_of(member).parent().filter(|call| call.is("CallExpression") && called_member(*call) == Some(member));
+    let call = outer_of(member)
+        .parent()
+        .filter(|call| call.is("CallExpression") && called_member(*call) == Some(member));
     Some(match call {
-        Some(call) => MethodUse { name, call: Some(call), member: None },
-        None => MethodUse { name, call: None, member: Some(member) },
+        Some(call) => MethodUse {
+            name,
+            call: Some(call),
+            member: None,
+        },
+        None => MethodUse {
+            name,
+            call: None,
+            member: Some(member),
+        },
     })
 }
 
@@ -49,8 +67,14 @@ fn function_name(function: Node) -> Option<String> {
     if let Some(id) = function.node("id") {
         return id.name().map(|name| name.into_owned());
     }
-    let declarator = outer_of(function).parent().filter(|declarator| declarator.is("VariableDeclarator"))?;
-    declarator.node("id").filter(|id| id.is("Identifier")).and_then(|id| id.name()).map(|name| name.into_owned())
+    let declarator = outer_of(function)
+        .parent()
+        .filter(|declarator| declarator.is("VariableDeclarator"))?;
+    declarator
+        .node("id")
+        .filter(|id| id.is("Identifier"))
+        .and_then(|id| id.name())
+        .map(|name| name.into_owned())
 }
 
 fn is_recursive(function: Node) -> bool {
@@ -61,17 +85,24 @@ fn is_recursive(function: Node) -> bool {
 }
 
 fn is_handler_name(name: &str) -> bool {
-    name.strip_prefix("on").is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()))
+    name.strip_prefix("on")
+        .is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()))
 }
 
 fn is_handler_value(function: Node) -> bool {
-    let Some(parent) = outer_of(function).parent() else { return false };
+    let Some(parent) = outer_of(function).parent() else {
+        return false;
+    };
     let name = match parent.kind() {
-        "JSXExpressionContainer" => parent.parent().filter(|attribute| attribute.is("JSXAttribute")).and_then(|attribute| attribute.node("name")),
+        "JSXExpressionContainer" => parent
+            .parent()
+            .filter(|attribute| attribute.is("JSXAttribute"))
+            .and_then(|attribute| attribute.node("name")),
         "Property" => parent.node("key").filter(|key| key.is("Identifier")),
         _ => None,
     };
-    name.and_then(|name| name.name()).is_some_and(|name| is_handler_name(&name))
+    name.and_then(|name| name.name())
+        .is_some_and(|name| is_handler_name(&name))
 }
 
 fn role_of(node: Node, child: Node, recursion: bool) -> Option<Role> {
@@ -95,13 +126,17 @@ fn role_of(node: Node, child: Node, recursion: bool) -> Option<Role> {
 pub fn repeated_role(node: Node, boundary: Node, recursion: bool) -> Option<Role> {
     let mut chain = vec![node];
     chain.extend(node.ancestors());
-    let index = (1..chain.len()).find(|index| !chain[*index].contains(boundary) && role_of(chain[*index], chain[index - 1], recursion).is_some())?;
+    let index = (1..chain.len()).find(|index| {
+        !chain[*index].contains(boundary) && role_of(chain[*index], chain[index - 1], recursion).is_some()
+    })?;
     role_of(chain[index], chain[index - 1], recursion)
 }
 
 /// `referencesName`.
 pub fn references_name(node: Node, name: &str) -> bool {
-    some_node(node, &mut |child| child.is("Identifier") && child.name().as_deref() == Some(name))
+    some_node(node, &mut |child| {
+        child.is("Identifier") && child.name().as_deref() == Some(name)
+    })
 }
 
 fn is_callback(node: Option<Node>) -> Option<Node> {
@@ -125,7 +160,12 @@ pub fn returned_expression(function: Option<Node>) -> Option<Node> {
 /// `singleParameter`: the name of the first parameter, when a plain one.
 pub fn single_parameter(function: Option<Node>) -> Option<String> {
     let function = is_callback(function)?;
-    let first = function.list("params").first().copied().flatten().filter(|parameter| parameter.is("Identifier"))?;
+    let first = function
+        .list("params")
+        .first()
+        .copied()
+        .flatten()
+        .filter(|parameter| parameter.is("Identifier"))?;
     first.name().map(|name| name.into_owned())
 }
 
@@ -133,14 +173,22 @@ pub fn single_parameter(function: Option<Node>) -> Option<String> {
 pub fn equality_sides(expression: Option<Node>) -> Option<(Node, Node)> {
     let body = unwrapped(expression?);
     let equal = body.is("BinaryExpression") && matches!(body.text("operator").as_deref(), Some("===" | "=="));
-    if equal { Some((body.node("left")?, body.node("right")?)) } else { None }
+    if equal {
+        Some((body.node("left")?, body.node("right")?))
+    } else {
+        None
+    }
 }
 
 /// `numberValue`.
 pub fn number_value(node: Option<Node>) -> Option<f64> {
     let value = unwrapped(node?);
     let negated = value.is("UnaryExpression") && value.text("operator").as_deref() == Some("-");
-    let literal = if negated { unwrapped(value.node("argument")?) } else { value };
+    let literal = if negated {
+        unwrapped(value.node("argument")?)
+    } else {
+        value
+    };
     match literal.get("value") {
         Value::Number(number) if literal.is("Literal") => Some(if negated { -number } else { number }),
         _ => None,
@@ -149,14 +197,20 @@ pub fn number_value(node: Option<Node>) -> Option<f64> {
 
 fn declares_parameter(signature: Node, name: &str) -> bool {
     signature.nodes("params").into_iter().any(|parameter| {
-        let binding = if parameter.is("Identifier") { Some(parameter) } else { parameter.node("left").or_else(|| parameter.node("argument")) };
+        let binding = if parameter.is("Identifier") {
+            Some(parameter)
+        } else {
+            parameter.node("left").or_else(|| parameter.node("argument"))
+        };
         binding.is_some_and(|binding| binding.is("Identifier") && binding.name().as_deref() == Some(name))
     })
 }
 
 fn shadowed_in_signature(identifier: Node) -> bool {
     let Some(name) = identifier.name() else { return false };
-    identifier.ancestors().any(|ancestor| SIGNATURES.contains(&ancestor.kind()) && declares_parameter(ancestor, &name))
+    identifier
+        .ancestors()
+        .any(|ancestor| SIGNATURES.contains(&ancestor.kind()) && declares_parameter(ancestor, &name))
 }
 
 /// `variable.references` as typescript-eslint lists them: with the parameter names of type predicates and the entities
@@ -165,6 +219,8 @@ pub fn eslint_references<'v>(scopes: &Scopes<'_, 'v>, symbol: SymbolId) -> Vec<R
     scopes
         .references_with_types(symbol)
         .into_iter()
-        .filter(|reference| !(reference.as_type && !reference.read && !reference.write && shadowed_in_signature(reference.identifier)))
+        .filter(|reference| {
+            !(reference.as_type && !reference.read && !reference.write && shadowed_in_signature(reference.identifier))
+        })
         .collect()
 }

@@ -18,23 +18,43 @@ struct Walk<'v> {
 fn walk_of(node: Node) -> Option<Walk> {
     if node.is("ForOfStatement") {
         let left = node.node("left")?;
-        let item = if left.is("VariableDeclaration") { left.nodes("declarations").first()?.node("id")? } else { left };
-        return Some(Walk { list: node.node("right")?, item, body: node.node("body")? });
+        let item = if left.is("VariableDeclaration") {
+            left.nodes("declarations").first()?.node("id")?
+        } else {
+            left
+        };
+        return Some(Walk {
+            list: node.node("right")?,
+            item,
+            body: node.node("body")?,
+        });
     }
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
     if callee_name(Some(callee)) != "forEach" {
         return None;
     }
-    let callback = node.nodes("arguments").first().copied().filter(|callback| is_function(*callback))?;
+    let callback = node
+        .nodes("arguments")
+        .first()
+        .copied()
+        .filter(|callback| is_function(*callback))?;
     let item = callback.list("params").first().copied().flatten()?;
-    Some(Walk { list: callee.node("object")?, item, body: callback.node("body")? })
+    Some(Walk {
+        list: callee.node("object")?,
+        item,
+        body: callback.node("body")?,
+    })
 }
 
 fn starts_empty(values: Values, variable: SymbolId, nodes: &[Node]) -> bool {
     let definitions = values.scopes.defs(variable);
     nodes.iter().any(|node| {
         let empty = node.is("VariableDeclarator")
-            && node.node("init").is_some_and(|init| init.is("ArrayExpression") && init.list("elements").is_empty());
+            && node
+                .node("init")
+                .is_some_and(|init| init.is("ArrayExpression") && init.list("elements").is_empty());
         empty && definitions.iter().any(|definition| definition.node == *node)
     })
 }
@@ -54,26 +74,37 @@ fn filled_by(values: Values, walk: &Walk, nodes: &[Node]) -> Vec<SymbolId> {
         let object = callee.node("object").filter(|object| object.is("Identifier"))?;
         values.scopes.variable_by_name(&object.name()?, object.start())
     });
-    lists.filter(|variable| starts_empty(values, *variable, nodes)).collect()
+    lists
+        .filter(|variable| starts_empty(values, *variable, nodes))
+        .collect()
 }
 
 fn filled_lists(values: Values, parts: &[SymbolId], found: &Site) -> Vec<SymbolId> {
     let nodes = pass_nodes(found.node());
     let walks = nodes.iter().filter_map(|node| walk_of(*node)).filter(|walk| {
         let lists = |part: &SymbolId| values.scopes.references(*part);
-        parts.iter().any(|part| lists(part).iter().any(|reference| reference.identifier == walk.list))
+        parts
+            .iter()
+            .any(|part| lists(part).iter().any(|reference| reference.identifier == walk.list))
     });
     walks.flat_map(|walk| filled_by(values, &walk, &nodes)).collect()
 }
 
 fn queried_rows<'v>(values: Values<'_, '_, 'v>, parts: &[SymbolId], found: &Site<'v>) -> Option<Vec<SymbolId>> {
     let mut rows = Vec::new();
-    for declarator in pass_nodes(found.node()).into_iter().filter(|node| node.is("VariableDeclarator")) {
-        let Some(id) = declarator.node("id").filter(|id| id.is("Identifier")) else { continue };
+    for declarator in pass_nodes(found.node())
+        .into_iter()
+        .filter(|node| node.is("VariableDeclarator"))
+    {
+        let Some(id) = declarator.node("id").filter(|id| id.is("Identifier")) else {
+            continue;
+        };
         let Some(init) = declarator.node("init") else { continue };
         let value = unwrap(init, TYPE_WRAPPERS);
         let call = value.node("argument").filter(|_| value.is("AwaitExpression"));
-        let Some(call) = call.filter(|call| call.is("CallExpression")) else { continue };
+        let Some(call) = call.filter(|call| call.is("CallExpression")) else {
+            continue;
+        };
         if queries_part(values, call, parts, found)? {
             rows.extend(values.scopes.variable_named(id));
         }

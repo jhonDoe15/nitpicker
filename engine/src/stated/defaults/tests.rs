@@ -43,7 +43,10 @@ fn reads_system_and_environment_calls() {
         "System.getenv().getOrDefault(\"HOST\", \"b\");",
     ];
     let spring = "import org.springframework.core.env.Environment;";
-    let source = format!("{spring}\nclass A {{ Environment env;\n void a() {{\n{}\n }}\n}}\n", calls.join("\n"));
+    let source = format!(
+        "{spring}\nclass A {{ Environment env;\n void a() {{\n{}\n }}\n}}\n",
+        calls.join("\n")
+    );
     let found = reported(&[stated("calls/A.java", "", &source)]);
     let lines: Vec<usize> = found.into_iter().map(|(_, line)| line).collect();
     assert_eq!(lines, vec![5, 7, 9]);
@@ -65,7 +68,11 @@ fn accepts_one_default_written_in_two_ways() {
     for (index, (one, other)) in pairs.iter().enumerate() {
         let files = [
             stated(&format!("same/One{index}.java"), "", &value(&format!("${{key:{one}}}"))),
-            stated(&format!("same/Two{index}.java"), "", &value(&format!("${{key:{other}}}"))),
+            stated(
+                &format!("same/Two{index}.java"),
+                "",
+                &value(&format!("${{key:{other}}}")),
+            ),
         ];
         assert_eq!(reported(&files), Vec::new(), "{one} and {other}");
     }
@@ -79,7 +86,11 @@ fn leaves_reads_that_cannot_conflict() {
         ("none", "", value("${key}")),
         ("nested", "", value("${key:${other}}")),
         ("module", "other", value("${key:20}")),
-        ("profile", "", "@Profile(\"dev\")\nclass A {\n    @Value(\"${key:20}\")\n    String a;\n}\n".to_string()),
+        (
+            "profile",
+            "",
+            "@Profile(\"dev\")\nclass A {\n    @Value(\"${key:20}\")\n    String a;\n}\n".to_string(),
+        ),
         (
             "map",
             "",
@@ -92,7 +103,10 @@ fn leaves_reads_that_cannot_conflict() {
         ),
     ];
     for (name, package, source) in quiet {
-        let files = [stated("quiet/One.java", "", &first), stated(&format!("quiet/{name}.java"), package, &source)];
+        let files = [
+            stated("quiet/One.java", "", &first),
+            stated(&format!("quiet/{name}.java"), package, &source),
+        ];
         assert_eq!(reported(&files), Vec::new(), "{name}");
     }
 }
@@ -108,11 +122,17 @@ fn leaves_code_that_only_looks_like_a_conflict() {
         ("src/main/java/AITCase.java", value("${key:20}")),
         ("src/main/java/Spel.java", value("${key:#{null}}")),
         ("b/src/main/java/B.java", value("${key:20}")),
-        ("src/main/java/Own.java", call("import com.acme.Environment;", "Environment")),
+        (
+            "src/main/java/Own.java",
+            call("import com.acme.Environment;", "Environment"),
+        ),
         ("src/main/java/Raw.java", call("", "Properties")),
     ];
     for (file, source) in quiet {
-        let files = [stated("src/main/java/One.java", "", &value("${key:10}")), stated(file, "", &source)];
+        let files = [
+            stated("src/main/java/One.java", "", &value("${key:10}")),
+            stated(file, "", &source),
+        ];
         assert_eq!(reported(&files), Vec::new(), "{file}");
     }
     let alternatives = [

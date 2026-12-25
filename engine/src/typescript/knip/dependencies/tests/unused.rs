@@ -14,7 +14,10 @@ fn a_listed_package_nothing_names_is_unused() {
 \x20   \"left\": \"1\"\n  },\n  \"devDependencies\": {\n    \"dev\": \"1\"\n  }",
     );
     let files = [("package.json", text.as_str()), INDEX];
-    let wanted = ["package.json dependencies left:7:6:110", "package.json devDependencies dev:10:6:154"];
+    let wanted = [
+        "package.json dependencies left:7:6:110",
+        "package.json devDependencies dev:10:6:154",
+    ];
     assert_eq!(issues("unused", &none(), &files), wanted);
     let config = json!({ "ignoreDependencies": ["left", "^de"] });
     assert!(issues("unused-ignored", &config, &files).is_empty());
@@ -29,7 +32,10 @@ fn a_listed_package_nothing_names_is_unused() {
 #[test]
 fn a_manifest_on_one_line_has_no_places() {
     let text = r#"{"name":"fixture","private":true,"main":"src/index.ts","dependencies":{"used":"1","left":"1"}}"#;
-    assert_eq!(issues("line", &none(), &[("package.json", text), INDEX]), ["package.json dependencies left"]);
+    assert_eq!(
+        issues("line", &none(), &[("package.json", text), INDEX]),
+        ["package.json dependencies left"]
+    );
 }
 
 // A dependency listed twice is always an unused devDependency; knip itself and typescript are only reported then.
@@ -39,7 +45,10 @@ fn a_dependency_listed_twice_is_reported_in_dev_dependencies() {
         "  \"dependencies\": { \"used\": \"1\", \"typescript\": \"1\" },\n\
 \x20 \"devDependencies\": { \"used\": \"1\", \"typescript\": \"1\", \"knip\": \"1\" }",
     );
-    let wanted = ["package.json devDependencies typescript", "package.json devDependencies used"];
+    let wanted = [
+        "package.json devDependencies typescript",
+        "package.json devDependencies used",
+    ];
     assert_eq!(issues("twice", &none(), &[("package.json", &text), INDEX]), wanted);
 }
 
@@ -74,7 +83,10 @@ fn a_types_package_is_used_with_its_package() {
         ("node_modules/typed/i.js", ""),
         ("node_modules/typed/i.d.ts", ""),
     ];
-    let wanted = ["package.json devDependencies @types/ghost", "package.json devDependencies @types/typed"];
+    let wanted = [
+        "package.json devDependencies @types/ghost",
+        "package.json devDependencies @types/typed",
+    ];
     assert_eq!(issues("typed", &none(), &files), wanted);
 }
 
@@ -87,7 +99,10 @@ fn peers_of_used_packages_are_used() {
     let files = [
         ("package.json", text.as_str()),
         INDEX,
-        ("node_modules/used/package.json", r#"{"main":"i.js","peerDependencies":{"mid":"*"}}"#),
+        (
+            "node_modules/used/package.json",
+            r#"{"main":"i.js","peerDependencies":{"mid":"*"}}"#,
+        ),
         ("node_modules/used/i.js", ""),
         ("node_modules/mid/package.json", r#"{"peerDependencies":{"far":"*"}}"#),
         ("node_modules/ring/package.json", r#"{"peerDependencies":{"gnir":"*"}}"#),
@@ -103,8 +118,14 @@ fn an_optional_peer_that_is_used_is_reported() {
         "  \"peerDependencies\": { \"used\": \"1\", \"other\": \"1\" },\n\
 \x20 \"peerDependenciesMeta\": { \"used\": { \"optional\": true } }",
     );
-    let files = [("package.json", text.as_str()), ("src/index.ts", "import 'used';\nimport 'other';\n")];
-    assert_eq!(issues("optional-peer", &none(), &files), ["package.json optionalPeerDependencies used"]);
+    let files = [
+        ("package.json", text.as_str()),
+        ("src/index.ts", "import 'used';\nimport 'other';\n"),
+    ];
+    assert_eq!(
+        issues("optional-peer", &none(), &files),
+        ["package.json optionalPeerDependencies used"]
+    );
 }
 
 // The manifest's own `imports` use the packages they map to.
@@ -114,7 +135,10 @@ fn a_package_the_imports_map_names_is_used() {
         "  \"imports\": { \"#x\": \"mapped/deep\" },\n  \"dependencies\": { \"mapped\": \"1\", \"left\": \"1\" }",
     );
     let files = [("package.json", text.as_str()), ("src/index.ts", "")];
-    assert_eq!(issues("imports-map", &none(), &files), ["package.json dependencies left"]);
+    assert_eq!(
+        issues("imports-map", &none(), &files),
+        ["package.json dependencies left"]
+    );
 }
 
 #[test]

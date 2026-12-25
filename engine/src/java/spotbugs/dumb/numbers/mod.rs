@@ -5,8 +5,8 @@ pub mod source;
 pub mod stores;
 pub mod values;
 
-use super::found::Findings;
 use super::super::Context;
+use super::found::Findings;
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -26,7 +26,11 @@ pub const PATTERNS: &[&str] = &[
 pub fn narrowed(context: &Context, method: Node, nodes: &[Node]) -> HashSet<usize> {
     let against_zero = |node: &Node| {
         node.kind() == "binary_expression"
-            && ["left", "right"].iter().any(|side| node.child_by_field_name(side).and_then(|side| values::whole(context, side)).is_some_and(|constant| constant <= 0))
+            && ["left", "right"].iter().any(|side| {
+                node.child_by_field_name(side)
+                    .and_then(|side| values::whole(context, side))
+                    .is_some_and(|constant| constant <= 0)
+            })
     };
     if !context.wants(&[compares::NONNEGATIVE]) || !nodes.iter().any(against_zero) {
         return HashSet::new();
@@ -34,7 +38,13 @@ pub fn narrowed(context: &Context, method: Node, nodes: &[Node]) -> HashSet<usiz
     super::super::values::conditions::nonnegative_tests(context, method)
 }
 
-pub fn check<'a>(context: &Context<'a>, node: Node<'a>, label: &str, narrowed: &HashSet<usize>, found: &mut Findings<'a>) {
+pub fn check<'a>(
+    context: &Context<'a>,
+    node: Node<'a>,
+    label: &str,
+    narrowed: &HashSet<usize>,
+    found: &mut Findings<'a>,
+) {
     match node.kind() {
         "binary_expression" => {
             bits::check(context, node, label, found);

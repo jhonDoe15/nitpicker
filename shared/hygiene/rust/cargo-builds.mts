@@ -155,9 +155,8 @@ function membersOf(
 
 function nearestManifest(
   directory: string,
-  manifests: readonly ManifestEntry[],
+  byFolder: ReadonlyMap<string, ManifestEntry>,
 ): ManifestEntry | undefined {
-  const byFolder = new Map(manifests.map((entry) => [entry.folder, entry]));
   const folders = chainOf(directory, (current) =>
     current === '.' || current === '' ? undefined : path.posix.dirname(current),
   );
@@ -192,8 +191,9 @@ export function builtCrates(
     );
   }
   const directories = build.manifests.length > 0 ? build.manifests : [build.directory];
+  const byFolder = new Map(manifests.map((entry) => [entry.folder, entry]));
   return directories.flatMap((directory) => {
-    const entry = nearestManifest(directory, manifests);
+    const entry = nearestManifest(directory, byFolder);
     return entry === undefined ? [] : defaultCrates(entry, crates, build.wholeWorkspace);
   });
 }

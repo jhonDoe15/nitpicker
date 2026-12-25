@@ -20,7 +20,11 @@ pub struct Tag<'v> {
 
 impl<'v> Tag<'v> {
     pub fn of(node: Node<'v>) -> Tag<'v> {
-        Tag { node, kind: element_type(node), attributes: node.nodes("attributes") }
+        Tag {
+            node,
+            kind: element_type(node),
+            attributes: node.nodes("attributes"),
+        }
     }
 
     pub fn kind(&self) -> Result<&str, Unsure> {
@@ -34,7 +38,9 @@ impl<'v> Tag<'v> {
 }
 
 pub fn attribute(run: &mut Run, node: Node) {
-    let Some(parent) = node.parent().filter(|parent| parent.is("JSXOpeningElement")) else { return };
+    let Some(parent) = node.parent().filter(|parent| parent.is("JSXOpeningElement")) else {
+        return;
+    };
     let tag = Tag::of(parent);
     aria::attribute(run, node, &tag);
     tabbing::attribute(run, node, &tag);
@@ -51,7 +57,9 @@ pub fn opening(run: &mut Run, node: Node) {
 }
 
 pub fn element(run: &mut Run, node: Node) {
-    let Some(opening) = node.node("openingElement") else { return };
+    let Some(opening) = node.node("openingElement") else {
+        return;
+    };
     let tag = Tag::of(opening);
     content::element(run, node, &tag);
     forms::element(run, node, &tag);

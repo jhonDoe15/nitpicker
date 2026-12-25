@@ -146,24 +146,43 @@ const HANDED_BACK_FROM_25: &[(&str, &str)] = &[
 ];
 
 /// The javac majors the engine matches, with the file of the rows that javac gives.
-const MAJORS: &[(u32, &str)] = &[(17, "javac-lint-17.json"), (21, "javac-lint.json"), (25, "javac-lint-25.json")];
+const MAJORS: &[(u32, &str)] = &[
+    (17, "javac-lint-17.json"),
+    (21, "javac-lint.json"),
+    (25, "javac-lint-25.json"),
+];
 
 /// Folders whose sources need release 21, left out for an older javac (as `lint.sh` does).
 const NEEDS_21: &[&str] = &["members"];
 
 fn major_of(home: &Path) -> Option<u32> {
     let text = std::fs::read_to_string(home.join("release")).ok()?;
-    let version = text.lines().find_map(|line| line.strip_prefix("JAVA_VERSION="))?.trim_matches('"');
+    let version = text
+        .lines()
+        .find_map(|line| line.strip_prefix("JAVA_VERSION="))?
+        .trim_matches('"');
     let first = version.split(['.', '-', '+']).next()?;
-    let major = if first == "1" { version.split('.').nth(1)? } else { first };
+    let major = if first == "1" {
+        version.split('.').nth(1)?
+    } else {
+        first
+    };
     major.parse().ok()
 }
 
 /// The JDK of a major: `NITPICKER_JDK_<major>`, then `JAVA_HOME_<major>_X64` (as `actions/setup-java` sets it), then
 /// `JAVA_HOME` when it is that major.
 fn jdk_of(major: u32) -> Option<PathBuf> {
-    let named = [format!("NITPICKER_JDK_{major}"), format!("JAVA_HOME_{major}_X64"), "JAVA_HOME".to_string()];
-    named.iter().filter_map(|name| std::env::var(name).ok()).map(PathBuf::from).find(|home| major_of(home) == Some(major))
+    let named = [
+        format!("NITPICKER_JDK_{major}"),
+        format!("JAVA_HOME_{major}_X64"),
+        "JAVA_HOME".to_string(),
+    ];
+    named
+        .iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .map(PathBuf::from)
+        .find(|home| major_of(home) == Some(major))
 }
 
 const LOMBOK: &str = "lombok";
@@ -194,14 +213,35 @@ const LOMBOK_DIFFERENCES: &[&str] = &[
     "extra: lombok/f/Uses.java:44 rawtypes found raw type: List",
 ];
 
-fn found_in(case: &Path, name: &str, (jdk, major): (&Path, u32), more: &[&str]) -> (Vec<Row>, BTreeSet<(String, String)>) {
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-javac-lint-{major}-{name}-{}.json", std::process::id()));
-    let digits: String = name.strip_prefix("release").unwrap_or_default().chars().take_while(char::is_ascii_digit).collect();
+fn found_in(
+    case: &Path,
+    name: &str,
+    (jdk, major): (&Path, u32),
+    more: &[&str],
+) -> (Vec<Row>, BTreeSet<(String, String)>) {
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-javac-lint-{major}-{name}-{}.json",
+        std::process::id()
+    ));
+    let digits: String = name
+        .strip_prefix("release")
+        .unwrap_or_default()
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
     let release = digits.parse::<u32>().unwrap_or(major).to_string();
-    let engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(case).args(["--rules", "_JavacLint", "--release", &release, "--jdk"]).arg(jdk).arg("--out").arg(&out).args(more).status();
+    let engine = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(case)
+        .args(["--rules", "_JavacLint", "--release", &release, "--jdk"])
+        .arg(jdk)
+        .arg("--out")
+        .arg(&out)
+        .args(more)
+        .status();
     let status = engine.expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", case.display());
     let text = |finding: &serde_json::Value, key: &str| finding[key].as_str().expect("text").to_string();
@@ -210,12 +250,22 @@ fn found_in(case: &Path, name: &str, (jdk, major): (&Path, u32), more: &[&str]) 
         .as_array()
         .expect("findings")
         .iter()
-        .map(|finding| (relative(text(finding, "file")), finding["line"].as_u64().expect("line"), text(finding, "rule"), text(finding, "message")))
+        .map(|finding| {
+            (
+                relative(text(finding, "file")),
+                finding["line"].as_u64().expect("line"),
+                text(finding, "rule"),
+                text(finding, "message"),
+            )
+        })
         .collect();
     let mut handed = BTreeSet::new();
     for hand_back in report["handBacks"].as_array().map(Vec::as_slice).unwrap_or_default() {
         for rule in hand_back["rules"].as_array().expect("rules") {
-            handed.insert((relative(text(hand_back, "file")), rule.as_str().expect("rule").to_string()));
+            handed.insert((
+                relative(text(hand_back, "file")),
+                rule.as_str().expect("rule").to_string(),
+            ));
         }
     }
     (rows, handed)
@@ -247,11 +297,17 @@ fn lint_warnings_are_the_ones_javac_gives() {
 
 fn compared(jdk: &Path, major: u32, expected: &str) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join(expected)).expect("expected")).expect("rows");
+    let expected: Vec<Row> =
+        serde_json::from_str(&std::fs::read_to_string(root.join("expected").join(expected)).expect("expected"))
+            .expect("rows");
     let (mut found, mut handed, mut names) = (Vec::new(), BTreeSet::new(), BTreeSet::new());
     for case in std::fs::read_dir(root.join("fixtures").join("javac-lint")).expect("fixtures") {
         let case = case.expect("entry").path();
-        let name = case.file_name().and_then(|name| name.to_str()).expect("name").to_string();
+        let name = case
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("name")
+            .to_string();
         if name == LOMBOK || (major < 21 && NEEDS_21.contains(&name.as_str())) {
             continue;
         }
@@ -274,10 +330,20 @@ fn compared(jdk: &Path, major: u32, expected: &str) {
         .collect();
     assert_eq!(handed, listed, "hand-backs with javac {major}");
     let (needed, found): (Vec<Row>, Vec<Row>) = found.into_iter().partition(|row| row.2 == "needed-cast");
-    let named: BTreeSet<(&str, u64, &str)> = needed.iter().map(|(file, line, _, text)| (file.as_str(), *line, text.as_str())).collect();
-    assert_eq!(named, NEEDED_CASTS.iter().copied().collect(), "needed casts with javac {major}");
+    let named: BTreeSet<(&str, u64, &str)> = needed
+        .iter()
+        .map(|(file, line, _, text)| (file.as_str(), *line, text.as_str()))
+        .collect();
+    assert_eq!(
+        named,
+        NEEDED_CASTS.iter().copied().collect(),
+        "needed casts with javac {major}"
+    );
     for (file, line, text) in NEEDED_CASTS {
-        assert!(expected.contains(&(file.to_string(), *line, "cast".to_string(), text.to_string())), "javac {major} does not report {file}:{line}");
+        assert!(
+            expected.contains(&(file.to_string(), *line, "cast".to_string(), text.to_string())),
+            "javac {major} does not report {file}:{line}"
+        );
     }
     let kept = |row: &Row| !handed.contains(&(row.0.clone(), row.2.clone()));
     let mut diff = counted(expected.iter().filter(|row| kept(row)).cloned());
@@ -286,17 +352,35 @@ fn compared(jdk: &Path, major: u32, expected: &str) {
     }
     let missed: Vec<_> = diff.iter().filter(|(_, count)| **count > 0).collect();
     let extra: Vec<_> = diff.iter().filter(|(_, count)| **count < 0).collect();
-    assert!(missed.is_empty() && extra.is_empty(), "javac {major}: missed {missed:?}, extra {extra:?}");
+    assert!(
+        missed.is_empty() && extra.is_empty(),
+        "javac {major}: missed {missed:?}, extra {extra:?}"
+    );
     assert!(expected.len() > 200);
 }
 
 /// The annotations of Lombok as class files, which a build has on its class path.
 fn lombok_api(jdk: &Path, to: &Path) {
     let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/javac-lint-lombok-api/lombok");
-    let folders = [from.clone(), from.join("extern/slf4j"), from.join("extern/java"), from.join("experimental")];
-    let files = folders.iter().flat_map(|folder| std::fs::read_dir(folder).expect("folder")).map(|entry| entry.expect("entry").path());
-    let sources: Vec<PathBuf> = files.filter(|file| file.extension().is_some_and(|extension| extension == "java")).collect();
-    let status = Command::new(jdk.join("bin").join("javac")).arg("-d").arg(to).args(sources).status().expect("javac runs");
+    let folders = [
+        from.clone(),
+        from.join("extern/slf4j"),
+        from.join("extern/java"),
+        from.join("experimental"),
+    ];
+    let files = folders
+        .iter()
+        .flat_map(|folder| std::fs::read_dir(folder).expect("folder"))
+        .map(|entry| entry.expect("entry").path());
+    let sources: Vec<PathBuf> = files
+        .filter(|file| file.extension().is_some_and(|extension| extension == "java"))
+        .collect();
+    let status = Command::new(jdk.join("bin").join("javac"))
+        .arg("-d")
+        .arg(to)
+        .args(sources)
+        .status()
+        .expect("javac runs");
     assert!(status.success());
 }
 
@@ -311,17 +395,43 @@ fn lombok_sources_differ_from_the_lint_compile_only_where_listed() {
     lombok_api(&jdk, &api);
     let classes = root.join("fixtures/javac-lint-lombok-classes");
     let (api_path, classes_path) = (api.to_str().expect("path"), classes.to_str().expect("path"));
-    let flags = ["--lombok", "--lombok-version", "1.18.46", "--classpath", api_path, "--classes", classes_path];
-    let (found, handed) = found_in(&root.join("fixtures/javac-lint").join(LOMBOK), LOMBOK, (&jdk, 21), &flags);
+    let flags = [
+        "--lombok",
+        "--lombok-version",
+        "1.18.46",
+        "--classpath",
+        api_path,
+        "--classes",
+        classes_path,
+    ];
+    let (found, handed) = found_in(
+        &root.join("fixtures/javac-lint").join(LOMBOK),
+        LOMBOK,
+        (&jdk, 21),
+        &flags,
+    );
     let _ = std::fs::remove_dir_all(&api);
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected/javac-lint-lombok.json")).expect("expected")).expect("rows");
+    let expected: Vec<Row> =
+        serde_json::from_str(&std::fs::read_to_string(root.join("expected/javac-lint-lombok.json")).expect("expected"))
+            .expect("rows");
     let answered = |row: &Row| !handed.contains(&(row.0.clone(), row.2.clone()));
-    let (expected, found): (BTreeSet<Row>, BTreeSet<Row>) = (expected.into_iter().filter(answered).collect(), found.into_iter().filter(answered).collect());
+    let (expected, found): (BTreeSet<Row>, BTreeSet<Row>) = (
+        expected.into_iter().filter(answered).collect(),
+        found.into_iter().filter(answered).collect(),
+    );
     let shown = |(file, line, rule, text): &Row| format!("{file}:{line} {rule} {text}");
-    let mut differences: Vec<String> = handed.iter().map(|(file, rule)| format!("handed back: {file} {rule}")).collect();
+    let mut differences: Vec<String> = handed
+        .iter()
+        .map(|(file, rule)| format!("handed back: {file} {rule}"))
+        .collect();
     differences.extend(expected.difference(&found).map(|row| format!("missed: {}", shown(row))));
     differences.extend(found.difference(&expected).map(|row| format!("extra: {}", shown(row))));
-    println!("javac-lint with Lombok, {} of {} rows equal:\n{}", expected.intersection(&found).count(), expected.len(), differences.join("\n"));
+    println!(
+        "javac-lint with Lombok, {} of {} rows equal:\n{}",
+        expected.intersection(&found).count(),
+        expected.len(),
+        differences.join("\n")
+    );
     assert_eq!(differences, LOMBOK_DIFFERENCES);
 }
 
@@ -329,13 +439,30 @@ fn lombok_sources_differ_from_the_lint_compile_only_where_listed() {
 fn hands_back_printed(major: u32) -> Option<bool> {
     let jdk = jdk_of(major)?;
     let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/javac-lint/inferred");
-    let classes = std::env::temp_dir().join(format!("nitpicker-engine-javac-lint-marks-{major}-{}", std::process::id()));
+    let classes = std::env::temp_dir().join(format!(
+        "nitpicker-engine-javac-lint-marks-{major}-{}",
+        std::process::id()
+    ));
     let sources = ["Gone", "Old", "Marked"].map(|name| case.join("lib").join(name).with_extension("java"));
-    let compiled = Command::new(jdk.join("bin/javac")).args(["-nowarn", "-d"]).arg(&classes).args(sources).status().expect("javac runs");
+    let compiled = Command::new(jdk.join("bin/javac"))
+        .args(["-nowarn", "-d"])
+        .arg(&classes)
+        .args(sources)
+        .status()
+        .expect("javac runs");
     assert!(compiled.success());
-    let (_, handed) = found_in(&case.join("v"), "v", (&jdk, major), &["--classpath", classes.to_str().expect("path")]);
+    let (_, handed) = found_in(
+        &case.join("v"),
+        "v",
+        (&jdk, major),
+        &["--classpath", classes.to_str().expect("path")],
+    );
     let _ = std::fs::remove_dir_all(&classes);
-    Some(["Printed", "PrintedInside"].iter().all(|name| handed.contains(&(format!("v/{name}.java"), "removal".to_string()))))
+    Some(
+        ["Printed", "PrintedInside"]
+            .iter()
+            .all(|name| handed.contains(&(format!("v/{name}.java"), "removal".to_string()))),
+    )
 }
 
 #[test]

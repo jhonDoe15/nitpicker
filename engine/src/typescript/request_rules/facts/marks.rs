@@ -24,7 +24,10 @@ pub struct Decorator {
 }
 
 fn is_nest_pipe(links: &Links, name: &str) -> bool {
-    links.imports.get(name).is_some_and(|found| found.source == "@nestjs/common" && found.name == "ValidationPipe")
+    links
+        .imports
+        .get(name)
+        .is_some_and(|found| found.source == "@nestjs/common" && found.name == "ValidationPipe")
 }
 
 fn pipe(parsed: &ParsedFile, links: &Links, argument: &Argument) -> Pipe {
@@ -64,7 +67,11 @@ fn mark(parsed: &ParsedFile, links: &Links, decorator: &oxc_ast::ast::Decorator)
         source: imported.map(|found| found.source.clone()),
         name: name.to_string(),
         local: local.to_string(),
-        pipe: arguments.iter().map(|argument| pipe(parsed, links, argument)).max().unwrap_or(Pipe::None),
+        pipe: arguments
+            .iter()
+            .map(|argument| pipe(parsed, links, argument))
+            .max()
+            .unwrap_or(Pipe::None),
     }
 }
 
@@ -74,5 +81,10 @@ pub fn marks(parsed: &ParsedFile, links: &Links, list: &[oxc_ast::ast::Decorator
 
 /// The pipe that `@UsePipes` puts on a controller or a handler.
 pub fn used_pipe(marks: &[Decorator]) -> Pipe {
-    marks.iter().filter(|mark| mark.name == "UsePipes").map(|mark| mark.pipe).max().unwrap_or(Pipe::None)
+    marks
+        .iter()
+        .filter(|mark| mark.name == "UsePipes")
+        .map(|mark| mark.pipe)
+        .max()
+        .unwrap_or(Pipe::None)
 }

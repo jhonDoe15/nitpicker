@@ -142,7 +142,11 @@ impl Nfa {
 /// `NFA.empty`: one node, no final.
 pub fn empty(graph: &mut Graph, max: u32) -> Nfa {
     graph.nodes.push(Node::default());
-    Nfa { initial: graph.nodes.len() - 1, finals: Vec::new(), max }
+    Nfa {
+        initial: graph.nodes.len() - 1,
+        finals: Vec::new(),
+        max,
+    }
 }
 
 /// `NFA.all`: one final node that loops on every character.
@@ -150,7 +154,11 @@ pub fn all(graph: &mut Graph, max: u32) -> Nfa {
     graph.nodes.push(Node::default());
     let initial = graph.nodes.len() - 1;
     graph.link(initial, initial, &CharSet::all(max));
-    Nfa { initial, finals: vec![initial], max }
+    Nfa {
+        initial,
+        finals: vec![initial],
+        max,
+    }
 }
 
 /// How `NFA.fromRegex` treats assertions and unknowns: refuse them (`throw`) or drop their paths (`disable`).
@@ -176,7 +184,13 @@ pub fn from_regex(
     (assertions, unknowns): (Unsupported, Unsupported),
     factory: &mut Factory,
 ) -> Result<Nfa, Fail> {
-    let mut builder = Builder { graph, factory, max, assertions, unknowns };
+    let mut builder = Builder {
+        graph,
+        factory,
+        max,
+        assertions,
+        unknowns,
+    };
     builder.alternation(alternatives)
 }
 
@@ -184,11 +198,17 @@ impl Builder<'_> {
     fn empty(&mut self, final_initial: bool) -> Result<Nfa, Fail> {
         let initial = self.factory.create(self.graph)?;
         let finals = if final_initial { vec![initial] } else { Vec::new() };
-        Ok(Nfa { initial, finals, max: self.max })
+        Ok(Nfa {
+            initial,
+            finals,
+            max: self.max,
+        })
     }
 
     fn alternation(&mut self, alternatives: &[Concat]) -> Result<Nfa, Fail> {
-        let Some((first, rest)) = alternatives.split_first() else { return self.empty(false) };
+        let Some((first, rest)) = alternatives.split_first() else {
+            return self.empty(false);
+        };
         let mut base = self.concatenation(first)?;
         for alternative in rest {
             let other = self.concatenation(alternative)?;
@@ -198,8 +218,12 @@ impl Builder<'_> {
     }
 
     fn concatenation(&mut self, concat: &Concat) -> Result<Nfa, Fail> {
-        let Some((first, rest)) = concat.elements.split_first() else { return self.empty(true) };
-        let Some(mut base) = self.create(first)? else { return self.empty(false) };
+        let Some((first, rest)) = concat.elements.split_first() else {
+            return self.empty(true);
+        };
+        let Some(mut base) = self.create(first)? else {
+            return self.empty(false);
+        };
         for element in rest {
             if base.finals.is_empty() {
                 break;
@@ -216,7 +240,11 @@ impl Builder<'_> {
     }
 
     fn check(&self, chars: &CharSet) -> Result<(), Fail> {
-        if chars.max == self.max { Ok(()) } else { Err(Fail::Thrown) }
+        if chars.max == self.max {
+            Ok(())
+        } else {
+            Err(Fail::Thrown)
+        }
     }
 
     fn append_element(&mut self, element: &Element, base: &mut Nfa) -> Result<(), Fail> {
@@ -233,7 +261,9 @@ impl Builder<'_> {
                     base.finals = vec![state];
                 }
             }
-            Element::Quantifier { alternatives, min, max, .. } => {
+            Element::Quantifier {
+                alternatives, min, max, ..
+            } => {
                 if *max > 0.0 {
                     let after = self.quantifier(alternatives, *min, *max)?;
                     ops::append_graph(self.graph, base, &after);
@@ -262,9 +292,15 @@ impl Builder<'_> {
                 let initial = self.factory.create(self.graph)?;
                 let last = self.factory.create(self.graph)?;
                 self.graph.link(initial, last, chars);
-                Ok(Some(Nfa { initial, finals: vec![last], max: self.max }))
+                Ok(Some(Nfa {
+                    initial,
+                    finals: vec![last],
+                    max: self.max,
+                }))
             }
-            Element::Quantifier { alternatives, min, max, .. } => self.quantifier(alternatives, *min, *max).map(Some),
+            Element::Quantifier {
+                alternatives, min, max, ..
+            } => self.quantifier(alternatives, *min, *max).map(Some),
             Element::Unknown { .. } => match self.unknowns {
                 Unsupported::Disable => Ok(None),
                 Unsupported::Throw => Err(Fail::Thrown),

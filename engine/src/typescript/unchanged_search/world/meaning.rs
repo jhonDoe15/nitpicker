@@ -68,13 +68,20 @@ impl World {
             Kind::Name(symbol) => self.named(module, *symbol, links),
             Kind::Literal(_) | Kind::Object(_) | Kind::Array(_) => Meaning::Value(module, id),
             Kind::Member { object, name } => self.member(module, *object, name, links),
-            Kind::Call { callee, given, makes: false } => {
+            Kind::Call {
+                callee,
+                given,
+                makes: false,
+            } => {
                 let named = match code.kind(*callee) {
                     Kind::Member { name, .. } => Some(name.as_str()),
                     Kind::Name(symbol) => Some(code.symbols[*symbol].name.as_str()),
                     _ => None,
                 };
-                match given.first().filter(|_| named.is_some_and(|name| KEEPS_FUNCTION.contains(&name))) {
+                match given
+                    .first()
+                    .filter(|_| named.is_some_and(|name| KEEPS_FUNCTION.contains(&name)))
+                {
                     Some(first) => self.meant(module, first.value, links + 1),
                     None => Meaning::Value(module, id),
                 }
@@ -95,7 +102,9 @@ impl World {
     /// The getters and setters of a class that a member stands for.
     pub fn accessors(&self, module: usize, object: Id, name: &str) -> Vec<(usize, FunctionId)> {
         let owner = self.type_of(module, object);
-        let Type::Instance(class) = owner.written else { return Vec::new() };
+        let Type::Instance(class) = owner.written else {
+            return Vec::new();
+        };
         let code = self.module(owner.module);
         let named = code.classes[class].accessors.iter().filter(|(known, _)| known == name);
         named.map(|(_, function)| (owner.module, *function)).collect()
@@ -115,8 +124,12 @@ impl World {
                 let holder = self.module(other);
                 if let Kind::Object(entries) = holder.kind(value) {
                     let plain = entries.iter().all(|(key, _)| matches!(key, Key::Name(_)));
-                    let mut named = entries.iter().filter(|(key, _)| matches!(key, Key::Name(known) if known == name));
-                    let changed = code.base(object).is_some_and(|symbol| self.is_written_into(module, symbol));
+                    let mut named = entries
+                        .iter()
+                        .filter(|(key, _)| matches!(key, Key::Name(known) if known == name));
+                    let changed = code
+                        .base(object)
+                        .is_some_and(|symbol| self.is_written_into(module, symbol));
                     return match named.next() {
                         Some((_, value)) if plain && !changed => self.meant(other, *value, links + 1),
                         _ => Meaning::Unknown,
@@ -141,7 +154,9 @@ impl World {
             Kind::Function(function) => Some(code.function(*function)),
             _ => None,
         });
-        above.find(|function| !function.is_arrow || function.class.is_some()).and_then(|function| function.class)
+        above
+            .find(|function| !function.is_arrow || function.class.is_some())
+            .and_then(|function| function.class)
     }
 
     /// Whether something is put into, set in or removed from the value of a variable in its own module.
@@ -150,7 +165,9 @@ impl World {
         code.symbols[symbol].uses.iter().any(|used| {
             let mut at = *used;
             loop {
-                let Some(above) = code.above(at).next() else { return false };
+                let Some(above) = code.above(at).next() else {
+                    return false;
+                };
                 match code.kind(above) {
                     Kind::Member { .. } => at = above,
                     Kind::Index { object, .. } if *object == at => at = above,

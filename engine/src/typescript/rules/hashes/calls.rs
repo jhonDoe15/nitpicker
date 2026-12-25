@@ -12,7 +12,15 @@ use std::sync::LazyLock;
 
 pub const CRYPTO_JS_WEAK: [&str; 4] = ["MD5", "SHA1", "HmacMD5", "HmacSHA1"];
 const ALGORITHM_FIRST: [&str; 5] = ["createHash", "createHmac", "createSign", "createVerify", "hash"];
-const SUBTLE_METHODS: [&str; 7] = ["digest", "sign", "verify", "importKey", "generateKey", "deriveBits", "deriveKey"];
+const SUBTLE_METHODS: [&str; 7] = [
+    "digest",
+    "sign",
+    "verify",
+    "importKey",
+    "generateKey",
+    "deriveBits",
+    "deriveKey",
+];
 const ARGUMENT_WRAPPERS: [&str; 4] = ["Property", "ObjectExpression", "ArrayExpression", "SpreadElement"];
 /// `\w` of a JavaScript regular expression with the `i` and `u` flags.
 const WORD: &str = r"[A-Za-z0-9_\x{17F}\x{212A}]";
@@ -21,10 +29,14 @@ static HASH_CALL_NAME: LazyLock<Regex> = LazyLock::new(|| {
     let suffix = format!("es|ed|With{WORD}*|Of|For|Sync|Async|File|Text|String|Buffer|Bytes|Hex|Base64|Stream");
     Regex::new(&format!("(?i)(?:hash|digest|checksum|hmac|fingerprint)(?:{suffix})?$")).expect("pattern")
 });
-static PREDICATE_NAME: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:is|has|assert|reject|supports?|check|validate|ensure|allow)[A-Z_]").expect("pattern"));
+static PREDICATE_NAME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:is|has|assert|reject|supports?|check|validate|ensure|allow)[A-Z_]").expect("pattern")
+});
 static HASH_PROPERTY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(?:(?:hash|digest|checksum|signature|hmac)-?(?:algorithm|alg|function|name|type)?|algorithm|alg)$").expect("pattern")
+    Regex::new(
+        r"(?i)^(?:(?:hash|digest|checksum|signature|hmac)-?(?:algorithm|alg|function|name|type)?|algorithm|alg)$",
+    )
+    .expect("pattern")
 });
 
 pub struct Scope<'c, 'a, 's> {
@@ -46,7 +58,10 @@ pub fn weak_leaves<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Vec<N
     if node.is_none() {
         return Vec::new();
     }
-    leaf_values(scopes, node).into_iter().filter(|leaf| string_value(Some(*leaf)).is_some_and(|text| is_weak(&text))).collect()
+    leaf_values(scopes, node)
+        .into_iter()
+        .filter(|leaf| string_value(Some(*leaf)).is_some_and(|text| is_weak(&text)))
+        .collect()
 }
 
 fn name_of(callee: Node) -> Option<String> {
@@ -54,19 +69,29 @@ fn name_of(callee: Node) -> Option<String> {
     if target.is("Identifier") {
         return target.name().map(|name| name.into_owned());
     }
-    if target.is("MemberExpression") { member_name(target) } else { None }
+    if target.is("MemberExpression") {
+        member_name(target)
+    } else {
+        None
+    }
 }
 
 fn is_subtle(callee: Node) -> bool {
     let target = unwrapped(callee);
-    let Some(object) = target.node("object").filter(|_| target.is("MemberExpression")) else { return false };
+    let Some(object) = target.node("object").filter(|_| target.is("MemberExpression")) else {
+        return false;
+    };
     (object.is("Identifier") && object.name().as_deref() == Some("subtle"))
         || (object.is("MemberExpression") && member_name(object).as_deref() == Some("subtle"))
 }
 
 fn object_entries(argument: Node) -> Vec<Node> {
     let object = unwrapped(argument);
-    if object.is("ObjectExpression") { object.nodes("properties") } else { Vec::new() }
+    if object.is("ObjectExpression") {
+        object.nodes("properties")
+    } else {
+        Vec::new()
+    }
 }
 
 fn hash_entry(entry: Node) -> bool {
@@ -104,14 +129,22 @@ impl<'s> Scope<'_, '_, 's> {
         let arguments = call.list("arguments");
         let argument = |index: usize| arguments.get(index).copied().flatten();
         if ALGORITHM_FIRST.contains(&name) || name == "sign" || name == "verify" {
-            return Finding { hmac: name == "createHmac", names: Vec::new(), leaves: weak_leaves(self.scopes, argument(0)) };
+            return Finding {
+                hmac: name == "createHmac",
+                names: Vec::new(),
+                leaves: weak_leaves(self.scopes, argument(0)),
+            };
         }
         let position = match name {
             "pbkdf2" | "pbkdf2Sync" => Some(4),
             "hkdf" | "hkdfSync" => Some(0),
             _ => None,
         };
-        Finding { hmac: false, names: Vec::new(), leaves: weak_leaves(self.scopes, position.and_then(argument)) }
+        Finding {
+            hmac: false,
+            names: Vec::new(),
+            leaves: weak_leaves(self.scopes, position.and_then(argument)),
+        }
     }
 
     /// `callFinding`: a call that hashes, by the module function it calls, Web Crypto, or a hashing helper's name.
@@ -121,26 +154,49 @@ impl<'s> Scope<'_, '_, 's> {
         let crypto_js = imported_function(self.scopes, callee, &self.crypto_js);
         let name = name_of(callee);
         if let Some(crypto_js) = crypto_js.filter(|name| CRYPTO_JS_WEAK.contains(&name.as_str())) {
-            return Some(Finding { hmac: crypto_js.starts_with("Hmac"), names: vec![crypto_js], leaves: Vec::new() });
+            return Some(Finding {
+                hmac: crypto_js.starts_with("Hmac"),
+                names: vec![crypto_js],
+                leaves: Vec::new(),
+            });
         }
         if let Some(direct) = direct {
             return Some(self.direct_finding(call, &direct));
         }
         let name = name?;
         if SUBTLE_METHODS.contains(&name.as_str()) && is_subtle(callee) {
-            let hmac = call.nodes("arguments").into_iter().any(|argument| is_hmac_options(Some(unwrapped(argument))));
-            return Some(Finding { hmac, names: Vec::new(), leaves: self.argument_leaves(call, |entry| self.subtle_entry_leaves(entry)) });
+            let hmac = call
+                .nodes("arguments")
+                .into_iter()
+                .any(|argument| is_hmac_options(Some(unwrapped(argument))));
+            return Some(Finding {
+                hmac,
+                names: Vec::new(),
+                leaves: self.argument_leaves(call, |entry| self.subtle_entry_leaves(entry)),
+            });
         }
         if !HASH_CALL_NAME.is_match(&name) || PREDICATE_NAME.is_match(&name) {
             return None;
         }
-        let entry_leaves = |entry: Node<'s>| if hash_entry(entry) { weak_leaves(self.scopes, entry.node("value")) } else { Vec::new() };
-        Some(Finding { hmac: is_hmac_call(call), names: Vec::new(), leaves: self.argument_leaves(call, entry_leaves) })
+        let entry_leaves = |entry: Node<'s>| {
+            if hash_entry(entry) {
+                weak_leaves(self.scopes, entry.node("value"))
+            } else {
+                Vec::new()
+            }
+        };
+        Some(Finding {
+            hmac: is_hmac_call(call),
+            names: Vec::new(),
+            leaves: self.argument_leaves(call, entry_leaves),
+        })
     }
 
     /// `isCheckedArgument`: the node sits in the arguments of a call this rule checks itself.
     pub fn is_checked_argument(&self, node: Node<'s>) -> bool {
-        let call = node.ancestors().find(|owner| !ARGUMENT_WRAPPERS.contains(&owner.kind()));
+        let call = node
+            .ancestors()
+            .find(|owner| !ARGUMENT_WRAPPERS.contains(&owner.kind()));
         call.is_some_and(|call| call.is("CallExpression") && self.call_finding(call).is_some())
     }
 }

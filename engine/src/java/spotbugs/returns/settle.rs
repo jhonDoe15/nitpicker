@@ -22,7 +22,11 @@ pub enum Wait {
     Referenced(String),
     /// FindSelfComparison2: calls made a value read from the field out of date. It counts when the run stores into
     /// the field outside constructors and initializers, and a call surely has an effect or one of the run has.
-    Stale { field: (String, String), calls: Vec<Key>, certain: bool },
+    Stale {
+        field: (String, String),
+        calls: Vec<Key>,
+        certain: bool,
+    },
     /// FindUselessObjects: the constructor that made an object of the run has no side effect, and the methods called
     /// on it change nothing but that object (`effects::selfish_summaries`).
     /// `changed`: the caller stores into the object's fields or changes what they hold; otherwise one of the calls
@@ -54,11 +58,17 @@ impl Declared {
         let mut by_name: HashMap<(String, String), Vec<(String, bool, String)>> = HashMap::new();
         for class in project.sources.keys().chain(project.binaries.values()) {
             let Some(info) = project.index.get(class) else { continue };
-            for method in info.methods.iter().filter(|method| !method.is_static && !method.is_private && method.name != "<init>") {
+            for method in info
+                .methods
+                .iter()
+                .filter(|method| !method.is_static && !method.is_private && method.name != "<init>")
+            {
                 let own = super::jdk::parameters(&method.parameters);
                 let mut keys = vec![own.clone()];
                 for above in project.index.lineage(class).iter().filter(|above| *above != class) {
-                    let Some(upper) = project.index.get(above) else { continue };
+                    let Some(upper) = project.index.get(above) else {
+                        continue;
+                    };
                     for other in upper.methods.iter().filter(|other| bridged(method, other)) {
                         keys.push(super::jdk::parameters(&other.parameters));
                     }
@@ -66,16 +76,28 @@ impl Declared {
                 keys.sort();
                 keys.dedup();
                 for parameters in keys {
-                    by_name.entry((method.name.clone(), parameters)).or_default().push((class.clone(), !method.is_abstract, own.clone()));
+                    by_name.entry((method.name.clone(), parameters)).or_default().push((
+                        class.clone(),
+                        !method.is_abstract,
+                        own.clone(),
+                    ));
                 }
             }
         }
         Declared { by_name }
     }
 
-    fn below<'d>(&'d self, index: &'d TypeIndex, key: &'d Key) -> impl Iterator<Item = &'d (String, bool, String)> + 'd {
+    fn below<'d>(
+        &'d self,
+        index: &'d TypeIndex,
+        key: &'d Key,
+    ) -> impl Iterator<Item = &'d (String, bool, String)> + 'd {
         let (class, name, parameters) = key;
-        self.by_name.get(&(name.clone(), parameters.clone())).into_iter().flatten().filter(move |(other, _, _)| index.is_subtype(other, class))
+        self.by_name
+            .get(&(name.clone(), parameters.clone()))
+            .into_iter()
+            .flatten()
+            .filter(move |(other, _, _)| index.is_subtype(other, class))
     }
 }
 
@@ -83,10 +105,17 @@ impl Declared {
 /// name and number of parameters, each the same once erased or a type variable above.
 pub fn bridged(method: &Method, above: &Method) -> bool {
     let differs = super::jdk::parameters(&method.parameters) != super::jdk::parameters(&above.parameters);
-    differs && method.name == above.name && !above.is_static && !above.is_private && method.parameters.len() == above.parameters.len()
-        && method.parameters.iter().zip(&above.parameters).zip(&above.generic_parameters).all(|((own, erased), generic)| {
-            own.erased() == erased.erased() || matches!(generic, Type::Variable(_))
-        })
+    differs
+        && method.name == above.name
+        && !above.is_static
+        && !above.is_private
+        && method.parameters.len() == above.parameters.len()
+        && method
+            .parameters
+            .iter()
+            .zip(&above.parameters)
+            .zip(&above.generic_parameters)
+            .all(|((own, erased), generic)| own.erased() == erased.erased() || matches!(generic, Type::Variable(_)))
 }
 
 /// A public or protected interface or abstract class that is not sealed, nested only in such classes: code outside
@@ -102,7 +131,10 @@ fn open_type(index: &TypeIndex, info: &crate::java::types::model::ClassInfo) -> 
         }
         outer = name.rsplit_once('.').map(|(outer, _)| outer);
     }
-    visible(info) && (info.is_interface || info.flags & flag::ABSTRACT != 0) && info.flags & flag::SEALED == 0 && info.permitted.is_none()
+    visible(info)
+        && (info.is_interface || info.flags & flag::ABSTRACT != 0)
+        && info.flags & flag::SEALED == 0
+        && info.permitted.is_none()
 }
 
 struct Judge<'p> {
@@ -122,11 +154,18 @@ impl Judge<'_> {
     /// Whether a JDK interface above the method's class declares it.
     fn implements_jdk(&self, key: &Key) -> bool {
         let (class, name, parameters) = key;
-        self.index.lineage(class).iter().filter(|above| *above != class && !self.index.from_source(above)).any(|above| {
-            self.index.get(above).is_some_and(|info| {
-                info.is_interface && info.methods.iter().any(|method| method.name == *name && super::jdk::parameters(&method.parameters) == *parameters)
+        self.index
+            .lineage(class)
+            .iter()
+            .filter(|above| *above != class && !self.index.from_source(above))
+            .any(|above| {
+                self.index.get(above).is_some_and(|info| {
+                    info.is_interface
+                        && info.methods.iter().any(|method| {
+                            method.name == *name && super::jdk::parameters(&method.parameters) == *parameters
+                        })
+                })
             })
-        })
     }
 
     /// Whether SpotBugs takes the method as a stub that code outside the run overrides: it only returns a default
@@ -134,13 +173,27 @@ impl Judge<'_> {
     fn stub(&self, key: &Key) -> bool {
         let (class, name, parameters) = key;
         self.summaries.get(key).is_some_and(|summary| summary.open_default)
-            && self.index.lineage(class).iter().filter(|above| *above != class && self.index.from_source(above)).all(|above| {
-                let declares = self.index.get(above).is_some_and(|info| {
-                    info.is_interface && info.methods.iter().any(|method| method.name == *name && super::jdk::parameters(&method.parameters) == *parameters)
-                });
-                let top = (above.clone(), name.clone(), parameters.clone());
-                !declares || self.declared.below(self.index, &top).filter(|(_, code, _)| *code).count() == 1
-            })
+            && self
+                .index
+                .lineage(class)
+                .iter()
+                .filter(|above| *above != class && self.index.from_source(above))
+                .all(|above| {
+                    let declares = self.index.get(above).is_some_and(|info| {
+                        info.is_interface
+                            && info.methods.iter().any(|method| {
+                                method.name == *name && super::jdk::parameters(&method.parameters) == *parameters
+                            })
+                    });
+                    let top = (above.clone(), name.clone(), parameters.clone());
+                    !declares
+                        || self
+                            .declared
+                            .below(self.index, &top)
+                            .filter(|(_, code, _)| *code)
+                            .count()
+                            == 1
+                })
     }
 
     fn direct(&self, key: &Key) -> bool {
@@ -153,8 +206,13 @@ impl Judge<'_> {
         if name == "<init>" {
             return self.direct(key);
         }
-        let Some(info) = self.index.get(class) else { return false };
-        let method = info.methods.iter().find(|method| method.name == *name && super::jdk::parameters(&method.parameters) == key.2);
+        let Some(info) = self.index.get(class) else {
+            return false;
+        };
+        let method = info
+            .methods
+            .iter()
+            .find(|method| method.name == *name && super::jdk::parameters(&method.parameters) == key.2);
         let Some(method) = method else { return false };
         if method.is_static || method.is_private || name == "<init>" {
             return self.direct(key);
@@ -178,24 +236,37 @@ impl Judge<'_> {
     /// inside the bodies it judges.
     fn initializes_clean(&self, key: &Key) -> bool {
         let (class, name, parameters) = key;
-        let starts = name == "<init>" || self.index.get(class).is_some_and(|info| info.methods.iter().any(|method| method.is_static && method.name == *name && super::jdk::parameters(&method.parameters) == *parameters));
-        !starts || self.index.superclasses(class).iter().all(|above| {
-            let initializer = (above.clone(), super::effects::CLINIT.to_string(), String::new());
-            !self.summaries.contains_key(&initializer) || self.clean.contains(&initializer)
-        })
+        let starts = name == "<init>"
+            || self.index.get(class).is_some_and(|info| {
+                info.methods.iter().any(|method| {
+                    method.is_static
+                        && method.name == *name
+                        && super::jdk::parameters(&method.parameters) == *parameters
+                })
+            });
+        !starts
+            || self.index.superclasses(class).iter().all(|above| {
+                let initializer = (above.clone(), super::effects::CLINIT.to_string(), String::new());
+                !self.summaries.contains_key(&initializer) || self.clean.contains(&initializer)
+            })
     }
 
     /// The overrides a virtual call may run, with code, as keys: built once per call key instead of walking the
     /// class lineage on every judgment.
     fn targets(&self, key: &Key) -> Vec<Key> {
         let (_, name, _) = key;
-        self.declared.below(self.index, key).filter(|(_, code, _)| *code).map(|(other, _, own)| (other.clone(), name.clone(), own.clone())).collect()
+        self.declared
+            .below(self.index, key)
+            .filter(|(_, code, _)| *code)
+            .map(|(other, _, own)| (other.clone(), name.clone(), own.clone()))
+            .collect()
     }
 
     /// Whether the method no longer has no effect: one of its calls is not clean.
     fn loses(&self, key: &Key) -> bool {
         let summary = &self.summaries[key];
-        !summary.direct_calls.iter().all(|call| self.direct(call)) || !summary.virtual_calls.iter().all(|call| self.dispatched(call))
+        !summary.direct_calls.iter().all(|call| self.direct(call))
+            || !summary.virtual_calls.iter().all(|call| self.dispatched(call))
     }
 
     /// Drops every method that has an effect through its calls. Only the callers of a method that was just dropped are
@@ -209,7 +280,13 @@ impl Judge<'_> {
                 callers.entry(call.clone()).or_default().push(key.clone());
             }
             for call in &summary.virtual_calls {
-                let below = overrides.entry(call.clone()).or_insert_with(|| if call.1 == "<init>" { vec![call.clone()] } else { self.targets(call) });
+                let below = overrides.entry(call.clone()).or_insert_with(|| {
+                    if call.1 == "<init>" {
+                        vec![call.clone()]
+                    } else {
+                        self.targets(call)
+                    }
+                });
                 for target in below.iter() {
                     callers.entry(target.clone()).or_default().push(key.clone());
                 }
@@ -217,9 +294,16 @@ impl Judge<'_> {
         }
         self.overrides = overrides;
         let start: Vec<Key> = self.clean.iter().cloned().collect();
-        shrink(self, start, &callers, |judge, key| judge.clean.contains(key), |judge, key| judge.loses(key), |judge, key| {
-            judge.clean.remove(key);
-        });
+        shrink(
+            self,
+            start,
+            &callers,
+            |judge, key| judge.clean.contains(key),
+            |judge, key| judge.loses(key),
+            |judge, key| {
+                judge.clean.remove(key);
+            },
+        );
     }
 }
 
@@ -241,7 +325,14 @@ fn shrink<S, K: Clone>(
             continue;
         }
         remove(state, &key);
-        pending.extend(callers.get(&key).into_iter().flatten().filter(|caller| clean(state, caller)).cloned());
+        pending.extend(
+            callers
+                .get(&key)
+                .into_iter()
+                .flatten()
+                .filter(|caller| clean(state, caller))
+                .cloned(),
+        );
     }
 }
 
@@ -278,36 +369,61 @@ mod tests {
     fn unaffected_methods_stay_clean() {
         let mut clean: HashSet<usize> = (0..4).collect();
         let callers: HashMap<usize, Vec<usize>> = HashMap::from([(1, vec![0])]);
-        shrink(&mut clean, (0..4).collect(), &callers, |clean, key| clean.contains(key), |_, key| *key == 1, |clean, key| {
-            clean.remove(key);
-        });
+        shrink(
+            &mut clean,
+            (0..4).collect(),
+            &callers,
+            |clean, key| clean.contains(key),
+            |_, key| *key == 1,
+            |clean, key| {
+                clean.remove(key);
+            },
+        );
         assert_eq!(clean, HashSet::from([0, 2, 3]));
     }
 }
 
 impl Effects {
     pub fn note(&self, summaries: Vec<Summary>) {
-        self.summaries.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(summaries);
+        self.summaries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .extend(summaries);
     }
 
     pub fn refer(&self, classes: HashSet<String>) {
-        self.referenced.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(classes);
+        self.referenced
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .extend(classes);
     }
 
     pub fn note_quiet(&self, summaries: Vec<Summary>) {
-        self.quiet.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(summaries);
+        self.quiet
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .extend(summaries);
     }
 
     pub fn note_selfish(&self, summaries: Vec<Summary>) {
-        self.selfish.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(summaries);
+        self.selfish
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .extend(summaries);
     }
 
     pub fn write(&self, fields: HashSet<(String, String)>) {
-        self.written.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(fields);
+        self.written
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .extend(fields);
     }
 
     pub fn wait(&self, waiting: Vec<(Wait, Finding)>) {
-        self.waiting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(waiting);
+        self.waiting
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .extend(waiting);
     }
 
     pub fn settle(&self, project: &JavaProject, out: &mut Vec<Finding>) {
@@ -315,28 +431,64 @@ impl Effects {
         if waiting.is_empty() {
             return;
         }
-        let summaries: HashMap<Key, Summary> = std::mem::take(&mut *self.summaries.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
-            .into_iter()
-            .chain(super::effects::written(project))
-            .map(|summary| (summary.key.clone(), summary))
+        let summaries: HashMap<Key, Summary> =
+            std::mem::take(&mut *self.summaries.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+                .into_iter()
+                .chain(super::effects::written(project))
+                .map(|summary| (summary.key.clone(), summary))
+                .collect();
+        let quiet: HashMap<Key, Summary> =
+            std::mem::take(&mut *self.quiet.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+                .into_iter()
+                .map(|summary| (summary.key.clone(), summary))
+                .collect();
+        let clean = summaries
+            .values()
+            .filter(|summary| summary.clean)
+            .map(|summary| summary.key.clone())
             .collect();
-        let quiet: HashMap<Key, Summary> = std::mem::take(&mut *self.quiet.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
-            .into_iter()
-            .map(|summary| (summary.key.clone(), summary))
-            .collect();
-        let clean = summaries.values().filter(|summary| summary.clean).map(|summary| summary.key.clone()).collect();
         let declared = Declared::of(project);
-        let mut judge = Judge { index: &project.index, declared: &declared, clean, summaries: &summaries, overrides: HashMap::new(), open_world: super::super::hardened() };
+        let mut judge = Judge {
+            index: &project.index,
+            declared: &declared,
+            clean,
+            summaries: &summaries,
+            overrides: HashMap::new(),
+            open_world: super::super::hardened(),
+        };
         judge.settle();
-        let clean = quiet.values().filter(|summary| summary.clean && !summary.empty_void).map(|summary| summary.key.clone()).collect();
-        let mut kills = Judge { index: &project.index, declared: &declared, clean, summaries: &quiet, overrides: HashMap::new(), open_world: false };
-        kills.settle();
-        let selfish: HashMap<Key, Summary> = std::mem::take(&mut *self.selfish.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
-            .into_iter()
-            .map(|summary| (summary.key.clone(), summary))
+        let clean = quiet
+            .values()
+            .filter(|summary| summary.clean && !summary.empty_void)
+            .map(|summary| summary.key.clone())
             .collect();
-        let clean = selfish.values().filter(|summary| summary.clean).map(|summary| summary.key.clone()).collect();
-        let mut changes = Judge { index: &project.index, declared: &declared, clean, summaries: &selfish, overrides: HashMap::new(), open_world: super::super::hardened() };
+        let mut kills = Judge {
+            index: &project.index,
+            declared: &declared,
+            clean,
+            summaries: &quiet,
+            overrides: HashMap::new(),
+            open_world: false,
+        };
+        kills.settle();
+        let selfish: HashMap<Key, Summary> =
+            std::mem::take(&mut *self.selfish.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+                .into_iter()
+                .map(|summary| (summary.key.clone(), summary))
+                .collect();
+        let clean = selfish
+            .values()
+            .filter(|summary| summary.clean)
+            .map(|summary| summary.key.clone())
+            .collect();
+        let mut changes = Judge {
+            index: &project.index,
+            declared: &declared,
+            clean,
+            summaries: &selfish,
+            overrides: HashMap::new(),
+            open_world: super::super::hardened(),
+        };
         if waiting.iter().any(|(wait, _)| matches!(wait, Wait::Useless { .. })) {
             changes.settle();
         }
@@ -347,10 +499,16 @@ impl Effects {
             Wait::Referenced(class) => referenced.contains(class),
             Wait::Stale { field, calls, certain } => {
                 let stored = !project.index.from_source(&field.0) || written.contains(field);
-                stored && (*certain || calls.iter().any(|key| !(kills.dispatched(key) && kills.initializes_clean(key))))
+                stored
+                    && (*certain
+                        || calls
+                            .iter()
+                            .any(|key| !(kills.dispatched(key) && kills.initializes_clean(key))))
             }
             Wait::Useless { made, calls, changed } => {
-                let quiet = judge.dispatched(made) && judge.initializes_clean(made) && calls.iter().all(|key| changes.dispatched(key));
+                let quiet = judge.dispatched(made)
+                    && judge.initializes_clean(made)
+                    && calls.iter().all(|key| changes.dispatched(key));
                 quiet && (*changed || calls.iter().any(|key| !judge.dispatched(key)))
             }
         });
@@ -379,20 +537,36 @@ pub fn referenced(context: &super::super::Context) -> std::collections::HashSet<
     }
     crate::engine::source::walk(context.file.tree.root_node(), |node| {
         let named = match node.kind() {
-            "method_invocation" => resolver.resolve_call(node).map(|call| match (&call.receiver, call.method.is_static) {
-                (Type::Class(name, _), false) => name.clone(),
-                _ => node.child_by_field_name("object").and_then(|object| class_of(resolver.type_of(object))).filter(|_| call.method.is_static).unwrap_or(call.declaring),
-            }),
-            "field_access" => node.child_by_field_name("object").and_then(|object| class_of(resolver.type_of(object))),
-            "object_creation_expression" | "array_creation_expression" | "cast_expression" => node.child_by_field_name("type").and_then(|kind| class_of(resolver.type_node(kind))),
-            "instanceof_expression" => node.child_by_field_name("right").and_then(|kind| class_of(resolver.type_node(kind))),
+            "method_invocation" => {
+                resolver
+                    .resolve_call(node)
+                    .map(|call| match (&call.receiver, call.method.is_static) {
+                        (Type::Class(name, _), false) => name.clone(),
+                        _ => node
+                            .child_by_field_name("object")
+                            .and_then(|object| class_of(resolver.type_of(object)))
+                            .filter(|_| call.method.is_static)
+                            .unwrap_or(call.declaring),
+                    })
+            }
+            "field_access" => node
+                .child_by_field_name("object")
+                .and_then(|object| class_of(resolver.type_of(object))),
+            "object_creation_expression" | "array_creation_expression" | "cast_expression" => node
+                .child_by_field_name("type")
+                .and_then(|kind| class_of(resolver.type_node(kind))),
+            "instanceof_expression" => node
+                .child_by_field_name("right")
+                .and_then(|kind| class_of(resolver.type_node(kind))),
             "class_literal" | "catch_type" | "throws" => {
                 for kind in crate::engine::source::named_children(node) {
                     found.extend(class_of(resolver.type_node(kind)));
                 }
                 None
             }
-            "method_reference" => node.named_child(0).and_then(|qualifier| class_of(resolver.type_of(qualifier)).or_else(|| class_of(resolver.type_node(qualifier)))),
+            "method_reference" => node.named_child(0).and_then(|qualifier| {
+                class_of(resolver.type_of(qualifier)).or_else(|| class_of(resolver.type_node(qualifier)))
+            }),
             _ => None,
         };
         found.extend(named);

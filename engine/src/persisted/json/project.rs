@@ -101,9 +101,7 @@ impl Project {
                 .collect();
         }
         names.dedup();
-        let mut known = names
-            .into_iter()
-            .filter(|name| self.types.contains_key(name));
+        let mut known = names.into_iter().filter(|name| self.types.contains_key(name));
         let found = known.next()?;
         known
             .next()
@@ -163,10 +161,7 @@ impl Project {
                 continue;
             }
             for property in &value.properties {
-                waiting.extend(
-                    words(&property.written)
-                        .map(|word| (owner, value.name.clone(), word.to_string())),
-                );
+                waiting.extend(words(&property.written).map(|word| (owner, value.name.clone(), word.to_string())));
             }
             types.insert(
                 name,
@@ -199,11 +194,7 @@ impl Project {
                 if !root.native && converter.is_none() {
                     continue;
                 }
-                let key = (
-                    file.path.as_str(),
-                    root.entity.as_str(),
-                    root.field.as_str(),
-                );
+                let key = (file.path.as_str(), root.entity.as_str(), root.field.as_str());
                 found.insert(key, self.reach(file, root, &root.written));
             }
         }

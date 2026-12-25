@@ -32,7 +32,10 @@ pub fn has_open_load(text: &str) -> bool {
         let after = argument[1..].split_once(quote).map(|(_, after)| after.trim_start());
         !after.is_some_and(|after| after.starts_with([')', ',']))
     };
-    let named = |word: &'static str| text.match_indices(word).any(|(at, _)| is_open(&text[at + word.len()..]));
+    let named = |word: &'static str| {
+        text.match_indices(word)
+            .any(|(at, _)| is_open(&text[at + word.len()..]))
+    };
     bundler::is_named_in(text)
         || text.contains("(require)")
         || text.contains("createRequire")
@@ -88,7 +91,11 @@ pub fn loads(module: &Module, root: &Path) -> Texts {
             }
             _ => None,
         };
-        found.extend(path.filter(|path| literal(path).is_none()).into_iter().flat_map(|path| reader.texts(path)));
+        found.extend(
+            path.filter(|path| literal(path).is_none())
+                .into_iter()
+                .flat_map(|path| reader.texts(path)),
+        );
     }
     let whole = |text: Text| match text.fixed.starts_with('.') && text.start.is_none() {
         true => beside(&module.file, text),
@@ -119,9 +126,10 @@ fn called<'b>(
             };
             Some((function?, &call.arguments))
         }
-        AstKind::NewExpression(new) => {
-            Some((exports.function_of(module, &new.callee, Some(CONSTRUCTOR))?, &new.arguments))
-        }
+        AstKind::NewExpression(new) => Some((
+            exports.function_of(module, &new.callee, Some(CONSTRUCTOR))?,
+            &new.arguments,
+        )),
         _ => None,
     }
 }
@@ -133,7 +141,9 @@ pub fn placed(text: Text, helper: &Path, root: &Path) -> Texts {
     }
     let from_root = Text::process_folder(root).joined(text.clone(), false);
     let is_beside = text.fixed.starts_with('.');
-    std::iter::once(from_root).chain(is_beside.then(|| beside(helper, text))).collect()
+    std::iter::once(from_root)
+        .chain(is_beside.then(|| beside(helper, text)))
+        .collect()
 }
 
 /// What the calls of the module make the `helpers` load, as it is written, with the module of the helper.
@@ -162,7 +172,10 @@ pub fn handed_on(module: &Module, root: &Path, helpers: &Helpers, exports: &Expo
 /// folder. A `.js` that is not there stands for the source it is built from.
 pub fn named<'n>(names: &'n [String], root: &Path, path: &str) -> Vec<&'n String> {
     let whole = root.to_string_lossy();
-    let Some(path) = path.strip_prefix(whole.as_ref()).and_then(|rest| rest.strip_prefix('/')) else {
+    let Some(path) = path
+        .strip_prefix(whole.as_ref())
+        .and_then(|rest| rest.strip_prefix('/'))
+    else {
         return Vec::new();
     };
     let path = path.trim_end_matches('/');
@@ -177,7 +190,9 @@ pub fn named<'n>(names: &'n [String], root: &Path, path: &str) -> Vec<&'n String
         None => false,
     };
     let found: Vec<&String> = names.iter().filter(ends).collect();
-    let source = path.rsplit_once('.').map(|(stem, end)| (stem, end.strip_prefix(['m', 'c']).unwrap_or(end)));
+    let source = path
+        .rsplit_once('.')
+        .map(|(stem, end)| (stem, end.strip_prefix(['m', 'c']).unwrap_or(end)));
     match source {
         Some((stem, "js" | "jsx")) if found.is_empty() => {
             let is_source = |name: &&String| {
@@ -196,14 +211,20 @@ pub fn completed<'n>(names: &'n [String], root: &Path, start: &str, tail: Tail) 
         return named(names, root, start);
     }
     let whole = root.to_string_lossy();
-    let Some(prefix) = start.strip_prefix(whole.as_ref()).and_then(|rest| rest.strip_prefix('/')) else {
+    let Some(prefix) = start
+        .strip_prefix(whole.as_ref())
+        .and_then(|rest| rest.strip_prefix('/'))
+    else {
         return Vec::new();
     };
     let is_direct = |rest: &str| match rest.split_once('/') {
         None => true,
         Some((_, inner)) => inner.starts_with("index.") && !inner.contains('/'),
     };
-    let fits = |name: &&String| name.strip_prefix(prefix).is_some_and(|rest| tail == Tail::Deep || is_direct(rest));
+    let fits = |name: &&String| {
+        name.strip_prefix(prefix)
+            .is_some_and(|rest| tail == Tail::Deep || is_direct(rest))
+    };
     names.iter().filter(fits).collect()
 }
 
@@ -214,7 +235,12 @@ pub fn through_alias(text: Text, aliases: &[(String, Vec<String>)]) -> Texts {
     }
     let found = aliases.iter().find_map(|(key, targets)| {
         let rest = text.fixed.strip_prefix(key.split_once('*')?.0)?;
-        Some(targets.iter().map(|target| paths::normalize(&target.replacen('*', rest, 1))).collect::<Vec<_>>())
+        Some(
+            targets
+                .iter()
+                .map(|target| paths::normalize(&target.replacen('*', rest, 1)))
+                .collect::<Vec<_>>(),
+        )
     });
     let moved = |fixed: String| Text { fixed, ..text.clone() };
     found.map_or_else(|| vec![text.clone()], |starts| starts.into_iter().map(moved).collect())

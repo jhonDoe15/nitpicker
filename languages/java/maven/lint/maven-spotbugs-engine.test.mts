@@ -56,7 +56,7 @@ function runWith(
   const engine = script(path.join(basedir, 'engine'), [
     "const fs = require('node:fs');",
     "if (process.env.FAKE_ENGINE_FAILS === 'yes') { process.stderr.write('broken'); process.exit(2); }",
-    'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ findings: [], syntaxErrorFiles: [] }));',
+    'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ schemaVersion: 1, findings: [], handBacks: [] }));',
   ]);
   const source = path.join(basedir, 'src');
   const classes = path.join(basedir, 'target/classes');
@@ -102,6 +102,7 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs with the engine', () 
       path.join(reportDir, EXCLUDE_FILE),
     ]);
     expect(readFileSync(path.join(reportDir, 'spotbugs-engine.sarif'), 'utf8')).toBe(EMPTY_SARIF);
+    expect(existsSync(path.join(reportDir, 'engine-notice-spotbugs.json'))).toBe(false);
   });
 
   it('hands the engine the whole compile class path and the SpotBugs view of it, empty for a single module', () => {

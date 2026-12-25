@@ -22,15 +22,22 @@ pub fn joined(from: &str, specifier: &str) -> Option<String> {
 }
 
 pub fn stem(file: &str) -> &str {
-    file.rsplit_once('.').filter(|(_, extension)| EXTENSIONS.contains(extension)).map_or(file, |(stem, _)| stem)
+    file.rsplit_once('.')
+        .filter(|(_, extension)| EXTENSIONS.contains(extension))
+        .map_or(file, |(stem, _)| stem)
 }
 
 fn imports(from: &Stated, to: &Stated) -> bool {
     match from.family {
-        Family::Script => from.imports.iter().filter(|specifier| specifier.starts_with('.')).any(|specifier| {
-            joined(&from.file, specifier)
-                .is_some_and(|target| stem(&target) == stem(&to.file) || format!("{target}/index") == stem(&to.file))
-        }),
+        Family::Script => from
+            .imports
+            .iter()
+            .filter(|specifier| specifier.starts_with('.'))
+            .any(|specifier| {
+                joined(&from.file, specifier).is_some_and(|target| {
+                    stem(&target) == stem(&to.file) || format!("{target}/index") == stem(&to.file)
+                })
+            }),
         Family::Java => {
             let wanted = format!("{}/", stem_java(&to.file));
             from.imports.iter().any(|name| {
@@ -63,7 +70,9 @@ pub fn findings(files: &[Stated]) -> Vec<Finding> {
     for stated in files {
         for copy in &stated.restatements {
             let key = (stated.family, stated.package.as_str(), copy.values.as_slice());
-            let source = sources.get(&key).and_then(|held| held.iter().find(|(owner, _)| linked(stated, owner)));
+            let source = sources
+                .get(&key)
+                .and_then(|held| held.iter().find(|(owner, _)| linked(stated, owner)));
             if let Some((owner, source)) = source {
                 let message = format!(
                     "`{}` writes out the same {} values as `{}` ({}:{}). Derive one from the other so \
@@ -74,7 +83,13 @@ pub fn findings(files: &[Stated]) -> Vec<Finding> {
                     owner.file,
                     source.line
                 );
-                found.push(super::finding(&stated.file, (copy.line, copy.column), RULE, copy.name.clone(), message));
+                found.push(super::finding(
+                    &stated.file,
+                    (copy.line, copy.column),
+                    RULE,
+                    copy.name.clone(),
+                    message,
+                ));
             }
         }
     }

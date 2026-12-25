@@ -20,7 +20,8 @@ import type {
   FeatureRole,
 } from './java-coupling-types.mts';
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
-import { underRoot } from '../../builds/paths/module-path.mts';
+import { classFile, sourceLocator } from '../source-locator/source-locator.mts';
+import { jointSourceRoots } from './other-languages/joint-roots.mts';
 
 function cycleFindings(untyped: unknown, ...args: readonly unknown[]): JavaFinding[] {
   return findingsOf(callUntyped(untyped, ...args));
@@ -93,19 +94,6 @@ export function analyzeJavaCoupling({
   });
 }
 
-function conventionalFile(
-  className: string,
-  { projectRoot, sourceRoots }: { projectRoot: string; sourceRoots: readonly string[] },
-): string {
-  const relative = `${className.replaceAll('.', '/')}.java`;
-  const candidates = sourceRoots.map((root) => underRoot(root, relative));
-  return (
-    candidates.find((candidate) => existsSync(path.join(projectRoot, candidate))) ??
-    candidates[0] ??
-    relative
-  );
-}
-
 export function readCouplingFindings(
   reportRoot: string,
   { projectRoot, sourceRoots, kotlin, files, otherLanguages, layout, features }: CouplingProject,
@@ -116,11 +104,13 @@ export function readCouplingFindings(
     return [];
   }
   const classes = readFileSync(classList, 'utf8').split(/\r?\n/).filter(Boolean);
+  const roots = jointSourceRoots(projectRoot, sourceRoots);
+  const locate = sourceLocator(projectRoot, roots);
   function fileOf(className: string): string {
     const known = [kotlin?.fileOf, features?.classFiles, otherLanguages, files]
       .map((fileOfClass) => fileOfClass?.get(className))
       .find((file) => file !== undefined);
-    return known ?? conventionalFile(className, { projectRoot, sourceRoots });
+    return known ?? classFile(className, { locate, sourceRoots: roots });
   }
   function hasFile(className: string): boolean {
     return (

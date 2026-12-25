@@ -17,13 +17,32 @@ use std::sync::OnceLock;
 
 pub const TEST_CASE_NAMES: [&str; 6] = ["fit", "it", "test", "xit", "xtest", "bench"];
 const DESCRIBE_NAMES: [&str; 3] = ["describe", "fdescribe", "xdescribe"];
-const HOOK_NAMES: [&str; 6] = ["beforeAll", "beforeEach", "afterAll", "afterEach", "aroundEach", "aroundAll"];
+const HOOK_NAMES: [&str; 6] = [
+    "beforeAll",
+    "beforeEach",
+    "afterAll",
+    "afterEach",
+    "aroundEach",
+    "aroundAll",
+];
 const JEST_TEST_CASE_NAMES: [&str; 5] = ["fit", "it", "test", "xit", "xtest"];
 const JEST_HOOK_NAMES: [&str; 4] = ["beforeAll", "beforeEach", "afterAll", "afterEach"];
 /// `ModifierName`: the names `valid-expect` takes for a modifier left uncalled.
 pub const MODIFIER_NAMES: [&str; 14] = [
-    "to", "have", "not", "rejects", "resolves", "returns", "branded", "asserts", "constructorParameters", "parameters", "thisParameter",
-    "guards", "instance", "items",
+    "to",
+    "have",
+    "not",
+    "rejects",
+    "resolves",
+    "returns",
+    "branded",
+    "asserts",
+    "constructorParameters",
+    "parameters",
+    "thisParameter",
+    "guards",
+    "instance",
+    "items",
 ];
 
 /// Which plugin's `parseXFnCall` the parser follows.
@@ -46,10 +65,30 @@ pub struct Runner {
     pub default_is_test: bool,
 }
 
-pub const VITEST: Runner = Runner { dialect: Dialect::Vitest, namespace: "vitest", package: "vitest", default_is_test: false };
-pub const JEST: Runner = Runner { dialect: Dialect::Jest, namespace: "jest", package: "@jest/globals", default_is_test: false };
-pub const NODE_TEST: Runner = Runner { dialect: Dialect::Jest, namespace: "node-test", package: "node:test", default_is_test: true };
-pub const MOCHA: Runner = Runner { dialect: Dialect::Jest, namespace: "mocha", package: "mocha", default_is_test: false };
+pub const VITEST: Runner = Runner {
+    dialect: Dialect::Vitest,
+    namespace: "vitest",
+    package: "vitest",
+    default_is_test: false,
+};
+pub const JEST: Runner = Runner {
+    dialect: Dialect::Jest,
+    namespace: "jest",
+    package: "@jest/globals",
+    default_is_test: false,
+};
+pub const NODE_TEST: Runner = Runner {
+    dialect: Dialect::Jest,
+    namespace: "node-test",
+    package: "node:test",
+    default_is_test: true,
+};
+pub const MOCHA: Runner = Runner {
+    dialect: Dialect::Jest,
+    namespace: "mocha",
+    package: "mocha",
+    default_is_test: false,
+};
 
 impl Dialect {
     fn test_names(self) -> &'static [&'static str] {
@@ -133,7 +172,11 @@ pub fn node_name(node: Node) -> Option<String> {
     }
     match node.kind() {
         "TaggedTemplateExpression" => node_name(node.node("tag")?),
-        "MemberExpression" => Some(format!("{}.{}", node_name(node.node("object")?)?, node_name(node.node("property")?)?)),
+        "MemberExpression" => Some(format!(
+            "{}.{}",
+            node_name(node.node("object")?)?,
+            node_name(node.node("property")?)?
+        )),
         "NewExpression" | "CallExpression" => node_name(node.node("callee")?),
         _ => None,
     }
@@ -170,7 +213,12 @@ pub struct Calls<'s, 'a, 'v> {
 
 impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
     pub fn new(scopes: &'s Scopes<'a, 'v>, runner: Runner) -> Self {
-        Calls { scopes, runner, dialect: runner.dialect, parsed: HashMap::new() }
+        Calls {
+            scopes,
+            runner,
+            dialect: runner.dialect,
+            parsed: HashMap::new(),
+        }
     }
 
     pub fn scopes(&self) -> &'s Scopes<'a, 'v> {
@@ -189,7 +237,8 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
 
     /// `parseVitestFnCall` and `parseJestFnCall`.
     pub fn call(&mut self, node: Node<'v>) -> Option<Rc<Parsed<'v>>> {
-        self.with_reason(node).filter(|parsed| matches!(**parsed, Parsed::Call(_)))
+        self.with_reason(node)
+            .filter(|parsed| matches!(**parsed, Parsed::Call(_)))
     }
 
     pub fn kind(&mut self, node: Node<'v>) -> Option<Kind> {
@@ -218,11 +267,18 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
         if last == "each" && !wrapped || callee.is("TaggedTemplateExpression") && last != "each" {
             return None;
         }
-        let Head { kind: head_kind, original, local } = resolve_head(self.scopes, node, &value(*first), self.runner)?;
+        let Head {
+            kind: head_kind,
+            original,
+            local,
+        } = resolve_head(self.scopes, node, &value(*first), self.runner)?;
         let name = original.unwrap_or(local);
-        let links: Vec<String> = std::iter::once(name.clone()).chain(rest.iter().map(|member| value(*member))).collect();
+        let links: Vec<String> = std::iter::once(name.clone())
+            .chain(rest.iter().map(|member| value(*member)))
+            .collect();
         let api = self.dialect.is_api(&name);
-        if head_kind != HeadKind::TestContext && !api && !valid_chains(self.dialect).contains(links.join(".").as_str()) {
+        if head_kind != HeadKind::TestContext && !api && !valid_chains(self.dialect).contains(links.join(".").as_str())
+        {
             return None;
         }
         let kind = kind_of(self.dialect, &name);
@@ -248,7 +304,10 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
         if !chain[..chain.len() - 1].iter().all(parent_kind) {
             return None;
         }
-        if node.parent().is_some_and(|parent| parent.is("CallExpression") || parent.is("MemberExpression")) {
+        if node
+            .parent()
+            .is_some_and(|parent| parent.is("CallExpression") || parent.is("MemberExpression"))
+        {
             return None;
         }
         Some(Parsed::Call(call))

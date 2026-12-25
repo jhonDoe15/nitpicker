@@ -10,7 +10,9 @@ use crate::java::types::model::flag;
 const BUILDS: &[&str] = &["builder", "newBuilder", "mutate"];
 
 fn carries(annotations: &[Vec<String>], wanted: &[&str]) -> bool {
-    annotations.iter().any(|carried| carried.iter().any(|name| wanted.contains(&name.as_str())))
+    annotations
+        .iter()
+        .any(|carried| carried.iter().any(|name| wanted.contains(&name.as_str())))
 }
 
 impl<'a, 't> Machine<'a, 't> {
@@ -53,7 +55,8 @@ impl<'a, 't> Machine<'a, 't> {
     }
 
     pub fn reflected_in_tests(&self, node: u32) -> bool {
-        self.field_of(node).is_some_and(|(_, name)| self.resolver.index.reflective_writes.contains(&*name))
+        self.field_of(node)
+            .is_some_and(|(_, name)| self.resolver.index.reflective_writes.contains(&*name))
     }
 
     /// `nitpicker:supportClass()`: the class exists to be extended or to configure a container, so a test runner
@@ -67,7 +70,8 @@ impl<'a, 't> Machine<'a, 't> {
         if self.flag_of(node, "Abstract") || carries(&self.annotations_on(node), role::CONFIGURATIONS) {
             return true;
         }
-        self.class_name(self.node_type(node)).is_some_and(|name| self.resolver.index.extended_in_sources(&name))
+        self.class_name(self.node_type(node))
+            .is_some_and(|name| self.resolver.index.extended_in_sources(&name))
     }
 
     /// `nitpicker:comparesIdentity()`: the expression's class has no `equals` of its own, so `==` and `equals` agree.
@@ -87,13 +91,26 @@ impl<'a, 't> Machine<'a, 't> {
         if self.name(node) != "MethodCall" {
             return "";
         }
-        let Some(receiver) = self.tree.nodes[node as usize].children.first().copied() else { return "" };
-        let Some(owner) = self.class_name(self.node_type(receiver)) else { return "" };
-        if self.resolver.index.get(&owner).is_some_and(|info| info.flags & flag::SOURCE != 0) {
+        let Some(receiver) = self.tree.nodes[node as usize].children.first().copied() else {
+            return "";
+        };
+        let Some(owner) = self.class_name(self.node_type(receiver)) else {
+            return "";
+        };
+        if self
+            .resolver
+            .index
+            .get(&owner)
+            .is_some_and(|info| info.flags & flag::SOURCE != 0)
+        {
             return "";
         }
-        let Some(method) = self.text_of(node, "MethodName") else { return "" };
-        match table::call_kind(&method, |row| self.node_type_is(receiver, &row.replace('/', "."), false)) {
+        let Some(method) = self.text_of(node, "MethodName") else {
+            return "";
+        };
+        match table::call_kind(&method, |row| {
+            self.node_type_is(receiver, &row.replace('/', "."), false)
+        }) {
             "none" if self.name(receiver) != "TypeExpression" && !BUILDS.contains(&&*method) => "",
             kind => kind,
         }

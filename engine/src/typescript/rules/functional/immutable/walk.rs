@@ -46,7 +46,17 @@ pub struct Task {
 
 impl Task {
     fn new(data: Data) -> Task {
-        Task { data: Some(data), stage: Stage::Triage, immutability: CALCULATING, limits: (0.0, 0.0), children: Vec::new(), keeps_max: false, of: 0, next: None, seen: 0 }
+        Task {
+            data: Some(data),
+            stage: Stage::Triage,
+            immutability: CALCULATING,
+            limits: (0.0, 0.0),
+            children: Vec::new(),
+            keeps_max: false,
+            of: 0,
+            next: None,
+            seen: 0,
+        }
     }
 }
 
@@ -85,18 +95,34 @@ impl Walker<'_> {
     /// A task that reduces the values of `children` once they are known, kept under the parent's type.
     pub fn reducer(&mut self, parent: usize, children: Vec<usize>, keeps_max: bool) -> usize {
         let data = self.tasks[parent].data.clone();
-        self.add(Task { data, stage: Stage::Reduce, children, keeps_max, ..Task::new_blank() })
+        self.add(Task {
+            data,
+            stage: Stage::Reduce,
+            children,
+            keeps_max,
+            ..Task::new_blank()
+        })
     }
 
     /// A task that checks whether the task before it rated `of`, else does `next`.
     pub fn check(&mut self, of: usize, next: Next) -> usize {
         let seen = self.finished;
-        self.add(Task { stage: Stage::CheckDone, of, next: Some(next), seen, ..Task::new_blank() })
+        self.add(Task {
+            stage: Stage::CheckDone,
+            of,
+            next: Some(next),
+            seen,
+            ..Task::new_blank()
+        })
     }
 
     /// A finished value standing in a reducer's children.
     pub fn known(&mut self, immutability: f64) -> usize {
-        self.add(Task { stage: Stage::Done, immutability, ..Task::new_blank() })
+        self.add(Task {
+            stage: Stage::Done,
+            immutability,
+            ..Task::new_blank()
+        })
     }
 
     pub fn rate(&mut self, data: Data) -> f64 {
@@ -130,11 +156,17 @@ impl Walker<'_> {
             }
         }
         let result = self.tasks[state].immutability;
-        if result == CALCULATING { super::IMMUTABLE } else { result }
+        if result == CALCULATING {
+            super::IMMUTABLE
+        } else {
+            result
+        }
     }
 
     fn triage(&mut self, state: usize) {
-        let Some(data) = self.tasks[state].data.clone() else { return };
+        let Some(data) = self.tasks[state].data.clone() else {
+            return;
+        };
         if let Some(cached) = self.cached(&data) {
             self.tasks[state].immutability = cached;
             return;
@@ -159,7 +191,11 @@ impl Walker<'_> {
         let mut value = self.tasks[children[0]].immutability;
         for child in &children[1..] {
             let next = self.tasks[*child].immutability;
-            value = if self.tasks[state].keeps_max { most(value, next) } else { least(value, next) };
+            value = if self.tasks[state].keeps_max {
+                most(value, next)
+            } else {
+                least(value, next)
+            };
         }
         self.tasks[state].children = children;
         self.tasks[state].immutability = value;
@@ -184,7 +220,11 @@ impl Walker<'_> {
         let Some(next) = self.tasks[check].next else { return };
         match next {
             Next::AfterProperties => {
-                let stage = if shapes::has_type_arguments(self, of) { Stage::Reference } else { Stage::Index };
+                let stage = if shapes::has_type_arguments(self, of) {
+                    Stage::Reference
+                } else {
+                    Stage::Index
+                };
                 self.tasks[of].stage = stage;
                 self.stack.push(of);
             }
@@ -210,6 +250,16 @@ impl Walker<'_> {
 
 impl Task {
     fn new_blank() -> Task {
-        Task { data: None, stage: Stage::Done, immutability: CALCULATING, limits: (0.0, 0.0), children: Vec::new(), keeps_max: false, of: 0, next: None, seen: 0 }
+        Task {
+            data: None,
+            stage: Stage::Done,
+            immutability: CALCULATING,
+            limits: (0.0, 0.0),
+            children: Vec::new(),
+            keeps_max: false,
+            of: 0,
+            next: None,
+            seen: 0,
+        }
     }
 }

@@ -2,7 +2,9 @@
 use super::{first_argument, named};
 use crate::typescript::rules::queries::chains::Step;
 use crate::typescript::rules::security_values::{call_name, member_name, static_key, string_value, unwrapped};
-use crate::typescript::rules::support::declared::{Answers, Declared, Module, declaration_of, exported_constants, imported_from, value_at};
+use crate::typescript::rules::support::declared::{
+    Answers, Declared, Module, declaration_of, exported_constants, imported_from, value_at,
+};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -28,7 +30,10 @@ pub struct Listed<Answer> {
 
 impl<Answer> Default for Listed<Answer> {
     fn default() -> Self {
-        Listed { files: Answers::default(), objects: Answers::default() }
+        Listed {
+            files: Answers::default(),
+            objects: Answers::default(),
+        }
     }
 }
 
@@ -42,7 +47,11 @@ fn is_repository_call(call: Node) -> bool {
 }
 
 fn made_from(call: Node) -> Option<Node> {
-    if is_repository_call(call) { call.nodes("arguments").last().copied() } else { first_argument(call) }
+    if is_repository_call(call) {
+        call.nodes("arguments").last().copied()
+    } else {
+        first_argument(call)
+    }
 }
 
 /// `repositoryOf`: the call that gives the repository of an entity.
@@ -60,7 +69,11 @@ pub fn table_name(node: Option<Node>) -> Option<String> {
         let word = text.trim().split(char::is_whitespace).next().unwrap_or_default();
         return word.rsplit('.').next().map(str::to_string);
     }
-    if target.is("MemberExpression") { member_name(target) } else { target.name().map(|name| name.into_owned()) }
+    if target.is("MemberExpression") {
+        member_name(target)
+    } else {
+        target.name().map(|name| name.into_owned())
+    }
 }
 
 /// `queriedTable`.
@@ -106,19 +119,37 @@ fn declared_at(module: Module, node: Node) -> Option<String> {
 fn listed_tables<Answer>(module: Module, value: Node, read: fn(Module, Node) -> Answer) -> Tables<Answer> {
     let value = unwrapped(value);
     let mut listed = HashMap::new();
-    for property in if value.is("ObjectExpression") { value.nodes("properties") } else { Vec::new() } {
+    for property in if value.is("ObjectExpression") {
+        value.nodes("properties")
+    } else {
+        Vec::new()
+    } {
         if property.is("SpreadElement") {
             listed.clear();
         } else if let Some(name) = static_key(property) {
-            listed.insert(name, property.node("value").filter(|_| property.is("Property")).map(unwrapped).filter(|value| is_named(*value)));
+            listed.insert(
+                name,
+                property
+                    .node("value")
+                    .filter(|_| property.is("Property"))
+                    .map(unwrapped)
+                    .filter(|value| is_named(*value)),
+            );
         }
     }
-    Arc::new(listed.into_iter().filter_map(|(name, table)| Some((name, read(module, table?)))).collect())
+    Arc::new(
+        listed
+            .into_iter()
+            .filter_map(|(name, table)| Some((name, read(module, table?))))
+            .collect(),
+    )
 }
 
 fn object_tables<Answer>(module: Module, object: Node, read: fn(Module, Node) -> Answer) -> Tables<Answer> {
     let mut tables = Tables::default();
-    value_at(module, object, &mut |place, value| tables = listed_tables(place, value, read));
+    value_at(module, object, &mut |place, value| {
+        tables = listed_tables(place, value, read)
+    });
     tables
 }
 
@@ -131,14 +162,25 @@ fn file_tables<Answer>(file: &Path, read: fn(Module, Node) -> Answer) -> Tables<
 }
 
 /// `tablePlace`: what `read` gives for the table that `schema.users` names in the object `schema`.
-pub fn listed_answer<Answer: Clone>(kept: &Listed<Answer>, module: Module, node: Node, read: fn(Module, Node) -> Answer) -> Option<Answer> {
-    let object = node.node("object").filter(|_| node.is("MemberExpression")).map(unwrapped)?;
+pub fn listed_answer<Answer: Clone>(
+    kept: &Listed<Answer>,
+    module: Module,
+    node: Node,
+    read: fn(Module, Node) -> Answer,
+) -> Option<Answer> {
+    let object = node
+        .node("object")
+        .filter(|_| node.is("MemberExpression"))
+        .map(unwrapped)?;
     let name = member_name(node)?;
     let tables = match imported_from(module, object) {
         Some((file, exported)) => {
             let objects = kept.files.answer(file.clone(), || file_tables(&file, read));
             let known = objects.get(&exported).cloned();
-            known.unwrap_or_else(|| kept.objects.answer((file, exported), || object_tables(module, object, read)))
+            known.unwrap_or_else(|| {
+                kept.objects
+                    .answer((file, exported), || object_tables(module, object, read))
+            })
         }
         None => object_tables(module, object, read),
     };
@@ -155,9 +197,14 @@ fn named_label(module: Module, node: Node) -> String {
     let label = match imported_from(module, node) {
         Some((file, name)) => {
             let labels = FILES.answer(file.clone(), || file_labels(&file));
-            labels.get(&name).cloned().or_else(|| LABELS.answer((file, name), || declared_at(module, node)))
+            labels
+                .get(&name)
+                .cloned()
+                .or_else(|| LABELS.answer((file, name), || declared_at(module, node)))
         }
-        None => Some(node).filter(|node| is_named(*node)).and_then(|node| declared_at(module, node)),
+        None => Some(node)
+            .filter(|node| is_named(*node))
+            .and_then(|node| declared_at(module, node)),
     };
     label.unwrap_or_else(|| module.scopes.source(node).to_string())
 }
@@ -166,7 +213,13 @@ fn named_label(module: Module, node: Node) -> String {
 pub fn table_label(module: Module, node: Option<Node>) -> Option<String> {
     let target = unwrapped(node?);
     if let Some(text) = string_value(Some(target)) {
-        return Some(text.trim().rsplit(char::is_whitespace).next().unwrap_or_default().to_string());
+        return Some(
+            text.trim()
+                .rsplit(char::is_whitespace)
+                .next()
+                .unwrap_or_default()
+                .to_string(),
+        );
     }
     is_named(target).then(|| declared_label(module, target))
 }

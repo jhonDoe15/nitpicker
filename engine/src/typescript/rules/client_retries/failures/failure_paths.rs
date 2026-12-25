@@ -1,10 +1,10 @@
 //! Where one failure ends up: the exits a handler can reach with it, and the answer a test gives for it.
-use crate::typescript::rules::support::nodes::is_function;
 use super::plain_steps::has_plain_steps;
 use super::read_names::{is_defined_in, reads_any};
 use super::service_failures::{Failure, comparison_verdict, equals, named_verdict, presence_verdict, search_verdict};
 use crate::typescript::rules::client_retries::File;
 use crate::typescript::rules::client_retries::built_clients::resolve_function;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::retry_loops::descendants;
 use crate::typescript::rules::writes::syntax::{constant_initializer, unwrapped};
@@ -36,7 +36,12 @@ pub struct Paths<'v> {
     pub exits: Vec<Node<'v>>,
 }
 
-const EXITS: [&str; 4] = ["BreakStatement", "ContinueStatement", "ReturnStatement", "ThrowStatement"];
+const EXITS: [&str; 4] = [
+    "BreakStatement",
+    "ContinueStatement",
+    "ReturnStatement",
+    "ThrowStatement",
+];
 const MAX_STEPS: usize = 4;
 
 impl From<bool> for Answer {
@@ -70,16 +75,26 @@ impl Answer {
 
 impl<'v> Paths<'v> {
     fn going_on() -> Paths<'v> {
-        Paths { goes_on: true, ..Paths::default() }
+        Paths {
+            goes_on: true,
+            ..Paths::default()
+        }
     }
 
     fn unknown() -> Paths<'v> {
-        Paths { unknown: true, ..Paths::default() }
+        Paths {
+            unknown: true,
+            ..Paths::default()
+        }
     }
 
     fn joined(self, other: Paths<'v>) -> Paths<'v> {
         let exits = self.exits.into_iter().chain(other.exits).collect();
-        Paths { goes_on: self.goes_on || other.goes_on, unknown: self.unknown || other.unknown, exits }
+        Paths {
+            goes_on: self.goes_on || other.goes_on,
+            unknown: self.unknown || other.unknown,
+            exits,
+        }
     }
 }
 
@@ -101,7 +116,9 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
 
     fn logical_answer(&self, node: Node<'v>) -> Answer {
         let operator = node.text("operator").unwrap_or_default();
-        let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else { return Answer::Unknown };
+        let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else {
+            return Answer::Unknown;
+        };
         if operator == "??" {
             return Answer::Unknown;
         }
@@ -118,21 +135,28 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
 
     fn called_answer(&self, node: Node<'v>) -> Answer {
         let arguments = node.nodes("arguments");
-        let Some(callee) = node.node("callee") else { return Answer::Unknown };
-        if let Some(first) =
-            arguments.first().filter(|_| callee.is("Identifier") && callee.name().as_deref() == Some("Boolean"))
+        let Some(callee) = node.node("callee") else {
+            return Answer::Unknown;
+        };
+        if let Some(first) = arguments
+            .first()
+            .filter(|_| callee.is("Identifier") && callee.name().as_deref() == Some("Boolean"))
         {
             return self.answer_of(*first);
         }
         let Some(called) = resolve_function(self.file, unwrapped(callee)).filter(|called| is_function(*called)) else {
             return Answer::of(search_verdict(self.file, node, self.failure));
         };
-        if arguments.iter().any(|argument| argument.is("Literal") && matches!(argument.get("value"), Value::Bool(_))) {
+        if arguments
+            .iter()
+            .any(|argument| argument.is("Literal") && matches!(argument.get("value"), Value::Bool(_)))
+        {
             return Answer::Unknown;
         }
         let given = called.nodes("params").into_iter().zip(arguments);
-        let sources =
-            given.filter(|(_, argument)| reads_any(self.file, *argument, &self.sources)).map(|(param, _)| param);
+        let sources = given
+            .filter(|(_, argument)| reads_any(self.file, *argument, &self.sources))
+            .map(|(param, _)| param);
         match self.deeper_answer(sources.collect(), called) {
             Answer::Unknown => Answer::of(named_verdict(callee, self.failure)),
             answer => answer,
@@ -140,7 +164,11 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
     }
 
     fn deeper_answer(&self, sources: Vec<Node<'v>>, called: Node<'v>) -> Answer {
-        Reading { steps: self.steps, ..self.deeper(sources) }.function_answer(called)
+        Reading {
+            steps: self.steps,
+            ..self.deeper(sources)
+        }
+        .function_answer(called)
     }
 
     pub fn answer_of(&self, test: Node<'v>) -> Answer {
@@ -152,7 +180,9 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
                 }
             }
             "UnaryExpression" if node.text("operator").as_deref() == Some("!") => {
-                return node.node("argument").map_or(Answer::Unknown, |argument| self.answer_of(argument).opposite());
+                return node
+                    .node("argument")
+                    .map_or(Answer::Unknown, |argument| self.answer_of(argument).opposite());
             }
             "LogicalExpression" => return self.logical_answer(node),
             _ => {}
@@ -173,7 +203,11 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
         if let Some(value) = constant_initializer(self.file.scopes, node).filter(|_| self.steps < MAX_STEPS) {
             return self.deeper(self.sources.clone()).answer_of(value);
         }
-        if self.sources.iter().any(|source| is_defined_in(self.file, node, *source)) {
+        if self
+            .sources
+            .iter()
+            .any(|source| is_defined_in(self.file, node, *source))
+        {
             return Answer::Yes;
         }
         Answer::of(named_verdict(node, self.failure))
@@ -184,9 +218,17 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
     }
 
     fn if_paths(&self, node: Node<'v>) -> Paths<'v> {
-        let Some(test) = node.node("test").filter(|_| !self.is_plain(node)) else { return Paths::going_on() };
-        let taken = || node.node("consequent").map_or_else(Paths::going_on, |branch| self.paths_of(&[branch]));
-        let other = || node.node("alternate").map_or_else(Paths::going_on, |branch| self.paths_of(&[branch]));
+        let Some(test) = node.node("test").filter(|_| !self.is_plain(node)) else {
+            return Paths::going_on();
+        };
+        let taken = || {
+            node.node("consequent")
+                .map_or_else(Paths::going_on, |branch| self.paths_of(&[branch]))
+        };
+        let other = || {
+            node.node("alternate")
+                .map_or_else(Paths::going_on, |branch| self.paths_of(&[branch]))
+        };
         match self.answer_of(test) {
             Answer::Yes => taken(),
             Answer::No => other(),
@@ -196,13 +238,20 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
     }
 
     fn switch_paths(&self, node: Node<'v>) -> Paths<'v> {
-        let Some(value) = node.node("discriminant") else { return Paths::unknown() };
+        let Some(value) = node.node("discriminant") else {
+            return Paths::unknown();
+        };
         if !reads_any(self.file, value, &self.sources) {
-            return if self.is_plain(node) { Paths::going_on() } else { Paths::unknown() };
+            return if self.is_plain(node) {
+                Paths::going_on()
+            } else {
+                Paths::unknown()
+            };
         }
         let cases = node.nodes("cases");
         let verdict = |case: &Node<'v>| {
-            case.node("test").map_or(Some(false), |test| equals(self.file, value, test, self.failure))
+            case.node("test")
+                .map_or(Some(false), |test| equals(self.file, value, test, self.failure))
         };
         let verdicts: Vec<_> = cases.iter().map(verdict).collect();
         if verdicts.contains(&None) {
@@ -214,18 +263,29 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
         let statements: Vec<_> = run.iter().flat_map(|case| case.nodes("consequent")).collect();
         let paths = self.paths_of(&statements);
         let (breaks, exits): (Vec<_>, Vec<_>) = paths.exits.into_iter().partition(|exit| exit.is("BreakStatement"));
-        Paths { goes_on: paths.goes_on || !breaks.is_empty(), unknown: paths.unknown, exits }
+        Paths {
+            goes_on: paths.goes_on || !breaks.is_empty(),
+            unknown: paths.unknown,
+            exits,
+        }
     }
 
     fn is_bail(&self, node: Node) -> bool {
-        let call = node.node("expression").filter(|call| node.is("ExpressionStatement") && call.is("CallExpression"));
-        let callee = call.and_then(|call| call.node("callee")).filter(|callee| callee.is("Identifier"));
+        let call = node
+            .node("expression")
+            .filter(|call| node.is("ExpressionStatement") && call.is("CallExpression"));
+        let callee = call
+            .and_then(|call| call.node("callee"))
+            .filter(|callee| callee.is("Identifier"));
         self.bail.is_some() && callee.and_then(|callee| callee.name()).as_deref() == self.bail.as_deref()
     }
 
     fn statement_paths(&self, node: Node<'v>) -> Paths<'v> {
         if EXITS.contains(&node.kind()) || self.is_bail(node) {
-            return Paths { exits: vec![node], ..Paths::default() };
+            return Paths {
+                exits: vec![node],
+                ..Paths::default()
+            };
         }
         match node.kind() {
             "BlockStatement" => self.paths_of(&node.nodes("body")),
@@ -241,7 +301,10 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
         for statement in statements {
             let paths = self.statement_paths(*statement);
             let goes_on = paths.goes_on;
-            found = found.joined(Paths { goes_on: false, ..paths });
+            found = found.joined(Paths {
+                goes_on: false,
+                ..paths
+            });
             if !goes_on {
                 return found;
             }
@@ -261,8 +324,15 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
         }
         let paths = next.paths_of(&body.nodes("body"));
         let returned = |exit: &Node<'v>| exit.node("argument").filter(|_| exit.is("ReturnStatement"));
-        let answers = paths.exits.iter().map(|exit| returned(exit).map_or(Answer::No, |value| next.answer_of(value)));
+        let answers = paths
+            .exits
+            .iter()
+            .map(|exit| returned(exit).map_or(Answer::No, |value| next.answer_of(value)));
         let answers: Vec<_> = answers.chain(paths.goes_on.then_some(Answer::No)).collect();
-        if paths.unknown { Answer::Unknown } else { Answer::merged(&answers) }
+        if paths.unknown {
+            Answer::Unknown
+        } else {
+            Answer::merged(&answers)
+        }
     }
 }

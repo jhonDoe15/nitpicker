@@ -11,7 +11,10 @@ impl<'m, 'b> Eval<'m, 'b> {
         let Expression::Identifier(identifier) = expression.get_inner_expression() else {
             return false;
         };
-        let imported = self.module.symbol(identifier).and_then(|symbol| self.module.imported(symbol));
+        let imported = self
+            .module
+            .symbol(identifier)
+            .and_then(|symbol| self.module.imported(symbol));
         imported.is_some_and(|(source, _)| source == "zod" || source.starts_with("zod/"))
     }
 
@@ -20,7 +23,10 @@ impl<'m, 'b> Eval<'m, 'b> {
         let call = match schema.get_inner_expression() {
             Expression::CallExpression(call) => call,
             Expression::Identifier(identifier) => {
-                return self.module.initializer(identifier).is_some_and(|init| self.is_required(init));
+                return self
+                    .module
+                    .initializer(identifier)
+                    .is_some_and(|init| self.is_required(init));
             }
             _ => return false,
         };

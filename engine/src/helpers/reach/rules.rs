@@ -18,7 +18,11 @@ fn specifier(from: &str, to: &str) -> String {
     let from: Vec<&str> = from.split('/').collect();
     let to: Vec<&str> = to.split('/').collect();
     let folders = &from[..from.len() - 1];
-    let shared = folders.iter().zip(&to[..to.len() - 1]).take_while(|(one, other)| one == other).count();
+    let shared = folders
+        .iter()
+        .zip(&to[..to.len() - 1])
+        .take_while(|(one, other)| one == other)
+        .count();
     let up = folders.len() - shared;
     let lead = if up == 0 { "./".to_string() } else { "../".repeat(up) };
     format!("{lead}{}", to[shared..].join("/"))
@@ -27,7 +31,10 @@ fn specifier(from: &str, to: &str) -> String {
 fn renamed(names: &Option<Vec<(String, String)>>, found: &str) -> Option<String> {
     match names {
         None => (found != "default").then(|| found.to_string()),
-        Some(names) => names.iter().find(|(imported, _)| imported == found).map(|(_, out)| out.clone()),
+        Some(names) => names
+            .iter()
+            .find(|(imported, _)| imported == found)
+            .map(|(_, out)| out.clone()),
     }
 }
 
@@ -57,7 +64,10 @@ fn exports(reach: &Reach, entry: &str, helper: &Row, name: &str, depth: usize) -
         return Some(found);
     }
     let found = stars.iter().copied().find_map(through)?;
-    let others = stars.iter().filter(|reexport| provides(reach, &reexport.target, &found, depth + 1)).count();
+    let others = stars
+        .iter()
+        .filter(|reexport| provides(reach, &reexport.target, &found, depth + 1))
+        .count();
     (!source.exported.contains(&found) && others < 2).then_some(found)
 }
 
@@ -90,10 +100,14 @@ fn typescript(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: 
             return Answer::No { reason: "cycle" };
         }
         if reach.imports.unsure(&to.file) {
-            return Answer::Unknown { reason: "unresolved-import" };
+            return Answer::Unknown {
+                reason: "unresolved-import",
+            };
         }
         let path = specifier(&from.file, &written(from, &to.file));
-        return Answer::Yes { import: Some(format!("{} from '{path}'", clause(helper, &name))) };
+        return Answer::Yes {
+            import: Some(format!("{} from '{path}'", clause(helper, &name))),
+        };
     }
     if reach.modules.loops(there, &here.name) || reach.crosses(there, here) {
         return Answer::No { reason: "cycle" };
@@ -101,17 +115,34 @@ fn typescript(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: 
     let declared =
         here.dependencies.contains(&there.name) || (from.test && here.dev_dependencies.contains(&there.name));
     if !declared {
-        return Answer::No { reason: "no-dependency" };
+        return Answer::No {
+            reason: "no-dependency",
+        };
     }
-    match there.entries.iter().find_map(|entry| exports(reach, entry, helper, &name, 0)) {
-        Some(_) if reach.imports.unsure(&to.file) => Answer::Unknown { reason: "unresolved-import" },
-        Some(found) => Answer::Yes { import: Some(format!("{} from '{}'", clause(helper, &found), there.name)) },
+    match there
+        .entries
+        .iter()
+        .find_map(|entry| exports(reach, entry, helper, &name, 0))
+    {
+        Some(_) if reach.imports.unsure(&to.file) => Answer::Unknown {
+            reason: "unresolved-import",
+        },
+        Some(found) => Answer::Yes {
+            import: Some(format!("{} from '{}'", clause(helper, &found), there.name)),
+        },
         None if !there.entries.is_empty()
-            && there.entries.iter().all(|entry| reach.sources.contains_key(entry.as_str())) =>
+            && there
+                .entries
+                .iter()
+                .all(|entry| reach.sources.contains_key(entry.as_str())) =>
         {
-            Answer::No { reason: "not-exported-by-package" }
+            Answer::No {
+                reason: "not-exported-by-package",
+            }
         }
-        None => Answer::Unknown { reason: "package-entry-not-read" },
+        None => Answer::Unknown {
+            reason: "package-entry-not-read",
+        },
     }
 }
 
@@ -128,14 +159,18 @@ fn java(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Modu
             return Answer::No { reason: "cycle" };
         }
         if !reach.modules.depends(here, &there.name) {
-            return Answer::Unknown { reason: "module-dependency-not-known" };
+            return Answer::Unknown {
+                reason: "module-dependency-not-known",
+            };
         }
     }
     if !same_package && reach.imports.leads(&to.space, &from.space) {
         return Answer::No { reason: "cycle" };
     }
     if !same_package && reach.imports.unsure(&to.space) {
-        return Answer::Unknown { reason: "unresolved-import" };
+        return Answer::Unknown {
+            reason: "unresolved-import",
+        };
     }
     let import = (!same_package).then(|| format!("static {owner}.{}", helper.name));
     Answer::Yes { import }
@@ -164,7 +199,9 @@ fn open_path(reach: &Reach, from: Option<&str>, target: &str) -> Option<bool> {
 fn rust(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Module, &Module)) -> Answer {
     let (here, there) = modules;
     if helper.traits.variant {
-        return Answer::Unknown { reason: "conditional-build" };
+        return Answer::Unknown {
+            reason: "conditional-build",
+        };
     }
     let path = match &helper.owner {
         Some(owner) => format!("{}::{owner}::{}", to.space, helper.name),
@@ -175,7 +212,9 @@ fn rust(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Modu
     let below = within(&from.space, &to.space);
     match helper.visibility {
         Visibility::Restricted => {
-            return Answer::Unknown { reason: "restricted-visibility" };
+            return Answer::Unknown {
+                reason: "restricted-visibility",
+            };
         }
         Visibility::File if !below => {
             return Answer::No { reason: "not-visible" };
@@ -190,16 +229,22 @@ fn rust(reach: &Reach, from: &Source, to: &Source, helper: &Row, modules: (&Modu
             return Answer::No { reason: "cycle" };
         }
         if !here.dependencies.contains(&there.name) {
-            return Answer::No { reason: "no-dependency" };
+            return Answer::No {
+                reason: "no-dependency",
+            };
         }
     }
-    let import = Answer::Yes { import: (from.space != to.space).then(|| path.clone()) };
+    let import = Answer::Yes {
+        import: (from.space != to.space).then(|| path.clone()),
+    };
     if same_crate && below {
         return import;
     }
     match open_path(reach, same_crate.then_some(from.space.as_str()), &to.space) {
         Some(true) => import,
-        _ => Answer::Unknown { reason: "module-chain-not-open" },
+        _ => Answer::Unknown {
+            reason: "module-chain-not-open",
+        },
     }
 }
 

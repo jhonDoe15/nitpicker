@@ -17,9 +17,19 @@ struct Schemas {
 /// The concrete roles on each side, as the helper divides them: `toolbar` counts as a widget and `progressbar` as
 /// not; `isNonInteractiveElement` also leaves `generic` out of both.
 fn divided(without_generic: bool) -> (HashSet<&'static str>, HashSet<&'static str>) {
-    let concrete = tables().roles.iter().filter(|role| !role.is_abstract && !(without_generic && role.name == "generic"));
-    let mut interactive: HashSet<&str> = concrete.clone().filter(|role| role.name != "progressbar" && role.widget).map(|role| role.name.as_str()).collect();
-    let mut non_interactive: HashSet<&str> = concrete.filter(|role| role.name != "toolbar" && !role.widget).map(|role| role.name.as_str()).collect();
+    let concrete = tables()
+        .roles
+        .iter()
+        .filter(|role| !role.is_abstract && !(without_generic && role.name == "generic"));
+    let mut interactive: HashSet<&str> = concrete
+        .clone()
+        .filter(|role| role.name != "progressbar" && role.widget)
+        .map(|role| role.name.as_str())
+        .collect();
+    let mut non_interactive: HashSet<&str> = concrete
+        .filter(|role| role.name != "toolbar" && !role.widget)
+        .map(|role| role.name.as_str())
+        .collect();
     interactive.insert("toolbar");
     non_interactive.insert("progressbar");
     (interactive, non_interactive)
@@ -28,13 +38,30 @@ fn divided(without_generic: bool) -> (HashSet<&'static str>, HashSet<&'static st
 fn schemas(non_interactive_helper: bool) -> Schemas {
     let (interactive, non_interactive) = divided(non_interactive_helper);
     let roles = &tables().element_roles;
-    let object_kinds: &[&str] = if non_interactive_helper { &["window", "structure"] } else { &["widget"] };
+    let object_kinds: &[&str] = if non_interactive_helper {
+        &["window", "structure"]
+    } else {
+        &["widget"]
+    };
     let objects = tables().element_objects.iter().filter(|(_, names)| {
-        names.iter().all(|name| tables().object_types.get(name).is_some_and(|kind| object_kinds.contains(&kind.as_str())))
+        names.iter().all(|name| {
+            tables()
+                .object_types
+                .get(name)
+                .is_some_and(|kind| object_kinds.contains(&kind.as_str()))
+        })
     });
     Schemas {
-        interactive: roles.iter().filter(|(_, names)| names.iter().any(|name| interactive.contains(name.as_str()))).map(|(schema, _)| schema).collect(),
-        non_interactive: roles.iter().filter(|(_, names)| names.iter().all(|name| non_interactive.contains(name.as_str()))).map(|(schema, _)| schema).collect(),
+        interactive: roles
+            .iter()
+            .filter(|(_, names)| names.iter().any(|name| interactive.contains(name.as_str())))
+            .map(|(schema, _)| schema)
+            .collect(),
+        non_interactive: roles
+            .iter()
+            .filter(|(_, names)| names.iter().all(|name| non_interactive.contains(name.as_str())))
+            .map(|(schema, _)| schema)
+            .collect(),
         objects: objects.map(|(schema, _)| schema).collect(),
     }
 }
@@ -75,7 +102,10 @@ fn attributes_match(wanted: &[(String, Option<String>)], attributes: &[Node]) ->
 
 fn any_matches(schemas: &[&Schema], element: &str, attributes: &[Node], skip_cells: bool) -> Result<bool, Unsure> {
     for schema in schemas {
-        if schema.name == element && !(skip_cells && element == "td") && attributes_match(&schema.attributes, attributes)? {
+        if schema.name == element
+            && !(skip_cells && element == "td")
+            && attributes_match(&schema.attributes, attributes)?
+        {
             return Ok(true);
         }
     }
@@ -119,7 +149,10 @@ pub fn is_semantic_role_element(element: &str, attributes: &[Node], role: &V) ->
         if schema.name != element || !concept_matches(&schema.attributes, attributes)? {
             continue;
         }
-        let roles = objects.iter().filter_map(|object| tables().object_roles.get(object)).flatten();
+        let roles = objects
+            .iter()
+            .filter_map(|object| tables().object_roles.get(object))
+            .flatten();
         if roles.into_iter().any(|name| *role == V::text(name.clone())) {
             return Ok(true);
         }

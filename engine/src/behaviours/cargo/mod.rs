@@ -24,7 +24,9 @@ fn agreed(answers: impl Iterator<Item = Answer>) -> Answer {
 }
 
 fn of_requirement(requirement: Option<&str>, locked: &[String], versions: &str) -> Answer {
-    let Some(declared) = requirement.and_then(spans) else { return Answer::Unknown };
+    let Some(declared) = requirement.and_then(spans) else {
+        return Answer::Unknown;
+    };
     let behaviour = Spans::read(versions);
     let from_range = behaviour.map_or(Answer::Unknown, |behaviour| declared.answer(&behaviour));
     let of_version = |version: &String| range::answer(versions, Some(version));
@@ -42,7 +44,12 @@ pub fn answer(source_file: &Path, library: &str, versions: &str) -> Answer {
         return Answer::Unknown;
     };
     if stated.requirements.is_empty() {
-        return agreed(stated.locked.iter().map(|version| range::answer(versions, Some(version))));
+        return agreed(
+            stated
+                .locked
+                .iter()
+                .map(|version| range::answer(versions, Some(version))),
+        );
     }
     let requirements = stated.requirements.iter();
     agreed(requirements.map(|requirement| of_requirement(requirement.as_deref(), &stated.locked, versions)))

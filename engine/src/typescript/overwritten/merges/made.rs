@@ -50,7 +50,12 @@ pub fn merged(parts: &[Made]) -> Made {
 
 impl<'a, 'b> Sought<'a, 'b> {
     pub fn new(inputs: Inputs<'a, 'b>, path: Path, at: u32) -> Self {
-        Sought { inputs, path, from: Cell::new(at), followed: Followed::default() }
+        Sought {
+            inputs,
+            path,
+            from: Cell::new(at),
+            followed: Followed::default(),
+        }
     }
 
     pub fn of(&self, expression: &'b Expression<'b>) -> Made {
@@ -65,7 +70,11 @@ impl<'a, 'b> Sought<'a, 'b> {
                 return function.body.as_deref().map_or(Made::No, |body| self.wrapped(body));
             }
             if self.inputs.nodes.declarator(symbol).is_some() {
-                let named = if self.inputs.path(inner).as_ref() == Some(&self.path) { Made::Same } else { Made::No };
+                let named = if self.inputs.path(inner).as_ref() == Some(&self.path) {
+                    Made::Same
+                } else {
+                    Made::No
+                };
                 return named.max(self.variable(symbol));
             }
         }
@@ -80,7 +89,11 @@ impl<'a, 'b> Sought<'a, 'b> {
             Expression::TemplateLiteral(template) => self.changed_if(template.expressions.iter()),
             Expression::BinaryExpression(binary) if !binary.operator.is_equality() && !binary.operator.is_compare() => {
                 let joined = binary.operator != BinaryOperator::In && binary.operator != BinaryOperator::Instanceof;
-                if joined { self.changed_if([&binary.left, &binary.right].into_iter()) } else { Made::No }
+                if joined {
+                    self.changed_if([&binary.left, &binary.right].into_iter())
+                } else {
+                    Made::No
+                }
             }
             Expression::AwaitExpression(wait) => self.of(&wait.argument),
             Expression::CallExpression(call) => self.call(call),
@@ -135,13 +148,19 @@ impl<'a, 'b> Sought<'a, 'b> {
         if most == Made::No || most == Made::Changed || yes == no || self.tested(&choice.test) {
             return most;
         }
-        let other = if yes == Made::No { &choice.consequent } else { &choice.alternate };
+        let other = if yes == Made::No {
+            &choice.consequent
+        } else {
+            &choice.alternate
+        };
         if empty(other) { most } else { Made::Changed }
     }
 
     /// The test reads the value, or asks whether it is there.
     fn tested(&self, test: &'b Expression<'b>) -> bool {
-        let Some((Part::Name(key), holder)) = self.path.split_last() else { return false };
+        let Some((Part::Name(key), holder)) = self.path.split_last() else {
+            return false;
+        };
         let holds = |held: &Expression<'b>| self.inputs.path(held).is_some_and(|path| path == holder);
         let named = |name: &Expression| matches!(name, Expression::StringLiteral(text) if text.value == key.as_str());
         self.inputs.named_in(test.span()).contains(&self.path)
@@ -150,7 +169,9 @@ impl<'a, 'b> Sought<'a, 'b> {
                     named(&asked.left) && holds(&asked.right)
                 }
                 AstKind::CallExpression(call) => {
-                    let Some(member) = call.callee.as_member_expression() else { return false };
+                    let Some(member) = call.callee.as_member_expression() else {
+                        return false;
+                    };
                     let mut arguments = call.arguments.iter().filter_map(Argument::as_expression);
                     match member.static_property_name().and_then(|name| name.as_str()) {
                         Some("hasOwnProperty") => holds(member.object()) && arguments.next().is_some_and(named),

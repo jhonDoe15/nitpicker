@@ -204,6 +204,27 @@ describe('readCouplingFindings', () => {
     ).toContain('demo/Orders.java');
   });
 
+  it.each([
+    ['a folder of another package', 'src/main/java/tools/Orders.java'],
+    ['a Groovy folder', 'src/main/groovy/demo/Orders.java'],
+    ['a Scala folder', 'src/main/scala/tools/Orders.java'],
+  ])('names the file of a Java class that lies in %s', (_, file) => {
+    const { root, reportRoot } = reportsWith({
+      'jdeps.txt': '',
+      'jdeps-classes.txt': 'demo.Orders\n',
+    });
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), 'package demo;\n\nclass Orders {}\n');
+    const findings = readCouplingFindings(reportRoot, {
+      projectRoot: root,
+      sourceRoots: ['src/main/java'],
+    });
+
+    expect(
+      findings.filter(({ rule }) => rule === 'module-coupling').map((finding) => finding.path),
+    ).toContain(file);
+  });
+
   it('runs the shared rule: report-only metrics and an enforceable stability-direction', () => {
     const { root, reportRoot } = reportsWith({
       'jdeps.txt': JDEPS,

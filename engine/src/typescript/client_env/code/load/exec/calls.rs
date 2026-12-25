@@ -20,7 +20,11 @@ struct Called<'b> {
 
 fn declared<'b>(function: &'b oxc_ast::ast::Function<'b>) -> Option<Called<'b>> {
     let body = function.body.as_ref().filter(|_| !function.generator)?;
-    Some(Called { params: &function.params, body: Body::Statements(&body.statements), is_async: function.r#async })
+    Some(Called {
+        params: &function.params,
+        body: Body::Statements(&body.statements),
+        is_async: function.r#async,
+    })
 }
 
 fn of_expression<'b>(expression: &'b Expression<'b>) -> Option<Called<'b>> {
@@ -30,7 +34,11 @@ fn of_expression<'b>(expression: &'b Expression<'b>) -> Option<Called<'b>> {
                 Some(value) => Body::Value(value),
                 None => Body::Statements(&arrow.body.as_function_body()?.statements),
             };
-            Some(Called { params: &arrow.params, body, is_async: arrow.r#async })
+            Some(Called {
+                params: &arrow.params,
+                body,
+                is_async: arrow.r#async,
+            })
         }
         Expression::FunctionExpression(function) => declared(function),
         _ => None,
@@ -46,12 +54,20 @@ impl<'m, 'b> Eval<'m, 'b> {
                 Some(initial) if handed.is_undefined() => self.value(initial)?,
                 _ => handed.clone(),
             };
-            if let Some(symbol) = parameter.pattern.get_binding_identifier().and_then(|id| id.symbol_id.get()) {
+            if let Some(symbol) = parameter
+                .pattern
+                .get_binding_identifier()
+                .and_then(|id| id.symbol_id.get())
+            {
                 self.bind(symbol, value);
             }
         }
         if let Some(rest) = &params.rest
-            && let Some(symbol) = rest.rest.argument.get_binding_identifier().and_then(|id| id.symbol_id.get())
+            && let Some(symbol) = rest
+                .rest
+                .argument
+                .get_binding_identifier()
+                .and_then(|id| id.symbol_id.get())
         {
             let others = given.get(params.items.len()..).unwrap_or_default().to_vec();
             self.bind(symbol, Val::of(State::List(others)));
@@ -96,7 +112,9 @@ impl<'m, 'b> Eval<'m, 'b> {
     /// Calls a function of this module or of one it imports.
     pub fn followed(&mut self, symbol: SymbolId, given: &[Val]) -> Evaluated {
         if self.module.is_import(symbol) {
-            return self.elsewhere(symbol, Some(given)).unwrap_or_else(|| Ok(Val::unknown()));
+            return self
+                .elsewhere(symbol, Some(given))
+                .unwrap_or_else(|| Ok(Val::unknown()));
         }
         let called = match self.module.declaration(symbol) {
             AstKind::Function(function) => declared(function),

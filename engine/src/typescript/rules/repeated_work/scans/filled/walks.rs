@@ -27,8 +27,12 @@ fn list_of(node: Node) -> Option<Node> {
 }
 
 fn starts_at_zero(walk: Node) -> bool {
-    let first = walk.node("init").and_then(|init| init.nodes("declarations").into_iter().next());
-    let from = first.and_then(|declarator| declarator.node("init")).filter(|from| from.is("Literal"));
+    let first = walk
+        .node("init")
+        .and_then(|init| init.nodes("declarations").into_iter().next());
+    let from = first
+        .and_then(|declarator| declarator.node("init"))
+        .filter(|from| from.is("Literal"));
     from.is_some_and(|from| matches!(from.get("value"), Value::Number(number) if number == 0.0))
 }
 
@@ -37,12 +41,16 @@ fn is_index(node: Option<Node>, index: &str) -> bool {
 }
 
 fn steps_by_one(walk: Node, index: &str) -> bool {
-    let Some(update) = walk.node("update") else { return false };
+    let Some(update) = walk.node("update") else {
+        return false;
+    };
     let operator = update.text("operator");
     match (update.kind(), operator.as_deref()) {
         ("UpdateExpression", Some("++")) => is_index(update.node("argument"), index),
         ("AssignmentExpression", Some("+=")) => {
-            let one = update.node("right").is_some_and(|right| right.is("Literal") && matches!(right.get("value"), Value::Number(number) if number == 1.0));
+            let one = update.node("right").is_some_and(|right| {
+                right.is("Literal") && matches!(right.get("value"), Value::Number(number) if number == 1.0)
+            });
             one && is_index(update.node("left"), index)
         }
         _ => false,
@@ -50,7 +58,11 @@ fn steps_by_one(walk: Node, index: &str) -> bool {
 }
 
 fn walks_every_item(walk: Node, index: &str) -> bool {
-    let sets_index = |body: Node| some_node(body, &mut |node| is_index(Some(node), index) && is_assignment_target(node));
+    let sets_index = |body: Node| {
+        some_node(body, &mut |node| {
+            is_index(Some(node), index) && is_assignment_target(node)
+        })
+    };
     starts_at_zero(walk) && steps_by_one(walk, index) && !walk.node("body").is_some_and(sets_index)
 }
 
@@ -58,7 +70,12 @@ fn called_walk(callback: Node) -> Option<Walk> {
     let call = callback.parent().filter(|call| call.is("CallExpression"))?;
     let member = called_member(call).filter(|member| member_name(*member).as_deref() == Some("forEach"))?;
     let node = call.parent().filter(|statement| statement.is("ExpressionStatement"))?;
-    Some(Walk { node, pass: callback, body: callback.node("body")?, list: member.node("object")? })
+    Some(Walk {
+        node,
+        pass: callback,
+        body: callback.node("body")?,
+        list: member.node("object")?,
+    })
 }
 
 /// `walkAround`.
@@ -66,9 +83,18 @@ pub fn walk_around(push: Node) -> Option<Walk> {
     let holder = push.ancestors().find(|outer| !PLAIN_STEPS.contains(&outer.kind()))?;
     let list = match holder.kind() {
         "ForOfStatement" => list_of(holder.node("right")?)?,
-        "ForStatement" => counted_loop(holder).filter(|(index, _)| walks_every_item(holder, index))?.1,
+        "ForStatement" => {
+            counted_loop(holder)
+                .filter(|(index, _)| walks_every_item(holder, index))?
+                .1
+        }
         _ if is_function(holder) => return called_walk(holder),
         _ => return None,
     };
-    Some(Walk { node: holder, pass: holder, body: holder.node("body")?, list })
+    Some(Walk {
+        node: holder,
+        pass: holder,
+        body: holder.node("body")?,
+        list,
+    })
 }

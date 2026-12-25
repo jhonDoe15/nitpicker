@@ -2,6 +2,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import type { SpotbugsEnginePlan } from '../spotbugs/spotbugs-engine.mts';
+import {
+  javaReportWith,
+  type JavaRun,
+} from '../../../../shared/engine/report/test-support/written-report.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
 
 const REPORT_FOLDER = 'report';
@@ -16,12 +20,12 @@ export const SPOTBUGS_NOTICE = {
 export type Started = { readonly argumentList: readonly string[]; readonly environment: unknown };
 
 export function engineWriting(
-  report: unknown,
+  report: JavaRun,
   started: Started[] = [],
 ): (argumentList: readonly string[], options: { readonly environment: unknown }) => EngineRun {
   return (argumentList: readonly string[], options: { readonly environment: unknown }) => {
     started.push({ argumentList, environment: options.environment });
-    writeFileSync(argumentList.at(-1) ?? '', JSON.stringify(report));
+    writeFileSync(argumentList.at(-1) ?? '', JSON.stringify(javaReportWith(report)));
     return { status: 0, stdout: '', stderr: '' };
   };
 }

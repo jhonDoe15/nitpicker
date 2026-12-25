@@ -17,7 +17,10 @@ fn after_preamble(mut body: &[String]) -> &[String] {
     loop {
         body = match body.first().map(String::as_str) {
             Some("#") => after_group(&body[1..]),
-            Some("use") => body.iter().position(|token| token == ";").map_or(&[], |end| &body[end + 1..]),
+            Some("use") => body
+                .iter()
+                .position(|token| token == ";")
+                .map_or(&[], |end| &body[end + 1..]),
             _ => return body,
         };
     }
@@ -36,7 +39,10 @@ pub(super) fn declared(call: &str) -> Option<String> {
     let tokens = tokens(body);
     let named = after_preamble(tokens.get(1..)?);
     let named = if is(named.get(1), &["."]) { &named[2..] } else { named };
-    named.first().filter(|name| word(name) && is(named.get(1), &["(", "{"])).cloned()
+    named
+        .first()
+        .filter(|name| word(name) && is(named.get(1), &["(", "{"]))
+        .cloned()
 }
 
 #[cfg(test)]
@@ -50,7 +56,10 @@ mod tests {
             ("diesel::table! { users { id -> Int8, } }", Some("users")),
             ("::diesel::table!(public.users (id) { id -> Int8, });", Some("users")),
             ("diesel::table! { r#type (id) { id -> Int8, } }", Some("type")),
-            ("table! { use diesel::sql_types::*; use super::Kind; /// The users.\n #[sql_name = \"user\"] users (id) { id -> Int8, } }", Some("users")),
+            (
+                "table! { use diesel::sql_types::*; use super::Kind; /// The users.\n #[sql_name = \"user\"] users (id) { id -> Int8, } }",
+                Some("users"),
+            ),
             ("joinable!(posts -> users (user_id));", None),
             ("table!([\"a\", \"b\"]);", None),
             ("table!(rows);", None),

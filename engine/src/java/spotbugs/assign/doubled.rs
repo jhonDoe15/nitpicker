@@ -17,18 +17,28 @@ use tree_sitter::Node;
 pub const DOUBLE: &str = "SA_LOCAL_DOUBLE_ASSIGNMENT";
 
 fn operator<'s>(context: &'s Context, node: Node) -> Option<&'s str> {
-    node.child_by_field_name("operator").map(|operator| context.text(operator))
+    node.child_by_field_name("operator")
+        .map(|operator| context.text(operator))
 }
 
 fn wide(context: &Context, node: Node) -> bool {
-    context.resolver.type_of(node).is_some_and(|kind| matches!(kind, Type::Primitive("long" | "double")))
+    context
+        .resolver
+        .type_of(node)
+        .is_some_and(|kind| matches!(kind, Type::Primitive("long" | "double")))
 }
 
 /// The local variable an assignment stores into, when it is one that takes one slot.
 fn local<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
     let node = unwrap(node);
-    let left = node.child_by_field_name("left").map(unwrap).filter(|left| node.kind() == "assignment_expression" && left.kind() == "identifier")?;
-    let bound = matches!(context.resolver.binding(left, context.text(left)), Some(Binding::Local(_)));
+    let left = node
+        .child_by_field_name("left")
+        .map(unwrap)
+        .filter(|left| node.kind() == "assignment_expression" && left.kind() == "identifier")?;
+    let bound = matches!(
+        context.resolver.binding(left, context.text(left)),
+        Some(Binding::Local(_))
+    );
     (bound && !wide(context, left)).then_some(left)
 }
 
@@ -48,8 +58,15 @@ fn chained(context: &Context, node: Node) -> usize {
     let Some(left) = local(context, node) else { return 0 };
     match operator(context, node) {
         Some("=") => 1 + inner(node).map_or(0, |right| chained(context, right)),
-        Some("+=" | "-=") if inner(node).is_some_and(|right| right.kind().ends_with("integer_literal"))
-            && matches!(context.resolver.type_of(left), Some(Type::Primitive("int" | "short" | "byte" | "char"))) => 0,
+        Some("+=" | "-=")
+            if inner(node).is_some_and(|right| right.kind().ends_with("integer_literal"))
+                && matches!(
+                    context.resolver.type_of(left),
+                    Some(Type::Primitive("int" | "short" | "byte" | "char"))
+                ) =>
+        {
+            0
+        }
         _ => 1,
     }
 }
@@ -65,8 +82,13 @@ fn unused(context: &Context, node: Node) -> bool {
         "expression_statement" => true,
         "for_statement" => {
             let mut cursor = above.walk();
-            let update = above.children_by_field_name("update", &mut cursor).any(|part| part.id() == at.id());
-            above.child_by_field_name("condition").is_none_or(|condition| condition.id() != at.id()) && (!update || super::reach::loops_back(context, above))
+            let update = above
+                .children_by_field_name("update", &mut cursor)
+                .any(|part| part.id() == at.id());
+            above
+                .child_by_field_name("condition")
+                .is_none_or(|condition| condition.id() != at.id())
+                && (!update || super::reach::loops_back(context, above))
         }
         _ => false,
     }
@@ -74,9 +96,16 @@ fn unused(context: &Context, node: Node) -> bool {
 
 pub fn check<'a>(context: &Context<'a>, method: &Compiled<'a>) {
     let mut seen = HashSet::new();
-    for node in method.nodes.iter().copied().filter(|node| node.kind() == "assignment_expression") {
+    for node in method
+        .nodes
+        .iter()
+        .copied()
+        .filter(|node| node.kind() == "assignment_expression")
+    {
         let Some(name) = stored(context, node) else { continue };
-        let Some(second) = inner(node).filter(|second| stored(context, *second).as_ref() == Some(&name)) else { continue };
+        let Some(second) = inner(node).filter(|second| stored(context, *second).as_ref() == Some(&name)) else {
+            continue;
+        };
         if !unused(context, node) || inner(second).is_some_and(|rest| chained(context, rest) % 2 == 1) {
             continue;
         }
@@ -85,6 +114,14 @@ pub fn check<'a>(context: &Context<'a>, method: &Compiled<'a>) {
             continue;
         }
         let message = format!("Double assignment of {name} in {}", method.label);
-        context.report_listed(DOUBLE, node, line, message, place::variable(&method.label, &name), 2, vec![name, method.label.clone()]);
+        context.report_listed(
+            DOUBLE,
+            node,
+            line,
+            message,
+            place::variable(&method.label, &name),
+            2,
+            vec![name, method.label.clone()],
+        );
     }
 }

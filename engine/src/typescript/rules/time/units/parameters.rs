@@ -20,12 +20,22 @@ fn import_source(definition: &Def) -> Option<String> {
     if definition.kind != DefKind::ImportBinding {
         return None;
     }
-    let declaration = definition.node.parent().filter(|parent| parent.is("ImportDeclaration"))?;
-    declaration.node("source").and_then(string_literal).map(|source| source.into_owned())
+    let declaration = definition
+        .node
+        .parent()
+        .filter(|parent| parent.is("ImportDeclaration"))?;
+    declaration
+        .node("source")
+        .and_then(string_literal)
+        .map(|source| source.into_owned())
 }
 
 fn delay(index: usize) -> ParameterUnit {
-    ParameterUnit { index, unit: Unit::Ms, name: DELAY.to_string() }
+    ParameterUnit {
+        index,
+        unit: Unit::Ms,
+        name: DELAY.to_string(),
+    }
 }
 
 fn first_definition<'a, 's>(env: Env<'a, 's>, callee: Node<'s>, name: &str) -> Option<Def<'s>> {
@@ -45,7 +55,9 @@ fn timer_parameter<'a, 's>(env: Env<'a, 's>, call: Node<'s>, text: &str) -> Opti
     if owner.is_some() {
         return Some(delay(1));
     }
-    let Some(definition) = first_definition(env, call.node("callee")?, name) else { return Some(delay(1)) };
+    let Some(definition) = first_definition(env, call.node("callee")?, name) else {
+        return Some(delay(1));
+    };
     let source = import_source(&definition).unwrap_or_default();
     PROMISE_TIMERS.contains(&source.as_str()).then(|| delay(0))
 }
@@ -53,31 +65,55 @@ fn timer_parameter<'a, 's>(env: Env<'a, 's>, call: Node<'s>, text: &str) -> Opti
 fn known_parameters<'a, 's>(env: Env<'a, 's>, call: Node<'s>, text: &str) -> Option<Vec<ParameterUnit>> {
     if call.is("NewExpression") {
         let dated = text == "Date" && call.nodes("arguments").len() == 1;
-        return dated.then(|| vec![ParameterUnit { index: 0, unit: Unit::Ms, name: "value".to_string() }]);
+        return dated.then(|| {
+            vec![ParameterUnit {
+                index: 0,
+                unit: Unit::Ms,
+                name: "value".to_string(),
+            }]
+        });
     }
     if text == "AbortSignal.timeout" {
-        return Some(vec![ParameterUnit { index: 0, unit: Unit::Ms, name: "milliseconds".to_string() }]);
+        return Some(vec![ParameterUnit {
+            index: 0,
+            unit: Unit::Ms,
+            name: "milliseconds".to_string(),
+        }]);
     }
     if let Some(timer) = timer_parameter(env, call, text) {
         return Some(vec![timer]);
     }
     let last = text.rsplit('.').next().unwrap_or("");
-    argument_unit_of_call_name(last).map(|unit| vec![ParameterUnit { index: 0, unit, name: last.to_string() }])
+    argument_unit_of_call_name(last).map(|unit| {
+        vec![ParameterUnit {
+            index: 0,
+            unit,
+            name: last.to_string(),
+        }]
+    })
 }
 
 fn parameter_name(parameter: Node) -> String {
-    let named = if parameter.is("AssignmentPattern") { parameter.node("left") } else { Some(parameter) };
+    let named = if parameter.is("AssignmentPattern") {
+        parameter.node("left")
+    } else {
+        Some(parameter)
+    };
     let name = named.filter(|node| node.is("Identifier")).and_then(|node| node.name());
     name.map(|name| name.into_owned()).unwrap_or_default()
 }
 
 pub fn parameter_units<'a, 's>(env: Env<'a, 's>, call: Node<'s>) -> Vec<ParameterUnit> {
-    let Some(callee) = call.node("callee") else { return Vec::new() };
+    let Some(callee) = call.node("callee") else {
+        return Vec::new();
+    };
     let text = callee_text(callee).unwrap_or_default();
     if let Some(known) = known_parameters(env, call, &text) {
         return known;
     }
-    let Some(local) = resolve_function(env, unwrap(callee)) else { return Vec::new() };
+    let Some(local) = resolve_function(env, unwrap(callee)) else {
+        return Vec::new();
+    };
     local
         .nodes("params")
         .into_iter()

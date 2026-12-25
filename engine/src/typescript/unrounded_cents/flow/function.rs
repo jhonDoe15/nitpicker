@@ -1,6 +1,6 @@
-use crate::typescript::unrounded_cents::known::schema::key_name;
 use super::call::callee;
 use super::{Flow, Walk, Way};
+use crate::typescript::unrounded_cents::known::schema::key_name;
 use crate::typescript::unrounded_cents::value::names;
 use oxc_ast::AstKind;
 use oxc_semantic::{NodeId, SymbolId};
@@ -16,8 +16,13 @@ impl<'b> Flow<'_, 'b> {
     }
 
     pub fn body(&self, walk: &mut Walk, arrow: NodeId, here: Span) {
-        let AstKind::ArrowFunctionExpression(found) = self.nodes.semantic.nodes().kind(arrow) else { return };
-        if found.get_expression().is_some_and(|body| body.span().contains_inclusive(here)) {
+        let AstKind::ArrowFunctionExpression(found) = self.nodes.semantic.nodes().kind(arrow) else {
+            return;
+        };
+        if found
+            .get_expression()
+            .is_some_and(|body| body.span().contains_inclusive(here))
+        {
             self.gives(walk, arrow, here);
         }
     }
@@ -37,7 +42,10 @@ impl<'b> Flow<'_, 'b> {
         match (self.nodes.semantic.nodes().kind(function), above) {
             (_, AstKind::VariableDeclarator(declarator)) => {
                 let name = declarator.id.get_binding_identifier();
-                (name.map(|name| name.name.to_string()), name.and_then(|name| name.symbol_id.get()))
+                (
+                    name.map(|name| name.name.to_string()),
+                    name.and_then(|name| name.symbol_id.get()),
+                )
             }
             (_, AstKind::MethodDefinition(method)) => (key_name(&method.key), None),
             (_, AstKind::PropertyDefinition(property)) => (key_name(&property.key), None),
@@ -99,7 +107,11 @@ impl<'b> Flow<'_, 'b> {
         let mut every_caller_rounds = !calls.is_empty();
         for call in calls {
             let given = std::mem::take(&mut walk.given);
-            let mut caller = Walk { seen: walk.seen.clone(), given, ..Walk::default() };
+            let mut caller = Walk {
+                seen: walk.seen.clone(),
+                given,
+                ..Walk::default()
+            };
             self.up(&mut caller, call);
             walk.given = std::mem::take(&mut caller.given);
             every_caller_rounds &= caller.rounded && caller.sinks.is_empty();

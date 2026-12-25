@@ -22,7 +22,10 @@ fn literal(flow: &MethodFlow, value: Option<Sources<'_>>, fixed: &[(u32, Literal
     let identity = Origins::new(flow).identity(Some(value?));
     if identity.terminals.is_empty() {
         let slot = parameter(flow, &identity)?;
-        return fixed.iter().find(|(fixed, _)| *fixed == slot).map(|(_, literal)| *literal);
+        return fixed
+            .iter()
+            .find(|(fixed, _)| *fixed == slot)
+            .map(|(_, literal)| *literal);
     }
     if !identity.slots.is_empty() {
         return None;
@@ -43,7 +46,9 @@ fn literal(flow: &MethodFlow, value: Option<Sources<'_>>, fixed: &[(u32, Literal
 /// parameter set on one path only shows as the value set there, and the caller's own value on the other path would be
 /// lost (`if (swap) hint = other;` is not `other`).
 fn parameter(flow: &MethodFlow, identity: &Identity) -> Option<u32> {
-    let [slot] = identity.parameters.items() else { return None };
+    let [slot] = identity.parameters.items() else {
+        return None;
+    };
     let parameters = flow.parameter_slot(descriptor::argument_count(&flow.def().desc));
     let set = |at: &u32| *at < parameters && at != slot;
     (!identity.slots.items().iter().any(set)).then_some(*slot)

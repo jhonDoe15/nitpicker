@@ -2,14 +2,29 @@
 mod closing;
 
 use super::given::{Given, Lookup, has_same_key};
-use crate::wording::things::things;
 use super::{Act, Called, has_word};
 use crate::typescript::support::words::words;
+use crate::wording::things::things;
 
 const KEEPS_COPIES: &[&str] = &["cache", "redis", "memo", "memoize", "memcached"];
-const IN_BROWSER: &[&str] = &["localStorage", "sessionStorage", "AsyncStorage", "SecureStore", "indexedDB"];
-const IN_ANSWERS: &[&str] =
-    &["res", "response", "reply", "Response", "headers", "params", "searchParams", "formData", "cookies"];
+const IN_BROWSER: &[&str] = &[
+    "localStorage",
+    "sessionStorage",
+    "AsyncStorage",
+    "SecureStore",
+    "indexedDB",
+];
+const IN_ANSWERS: &[&str] = &[
+    "res",
+    "response",
+    "reply",
+    "Response",
+    "headers",
+    "params",
+    "searchParams",
+    "formData",
+    "cookies",
+];
 /// First words of calls that ask for one thing by its key.
 const ASKING_BY_KEY: &[&str] = &["get", "retrieve", "describe", "read", "fetch", "inspect", "head"];
 /// Objects of the language, whose methods are named like reads and changes.
@@ -38,7 +53,19 @@ const DATABASES: &[&str] = &[
 ];
 const SINGLE_KEYS: &[&str] = &["name", "slug", "tag", "ref"];
 /// Words for a removal that finds the items by itself.
-const WHOLE: &[&str] = &["all", "many", "by", "every", "where", "rest", "remaining", "other", "others", "for", "of"];
+const WHOLE: &[&str] = &[
+    "all",
+    "many",
+    "by",
+    "every",
+    "where",
+    "rest",
+    "remaining",
+    "other",
+    "others",
+    "for",
+    "of",
+];
 
 impl Called {
     /// Asks what a thing is like and not whether there is one: `isBlacklistedEmail`.
@@ -57,13 +84,18 @@ impl Called {
         };
         let is_given_whole = || {
             let own = |read: &Given, made: &Given| {
-                let is_part = read.text.strip_prefix(&made.text).is_some_and(|rest| [".id", ".name"].contains(&rest));
+                let is_part = read
+                    .text
+                    .strip_prefix(&made.text)
+                    .is_some_and(|rest| [".id", ".name"].contains(&rest));
                 let place = self.store.rsplit('.').next().unwrap_or_default().to_ascii_lowercase();
                 let is_named_so = place.starts_with(&made.text.to_ascii_lowercase());
                 let is_thing = self.thing.is_some() && things(&made.text).pop() == self.thing;
                 is_part && (is_named_so || is_thing)
             };
-            self.given.iter().any(|read| made.given.iter().any(|made| made.name.is_none() && own(read, made)))
+            self.given
+                .iter()
+                .any(|read| made.given.iter().any(|made| made.name.is_none() && own(read, made)))
         };
         // Adding what is there already to a set changes nothing: `member.roles.add(role)`.
         let is_added = || {
@@ -72,7 +104,9 @@ impl Called {
         };
         // `docker.getContainer('db')`: one argument is the key, where the service keeps things under a name.
         let is_named = || {
-            let [Given { name: None, text, .. }] = self.given.as_slice() else { return false };
+            let [Given { name: None, text, .. }] = self.given.as_slice() else {
+                return false;
+            };
             let is_same = |made: &Given| {
                 made.name.as_deref().is_some_and(|name| SINGLE_KEYS.contains(&name)) && made.text == *text
             };
@@ -101,7 +135,9 @@ impl Called {
         let has = |known: &[&str]| holder.iter().any(|word| known.contains(&word.as_str()));
         has(&["fs", "filesystem"])
             || (has(&["file", "files"])
-                && has(&["service", "system", "manager", "util", "utils", "host", "provider", "helper"]))
+                && has(&[
+                    "service", "system", "manager", "util", "utils", "host", "provider", "helper",
+                ]))
     }
 
     /// How many values the call is given.
@@ -116,7 +152,9 @@ impl Called {
                 .pop()
                 .is_some_and(|word| ["id", "key", "name", "slug", "uuid"].contains(&word.as_str()))
         };
-        self.given.iter().any(|given| is_key(&given.text) || given.name.as_deref().is_some_and(is_key))
+        self.given
+            .iter()
+            .any(|given| is_key(&given.text) || given.name.as_deref().is_some_and(is_key))
     }
 
     /// Keeps copies of what is stored elsewhere.
@@ -150,7 +188,9 @@ impl Called {
     pub fn takes_one(&self) -> bool {
         let words = self.words();
         let is_key = |given: &Given| given.name.as_deref().is_some_and(|name| ["id", "_id"].contains(&name));
-        let is_plural = words.last().is_some_and(|word| word.ends_with('s') && !word.ends_with("ss"));
+        let is_plural = words
+            .last()
+            .is_some_and(|word| word.ends_with('s') && !word.ends_with("ss"));
         let is_plain = self.given.iter().all(|given| given.name.is_none());
         !self.given.is_empty()
             && !words.iter().any(|word| WHOLE.contains(&word.as_str()))

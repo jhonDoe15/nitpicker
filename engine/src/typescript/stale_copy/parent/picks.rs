@@ -14,7 +14,9 @@ const CHOICES: [&str; 5] = ["select", "selected", "pick", "choose", "row"];
 /// Words of an event that does so too, unless the component shows the entry that is there now.
 const VISITS: [&str; 4] = ["edit", "open", "view", "click"];
 /// Words of an event that ends something, for which a setter is handed over to empty the state.
-const ENDS: [&str; 8] = ["close", "cancel", "clear", "dismiss", "reset", "change", "remove", "delete"];
+const ENDS: [&str; 8] = [
+    "close", "cancel", "clear", "dismiss", "reset", "change", "remove", "delete",
+];
 
 pub struct Picks<'s, 'n, 'b> {
     pub states: &'s States<'n, 'b>,
@@ -62,7 +64,9 @@ impl<'b> Picks<'_, '_, 'b> {
         let deeper = |inner: &Expression<'b>| self.is_row(inner, depth + 1);
         match value.get_inner_expression() {
             Expression::Identifier(name) => {
-                let Some(symbol) = self.states.nodes.symbol(name) else { return false };
+                let Some(symbol) = self.states.nodes.symbol(name) else {
+                    return false;
+                };
                 match self.states.nodes.declarator(symbol) {
                     Some(declarator) => declarator.init.as_ref().is_some_and(deeper),
                     None => self.is_row_parameter(symbol, depth + 1),
@@ -85,8 +89,14 @@ impl<'b> Picks<'_, '_, 'b> {
     fn is_row_parameter(&self, symbol: SymbolId, depth: usize) -> bool {
         let nodes = self.states.nodes.semantic.nodes();
         let declared = self.states.nodes.semantic.scoping().symbol_declaration(symbol);
-        let own = matches!(nodes.kind(declared), AstKind::Function(_) | AstKind::ArrowFunctionExpression(_));
-        let Some(function) = Some(declared).filter(|_| own).or_else(|| self.states.nodes.function(declared)) else {
+        let own = matches!(
+            nodes.kind(declared),
+            AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)
+        );
+        let Some(function) = Some(declared)
+            .filter(|_| own)
+            .or_else(|| self.states.nodes.function(declared))
+        else {
             return false;
         };
         let span = self.states.nodes.semantic.scoping().symbol_span(symbol);
@@ -95,7 +105,11 @@ impl<'b> Picks<'_, '_, 'b> {
             AstKind::ArrowFunctionExpression(found) => &found.params,
             _ => return false,
         };
-        let Some(place) = parameters.items.iter().position(|item| item.span.contains_inclusive(span)) else {
+        let Some(place) = parameters
+            .items
+            .iter()
+            .position(|item| item.span.contains_inclusive(span))
+        else {
             return false;
         };
         match self.states.nodes.above(function).1 {
@@ -105,15 +119,20 @@ impl<'b> Picks<'_, '_, 'b> {
             AstKind::JSXExpressionContainer(_) => return self.is_choice(function),
             _ => {}
         }
-        let Some(name) = self.states.own_name(function) else { return false };
-        self.states.nodes.uses(name).any(|used| match self.states.nodes.above(used).1 {
-            AstKind::CallExpression(call) if call.callee.span().contains_inclusive(nodes.kind(used).span()) => {
-                let given = call.arguments.get(place).and_then(Argument::as_expression);
-                given.is_some_and(|given| self.is_row(given, depth + 1))
-            }
-            AstKind::JSXExpressionContainer(_) => self.is_choice(used),
-            _ => false,
-        })
+        let Some(name) = self.states.own_name(function) else {
+            return false;
+        };
+        self.states
+            .nodes
+            .uses(name)
+            .any(|used| match self.states.nodes.above(used).1 {
+                AstKind::CallExpression(call) if call.callee.span().contains_inclusive(nodes.kind(used).span()) => {
+                    let given = call.arguments.get(place).and_then(Argument::as_expression);
+                    given.is_some_and(|given| self.is_row(given, depth + 1))
+                }
+                AstKind::JSXExpressionContainer(_) => self.is_choice(used),
+                _ => false,
+            })
     }
 
     fn attribute(&self, id: NodeId) -> Option<(NodeId, &'b JSXAttribute<'b>)> {
@@ -126,18 +145,28 @@ impl<'b> Picks<'_, '_, 'b> {
 
     /// The setter of a state that starts empty is handed to a component as a setter, so that is what fills the state.
     pub fn is_handed_over(&self, id: NodeId) -> bool {
-        let Some((_, attribute)) = self.attribute(id) else { return false };
-        let setter = words(self.states.nodes.text(attribute.name.span())).first().is_some_and(|word| word == "set");
+        let Some((_, attribute)) = self.attribute(id) else {
+            return false;
+        };
+        let setter = words(self.states.nodes.text(attribute.name.span()))
+            .first()
+            .is_some_and(|word| word == "set");
         setter && self.states.starts_empty(self.followed.state)
     }
 
     /// The function at a node is handed to a component as the event of picking an entry.
     pub fn is_choice(&self, id: NodeId) -> bool {
-        let Some((at, attribute)) = self.attribute(id) else { return false };
+        let Some((at, attribute)) = self.attribute(id) else {
+            return false;
+        };
         let AstKind::JSXOpeningElement(element) = self.states.nodes.semantic.nodes().parent_kind(at) else {
             return false;
         };
-        let plain = self.states.nodes.text(element.name.span()).starts_with(|first: char| first.is_ascii_lowercase());
+        let plain = self
+            .states
+            .nodes
+            .text(element.name.span())
+            .starts_with(|first: char| first.is_ascii_lowercase());
         let words = words(self.states.nodes.text(attribute.name.span()));
         let has = |known: &[&str]| words.iter().any(|word| known.contains(&word.as_str()));
         let shows = element

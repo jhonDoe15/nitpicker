@@ -35,7 +35,9 @@ impl Module {
     pub fn from_input(text: &str) -> Module {
         let mut module = Module::default();
         for line in text.split(['\n', '\r']) {
-            let Some((word, value)) = line.split_once(' ') else { continue };
+            let Some((word, value)) = line.split_once(' ') else {
+                continue;
+            };
             match word {
                 "main" => module.main.push(value.to_string()),
                 "classpath" => module.classpath.push(value.to_string()),
@@ -58,7 +60,10 @@ impl Module {
 
     /// A whole-number option; zero when it is absent or no number.
     pub fn number(&self, key: &str) -> i64 {
-        self.options.get(key).and_then(|value| trim(value).parse().ok()).unwrap_or(0)
+        self.options
+            .get(key)
+            .and_then(|value| trim(value).parse().ok())
+            .unwrap_or(0)
     }
 }
 
@@ -73,12 +78,21 @@ mod tests {
              option flag\n",
         );
         assert_eq!(
-            (module.resources.len(), module.number("timeBudgetSeconds"), module.number("flag"), module.number("none")),
+            (
+                module.resources.len(),
+                module.number("timeBudgetSeconds"),
+                module.number("flag"),
+                module.number("none")
+            ),
             (1, 9, 0, 0)
         );
         assert_eq!(
             (module.main, module.classpath, module.dependency),
-            (vec!["/a b".to_string()], vec!["/c.jar".to_string()], vec!["/d".to_string()])
+            (
+                vec!["/a b".to_string()],
+                vec!["/c.jar".to_string()],
+                vec!["/d".to_string()]
+            )
         );
     }
 }

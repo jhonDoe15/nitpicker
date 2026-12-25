@@ -29,7 +29,10 @@ impl Judge<'_> {
             && named.role == Role::Variable
             && (!named.assigned.is_empty()
                 || named.sources.is_empty()
-                || named.sources.iter().any(|source| !matches!(source.from, From::Value(_))))
+                || named
+                    .sources
+                    .iter()
+                    .any(|source| !matches!(source.from, From::Value(_))))
     }
 
     /// A piece of code that gives the same each time while what it reads stays the same.
@@ -39,7 +42,10 @@ impl Judge<'_> {
             && !effects.logs
             && !effects.varies
             && effects.writes.iter().all(own)
-            && effects.assigns.iter().all(|(home, symbol)| *home == 0 && self.code.declares(region, *symbol))
+            && effects
+                .assigns
+                .iter()
+                .all(|(home, symbol)| *home == 0 && self.code.declares(region, *symbol))
     }
 
     /// An iterator can be gone through only once.
@@ -90,15 +96,27 @@ impl Judge<'_> {
 
     /// New objects that the code has put where the search may find them, or handed to code that cannot be read.
     fn given_away(&self, turn: &Turn) -> BTreeSet<Root> {
-        let around = self.code.above(turn.node).filter(|above| matches!(self.code.kind(*above), Kind::Function(_)));
+        let around = self
+            .code
+            .above(turn.node)
+            .filter(|above| matches!(self.code.kind(*above), Kind::Function(_)));
         let outer = around.last().unwrap_or(self.code.root);
         let end = self.code.nodes[turn.node].end;
         let mut found = BTreeSet::new();
         let old = |id: Id| self.flow.value(0, id).top.iter().any(|root| !is_made(root));
         let all = |items: &[Item]| -> BTreeSet<Root> {
-            items.iter().flat_map(|item| self.flow.value(0, item.value).all()).filter(is_made).collect()
+            items
+                .iter()
+                .flat_map(|item| self.flow.value(0, item.value).all())
+                .filter(is_made)
+                .collect()
         };
-        for id in self.code.within(outer).into_iter().filter(|id| self.code.nodes[*id].start < end) {
+        for id in self
+            .code
+            .within(outer)
+            .into_iter()
+            .filter(|id| self.code.nodes[*id].start < end)
+        {
             match self.code.kind(id) {
                 Kind::Assign { target, value, .. } => {
                     if let Kind::Member { object, .. } | Kind::Index { object, .. } = self.code.kind(*target)
@@ -143,7 +161,9 @@ impl Judge<'_> {
             }
             writes.extend(done.writes);
         }
-        let Some(between) = self.between_turns(turn) else { return false };
+        let Some(between) = self.between_turns(turn) else {
+            return false;
+        };
         if between.assigns.iter().any(|symbol| read.contains(symbol)) {
             return false;
         }
@@ -152,8 +172,9 @@ impl Judge<'_> {
             return true;
         }
         let here = read.iter().filter(|(home, _)| *home == 0);
-        let mut reached: BTreeSet<Root> =
-            here.flat_map(|(_, symbol)| self.flow.symbol_value(0, *symbol).all()).collect();
+        let mut reached: BTreeSet<Root> = here
+            .flat_map(|(_, symbol)| self.flow.symbol_value(0, *symbol).all())
+            .collect();
         let harmless = |root: &Root| match root {
             Root::Made(..) => true,
             Root::Field(..) => {

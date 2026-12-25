@@ -16,12 +16,24 @@ fn reported(callers: &[&str], extra: &[(&str, &str)]) -> bool {
         std::fs::create_dir_all(path.parent().expect("folder")).expect("folder");
         std::fs::write(path, text).expect("source");
     }
-    let listed: Vec<&str> =
-        files.iter().chain(extra).map(|(file, _)| *file).filter(|file| !callers.contains(file)).collect();
+    let listed: Vec<&str> = files
+        .iter()
+        .chain(extra)
+        .map(|(file, _)| *file)
+        .filter(|file| !callers.contains(file))
+        .collect();
     std::fs::write(work.join("files.txt"), listed.join("\n")).expect("files");
     std::fs::write(work.join("callers.txt"), callers.join("\n")).expect("callers");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["call-sites", "--out", "out.json", "--project", "lib", "--files", "files.txt"])
+        .args([
+            "call-sites",
+            "--out",
+            "out.json",
+            "--project",
+            "lib",
+            "--files",
+            "files.txt",
+        ])
         .args(["--callers", "callers.txt"])
         .current_dir(&work)
         .status()
@@ -38,7 +50,11 @@ fn reported(callers: &[&str], extra: &[(&str, &str)]) -> bool {
 #[test]
 fn a_borrowed_function_is_used_as_a_value() {
     assert!(reported(&[], &[]));
-    for call in ["useX.bind(null, 3)().b", "useX.call(null, 3).b", "useX.apply(null, [3]).b"] {
+    for call in [
+        "useX.bind(null, 3)().b",
+        "useX.call(null, 3).b",
+        "useX.apply(null, [3]).b",
+    ] {
         let caller = format!("import {{ useX }} from './use-x';\nexport const e = {call};\n");
         assert!(!reported(&[], &[("src/e.ts", &caller)]), "{call}");
     }
@@ -47,16 +63,36 @@ fn a_borrowed_function_is_used_as_a_value() {
 }
 
 fn loads(path: &str) -> bool {
-    let caller = format!("const PATH = '../use-x.js';\nconst HERE = path.dirname(fileURLToPath(import.meta.url));\nexport const e = async (name: string) => (await import({path})).useX(9).b;\n");
+    let caller = format!(
+        "const PATH = '../use-x.js';\nconst HERE = path.dirname(fileURLToPath(import.meta.url));\nexport const e = async (name: string) => (await import({path})).useX(9).b;\n"
+    );
     !reported(&[], &[("src/pages/e.ts", &caller)])
 }
 
 #[test]
 fn a_path_built_at_run_time_reaches_what_its_fixed_part_allows() {
-    let reaching = ["`../${name}.js`", "'../' + name", "`../use-${name}`", "`@/${name}`", "`~/src/${name}.ts`"];
-    let queries = ["'../use-x.js?raw'", "`../use-x.js?t=${Date.now()}`", "`../${name}.js?raw`"];
-    let chosen = ["name ? '../use-x.js' : '../c.js'", "PATH", "`${name}/use-x.js`", "`/${name}/use-x`"];
-    let built = ["new URL('../use-x.js', import.meta.url).href", "path.join(import.meta.dirname, '..', 'use-x.js')"];
+    let reaching = [
+        "`../${name}.js`",
+        "'../' + name",
+        "`../use-${name}`",
+        "`@/${name}`",
+        "`~/src/${name}.ts`",
+    ];
+    let queries = [
+        "'../use-x.js?raw'",
+        "`../use-x.js?t=${Date.now()}`",
+        "`../${name}.js?raw`",
+    ];
+    let chosen = [
+        "name ? '../use-x.js' : '../c.js'",
+        "PATH",
+        "`${name}/use-x.js`",
+        "`/${name}/use-x`",
+    ];
+    let built = [
+        "new URL('../use-x.js', import.meta.url).href",
+        "path.join(import.meta.dirname, '..', 'use-x.js')",
+    ];
     let nodes = [
         "join(import.meta.dirname, '../use-x.js')",
         "pathToFileURL(path.join(HERE, '..', 'use-x.js')).href",
@@ -67,7 +103,17 @@ fn a_path_built_at_run_time_reaches_what_its_fixed_part_allows() {
     for path in reaching {
         assert!(loads(path), "{path}");
     }
-    for path in ["`./${name}.js`", "`../${name}.json`", "`../use-y${name}`", "`../${name}-y.js`", "`node:${name}`", "`file://${name}`", "`/${name}`", "`@scope/${name}`", "name"] {
+    for path in [
+        "`./${name}.js`",
+        "`../${name}.json`",
+        "`../use-y${name}`",
+        "`../${name}-y.js`",
+        "`node:${name}`",
+        "`file://${name}`",
+        "`/${name}`",
+        "`@scope/${name}`",
+        "name",
+    ] {
         assert!(!loads(path), "{path}");
     }
 }
@@ -89,7 +135,10 @@ fn a_glob_reaches_what_it_matches() {
 
 #[test]
 fn a_caller_outside_the_listed_files_keeps_open_only_what_it_imports() {
-    let own = ("package.json", r#"{"name": "@x/lib", "exports": {"./hooks": {"import": "./dist/use-x.js"}}}"#);
+    let own = (
+        "package.json",
+        r#"{"name": "@x/lib", "exports": {"./hooks": {"import": "./dist/use-x.js"}}}"#,
+    );
     let barrel = ("src/barrel.ts", "export { useX as z } from './use-x';\n");
     let taking = [
         "import { useX } from '@x/lib/src/use-x';\nexport const e = useX(4).b;\n",
@@ -105,7 +154,10 @@ fn a_caller_outside_the_listed_files_keeps_open_only_what_it_imports() {
         "import { useX } from '../../lib/src/use-x.js';\nconst broken = ;\n",
     ];
     for text in taking {
-        assert!(!reported(&["../app/src/n.ts"], &[own, barrel, ("../app/src/n.ts", text)]), "{text}");
+        assert!(
+            !reported(&["../app/src/n.ts"], &[own, barrel, ("../app/src/n.ts", text)]),
+            "{text}"
+        );
     }
     let other = [
         "// useX\nimport { c } from '../../lib/src/c.js';\nexport const useX = c;\n",
@@ -113,7 +165,10 @@ fn a_caller_outside_the_listed_files_keeps_open_only_what_it_imports() {
         "export const e = (name: string) => import(`./${name}.js`);\n",
     ];
     for text in other {
-        assert!(reported(&["../app/src/n.ts"], &[own, barrel, ("../app/src/n.ts", text)]), "{text}");
+        assert!(
+            reported(&["../app/src/n.ts"], &[own, barrel, ("../app/src/n.ts", text)]),
+            "{text}"
+        );
     }
     let command = "#!/usr/bin/env node\nimport { useX } from '../src/use-x.js';\nuseX(4).b;\n";
     assert!(!reported(&["bin/cli"], &[("bin/cli", command)]));
@@ -129,7 +184,8 @@ fn an_inline_script_is_a_caller() {
     for page in calls {
         assert!(!reported(&["index.html"], &[("index.html", page)]), "{page}");
     }
-    let template = "<?php ?><script type=\"module\">import { useX } from './src/use-x.js';\nuseX(<?= $n ?>).b;</script>";
+    let template =
+        "<?php ?><script type=\"module\">import { useX } from './src/use-x.js';\nuseX(<?= $n ?>).b;</script>";
     assert!(!reported(&["index.php"], &[("index.php", template)]));
     let prose = "<p>useX</p><script type=\"module\" src=\"./src/c.ts\">// useX</script>";
     assert!(reported(&["index.html"], &[("index.html", prose)]));

@@ -93,7 +93,11 @@ pub fn required(expression: &Expression) -> Option<String> {
     match expression.get_inner_expression() {
         Expression::CallExpression(call) => {
             let is_require = matches!(&call.callee, Expression::Identifier(callee) if callee.name == "require");
-            call.arguments.first().and_then(Argument::as_expression).filter(|_| is_require).and_then(literal)
+            call.arguments
+                .first()
+                .and_then(Argument::as_expression)
+                .filter(|_| is_require)
+                .and_then(literal)
         }
         Expression::AwaitExpression(awaited) => match awaited.argument.get_inner_expression() {
             Expression::ImportExpression(import) => literal(&import.source),
@@ -105,7 +109,11 @@ pub fn required(expression: &Expression) -> Option<String> {
 
 impl<'b> Module<'b> {
     pub fn of(parsed: &'b ParsedFile<'b>, file: &Path) -> Module<'b> {
-        Module { nodes: Nodes::of(parsed.program), parsed, file: file.to_path_buf() }
+        Module {
+            nodes: Nodes::of(parsed.program),
+            parsed,
+            file: file.to_path_buf(),
+        }
     }
 
     pub fn kind(&self, id: NodeId) -> AstKind<'b> {
@@ -118,7 +126,12 @@ impl<'b> Module<'b> {
 
     /// What a name is declared as; of the overloads of a function, the one that holds its code.
     pub fn declaration(&self, symbol: SymbolId) -> AstKind<'b> {
-        let again = self.semantic.scoping().symbol_redeclarations(symbol).iter().map(|again| self.kind(again.declaration));
+        let again = self
+            .semantic
+            .scoping()
+            .symbol_redeclarations(symbol)
+            .iter()
+            .map(|again| self.kind(again.declaration));
         let mut written = again.filter(|kind| matches!(kind, AstKind::Function(function) if function.body.is_some()));
         written.next().unwrap_or_else(|| self.nodes.declaration(symbol))
     }
@@ -183,7 +196,11 @@ impl<'b> Module<'b> {
 
     /// The values assigned to a variable after its declaration, when each is assigned by `=`, `??=` or the like.
     pub fn assignments(&self, symbol: SymbolId) -> Option<Vec<&'b Expression<'b>>> {
-        let writes = self.semantic.scoping().get_resolved_references(symbol).filter(|each| each.is_write());
+        let writes = self
+            .semantic
+            .scoping()
+            .get_resolved_references(symbol)
+            .filter(|each| each.is_write());
         let values = writes.map(|write| match self.kind(self.parent(write.node_id())) {
             AstKind::AssignmentExpression(assignment)
                 if matches!(assignment.left, AssignmentTarget::AssignmentTargetIdentifier(_)) =>
@@ -206,8 +223,12 @@ impl<'b> Module<'b> {
 
     /// The value of a name that is declared with it by `const`.
     pub fn constant(&self, symbol: SymbolId) -> Option<&'b Expression<'b>> {
-        let AstKind::VariableDeclarator(declarator) = self.declaration(symbol) else { return None };
-        let AstKind::VariableDeclaration(whole) = self.kind(self.parent(declarator.node_id.get())) else { return None };
+        let AstKind::VariableDeclarator(declarator) = self.declaration(symbol) else {
+            return None;
+        };
+        let AstKind::VariableDeclaration(whole) = self.kind(self.parent(declarator.node_id.get())) else {
+            return None;
+        };
         declarator.id.get_binding_identifier()?;
         declarator.init.as_ref().filter(|_| whole.kind.is_const())
     }
@@ -245,8 +266,12 @@ impl<'b> Module<'b> {
     /// Whether the function is called by its name in its own code.
     pub fn calls_itself(&self, function: Function<'b>) -> bool {
         self.within(function.span()).any(|(_, kind)| {
-            let AstKind::CallExpression(call) = kind else { return false };
-            let Expression::Identifier(callee) = call.callee.get_inner_expression() else { return false };
+            let AstKind::CallExpression(call) = kind else {
+                return false;
+            };
+            let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
+                return false;
+            };
             let named = self.symbol(callee).and_then(|symbol| self.function_of(symbol));
             named.is_some_and(|named| named.start() == function.start())
         })

@@ -2,15 +2,25 @@
 use crate::typescript::rules::support::view::Node;
 
 const FILTERS: [&str; 5] = ["filter", "find", "findLast", "some", "every"];
-const TEST_PARENTS: [&str; 4] = ["IfStatement", "ConditionalExpression", "WhileStatement", "DoWhileStatement"];
+const TEST_PARENTS: [&str; 4] = [
+    "IfStatement",
+    "ConditionalExpression",
+    "WhileStatement",
+    "DoWhileStatement",
+];
 const VALUE_PARENTS: [&str; 3] = ["VariableDeclarator", "ReturnStatement", "ArrowFunctionExpression"];
 
 pub fn plain_text(text: &str, node: Node) -> String {
-    text[node.start() as usize..node.end() as usize].replace("?.", ".").replace('!', "")
+    text[node.start() as usize..node.end() as usize]
+        .replace("?.", ".")
+        .replace('!', "")
 }
 
 pub fn unwrapped(mut node: Node) -> Node {
-    while matches!(node.kind(), "ChainExpression" | "TSNonNullExpression" | "TSAsExpression") {
+    while matches!(
+        node.kind(),
+        "ChainExpression" | "TSNonNullExpression" | "TSAsExpression"
+    ) {
         let Some(inner) = node.node("expression") else { break };
         node = inner;
     }
@@ -32,12 +42,19 @@ fn is_boolean_argument(parent: Node, child: Node) -> bool {
 }
 
 fn is_predicate_body(parent: Node, child: Node) -> bool {
-    let Some(call) = parent.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let Some(call) = parent.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
     parent.is("ArrowFunctionExpression")
         && parent.node("body") == Some(child)
         && call.nodes("arguments").first() == Some(&parent)
-        && callee.is_some_and(|callee| callee.node("property").and_then(|property| property.name()).is_some_and(|name| FILTERS.contains(&name.as_ref())))
+        && callee.is_some_and(|callee| {
+            callee
+                .node("property")
+                .and_then(|property| property.name())
+                .is_some_and(|name| FILTERS.contains(&name.as_ref()))
+        })
 }
 
 pub fn condition_root(node: Node) -> Option<Node> {
@@ -85,6 +102,12 @@ pub fn siblings_after(node: Node) -> Vec<Node> {
 }
 
 pub fn enclosing_statement(node: Node) -> Node {
-    let holds = |item: &Node| item.parent().is_some_and(|parent| matches!(parent.kind(), "BlockStatement" | "Program" | "SwitchCase"));
-    std::iter::once(node).chain(node.ancestors()).find(holds).unwrap_or(node)
+    let holds = |item: &Node| {
+        item.parent()
+            .is_some_and(|parent| matches!(parent.kind(), "BlockStatement" | "Program" | "SwitchCase"))
+    };
+    std::iter::once(node)
+        .chain(node.ancestors())
+        .find(holds)
+        .unwrap_or(node)
 }

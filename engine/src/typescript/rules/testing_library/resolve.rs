@@ -21,11 +21,19 @@ fn import_details(definition: &Def) -> Option<Details> {
     let source = || string_literal(declaration.node("source"));
     let local = || specifier.node("local").map(name);
     match specifier.kind() {
-        "ImportDefaultSpecifier" => Some(Details { source: source()?, imported: None, local: local()? }),
+        "ImportDefaultSpecifier" => Some(Details {
+            source: source()?,
+            imported: None,
+            local: local()?,
+        }),
         "ImportSpecifier" if declaration.text("importKind").as_deref() != Some("type") => {
             let imported = specifier.node("imported")?;
             let original = imported.name().or_else(|| imported.text("value"))?.into_owned();
-            Some(Details { source: source()?, imported: Some(original), local: local()? })
+            Some(Details {
+                source: source()?,
+                imported: Some(original),
+                local: local()?,
+            })
         }
         _ => None,
     }
@@ -42,7 +50,11 @@ fn variable_details(definition: &Def) -> Option<Details> {
     };
     let source = string_node(source)?;
     let property = definition.name.parent().filter(|parent| parent.is("Property"))?;
-    Some(Details { source, imported: Some(accessor(property.node("key"))?), local: name(definition.name) })
+    Some(Details {
+        source,
+        imported: Some(accessor(property.node("key"))?),
+        local: name(definition.name),
+    })
 }
 
 fn chain_head(node: Node) -> Option<Node> {
@@ -68,6 +80,8 @@ pub fn resolve(node: Node, scopes: &Scopes, setting: Option<&str>) -> Option<Imp
         DefKind::ImportBinding => import_details(last),
         _ => None,
     }?;
-    (details.local == name(head) && is_testing_library_module(&details.source, setting))
-        .then_some(Imported { original: details.imported, local: details.local })
+    (details.local == name(head) && is_testing_library_module(&details.source, setting)).then_some(Imported {
+        original: details.imported,
+        local: details.local,
+    })
 }

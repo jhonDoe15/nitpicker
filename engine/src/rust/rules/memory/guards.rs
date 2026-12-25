@@ -9,7 +9,8 @@ const CHECKS: &[&str] = &["check", "valid", "limit", "bound", "verify", "ensure"
 const COMPARISONS: &[&str] = &["<", "<=", ">", ">=", "==", "!="];
 
 fn reads(view: &View, bindings: &Bindings, node: u32, held: &[u32]) -> bool {
-    view.below(node).any(|inner| bindings.resolve(inner).is_some_and(|read| held.contains(&read.node)))
+    view.below(node)
+        .any(|inner| bindings.resolve(inner).is_some_and(|read| held.contains(&read.node)))
 }
 
 fn limits(view: &View, bindings: &Bindings, node: u32, held: &[u32]) -> bool {
@@ -45,13 +46,18 @@ fn limits(view: &View, bindings: &Bindings, node: u32, held: &[u32]) -> bool {
 
 pub fn bounded(view: &View, bindings: &Bindings, body: u32, sink: u32, held: &[u32]) -> bool {
     let before = view.nodes[sink as usize].start;
-    let earlier: Vec<u32> = view.below(body).filter(|node| view.nodes[*node as usize].start < before).collect();
+    let earlier: Vec<u32> = view
+        .below(body)
+        .filter(|node| view.nodes[*node as usize].start < before)
+        .collect();
     if held.is_empty() {
         return false;
     }
     let mut derived = held.to_vec();
     for node in &earlier {
-        let (Some(pattern), Some(value)) = (view.field(*node, "pattern"), view.field(*node, "value")) else { continue };
+        let (Some(pattern), Some(value)) = (view.field(*node, "pattern"), view.field(*node, "value")) else {
+            continue;
+        };
         let computed = view.kind(*node) == "let_declaration"
             && tainted(view, bindings, value, DEPTH).is_some_and(|found| found.held.iter().any(|id| held.contains(id)));
         if computed {

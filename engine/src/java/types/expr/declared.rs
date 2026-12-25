@@ -31,13 +31,18 @@ impl Resolver<'_> {
 
     /// A receiver with each `?` among its type arguments as `? extends` the bound of its type parameter.
     pub fn captured(&self, receiver: &Type) -> Type {
-        let Type::Class(name, given) = receiver else { return receiver.clone() };
+        let Type::Class(name, given) = receiver else {
+            return receiver.clone();
+        };
         if !given.contains(&Type::Wildcard) {
             return receiver.clone();
         }
         let bounds = self.index.arguments_as(receiver, name).unwrap_or_default();
         let one = |(position, argument): (usize, &Type)| match argument {
-            Type::Wildcard => Type::Bounded(false, Box::new(bounds.get(position).cloned().unwrap_or(Type::class(OBJECT)))),
+            Type::Wildcard => Type::Bounded(
+                false,
+                Box::new(bounds.get(position).cloned().unwrap_or(Type::class(OBJECT))),
+            ),
             other => other.clone(),
         };
         Type::Class(name.clone(), given.iter().enumerate().map(one).collect())
@@ -75,14 +80,20 @@ impl Resolver<'_> {
         let method = &resolved.method;
         if method.name == "getClass" && method.parameters.is_empty() {
             let of = self.bounded_erasure(call, &resolved.receiver);
-            return Some(Type::Class("java.lang.Class".to_string(), vec![Type::Bounded(false, Box::new(of))]));
+            return Some(Type::Class(
+                "java.lang.Class".to_string(),
+                vec![Type::Bounded(false, Box::new(of))],
+            ));
         }
         if resolved.raw && !method.is_static {
             return Some(method.returns.clone());
         }
         let kind = method.generic_returns.substitute(&self.call_map(resolved, call, true));
         if matches!(&kind, Type::Variable(name) if method.type_parameters.contains(name)) {
-            return self.target(call, false).filter(|target| !target.open()).map(Type::boxed);
+            return self
+                .target(call, false)
+                .filter(|target| !target.open())
+                .map(Type::boxed);
         }
         if kind.open() && !self.in_scope(call, &kind) {
             return Some(method.returns.clone());
@@ -141,8 +152,17 @@ impl Resolver<'_> {
     /// are read as declared. Left out for a class that bounds its type parameters, where the bounds count too.
     pub(super) fn element_as_declared(&self, iterated: &Type) -> Option<Type> {
         let Type::Class(name, _) = iterated else { return None };
-        let elements = if self.as_declared { self.index.declared_arguments_as(iterated, "java.lang.Iterable")? } else { return None };
-        let plain = self.index.get(name)?.type_parameters.iter().all(|(_, bound)| *bound == Type::class(OBJECT));
+        let elements = if self.as_declared {
+            self.index.declared_arguments_as(iterated, "java.lang.Iterable")?
+        } else {
+            return None;
+        };
+        let plain = self
+            .index
+            .get(name)?
+            .type_parameters
+            .iter()
+            .all(|(_, bound)| *bound == Type::class(OBJECT));
         match elements.first()? {
             Type::Bounded(false, bound) if plain => Some((**bound).clone()),
             Type::Bounded(true, _) | Type::Wildcard if plain => Some(Type::class(OBJECT)),
@@ -159,7 +179,9 @@ impl Resolver<'_> {
     }
 
     fn erased_bound(&self, at: Node, kind: &Type) -> Option<Type> {
-        let Type::Variable(name) = kind else { return Some(kind.erased()) };
+        let Type::Variable(name) = kind else {
+            return Some(kind.erased());
+        };
         match self.upper_bounds(at, name)?.as_slice() {
             [] => Some(Type::class(OBJECT)),
             [only] => Some(only.erased()),
@@ -185,10 +207,21 @@ impl Resolver<'_> {
         let mut current = Some(at);
         while let Some(node) = current {
             if node.kind().ends_with("_declaration") {
-                let own = children(node).into_iter().find(|child| child.kind() == "type_parameters").map(named_children).unwrap_or_default();
-                let names = own.iter().filter_map(|parameter| named_children(*parameter).into_iter().find(|part| part.kind() == "type_identifier"));
+                let own = children(node)
+                    .into_iter()
+                    .find(|child| child.kind() == "type_parameters")
+                    .map(named_children)
+                    .unwrap_or_default();
+                let names = own.iter().filter_map(|parameter| {
+                    named_children(*parameter)
+                        .into_iter()
+                        .find(|part| part.kind() == "type_identifier")
+                });
                 count += names.filter(|written| self.file.text_of(*written) == name).count();
-                let closed = matches!(node.kind(), "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration");
+                let closed = matches!(
+                    node.kind(),
+                    "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration"
+                );
                 if closed || crate::java::helpers::has_modifier(node, "static") {
                     break;
                 }

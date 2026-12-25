@@ -33,7 +33,9 @@ fn counts_over(index: &str, lp: Node, list: Node) -> bool {
     let named = |node: Option<Node>| identifier_name(node).as_deref() == Some(index);
     let init = lp.node("init").filter(|init| init.is("VariableDeclaration"));
     let declared = init.is_some_and(|init| {
-        init.nodes("declarations").iter().any(|each| named(each.node("id")) && is_number(each.node("init"), 0.0))
+        init.nodes("declarations")
+            .iter()
+            .any(|each| named(each.node("id")) && is_number(each.node("init"), 0.0))
     });
     let raised = lp.node("update").is_some_and(|update| {
         (update.is("UpdateExpression") && has_operator(update, "++") && named(update.node("argument")))
@@ -54,9 +56,13 @@ fn counts_over(index: &str, lp: Node, list: Node) -> bool {
 fn picked_list<'v>(node: Node<'v>, lp: Node<'v>) -> Option<Node<'v>> {
     if node.is("MemberExpression") {
         let index = identifier_name(node.node("property").filter(|_| node.flag("computed")))?;
-        return node.node("object").filter(|list| lp.is("ForStatement") && counts_over(&index, lp, *list));
+        return node
+            .node("object")
+            .filter(|list| lp.is("ForStatement") && counts_over(&index, lp, *list));
     }
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
     if !TAKERS.contains(&callee_name(Some(callee)).as_str()) {
         return None;
     }
@@ -67,6 +73,8 @@ fn picked_list<'v>(node: Node<'v>, lp: Node<'v>) -> Option<Node<'v>> {
 /// `isHeldPart`; `None` when the compiler refused.
 pub fn is_held_part<'v>(values: Values<'_, '_, 'v>, node: Node<'v>, found: &Site<'v>) -> Option<bool> {
     let Site::Loop(lp) = found else { return Some(false) };
-    let Some(list) = picked_list(node, *lp) else { return Some(false) };
+    let Some(list) = picked_list(node, *lp) else {
+        return Some(false);
+    };
     Some(holds_parts(values.scopes, list) && !values.is_text(node))
 }

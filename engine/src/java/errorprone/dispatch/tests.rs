@@ -11,7 +11,9 @@ fn sources() -> (Sources, String) {
 
 fn entries(table: &str, index: &Index) -> Vec<(String, BTreeSet<String>)> {
     let mut parser = Parser::new();
-    parser.set_language(&tree_sitter_rust::LANGUAGE.into()).expect("the Rust grammar");
+    parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .expect("the Rust grammar");
     let tree = parser.parse(table, None).expect("a tree");
     let text = |node: Node| table[node.byte_range()].to_string();
     let mut found = Vec::new();
@@ -20,10 +22,18 @@ fn entries(table: &str, index: &Index) -> Vec<(String, BTreeSet<String>)> {
         if node.kind() != "const_item" || name.as_deref() != Some("CHECKS") {
             return;
         }
-        let list = node.child_by_field_name("value").and_then(|value| value.child_by_field_name("value")).expect("a list");
-        for entry in named_children(list).into_iter().filter(|entry| !entry.kind().ends_with("comment")) {
+        let list = node
+            .child_by_field_name("value")
+            .and_then(|value| value.child_by_field_name("value"))
+            .expect("a list");
+        for entry in named_children(list)
+            .into_iter()
+            .filter(|entry| !entry.kind().ends_with("comment"))
+        {
             let parts = named_children(entry);
-            let [_, path, kinds] = parts.as_slice() else { panic!("names, check, kinds: {}", text(entry)) };
+            let [_, path, kinds] = parts.as_slice() else {
+                panic!("names, check, kinds: {}", text(entry))
+            };
             let read = match kinds.kind() {
                 "identifier" if text(*kinds) == "ANY" => BTreeSet::new(),
                 "identifier" => index.constant(&text(*kinds)).expect("a constant of kinds"),
@@ -49,7 +59,11 @@ fn every_check_returns_at_once_on_the_kinds_it_does_not_list() {
         }
     }
     assert!(entries.len() > 500, "{} entries read", entries.len());
-    assert!(wrong.is_empty(), "list the kinds the guard lets through, or ANY:\n{}", wrong.join("\n"));
+    assert!(
+        wrong.is_empty(),
+        "list the kinds the guard lets through, or ANY:\n{}",
+        wrong.join("\n")
+    );
 }
 
 #[test]
@@ -59,6 +73,12 @@ fn print_the_kinds_of_every_check() {
     let index = sources.index();
     for (path, _) in entries(&table, &index) {
         let reached = index.acts(path.rsplit("::").next().expect("a name"));
-        println!("KINDS\t{path}\t{}", reached.map_or("ANY".to_string(), |kinds| kinds.into_iter().collect::<Vec<_>>().join(",")));
+        println!(
+            "KINDS\t{path}\t{}",
+            reached.map_or("ANY".to_string(), |kinds| kinds
+                .into_iter()
+                .collect::<Vec<_>>()
+                .join(","))
+        );
     }
 }

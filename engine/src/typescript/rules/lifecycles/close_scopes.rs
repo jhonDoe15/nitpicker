@@ -2,7 +2,16 @@ use crate::typescript::rules::support::nodes::{is_function, key_name, name_of, u
 use crate::typescript::rules::support::view::Node;
 
 const CLOSE_NAMES: [&str; 11] = [
-    "close", "dispose", "destroy", "shutdown", "stop", "teardown", "disconnect", "end", "onModuleDestroy", "onApplicationShutdown",
+    "close",
+    "dispose",
+    "destroy",
+    "shutdown",
+    "stop",
+    "teardown",
+    "disconnect",
+    "end",
+    "onModuleDestroy",
+    "onApplicationShutdown",
     "beforeApplicationShutdown",
 ];
 
@@ -12,13 +21,21 @@ pub fn function_name(function: Node) -> Option<String> {
     }
     let parent = function.parent()?;
     match parent.kind() {
-        "MethodDefinition" | "Property" | "PropertyDefinition" => {
-            (parent.node("value") == Some(function)).then(|| parent.node("key").and_then(|key| key_name(key, parent.flag("computed")))).flatten()
-        }
+        "MethodDefinition" | "Property" | "PropertyDefinition" => (parent.node("value") == Some(function))
+            .then(|| {
+                parent
+                    .node("key")
+                    .and_then(|key| key_name(key, parent.flag("computed")))
+            })
+            .flatten(),
         "VariableDeclarator" if parent.node("init") == Some(function) => name_of(parent.node("id")),
         "AssignmentExpression" if parent.node("right") == Some(function) => {
             let left = parent.node("left")?;
-            name_of(Some(left)).or_else(|| left.is("MemberExpression").then(|| name_of(left.node("property"))).flatten())
+            name_of(Some(left)).or_else(|| {
+                left.is("MemberExpression")
+                    .then(|| name_of(left.node("property")))
+                    .flatten()
+            })
         }
         _ => None,
     }
@@ -33,12 +50,18 @@ fn container_of(function: Node) -> Option<Node> {
     if matches!(parent.kind(), "MethodDefinition" | "PropertyDefinition") {
         return parent.parent();
     }
-    function.ancestors().find(|ancestor| is_function(*ancestor) || matches!(ancestor.kind(), "ClassBody" | "Program"))
+    function
+        .ancestors()
+        .find(|ancestor| is_function(*ancestor) || matches!(ancestor.kind(), "ClassBody" | "Program"))
 }
 
 fn walk<'v>(root: Node<'v>, found: &mut Vec<Node<'v>>) {
     found.push(root);
-    let children = if root.is("Program") { root.nodes("body") } else { root.children() };
+    let children = if root.is("Program") {
+        root.nodes("body")
+    } else {
+        root.children()
+    };
     for child in children {
         walk(child, found);
     }
@@ -47,7 +70,13 @@ fn walk<'v>(root: Node<'v>, found: &mut Vec<Node<'v>>) {
 pub fn closers_of(container: Node) -> Vec<Node> {
     let mut all = Vec::new();
     walk(container, &mut all);
-    all.into_iter().filter(|node| is_function(*node) && is_close_name(function_name(*node).as_deref()) && container_of(*node) == Some(container)).collect()
+    all.into_iter()
+        .filter(|node| {
+            is_function(*node)
+                && is_close_name(function_name(*node).as_deref())
+                && container_of(*node) == Some(container)
+        })
+        .collect()
 }
 
 pub fn root_identifier(expression: Node) -> Option<Node> {

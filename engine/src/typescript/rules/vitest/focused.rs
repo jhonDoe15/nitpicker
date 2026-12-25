@@ -16,7 +16,11 @@ pub fn call<'v>(node: Node<'v>, calls: &mut Calls<'_, '_, 'v>, found: &mut Found
     if !FOCUSABLE.contains(&call.name.as_str()) {
         return;
     }
-    let only = call.members.iter().copied().find(|member| accessor(Some(*member)).as_deref() == Some("only"));
+    let only = call
+        .members
+        .iter()
+        .copied()
+        .find(|member| accessor(Some(*member)).as_deref() == Some("only"));
     if let Some(at) = only.or_else(|| only_property_key(node)) {
         found.push((RULE, Place::Range(at.start(), at.end()), MESSAGE.to_string()));
     }
@@ -25,12 +29,18 @@ pub fn call<'v>(node: Node<'v>, calls: &mut Calls<'_, '_, 'v>, found: &mut Found
 /// `findVitestModeProperty(node, 'only')?.key`: the last `only` property of an object literal second argument, when its
 /// value is the literal `true`.
 fn only_property_key(node: Node) -> Option<Node> {
-    let options = node.nodes("arguments").get(1).copied().filter(|argument| argument.is("ObjectExpression"))?;
+    let options = node
+        .nodes("arguments")
+        .get(1)
+        .copied()
+        .filter(|argument| argument.is("ObjectExpression"))?;
     let property = options
         .nodes("properties")
         .into_iter()
         .rev()
         .find(|property| property.is("Property") && accessor(property.node("key")).as_deref() == Some("only"))?;
     let value = property.node("value")?;
-    (value.is("Literal") && value.text("raw").as_deref() == Some("true")).then(|| property.node("key")).flatten()
+    (value.is("Literal") && value.text("raw").as_deref() == Some("true"))
+        .then(|| property.node("key"))
+        .flatten()
 }

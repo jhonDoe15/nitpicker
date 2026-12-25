@@ -21,9 +21,18 @@ const LIBRARY: [(&str, &str); 7] = [
         "lib/Handled.java",
         "package lib; import java.lang.annotation.*; @Retention(RetentionPolicy.RUNTIME) public @interface Handled {}",
     ),
-    ("lib/Listener.java", "package lib; public interface Listener { void changed(); }"),
-    ("py4j/Gateway.java", "package py4j; public class Gateway { public Gateway(Object entry) {} }"),
-    ("lib/Bus.java", "package lib; public class Bus { public static void add(Object found) {} }"),
+    (
+        "lib/Listener.java",
+        "package lib; public interface Listener { void changed(); }",
+    ),
+    (
+        "py4j/Gateway.java",
+        "package py4j; public class Gateway { public Gateway(Object entry) {} }",
+    ),
+    (
+        "lib/Bus.java",
+        "package lib; public class Bus { public static void add(Object found) {} }",
+    ),
 ];
 const IMPORTS: &str = "import lib.*; import org.springframework.stereotype.*; import com.google.common.annotations.*; \
     import com.google.errorprone.annotations.*;";
@@ -43,7 +52,13 @@ struct Case<'a> {
 
 impl<'a> Case<'a> {
     fn new(shop: &'a str, user: &'a str) -> Case<'a> {
-        Case { shop, user, test: "class ShopTest {}", resource: "", published: false }
+        Case {
+            shop,
+            user,
+            test: "class ShopTest {}",
+            resource: "",
+            published: false,
+        }
     }
 
     fn run(&self, name: &str) -> Vec<Value> {
@@ -51,8 +66,18 @@ impl<'a> Case<'a> {
         let inside = |code: &str| format!("package app; {IMPORTS} {code}");
         compile(&root, "library", &LIBRARY, &[]);
         compile(&root, "core", &[("app/Shop.java", &inside(self.shop))], &["library"]);
-        compile(&root, "web", &[("app/User.java", &inside(self.user))], &["library", "core"]);
-        compile(&root, "tests", &[("app/ShopTest.java", &inside(self.test))], &["library", "core", "web"]);
+        compile(
+            &root,
+            "web",
+            &[("app/User.java", &inside(self.user))],
+            &["library", "core"],
+        );
+        compile(
+            &root,
+            "tests",
+            &[("app/ShopTest.java", &inside(self.test))],
+            &["library", "core", "web"],
+        );
         let resources = root.join("resources");
         std::fs::create_dir_all(&resources).expect("resources");
         std::fs::write(resources.join("page.html"), self.resource).expect("resource");
@@ -61,7 +86,12 @@ impl<'a> Case<'a> {
             json!({ "id": "web", "needs": ["core"], "published": false, "resources": [resources],
                 "sets": [set(&root, "main", "web"), set(&root, "test", "tests")] }),
         ];
-        let built = build(&root, "inbox", &requests, json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]));
+        let built = build(
+            &root,
+            "inbox",
+            &requests,
+            json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]),
+        );
         let _ = std::fs::remove_dir_all(&root);
         built.report["findings"].as_array().expect("rows").clone()
     }
@@ -88,7 +118,11 @@ fn a_method_no_module_calls_is_reported_where_it_is_declared() {
 #[test]
 fn a_method_only_tests_call_says_so() {
     let test = "class ShopTest { int go() { return new Shop().stale(1, null); } }";
-    let rows = Case { test, ..Case::new(SHOP, USER) }.run("tested");
+    let rows = Case {
+        test,
+        ..Case::new(SHOP, USER)
+    }
+    .run("tested");
     assert_eq!(symbols(&rows), ["app.Shop#stale(int, String[])"]);
     assert_eq!(rows[0]["values"]["callers"], "only tests call it");
 }
@@ -97,10 +131,20 @@ fn a_method_only_tests_call_says_so() {
 fn a_helper_made_for_the_tests_of_other_modules_is_left_alone() {
     let shop = "public class Shop { public int paid() { return 1; } } class Till { Shop shop; }";
     let test = "class ShopTest { int go() { return new Shop().paid(); } }";
-    let helper = |shop| Case { test, ..Case::new(shop, "class Prices {}") };
+    let helper = |shop| Case {
+        test,
+        ..Case::new(shop, "class Prices {}")
+    };
     assert!(helper(shop).run("support").is_empty());
     let marked = "public class Shop { @VisibleForTesting public int paid() { return 1; } }";
-    assert!(Case { test, ..Case::new(marked, "class Prices { Shop shop; }") }.run("visible").is_empty());
+    assert!(
+        Case {
+            test,
+            ..Case::new(marked, "class Prices { Shop shop; }")
+        }
+        .run("visible")
+        .is_empty()
+    );
 }
 
 #[test]
@@ -111,22 +155,47 @@ fn a_call_of_the_same_name_on_another_type_hides_nothing() {
 
 #[test]
 fn a_name_in_a_text_a_published_module_and_an_unused_class_are_left_alone() {
-    let named = Case { resource: "<p>${shop.stale(1)}</p>", ..Case::new(SHOP, USER) };
+    let named = Case {
+        resource: "<p>${shop.stale(1)}</p>",
+        ..Case::new(SHOP, USER)
+    };
     assert!(named.run("template").is_empty());
-    assert!(Case { published: true, ..Case::new(SHOP, USER) }.run("published").is_empty());
+    assert!(
+        Case {
+            published: true,
+            ..Case::new(SHOP, USER)
+        }
+        .run("published")
+        .is_empty()
+    );
     reported("unused class", SHOP, "class Prices {}", &[]);
 }
 
 #[test]
 fn a_method_another_type_answers_for_is_left_alone() {
     let api = "interface Shop { void open(); } class Corner implements Shop { public void open() {} }";
-    reported("interface call", api, "class Prices { void go(Shop shop, Corner corner) { shop.open(); } }", &[]);
-    reported("implementation call", api, "class Prices { void go(Shop shop, Corner corner) { corner.open(); } }", &[]);
+    reported(
+        "interface call",
+        api,
+        "class Prices { void go(Shop shop, Corner corner) { shop.open(); } }",
+        &[],
+    );
+    reported(
+        "implementation call",
+        api,
+        "class Prices { void go(Shop shop, Corner corner) { corner.open(); } }",
+        &[],
+    );
     let inherited = "class Shop { public void changed() {} } class Corner extends Shop implements Listener {}";
     let user = "class Prices { void go(Shop shop) { Bus.add(new Corner()); } }";
     reported("inherited implementation", inherited, user, &[]);
     let outside = "class Shop implements Listener { public void changed() {} }";
-    reported("outside interface", outside, "class Prices { Shop shop = new Shop(); }", &[]);
+    reported(
+        "outside interface",
+        outside,
+        "class Prices { Shop shop = new Shop(); }",
+        &[],
+    );
 }
 
 #[test]
@@ -157,7 +226,12 @@ fn a_method_a_framework_can_call_is_left_alone() {
         "@SuppressWarnings(\"unused\") public void later() {}",
         "@Keep public void keep() {}",
     ];
-    reported("members", &format!("class Shop {{ {} }}", members.join("\n")), user, &[]);
+    reported(
+        "members",
+        &format!("class Shop {{ {} }}", members.join("\n")),
+        user,
+        &[],
+    );
     for (name, shop) in [
         ("annotated type", "@Handled class Shop { public void pay() {} }"),
         (
@@ -165,15 +239,30 @@ fn a_method_a_framework_can_call_is_left_alone() {
             "interface Shop { void pay(); } @Handled class Corner implements Shop { public void pay() {} }",
         ),
         ("record accessor", "record Shop(int size) {}"),
-        ("enum", "enum Shop { SMALL; @Override public String toString() { return \"small\"; } }"),
+        (
+            "enum",
+            "enum Shop { SMALL; @Override public String toString() { return \"small\"; } }",
+        ),
         (
             "managed bean",
             "interface ShopMBean { void reset(); } class Shop implements ShopMBean { public void reset() {} }",
         ),
-        ("comparison", "class Shop implements Comparable<Shop> { public int compareTo(Shop other) { return 0; } }"),
-        ("replaced", "class Shop extends RuntimeException { Object readResolve() { return this; } }"),
-        ("own reflection", "class Shop { { var all = getClass().getMethods(); } public void pay() {} }"),
-        ("generated", "/* Generated By:JavaCC */ class Shop { public void pay() {} }"),
+        (
+            "comparison",
+            "class Shop implements Comparable<Shop> { public int compareTo(Shop other) { return 0; } }",
+        ),
+        (
+            "replaced",
+            "class Shop extends RuntimeException { Object readResolve() { return this; } }",
+        ),
+        (
+            "own reflection",
+            "class Shop { { var all = getClass().getMethods(); } public void pay() {} }",
+        ),
+        (
+            "generated",
+            "/* Generated By:JavaCC */ class Shop { public void pay() {} }",
+        ),
     ] {
         reported(name, shop, user, &[]);
     }
@@ -200,7 +289,11 @@ fn overloads_and_nested_types_are_told_apart() {
         void sort(int one) {} } }";
     let user = "class Prices { void go(Shop.Till till) { till.add(1); till.put(\"\"); till.sort(1); } }";
     let rows = Case::new(shop, user).run("overloads");
-    let expected = ["app.Shop$Till#add(List)", "app.Shop$Till#put(Number, int[])", "app.Shop$Till#sort(int[])"];
+    let expected = [
+        "app.Shop$Till#add(List)",
+        "app.Shop$Till#put(Number, int[])",
+        "app.Shop$Till#sort(int[])",
+    ];
     assert_eq!(symbols(&rows), expected);
     assert_eq!([&rows[0]["line"], &rows[1]["line"], &rows[2]["line"]], [2, 4, 6]);
 }

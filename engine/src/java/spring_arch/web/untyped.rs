@@ -1,13 +1,16 @@
 //! `web/UntypedTypes.java`: whether a declared type lets a request carry untyped data (`Object`, a JSON tree, or a
 //! container or map of them), and which project classes a declared type holds, with the scope their type variables
 //! are bound in.
-use super::types::{name, Bound, Scope, Ty};
 use super::super::Classes;
+use super::types::{Bound, Scope, Ty, name};
 use std::rc::Rc;
 
 const OBJECT: &str = "java.lang.Object";
 const MAP: &str = "java.util.Map";
-const JSON_NODES: [&str; 2] = ["com.fasterxml.jackson.databind.JsonNode", "tools.jackson.databind.JsonNode"];
+const JSON_NODES: [&str; 2] = [
+    "com.fasterxml.jackson.databind.JsonNode",
+    "tools.jackson.databind.JsonNode",
+];
 const CONTAINERS: [&str; 3] = ["java.lang.Iterable", "java.util.Optional", "java.util.stream.Stream"];
 const CLASS_TOKEN: &str = "java.lang.Class";
 const FUNCTIONS: &str = "java.util.function.";
@@ -23,7 +26,11 @@ pub fn describe(scope: &Scope, depth: usize) -> String {
     let entries: Vec<String> = scope
         .iter()
         .map(|(variable, bound)| {
-            let shown = if depth > DEPTH { String::new() } else { name(&bound.ty) + &describe(&bound.scope, depth + 1) };
+            let shown = if depth > DEPTH {
+                String::new()
+            } else {
+                name(&bound.ty) + &describe(&bound.scope, depth + 1)
+            };
             format!("{variable}={shown}")
         })
         .collect();
@@ -37,19 +44,27 @@ fn resolve(ty: &Ty, scope: &Rc<Scope>, depth: usize, classes: &Classes) -> Optio
     match ty {
         Ty::Wildcard(upper, lower) => match (lower.first(), upper.first()) {
             (Some(lower), _) => resolve(lower, scope, depth + 1, classes),
-            (None, None) => Some(Bound { ty: Ty::Class(classes.erasure(ty)), scope: Rc::default() }),
+            (None, None) => Some(Bound {
+                ty: Ty::Class(classes.erasure(ty)),
+                scope: Rc::default(),
+            }),
             (None, Some(upper)) => resolve(upper, scope, depth + 1, classes),
         },
         Ty::Variable(variable, _) => {
             let bound = scope.get(variable).filter(|bound| bound.ty != *ty)?;
             resolve(&bound.ty, &bound.scope, depth + 1, classes)
         }
-        _ => Some(Bound { ty: ty.clone(), scope: scope.clone() }),
+        _ => Some(Bound {
+            ty: ty.clone(),
+            scope: scope.clone(),
+        }),
     }
 }
 
 fn is_open(argument: &Ty) -> bool {
-    let Ty::Wildcard(upper, lower) = argument else { return false };
+    let Ty::Wildcard(upper, lower) = argument else {
+        return false;
+    };
     lower.is_empty() && upper.first().is_none_or(|bound| name(bound) == OBJECT)
 }
 
@@ -63,7 +78,9 @@ impl Untyped<'_> {
     }
 
     fn untyped(&self, declared: &Ty, outer: &Rc<Scope>, depth: usize) -> bool {
-        let Some(Bound { ty, scope }) = resolve(declared, outer, 0, self.classes) else { return false };
+        let Some(Bound { ty, scope }) = resolve(declared, outer, 0, self.classes) else {
+            return false;
+        };
         if depth > DEPTH {
             return false;
         }
@@ -78,22 +95,31 @@ impl Untyped<'_> {
             return true;
         }
         let map = self.classes.assignable(&raw, MAP);
-        if !map && !CONTAINERS.iter().any(|container| self.classes.assignable(&raw, container)) {
+        if !map
+            && !CONTAINERS
+                .iter()
+                .any(|container| self.classes.assignable(&raw, container))
+        {
             return false;
         }
         let Ty::Parameterized(_, arguments) = &ty else {
-            return !self.classes.type_parameters(&raw).is_empty() || (self.project(&raw) && self.untyped_supertype(&raw, depth));
+            return !self.classes.type_parameters(&raw).is_empty()
+                || (self.project(&raw) && self.untyped_supertype(&raw, depth));
         };
         if map {
             return arguments.len() > MAP_VALUE && self.untyped(&arguments[MAP_VALUE], &scope, depth + 1);
         }
-        arguments.iter().any(|argument| self.untyped(argument, &scope, depth + 1))
+        arguments
+            .iter()
+            .any(|argument| self.untyped(argument, &scope, depth + 1))
     }
 
     fn untyped_supertype(&self, raw: &str, depth: usize) -> bool {
         let (superclass, mut supertypes) = self.classes.supertypes(raw);
         supertypes.extend(superclass);
-        supertypes.iter().any(|supertype| self.untyped(supertype, &Rc::default(), depth + 1))
+        supertypes
+            .iter()
+            .any(|supertype| self.untyped(supertype, &Rc::default(), depth + 1))
     }
 
     /// `projectTypes`: each project class the type holds, with the bindings of its type parameters.
@@ -102,7 +128,9 @@ impl Untyped<'_> {
     }
 
     fn collect(&self, declared: &Ty, outer: &Rc<Scope>, sink: &mut dyn FnMut(&str, Rc<Scope>), depth: usize) {
-        let Some(Bound { ty, scope }) = resolve(declared, outer, 0, self.classes) else { return };
+        let Some(Bound { ty, scope }) = resolve(declared, outer, 0, self.classes) else {
+            return;
+        };
         if depth > DEPTH {
             return;
         }
@@ -133,13 +161,21 @@ impl Untyped<'_> {
 
     fn bindings_of(&self, ty: &Ty, raw: &str, scope: &Rc<Scope>) -> Rc<Scope> {
         let mut bound = Scope::new();
-        let Ty::Parameterized(_, arguments) = ty else { return Rc::new(bound) };
+        let Ty::Parameterized(_, arguments) = ty else {
+            return Rc::new(bound);
+        };
         for ((parameter, declared), argument) in self.classes.parameters_of(raw).into_iter().zip(arguments) {
             let open = is_open(argument) && declared.first().is_some_and(|first| name(first) != OBJECT);
             let value = if open {
-                Bound { ty: declared[0].clone(), scope: Rc::default() }
+                Bound {
+                    ty: declared[0].clone(),
+                    scope: Rc::default(),
+                }
             } else {
-                Bound { ty: argument.clone(), scope: scope.clone() }
+                Bound {
+                    ty: argument.clone(),
+                    scope: scope.clone(),
+                }
             };
             bound.insert(parameter, value);
         }

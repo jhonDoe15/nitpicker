@@ -67,7 +67,11 @@ impl Package {
 
     /// The crate whose module tree holds the file, and the file's module path in it.
     pub fn home_of(&self, file: &Path) -> Option<(usize, Vec<String>)> {
-        let mut holding = self.crates.iter().enumerate().filter(|(_, held)| held.root.parent().is_some_and(|folder| file.starts_with(folder)));
+        let mut holding = self
+            .crates
+            .iter()
+            .enumerate()
+            .filter(|(_, held)| held.root.parent().is_some_and(|folder| file.starts_with(folder)));
         holding.find_map(|(index, held)| held.locate(file).map(|module| (index, module)))
     }
 }
@@ -82,7 +86,10 @@ pub(super) fn table(path: &Path) -> Option<Arc<Table>> {
     if let Some(found) = known.get(path) {
         return found.clone();
     }
-    let read = std::fs::read_to_string(path).ok().and_then(|text| toml::from_str::<Table>(&text).ok()).map(Arc::new);
+    let read = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| toml::from_str::<Table>(&text).ok())
+        .map(Arc::new);
     known.insert(path.to_path_buf(), read.clone());
     read
 }
@@ -100,7 +107,10 @@ pub fn at(directory: &Path) -> Option<Arc<Package>> {
 }
 
 pub fn assumed(file: &Path) -> Option<Arc<Package>> {
-    let source = file.ancestors().skip(1).find(|folder| folder.file_name().is_some_and(|name| name == SOURCE))?;
+    let source = file
+        .ancestors()
+        .skip(1)
+        .find(|folder| folder.file_name().is_some_and(|name| name == SOURCE))?;
     let directory = source.parent()?;
     let mut known = ASSUMED.lock().expect("package cache");
     let package = known.entry(directory.to_path_buf()).or_insert_with(|| {
@@ -159,14 +169,27 @@ fn read(directory: &Path, manifest: &Table) -> Option<Package> {
     let package = manifest.get(PACKAGE)?.as_table()?;
     let name = package.get("name")?.as_str()?.to_string();
     let shared = workspace(directory, package);
-    let edition = inherited(package.get("edition"), shared.as_ref(), "edition").and_then(Value::as_str).unwrap_or(FIRST_EDITION).to_string();
+    let edition = inherited(package.get("edition"), shared.as_ref(), "edition")
+        .and_then(Value::as_str)
+        .unwrap_or(FIRST_EDITION)
+        .to_string();
     let publish = inherited(package.get("publish"), shared.as_ref(), "publish");
-    let private = publish.is_some_and(|value| value.as_bool() == Some(false) || value.as_array().is_some_and(Vec::is_empty));
+    let private =
+        publish.is_some_and(|value| value.as_bool() == Some(false) || value.as_array().is_some_and(Vec::is_empty));
     let lock = Lock::of(shared.as_ref().map_or(directory, |found| found.root.as_path()));
     let dependencies = dependencies(directory, manifest, shared.as_ref(), &lock);
     let (roots, library) = roots(directory, manifest);
     let crates = roots.into_iter().map(Crate::new).collect();
-    Some(Package { directory: directory.to_path_buf(), name, edition, workspace: shared.map(|found| found.root), dependencies, crates, library, private })
+    Some(Package {
+        directory: directory.to_path_buf(),
+        name,
+        edition,
+        workspace: shared.map(|found| found.root),
+        dependencies,
+        crates,
+        library,
+        private,
+    })
 }
 
 /// A `[package]` field, or the `[workspace.package]` one when the field is `{ workspace = true }`.
@@ -184,14 +207,21 @@ fn inherits(field: &Table) -> bool {
 /// The workspace whose root lists the package: `package.workspace` when it names the root, else the first
 /// folder at or above the package with a `[workspace]` table, as Cargo looks for it.
 fn workspace(directory: &Path, package: &Table) -> Option<Shared> {
-    let named = package.get(WORKSPACE).and_then(Value::as_str).map(|root| normal(&directory.join(root)));
+    let named = package
+        .get(WORKSPACE)
+        .and_then(Value::as_str)
+        .map(|root| normal(&directory.join(root)));
     let candidates: Vec<PathBuf> = match named {
         Some(root) => vec![root],
         None => directory.ancestors().map(Path::to_path_buf).collect(),
     };
     for root in candidates {
-        let Some(manifest) = table(&root.join(MANIFEST)) else { continue };
-        let Some(listed) = manifest.get(WORKSPACE).and_then(Value::as_table) else { continue };
+        let Some(manifest) = table(&root.join(MANIFEST)) else {
+            continue;
+        };
+        let Some(listed) = manifest.get(WORKSPACE).and_then(Value::as_table) else {
+            continue;
+        };
         let inside = member(&root, listed, directory);
         return inside.then_some(Shared { root, manifest });
     }
@@ -204,13 +234,24 @@ fn member(root: &Path, listed: &Table, directory: &Path) -> bool {
     if directory == root {
         return true;
     }
-    let Ok(relative) = directory.strip_prefix(root) else { return false };
+    let Ok(relative) = directory.strip_prefix(root) else {
+        return false;
+    };
     let relative = relative.to_string_lossy().replace('\\', "/");
     let entries = |key: &str| -> Vec<String> {
-        let written = listed.get(key).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str);
-        written.map(|entry| entry.trim_start_matches("./").trim_end_matches('/').to_string()).collect()
+        let written = listed
+            .get(key)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str);
+        written
+            .map(|entry| entry.trim_start_matches("./").trim_end_matches('/').to_string())
+            .collect()
     };
-    let excluded = entries("exclude").iter().any(|entry| relative == *entry || relative.starts_with(&format!("{entry}/")));
+    let excluded = entries("exclude")
+        .iter()
+        .any(|entry| relative == *entry || relative.starts_with(&format!("{entry}/")));
     !excluded && entries("members").iter().any(|pattern| glob(pattern, &relative))
 }
 
@@ -218,7 +259,11 @@ fn member(root: &Path, listed: &Table, directory: &Path) -> bool {
 fn glob(pattern: &str, relative: &str) -> bool {
     let patterns: Vec<&str> = pattern.split('/').collect();
     let parts: Vec<&str> = relative.split('/').collect();
-    patterns.len() == parts.len() && patterns.iter().zip(&parts).all(|(pattern, part)| wild(pattern.as_bytes(), part.as_bytes()))
+    patterns.len() == parts.len()
+        && patterns
+            .iter()
+            .zip(&parts)
+            .all(|(pattern, part)| wild(pattern.as_bytes(), part.as_bytes()))
 }
 
 fn wild(pattern: &[u8], text: &[u8]) -> bool {
@@ -232,9 +277,19 @@ fn wild(pattern: &[u8], text: &[u8]) -> bool {
 }
 
 /// Every dependency of the manifest, those under `[target.'cfg(..)'.*]` included.
-fn dependencies(directory: &Path, manifest: &Table, shared: Option<&Shared>, lock: &Lock) -> HashMap<String, Dependency> {
+fn dependencies(
+    directory: &Path,
+    manifest: &Table,
+    shared: Option<&Shared>,
+    lock: &Lock,
+) -> HashMap<String, Dependency> {
     let mut found = HashMap::new();
-    let targets = manifest.get("target").and_then(Value::as_table).into_iter().flat_map(|targets| targets.values()).filter_map(Value::as_table);
+    let targets = manifest
+        .get("target")
+        .and_then(Value::as_table)
+        .into_iter()
+        .flat_map(|targets| targets.values())
+        .filter_map(Value::as_table);
     for holder in std::iter::once(manifest).chain(targets) {
         for key in DEPENDENCY_TABLES {
             for (name, written) in holder.get(*key).and_then(Value::as_table).into_iter().flatten() {
@@ -250,7 +305,10 @@ fn dependencies(directory: &Path, manifest: &Table, shared: Option<&Shared>, loc
 fn dependency(name: &str, written: &Value, directory: &Path, shared: Option<&Shared>, lock: &Lock) -> Dependency {
     let from_workspace = written.as_table().is_some_and(inherits);
     let (base, base_directory) = match shared.filter(|_| from_workspace) {
-        Some(found) => (found.section("dependencies").and_then(|listed| listed.get(name)), found.root.as_path()),
+        Some(found) => (
+            found.section("dependencies").and_then(|listed| listed.get(name)),
+            found.root.as_path(),
+        ),
         None => (Some(written), directory),
     };
     let field = |key: &str| base.and_then(|table| table.get(key)).and_then(Value::as_str);
@@ -261,15 +319,29 @@ fn dependency(name: &str, written: &Value, directory: &Path, shared: Option<&Sha
         features.extend(strings(Some(written), "features"));
     }
     let requirement = requirement.map(str::to_string);
-    let version = lock.version(&package, requirement.as_deref()).or_else(|| requirement.clone());
+    let version = lock
+        .version(&package, requirement.as_deref())
+        .or_else(|| requirement.clone());
     let elsewhere = ELSEWHERE.iter().any(|key| field(key).is_some());
     let path = field(PATH).map(|folder| normal(&base_directory.join(folder)));
-    Dependency { package, version, requirement, elsewhere, features, optional_features: Vec::new(), path }
+    Dependency {
+        package,
+        version,
+        requirement,
+        elsewhere,
+        features,
+        optional_features: Vec::new(),
+        path,
+    }
 }
 
 /// The features of a dependency that the package's own `[features]` name: `name/feature` or `name?/feature`.
 fn passed_on(manifest: &Table, dependency: &str) -> Vec<String> {
-    let groups = manifest.get("features").and_then(Value::as_table).into_iter().flat_map(|features| features.values());
+    let groups = manifest
+        .get("features")
+        .and_then(Value::as_table)
+        .into_iter()
+        .flat_map(|features| features.values());
     let entries = groups.filter_map(Value::as_array).flatten().filter_map(Value::as_str);
     let named = entries.filter_map(|entry| entry.split_once('/'));
     let named = named.filter(|(name, _)| name.trim_end_matches('?') == dependency);
@@ -278,18 +350,36 @@ fn passed_on(manifest: &Table, dependency: &str) -> Vec<String> {
 
 fn strings(table: Option<&Value>, key: &str) -> Vec<String> {
     let listed = table.and_then(|table| table.get(key)).and_then(Value::as_array);
-    listed.into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()
+    listed
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect()
 }
 
 /// Whether a file is built for `cargo test` alone: it is under `tests/` or a `[[test]]` target, and the package makes
 /// no library, binary, example or bench of it.
 pub fn for_tests(package: &Package, file: &Path) -> bool {
     let manifest = table(&package.directory.join(MANIFEST)).unwrap_or_default();
-    let is_file = |target: &Value| target.get(PATH).and_then(Value::as_str).is_some_and(|path| normal(&package.directory.join(path)) == file);
-    let listed = |key: &str| manifest.get(key).and_then(Value::as_array).is_some_and(|targets| targets.iter().any(is_file));
+    let is_file = |target: &Value| {
+        target
+            .get(PATH)
+            .and_then(Value::as_str)
+            .is_some_and(|path| normal(&package.directory.join(path)) == file)
+    };
+    let listed = |key: &str| {
+        manifest
+            .get(key)
+            .and_then(Value::as_array)
+            .is_some_and(|targets| targets.iter().any(is_file))
+    };
     let within = |folder: &str| file.starts_with(package.directory.join(folder));
-    let shipped = ["src/lib.rs", "src/main.rs", "src/bin", "examples", "benches"].into_iter().any(within);
-    let shipped = shipped || ["bin", "example", "bench"].into_iter().any(listed) || manifest.get("lib").is_some_and(is_file);
+    let shipped = ["src/lib.rs", "src/main.rs", "src/bin", "examples", "benches"]
+        .into_iter()
+        .any(within);
+    let shipped =
+        shipped || ["bin", "example", "bench"].into_iter().any(listed) || manifest.get("lib").is_some_and(is_file);
     !shipped && (within("tests") || listed("test"))
 }
 
@@ -297,20 +387,49 @@ pub fn for_tests(package: &Package, file: &Path) -> bool {
 /// examples and benches the manifest lists or the folders hold, `src/main.rs` and `build.rs`. The flag says
 /// whether the first is a library.
 fn roots(directory: &Path, manifest: &Table) -> (Vec<PathBuf>, bool) {
-    let written = |target: &Value| target.get(PATH).and_then(Value::as_str).map(|path| directory.join(path));
-    let library = manifest.get("lib").and_then(written).or_else(|| Some(directory.join("src/lib.rs"))).filter(|path| path.is_file());
+    let written = |target: &Value| {
+        target
+            .get(PATH)
+            .and_then(Value::as_str)
+            .map(|path| directory.join(path))
+    };
+    let library = manifest
+        .get("lib")
+        .and_then(written)
+        .or_else(|| Some(directory.join("src/lib.rs")))
+        .filter(|path| path.is_file());
     let mut found: Vec<PathBuf> = library.iter().cloned().collect();
     for key in TARGET_TABLES {
-        found.extend(manifest.get(*key).and_then(Value::as_array).into_iter().flatten().filter_map(written));
+        found.extend(
+            manifest
+                .get(*key)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(written),
+        );
     }
     found.push(directory.join("src/main.rs"));
     found.push(directory.join("build.rs"));
     for folder in TARGET_FOLDERS {
-        let mut entries: Vec<PathBuf> = std::fs::read_dir(directory.join(folder)).into_iter().flatten().flatten().map(|entry| entry.path()).collect();
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(directory.join(folder))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .collect();
         entries.sort();
-        found.extend(entries.into_iter().map(|entry| if entry.is_dir() { entry.join("main.rs") } else { entry }));
+        found.extend(
+            entries
+                .into_iter()
+                .map(|entry| if entry.is_dir() { entry.join("main.rs") } else { entry }),
+        );
     }
     let mut seen = HashSet::new();
-    found.retain(|path| path.extension().and_then(|extension| extension.to_str()) == Some("rs") && path.is_file() && seen.insert(normal(path)));
+    found.retain(|path| {
+        path.extension().and_then(|extension| extension.to_str()) == Some("rs")
+            && path.is_file()
+            && seen.insert(normal(path))
+    });
     (found.iter().map(|path| normal(path)).collect(), library.is_some())
 }

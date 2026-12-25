@@ -9,7 +9,9 @@ use oxc_ast::ast::{Expression, FormalParameter};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::GetSpan;
 
-const PER_ENTRY: [&str; 9] = ["map", "forEach", "flatMap", "filter", "some", "every", "find", "then", "reduce"];
+const PER_ENTRY: [&str; 9] = [
+    "map", "forEach", "flatMap", "filter", "some", "every", "find", "then", "reduce",
+];
 
 impl<'b> Reader<'_, 'b> {
     pub(super) fn name(&self, symbol: SymbolId, depth: usize) -> Texts {
@@ -17,7 +19,11 @@ impl<'b> Reader<'_, 'b> {
     }
 
     fn bound(&self, symbol: SymbolId, depth: usize) -> Texts {
-        if self.module.imported_symbol(symbol).is_some_and(|(source, name)| is_separator(&source, &name)) {
+        if self
+            .module
+            .imported_symbol(symbol)
+            .is_some_and(|(source, name)| is_separator(&source, &name))
+        {
             return vec![Text::fixed("/")];
         }
         if let Some(found) = self.of_import(symbol, |reader, value| reader.read(value, depth + 1)) {
@@ -43,11 +49,20 @@ impl<'b> Reader<'_, 'b> {
                 let declared = looped.or(declarator.init.as_ref());
                 let values = declared.into_iter().chain(assigned).chain(self.module.added(symbol));
                 let found = values.map(|value| self.read(value, depth));
-                found.chain(self.changed(symbol, None, depth)).reduce(both).unwrap_or_else(unknown)
+                found
+                    .chain(self.changed(symbol, None, depth))
+                    .reduce(both)
+                    .unwrap_or_else(unknown)
             }
             AstKind::FormalParameter(parameter) if assigned.is_empty() => {
-                let added = self.module.added(symbol).into_iter().map(|value| self.read(value, depth));
-                added.chain(self.changed(symbol, None, depth)).fold(self.parameter(id, parameter, symbol, depth), both)
+                let added = self
+                    .module
+                    .added(symbol)
+                    .into_iter()
+                    .map(|value| self.read(value, depth));
+                added
+                    .chain(self.changed(symbol, None, depth))
+                    .fold(self.parameter(id, parameter, symbol, depth), both)
             }
             _ => unknown(),
         }
@@ -75,7 +90,14 @@ impl<'b> Reader<'_, 'b> {
     pub(super) fn position(&self, id: NodeId, parameter: &FormalParameter) -> Option<(NodeId, usize)> {
         let above = self.module.function(id)?;
         let function = Function::of(self.module.kind(above))?;
-        Some((above, function.params().items.iter().position(|item| item.span == parameter.span)?))
+        Some((
+            above,
+            function
+                .params()
+                .items
+                .iter()
+                .position(|item| item.span == parameter.span)?,
+        ))
     }
 
     fn parameter(&self, id: NodeId, parameter: &'b FormalParameter<'b>, symbol: SymbolId, depth: usize) -> Texts {
@@ -97,7 +119,11 @@ impl<'b> Reader<'_, 'b> {
                 None => self.read(entries, depth),
             };
         }
-        let given = vec![Text::given(Slot { function: self.module.kind(function).span().start, index, key })];
+        let given = vec![Text::given(Slot {
+            function: self.module.kind(function).span().start,
+            index,
+            key,
+        })];
         match parameter.initializer.as_ref().filter(|_| is_plain) {
             Some(default) => both(given, self.read(default, depth)),
             None => given,
@@ -113,7 +139,11 @@ impl<'b> Reader<'_, 'b> {
             return None;
         };
         let name = member.property.name.as_str();
-        let is_callback = call.arguments.first()?.span().contains_inclusive(self.module.kind(function).span());
+        let is_callback = call
+            .arguments
+            .first()?
+            .span()
+            .contains_inclusive(self.module.kind(function).span());
         let position = usize::from(name == "reduce");
         (is_callback && PER_ENTRY.contains(&name) && index == position).then_some(&member.object)
     }

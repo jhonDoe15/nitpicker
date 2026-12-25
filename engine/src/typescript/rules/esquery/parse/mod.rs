@@ -7,13 +7,22 @@ mod literals;
 /// The selector, `Some(None)` for one of spaces alone, which esquery parses to no selector; `None` when it does not
 /// parse.
 pub fn parse(text: &str) -> Option<Option<Sel>> {
-    let mut parser = Parser { chars: text.chars().collect(), at: 0 };
+    let mut parser = Parser {
+        chars: text.chars().collect(),
+        at: 0,
+    };
     parser.spaces();
     let Some(mut list) = parser.selectors() else {
         return (parser.at == parser.chars.len()).then_some(None);
     };
     parser.spaces();
-    (parser.at == parser.chars.len()).then(|| Some(if list.len() == 1 { list.remove(0) } else { Sel::Matches(list) }))
+    (parser.at == parser.chars.len()).then(|| {
+        Some(if list.len() == 1 {
+            list.remove(0)
+        } else {
+            Sel::Matches(list)
+        })
+    })
 }
 
 pub(super) struct Parser {
@@ -21,7 +30,9 @@ pub(super) struct Parser {
     at: usize,
 }
 
-const NAME_STOPS: [char; 15] = [' ', '[', ']', ',', '(', ')', ':', '#', '!', '=', '>', '<', '~', '+', '.'];
+const NAME_STOPS: [char; 15] = [
+    ' ', '[', ']', ',', '(', ')', ':', '#', '!', '=', '>', '<', '~', '+', '.',
+];
 
 impl Parser {
     pub(super) fn peek(&self) -> Option<char> {
@@ -104,7 +115,11 @@ impl Parser {
             let right = parser.selector()?;
             Some(match op {
                 None => right,
-                Some(op) => Sel::Binary { op, left: Box::new((Sel::ExactNode, false)), right: Box::new((right, false)) },
+                Some(op) => Sel::Binary {
+                    op,
+                    left: Box::new((Sel::ExactNode, false)),
+                    right: Box::new((right, false)),
+                },
             })
         })
     }
@@ -112,7 +127,14 @@ impl Parser {
     fn selector(&mut self) -> Option<Sel> {
         let mut memo = self.sequence()?;
         while let Some((op, next)) = self.backtrack(|parser| Some((parser.binary_op()?, parser.sequence()?))) {
-            memo = (Sel::Binary { op, left: Box::new(memo), right: Box::new(next) }, false);
+            memo = (
+                Sel::Binary {
+                    op,
+                    left: Box::new(memo),
+                    right: Box::new(next),
+                },
+                false,
+            );
         }
         Some(memo.0)
     }
@@ -137,8 +159,14 @@ impl Parser {
         if self.eat("*") {
             return Some(Sel::Wildcard);
         }
-        let rules: [fn(&mut Self) -> Option<Sel>; 6] =
-            [Self::identifier, Self::attribute, Self::field, Self::wrapped, Self::child_index, Self::class];
+        let rules: [fn(&mut Self) -> Option<Sel>; 6] = [
+            Self::identifier,
+            Self::attribute,
+            Self::field,
+            Self::wrapped,
+            Self::child_index,
+            Self::class,
+        ];
         rules.into_iter().find_map(|rule| self.backtrack(rule))
     }
 
@@ -171,25 +199,58 @@ impl Parser {
         let typed = self.backtrack(|parser| {
             let name = parser.attribute_name()?;
             parser.spaces();
-            let op = if parser.eat("!=") { AttrOp::NotEqual } else if parser.eat("=") { AttrOp::Equal } else { return None };
+            let op = if parser.eat("!=") {
+                AttrOp::NotEqual
+            } else if parser.eat("=") {
+                AttrOp::Equal
+            } else {
+                return None;
+            };
             parser.spaces();
-            let value = parser.backtrack(Self::type_value).or_else(|| parser.backtrack(Self::regex))?;
-            Some(Sel::Attribute { name, op: Some(op), value: Some(value) })
-        });
-        typed.or_else(|| {
-            self.backtrack(|parser| {
-                let name = parser.attribute_name()?;
-                parser.spaces();
-                let op = parser.compare_op()?;
-                parser.spaces();
-                let value = [Self::string, Self::number, Self::path].into_iter().find_map(|rule| parser.backtrack(rule))?;
-                Some(Sel::Attribute { name, op: Some(op), value: Some(value) })
+            let value = parser
+                .backtrack(Self::type_value)
+                .or_else(|| parser.backtrack(Self::regex))?;
+            Some(Sel::Attribute {
+                name,
+                op: Some(op),
+                value: Some(value),
             })
-        }).or_else(|| self.backtrack(|parser| Some(Sel::Attribute { name: parser.attribute_name()?, op: None, value: None })))
+        });
+        typed
+            .or_else(|| {
+                self.backtrack(|parser| {
+                    let name = parser.attribute_name()?;
+                    parser.spaces();
+                    let op = parser.compare_op()?;
+                    parser.spaces();
+                    let value = [Self::string, Self::number, Self::path]
+                        .into_iter()
+                        .find_map(|rule| parser.backtrack(rule))?;
+                    Some(Sel::Attribute {
+                        name,
+                        op: Some(op),
+                        value: Some(value),
+                    })
+                })
+            })
+            .or_else(|| {
+                self.backtrack(|parser| {
+                    Some(Sel::Attribute {
+                        name: parser.attribute_name()?,
+                        op: None,
+                        value: None,
+                    })
+                })
+            })
     }
 
     fn compare_op(&mut self) -> Option<AttrOp> {
-        let ops = [("!=", AttrOp::NotEqual), (">=", AttrOp::AtLeast), ("<=", AttrOp::AtMost), ("=", AttrOp::Equal)];
+        let ops = [
+            ("!=", AttrOp::NotEqual),
+            (">=", AttrOp::AtLeast),
+            ("<=", AttrOp::AtMost),
+            ("=", AttrOp::Equal),
+        ];
         if let Some((_, op)) = ops.into_iter().find(|(token, _)| self.eat(token)) {
             return Some(op);
         }
@@ -205,12 +266,20 @@ impl Parser {
     }
 
     fn wrapped(&mut self) -> Option<Sel> {
-        for (token, make) in [(":not(", Sel::Not as fn(Vec<Sel>) -> Sel), (":matches(", Sel::Matches), (":is(", Sel::Matches)] {
+        for (token, make) in [
+            (":not(", Sel::Not as fn(Vec<Sel>) -> Sel),
+            (":matches(", Sel::Matches),
+            (":is(", Sel::Matches),
+        ] {
             if let Some(found) = self.backtrack(|parser| parser.inside(token, Self::selectors).map(make)) {
                 return Some(found);
             }
         }
-        self.backtrack(|parser| parser.inside(":has(", |inner| inner.list_of(Self::has_selector)).map(Sel::Has))
+        self.backtrack(|parser| {
+            parser
+                .inside(":has(", |inner| inner.list_of(Self::has_selector))
+                .map(Sel::Has)
+        })
     }
 
     fn inside(&mut self, token: &str, list: impl FnOnce(&mut Self) -> Option<Vec<Sel>>) -> Option<Vec<Sel>> {
@@ -239,7 +308,10 @@ impl Parser {
                 let digits: String = parser.chars[start..parser.at].iter().collect();
                 parser.spaces();
                 let index = digits.parse::<f64>().ok()?;
-                parser.eat(")").then_some(Sel::Nth { index: index as i64, last })
+                parser.eat(")").then_some(Sel::Nth {
+                    index: index as i64,
+                    last,
+                })
             });
             if found.is_some() {
                 return found;
@@ -253,4 +325,3 @@ impl Parser {
         self.name().map(Sel::Class)
     }
 }
-

@@ -5,15 +5,67 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 const STOPWORDS: &[&str] = &[
-    "a", "an", "the", "this", "that", "of", "for", "to", "in", "on", "by", "with", "and", "or", "is", "are", "be", "it", "its", "get", "gets", "set", "sets",
-    "return", "returns", "function", "method", "component", "hook", "class", "type", "value", "given", "new", "current", "specified", "provided",
+    "a",
+    "an",
+    "the",
+    "this",
+    "that",
+    "of",
+    "for",
+    "to",
+    "in",
+    "on",
+    "by",
+    "with",
+    "and",
+    "or",
+    "is",
+    "are",
+    "be",
+    "it",
+    "its",
+    "get",
+    "gets",
+    "set",
+    "sets",
+    "return",
+    "returns",
+    "function",
+    "method",
+    "component",
+    "hook",
+    "class",
+    "type",
+    "value",
+    "given",
+    "new",
+    "current",
+    "specified",
+    "provided",
 ];
 const SUFFIXES: [(&str, &str); 4] = [("ing", "e"), ("ed", "e"), ("es", ""), ("s", "")];
 const MIN_STEM_LENGTH: usize = 3;
 const NAMED_TAGS: &[&str] = &["param", "arg", "argument", "prop", "property", "template", "typeparam"];
-const SECTION_TAGS: &[&str] = &["example", "param", "arg", "argument", "return", "returns", "throws", "exception"];
+const SECTION_TAGS: &[&str] = &[
+    "example",
+    "param",
+    "arg",
+    "argument",
+    "return",
+    "returns",
+    "throws",
+    "exception",
+];
 const THROWS_TAGS: &[&str] = &["throws", "exception"];
-const METADATA_TAGS: &[&str] = &["author", "since", "version", "see", "serial", "serialfield", "serialdata"];
+const METADATA_TAGS: &[&str] = &[
+    "author",
+    "since",
+    "version",
+    "see",
+    "serial",
+    "serialfield",
+    "serialdata",
+];
 pub const MAX_DESCRIPTION_LINES: usize = 10;
 pub const MAX_TYPE_DESCRIPTION_LINES: usize = 20;
 
@@ -24,7 +76,10 @@ static DIGIT_LETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new("([0-9])([A-Z
 static INLINE_TAG: LazyLock<Regex> = LazyLock::new(|| {
     let space = &crate::typescript::rules::urls::values::SPACE;
     let inner = &space[1..space.len() - 1];
-    Regex::new(&format!(r"\{{@[0-9A-Za-z_]+(?-u:\b){space}*((?:[^{inner}}}][^}}]*)?)\}}")).expect("pattern")
+    Regex::new(&format!(
+        r"\{{@[0-9A-Za-z_]+(?-u:\b){space}*((?:[^{inner}}}][^}}]*)?)\}}"
+    ))
+    .expect("pattern")
 });
 
 pub enum Problem {
@@ -46,24 +101,39 @@ pub fn block_tag(line: &str) -> Option<&str> {
     if !rest.starts_with(|character: char| character.is_ascii_alphabetic()) {
         return None;
     }
-    let length = rest.find(|character: char| !(is_word_byte(character) || character == '-')).unwrap_or(rest.len());
+    let length = rest
+        .find(|character: char| !(is_word_byte(character) || character == '-'))
+        .unwrap_or(rest.len());
     let after = rest[length..].chars().next();
-    after.is_none_or(|character| is_space(character) || character == '{').then(|| &line[..=length])
+    after
+        .is_none_or(|character| is_space(character) || character == '{')
+        .then(|| &line[..=length])
 }
 
 fn is_tag_section(line: &str) -> bool {
-    let Some(rest) = line.strip_prefix('@') else { return false };
-    let length = rest.find(|character: char| !is_word_byte(character) && character != '-').unwrap_or(rest.len());
+    let Some(rest) = line.strip_prefix('@') else {
+        return false;
+    };
+    let length = rest
+        .find(|character: char| !is_word_byte(character) && character != '-')
+        .unwrap_or(rest.len());
     SECTION_TAGS.contains(&rest[..length].to_ascii_lowercase().as_str())
 }
 
 fn starts_block_tag(line: &str) -> bool {
-    let Some(rest) = line.strip_prefix('@') else { return false };
+    let Some(rest) = line.strip_prefix('@') else {
+        return false;
+    };
     if !rest.starts_with(|character: char| character.is_ascii_alphabetic()) {
         return false;
     }
-    let length = rest.find(|character: char| !(is_word_byte(character) || character == '-')).unwrap_or(rest.len());
-    rest[length..].chars().next().is_none_or(|character| is_space(character) || character == '{' || character == '[')
+    let length = rest
+        .find(|character: char| !(is_word_byte(character) || character == '-'))
+        .unwrap_or(rest.len());
+    rest[length..]
+        .chars()
+        .next()
+        .is_none_or(|character| is_space(character) || character == '{' || character == '[')
 }
 
 fn is_bullet(line: &str) -> bool {
@@ -83,17 +153,32 @@ fn is_fence(line: &str) -> bool {
 /// `/^\s*\*+/u` taken off, then trimmed.
 fn unmarked(raw: &str) -> &str {
     let spaced = raw.trim_start_matches(is_space);
-    let line = if spaced.starts_with('*') { spaced.trim_start_matches('*') } else { raw };
+    let line = if spaced.starts_with('*') {
+        spaced.trim_start_matches('*')
+    } else {
+        raw
+    };
     js_trim(line)
 }
 
 fn lines_of(text: &str, marked: bool) -> Vec<&str> {
-    text.split('\n').map(|raw| if marked { unmarked(raw) } else { js_trim(raw) }).collect()
+    text.split('\n')
+        .map(|raw| if marked { unmarked(raw) } else { js_trim(raw) })
+        .collect()
 }
 
 fn paired_fences(lines: &[&str]) -> Vec<bool> {
-    let fences: Vec<usize> = lines.iter().enumerate().filter(|(_, line)| is_fence(js_trim(line))).map(|(index, _)| index).collect();
-    let kept = if fences.len() % 2 == 0 { &fences[..] } else { &fences[..fences.len() - 1] };
+    let fences: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| is_fence(js_trim(line)))
+        .map(|(index, _)| index)
+        .collect();
+    let kept = if fences.len() % 2 == 0 {
+        &fences[..]
+    } else {
+        &fences[..fences.len() - 1]
+    };
     let mut paired = vec![false; lines.len()];
     for index in kept {
         paired[*index] = true;
@@ -146,7 +231,9 @@ fn tag_content(line: &str) -> String {
     if !named {
         return content;
     }
-    let length = if content.starts_with('[') && let Some(close) = content.find(']') {
+    let length = if content.starts_with('[')
+        && let Some(close) = content.find(']')
+    {
         close + 1
     } else {
         content.find(is_space).unwrap_or(content.len())
@@ -171,7 +258,11 @@ pub fn tags_have_content(text: &str) -> bool {
         if starts_tag {
             counted = !is_metadata_tag(line);
         }
-        let content = if starts_tag { tag_content(line) } else { (*line).to_string() };
+        let content = if starts_tag {
+            tag_content(line)
+        } else {
+            (*line).to_string()
+        };
         if counted && content.chars().any(is_word_byte) {
             return true;
         }
@@ -184,7 +275,11 @@ fn words_of(text: &str) -> Vec<String> {
     let spaced = CAPITALS.replace_all(&spaced, "$1 $2");
     let spaced = LETTER_DIGIT.replace_all(&spaced, "$1 $2");
     let spaced = DIGIT_LETTER.replace_all(&spaced, "$1 $2");
-    spaced.split(|character: char| !character.is_ascii_alphanumeric()).filter(|word| !word.is_empty()).map(str::to_ascii_lowercase).collect()
+    spaced
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect()
 }
 
 fn stem_variants(word: &str) -> Vec<String> {
@@ -210,7 +305,10 @@ fn restates_name(lines: &[String], name: &str) -> bool {
     let description = words_of(&without_inline_tags(&lines.join(" ")));
     let stems: std::collections::HashSet<String> = words_of(name).iter().flat_map(|word| stem_variants(word)).collect();
     !description.is_empty()
-        && description.iter().filter(|word| !STOPWORDS.contains(&word.as_str())).all(|word| stem_variants(word).iter().any(|variant| stems.contains(variant)))
+        && description
+            .iter()
+            .filter(|word| !STOPWORDS.contains(&word.as_str()))
+            .all(|word| stem_variants(word).iter().any(|variant| stems.contains(variant)))
 }
 
 fn prose_count(lines: &[String]) -> usize {
@@ -243,6 +341,10 @@ pub fn problem(name: Option<&str>, lines: &[String], detailed: bool, type_level:
         return Some(Problem::Restating(name.to_string()));
     }
     let counted = prose_count(lines);
-    let limit = if type_level { MAX_TYPE_DESCRIPTION_LINES } else { MAX_DESCRIPTION_LINES };
+    let limit = if type_level {
+        MAX_TYPE_DESCRIPTION_LINES
+    } else {
+        MAX_DESCRIPTION_LINES
+    };
     (counted > limit).then_some(Problem::Long { lines: counted, limit })
 }

@@ -7,13 +7,13 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::handlers::walk::enclosing_function;
 use crate::typescript::rules::patterns::syntax::PickedOperands;
 use crate::typescript::rules::security_values::resolve_constant;
+use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_runtime::production_runtime::first_token;
 use crate::typescript::rules::urls::values::{last_name_of, source};
 use regex::Regex;
 use std::sync::LazyLock;
-use crate::typescript::rules::support::nodes::unwrap;
 
 const RULE: &str = "no-slash-only-redirect-guard";
 const SLASH_ONLY: &str = "A target that starts with `/` can still be `//host` or `/\\host`, which browsers treat as another site. Resolve it against a fixed origin and compare the origin back (`new URL(value, base).origin === base`), or allow only exact paths.";
@@ -27,7 +27,8 @@ static TARGET_NAME: LazyLock<Regex> = LazyLock::new(|| {
         .expect("pattern")
 });
 static DOUBLE_SLASH_CHECK: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)['"`]//['"`]|startsWith\(['"`]//|['"`]\\{2,}['"`]|%2f|%5c|\\/\\/|\(\?!|\[\^/|\[\^\\/"#).expect("pattern")
+    Regex::new(r#"(?i)['"`]//['"`]|startsWith\(['"`]//|['"`]\\{2,}['"`]|%2f|%5c|\\/\\/|\(\?!|\[\^/|\[\^\\/"#)
+        .expect("pattern")
 });
 static HELPER_CHECK: LazyLock<fancy_regex::Regex> = LazyLock::new(|| {
     let pattern = r"(?i)(?<!W)(?:isSafe|isValid|isAllowed|isLocal|isRelative|sanitiz|safeRedirect|validateRedirect)W*\(|new URL\(|\.origin(?!W)";
@@ -42,7 +43,9 @@ struct Check<'c, 'a, 's> {
 
 impl<'s> Check<'_, '_, 's> {
     fn scope_text(&self, node: Node) -> &str {
-        enclosing_function(node).map_or(&self.text[first_token(self.text)..], |function| source(self.text, function))
+        enclosing_function(node).map_or(&self.text[first_token(self.text)..], |function| {
+            source(self.text, function)
+        })
     }
 
     fn flows_target(&self, node: Node, target: &str) -> bool {
@@ -54,7 +57,10 @@ impl<'s> Check<'_, '_, 's> {
     }
 
     fn uses_target(&self, region: Node, target: &str) -> bool {
-        region.descendants().into_iter().any(|node| self.flows_target(node, target))
+        region
+            .descendants()
+            .into_iter()
+            .any(|node| self.flows_target(node, target))
             || (!region.is("BlockStatement") && source(self.text, region).contains(target))
     }
 
@@ -73,7 +79,12 @@ impl<'s> Check<'_, '_, 's> {
     }
 
     fn pathname_sink(&self, node: Node<'s>) -> Option<Node<'s>> {
-        let argument = node.list("arguments").first().copied().flatten().filter(|argument| !argument.is("SpreadElement"))?;
+        let argument = node
+            .list("arguments")
+            .first()
+            .copied()
+            .flatten()
+            .filter(|argument| !argument.is("SpreadElement"))?;
         if !is_sink(node) {
             return None;
         }
@@ -81,25 +92,40 @@ impl<'s> Check<'_, '_, 's> {
         while let Some(left) = leading.node("left").filter(|_| leading.is("BinaryExpression")) {
             leading = left;
         }
-        let first = if leading.is("TemplateLiteral") { leading.nodes("expressions").first().copied()? } else { leading };
+        let first = if leading.is("TemplateLiteral") {
+            leading.nodes("expressions").first().copied()?
+        } else {
+            leading
+        };
         let value = unwrap(first, &ASSERTION_FORMS);
         let pathname = value.node("property").and_then(|property| property.name()).as_deref() == Some("pathname");
         if !value.is("MemberExpression") || !pathname {
             return None;
         }
         let parsed = resolve_constant(self.scopes, value.node("object"))?;
-        let url = parsed.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("URL"));
+        let url = parsed
+            .node("callee")
+            .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("URL"));
         (parsed.is("NewExpression") && url && !parsed.list("arguments").is_empty()).then_some(argument)
     }
 }
 
 fn guards_in<'s>(guards: &mut PickedOperands<'s, Node<'s>>, test: Option<Node<'s>>) -> Vec<(Node<'s>, Node<'s>)> {
     let Some(test) = test else { return Vec::new() };
-    guards.of(test).into_iter().map(|(part, target)| (target, part)).collect()
+    guards
+        .of(test)
+        .into_iter()
+        .map(|(part, target)| (target, part))
+        .collect()
 }
 
 fn statements_after(node: Node) -> Vec<Node> {
-    let Some(holder) = node.parent().filter(|holder| holder.is("BlockStatement") || holder.is("Program")) else { return Vec::new() };
+    let Some(holder) = node
+        .parent()
+        .filter(|holder| holder.is("BlockStatement") || holder.is("Program"))
+    else {
+        return Vec::new();
+    };
     let body = holder.nodes("body");
     let index = body.iter().position(|item| *item == node).map_or(0, |index| index + 1);
     body[index..].to_vec()
@@ -107,7 +133,10 @@ fn statements_after(node: Node) -> Vec<Node> {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let state = Check { scopes, text: context.file.text };
+    let state = Check {
+        scopes,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
     let mut guards = PickedOperands::new("&&", slash_guard_target);
     for node in view.nodes() {
@@ -116,7 +145,9 @@ pub fn check(context: &mut Context) {
                 if let Some(consequent) = node.node("consequent") {
                     state.guarded(&guards_in(&mut guards, node.node("test")), consequent, &mut found);
                 }
-                let test = node.node("test").filter(|test| test.is("UnaryExpression") && test.text("operator").as_deref() == Some("!"));
+                let test = node
+                    .node("test")
+                    .filter(|test| test.is("UnaryExpression") && test.text("operator").as_deref() == Some("!"));
                 if let Some(test) = test {
                     let inner = guards_in(&mut guards, test.node("argument"));
                     for statement in statements_after(node) {
@@ -137,7 +168,12 @@ pub fn check(context: &mut Context) {
             "CallExpression" => {
                 let scope = state.scope_text(node);
                 let reported = SAME_ORIGIN_CHECK.is_match(scope) && !DOUBLE_SLASH_CHECK.is_match(scope);
-                found.extend(state.pathname_sink(node).filter(|_| reported).map(|argument| (argument, PATHNAME)));
+                found.extend(
+                    state
+                        .pathname_sink(node)
+                        .filter(|_| reported)
+                        .map(|argument| (argument, PATHNAME)),
+                );
             }
             _ => {}
         }

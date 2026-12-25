@@ -14,7 +14,8 @@ pub struct Token {
 }
 
 /// JavaScript's `\s`: the Zs space separators, the ASCII controls, the line terminators and the byte order mark.
-const JS_SPACE: &str = r"\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
+const JS_SPACE: &str =
+    r"\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
 
 fn patterns() -> &'static [(&'static str, Regex); 4] {
     static PATTERNS: OnceLock<[(&'static str, Regex); 4]> = OnceLock::new();
@@ -42,18 +43,24 @@ fn patterns() -> &'static [(&'static str, Regex); 4] {
 fn is_js_space(character: char) -> bool {
     matches!(
         character,
-        '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}'
-            | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}'
+        '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}'
     )
 }
 
 fn next_non_space(source: &str, at: usize) -> Option<usize> {
-    source.get(at..)?.char_indices().find(|(_, character)| !is_js_space(*character)).map(|(offset, _)| at + offset)
+    source
+        .get(at..)?
+        .char_indices()
+        .find(|(_, character)| !is_js_space(*character))
+        .map(|(offset, _)| at + offset)
 }
 
 /// The end of a `/* */` comment: Java comments do not nest.
 fn block_comment_end(source: &str, index: usize) -> usize {
-    source[index + 2..].find("*/").map_or(source.len(), |offset| index + 2 + offset + 2)
+    source[index + 2..]
+        .find("*/")
+        .map_or(source.len(), |offset| index + 2 + offset + 2)
 }
 
 /// The end of a string literal or text block that starts at `index`. A plain string ends at its closing quote, or
@@ -103,9 +110,16 @@ pub fn tokenize(source: &str) -> Vec<Token> {
     while let Some(index) = next_non_space(source, at) {
         let (kind, end) = next_token(source, index);
         if kind != "comment" {
-            line += source.as_bytes()[counted..index].iter().filter(|byte| **byte == b'\n').count();
+            line += source.as_bytes()[counted..index]
+                .iter()
+                .filter(|byte| **byte == b'\n')
+                .count();
             counted = index;
-            tokens.push(Token { text: source[index..end].to_string(), kind, line });
+            tokens.push(Token {
+                text: source[index..end].to_string(),
+                kind,
+                line,
+            });
         }
         at = end;
     }

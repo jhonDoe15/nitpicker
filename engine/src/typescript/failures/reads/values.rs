@@ -38,7 +38,14 @@ impl Value {
     }
 
     pub fn of(kind: Kind, own: bool) -> Value {
-        Value { kind, own, rebuilt: None, made: None, tells: false, is_cut: false }
+        Value {
+            kind,
+            own,
+            rebuilt: None,
+            made: None,
+            tells: false,
+            is_cut: false,
+        }
     }
 
     pub fn empty(empty: Empty, own: bool) -> Value {
@@ -50,7 +57,10 @@ impl Value {
     }
 
     pub fn rebuilt(rebuilt: Rebuilt) -> Value {
-        Value { rebuilt: Some(rebuilt), ..Value::unknown() }
+        Value {
+            rebuilt: Some(rebuilt),
+            ..Value::unknown()
+        }
     }
 
     pub fn is_missing(&self) -> bool {
@@ -92,7 +102,10 @@ impl Value {
             Kind::Unknown | Kind::Several(_) => Kind::Unknown,
         };
         let own = self.own && kind != Kind::Unknown;
-        Value { made: self.made, ..Value::of(kind, own) }
+        Value {
+            made: self.made,
+            ..Value::of(kind, own)
+        }
     }
 
     /// What is left when two ways through the code meet.

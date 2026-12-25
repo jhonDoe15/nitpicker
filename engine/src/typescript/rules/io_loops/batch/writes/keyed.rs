@@ -21,8 +21,16 @@ impl TypeormWrite<'_> {
     /// The call with the key replaced by `In(part)`.
     pub fn call_text(&self, text: &str, part: &str) -> String {
         let name = &self.key_name;
-        let replacement = if self.whole { format!("{{ {name}: In({part}) }}") } else { format!("{name}: In({part})") };
-        spliced(text, (self.call.start(), self.call.end()), &[((self.replaced.start(), self.replaced.end()), replacement)])
+        let replacement = if self.whole {
+            format!("{{ {name}: In({part}) }}")
+        } else {
+            format!("{name}: In({part})")
+        };
+        spliced(
+            text,
+            (self.call.start(), self.call.end()),
+            &[((self.replaced.start(), self.replaced.end()), replacement)],
+        )
     }
 }
 
@@ -33,13 +41,25 @@ impl<'v> Ask<'_, '_, 'v> {
         }
         if argument.is("ObjectExpression") {
             let keyed = self.keyed_where(site.found, &site.repeated, Some(argument))?;
-            return Some(TypeormWrite { key_expression: keyed.key_expression, call: site.call, replaced: keyed.key_property, key_name: keyed.key_name, whole: false });
+            return Some(TypeormWrite {
+                key_expression: keyed.key_expression,
+                call: site.call,
+                replaced: keyed.key_property,
+                key_name: keyed.key_name,
+                whole: false,
+            });
         }
         if !is_item_chain(argument, &site.found.item) {
             return None;
         }
         let key_name = self.types.borrow_mut().primary_property(site.orm.entity.as_ref()?)?;
-        Some(TypeormWrite { key_expression: argument, call: site.call, replaced: argument, key_name, whole: true })
+        Some(TypeormWrite {
+            key_expression: argument,
+            call: site.call,
+            replaced: argument,
+            key_name,
+            whole: true,
+        })
     }
 
     /// `typeormWrite`.
@@ -64,9 +84,12 @@ impl<'v> Ask<'_, '_, 'v> {
             return None;
         }
         let keyed = self.keyed_of(site, argument);
-        let column = keyed.as_ref().and_then(|keyed| self.key_column(site.orm, &keyed.key_name));
+        let column = keyed
+            .as_ref()
+            .and_then(|keyed| self.key_column(site.orm, &keyed.key_name));
         let data = arguments.get(1).copied().flatten();
-        let data_fits = data.is_none_or(|data| !data.is("SpreadElement") && is_invariant(self.scopes, data, &site.repeated));
+        let data_fits =
+            data.is_none_or(|data| !data.is("SpreadElement") && is_invariant(self.scopes, data, &site.repeated));
         let (keyed, column) = (keyed?, column?);
         let fits = data_fits && column.comparable && Some(column.scalar) == self.scalar_of(keyed.key_expression);
         fits.then_some(keyed)

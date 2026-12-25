@@ -1,6 +1,9 @@
 //! `relation-shapes.mts`: the relations a decorator, an `EntitySchema` or a MikroORM property builder maps, with
 //! their `eager` and `cascade` options.
-use super::orm_bindings::{Orm, imported_name, imports_orm, merged_properties, object_of, orm_of, properties_of, static_key_name, value_of, Properties};
+use super::orm_bindings::{
+    Orm, Properties, imported_name, imports_orm, merged_properties, object_of, orm_of, properties_of, static_key_name,
+    value_of,
+};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -60,7 +63,11 @@ fn schema_kind_named(name: &str) -> Option<RelationKind> {
 fn cascade_values<'s>(scopes: &Scopes<'_, 's>, expression: Node<'s>) -> Vec<Node<'s>> {
     let value = value_of(scopes, expression);
     if value.is("ArrayExpression") {
-        return value.nodes("elements").into_iter().map(|element| value_of(scopes, element)).collect();
+        return value
+            .nodes("elements")
+            .into_iter()
+            .map(|element| value_of(scopes, element))
+            .collect();
     }
     vec![value]
 }
@@ -70,19 +77,39 @@ fn is_true<'s>(scopes: &Scopes<'_, 's>, expression: Node<'s>) -> bool {
     value.is("Literal") && value.get("value") == Value::Bool(true)
 }
 
-fn from_properties<'s>(scopes: &Scopes<'_, 's>, orm: Orm, kind: RelationKind, properties: &Properties<'s>) -> Relation<'s> {
-    let eager = properties.get(EAGER).filter(|eager| eager.node("value").is_some_and(|value| is_true(scopes, value)));
+fn from_properties<'s>(
+    scopes: &Scopes<'_, 's>,
+    orm: Orm,
+    kind: RelationKind,
+    properties: &Properties<'s>,
+) -> Relation<'s> {
+    let eager = properties
+        .get(EAGER)
+        .filter(|eager| eager.node("value").is_some_and(|value| is_true(scopes, value)));
     let cascade = properties.get("cascade").map(|cascade| Cascade {
         node: cascade,
-        values: cascade.node("value").map(|value| cascade_values(scopes, value)).unwrap_or_default(),
+        values: cascade
+            .node("value")
+            .map(|value| cascade_values(scopes, value))
+            .unwrap_or_default(),
     });
-    Relation { orm, kind, eager, cascade }
+    Relation {
+        orm,
+        kind,
+        eager,
+        cascade,
+    }
 }
 
 fn decorator_relation<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Relation<'s>> {
     let (orm, name) = orm_of(scopes, call.node("callee")?, &DECORATOR_NAMES)?;
     let kind = decorator_kind(&name)?;
-    Some(from_properties(scopes, orm, kind, &merged_properties(scopes, &call.nodes("arguments"))))
+    Some(from_properties(
+        scopes,
+        orm,
+        kind,
+        &merged_properties(scopes, &call.nodes("arguments")),
+    ))
 }
 
 fn template_text(value: Node) -> Option<String> {
@@ -113,7 +140,10 @@ fn schema_entries<'s>(scopes: &Scopes<'_, 's>, orm: Orm, schema: Option<Node<'s>
         Orm::Sequelize => return Vec::new(),
     };
     let container = properties_of(scopes, object_of(scopes, schema)).get(container);
-    let entries = properties_of(scopes, object_of(scopes, container.and_then(|container| container.node("value"))));
+    let entries = properties_of(
+        scopes,
+        object_of(scopes, container.and_then(|container| container.node("value"))),
+    );
     entries
         .values()
         .filter_map(|entry| {
@@ -126,7 +156,9 @@ fn schema_entries<'s>(scopes: &Scopes<'_, 's>, orm: Orm, schema: Option<Node<'s>
 }
 
 fn schema_relations<'s>(scopes: &Scopes<'_, 's>, expression: Node<'s>) -> Vec<Relation<'s>> {
-    let Some(callee) = expression.node("callee") else { return Vec::new() };
+    let Some(callee) = expression.node("callee") else {
+        return Vec::new();
+    };
     match orm_of(scopes, callee, &["EntitySchema"]) {
         Some((orm, _)) => schema_entries(scopes, orm, expression.nodes("arguments").first().copied()),
         None => Vec::new(),
@@ -134,7 +166,9 @@ fn schema_relations<'s>(scopes: &Scopes<'_, 's>, expression: Node<'s>) -> Vec<Re
 }
 
 fn member_call_name(call: Node) -> Option<String> {
-    let callee = call.node("callee").filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"))?;
+    let callee = call
+        .node("callee")
+        .filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"))?;
     static_key_name(callee)
 }
 
@@ -161,10 +195,23 @@ fn builder_relation<'s>(scopes: &Scopes<'_, 's>, program: Node<'s>, call: Node<'
     let node = callee.node("property")?;
     if option == EAGER {
         let eager = arguments.first().is_none_or(|first| is_true(scopes, *first));
-        return Some(Relation { orm: Orm::MikroOrm, kind, eager: eager.then_some(node), cascade: None });
+        return Some(Relation {
+            orm: Orm::MikroOrm,
+            kind,
+            eager: eager.then_some(node),
+            cascade: None,
+        });
     }
-    let values = arguments.iter().flat_map(|argument| cascade_values(scopes, *argument)).collect();
-    Some(Relation { orm: Orm::MikroOrm, kind, eager: None, cascade: Some(Cascade { node, values }) })
+    let values = arguments
+        .iter()
+        .flat_map(|argument| cascade_values(scopes, *argument))
+        .collect();
+    Some(Relation {
+        orm: Orm::MikroOrm,
+        kind,
+        eager: None,
+        cascade: Some(Cascade { node, values }),
+    })
 }
 
 /// `relationsAt`: the relations a call or `new` expression maps.
@@ -172,7 +219,10 @@ pub fn relations_at<'s>(scopes: &Scopes<'_, 's>, program: Node<'s>, node: Node<'
     if node.is("NewExpression") {
         return schema_relations(scopes, node);
     }
-    decorator_relation(scopes, node).into_iter().chain(builder_relation(scopes, program, node)).collect()
+    decorator_relation(scopes, node)
+        .into_iter()
+        .chain(builder_relation(scopes, program, node))
+        .collect()
 }
 
 fn literal_string(value: Node) -> String {
@@ -181,7 +231,9 @@ fn literal_string(value: Node) -> String {
         Value::Number(number) if number.fract() == 0.0 && number.abs() < 1e21 => format!("{}", number as i64),
         Value::Number(number) => number.to_string(),
         Value::Text(..) => value.text("value").map(|text| text.into_owned()).unwrap_or_default(),
-        _ if value.get("bigint") != Value::Null => value.text("bigint").map(|text| text.into_owned()).unwrap_or_default(),
+        _ if value.get("bigint") != Value::Null => {
+            value.text("bigint").map(|text| text.into_owned()).unwrap_or_default()
+        }
         _ if value.get("regex") != Value::Null => value.text("raw").map(|text| text.into_owned()).unwrap_or_default(),
         _ => "null".to_string(),
     }
@@ -196,5 +248,9 @@ pub fn cascade_name<'s>(scopes: &Scopes<'_, 's>, value: Node<'s>) -> Option<Stri
         return None;
     }
     let object = value.node("object")?;
-    if imported_name(scopes, object, Orm::MikroOrm).as_deref() == Some("Cascade") { static_key_name(value).map(|name| name.to_lowercase()) } else { None }
+    if imported_name(scopes, object, Orm::MikroOrm).as_deref() == Some("Cascade") {
+        static_key_name(value).map(|name| name.to_lowercase())
+    } else {
+        None
+    }
 }

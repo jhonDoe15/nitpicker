@@ -64,8 +64,9 @@ export function ownNodes(statements: readonly Node[]): Node[] {
   return found;
 }
 
-function enclosingWithin(node: Node, statements: readonly Node[]): Node[] {
-  const ids = new Set(statements.map(({ id }) => id));
+type Run = { readonly statements: readonly Node[]; readonly ids: ReadonlySet<number> };
+
+function enclosingWithin(node: Node, ids: ReadonlySet<number>): Node[] {
   const found: Node[] = [];
   const pending = [parentOf(node)];
   for (const current of pending) {
@@ -77,9 +78,9 @@ function enclosingWithin(node: Node, statements: readonly Node[]): Node[] {
   return found;
 }
 
-function hasTarget(node: Node, statements: readonly Node[]): boolean {
+function hasTarget(node: Node, ids: ReadonlySet<number>): boolean {
   const wanted = node.type === 'break_statement' ? [...LOOPS, 'switch_expression'] : [...LOOPS];
-  return enclosingWithin(node, statements).some(({ type }) => wanted.includes(type));
+  return enclosingWithin(node, ids).some(({ type }) => wanted.includes(type));
 }
 
 function earlyReturnProblem(node: Node, statements: readonly Node[]): string | undefined {
@@ -87,17 +88,17 @@ function earlyReturnProblem(node: Node, statements: readonly Node[]): string | u
   return final ? undefined : EARLY;
 }
 
-function loopJumpProblem(node: Node, statements: readonly Node[]): string | undefined {
-  const inside = namedChildren(node).length === 0 && hasTarget(node, statements);
+function loopJumpProblem(node: Node, ids: ReadonlySet<number>): string | undefined {
+  const inside = namedChildren(node).length === 0 && hasTarget(node, ids);
   return inside ? undefined : 'the run jumps out of itself';
 }
 
-function jumpProblem(node: Node, statements: readonly Node[]): string | undefined {
+function jumpProblem(node: Node, { statements, ids }: Run): string | undefined {
   if (node.type === 'return_statement') {
     return earlyReturnProblem(node, statements);
   }
   if (node.type === 'break_statement' || node.type === 'continue_statement') {
-    return loopJumpProblem(node, statements);
+    return loopJumpProblem(node, ids);
   }
   return node.type === 'yield_statement' || node.type === 'labeled_statement'
     ? 'the run yields or has a label'
@@ -134,7 +135,8 @@ function shapeProblem(statements: readonly Node[]): string | undefined {
   if (nodes.some(({ type }) => LOCAL_TYPES.has(type))) {
     return 'the run declares a local class';
   }
-  return nodes.map((node) => jumpProblem(node, statements)).find(Boolean);
+  const run = { statements, ids: new Set(statements.map(({ id }) => id)) };
+  return nodes.map((node) => jumpProblem(node, run)).find(Boolean);
 }
 
 export function runLocals(statements: readonly Node[]): Set<string> {

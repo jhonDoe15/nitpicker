@@ -28,7 +28,11 @@ fn named<'a>(source: &Source, packages: &HashSet<&'a str>, lengths: &BTreeSet<us
     for (at, _) in text.match_indices('.').filter(|(at, _)| starts(&text[at + 1..])) {
         let spelled = lengths.iter().take_while(|length| **length <= at);
         let written = spelled.filter_map(|length| text.get(at - length..at));
-        found.extend(written.filter_map(|one| packages.get(one)).filter(|one| **one != source.space));
+        found.extend(
+            written
+                .filter_map(|one| packages.get(one))
+                .filter(|one| **one != source.space),
+        );
     }
     found
 }
@@ -47,23 +51,34 @@ impl<'a> Graph<'a> {
                 let packages: HashSet<&str> = sources.iter().map(java_node).collect();
                 let lengths: BTreeSet<usize> = packages.iter().map(|one| one.len()).filter(|one| *one > 0).collect();
                 for source in sources {
-                    let imported = source
-                        .imports
-                        .iter()
-                        .filter_map(|full| full.match_indices('.').rev().find_map(|(at, _)| packages.get(&full[..at])));
+                    let imported = source.imports.iter().filter_map(|full| {
+                        full.match_indices('.')
+                            .rev()
+                            .find_map(|(at, _)| packages.get(&full[..at]))
+                    });
                     let spelled = named(source, &packages, &lengths);
-                    edges.entry(java_node(source)).or_default().extend(imported.copied().chain(spelled));
+                    edges
+                        .entry(java_node(source))
+                        .or_default()
+                        .extend(imported.copied().chain(spelled));
                 }
             }
             _ => {}
         }
         let node = |source: &'a Source| {
-            if language == "java" { java_node(source) } else { source.file.as_str() }
+            if language == "java" {
+                java_node(source)
+            } else {
+                source.file.as_str()
+            }
         };
         let known = sources.iter().map(node).collect();
         let loose = sources.iter().filter(|source| source.unresolved).map(node).collect();
         let mut ids: HashMap<&str, usize> = HashMap::new();
-        for node in edges.iter().flat_map(|(node, next)| std::iter::once(*node).chain(next.iter().copied())) {
+        for node in edges
+            .iter()
+            .flat_map(|(node, next)| std::iter::once(*node).chain(next.iter().copied()))
+        {
             let at = ids.len();
             ids.entry(node).or_insert(at);
         }
@@ -74,7 +89,15 @@ impl<'a> Graph<'a> {
             next[ids[node]] = targets.iter().map(|target| ids[target]).collect();
         }
         let reached = std::iter::repeat_with(OnceLock::new).take(ids.len()).collect();
-        Graph { edges, known, loose, ids, names, next, reached }
+        Graph {
+            edges,
+            known,
+            loose,
+            ids,
+            names,
+            next,
+            reached,
+        }
     }
 
     fn doubted(&self, node: &str) -> bool {
@@ -107,11 +130,15 @@ impl<'a> Graph<'a> {
         let Some(&goal) = self.ids.get(goal) else {
             return false;
         };
-        self.from(start).is_some_and(|reached| reached.nodes[goal / 64] & (1u64 << (goal % 64)) != 0)
+        self.from(start)
+            .is_some_and(|reached| reached.nodes[goal / 64] & (1u64 << (goal % 64)) != 0)
     }
 
     pub fn crosses(&self, from: &dyn Fn(&str) -> bool, into: &dyn Fn(&str) -> bool) -> bool {
-        self.edges.iter().filter(|(node, _)| from(node)).any(|(_, next)| next.iter().any(|node| into(node)))
+        self.edges
+            .iter()
+            .filter(|(node, _)| from(node))
+            .any(|(_, next)| next.iter().any(|node| into(node)))
     }
 
     pub fn unsure(&self, start: &str) -> bool {

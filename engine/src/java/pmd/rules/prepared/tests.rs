@@ -23,14 +23,23 @@ fn the_requests_of_two_modules_with_the_same_rules_prepare_and_copy_them_once() 
     let list = two("PreparedOnce");
     let (first, second) = (rules("first.json", &list, None), rules("second.json", &list, None));
     assert!(Arc::ptr_eq(&first.prepared, &second.prepared));
-    let copy_of = |rules: &XPathRules| std::thread::scope(|scope| scope.spawn(|| rules.copies().as_ptr() as usize).join().expect("copy"));
-    assert_eq!(copy_of(&first), copy_of(&second), "the next request's thread takes over the copy of the one that ended");
+    let copy_of = |rules: &XPathRules| {
+        std::thread::scope(|scope| scope.spawn(|| rules.copies().as_ptr() as usize).join().expect("copy"))
+    };
+    assert_eq!(
+        copy_of(&first),
+        copy_of(&second),
+        "the next request's thread takes over the copy of the one that ended"
+    );
 }
 
 #[test]
 fn two_threads_at_work_never_share_a_copy() {
     let rules = rules("shared.json", &two("PreparedApart"), None);
-    let (here, there) = (rules.copies(), std::thread::scope(|scope| scope.spawn(|| rules.copies().as_ptr() as usize).join().expect("copy")));
+    let (here, there) = (
+        rules.copies(),
+        std::thread::scope(|scope| scope.spawn(|| rules.copies().as_ptr() as usize).join().expect("copy")),
+    );
     assert_ne!(here.as_ptr() as usize, there);
 }
 
@@ -40,7 +49,10 @@ fn another_selection_or_list_gets_rules_of_its_own() {
     let names = |rules: &XPathRules| rules.copies().iter().map(|rule| rule.name.clone()).collect::<Vec<_>>();
     assert_eq!(names(&rules("all.json", list, None)), ["PreparedA", "PreparedB"]);
     assert_eq!(names(&rules("all.json", list, Some("PreparedB"))), ["PreparedB"]);
-    assert_eq!(names(&rules("all.json", &list.replace("PreparedB", "PreparedC"), None)), ["PreparedA", "PreparedC"]);
+    assert_eq!(
+        names(&rules("all.json", &list.replace("PreparedB", "PreparedC"), None)),
+        ["PreparedA", "PreparedC"]
+    );
     assert_eq!(names(&rules("all.json", list, None)), ["PreparedA", "PreparedB"]);
 }
 

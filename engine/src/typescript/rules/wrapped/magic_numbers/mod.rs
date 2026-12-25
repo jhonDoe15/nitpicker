@@ -18,13 +18,23 @@ pub fn check(context: &mut Context) {
     let options = Options::of(context.setting(&format!("{RULE}.options")));
     let mut found = Vec::new();
     for node in view.nodes() {
-        let Some(value) = Number::of_literal(node) else { continue };
+        let Some(value) = Number::of_literal(node) else {
+            continue;
+        };
         match upstream::report_of(node, &value, &options) {
             Some(Report::NoMagic(reported, raw)) if !allowed::is_allowed(reported) => {
-                found.push((reported.start(), reported.end(), format!("No magic number: {raw}.{HINT}")));
+                found.push((
+                    reported.start(),
+                    reported.end(),
+                    format!("No magic number: {raw}.{HINT}"),
+                ));
             }
             Some(Report::UseConst(reported)) => {
-                found.push((reported.start(), reported.end(), "Number constants declarations must use 'const'.".to_string()));
+                found.push((
+                    reported.start(),
+                    reported.end(),
+                    "Number constants declarations must use 'const'.".to_string(),
+                ));
             }
             _ => {}
         }

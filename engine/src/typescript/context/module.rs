@@ -8,8 +8,15 @@ use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, PartialEq)]
 pub enum Export {
-    Local { exported: String, local: String },
-    From { exported: Option<String>, imported: Option<String>, source: String },
+    Local {
+        exported: String,
+        local: String,
+    },
+    From {
+        exported: Option<String>,
+        imported: Option<String>,
+        source: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -69,7 +76,13 @@ fn bound<'a>(program: &[Statement<'a>]) -> HashSet<String> {
             }
             Some(Declaration::VariableDeclaration(variables)) => {
                 for declarator in &variables.declarations {
-                    names.extend(declarator.id.get_binding_identifiers().iter().map(|id| id.name.to_string()));
+                    names.extend(
+                        declarator
+                            .id
+                            .get_binding_identifiers()
+                            .iter()
+                            .map(|id| id.name.to_string()),
+                    );
                 }
             }
             _ => {}
@@ -84,7 +97,10 @@ impl<'a> Builder<'_, 'a> {
     }
 
     fn export(&mut self, exported: &str, local: &str) {
-        self.exports.push(Export::Local { exported: exported.to_string(), local: local.to_string() });
+        self.exports.push(Export::Local {
+            exported: exported.to_string(),
+            local: local.to_string(),
+        });
     }
 
     fn member(&mut self, local: &str, member: Member) {
@@ -104,7 +120,13 @@ impl<'a> Builder<'_, 'a> {
         for declarator in &variables.declarations {
             let BindingPattern::BindingIdentifier(id) = &declarator.id else {
                 self.loose += 1;
-                names.extend(declarator.id.get_binding_identifiers().iter().map(|id| id.name.to_string()));
+                names.extend(
+                    declarator
+                        .id
+                        .get_binding_identifiers()
+                        .iter()
+                        .map(|id| id.name.to_string()),
+                );
                 continue;
             };
             let name = id.name.to_string();
@@ -157,13 +179,19 @@ impl<'a> Builder<'_, 'a> {
                 if function.body.is_none() {
                     return;
                 }
-                let local = function.id.as_ref().map_or_else(|| name.to_string(), |id| id.name.to_string());
+                let local = function
+                    .id
+                    .as_ref()
+                    .map_or_else(|| name.to_string(), |id| id.name.to_string());
                 let member = members::function(&self.reader, &local, function);
                 self.member(&local, member);
                 self.export(name, &local);
             }
             ExportDefaultDeclarationKind::ClassDeclaration(class) => {
-                let local = class.id.as_ref().map_or_else(|| name.to_string(), |id| id.name.to_string());
+                let local = class
+                    .id
+                    .as_ref()
+                    .map_or_else(|| name.to_string(), |id| id.name.to_string());
                 self.class(&local, class);
                 self.export(name, &local);
             }
@@ -202,7 +230,11 @@ impl<'a> Builder<'_, 'a> {
             Statement::ExportAllDeclaration(export) => {
                 let exported = export.exported.as_ref().map(|name| name.name().to_string());
                 let source = text(export.source.value.as_str());
-                self.exports.push(Export::From { exported, imported: None, source });
+                self.exports.push(Export::From {
+                    exported,
+                    imported: None,
+                    source,
+                });
             }
             Statement::ExportDefaultDeclaration(export) => self.default_export(&export.declaration),
             Statement::ImportDeclaration(_) => {}
@@ -223,21 +255,32 @@ fn text(value: Option<&str>) -> String {
 fn through_imports(program: &[Statement], exports: &mut [Export]) {
     let mut imported: HashMap<String, (Option<String>, String)> = HashMap::new();
     for statement in program {
-        let Statement::ImportDeclaration(import) = statement else { continue };
+        let Statement::ImportDeclaration(import) = statement else {
+            continue;
+        };
         for specifier in import.specifiers.iter().flatten() {
             let name = match specifier {
                 ImportDeclarationSpecifier::ImportSpecifier(named) => Some(named.imported.name().to_string()),
                 ImportDeclarationSpecifier::ImportDefaultSpecifier(_) => Some("default".to_string()),
                 ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => None,
             };
-            imported.insert(specifier.local().name.to_string(), (name, text(import.source.value.as_str())));
+            imported.insert(
+                specifier.local().name.to_string(),
+                (name, text(import.source.value.as_str())),
+            );
         }
     }
     for export in exports {
-        let Export::Local { exported, local } = export else { continue };
+        let Export::Local { exported, local } = export else {
+            continue;
+        };
         if let Some((name, source)) = imported.get(local.as_str()) {
             let exported = Some(exported.clone());
-            *export = Export::From { exported, imported: name.clone(), source: source.clone() };
+            *export = Export::From {
+                exported,
+                imported: name.clone(),
+                source: source.clone(),
+            };
         }
     }
 }
@@ -257,7 +300,14 @@ pub fn of(file: &ParsedFile, relative: &str) -> Module {
         builder.statement(statement);
     }
     through_imports(program, &mut builder.exports);
-    let Builder { mut types, mut functions, exports, mut declared, loose, .. } = builder;
+    let Builder {
+        mut types,
+        mut functions,
+        exports,
+        mut declared,
+        loose,
+        ..
+    } = builder;
     if loose > 0 {
         functions.push(Member {
             name: String::new(),
@@ -279,16 +329,27 @@ pub fn of(file: &ParsedFile, relative: &str) -> Module {
                 *at += 1;
             }
         }
-        types.insert(0, Type {
-            name: String::new(),
-            kind: TypeKind::Module,
-            line,
-            visibility: Visibility::Hidden,
-            data: false,
-            supertypes: Vec::new(),
-            members: functions,
-        });
+        types.insert(
+            0,
+            Type {
+                name: String::new(),
+                kind: TypeKind::Module,
+                line,
+                visibility: Visibility::Hidden,
+                data: false,
+                supertypes: Vec::new(),
+                members: functions,
+            },
+        );
     }
-    let units = FileUnits { file: relative.to_string(), package: String::new(), types };
-    Module { units, exports, declared }
+    let units = FileUnits {
+        file: relative.to_string(),
+        package: String::new(),
+        types,
+    };
+    Module {
+        units,
+        exports,
+        declared,
+    }
 }

@@ -25,8 +25,14 @@ impl<'w> Case<'_, 'w> {
         if self.is_undone(found.site) {
             return None;
         }
-        let harm = Harm::DoneTwice { has_fresh_key: found.act.power == Power::FreshKey };
-        Some(Found { harm, site: found.site, names: self.world.called(found.call) })
+        let harm = Harm::DoneTwice {
+            has_fresh_key: found.act.power == Power::FreshKey,
+        };
+        Some(Found {
+            harm,
+            site: found.site,
+            names: self.world.called(found.call),
+        })
     }
 
     /// Whether the next try waits a while, so that it finds what the first one did in the meantime.
@@ -38,10 +44,14 @@ impl<'w> Case<'_, 'w> {
             Callee::Own(helper) => helper,
             _ => around,
         };
-        let waits = around.all().filter(|at| matches!(at.kind(), AstKind::AwaitExpression(_)));
+        let waits = around
+            .all()
+            .filter(|at| matches!(at.kind(), AstKind::AwaitExpression(_)));
         let is_other =
             |at: &At<'w>| !at.holds(self.wait.at) && !at.text().contains("reject") && !at.text().contains("race(");
-        waits.filter(is_other).any(|at| PAUSE.is_match(at.text()) || self.world.timer(at.awaited()).is_some())
+        waits
+            .filter(is_other)
+            .any(|at| PAUSE.is_match(at.text()) || self.world.timer(at.awaited()).is_some())
     }
 
     /// The code after the timeout sends the same through another provider.
@@ -49,12 +59,19 @@ impl<'w> Case<'_, 'w> {
         if !matches!(deed.act.kind, Kind::Mail | Kind::Text | Kind::Money) {
             return false;
         }
-        let given =
-            |call: At<'w>| call.arguments().into_iter().filter(|argument| argument.is_name()).filter_map(At::name);
+        let given = |call: At<'w>| {
+            call.arguments()
+                .into_iter()
+                .filter(|argument| argument.is_name())
+                .filter_map(At::name)
+        };
         let sent: Vec<_> = given(deed.call).collect();
         self.after.regions.iter().flat_map(|region| region.all()).any(|at| {
             matches!(at.kind(), AstKind::CallExpression(_))
-                && self.world.act(at).is_some_and(|act| act.kind == deed.act.kind && act.power == Power::Once)
+                && self
+                    .world
+                    .act(at)
+                    .is_some_and(|act| act.kind == deed.act.kind && act.power == Power::Once)
                 && given(at).any(|name| sent.contains(&name))
         })
     }

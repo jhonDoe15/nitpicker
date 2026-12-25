@@ -1,8 +1,8 @@
 //! `no-prefix-without-boundary`: a `startsWith` or `endsWith` on a path, route, package or host without a separator.
 use super::boundaries::{ends_with_boundary, starts_with_boundary};
 use super::names::{cooked, is_directory_name, is_host_name, is_location_name, is_prefix_name, name_text, unwrapped};
-use crate::typescript::rules::Context;
 use super::writes::resolve_constant;
+use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -16,7 +16,12 @@ const SUFFIX: &str = "A host suffix check also accepts `evilexample.com` for `ex
 const ORIGIN: &str = "A URL prefix without a boundary also accepts `http://localhost.attacker.example`. Parse the value and compare `new URL(x).origin` or `hostname`.";
 const COMPARISONS: &[&str] = &["===", "=="];
 const LENGTH_COMPARISONS: &[&str] = &["===", "==", "!==", "!=", ">", ">=", "<", "<="];
-const TRANSPARENT: &[&str] = &["LogicalExpression", "UnaryExpression", "ChainExpression", "TSNonNullExpression"];
+const TRANSPARENT: &[&str] = &[
+    "LogicalExpression",
+    "UnaryExpression",
+    "ChainExpression",
+    "TSNonNullExpression",
+];
 
 static ORIGIN_ONLY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^https?://[^/]+$").expect("pattern"));
 static PATH_SHAPED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:[/~@]|[A-Za-z0-9_.-]+/)").expect("pattern"));
@@ -61,25 +66,50 @@ impl<'s> Env<'_, '_, 's> {
         let length = format!("{}.length", self.source(arg));
         let operator = node.text("operator");
         node.is("BinaryExpression")
-            && operator.as_deref().is_some_and(|operator| LENGTH_COMPARISONS.contains(&operator))
-            && [node.node("left"), node.node("right")].into_iter().flatten().any(|side| self.source(side).contains(&length))
+            && operator
+                .as_deref()
+                .is_some_and(|operator| LENGTH_COMPARISONS.contains(&operator))
+            && [node.node("left"), node.node("right")]
+                .into_iter()
+                .flatten()
+                .any(|side| self.source(side).contains(&length))
     }
 
     fn is_leading_boundary_check(&self, node: Node<'s>, arg: Node<'s>) -> bool {
-        let Some(callee) = node.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression")) else { return false };
-        let Some(first) = node.nodes("arguments").first().copied() else { return false };
-        let property = callee.node("property").filter(|property| property.is("Identifier") && property.name().as_deref() == Some("startsWith"));
+        let Some(callee) = node
+            .node("callee")
+            .map(unwrapped)
+            .filter(|callee| callee.is("MemberExpression"))
+        else {
+            return false;
+        };
+        let Some(first) = node.nodes("arguments").first().copied() else {
+            return false;
+        };
+        let property = callee
+            .node("property")
+            .filter(|property| property.is("Identifier") && property.name().as_deref() == Some("startsWith"));
         let object = callee.node("object");
-        property.is_some() && object.is_some_and(|object| self.same_text(object, arg)) && starts_with_boundary(self.scopes, first)
+        property.is_some()
+            && object.is_some_and(|object| self.same_text(object, arg))
+            && starts_with_boundary(self.scopes, first)
     }
 
     fn guards(&self, node: Node<'s>, call: Node<'s>, receiver: Node<'s>, arg: Node<'s>) -> bool {
         if self.compares_length(node, arg) {
             return true;
         }
-        if node.is("BinaryExpression") && node.text("operator").as_deref().is_some_and(|operator| COMPARISONS.contains(&operator)) {
-            let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else { return false };
-            return (self.same_text(left, receiver) && self.same_text(right, arg)) || (self.same_text(left, arg) && self.same_text(right, receiver));
+        if node.is("BinaryExpression")
+            && node
+                .text("operator")
+                .as_deref()
+                .is_some_and(|operator| COMPARISONS.contains(&operator))
+        {
+            let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else {
+                return false;
+            };
+            return (self.same_text(left, receiver) && self.same_text(right, arg))
+                || (self.same_text(left, arg) && self.same_text(right, receiver));
         }
         if node == call || !node.is("CallExpression") {
             return false;
@@ -87,10 +117,17 @@ impl<'s> Env<'_, '_, 's> {
         if self.is_leading_boundary_check(node, arg) {
             return true;
         }
-        let callee = node.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"));
+        let callee = node
+            .node("callee")
+            .map(unwrapped)
+            .filter(|callee| callee.is("MemberExpression"));
         let other = node.nodes("arguments").first().copied();
-        let (Some(callee), Some(other)) = (callee, other) else { return false };
-        let owner = callee.node("object").is_some_and(|object| self.same_text(object, receiver));
+        let (Some(callee), Some(other)) = (callee, other) else {
+            return false;
+        };
+        let owner = callee
+            .node("object")
+            .is_some_and(|object| self.same_text(object, receiver));
         owner && self.source(other).contains(self.source(arg)) && ends_with_boundary(self.scopes, other)
     }
 
@@ -140,7 +177,10 @@ impl<'s> Env<'_, '_, 's> {
 
     fn ends_with_message(&self, receiver: Node<'s>, arg: Node<'s>) -> Option<&'static str> {
         let literal = self.literal_of(arg);
-        if literal.as_deref().is_some_and(|literal| !literal.chars().any(is_letter_or_number)) {
+        if literal
+            .as_deref()
+            .is_some_and(|literal| !literal.chars().any(is_letter_or_number))
+        {
             return None;
         }
         let host_like = is_host_name(arg) || (is_host_name(receiver) && literal.is_some());
@@ -163,11 +203,23 @@ fn affix_call(node: Node) -> Option<(Node, Method)> {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let env = Env { scopes, text: context.file.text };
+    let env = Env {
+        scopes,
+        text: context.file.text,
+    };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some((receiver, method)) = affix_call(node) else { continue };
-        let Some(arg) = node.nodes("arguments").first().copied().filter(|arg| !arg.is("SpreadElement")) else { continue };
+        let Some((receiver, method)) = affix_call(node) else {
+            continue;
+        };
+        let Some(arg) = node
+            .nodes("arguments")
+            .first()
+            .copied()
+            .filter(|arg| !arg.is("SpreadElement"))
+        else {
+            continue;
+        };
         let message = match method {
             Method::StartsWith => env.starts_with_message(receiver, arg),
             Method::EndsWith => env.ends_with_message(receiver, arg),

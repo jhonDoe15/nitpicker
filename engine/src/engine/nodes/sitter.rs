@@ -4,7 +4,10 @@ use tree_sitter::Node;
 
 /// The named children that are code: comments left out.
 pub fn code_children(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
+    named_children(node)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect()
 }
 
 /// The parent, its parent and so on up to the root.

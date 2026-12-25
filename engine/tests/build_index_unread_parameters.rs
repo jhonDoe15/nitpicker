@@ -7,7 +7,10 @@ use index_support::{build, compile, scratch, set};
 static RUNS: AtomicUsize = AtomicUsize::new(0);
 const LIBRARY: [(&str, &str); 2] = [
     ("lib/Handled.java", "package lib; public @interface Handled {}"),
-    ("lib/Pricing.java", "package lib; public interface Pricing { int quote(int weight, String channel); }"),
+    (
+        "lib/Pricing.java",
+        "package lib; public interface Pricing { int quote(int weight, String channel); }",
+    ),
 ];
 const RATE: &str = "interface Rate {\nint quote(int weight,\nString country,\nString channel);\n}";
 const AIR: &str =
@@ -20,16 +23,27 @@ fn rows(sources: &[&str], published: bool) -> Vec<Value> {
     let named: Vec<(String, String)> = sources
         .iter()
         .enumerate()
-        .map(|(at, code)| (format!("app/File{at}.java"), format!("package app; import lib.*; {code}")))
+        .map(|(at, code)| {
+            (
+                format!("app/File{at}.java"),
+                format!("package app; import lib.*; {code}"),
+            )
+        })
         .collect();
-    let files: Vec<(&str, &str)> = named.iter().map(|(name, code)| (name.as_str(), code.as_str())).collect();
+    let files: Vec<(&str, &str)> = named
+        .iter()
+        .map(|(name, code)| (name.as_str(), code.as_str()))
+        .collect();
     compile(&root, "library", &LIBRARY, &[]);
     compile(&root, "core", &files, &["library"]);
     let request = json!({ "id": "core", "published": published, "sets": [set(&root, "main", "core")] });
     let built = build(&root, "inbox", &[request], json!([{ "id": "core" }]));
     let _ = std::fs::remove_dir_all(&root);
     let found = built.report["findings"].as_array().expect("rows").iter();
-    found.filter(|row| row["rule"] == "coupling/unread-parameter").cloned().collect()
+    found
+        .filter(|row| row["rule"] == "coupling/unread-parameter")
+        .cloned()
+        .collect()
 }
 
 fn found(sources: &[&str]) -> Vec<String> {
@@ -38,7 +52,10 @@ fn found(sources: &[&str]) -> Vec<String> {
 }
 
 fn quiet(cases: &[(&str, &[&str])]) {
-    let loud = cases.iter().filter(|(_, sources)| !found(sources).is_empty()).map(|(reason, _)| *reason);
+    let loud = cases
+        .iter()
+        .filter(|(_, sources)| !found(sources).is_empty())
+        .map(|(reason, _)| *reason);
     assert_eq!(loud.collect::<Vec<_>>(), Vec::<&str>::new());
 }
 
@@ -48,7 +65,10 @@ fn a_parameter_no_implementation_reads_is_one_finding_at_the_interface() {
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_eq!(rows[0]["line"], 4);
     assert_eq!(rows[0]["symbol"], "app.Rate#quote(int, String, String):channel");
-    assert_eq!(rows[0]["values"], json!({ "method": "quote", "parameter": "channel", "implementations": "2" }));
+    assert_eq!(
+        rows[0]["values"],
+        json!({ "method": "quote", "parameter": "channel", "implementations": "2" })
+    );
 }
 
 #[test]
@@ -57,7 +77,10 @@ fn an_abstract_method_and_a_deeper_override_count_too() {
     let circle = "class Circle extends Shape { boolean holds(Object config, int x) { return x > 1; } }";
     let ring = "class Ring extends Circle { @Override boolean holds(Object setup, int x) { return x > 2; } }";
     let user = "class Map { boolean go(Shape shape) { return shape.holds(null, 1); } }";
-    assert_eq!(found(&[base, circle, ring, user]), ["2 app.Shape#holds(Object, int):config"]);
+    assert_eq!(
+        found(&[base, circle, ring, user]),
+        ["2 app.Shape#holds(Object, int):config"]
+    );
 }
 
 #[test]
@@ -77,7 +100,11 @@ fn a_parameter_that_one_body_reads_is_left_alone() {
     }
     let default =
         "interface Rate { default int quote(int weight, String country, String channel) { return channel.length(); } }";
-    assert_eq!(found(&[default, AIR, SEA, USER]), Vec::<String>::new(), "default method");
+    assert_eq!(
+        found(&[default, AIR, SEA, USER]),
+        Vec::<String>::new(),
+        "default method"
+    );
 }
 
 #[test]
@@ -96,7 +123,10 @@ fn a_signature_something_else_fixes_is_left_alone() {
     ]);
     let public = format!("public class File0 {{ public {RATE} }}");
     let implementation = AIR.replace("implements Rate", "implements File0.Rate");
-    assert!(rows(&[&public, &implementation], true).is_empty(), "public in a published module");
+    assert!(
+        rows(&[&public, &implementation], true).is_empty(),
+        "public in a published module"
+    );
     assert_eq!(rows(&[RATE, AIR], true).len(), 2, "not public in a published module");
 }
 
@@ -123,7 +153,10 @@ fn an_interface_with_a_body_that_cannot_be_judged_is_left_alone() {
 #[test]
 fn an_implementation_that_only_throws_does_not_count_as_reading() {
     let stub = "class Stub implements Rate { public int quote(int w, String c, String h) { throw new UnsupportedOperationException(); } }";
-    assert_eq!(found(&[RATE, AIR, SEA, stub, USER]), ["4 app.Rate#quote(int, String, String):channel"]);
+    assert_eq!(
+        found(&[RATE, AIR, SEA, stub, USER]),
+        ["4 app.Rate#quote(int, String, String):channel"]
+    );
 }
 
 #[test]
@@ -159,7 +192,11 @@ fn a_parameter_that_only_the_source_reads_is_left_alone() {
              {{ {body} return country.length(); }} }}"
         )
     };
-    let removed = sea("static final boolean DEBUG = false;", "if (DEBUG) System.out.println(channel);", "String");
+    let removed = sea(
+        "static final boolean DEBUG = false;",
+        "if (DEBUG) System.out.println(channel);",
+        "String",
+    );
     let marked = sea("", "", "@SuppressWarnings(\"unused\") String");
     let method = sea("@SuppressWarnings(\"unused\")", "", "String");
     quiet(&[
@@ -171,6 +208,10 @@ fn a_parameter_that_only_the_source_reads_is_left_alone() {
     let method = sea("void channel() {}", "channel();", "String");
     let field = sea("SeaRate other; int channel;", "other.channel = 1;", "String");
     for form in [commented, method, field] {
-        assert_eq!(found(&[RATE, AIR, &form, USER]), ["4 app.Rate#quote(int, String, String):channel"], "{form}");
+        assert_eq!(
+            found(&[RATE, AIR, &form, USER]),
+            ["4 app.Rate#quote(int, String, String):channel"],
+            "{form}"
+        );
     }
 }

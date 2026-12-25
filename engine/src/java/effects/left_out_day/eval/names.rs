@@ -25,7 +25,15 @@ mod tests {
 
     #[test]
     fn names_of_ends_that_are_left_out() {
-        let names = ["toExclusive", "nextDay", "until", "end_exclusive", "dayAfterEnd", "before", "endPlusOne"];
+        let names = [
+            "toExclusive",
+            "nextDay",
+            "until",
+            "end_exclusive",
+            "dayAfterEnd",
+            "before",
+            "endPlusOne",
+        ];
         names.iter().for_each(|name| assert!(left_out(name), "{name}"));
         ["to", "end", "lastDay", "endDate", "context", "upTo"]
             .iter()

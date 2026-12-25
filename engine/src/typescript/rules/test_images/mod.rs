@@ -5,7 +5,12 @@ use crate::typescript::rules::security_values::{defs, resolve_constant};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
-const MOCKS: [&str; 4] = ["vi.mock('testcontainers'", "vi.mock(\"testcontainers\"", "jest.mock('testcontainers'", "jest.mock(\"testcontainers\""];
+const MOCKS: [&str; 4] = [
+    "vi.mock('testcontainers'",
+    "vi.mock(\"testcontainers\"",
+    "jest.mock('testcontainers'",
+    "jest.mock(\"testcontainers\"",
+];
 const RULE: &str = "no-moving-image-in-tests";
 const MESSAGE: &str = "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest.";
 
@@ -45,7 +50,9 @@ fn is_container<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> bool {
     if !callee.is("Identifier") {
         return false;
     }
-    let Some(definition) = defs(scopes, callee).into_iter().next() else { return false };
+    let Some(definition) = defs(scopes, callee).into_iter().next() else {
+        return false;
+    };
     if definition.kind != DefKind::ImportBinding {
         return false;
     }
@@ -69,6 +76,8 @@ fn literal_of<'s>(scopes: &Scopes<'_, 's>, argument: Node<'s>) -> Option<String>
         return None;
     }
     let [quasi] = node.nodes("quasis")[..] else { return None };
-    let Value::Node(index) = quasi.get("value") else { return None };
+    let Value::Node(index) = quasi.get("value") else {
+        return None;
+    };
     quasi.view.at(index).text("cooked").map(|text| text.into_owned())
 }

@@ -36,7 +36,10 @@ impl Judge<'_, '_> {
     pub(super) fn says_known(&self, called: &Called) -> bool {
         let names = self.names();
         let read = &self.entry.drop.read.name;
-        names.iter().any(|name| says(name, SAYS_KNOWN) && !called.is_other_than(name)) || says(read, SAYS_KNOWN)
+        names
+            .iter()
+            .any(|name| says(name, SAYS_KNOWN) && !called.is_other_than(name))
+            || says(read, SAYS_KNOWN)
     }
 
     /// The failed read answers whether something went out: `wasEmailSent(id)`.

@@ -1,8 +1,8 @@
 //! The findings report of `java` and `typescript-lint` (`spec/engine-report.schema.json`): `schemaVersion`, the
 //! engine, the command, the findings as objects with the same keys in every language and one list of the files and
-//! rules handed back to the caller. `--format sarif` writes the same findings as SARIF 2.1.0; `--format legacy` keeps
-//! each command's earlier output for one release. The commands that write facts rather than findings start their
-//! output with the same `header` and hand files back in one form, `fact_hand_back` (`spec/engine-facts/`).
+//! rules handed back to the caller. `--format sarif` writes the same findings as SARIF 2.1.0. The commands that
+//! write facts rather than findings start their output with the same `header` and hand files back in one form,
+//! `fact_hand_back` (`spec/engine-facts/`).
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 
@@ -15,21 +15,21 @@ pub const EVERY_RULE: &str = "*";
 pub enum Format {
     Report,
     Sarif,
-    Legacy,
 }
 
 impl Format {
     /// The format `--format` names, the report by default; an unknown name stops the run.
     pub fn given() -> Format {
-        crate::engine::settings::text("--format").map_or(Format::Report, |name| Format::named(name).unwrap_or_else(|problem| crate::cli::fail(&problem)))
+        crate::engine::settings::text("--format").map_or(Format::Report, |name| {
+            Format::named(name).unwrap_or_else(|problem| crate::cli::fail(&problem))
+        })
     }
 
     pub fn named(name: &str) -> Result<Format, String> {
         match name {
             "json" => Ok(Format::Report),
             "sarif" => Ok(Format::Sarif),
-            "legacy" => Ok(Format::Legacy),
-            other => Err(format!("--format is json, sarif or legacy, not {other:?}")),
+            other => Err(format!("--format is json or sarif, not {other:?}")),
         }
     }
 }
@@ -64,7 +64,14 @@ pub struct HandBack {
 }
 
 /// One finding: `end` when the engine knows where it ends, `data` for what one language or rule adds.
-pub fn finding(file: &str, rule: &str, (line, column): (usize, usize), end: Option<(usize, usize)>, message: &str, data: Map<String, Value>) -> Value {
+pub fn finding(
+    file: &str,
+    rule: &str,
+    (line, column): (usize, usize),
+    end: Option<(usize, usize)>,
+    message: &str,
+    data: Map<String, Value>,
+) -> Value {
     let mut value = json!({ "file": file, "rule": rule, "line": line, "column": column });
     if let Some((end_line, end_column)) = end {
         value["endLine"] = json!(end_line);
@@ -88,7 +95,12 @@ impl HandBacks {
     pub fn add(&mut self, file: &str, rules: impl IntoIterator<Item = String>, reason: Reason, detail: Option<String>) {
         let key = (file.to_string(), reason, detail.clone());
         let at = *self.index.entry(key).or_insert_with(|| {
-            self.list.push(HandBack { file: file.to_string(), rules: Vec::new(), reason, detail });
+            self.list.push(HandBack {
+                file: file.to_string(),
+                rules: Vec::new(),
+                reason,
+                detail,
+            });
             self.list.len() - 1
         });
         let known = &mut self.list[at].rules;
@@ -172,7 +184,19 @@ fn uri(path: &str) -> String {
     let mut encoded = String::new();
     for byte in unix.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' | b':' | b'@' | b'+' | b'=' | b',' => encoded.push(byte as char),
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'.'
+            | b'_'
+            | b'~'
+            | b'/'
+            | b':'
+            | b'@'
+            | b'+'
+            | b'='
+            | b',' => encoded.push(byte as char),
             other => encoded.push_str(&format!("%{other:02X}")),
         }
     }
@@ -235,7 +259,11 @@ pub fn sarif(findings: &[Value], hand_backs: &[HandBack]) -> Value {
         .iter()
         .map(|hand_back| {
             let rules = hand_back.rules.join(", ");
-            let detail = hand_back.detail.as_deref().map(|detail| format!(": {detail}")).unwrap_or_default();
+            let detail = hand_back
+                .detail
+                .as_deref()
+                .map(|detail| format!(": {detail}"))
+                .unwrap_or_default();
             json!({
                 "level": "note",
                 "descriptor": { "id": hand_back.reason.code() },
@@ -289,7 +317,10 @@ mod tests {
         ];
         let run = &sarif(&findings, &[])["runs"][0];
         assert_eq!(run["results"].as_array().map(Vec::len), Some(1));
-        assert_eq!(run["results"][0]["locations"][0]["physicalLocation"]["region"], json!({ "startLine": 1, "startColumn": 1, "endLine": 1, "endColumn": 4 }));
+        assert_eq!(
+            run["results"][0]["locations"][0]["physicalLocation"]["region"],
+            json!({ "startLine": 1, "startColumn": 1, "endLine": 1, "endColumn": 4 })
+        );
         assert_eq!(run["tool"]["driver"]["rules"], json!([{ "id": "SystemOut" }]));
     }
 }

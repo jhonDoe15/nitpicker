@@ -92,15 +92,22 @@ impl Pools {
     /// The pool a value is; nothing when a caller may have given it.
     pub fn of(&self, program: &Program, flow: &MethodFlow, value: Option<Sources<'_>>) -> Pool {
         let identity = Origins::new(flow).identity(value);
-        let [at] = identity.terminals.items() else { return Pool::default() };
+        let [at] = identity.terminals.items() else {
+            return Pool::default();
+        };
         if values::may_be_given(flow, &identity) {
             return Pool::default();
         }
         let at = *at as usize;
         if flow.is(at, GETFIELD) || flow.is(at, GETSTATIC) {
-            return flow.field(at).map(|found| field::pool(self, program, found)).unwrap_or_default();
+            return flow
+                .field(at)
+                .map(|found| field::pool(self, program, found))
+                .unwrap_or_default();
         }
-        let bean = flow.call(at).and_then(|call| self.beans.made_by(&call.owner, &call.name, &call.desc));
+        let bean = flow
+            .call(at)
+            .and_then(|call| self.beans.made_by(&call.owner, &call.name, &call.desc));
         bean.unwrap_or_else(|| Pool::new(String::new(), sizes::made(flow, at).unwrap_or_default()))
     }
 }

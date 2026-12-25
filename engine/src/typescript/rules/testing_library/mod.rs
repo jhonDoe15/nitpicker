@@ -100,7 +100,12 @@ struct Walk<'s, 'a, 'v> {
 
 impl<'v> Walk<'_, '_, 'v> {
     fn rules(&mut self, node: Node<'v>) {
-        let mut tools = Tools { detect: &self.detect, scopes: self.scopes, selected: self.selected, found: &mut self.found };
+        let mut tools = Tools {
+            detect: &self.detect,
+            scopes: self.scopes,
+            selected: self.selected,
+            found: &mut self.found,
+        };
         let parent = node.parent();
         match node.kind() {
             "ImportDeclaration" => self.setup.import(node),
@@ -134,15 +139,20 @@ impl<'v> Walk<'_, '_, 'v> {
                 if nodes::is_kind(parent, "VariableDeclarator") {
                     self.act.register(node, &tools);
                 }
-                let outer = parent.filter(|parent| parent.is("ArrowFunctionExpression")).and_then(|arrow| arrow.parent());
+                let outer = parent
+                    .filter(|parent| parent.is("ArrowFunctionExpression"))
+                    .and_then(|arrow| arrow.parent());
                 if let Some(call) = outer.filter(|outer| outer.is("CallExpression")) {
                     self.act.implicit_return(node, call, &mut tools);
                 }
                 Self::implicit_return(node, &mut tools);
             }
             "BlockStatement" => {
-                let function = parent.filter(|parent| matches!(parent.kind(), "ArrowFunctionExpression" | "FunctionExpression"));
-                let call = function.and_then(|function| function.parent()).filter(|call| call.is("CallExpression"));
+                let function =
+                    parent.filter(|parent| matches!(parent.kind(), "ArrowFunctionExpression" | "FunctionExpression"));
+                let call = function
+                    .and_then(|function| function.parent())
+                    .filter(|call| call.is("CallExpression"));
                 if let (Some(function), Some(call)) = (function, call) {
                     self.act.block(node, function, call, &mut tools);
                     waits::block(node, function, &mut tools);
@@ -168,11 +178,20 @@ impl<'v> Walk<'_, '_, 'v> {
         if self.detect.imported(false) {
             self.rules(node);
         }
-        if node.is("CallExpression") && let Some(named_import) = &self.named_import {
-            let mut tools = Tools { detect: &self.detect, scopes: self.scopes, selected: self.selected, found: &mut self.found };
+        if node.is("CallExpression")
+            && let Some(named_import) = &self.named_import
+        {
+            let mut tools = Tools {
+                detect: &self.detect,
+                scopes: self.scopes,
+                selected: self.selected,
+                found: &mut self.found,
+            };
             named_import.call(node, &mut tools);
         }
-        if Detection::is_kind_of_require(node) && let Some(call) = node.parent() {
+        if Detection::is_kind_of_require(node)
+            && let Some(call) = node.parent()
+        {
             self.detect.require(call);
         }
     }
@@ -192,17 +211,27 @@ pub fn check(context: &mut Context) {
     if context.setting("testing-library/scope") == Some("off") {
         return;
     }
-    let mut module = context.setting("testing-library/utils-module").map(|module| Some(module.to_string()).filter(|module| !module.is_empty()));
+    let mut module = context
+        .setting("testing-library/utils-module")
+        .map(|module| Some(module.to_string()).filter(|module| !module.is_empty()));
     if module.is_none() && FOLLOW_IMPORTS.get().copied().unwrap_or(false) {
-        let Some(found) = context.react_test_scope() else { return };
+        let Some(found) = context.react_test_scope() else {
+            return;
+        };
         if !found.inside {
             return;
         }
         module = found.utils_module.clone().map(Some);
     }
     // The project's own value for files that follow no helper: a helper found through imports still wins.
-    let fallback = context.setting("testing-library/fallback-utils-module").map(|module| Some(module.to_string()).filter(|module| !module.is_empty()));
-    let selected: Vec<&'static str> = RULES.iter().copied().filter(|rule| context.selected.contains(rule)).collect();
+    let fallback = context
+        .setting("testing-library/fallback-utils-module")
+        .map(|module| Some(module.to_string()).filter(|module| !module.is_empty()));
+    let selected: Vec<&'static str> = RULES
+        .iter()
+        .copied()
+        .filter(|rule| context.selected.contains(rule))
+        .collect();
     let mut walk = Walk {
         detect: Detection::new(module.or(fallback).unwrap_or_else(utils_module)),
         scopes,
@@ -217,11 +246,17 @@ pub fn check(context: &mut Context) {
         global_flag: Default::default(),
         user_event: Default::default(),
         setup: Default::default(),
-        named_import: user_events::NamedImport::of(view.program()).filter(|_| !UPSTREAM_ONLY.get().copied().unwrap_or(false)),
+        named_import: user_events::NamedImport::of(view.program())
+            .filter(|_| !UPSTREAM_ONLY.get().copied().unwrap_or(false)),
     };
     walk.visit(view.program());
     if walk.detect.imported(false) {
-        let mut tools = Tools { detect: &walk.detect, scopes, selected: &selected, found: &mut walk.found };
+        let mut tools = Tools {
+            detect: &walk.detect,
+            scopes,
+            selected: &selected,
+            found: &mut walk.found,
+        };
         access::cleanup(&mut tools);
     }
     for (rule, start, end, message) in walk.found {

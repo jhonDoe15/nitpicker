@@ -84,15 +84,24 @@ impl Interpreter for BasicInterpreter {
             LNEG | I2L | F2L | D2L => BasicValue::Long,
             DNEG | I2D | L2D | F2D => BasicValue::Double,
             GETFIELD => field(insn),
-            NEWARRAY if !matches!(insn.operand, Operand::Int(4..=11)) => return Err(Unanalyzable("Invalid array type")),
+            NEWARRAY if !matches!(insn.operand, Operand::Int(4..=11)) => {
+                return Err(Unanalyzable("Invalid array type"));
+            }
             NEWARRAY | ANEWARRAY | CHECKCAST => BasicValue::Reference,
             _ => BasicValue::Uninitialized,
         })
     }
 
-    fn binary_operation(&mut self, _at: usize, insn: &Insn, _first: &BasicValue, _second: &BasicValue) -> Analysed<BasicValue> {
+    fn binary_operation(
+        &mut self,
+        _at: usize,
+        insn: &Insn,
+        _first: &BasicValue,
+        _second: &BasicValue,
+    ) -> Analysed<BasicValue> {
         Ok(match insn.opcode {
-            IALOAD | BALOAD | CALOAD | SALOAD | IADD | ISUB | IMUL | IDIV | IREM | ISHL | ISHR | IUSHR | IAND | IOR | IXOR => BasicValue::Int,
+            IALOAD | BALOAD | CALOAD | SALOAD | IADD | ISUB | IMUL | IDIV | IREM | ISHL | ISHR | IUSHR | IAND | IOR
+            | IXOR => BasicValue::Int,
             FALOAD | FADD | FSUB | FMUL | FDIV | FREM => BasicValue::Float,
             LALOAD | LADD | LSUB | LMUL | LDIV | LREM | LSHL | LSHR | LUSHR | LAND | LOR | LXOR => BasicValue::Long,
             DALOAD | DADD | DSUB | DMUL | DDIV | DREM => BasicValue::Double,
@@ -115,6 +124,10 @@ impl Interpreter for BasicInterpreter {
     }
 
     fn merge(&mut self, first: &BasicValue, second: &BasicValue) -> BasicValue {
-        if first == second { *first } else { BasicValue::Uninitialized }
+        if first == second {
+            *first
+        } else {
+            BasicValue::Uninitialized
+        }
     }
 }

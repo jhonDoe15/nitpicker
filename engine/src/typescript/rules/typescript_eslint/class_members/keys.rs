@@ -32,7 +32,9 @@ fn computed_text(node: Node) -> Option<String> {
     match node.kind() {
         "Literal" => literal_text(node),
         "TemplateLiteral" if node.nodes("expressions").is_empty() => {
-            let Value::Node(index) = node.nodes("quasis").first()?.get("value") else { return None };
+            let Value::Node(index) = node.nodes("quasis").first()?.get("value") else {
+                return None;
+            };
             Some(node.view.at(index).text("raw")?.into_owned())
         }
         _ => None,
@@ -43,12 +45,24 @@ fn computed_text(node: Node) -> Option<String> {
 pub fn member_name(node: Node, computed: bool) -> Option<Name> {
     if computed || node.is("Literal") {
         let text = computed_text(node)?;
-        return Some(Name { key: Key::Public(text.clone()), text, node });
+        return Some(Name {
+            key: Key::Public(text.clone()),
+            text,
+            node,
+        });
     }
     let name = node.name()?.into_owned();
     Some(if node.is("PrivateIdentifier") {
-        Name { text: format!("#{name}"), key: Key::Private(name), node }
+        Name {
+            text: format!("#{name}"),
+            key: Key::Private(name),
+            node,
+        }
     } else {
-        Name { key: Key::Public(name.clone()), text: name, node }
+        Name {
+            key: Key::Public(name.clone()),
+            text: name,
+            node,
+        }
     })
 }

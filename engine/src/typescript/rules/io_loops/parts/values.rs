@@ -28,7 +28,9 @@ const LIST_METHODS: [&str; 14] = [
     "join",
 ];
 const LIST_PROPERTIES: [&str; 7] = ["items", "rows", "records", "entries", "values", "ids", "data"];
-const MEASURES: [&str; 9] = ["count", "size", "length", "sum", "total", "first", "last", "find", "pick"];
+const MEASURES: [&str; 9] = [
+    "count", "size", "length", "sum", "total", "first", "last", "find", "pick",
+];
 const SCALARS: u32 =
     type_flags::STRING_LIKE | type_flags::NUMBER_LIKE | type_flags::BOOLEAN_LIKE | type_flags::BIG_INT_LIKE;
 
@@ -44,7 +46,9 @@ fn is_wrapped(node: Node, parent: Node) -> bool {
 }
 
 fn called_member(member: Node) -> Option<Node> {
-    member.parent().filter(|parent| parent.is("CallExpression") && parent.node("callee") == Some(member))
+    member
+        .parent()
+        .filter(|parent| parent.is("CallExpression") && parent.node("callee") == Some(member))
 }
 
 fn is_object_of(node: Node, parent: Node) -> bool {
@@ -58,7 +62,9 @@ fn measures(name: &str) -> bool {
 
 impl<'v> Values<'_, '_, 'v> {
     pub fn is_text(&self, node: Node) -> bool {
-        self.types.borrow_mut().has_only_type_flags(node, type_flags::STRING_LIKE)
+        self.types
+            .borrow_mut()
+            .has_only_type_flags(node, type_flags::STRING_LIKE)
     }
 
     fn is_list_property(&self, member: Node) -> Option<bool> {
@@ -143,7 +149,9 @@ impl<'v> Values<'_, '_, 'v> {
 
     /// `withMadeValues`: the parts and the variables the pass fills with a value made from one of them.
     pub fn with_made(&self, mut parts: Vec<SymbolId>, found: &Site<'v>) -> Option<Vec<SymbolId>> {
-        let Some(body) = found.node().node("body").filter(|_| !parts.is_empty()) else { return Some(parts) };
+        let Some(body) = found.node().node("body").filter(|_| !parts.is_empty()) else {
+            return Some(parts);
+        };
         for node in descendants(body, never) {
             let (target, value) = match node.kind() {
                 "VariableDeclarator" => (node.node("id"), node.node("init")),
@@ -156,7 +164,9 @@ impl<'v> Values<'_, '_, 'v> {
                 continue;
             };
             if self.holds_part(value, &parts)? {
-                let variable = target.name().and_then(|name| self.scopes.variable_by_name(&name, target.start()));
+                let variable = target
+                    .name()
+                    .and_then(|name| self.scopes.variable_by_name(&name, target.start()));
                 parts.extend(variable.filter(|variable| !parts.contains(variable)));
             }
         }

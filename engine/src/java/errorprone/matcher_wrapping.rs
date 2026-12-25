@@ -16,7 +16,9 @@ fn contains_only_method_matchers(context: &Context, expression: Node) -> bool {
     if !static_on_class(context, expression, MATCHERS, &["allOf", "anyOf", "not"]) {
         return false;
     }
-    arguments(expression).into_iter().all(|argument| contains_only_method_matchers(context, argument))
+    arguments(expression)
+        .into_iter()
+        .all(|argument| contains_only_method_matchers(context, argument))
 }
 
 pub fn unnecessary_method_invocation_matcher(context: &Context, call: Node) {
@@ -29,5 +31,11 @@ pub fn unnecessary_method_invocation_matcher(context: &Context, call: Node) {
         return;
     }
     let fix = Fix::replace(call.start_byte(), call.end_byte(), context.text(*argument));
-    context.report_fixed("UnnecessaryMethodInvocationMatcher", call, preferred(context, call), "It is not necessary to wrap a MethodMatcher with methodInvocation().", &[fix]);
+    context.report_fixed(
+        "UnnecessaryMethodInvocationMatcher",
+        call,
+        preferred(context, call),
+        "It is not necessary to wrap a MethodMatcher with methodInvocation().",
+        &[fix],
+    );
 }

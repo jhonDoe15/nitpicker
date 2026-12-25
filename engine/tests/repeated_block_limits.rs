@@ -10,7 +10,11 @@ const LIMIT: Duration = Duration::from_secs(10);
 
 #[test]
 fn script_blocks_below_the_clone_check_are_reported() {
-    blocks(include_str!("repeated_block_limits/script-reported.txt"), script, SCRIPTS);
+    blocks(
+        include_str!("repeated_block_limits/script-reported.txt"),
+        script,
+        SCRIPTS,
+    );
 }
 
 #[test]
@@ -50,7 +54,10 @@ fn nested(times: usize, open: &str, inner: &str, close: &str) -> String {
 
 #[test]
 fn sixty_callbacks_inside_each_other_are_read_in_a_short_time() {
-    let block = format!("  {};", nested(60, "store.watch(page, (row) => { ", "store.keep(row);", " })"));
+    let block = format!(
+        "  {};",
+        nested(60, "store.watch(page, (row) => { ", "store.keep(row);", " })")
+    );
     in_a_short_time(SCRIPTS.iter().map(|name| script(name, &block)).collect(), 0);
 }
 
@@ -82,8 +89,13 @@ fn two_thousand_statements_in_one_script_function_are_read_in_a_short_time() {
         format!("if (a{at} > b) {{ c.push(a{at} * 2, b[{at}]); }} else {{ d.set(a{at}, b ? c : e.f({at})); }}")
     };
     let file = |name: &&str| {
-        let lines: Vec<String> = (0..2000).map(|at| format!("  {}\n  e.{name}{at}();\n", step(at))).collect();
-        (format!("src/{name}.ts"), format!("export function {name}(b, c, d, e) {{\n{}}}\n", lines.concat()))
+        let lines: Vec<String> = (0..2000)
+            .map(|at| format!("  {}\n  e.{name}{at}();\n", step(at)))
+            .collect();
+        (
+            format!("src/{name}.ts"),
+            format!("export function {name}(b, c, d, e) {{\n{}}}\n", lines.concat()),
+        )
     };
     in_a_short_time(SCRIPTS.iter().map(file).collect(), 6000);
 }
@@ -93,9 +105,17 @@ fn two_thousand_statements_in_one_java_method_are_read_in_a_short_time() {
     let step =
         |at: usize| format!("if (b > {at}) {{ c.add(b * {at} + d); }} else {{ c.remove(d + {at} * 3); c.add(d); }}");
     let file = |name: &&str| {
-        let lines: Vec<String> = (0..2000).map(|at| format!("    {}\n    d = {name}.at{at}();\n", step(at))).collect();
-        let method = format!("  void read(int b, java.util.List<Integer> c, int d) {{\n{}  }}", lines.concat());
-        (format!("src/{name}.java"), format!("package shop;\n\nclass {name} {{\n{method}\n}}\n"))
+        let lines: Vec<String> = (0..2000)
+            .map(|at| format!("    {}\n    d = {name}.at{at}();\n", step(at)))
+            .collect();
+        let method = format!(
+            "  void read(int b, java.util.List<Integer> c, int d) {{\n{}  }}",
+            lines.concat()
+        );
+        (
+            format!("src/{name}.java"),
+            format!("package shop;\n\nclass {name} {{\n{method}\n}}\n"),
+        )
     };
     in_a_short_time(CLASSES.iter().map(file).collect(), 6000);
 }
@@ -110,6 +130,11 @@ fn one_statement_written_two_thousand_times_in_a_function_is_compared_in_a_short
 fn eight_thousand_statements_on_one_line_are_read_in_a_short_time() {
     let step = |at: usize| format!("if(a{at}>b){{c.push(a{at}*2,b[{at}]);}}else{{d.set(a{at},b?c:e.f({at}));}}");
     let line: String = (0..8000).map(step).collect();
-    let file = |name: &&str| (format!("src/{name}.js"), format!("function {name}(b,c,d,e){{{line}}}\n"));
+    let file = |name: &&str| {
+        (
+            format!("src/{name}.js"),
+            format!("function {name}(b,c,d,e){{{line}}}\n"),
+        )
+    };
     in_a_short_time(SCRIPTS.iter().map(file).collect(), 0);
 }

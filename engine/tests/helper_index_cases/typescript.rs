@@ -8,7 +8,11 @@ fn bound(name: &'static str, one: &str, other: &str) -> Case {
     let body = |function: &str| format!("export function {function}(a: number) {{ return a * K + 2; }}\n");
     case(
         name,
-        &[PACKAGE, ("src/a.ts", &(one.to_string() + &body("f"))), ("src/b.ts", &(other.to_string() + &body("g")))],
+        &[
+            PACKAGE,
+            ("src/a.ts", &(one.to_string() + &body("f"))),
+            ("src/b.ts", &(other.to_string() + &body("g"))),
+        ],
     )
 }
 
@@ -17,7 +21,14 @@ fn alike(name: &'static str, text: &str) -> Case {
 }
 
 fn apart(name: &'static str, one: &str, other: &str) -> Case {
-    case(name, &[("package.json", "{\"name\":\"p\"}"), ("src/a.ts", one), ("src/b.ts", other)])
+    case(
+        name,
+        &[
+            ("package.json", "{\"name\":\"p\"}"),
+            ("src/a.ts", one),
+            ("src/b.ts", other),
+        ],
+    )
 }
 
 fn copies() -> Vec<Case> {
@@ -26,10 +37,17 @@ fn copies() -> Vec<Case> {
         bound("enum", "enum K { A = 1 }\n", "enum K { A = 2 }\n"),
         bound("class", "class K {}\n", "class K {}\n"),
         bound("array pattern", "const [K] = [1];\n", "const [K] = [2];\n"),
-        bound("object pattern", "const { K } = { K: 1 };\n", "const { K } = { K: 2 };\n"),
+        bound(
+            "object pattern",
+            "const { K } = { K: 1 };\n",
+            "const { K } = { K: 2 };\n",
+        ),
         bound("block var", "{ var K = 1; }\n", "{ var K = 2; }\n"),
         bound("namespace", "namespace K {}\n", "namespace K {}\n"),
-        alike("parameter of another type", "type N = { v: number };\nexport const f = (n: N) => n.v * 3;\n"),
+        alike(
+            "parameter of another type",
+            "type N = { v: number };\nexport const f = (n: N) => n.v * 3;\n",
+        ),
         alike(
             "constraint of another type",
             "type N = { v: number };\nexport function f<T extends N>(n: T) { return n.v * 3; }\n",
@@ -40,7 +58,11 @@ fn copies() -> Vec<Case> {
             "export const g = (a?: string) => a.trim().length;\n",
         ),
         alike("returns its parameter", "export const f = (a: number) => a;\n"),
-        bound("import equals", "import K = require('./k1');\n", "import K = require('./k2');\n"),
+        bound(
+            "import equals",
+            "import K = require('./k1');\n",
+            "import K = require('./k2');\n",
+        ),
     ]
 }
 
@@ -56,7 +78,11 @@ fn expressions() -> Vec<Case> {
             "export async function h(a: any) { return a.x.y + 1; }\n",
             "export function u(q: any) { log(); return q.x.y + 1; }\n",
         ),
-        inline("conditional argument", "export function h(a: any, b: any) { return a.x ? b.y : 0; }\n", user),
+        inline(
+            "conditional argument",
+            "export function h(a: any, b: any) { return a.x ? b.y : 0; }\n",
+            user,
+        ),
         inline(
             "effects twice",
             "export function h(a: any) { return a.x + a.y; }\n",
@@ -98,7 +124,10 @@ fn called(
 fn cycles() -> Vec<(Case, &'static str, &'static str, &'static str)> {
     let back = |line: &str| format!("{line}\n{G}");
     let (side, require) = (back("import './a';"), back("const x = require('./a');"));
-    let (dynamic, bare) = (back("export const x = () => import('./a');"), back("import { f } from 'src/a';"));
+    let (dynamic, bare) = (
+        back("export const x = () => import('./a');"),
+        back("import { f } from 'src/a';"),
+    );
     let (hash, own) = (back("import { f } from '#a';"), back("import { f } from 'a';"));
     let default = "export default function g(a: number) { return a * 7 + 2; }\n";
     let hidden = "export class K { private static g(a: number) { return a * 7 + 2; } }\n";
@@ -112,7 +141,11 @@ fn cycles() -> Vec<(Case, &'static str, &'static str, &'static str)> {
         called("base url", &[("src/b.ts", &bare)], "unknown unresolved-import"),
         called("hash alias", &[("src/b.ts", &hash)], "unknown unresolved-import"),
         called("own package", &[("src/b.ts", &own)], "unknown unresolved-import"),
-        called("default export", &[("src/b.ts", default)], "yes default as g from './b'"),
+        called(
+            "default export",
+            &[("src/b.ts", default)],
+            "yes default as g from './b'",
+        ),
         called("type only export", &[("src/b.ts", &erased)], "no not-exported"),
         private,
     ]
@@ -143,13 +176,34 @@ fn packages() -> Vec<(Case, &'static str, &'static str, &'static str)> {
     let (star, refused) = ("export * from './g';\n", "no not-exported-by-package");
     let clash = "export * from './g';\nexport * from './other';\n";
     let other = [("b/src/other.ts", "export function g() { return 1; }\n")];
-    let relative = [("b/src/back.ts", "import { f } from '../../a/src/a';\nexport const q = f;\n")];
+    let relative = [(
+        "b/src/back.ts",
+        "import { f } from '../../a/src/a';\nexport const q = f;\n",
+    )];
     vec![
-        across("imported then exported", plain, "import { g } from './g';\nexport { g };\n", &[], "yes g from 'b'"),
-        across("conditional exports", conditional, star, &[], "unknown package-entry-not-read"),
+        across(
+            "imported then exported",
+            plain,
+            "import { g } from './g';\nexport { g };\n",
+            &[],
+            "yes g from 'b'",
+        ),
+        across(
+            "conditional exports",
+            conditional,
+            star,
+            &[],
+            "unknown package-entry-not-read",
+        ),
         across("type export", plain, "export type { g } from './g';\n", &[], refused),
         across("clashing stars", plain, clash, &other, refused),
-        across("shadowing local", plain, "export * from './g';\nexport function g() { return 1; }\n", &[], refused),
+        across(
+            "shadowing local",
+            plain,
+            "export * from './g';\nexport function g() { return 1; }\n",
+            &[],
+            refused,
+        ),
         across("development cycle", developing, star, &[], "no cycle"),
         across("relative cycle", plain, star, &relative, "no cycle"),
     ]
@@ -163,5 +217,10 @@ pub fn typescript() -> Cases {
     );
     let mut calls = cycles();
     calls.extend(packages());
-    Cases { copies: copies(), expressions: expressions(), spelled: vec![spelled], calls }
+    Cases {
+        copies: copies(),
+        expressions: expressions(),
+        spelled: vec![spelled],
+        calls,
+    }
 }

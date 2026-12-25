@@ -28,8 +28,14 @@ pub struct Sync {
 
 impl Sync {
     pub fn note(&self, declared: Vec<((String, String), Declared)>, accesses: Vec<Access>) {
-        self.declared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).extend(declared);
-        self.accesses.lock().unwrap_or_else(std::sync::PoisonError::into_inner).extend(accesses);
+        self.declared
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .extend(declared);
+        self.accesses
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .extend(accesses);
     }
 
     pub fn settle(&self, visits: &super::super::order::Visits, out: &mut Vec<Finding>) {
@@ -46,7 +52,9 @@ impl Sync {
             accesses.sort_by_key(|access| (visits.rank(&access.class).unwrap_or((true, u32::MAX)), access.order));
             found.extend(decide(&key, &declared[&key], &accesses));
         }
-        found.sort_by(|left, right| (&left.file, left.line, &left.message).cmp(&(&right.file, right.line, &right.message)));
+        found.sort_by(|left, right| {
+            (&left.file, left.line, &left.message).cmp(&(&right.file, right.line, &right.message))
+        });
         out.extend(found);
     }
 }
@@ -55,8 +63,18 @@ fn decide(key: &(String, String), field: &Declared, accesses: &[Access]) -> Opti
     if accesses.len() >= UNLOCKED_START && accesses[..UNLOCKED_START].iter().all(|access| !access.locked) {
         return None;
     }
-    let count = |locked: bool, write: bool| accesses.iter().filter(|access| access.locked == locked && access.write == write).count();
-    let (lr, lw, ur, uw) = (count(true, false), count(true, true), count(false, false), count(false, true));
+    let count = |locked: bool, write: bool| {
+        accesses
+            .iter()
+            .filter(|access| access.locked == locked && access.write == write)
+            .count()
+    };
+    let (lr, lw, ur, uw) = (
+        count(true, false),
+        count(true, true),
+        count(false, false),
+        count(false, true),
+    );
     let own_locked = accesses.iter().any(|access| access.here && access.class == key.0);
     let used = lr + ur > 0 && lw + uw > 0;
     let half = lr + lw >= ur + uw;
@@ -67,7 +85,10 @@ fn decide(key: &(String, String), field: &Declared, accesses: &[Access]) -> Opti
     }
     let first = accesses.iter().find(|access| !access.locked)?;
     let share = 100 * (lr + lw) / accesses.len();
-    let message = format!("Inconsistent synchronization of {}; locked {share}% of time", field.binary);
+    let message = format!(
+        "Inconsistent synchronization of {}; locked {share}% of time",
+        field.binary
+    );
     Some(Finding {
         file: first.file.clone(),
         line: first.line,

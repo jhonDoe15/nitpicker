@@ -40,7 +40,14 @@ impl Term {
     pub fn same(&self, other: &Term) -> bool {
         match (&self.kind, &other.kind) {
             (Kind::Has(a), Kind::Has(b)) | (Kind::Lacks(a), Kind::Lacks(b)) => a == b,
-            (Kind::Other { text: a, positive: x, .. }, Kind::Other { text: b, positive: y, .. }) => a == b && x == y,
+            (
+                Kind::Other {
+                    text: a, positive: x, ..
+                },
+                Kind::Other {
+                    text: b, positive: y, ..
+                },
+            ) => a == b && x == y,
             _ => false,
         }
     }
@@ -55,7 +62,9 @@ impl Term {
 pub fn denies(first: &[Term], second: &[Term]) -> bool {
     let against = |a: &[Term], b: &[Term]| {
         a.iter().any(|term| match &term.kind {
-            Kind::Lacks(path) => b.iter().any(|other| matches!(&other.kind, Kind::Has(asked) if asked == path)),
+            Kind::Lacks(path) => b
+                .iter()
+                .any(|other| matches!(&other.kind, Kind::Has(asked) if asked == path)),
             _ => false,
         })
     };
@@ -66,18 +75,29 @@ pub fn denies(first: &[Term], second: &[Term]) -> bool {
 pub fn excludes(first: &[Term], second: &[Term]) -> bool {
     let other = |term: &&Term, list: &[Term]| !list.iter().any(|same| same.same(term));
     first.iter().filter(|term| other(term, second)).any(|a| {
-        second.iter().filter(|term| other(term, first)).any(|b| match (&a.kind, &b.kind) {
-            (
-                Kind::Other { compared: Some(one), positive, .. },
-                Kind::Other { compared: Some(two), positive: also, .. },
-            ) if one.path == two.path => match (&one.equals, &two.equals) {
-                (Some(value), Some(second)) => {
-                    (*positive && *also && value != second) || (positive != also && value == second)
-                }
-                _ => true,
-            },
-            _ => false,
-        })
+        second
+            .iter()
+            .filter(|term| other(term, first))
+            .any(|b| match (&a.kind, &b.kind) {
+                (
+                    Kind::Other {
+                        compared: Some(one),
+                        positive,
+                        ..
+                    },
+                    Kind::Other {
+                        compared: Some(two),
+                        positive: also,
+                        ..
+                    },
+                ) if one.path == two.path => match (&one.equals, &two.equals) {
+                    (Some(value), Some(second)) => {
+                        (*positive && *also && value != second) || (positive != also && value == second)
+                    }
+                    _ => true,
+                },
+                _ => false,
+            })
     })
 }
 
@@ -105,14 +125,27 @@ impl<'b> Inputs<'_, 'b> {
     fn other(&self, expression: &Expression<'b>, positive: bool, compared: Option<Comparison>) -> Term {
         let text = self.nodes.text(expression.span()).to_string();
         let reads = self.named_in(expression.span());
-        Term { kind: Kind::Other { text, positive, compared, reads }, shown: String::new() }
+        Term {
+            kind: Kind::Other {
+                text,
+                positive,
+                compared,
+                reads,
+            },
+            shown: String::new(),
+        }
     }
 
     pub fn terms(&self, condition: &Expression<'b>, positive: bool, into: &mut Vec<Term>) {
         let inner = condition.get_inner_expression();
         match inner {
             Expression::LogicalExpression(both)
-                if both.operator == if positive { LogicalOperator::And } else { LogicalOperator::Or } =>
+                if both.operator
+                    == if positive {
+                        LogicalOperator::And
+                    } else {
+                        LogicalOperator::Or
+                    } =>
             {
                 self.terms(&both.left, positive, into);
                 self.terms(&both.right, positive, into);
@@ -133,7 +166,10 @@ impl<'b> Inputs<'_, 'b> {
                 let term = self.compared(comparison, positive);
                 into.push(term.unwrap_or_else(|| self.other(inner, positive, self.comparison(comparison))));
             }
-            _ => into.push(self.input(inner, positive).unwrap_or_else(|| self.other(inner, positive, None))),
+            _ => into.push(
+                self.input(inner, positive)
+                    .unwrap_or_else(|| self.other(inner, positive, None)),
+            ),
         }
     }
 
@@ -174,7 +210,10 @@ impl<'b> Inputs<'_, 'b> {
         let path = self.path(&comparison.left)?;
         let text = self.nodes.text(value.span()).trim_matches(['\'', '"']).to_string();
         match comparison.operator {
-            Op::Equality | Op::StrictEquality if constant => Some(Comparison { path, equals: Some(text) }),
+            Op::Equality | Op::StrictEquality if constant => Some(Comparison {
+                path,
+                equals: Some(text),
+            }),
             Op::LessThan | Op::LessEqualThan | Op::GreaterThan | Op::GreaterEqualThan => {
                 Some(Comparison { path, equals: None })
             }

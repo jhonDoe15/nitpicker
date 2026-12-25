@@ -23,16 +23,23 @@ impl Stamps {
 
     pub fn forget(&self, folder: &str) {
         let target = canonical(Path::new(folder));
-        self.cells().retain(|_, cell| cell.get().is_some_and(|known| known.target != target));
+        self.cells()
+            .retain(|_, cell| cell.get().is_some_and(|known| known.target != target));
     }
 
     pub fn of(&self, entry: &str) -> (PathBuf, Stamp) {
         let path = Path::new(entry);
-        let Ok(now) = std::fs::metadata(path) else { return (canonical(path), (0, None, 0)) };
+        let Ok(now) = std::fs::metadata(path) else {
+            return (canonical(path), (0, None, 0));
+        };
         let seen = (now.len(), now.modified().ok());
         let read = || {
             let target = canonical(path);
-            let stamp = if now.is_dir() { folder_stamp(&target) } else { (seen.0, seen.1, 1) };
+            let stamp = if now.is_dir() {
+                folder_stamp(&target)
+            } else {
+                (seen.0, seen.1, 1)
+            };
             Known { target, stamp, seen }
         };
         let cell = self.cells().entry(entry.to_string()).or_default().clone();
@@ -41,7 +48,8 @@ impl Stamps {
             return (known.target.clone(), known.stamp);
         }
         let fresh = read();
-        self.cells().insert(entry.to_string(), Arc::new(OnceLock::from(fresh.clone())));
+        self.cells()
+            .insert(entry.to_string(), Arc::new(OnceLock::from(fresh.clone())));
         (fresh.target, fresh.stamp)
     }
 }

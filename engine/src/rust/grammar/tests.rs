@@ -52,7 +52,12 @@ fn valid_rust_the_grammar_rejects_is_read() {
 
 #[test]
 fn a_file_that_is_no_rust_stays_unread() {
-    for source in ["fn a() { let B { #[cfg(test)] x, y } = ; }", "fn a() { let B { #[cfg(test)] x = z; }", "safe fn a() {}", "impl S { safe fn a() {} }"] {
+    for source in [
+        "fn a() { let B { #[cfg(test)] x, y } = ; }",
+        "fn a() { let B { #[cfg(test)] x = z; }",
+        "safe fn a() {}",
+        "impl S { safe fn a() {} }",
+    ] {
         assert!(!is_read(source), "{source}");
     }
 }
@@ -61,7 +66,10 @@ fn a_file_that_is_no_rust_stays_unread() {
 fn the_text_and_the_places_stay_those_of_the_file() {
     let source = "fn é() {\n    let B { #[cfg(\n        test)] x } = z;\n    char::<_, E>('é')(i);\n}\n";
     let masked = masked(source).expect("masks");
-    assert_eq!(masked, "fn é() {\n    let B {       \n               x } = z;\n    cha_::<_, E>('é')(i);\n}\n");
+    assert_eq!(
+        masked,
+        "fn é() {\n    let B {       \n               x } = z;\n    cha_::<_, E>('é')(i);\n}\n"
+    );
     assert_eq!(texts(source, "identifier"), ["é", "z", "char", "i"]);
     assert_eq!(texts(source, "shorthand_field_identifier"), ["x"]);
 }
@@ -72,16 +80,36 @@ fn what_the_grammar_reads_is_kept_beside_what_it_rejects() {
     let kept = "#[derive(A)] struct S { #[b] x: u8 }\n#[c] fn f(#[d] p: P, #[e] q: Q) {\n    if v { #[f] g(); } if w {}\n    match m { #[g] S { x } => {} }\n    h(S { #[h] x, #[i] y: 1 });\n    E { #[j] x: 1 } == e;\n}\n";
     let source = format!("{kept}{rejected}");
     let names: Vec<&str> = texts(&source, "attribute_item");
-    assert_eq!(names, ["#[derive(A)]", "#[b]", "#[c]", "#[d]", "#[e]", "#[f]", "#[g]", "#[h]", "#[i]", "#[j]"]);
+    assert_eq!(
+        names,
+        [
+            "#[derive(A)]",
+            "#[b]",
+            "#[c]",
+            "#[d]",
+            "#[e]",
+            "#[f]",
+            "#[g]",
+            "#[h]",
+            "#[i]",
+            "#[j]"
+        ]
+    );
     let first = "fn a(#[files(\"x\")] #[case] p: P) {}";
     assert_eq!(texts(first, "attribute_item"), ["#[files(\"x\")]"]);
 }
 
 #[test]
 fn quotes_comments_and_loose_brackets_hide_nothing_and_match_nothing() {
-    assert_eq!(masked("fn a() { \"char::<E>\"; r#\"str![1]\"#; b'{'; '}'; /* + for<'a> /* } */ */ } // char::<E>\n"), None);
+    assert_eq!(
+        masked("fn a() { \"char::<E>\"; r#\"str![1]\"#; b'{'; '}'; /* + for<'a> /* } */ */ } // char::<E>\n"),
+        None
+    );
     assert_eq!(masked("fn a() { char::<E>(1);"), None);
     assert_eq!(masked("fn a) { char::<E>(1); }"), None);
-    assert_eq!(masked("fn a() { char::from(1); str::len(x); let y: &'static str = z; u8 != 1; }"), None);
+    assert_eq!(
+        masked("fn a() { char::from(1); str::len(x); let y: &'static str = z; u8 != 1; }"),
+        None
+    );
     assert_eq!(masked("fn a() {}"), None);
 }

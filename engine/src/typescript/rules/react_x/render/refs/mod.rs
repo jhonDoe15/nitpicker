@@ -17,8 +17,21 @@ use std::collections::{HashMap, HashSet};
 
 pub const RULE: &str = "react-x/refs";
 
-const SYNC_ARRAY_CALLBACKS: [&str; 13] =
-    ["every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "map", "reduce", "reduceRight", "some", "sort"];
+const SYNC_ARRAY_CALLBACKS: [&str; 13] = [
+    "every",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "flatMap",
+    "forEach",
+    "map",
+    "reduce",
+    "reduceRight",
+    "some",
+    "sort",
+];
 const DUPLICATE: &str = "Ref is initialized more than once during render. Only a single 'if (ref.current == null)' initialization is allowed; move \
                          any additional initialization into an effect or event handler.";
 const READ: &str = "Cannot access refs during render.";
@@ -34,17 +47,25 @@ struct Boundaries<'v> {
 impl<'v> Boundaries<'v> {
     /// `findBoundary`: the closest component or hook strictly around the node.
     fn around(&self, node: Node<'v>) -> Option<Node<'v>> {
-        find_parent(node, |candidate| is_function(candidate) && self.nodes.contains(&candidate))
+        find_parent(node, |candidate| {
+            is_function(candidate) && self.nodes.contains(&candidate)
+        })
     }
 
     /// `getBoundaryOf`.
     fn of(&self, function: Node<'v>) -> Option<Node<'v>> {
-        if self.nodes.contains(&function) { Some(function) } else { self.around(function) }
+        if self.nodes.contains(&function) {
+            Some(function)
+        } else {
+            self.around(function)
+        }
     }
 
     /// `isReachedDuringRender`: every function between the node and the boundary is one render calls.
     fn reached(&self, node: Node, boundary: Node) -> bool {
-        let Some(reached) = self.reached.get(&boundary.index) else { return false };
+        let Some(reached) = self.reached.get(&boundary.index) else {
+            return false;
+        };
         for current in node.ancestors() {
             if current == boundary {
                 return true;
@@ -60,7 +81,10 @@ impl<'v> Boundaries<'v> {
 /// `getSynchronousCallbackIndexes`.
 fn sync_callbacks(call: Node) -> &'static [usize] {
     let Some(name) = callee_name(call) else { return &[] };
-    let member = call.node("callee").map(unwrap).is_some_and(|callee| callee.is("MemberExpression"));
+    let member = call
+        .node("callee")
+        .map(unwrap)
+        .is_some_and(|callee| callee.is("MemberExpression"));
     if member && SYNC_ARRAY_CALLBACKS.contains(&name.as_str()) {
         return &[0];
     }
@@ -75,17 +99,32 @@ fn sync_callbacks(call: Node) -> &'static [usize] {
 fn reachability<'v>(boundaries: &mut Boundaries<'v>, calls: &[Site<'v>], resolver: &Resolver<'_, 'v>) {
     let mut graph: HashMap<u32, HashMap<u32, Vec<u32>>> = HashMap::new();
     for edge in calls {
-        let Some(boundary) = boundaries.of(edge.caller) else { continue };
+        let Some(boundary) = boundaries.of(edge.caller) else {
+            continue;
+        };
         let position = i64::from(edge.node.start());
         let arguments = edge.node.list("arguments");
-        let mut targets = vec![edge.node.node("callee").and_then(|callee| resolver.callable(callee, position))];
+        let mut targets = vec![
+            edge.node
+                .node("callee")
+                .and_then(|callee| resolver.callable(callee, position)),
+        ];
         for index in sync_callbacks(edge.node) {
-            let argument = arguments.get(*index).copied().flatten().filter(|argument| !argument.is("SpreadElement"));
+            let argument = arguments
+                .get(*index)
+                .copied()
+                .flatten()
+                .filter(|argument| !argument.is("SpreadElement"));
             targets.push(argument.and_then(|argument| resolver.callable(argument, position)));
         }
         for target in targets.into_iter().flatten() {
             if boundaries.around(target) == Some(boundary) {
-                graph.entry(boundary.index).or_default().entry(edge.caller.index).or_default().push(target.index);
+                graph
+                    .entry(boundary.index)
+                    .or_default()
+                    .entry(edge.caller.index)
+                    .or_default()
+                    .push(target.index);
             }
         }
     }
@@ -106,13 +145,25 @@ fn reachability<'v>(boundaries: &mut Boundaries<'v>, calls: &[Site<'v>], resolve
 }
 
 /// `inferRefViolations`.
-fn ref_violations<'v>(facts: &Facts<'v>, boundaries: &Boundaries<'v>, resolver: &Resolver<'_, 'v>, found: &mut Vec<(Node<'v>, &'static str)>) {
+fn ref_violations<'v>(
+    facts: &Facts<'v>,
+    boundaries: &Boundaries<'v>,
+    resolver: &Resolver<'_, 'v>,
+    found: &mut Vec<(Node<'v>, &'static str)>,
+) {
     let mut initialized: HashMap<u32, Vec<SymbolId>> = HashMap::new();
     let mut accesses: Vec<_> = facts.accesses.iter().collect();
     accesses.sort_by_key(|access| access.node.start());
     for access in accesses {
-        let Some(target) = resolver.ref_target(access.node) else { continue };
-        let Some(boundary) = boundaries.of(access.function).filter(|boundary| boundaries.reached(access.node, *boundary)) else { continue };
+        let Some(target) = resolver.ref_target(access.node) else {
+            continue;
+        };
+        let Some(boundary) = boundaries
+            .of(access.function)
+            .filter(|boundary| boundaries.reached(access.node, *boundary))
+        else {
+            continue;
+        };
         let mut lazy = false;
         if let Some(identity) = target {
             if is_guard_test(resolver, access.node, identity) {
@@ -143,7 +194,9 @@ fn pass_callee_name(callee: Node) -> Option<String> {
     if is_identifier(callee, None) {
         return callee.name().map(|name| name.into_owned());
     }
-    let property = callee.node("property").filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && is_identifier(*property, None))?;
+    let property = callee.node("property").filter(|property| {
+        callee.is("MemberExpression") && !callee.flag("computed") && is_identifier(*property, None)
+    })?;
     property.name().map(|name| name.into_owned())
 }
 
@@ -157,14 +210,24 @@ fn returns_function(function: Option<Node>) -> bool {
 }
 
 /// `inferRefPassViolations`.
-fn pass_violations<'v>(facts: &Facts<'v>, boundaries: &Boundaries<'v>, resolver: &Resolver<'_, 'v>, found: &mut Vec<(Node<'v>, &'static str)>) {
+fn pass_violations<'v>(
+    facts: &Facts<'v>,
+    boundaries: &Boundaries<'v>,
+    resolver: &Resolver<'_, 'v>,
+    found: &mut Vec<(Node<'v>, &'static str)>,
+) {
     for site in &facts.passes {
         let node = site.node;
-        if !boundaries.of(site.caller).is_some_and(|boundary| boundaries.reached(node, boundary)) {
+        if !boundaries
+            .of(site.caller)
+            .is_some_and(|boundary| boundaries.reached(node, boundary))
+        {
             continue;
         }
         let tagged = node.is("TaggedTemplateExpression");
-        let Some(callee) = node.node(if tagged { "tag" } else { "callee" }).map(unwrap) else { continue };
+        let Some(callee) = node.node(if tagged { "tag" } else { "callee" }).map(unwrap) else {
+            continue;
+        };
         let name = pass_callee_name(callee);
         if node.is("CallExpression") && is_hook_call(node) {
             continue;
@@ -172,18 +235,33 @@ fn pass_violations<'v>(facts: &Facts<'v>, boundaries: &Boundaries<'v>, resolver:
         let position = i64::from(node.start());
         let merge = name.as_deref() == Some("mergeRefs")
             || (callee.is("Identifier")
-                && resolver.variable(callee).is_some_and(|symbol| resolver.scopes.name(resolver.alias_target(symbol, position, &mut Vec::new())) == "mergeRefs"));
+                && resolver.variable(callee).is_some_and(|symbol| {
+                    resolver
+                        .scopes
+                        .name(resolver.alias_target(symbol, position, &mut Vec::new()))
+                        == "mergeRefs"
+                }));
         if merge || (name.as_deref() == Some("render") && callee.is("MemberExpression")) {
             continue;
         }
-        let arguments = if tagged { node.node("quasi").map(|quasi| quasi.nodes("expressions")).unwrap_or_default() } else { node.nodes("arguments") };
+        let arguments = if tagged {
+            node.node("quasi")
+                .map(|quasi| quasi.nodes("expressions"))
+                .unwrap_or_default()
+        } else {
+            node.nodes("arguments")
+        };
         for argument in arguments.into_iter().filter(|argument| !argument.is("SpreadElement")) {
             let value = unwrap(argument);
             if !is_identifier(value, None) {
                 continue;
             }
-            let held = resolver.variable(value).and_then(|symbol| resolver.resolve_ref(symbol, i64::from(value.start()), &mut Vec::new()));
-            if held.is_some_and(|held| !resolver.is_token(held)) && !returns_function(resolver.callable(callee, position)) {
+            let held = resolver
+                .variable(value)
+                .and_then(|symbol| resolver.resolve_ref(symbol, i64::from(value.start()), &mut Vec::new()));
+            if held.is_some_and(|held| !resolver.is_token(held))
+                && !returns_function(resolver.callable(callee, position))
+            {
                 found.push((value, PASS));
             }
         }
@@ -200,7 +278,10 @@ pub fn check(context: &mut Context) {
     }
     let facts = facts::collect(view);
     let resolver = Resolver::of(context, scopes, &facts);
-    let mut boundaries = Boundaries { nodes, reached: HashMap::new() };
+    let mut boundaries = Boundaries {
+        nodes,
+        reached: HashMap::new(),
+    };
     reachability(&mut boundaries, &facts.calls, &resolver);
     let mut found = Vec::new();
     ref_violations(&facts, &boundaries, &resolver, &mut found);

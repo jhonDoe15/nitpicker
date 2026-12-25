@@ -11,7 +11,9 @@ const LAMBDA_FACTORY: &str = "java/lang/invoke/LambdaMetafactory";
 const LAMBDA_PREFIX: &str = "lambda$";
 
 fn inside(desc: &str) -> &str {
-    desc.strip_prefix('L').and_then(|rest| rest.strip_suffix(';')).unwrap_or(desc)
+    desc.strip_prefix('L')
+        .and_then(|rest| rest.strip_suffix(';'))
+        .unwrap_or(desc)
 }
 
 fn human(method: &Method) -> String {
@@ -73,9 +75,17 @@ impl Scan<'_> {
             for desc in &component.annotations {
                 self.suppress_group(desc);
                 let found = self.checker.annotation(desc);
-                self.report(found, format!("annotation on record component declaration of '{name}'"), -1, None);
+                self.report(
+                    found,
+                    format!("annotation on record component declaration of '{name}'"),
+                    -1,
+                    None,
+                );
             }
-            self.type_annotations(&component.type_annotations, &format!("type annotation on record component declaration of '{name}'"));
+            self.type_annotations(
+                &component.type_annotations,
+                &format!("type annotation on record component declaration of '{name}'"),
+            );
         }
     }
 
@@ -87,10 +97,22 @@ impl Scan<'_> {
                 continue;
             }
             let name = &field.name;
-            self.declaration("field", name, Some(&*field.desc).filter(|_| field.access & ACC_SYNTHETIC == 0));
+            self.declaration(
+                "field",
+                name,
+                Some(&*field.desc).filter(|_| field.access & ACC_SYNTHETIC == 0),
+            );
             let deprecated = self.deprecation(field.access, &format!("deprecation on field declaration of '{name}'"));
-            self.annotations(&field.visible_annotations, deprecated, &format!("annotation on field declaration of '{name}'"));
-            self.annotations(&field.invisible_annotations, deprecated, &format!("annotation on field declaration of '{name}'"));
+            self.annotations(
+                &field.visible_annotations,
+                deprecated,
+                &format!("annotation on field declaration of '{name}'"),
+            );
+            self.annotations(
+                &field.invisible_annotations,
+                deprecated,
+                &format!("annotation on field declaration of '{name}'"),
+            );
             let place = format!("type annotation on field declaration of '{name}'");
             self.type_annotations(extras.fields.get(at).map_or(&[], Vec::as_slice), &place);
         }
@@ -103,7 +125,12 @@ impl Scan<'_> {
 
     fn method_annotations(&mut self, method: &Method, deprecated: bool) {
         let place = "annotation on method declaration";
-        for desc in method.visible_annotations.iter().chain(&method.invisible_annotations).map(|annotation| annotation.desc.to_string()) {
+        for desc in method
+            .visible_annotations
+            .iter()
+            .chain(&method.invisible_annotations)
+            .map(|annotation| annotation.desc.to_string())
+        {
             if deprecated && desc == DEPRECATED {
                 continue;
             }
@@ -119,7 +146,10 @@ impl Scan<'_> {
             let found = self.checker.annotation(desc);
             self.reported(method, "type annotation on method declaration", found, -1);
         }
-        let parameters = method.visible_parameter_annotations.iter().chain(&method.invisible_parameter_annotations);
+        let parameters = method
+            .visible_parameter_annotations
+            .iter()
+            .chain(&method.invisible_parameter_annotations);
         for desc in parameters.flatten().map(|annotation| annotation.desc.to_string()) {
             let found = self.checker.annotation(&desc);
             self.reported(method, "parameter annotation on method declaration", found, -1);
@@ -171,10 +201,12 @@ impl Scan<'_> {
             1..=4 => self.checker.field_access(&member.owner, &member.name),
             5..=9 => {
                 if lambda_factory && member.owner == self.class.name && member.name.starts_with(LAMBDA_PREFIX) {
-                    self.lambdas.insert((member.name.to_string(), member.desc.to_string()), self.group);
+                    self.lambdas
+                        .insert((member.name.to_string(), member.desc.to_string()), self.group);
                 }
                 let virtual_call = handle.tag == 5 || handle.tag == 9;
-                self.checker.method_access(&member.owner, &member.name, &member.desc, virtual_call)
+                self.checker
+                    .method_access(&member.owner, &member.name, &member.desc, virtual_call)
             }
             _ => None,
         }
@@ -193,7 +225,8 @@ impl Scan<'_> {
         let found = match (&insn.operand, insn.opcode) {
             (Operand::Method(member), _) => {
                 let virtual_call = insn.opcode == opcodes::INVOKEVIRTUAL || insn.opcode == opcodes::INVOKEINTERFACE;
-                self.checker.method_access(&member.owner, &member.name, &member.desc, virtual_call)
+                self.checker
+                    .method_access(&member.owner, &member.name, &member.desc, virtual_call)
             }
             (Operand::Field(member), _) => self.checker.field_access(&member.owner, &member.name),
             (Operand::Type(name), opcodes::ANEWARRAY) => self.checker.type_name(name),
@@ -210,4 +243,3 @@ impl Scan<'_> {
         found.into_iter().collect()
     }
 }
-

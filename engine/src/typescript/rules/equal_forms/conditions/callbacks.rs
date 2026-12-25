@@ -18,7 +18,9 @@ pub enum Callback<'v> {
 pub fn declared_function<'v>(facts: Facts<'v>, name: Node<'v>) -> Option<Node<'v>> {
     let symbol = variable_of(facts.scopes, name)?;
     let definitions = facts.scopes.defs(symbol);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     let written = facts
         .scopes
         .references(symbol)
@@ -87,7 +89,9 @@ pub fn reads_once(facts: Facts, node: Node) -> bool {
         None => return false,
     };
     let parameters = function.nodes("params");
-    let Some(parameter) = parameters.first() else { return true };
+    let Some(parameter) = parameters.first() else {
+        return true;
+    };
     let Some(symbol) = variable_of(facts.scopes, *parameter).filter(|_| parameter.is("Identifier")) else {
         return false;
     };
@@ -99,12 +103,16 @@ pub fn reads_once(facts: Facts, node: Node) -> bool {
         .map(|reference| reference.identifier)
         .collect();
     reads.len() < 2
-        && reads.iter().all(|read| read.ancestors().find(|ancestor| is_function(*ancestor)) == Some(function))
+        && reads
+            .iter()
+            .all(|read| read.ancestors().find(|ancestor| is_function(*ancestor)) == Some(function))
 }
 
 pub fn is_no_guard(facts: Facts, node: Node) -> bool {
     let mut types = facts.types.borrow_mut();
-    let Some(kind) = types.type_at(node.start(), node.end()) else { return false };
+    let Some(kind) = types.type_at(node.start(), node.end()) else {
+        return false;
+    };
     let signatures = types.call_signatures(&kind);
     !signatures.is_empty() && !signatures.iter().any(|signature| types.has_predicate(signature))
 }

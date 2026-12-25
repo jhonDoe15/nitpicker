@@ -1,9 +1,9 @@
 //! ComparableAndComparator and BadComparable.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::formals;
 use super::nodes::{class_position, unparenthesized};
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{ancestor, children, named_children};
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::Type;
@@ -12,7 +12,13 @@ use tree_sitter::Node;
 
 const COMPARABLE: &str = "java.lang.Comparable";
 const COMPARATOR: &str = "java.util.Comparator";
-const CLASSES: [&str; 5] = ["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
+const CLASSES: [&str; 5] = [
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+];
 
 fn subtype_of(context: &Context, name: &str, wanted: &str) -> bool {
     name == wanted || context.resolver.index.is_subtype(name, wanted)
@@ -43,7 +49,9 @@ pub fn comparable_and_comparator(context: &Context, class: Node) {
     if !CLASSES.contains(&class.tag()) || class.tag() == "enum_declaration" {
         return;
     }
-    let Some(name) = context.resolver.scope.names.get(&class.id()) else { return };
+    let Some(name) = context.resolver.scope.names.get(&class.id()) else {
+        return;
+    };
     if !both(context, name) {
         return;
     }
@@ -54,7 +62,13 @@ pub fn comparable_and_comparator(context: &Context, class: Node) {
             }
         }
     }
-    context.report_fixed("ComparableAndComparator", class, class_position(class), "Class should not implement both `Comparable` and `Comparator`", &[]);
+    context.report_fixed(
+        "ComparableAndComparator",
+        class,
+        class_position(class),
+        "Class should not implement both `Comparable` and `Comparator`",
+        &[],
+    );
 }
 
 fn is_long(kind: &Type) -> bool {
@@ -64,7 +78,11 @@ fn is_long(kind: &Type) -> bool {
 fn subtract_is_long(context: &Context, subtract: Node) -> Option<bool> {
     let left = context.resolver.type_of(subtract.child_by_field_name("left")?)?;
     let right = context.resolver.type_of(subtract.child_by_field_name("right")?)?;
-    let kind = if left == right { left } else { context.resolver.type_of(subtract)? };
+    let kind = if left == right {
+        left
+    } else {
+        context.resolver.type_of(subtract)?
+    };
     Some(is_long(&kind))
 }
 
@@ -73,38 +91,73 @@ fn public_method(method: Node, in_interface: bool) -> bool {
 }
 
 fn return_type_is_int(context: &Context, method: Node) -> bool {
-    method.child_by_field_name("type").is_some_and(|kind| context.text(kind) == "int")
+    method
+        .child_by_field_name("type")
+        .is_some_and(|kind| context.text(kind) == "int")
 }
 
 pub fn bad_comparable(context: &Context, cast: Node) {
     if cast.tag() != "cast_expression" {
         return;
     }
-    let (Some(kind), Some(value)) = (cast.child_by_field_name("type"), cast.child_by_field_name("value")) else { return };
+    let (Some(kind), Some(value)) = (cast.child_by_field_name("type"), cast.child_by_field_name("value")) else {
+        return;
+    };
     if context.text(kind) != "int" {
         return;
     }
     let subtract = unparenthesized(value);
-    if subtract.kind() != "binary_expression" || subtract.child_by_field_name("operator").is_none_or(|operator| context.text(operator) != "-") {
+    if subtract.kind() != "binary_expression"
+        || subtract
+            .child_by_field_name("operator")
+            .is_none_or(|operator| context.text(operator) != "-")
+    {
         return;
     }
     if subtract_is_long(context, subtract) != Some(true) {
         return;
     }
-    let Some(owner) = enclosing_type(context.file, context.resolver.scope, cast) else { return };
+    let Some(owner) = enclosing_type(context.file, context.resolver.scope, cast) else {
+        return;
+    };
     if !subtype_of(context, &owner, COMPARABLE) && !subtype_of(context, &owner, COMPARATOR) {
         return;
     }
-    let Some(method) = ancestor(cast, &["method_declaration", "constructor_declaration", "compact_constructor_declaration"]).filter(|method| method.kind() == "method_declaration") else { return };
-    let Some(method_owner) = enclosing_type(context.file, context.resolver.scope, method) else { return };
-    let interface = context.resolver.index.get(&method_owner).is_some_and(|info| info.is_interface);
-    let name = method.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+    let Some(method) = ancestor(
+        cast,
+        &[
+            "method_declaration",
+            "constructor_declaration",
+            "compact_constructor_declaration",
+        ],
+    )
+    .filter(|method| method.kind() == "method_declaration") else {
+        return;
+    };
+    let Some(method_owner) = enclosing_type(context.file, context.resolver.scope, method) else {
+        return;
+    };
+    let interface = context
+        .resolver
+        .index
+        .get(&method_owner)
+        .is_some_and(|info| info.is_interface);
+    let name = method
+        .child_by_field_name("name")
+        .map(|name| context.text(name))
+        .unwrap_or_default();
     let shape = public_method(method, interface) && return_type_is_int(context, method);
-    let matched = shape && ((name == "compareTo" && formals(method).len() == 1) || (name == "compare" && formals(method).len() == 2));
+    let matched = shape
+        && ((name == "compareTo" && formals(method).len() == 1) || (name == "compare" && formals(method).len() == 2));
     if !matched {
         return;
     }
-    let (Some(left), Some(right)) = (subtract.child_by_field_name("left"), subtract.child_by_field_name("right")) else { return };
+    let (Some(left), Some(right)) = (
+        subtract.child_by_field_name("left"),
+        subtract.child_by_field_name("right"),
+    ) else {
+        return;
+    };
     let primitive = matches!(context.resolver.type_of(left), Some(Type::Primitive(_)));
     let replacement = if primitive {
         format!("Long.compare({}, {})", context.text(left), context.text(right))
@@ -112,5 +165,11 @@ pub fn bad_comparable(context: &Context, cast: Node) {
         format!("{}.compareTo({})", context.text(left), context.text(right))
     };
     let fix = Fix::replace(cast.start_byte(), cast.end_byte(), replacement);
-    context.report_fixed("BadComparable", cast, cast.start_byte(), "Possible sign flip from narrowing conversion", &[fix]);
+    context.report_fixed(
+        "BadComparable",
+        cast,
+        cast.start_byte(),
+        "Possible sign flip from narrowing conversion",
+        &[fix],
+    );
 }

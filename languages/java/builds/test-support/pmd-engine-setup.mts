@@ -13,7 +13,7 @@ export const UNUSED_SUPPRESSION =
 export const UNUSED_SUPPRESSION_RULE =
   `<rule name="UnnecessaryWarningSuppression" language="java" class="${UNUSED_SUPPRESSION}"` +
   ' message="Unused suppression {0}."/>';
-export const NO_FINDINGS = { findings: [], syntaxErrorFiles: [] };
+export const NO_FINDINGS = { findings: [] };
 
 export type Setup = {
   readonly plan: PmdEnginePlan;

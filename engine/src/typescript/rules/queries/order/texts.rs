@@ -14,9 +14,12 @@ const MAX_DEPTH: usize = 4;
 const EXPANSIONS: usize = 2 * MAX_DEPTH + 2;
 
 /// `/^\s*(?:\(\s*)?(?:select|with)\b/iu`, the boundary checked by hand.
-static STATEMENT_START: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]*(?:\([\t\n\x0B\x0C\r\p{Z}\x{FEFF}]*)?(?i:select|with)").expect("pattern"));
-static ORDER_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?i:limit|offset|fetch|array_agg|jsonb?_agg)").expect("pattern"));
+static STATEMENT_START: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]*(?:\([\t\n\x0B\x0C\r\p{Z}\x{FEFF}]*)?(?i:select|with)")
+        .expect("pattern")
+});
+static ORDER_WORD: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?i:limit|offset|fetch|array_agg|jsonb?_agg)").expect("pattern"));
 
 enum Piece<'s> {
     Text(String),
@@ -34,14 +37,18 @@ fn ends_word(text: &str, end: usize) -> bool {
 }
 
 fn starts_statement(text: &str) -> bool {
-    STATEMENT_START.find(text).is_some_and(|found| ends_word(text, found.end()))
+    STATEMENT_START
+        .find(text)
+        .is_some_and(|found| ends_word(text, found.end()))
 }
 
 /// `ORDER_WORDS.test`: one of the words, with a word boundary on both sides.
 fn has_order_word(text: &str) -> bool {
     let mut before: Option<char> = None;
     for (at, character) in text.char_indices() {
-        if !before.is_some_and(is_iu_word) && let Some(found) = ORDER_WORD.find(&text[at..]) {
+        if !before.is_some_and(is_iu_word)
+            && let Some(found) = ORDER_WORD.find(&text[at..])
+        {
             if ends_word(text, at + found.end()) {
                 return true;
             }
@@ -54,9 +61,16 @@ fn has_order_word(text: &str) -> bool {
 fn tag_name(tag: Node) -> Option<String> {
     let target = unwrapped(tag);
     if target.is("Identifier") {
-        return target.name().filter(|name| SQL_TAGS.contains(&name.as_ref())).map(|name| name.into_owned());
+        return target
+            .name()
+            .filter(|name| SQL_TAGS.contains(&name.as_ref()))
+            .map(|name| name.into_owned());
     }
-    let name = if target.is("MemberExpression") { member_name(target) } else { None };
+    let name = if target.is("MemberExpression") {
+        member_name(target)
+    } else {
+        None
+    };
     name.filter(|name| RAW_TAGS.contains(&name.as_str()) || SQL_TAGS.contains(&name.as_str()))
 }
 
@@ -65,9 +79,17 @@ fn is_sql_template(node: Option<Node>) -> bool {
 }
 
 fn raw_text<'s>(scopes: &Scopes<'_, 's>, target: Node<'s>) -> Option<String> {
-    let callee = target.node("callee").map(unwrapped).filter(|_| target.is("CallExpression"));
-    let raw = callee.is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("raw"));
-    let value = if raw { string_value(resolved_value(scopes, target.nodes("arguments").first().copied())) } else { None };
+    let callee = target
+        .node("callee")
+        .map(unwrapped)
+        .filter(|_| target.is("CallExpression"));
+    let raw =
+        callee.is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("raw"));
+    let value = if raw {
+        string_value(resolved_value(scopes, target.nodes("arguments").first().copied()))
+    } else {
+        None
+    };
     value.or_else(|| string_value(resolved_value(scopes, Some(target))))
 }
 
@@ -76,7 +98,11 @@ pub fn cooked(quasi: Node) -> String {
     match quasi.get("value") {
         Value::Node(index) => {
             let value = quasi.view.at(index);
-            value.text("cooked").or_else(|| value.text("raw")).map(|text| text.into_owned()).unwrap_or_default()
+            value
+                .text("cooked")
+                .or_else(|| value.text("raw"))
+                .map(|text| text.into_owned())
+                .unwrap_or_default()
         }
         _ => String::new(),
     }
@@ -98,9 +124,14 @@ fn expand<'s>(scopes: &Scopes<'_, 's>, piece: Piece<'s>) -> Vec<Piece<'s>> {
             let target = unwrapped(value);
             if is_sql_template(Some(target)) {
                 let quasi = target.node("quasi").filter(|_| depth < MAX_DEPTH);
-                return vec![quasi.map_or_else(|| Piece::Text(DYNAMIC.to_string()), |quasi| Piece::Template(quasi, depth + 1))];
+                return vec![quasi.map_or_else(
+                    || Piece::Text(DYNAMIC.to_string()),
+                    |quasi| Piece::Template(quasi, depth + 1),
+                )];
             }
-            vec![Piece::Text(raw_text(scopes, target).unwrap_or_else(|| DYNAMIC.to_string()))]
+            vec![Piece::Text(
+                raw_text(scopes, target).unwrap_or_else(|| DYNAMIC.to_string()),
+            )]
         }
     }
 }
@@ -110,22 +141,42 @@ fn template_text<'s>(scopes: &Scopes<'_, 's>, template: Node<'s>) -> String {
     for _ in 0..EXPANSIONS {
         pieces = pieces.into_iter().flat_map(|piece| expand(scopes, piece)).collect();
     }
-    pieces.into_iter().map(|piece| if let Piece::Text(text) = piece { text } else { DYNAMIC.to_string() }).collect()
+    pieces
+        .into_iter()
+        .map(|piece| {
+            if let Piece::Text(text) = piece {
+                text
+            } else {
+                DYNAMIC.to_string()
+            }
+        })
+        .collect()
 }
 
 fn is_inside_sql_template(node: Node) -> bool {
-    node.parent().is_some_and(|parent| parent.is("TemplateLiteral") && is_sql_template(parent.parent()))
+    node.parent()
+        .is_some_and(|parent| parent.is("TemplateLiteral") && is_sql_template(parent.parent()))
 }
 
 fn sql_text_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<String> {
     if node.is("TaggedTemplateExpression") {
-        let quasi = node.node("quasi").filter(|_| is_sql_template(Some(node)) && !is_inside_sql_template(node))?;
+        let quasi = node
+            .node("quasi")
+            .filter(|_| is_sql_template(Some(node)) && !is_inside_sql_template(node))?;
         return Some(template_text(scopes, quasi));
     }
-    if node.parent().is_some_and(|parent| parent.is("TaggedTemplateExpression")) || is_inside_sql_template(node) {
+    if node
+        .parent()
+        .is_some_and(|parent| parent.is("TaggedTemplateExpression"))
+        || is_inside_sql_template(node)
+    {
         return None;
     }
-    let text = if node.is("TemplateLiteral") { Some(template_text(scopes, node)) } else { string_value(Some(node)).filter(|_| node.is("Literal")) }?;
+    let text = if node.is("TemplateLiteral") {
+        Some(template_text(scopes, node))
+    } else {
+        string_value(Some(node)).filter(|_| node.is("Literal"))
+    }?;
     if !has_order_word(&text) {
         return None;
     }
@@ -134,5 +185,7 @@ fn sql_text_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<String> {
 
 /// `sqlGaps`: the order gaps of the SQL text `node` holds.
 pub fn sql_gaps<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<SqlGap> {
-    sql_text_of(scopes, node).map(|text| sql_order_gaps(&text)).unwrap_or_default()
+    sql_text_of(scopes, node)
+        .map(|text| sql_order_gaps(&text))
+        .unwrap_or_default()
 }

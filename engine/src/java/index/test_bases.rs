@@ -15,7 +15,9 @@ pub fn shared_test_bases(view: &View) -> Vec<Value> {
     let mut found = Vec::new();
     for (id, module) in &view.index.modules {
         for owner in module.types.iter().filter(|owner| named_like_test(view, owner)) {
-            let Some(source) = owner.source.as_deref() else { continue };
+            let Some(source) = owner.source.as_deref() else {
+                continue;
+            };
             if extended_outside(view, id, owner) {
                 let line = line_of(source, view.index.names.text(owner.name));
                 found.extend(line.map(|line| json!({ "source": source, "line": line })));
@@ -35,8 +37,12 @@ fn named_like_test(view: &View, owner: &Type) -> bool {
 }
 
 fn extended_outside(view: &View, module: &str, owner: &Type) -> bool {
-    let Answer::Known(below) = view.subtypes(owner.name) else { return false };
-    below.iter().any(|name| view.module_of(*name).is_some_and(|other| other != module))
+    let Answer::Known(below) = view.subtypes(owner.name) else {
+        return false;
+    };
+    below
+        .iter()
+        .any(|name| view.module_of(*name).is_some_and(|other| other != module))
 }
 
 fn line_of(source: &Path, owner: &str) -> Option<usize> {
@@ -45,7 +51,9 @@ fn line_of(source: &Path, owner: &str) -> Option<usize> {
     walk(below_root(file.tree.root_node(), "program"), |node| {
         if found.is_none() && node.kind() == "class_declaration" {
             let name = node.child_by_field_name("name");
-            found = name.filter(|name| binary_name(&file, *name) == owner).map(|name| file.line(name));
+            found = name
+                .filter(|name| binary_name(&file, *name) == owner)
+                .map(|name| file.line(name));
         }
     });
     found

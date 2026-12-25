@@ -67,11 +67,13 @@ describe('the findings report of typescript-lint', () => {
     );
   });
 
-  it('leaves the rows of --format legacy as they are', () => {
+  it('refuses what is no findings report', () => {
     const rows = [['a.ts', 'no-var', 1, 1, 'var']];
 
     expect(isEngineReport(rows)).toBe(false);
-    expect(lintRows(rows)).toBe(rows);
+    expect(() => lintRows(rows)).toThrow(
+      new TypeError('nitpicker-engine wrote no findings report'),
+    );
   });
 });
 
@@ -108,7 +110,6 @@ describe('the findings report of a Java run', () => {
       lines: 30,
       functions: [],
       duplicates: [],
-      filesWithSyntaxErrors: 1,
       syntaxErrorFiles: ['B.java'],
       findings: [
         {
@@ -157,9 +158,9 @@ describe('the findings report of a Java run', () => {
     ]);
   });
 
-  it('leaves the report of --format legacy as it is', () => {
-    const legacy = { findings: [], syntaxErrorFiles: [] };
-
-    expect(javaReport(legacy)).toBe(legacy);
+  it('refuses what is no findings report', () => {
+    expect(() => javaReport({ findings: [], syntaxErrorFiles: [] })).toThrow(
+      new TypeError('nitpicker-engine wrote no findings report'),
+    );
   });
 });

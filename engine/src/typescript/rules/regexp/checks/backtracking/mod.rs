@@ -109,13 +109,25 @@ impl<'a, 'p> Scan<'a, 'p> {
     /// `getCRCAfterElement`.
     fn after(&self, id: Id) -> Repeated {
         let env = self.analysis.env;
-        let initial = Repeated { consume: env.empty.clone(), assert: env.all.clone() };
-        follow_after(self.pattern(), id, initial, &mut self.walk(Mode::Plain), matches_backward(self.pattern(), id))
+        let initial = Repeated {
+            consume: env.empty.clone(),
+            assert: env.all.clone(),
+        };
+        follow_after(
+            self.pattern(),
+            id,
+            initial,
+            &mut self.walk(Mode::Plain),
+            matches_backward(self.pattern(), id),
+        )
     }
 
     /// `getVulnerableChar` with no rejecting suffix assumed.
     fn vulnerable(&self, prefix: &Repeated, quant: Id) -> CharSet {
-        let vulnerable = self.repeated(quant).consume.intersect(&prefix.consume.union(&prefix.assert));
+        let vulnerable = self
+            .repeated(quant)
+            .consume
+            .intersect(&prefix.consume.union(&prefix.assert));
         if vulnerable.is_empty() {
             return vulnerable;
         }
@@ -130,14 +142,18 @@ impl<'a, 'p> Scan<'a, 'p> {
     fn assertion_between(&self, parent: Id, child: Id) -> Option<Id> {
         let pattern = self.pattern();
         let between = pattern.ancestors(child).take_while(|at| *at != parent);
-        between.filter(|at| matches!(pattern.node(*at).kind, Kind::Assertion(_))).last()
+        between
+            .filter(|at| matches!(pattern.node(*at).kind, Kind::Assertion(_)))
+            .last()
     }
 
     /// The quantifier and its parent quantifier when one of the pair holds the other, or one quantifier reaches itself.
     fn nested(&self, start: Id, end: Id) -> Option<(Id, Id)> {
         let pattern = self.pattern();
         if start == end {
-            let parent = pattern.ancestors(start).find(|at| pattern.node(*at).kind == Kind::Quantifier);
+            let parent = pattern
+                .ancestors(start)
+                .find(|at| pattern.node(*at).kind == Kind::Quantifier);
             if parent.is_none() {
                 self.analysis.refused.set(true);
             }
@@ -184,14 +200,22 @@ impl<'a, 'p> Scan<'a, 'p> {
 
     /// Hands the file back where the plugin's fix of the report would throw.
     fn fix_throws(&self, start: Id, end: Id) {
-        let trade = fix::Trade { analysis: self.analysis, start, end };
+        let trade = fix::Trade {
+            analysis: self.analysis,
+            start,
+            end,
+        };
         if self.fixable && trade.throws() {
             self.analysis.refused.set(true);
         }
     }
 
     fn add(&self, kind: Kinds, char: CharSet, exponential: bool) {
-        self.reports.borrow_mut().push(Report { kind, char, exponential });
+        self.reports.borrow_mut().push(Report {
+            kind,
+            char,
+            exponential,
+        });
     }
 
     /// `onQuantifierLeave` of an unbounded quantifier: the quantifiers its characters can be traded with, after it
@@ -203,7 +227,13 @@ impl<'a, 'p> Scan<'a, 'p> {
             return;
         }
         let backward = matches_backward(pattern, node);
-        follow_after(pattern, node, start.clone(), &mut self.walk(Mode::After(node)), backward);
+        follow_after(
+            pattern,
+            node,
+            start.clone(),
+            &mut self.walk(Mode::After(node)),
+            backward,
+        );
         follow_entering(pattern, node, start, &mut self.walk(Mode::Inside(node)), backward);
     }
 }
@@ -272,7 +302,8 @@ pub fn check(run: &mut Run) {
             }
             Kinds::Trade { start, end } => {
                 let (start_text, end_text) = (run.mention(start), run.mention(end));
-                let message = format!("The quantifier {start_text} can exchange characters with {end_text}. {polynomial}");
+                let message =
+                    format!("The quantifier {start_text} can exchange characters with {end_text}. {polynomial}");
                 run.report_union(RULE, start, end, message);
             }
         }
@@ -281,6 +312,8 @@ pub fn check(run: &mut Run) {
 
 /// `getUsageOfPattern() !== UsageOfPattern.whole`.
 fn used_in_part(run: &Run) -> bool {
-    let Some((_, scopes)) = run.context.estree else { return false };
+    let Some((_, scopes)) = run.context.estree else {
+        return false;
+    };
     usage_of_pattern(scopes, run.regexp) != Usage::Whole
 }

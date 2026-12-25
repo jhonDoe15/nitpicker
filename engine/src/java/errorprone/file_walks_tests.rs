@@ -17,7 +17,11 @@ fn generated(members: usize) -> String {
 
 fn walks(members: usize) -> usize {
     FILE_WALKS.with(|walks| walks.set(0));
-    run(&format!("walks-{members}"), &[("Gen.java", generated(members))], &ErrorProne);
+    run(
+        &format!("walks-{members}"),
+        &[("Gen.java", generated(members))],
+        &ErrorProne,
+    );
     FILE_WALKS.with(|walks| walks.get())
 }
 

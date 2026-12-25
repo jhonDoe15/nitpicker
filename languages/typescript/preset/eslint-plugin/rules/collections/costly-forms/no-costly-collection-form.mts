@@ -7,6 +7,7 @@ import { membershipScan } from './scans/membership-scan.mts';
 import { sortedExtreme } from './sorted-extreme.mts';
 import { listAsMap } from './matches/list-as-map.mts';
 import { nestedLookup } from './matches/nested-lookup.mts';
+import { rebuiltTable } from './tables/rebuilt-table.mts';
 import { extremeFix } from './fixes/extreme/extreme-fix.mts';
 import { mapFix } from './fixes/map/map-fix.mts';
 import { setFix } from './fixes/set/set-fix.mts';
@@ -22,6 +23,7 @@ const costlyCollectionMessages = {
   listAsMap: `\`{{name}}\` is appended to and searched by \`{{key}}\`, so every search scans everything collected so far. Keep the items in a \`Map\` keyed by \`{{key}}\`: \`get\` to find and \`set\` to add (\`[...map.values()]\` gives the items back in insertion order). ${EXCEPTION}`,
   nestedLookup: `This loop walks all of \`{{name}}\` for every element only to find the items whose \`{{key}}\` matches. Build a \`Map\` keyed by \`{{key}}\` once, before the outer loop (\`Map.groupBy\` when several items can match), and use \`get\`. ${EXCEPTION}`,
   lookupInLoop: `\`{{name}}.{{method}}\` compares \`{{key}}\` against every item, once per iteration, item or event. Build a \`Map\` keyed by \`{{key}}\` once, outside the loop or handler, and use \`get\` (for \`some\`, a \`Set\` of keys and \`has\`). ${EXCEPTION}`,
+  rebuiltTable: `\`{{table}}\` is built again for every item although \`{{list}}\` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. ${EXCEPTION}`,
   useMap:
     'Build a `Map` by the key once before the loop and use `get` (a `Set` of keys and `has` for `some`).',
   useReduce:
@@ -63,7 +65,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
     hasSuggestions: true,
     docs: {
       description:
-        'Disallow collection forms that have a cheaper equivalent: an array used as a set, a keyed find, filter or membership scan in a loop, and a sort to take one end',
+        'Disallow collection forms that have a cheaper equivalent: an array used as a set, a keyed find, filter or membership scan in a loop, a table built again for every item, and a sort to take one end',
     },
     schema: [],
     messages: costlyCollectionMessages,
@@ -84,8 +86,12 @@ export const rule: TSESLint.RuleModule<MessageId> = {
           report(suggestible<MessageId>(finding, { messageId: 'useSet', plan }));
         }
       },
+      NewExpression(built) {
+        report(rebuiltTable(context, built));
+      },
       CallExpression(call) {
         nested(call);
+        report(rebuiltTable(context, call));
         report(callFinding(context, call));
       },
     };

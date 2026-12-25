@@ -2,7 +2,10 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn reported(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64)> {
-    run(name, files).into_iter().map(|(file, line, ..)| (file, line)).collect()
+    run(name, files)
+        .into_iter()
+        .map(|(file, line, ..)| (file, line))
+        .collect()
 }
 
 fn run(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64, String, String)> {
@@ -35,7 +38,12 @@ fn run(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64, String, String)>
         .iter()
         .map(|finding| {
             let text = |key: &str| finding[key].as_str().expect("text").to_string();
-            (text("file"), finding["line"].as_u64().expect("line"), text("message"), finding["data"]["subject"].as_str().expect("subject").to_string())
+            (
+                text("file"),
+                finding["line"].as_u64().expect("line"),
+                text("message"),
+                finding["data"]["subject"].as_str().expect("subject").to_string(),
+            )
         })
         .collect();
     let _ = std::fs::remove_dir_all(&root);
@@ -66,13 +74,27 @@ fn both() -> Vec<(String, u64)> {
 
 #[test]
 fn the_same_decision_in_two_files_is_reported_reordered_and_negated() {
-    assert_eq!(pair("same", "loan.isClosed() || loan.isOverpaid()", "loan.isOverpaid() || loan.isClosed()"), both());
     assert_eq!(
-        pair("negated", "loan.isClosed() || loan.isOverpaid()", "!loan.isClosed() && !loan.isOverpaid()"),
+        pair(
+            "same",
+            "loan.isClosed() || loan.isOverpaid()",
+            "loan.isOverpaid() || loan.isClosed()"
+        ),
+        both()
+    );
+    assert_eq!(
+        pair(
+            "negated",
+            "loan.isClosed() || loan.isOverpaid()",
+            "!loan.isClosed() && !loan.isOverpaid()"
+        ),
         both()
     );
     let status = "loan.getStatus() == Status.ACTIVE && !loan.isPaid()";
-    assert_eq!(pair("enum", status, "!other.isPaid() && other.getStatus() == Status.ACTIVE"), both());
+    assert_eq!(
+        pair("enum", status, "!other.isPaid() && other.getStatus() == Status.ACTIVE"),
+        both()
+    );
 }
 
 #[test]
@@ -81,10 +103,22 @@ fn the_subject_is_the_same_however_and_wherever_the_condition_is_written() {
     let turned = "!(other.isPaid() || other.getStatus() != Status.ACTIVE)";
     let (a, b) = (user("A", status), user("B", turned));
     let here = run("subject", &[LOAN, STATUS, (&a.0, &a.1), (&b.0, &b.1)]);
-    let moved = |file: (&str, &str)| (file.0.replace("p/", "q/r/"), file.1.replace("package p;", "package q.r;"));
+    let moved = |file: (&str, &str)| {
+        (
+            file.0.replace("p/", "q/r/"),
+            file.1.replace("package p;", "package q.r;"),
+        )
+    };
     let files = [moved(LOAN), moved(STATUS), moved((&a.0, &a.1)), moved((&b.0, &b.1))];
-    let files: Vec<(&str, &str)> = files.iter().map(|(file, text)| (file.as_str(), text.as_str())).collect();
-    let subjects: Vec<String> = here.into_iter().chain(run("moved", &files)).map(|found| found.3).collect();
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(file, text)| (file.as_str(), text.as_str()))
+        .collect();
+    let subjects: Vec<String> = here
+        .into_iter()
+        .chain(run("moved", &files))
+        .map(|found| found.3)
+        .collect();
     assert_eq!(subjects, vec![subjects[0].clone(); 4]);
     assert!(subjects[0].starts_with("Loan "), "{}", subjects[0]);
 }
@@ -127,13 +161,21 @@ const STATES: (&str, &str) = (
 
 #[test]
 fn a_field_holding_an_enum_value_is_not_a_constant_and_changing_receivers_stay_silent() {
-    for (index, condition) in
-        ["loan.getStatus() == States.TARGET || loan.isPaid()", "loan.next().isClosed() || loan.next().isPaid()"]
-            .iter()
-            .enumerate()
+    for (index, condition) in [
+        "loan.getStatus() == States.TARGET || loan.isPaid()",
+        "loan.next().isClosed() || loan.next().isPaid()",
+    ]
+    .iter()
+    .enumerate()
     {
         let (a, b) = (user("A", condition), user("B", condition));
-        assert_eq!(reported(&format!("unfixed-{index}"), &[LOAN, STATUS, STATES, (&a.0, &a.1), (&b.0, &b.1)]), []);
+        assert_eq!(
+            reported(
+                &format!("unfixed-{index}"),
+                &[LOAN, STATUS, STATES, (&a.0, &a.1), (&b.0, &b.1)]
+            ),
+            []
+        );
     }
 }
 
@@ -141,7 +183,8 @@ fn a_field_holding_an_enum_value_is_not_a_constant_and_changing_receivers_stay_s
 fn a_statically_imported_constant_matches_a_qualified_one() {
     let a = user("A", "loan.getStatus() == Status.ACTIVE || loan.isPaid()");
     let b = user("B", "loan.getStatus() == ACTIVE || loan.isPaid()");
-    let imported = b.1.replace("package p;\n", "package p;\nimport static p.Status.ACTIVE;\n");
+    let imported =
+        b.1.replace("package p;\n", "package p;\nimport static p.Status.ACTIVE;\n");
     let found = reported("imported", &[LOAN, STATUS, (&a.0, &a.1), (&b.0, &imported)]);
     assert_eq!(found, [("p/A.java".to_string(), 4), ("p/B.java".to_string(), 5)]);
 }
@@ -149,7 +192,10 @@ fn a_statically_imported_constant_matches_a_qualified_one() {
 #[test]
 fn a_type_declared_twice_is_not_one_type() {
     let copy = ("other/p/Loan.java", LOAN.1);
-    let (a, b) = (user("A", "loan.isClosed() || loan.isPaid()"), user("B", "loan.isClosed() || loan.isPaid()"));
+    let (a, b) = (
+        user("A", "loan.isClosed() || loan.isPaid()"),
+        user("B", "loan.isClosed() || loan.isPaid()"),
+    );
     assert_eq!(reported("twice", &[LOAN, copy, (&a.0, &a.1), (&b.0, &b.1)]), []);
 }
 
@@ -165,15 +211,33 @@ fn the_advice_keeps_the_direction_and_names_only_a_method_the_caller_can_reach()
     let advice = |name: &str, method: &str| {
         let loan = home(method);
         let found = run(name, &[("p/Loan.java", &loan), (&a.0, &a.1)]);
-        found.into_iter().map(|(_, _, message, _)| message).collect::<Vec<_>>().join(" ")
+        found
+            .into_iter()
+            .map(|(_, _, message, _)| message)
+            .collect::<Vec<_>>()
+            .join(" ")
     };
-    let opposite =
-        advice("opposite", "public boolean isOpen() {\n    // why\n    return !isClosed() && !isOverpaid();\n  }");
-    assert!(opposite.contains("`Loan.isOpen()` in p/Loan.java decides the opposite"), "{opposite}");
-    let wrapped = advice("wrapped", "public boolean isOpen() {\n    return !(isClosed() || isOverpaid());\n  }");
+    let opposite = advice(
+        "opposite",
+        "public boolean isOpen() {\n    // why\n    return !isClosed() && !isOverpaid();\n  }",
+    );
+    assert!(
+        opposite.contains("`Loan.isOpen()` in p/Loan.java decides the opposite"),
+        "{opposite}"
+    );
+    let wrapped = advice(
+        "wrapped",
+        "public boolean isOpen() {\n    return !(isClosed() || isOverpaid());\n  }",
+    );
     assert!(wrapped.contains("decides the opposite"), "{wrapped}");
-    let hidden = advice("hidden", "private boolean done() {\n    return (isClosed() || isOverpaid());\n  }");
-    assert!(hidden.contains("`Loan.done()` in p/Loan.java answers it but cannot be called"), "{hidden}");
+    let hidden = advice(
+        "hidden",
+        "private boolean done() {\n    return (isClosed() || isOverpaid());\n  }",
+    );
+    assert!(
+        hidden.contains("`Loan.done()` in p/Loan.java answers it but cannot be called"),
+        "{hidden}"
+    );
 }
 
 #[test]
@@ -182,6 +246,9 @@ fn lombok_getters_are_read() {
         "p/Loan.java",
         "package p;\nimport lombok.Getter;\n@Getter\npublic class Loan {\n  private boolean closed;\n  private boolean paid;\n}\n",
     );
-    let (a, b) = (user("A", "loan.isClosed() || loan.isPaid()"), user("B", "loan.isClosed() || loan.isPaid()"));
+    let (a, b) = (
+        user("A", "loan.isClosed() || loan.isPaid()"),
+        user("B", "loan.isClosed() || loan.isPaid()"),
+    );
     assert_eq!(reported("lombok", &[loan, (&a.0, &a.1), (&b.0, &b.1)]), both());
 }

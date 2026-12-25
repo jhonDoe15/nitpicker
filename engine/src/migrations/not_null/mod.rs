@@ -27,30 +27,14 @@ pub struct Failure {
     pub message: String,
 }
 
-const CONSTRAINTS: [&str; 7] = [
-    "constraint",
-    "primary",
-    "unique",
-    "foreign",
-    "check",
-    "exclude",
-    "like",
-];
+const CONSTRAINTS: [&str; 7] = ["constraint", "primary", "unique", "foreign", "check", "exclude", "like"];
 impl Schema {
     fn create(&mut self, tokens: &[Token], new: bool) {
         let mut at = 1;
         skip(
             tokens,
             &mut at,
-            &[
-                "or",
-                "replace",
-                "global",
-                "local",
-                "temp",
-                "temporary",
-                "unlogged",
-            ],
+            &["or", "replace", "global", "local", "temp", "temporary", "unlogged"],
         );
         if tokens.get(at).is_some_and(|token| token.is("domain")) {
             at += 1;
@@ -77,9 +61,7 @@ impl Schema {
             new,
             ..Table::default()
         };
-        table.partial = tokens
-            .iter()
-            .any(|token| token.is("like") || token.is("inherits"));
+        table.partial = tokens.iter().any(|token| token.is("like") || token.is("inherits"));
         if tokens.get(at).is_some_and(|token| token.is("(")) {
             let end = tokens.len().saturating_sub(1);
             let body = tokens.get(at + 1..end).unwrap_or_default();
@@ -96,16 +78,13 @@ impl Schema {
     }
 
     fn forget_mentioned(&mut self, statement: &Statement) {
-        let opaque = statement.first().is_some_and(|first| {
-            ["do", "call", "select", "with"]
-                .iter()
-                .any(|word| first.is(word))
-        });
+        let opaque = statement
+            .first()
+            .is_some_and(|first| ["do", "call", "select", "with"].iter().any(|word| first.is(word)));
         self.unfilled.retain(|(_, column), _| {
             !opaque
                 && !statement.iter().any(|token| {
-                    token.text == *column
-                        || (token.kind == Kind::Text && token.text.to_lowercase().contains(column))
+                    token.text == *column || (token.kind == Kind::Text && token.text.to_lowercase().contains(column))
                 })
         });
     }
@@ -143,8 +122,7 @@ impl Schema {
             let Some(first) = statement.first() else {
                 continue;
             };
-            let altering =
-                first.is("alter") && statement.get(1).is_some_and(|token| token.is("table"));
+            let altering = first.is("alter") && statement.get(1).is_some_and(|token| token.is("table"));
             if !altering {
                 self.forget_mentioned(&statement);
             }
@@ -154,9 +132,7 @@ impl Schema {
                 self.alter(&statement, &mut failures);
             } else if first.is("drop") {
                 self.drop_tables(&statement);
-            } else if first.is("truncate")
-                || (first.is("delete") && !statement.iter().any(|token| token.is("where")))
-            {
+            } else if first.is("truncate") || (first.is("delete") && !statement.iter().any(|token| token.is("where"))) {
                 self.empty(&statement, 1);
             }
         }

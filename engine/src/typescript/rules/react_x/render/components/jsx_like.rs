@@ -6,11 +6,28 @@ use crate::typescript::rules::react_x::attributes::resolve;
 use crate::typescript::rules::support::view::{Node, Value};
 
 const JSX: [&str; 15] = [
-    "JSXAttribute", "JSXClosingElement", "JSXClosingFragment", "JSXElement", "JSXEmptyExpression", "JSXExpressionContainer",
-    "JSXFragment", "JSXIdentifier", "JSXMemberExpression", "JSXNamespacedName", "JSXOpeningElement", "JSXOpeningFragment",
-    "JSXSpreadAttribute", "JSXSpreadChild", "JSXText",
+    "JSXAttribute",
+    "JSXClosingElement",
+    "JSXClosingFragment",
+    "JSXElement",
+    "JSXEmptyExpression",
+    "JSXExpressionContainer",
+    "JSXFragment",
+    "JSXIdentifier",
+    "JSXMemberExpression",
+    "JSXNamespacedName",
+    "JSXOpeningElement",
+    "JSXOpeningFragment",
+    "JSXSpreadAttribute",
+    "JSXSpreadChild",
+    "JSXText",
 ];
-const ASSERTIONS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSNonNullExpression"];
+const ASSERTIONS: [&str; 4] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+];
 
 fn allowed(hint: u32, bit: u32) -> bool {
     hint & bit == 0
@@ -53,7 +70,9 @@ fn visit<'v>(context: &Context<'_, 'v>, node: Option<Node<'v>>, hint: u32, seen:
         }
         "LogicalExpression" if allowed(hint, hint::BOTH_LOGICAL_SIDES) => each("left", seen) || each("right", seen),
         "LogicalExpression" => each("left", seen) && each("right", seen),
-        "ConditionalExpression" if allowed(hint, hint::BOTH_CONDITIONAL_BRANCHES) => each("consequent", seen) || each("alternate", seen),
+        "ConditionalExpression" if allowed(hint, hint::BOTH_CONDITIONAL_BRANCHES) => {
+            each("consequent", seen) || each("alternate", seen)
+        }
         "ConditionalExpression" => each("consequent", seen) && each("alternate", seen),
         "SequenceExpression" => visit(context, node.nodes("expressions").last().copied(), hint, seen),
         "CallExpression" => is_create_element_call(context, node),
@@ -63,7 +82,9 @@ fn visit<'v>(context: &Context<'_, 'v>, node: Option<Node<'v>>, hint: u32, seen:
                 return false;
             }
             seen.push(node);
-            let Some((_, scopes)) = context.estree else { return false };
+            let Some((_, scopes)) = context.estree else {
+                return false;
+            };
             visit(context, resolve(scopes, node), hint, seen)
         }
         _ => false,

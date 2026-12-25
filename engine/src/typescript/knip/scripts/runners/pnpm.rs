@@ -10,13 +10,30 @@ use serde_json::json;
 const RECURSIVE: [&str; 3] = ["recursive", "multi", "m"];
 
 pub fn pnpm(binary: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
-    let booleans =
-        &["aggregate-output", "if-present", "parallel", "recursive", "reverse", "shell-mode", "silent", "stream"];
-    let aliases: &[(&str, &[&str])] =
-        &[("recursive", &["r"]), ("silent", &["s"]), ("shell-mode", &["c"]), ("filter", &["F"])];
+    let booleans = &[
+        "aggregate-output",
+        "if-present",
+        "parallel",
+        "recursive",
+        "reverse",
+        "shell-mode",
+        "silent",
+        "stream",
+    ];
+    let aliases: &[(&str, &[&str])] = &[
+        ("recursive", &["r"]),
+        ("silent", &["s"]),
+        ("shell-mode", &["c"]),
+        ("filter", &["F"]),
+    ];
     let parsed = parse_args(
         &values(words),
-        &Options { boolean: booleans, alias: aliases, double_dash: true, ..Options::default() },
+        &Options {
+            boolean: booleans,
+            alias: aliases,
+            double_dash: true,
+            ..Options::default()
+        },
     )?;
     let positionals = parsed.get("_").flat();
     let command = positionals.first().cloned().unwrap_or(Js::Undefined);
@@ -51,7 +68,10 @@ pub fn pnpm(binary: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
     if is_script(context, &command) {
         return Some(expand_script(&command, args_after(words, command.text()?), context)?.unwrap_or(child));
     }
-    if command.text().is_some_and(|name| manager_commands("pnpm").iter().any(|known| known == name)) {
+    if command
+        .text()
+        .is_some_and(|name| manager_commands("pnpm").iter().any(|known| known == name))
+    {
         return Some(child);
     }
     if command.truthy() && is_valid_binary(&command.string()?) {
@@ -63,7 +83,14 @@ pub fn pnpm(binary: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
 /// `resolveDlx` of the pnpx resolver.
 pub fn dlx(words: &[Arg], context: &Context) -> Option<Inputs> {
     let aliases: &[(&str, &[&str])] = &[("package", &["p"]), ("shell-mode", &["c"])];
-    let parsed = parse_args(&values(words), &Options { boolean: &["silent"], alias: aliases, ..Options::default() })?;
+    let parsed = parse_args(
+        &values(words),
+        &Options {
+            boolean: &["silent"],
+            alias: aliases,
+            ..Options::default()
+        },
+    )?;
     let package = parsed.get("_").flat().first().cloned().unwrap_or(Js::Undefined);
     let mut inputs = Vec::new();
     if package.truthy() {
@@ -77,10 +104,17 @@ pub fn dlx(words: &[Arg], context: &Context) -> Option<Inputs> {
 }
 
 fn dependency_inputs(specifier: &str) -> Inputs {
-    let dependency = with(text_input("dependency", &strip_version(specifier)), "optional", json!(true));
+    let dependency = with(
+        text_input("dependency", &strip_version(specifier)),
+        "optional",
+        json!(true),
+    );
     match catalog_reference(specifier) {
         Some((name, catalog)) => {
-            vec![dependency, json!({ "type": "catalog", "specifier": name, "catalogName": catalog })]
+            vec![
+                dependency,
+                json!({ "type": "catalog", "specifier": name, "catalogName": catalog }),
+            ]
         }
         None => vec![dependency],
     }
@@ -94,7 +128,10 @@ fn catalog_reference(specifier: &str) -> Option<(String, String)> {
         return None;
     }
     let catalog = &specifier[at + "@catalog:".len()..];
-    Some((name.to_string(), if catalog.is_empty() { "default" } else { catalog }.to_string()))
+    Some((
+        name.to_string(),
+        if catalog.is_empty() { "default" } else { catalog }.to_string(),
+    ))
 }
 
 /// `getPackageNameFromModuleSpecifier` of knip.
@@ -102,7 +139,9 @@ pub fn package_name(specifier: &str) -> Option<String> {
     let bytes = specifier.as_bytes();
     let name_start = |c: u8| c.is_ascii_alphanumeric();
     let starts = match bytes.first() {
-        Some(b'@') => bytes.get(1).is_some_and(|&c| name_start(c) || matches!(c, b'.' | b'_' | b'~')),
+        Some(b'@') => bytes
+            .get(1)
+            .is_some_and(|&c| name_start(c) || matches!(c, b'.' | b'_' | b'~')),
         Some(&c) => name_start(c),
         None => false,
     };
@@ -116,6 +155,8 @@ pub fn package_name(specifier: &str) -> Option<String> {
             Some(slash) => start = slash + 2,
         }
     }
-    let end = specifier[start..].find(['/', '@']).map_or(specifier.len(), |at| at + start);
+    let end = specifier[start..]
+        .find(['/', '@'])
+        .map_or(specifier.len(), |at| at + start);
     Some(specifier[..end].to_string())
 }

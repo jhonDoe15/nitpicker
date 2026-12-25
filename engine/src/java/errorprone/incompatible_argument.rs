@@ -3,15 +3,15 @@
 //! A type parameter of the method itself stands for what javac infers at the call (`inferred`). Where the engine
 //! cannot infer it, or the name is a type parameter of an enclosing class of an inner class (the engine's types do
 //! not carry the outer instance's type arguments), the engine hands the file back to Error Prone.
-use crate::engine::nodes::java_kinds::Tag;
-use crate::java::types::model::mentions;
 use super::Context;
 use super::capture::Captures;
 use super::compat::compatibility;
 use super::hierarchy::super_methods;
 use super::javac_print::printed;
 use super::shape::{arguments, preferred};
+use crate::engine::nodes::java_kinds::Tag;
 use crate::java::types::index::TypeIndex;
+use crate::java::types::model::mentions;
 use crate::java::types::model::{Method, Type, flag};
 use tree_sitter::Node;
 
@@ -22,7 +22,12 @@ const ANNOTATION: &str = "com.google.errorprone.annotations.CompatibleWith";
 fn names(index: &TypeIndex, owner: &str, method: &Method) -> Vec<Option<String>> {
     (0..method.parameters.len())
         .map(|at| {
-            let kept = method.detail.parameter_kept.get(at)?.iter().find(|kept| kept.name == ANNOTATION)?;
+            let kept = method
+                .detail
+                .parameter_kept
+                .get(at)?
+                .iter()
+                .find(|kept| kept.name == ANNOTATION)?;
             index.element_text(owner, kept.get("value")?)
         })
         .collect()
@@ -32,8 +37,12 @@ fn names(index: &TypeIndex, owner: &str, method: &Method) -> Vec<Option<String>>
 fn of_outer_instance(index: &TypeIndex, class: &str, name: &str) -> bool {
     let mut current = class.to_string();
     while let Some(info) = index.get(&current) {
-        let inner = info.flags & (flag::STATIC | flag::ENUM | flag::RECORD) == 0 && !info.is_interface && info.outer_instance != Some(false);
-        let Some((outer, _)) = current.rsplit_once('.') else { return false };
+        let inner = info.flags & (flag::STATIC | flag::ENUM | flag::RECORD) == 0
+            && !info.is_interface
+            && info.outer_instance != Some(false);
+        let Some((outer, _)) = current.rsplit_once('.') else {
+            return false;
+        };
         if !inner {
             return false;
         }
@@ -60,17 +69,31 @@ fn standalone(context: &Context, argument: Node) -> bool {
     match argument.kind() {
         "lambda_expression" | "method_reference" | "ternary_expression" | "switch_expression" => false,
         "object_creation_expression" => {
-            let anonymous = crate::engine::source::named_children(argument).iter().any(|part| part.kind() == "class_body");
-            !anonymous && argument.child_by_field_name("type").is_none_or(|kind| !context.text(kind).replace(char::is_whitespace, "").ends_with("<>"))
+            let anonymous = crate::engine::source::named_children(argument)
+                .iter()
+                .any(|part| part.kind() == "class_body");
+            !anonymous
+                && argument
+                    .child_by_field_name("type")
+                    .is_none_or(|kind| !context.text(kind).replace(char::is_whitespace, "").ends_with("<>"))
         }
         "method_invocation" => {
-            let captured = argument.child_by_field_name("object").and_then(|object| context.resolver.type_of(object)).is_some_and(|kind| !open_free(&kind));
+            let captured = argument
+                .child_by_field_name("object")
+                .and_then(|object| context.resolver.type_of(object))
+                .is_some_and(|kind| !open_free(&kind));
             if captured {
                 return false;
             }
-            let Some(called) = context.resolver.resolve_call(argument) else { return false };
+            let Some(called) = context.resolver.resolve_call(argument) else {
+                return false;
+            };
             let method = &called.method;
-            argument.child_by_field_name("type_arguments").is_some() || !method.type_parameters.iter().any(|name| mentions(&method.generic_returns, name))
+            argument.child_by_field_name("type_arguments").is_some()
+                || !method
+                    .type_parameters
+                    .iter()
+                    .any(|name| mentions(&method.generic_returns, name))
         }
         _ => true,
     }
@@ -82,14 +105,27 @@ fn standalone(context: &Context, argument: Node) -> bool {
 /// standalone type: javac then infers that type, boxed. `null` arguments add nothing; with nothing else, an
 /// unbounded parameter stands for `Object`.
 fn inferred(context: &Context, node: Node, method: &Method, name: &str, list: &[Node]) -> Inferred {
-    let place = method.type_parameters.iter().position(|parameter| parameter == name).unwrap_or_default();
+    let place = method
+        .type_parameters
+        .iter()
+        .position(|parameter| parameter == name)
+        .unwrap_or_default();
     if let Some(given) = node.child_by_field_name("type_arguments") {
         let written = crate::engine::source::named_children(given);
         let kind = written.get(place).and_then(|kind| context.resolver.type_node(*kind));
-        return kind.filter(|kind| open_free(kind) && !kind.mentions_variable() && !written.get(place).is_some_and(|node| context.text(*node).contains('?'))).map_or(Inferred::Unknown, Inferred::Known);
+        return kind
+            .filter(|kind| {
+                open_free(kind)
+                    && !kind.mentions_variable()
+                    && !written.get(place).is_some_and(|node| context.text(*node).contains('?'))
+            })
+            .map_or(Inferred::Unknown, Inferred::Known);
     }
     let in_parameters = method.generic_parameters.iter().any(|kind| mentions(kind, name));
-    if !in_parameters && !mentions(&method.generic_returns, name) && !method.throws.iter().any(|kind| mentions(kind, name)) {
+    if !in_parameters
+        && !mentions(&method.generic_returns, name)
+        && !method.throws.iter().any(|kind| mentions(kind, name))
+    {
         return Inferred::Silent;
     }
     let bare_return = matches!(&method.generic_returns, Type::Variable(found) if found == name);
@@ -116,8 +152,14 @@ fn inferred(context: &Context, node: Node, method: &Method, name: &str, list: &[
         if !standalone(context, argument) {
             return Inferred::Unknown;
         }
-        let Some(kind) = context.resolver.type_of(argument).map(Type::boxed) else { return Inferred::Unknown };
-        if kind.mentions_variable() || matches!(kind, Type::Null) || !open_free(&kind) || found.as_ref().is_some_and(|known| *known != kind) {
+        let Some(kind) = context.resolver.type_of(argument).map(Type::boxed) else {
+            return Inferred::Unknown;
+        };
+        if kind.mentions_variable()
+            || matches!(kind, Type::Null)
+            || !open_free(&kind)
+            || found.as_ref().is_some_and(|known| *known != kind)
+        {
             return Inferred::Unknown;
         }
         found = Some(kind);
@@ -134,7 +176,9 @@ fn inferred(context: &Context, node: Node, method: &Method, name: &str, list: &[
 /// Whether the type has no wildcard among its arguments: a captured type prints in ways the engine does not follow.
 fn open_free(kind: &Type) -> bool {
     match kind {
-        Type::Class(_, given) => given.iter().all(|part| !matches!(part, Type::Wildcard | Type::Bounded(..)) && open_free(part)),
+        Type::Class(_, given) => given
+            .iter()
+            .all(|part| !matches!(part, Type::Wildcard | Type::Bounded(..)) && open_free(part)),
         Type::Array(element) => open_free(element),
         Type::Wildcard | Type::Bounded(..) => false,
         _ => true,
@@ -146,13 +190,33 @@ pub fn incompatible_argument_type(context: &Context, node: Node) {
     if node.tag() != "method_invocation" || list.is_empty() {
         return;
     }
-    let Some(resolved) = context.resolver.resolve_call(node) else { return };
+    let Some(resolved) = context.resolver.resolve_call(node) else {
+        return;
+    };
     let index = context.resolver.index;
-    let (mut owner, mut required) = (resolved.declaring.clone(), names(index, &resolved.declaring, &resolved.method));
+    let (mut owner, mut required) = (
+        resolved.declaring.clone(),
+        names(index, &resolved.declaring, &resolved.method),
+    );
     if required.iter().all(Option::is_none) {
-        let Some(origin) = index.get(&resolved.declaring) else { return };
-        let above = super_methods(index, origin, &resolved.method).into_iter().map(|(class, method)| (class.name.clone(), names(index, &class.name, method), method.type_parameters.clone()));
-        let Some((class, found, parameters)) = above.into_iter().find(|(_, found, _)| found.iter().any(Option::is_some)) else { return };
+        let Some(origin) = index.get(&resolved.declaring) else {
+            return;
+        };
+        let above = super_methods(index, origin, &resolved.method)
+            .into_iter()
+            .map(|(class, method)| {
+                (
+                    class.name.clone(),
+                    names(index, &class.name, method),
+                    method.type_parameters.clone(),
+                )
+            });
+        let Some((class, found, parameters)) = above
+            .into_iter()
+            .find(|(_, found, _)| found.iter().any(Option::is_some))
+        else {
+            return;
+        };
         if found.iter().flatten().any(|name| parameters.contains(name)) {
             context.hand_back(NAME, node);
             return;
@@ -160,13 +224,25 @@ pub fn incompatible_argument_type(context: &Context, node: Node) {
         (owner, required) = (class, found);
     }
     let Some(declaring) = index.get(&owner) else { return };
-    let captures = Captures { context, node, captured: Default::default() };
-    let Some(receiver) = captures.call_receiver(&resolved) else { return };
+    let captures = Captures {
+        context,
+        node,
+        captured: Default::default(),
+    };
+    let Some(receiver) = captures.call_receiver(&resolved) else {
+        return;
+    };
     let printing = context.resolver.printing();
     let count = resolved.method.parameters.len();
     for (at, tree) in list.iter().copied().enumerate() {
-        let position = if resolved.method.varargs && at + 1 >= count { count.saturating_sub(1) } else { at };
-        let Some(Some(name)) = required.get(position) else { continue };
+        let position = if resolved.method.varargs && at + 1 >= count {
+            count.saturating_sub(1)
+        } else {
+            at
+        };
+        let Some(Some(name)) = required.get(position) else {
+            continue;
+        };
         let target = if resolved.method.type_parameters.contains(name) {
             match inferred(context, node, &resolved.method, name, &list) {
                 Inferred::Known(kind) => kind,
@@ -176,7 +252,11 @@ pub fn incompatible_argument_type(context: &Context, node: Node) {
                     continue;
                 }
             }
-        } else if let Some(place) = declaring.type_parameters.iter().position(|(parameter, _)| parameter == name) {
+        } else if let Some(place) = declaring
+            .type_parameters
+            .iter()
+            .position(|(parameter, _)| parameter == name)
+        {
             let Some(found) = captures.type_argument(&receiver, &owner, place) else {
                 if owner != resolved.declaring {
                     context.hand_back(NAME, node);
@@ -195,7 +275,9 @@ pub fn incompatible_argument_type(context: &Context, node: Node) {
         if !captures.known(&upper_target) || !captures.known(&upper_source) {
             continue;
         }
-        let Some(report) = compatibility(context, &upper_target, &upper_source, &[], &[]) else { continue };
+        let Some(report) = compatibility(context, &upper_target, &upper_source, &[], &[]) else {
+            continue;
+        };
         let (mut source_name, mut target_name) = (captures.pretty(&source), captures.pretty(&upper_target));
         if source_name == target_name {
             source_name = captures.shown(&source);

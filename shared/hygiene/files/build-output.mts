@@ -50,9 +50,12 @@ export function buildOutputFolders(projectRoot: string, files: readonly string[]
     ([folder, folderFiles]) =>
       !(isShipped(projectRoot, tracked, folder) || isSourceFolder(folder, folderFiles, context)),
   );
+  const byDirectory = new Map(
+    manifests.map((manifest): [string, string] => [directoryOf(manifest), manifest]),
+  );
   return {
     files: new Set(flagged.flatMap(([, folderFiles]) => folderFiles)),
-    folders: flagged.map(([folder]) => ({ folder, anchor: anchorManifest(folder, manifests) })),
+    folders: flagged.map(([folder]) => ({ folder, anchor: anchorManifest(folder, byDirectory) })),
   };
 }
 
@@ -82,10 +85,10 @@ function isReferenced(
   );
 }
 
-function anchorManifest(folder: string, manifests: readonly string[]): string | undefined {
-  const byDirectory = new Map(
-    manifests.map((manifest): [string, string] => [directoryOf(manifest), manifest]),
-  );
+function anchorManifest(
+  folder: string,
+  byDirectory: ReadonlyMap<string, string>,
+): string | undefined {
   const segments = folder.split('/').slice(0, -1);
   const ancestors = segments.map((_, index) =>
     segments.slice(0, segments.length - index).join('/'),

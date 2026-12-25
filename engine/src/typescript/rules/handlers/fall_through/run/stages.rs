@@ -17,7 +17,10 @@ pub fn after<'s>(file: &File<'_, '_, 's>, expression: Node<'s>, stage: Stage) ->
         return known.clone();
     }
     let reached = unique(through(file, expression, &[stage]));
-    file.memory.stages.borrow_mut().insert((expression.index, stage), reached.clone());
+    file.memory
+        .stages
+        .borrow_mut()
+        .insert((expression.index, stage), reached.clone());
     reached
 }
 
@@ -40,28 +43,50 @@ fn through<'s>(file: &File<'_, '_, 's>, node: Node<'s>, stages: &[Stage]) -> Vec
     if is_function(node) {
         return stages.to_vec();
     }
-    let first = |field: &str| node.node(field).map_or_else(|| stages.to_vec(), |child| through(file, child, stages));
+    let first = |field: &str| {
+        node.node(field)
+            .map_or_else(|| stages.to_vec(), |child| through(file, child, stages))
+    };
     if continuation::guarded_call(node).is_some_and(|call| is_any_answer(file, call)) {
         return vec![Stage::Answered];
     }
     if node.is("LogicalExpression") {
         let left = first("left");
-        let right = node.node("right").map(|right| through(file, right, &left)).unwrap_or_default();
+        let right = node
+            .node("right")
+            .map(|right| through(file, right, &left))
+            .unwrap_or_default();
         return unique([left, right].concat());
     }
     if node.is("ConditionalExpression") {
         let tested = first("test");
         let arms = [node.node("consequent"), node.node("alternate")];
-        return unique(arms.into_iter().flatten().flat_map(|arm| through(file, arm, &tested)).collect());
+        return unique(
+            arms.into_iter()
+                .flatten()
+                .flat_map(|arm| through(file, arm, &tested))
+                .collect(),
+        );
     }
-    let below = node.children().into_iter().fold(stages.to_vec(), |reached, child| through(file, child, &reached));
+    let below = node
+        .children()
+        .into_iter()
+        .fold(stages.to_vec(), |reached, child| through(file, child, &reached));
     if !node.is("CallExpression") && !node.is("NewExpression") {
         return below;
     }
     if is_any_answer(file, node) || response::breaks_off(file, node) || response::settles_deferred(node) {
         return vec![Stage::Answered];
     }
-    let hands = arguments_without_failure(node).into_iter().any(|argument| hands_on(file, argument));
-    let handed = |stage: Stage| if hands && stage == Stage::Open { Stage::Handed } else { stage };
+    let hands = arguments_without_failure(node)
+        .into_iter()
+        .any(|argument| hands_on(file, argument));
+    let handed = |stage: Stage| {
+        if hands && stage == Stage::Open {
+            Stage::Handed
+        } else {
+            stage
+        }
+    };
     unique(below.into_iter().map(handed).collect())
 }

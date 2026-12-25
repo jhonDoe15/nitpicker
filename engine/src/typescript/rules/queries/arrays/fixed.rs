@@ -6,8 +6,27 @@ use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
-const CHUNKERS: [&str; 8] = ["chunk", "chunked", "chunks", "splitEvery", "cluster", "batch", "batches", "inGroupsOf"];
-const KEEPS_SIZE: [&str; 9] = ["filter", "map", "sort", "toSorted", "reverse", "toReversed", "flat", "fill", "keys"];
+const CHUNKERS: [&str; 8] = [
+    "chunk",
+    "chunked",
+    "chunks",
+    "splitEvery",
+    "cluster",
+    "batch",
+    "batches",
+    "inGroupsOf",
+];
+const KEEPS_SIZE: [&str; 9] = [
+    "filter",
+    "map",
+    "sort",
+    "toSorted",
+    "reverse",
+    "toReversed",
+    "flat",
+    "fill",
+    "keys",
+];
 const OBJECT_VIEWS: [&str; 3] = ["keys", "values", "entries"];
 const ARRAY: &str = "Array";
 const MAX_DEPTH: usize = 6;
@@ -45,7 +64,9 @@ fn numeric<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
         let (node, depth) = pending[at];
         at += 1;
         let target = resolve_constant(scopes, skipped(node));
-        let Some(parts) = target.filter(|_| depth <= MAX_DEPTH).and_then(numeric_parts) else { return false };
+        let Some(parts) = target.filter(|_| depth <= MAX_DEPTH).and_then(numeric_parts) else {
+            return false;
+        };
         pending.extend(parts.into_iter().map(|part| (part, depth + 1)));
     }
     true
@@ -63,12 +84,16 @@ fn resolved_value<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Option
     }
 }
 
-fn first_definition<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<crate::typescript::rules::support::scope::Def<'s>> {
+fn first_definition<'s>(
+    scopes: &Scopes<'_, 's>,
+    identifier: Node<'s>,
+) -> Option<crate::typescript::rules::support::scope::Def<'s>> {
     defs(scopes, identifier).into_iter().next()
 }
 
 fn is_enum<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> bool {
-    first_definition(scopes, identifier).is_some_and(|definition| definition.kind == DefKind::Other && definition.node.is("TSEnumDeclaration"))
+    first_definition(scopes, identifier)
+        .is_some_and(|definition| definition.kind == DefKind::Other && definition.node.is("TSEnumDeclaration"))
 }
 
 fn is_size_text<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
@@ -77,7 +102,9 @@ fn is_size_text<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
 
 fn sized_window<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> bool {
     let arguments = call.nodes("arguments");
-    let slice = call.node("callee").is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("slice"));
+    let slice = call
+        .node("callee")
+        .is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("slice"));
     if slice && arguments.get(1).is_none() {
         return arguments.first().is_some_and(|first| numeric(scopes, Some(*first)));
     }
@@ -87,18 +114,27 @@ fn sized_window<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> bool {
 fn sized_by_length<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
     let object = skipped(node).filter(|object| object.is("ObjectExpression"));
     let length = object.and_then(|object| {
-        object.nodes("properties").into_iter().find(|property| property.is("Property") && name_of(property.node("key")).as_deref() == Some("length"))
+        object
+            .nodes("properties")
+            .into_iter()
+            .find(|property| property.is("Property") && name_of(property.node("key")).as_deref() == Some("length"))
     });
     length.is_some_and(|length| is_size_text(scopes, length.node("value")))
 }
 
 fn callee_name(call: Node) -> Option<String> {
     let callee = call.node("callee")?;
-    if callee.is("MemberExpression") { member_name(callee) } else { name_of(Some(callee)) }
+    if callee.is("MemberExpression") {
+        member_name(callee)
+    } else {
+        name_of(Some(callee))
+    }
 }
 
 fn is_chunk_call<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
-    let Some(target) = resolve_constant(scopes, skipped(node)).filter(|target| target.is("CallExpression")) else { return false };
+    let Some(target) = resolve_constant(scopes, skipped(node)).filter(|target| target.is("CallExpression")) else {
+        return false;
+    };
     let callee = target.node("callee");
     let name = match callee {
         Some(callee) if callee.is("Identifier") => name_of(Some(callee)),
@@ -111,7 +147,9 @@ fn is_chunk_call<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
 
 fn is_chunk_variable<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> bool {
     let definition = first_definition(scopes, identifier).filter(|definition| definition.kind == DefKind::Variable);
-    let statement = definition.and_then(|definition| definition.node.parent()).and_then(|declaration| declaration.parent());
+    let statement = definition
+        .and_then(|definition| definition.node.parent())
+        .and_then(|declaration| declaration.parent());
     statement.is_some_and(|statement| statement.is("ForOfStatement") && is_chunk_call(scopes, statement.node("right")))
 }
 
@@ -131,7 +169,11 @@ fn fixed_call<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Step<'s> {
     }
     if owner_name.as_deref() == Some(ARRAY) && name == "from" {
         let sized = skipped(first).is_some_and(|source| source.is("ObjectExpression"));
-        return if sized { Step::Done(sized_by_length(scopes, first)) } else { Step::Next(vec![first]) };
+        return if sized {
+            Step::Done(sized_by_length(scopes, first))
+        } else {
+            Step::Next(vec![first])
+        };
     }
     if name == ARRAY && arguments.len() == 1 {
         return Step::Done(is_size_text(scopes, first));
@@ -147,8 +189,17 @@ fn array_step(target: Node) -> Step {
     if elements.is_empty() || elements.iter().any(Option::is_none) {
         return Step::Done(false);
     }
-    let spreads: Vec<Option<Node>> = elements.iter().flatten().filter(|element| element.is("SpreadElement")).map(|element| element.node("argument")).collect();
-    if spreads.is_empty() { Step::Done(true) } else { Step::Next(spreads) }
+    let spreads: Vec<Option<Node>> = elements
+        .iter()
+        .flatten()
+        .filter(|element| element.is("SpreadElement"))
+        .map(|element| element.node("argument"))
+        .collect();
+    if spreads.is_empty() {
+        Step::Done(true)
+    } else {
+        Step::Next(spreads)
+    }
 }
 
 fn fixed_step<'s>(scopes: &Scopes<'_, 's>, target: Node<'s>) -> Step<'s> {
@@ -161,7 +212,11 @@ fn fixed_step<'s>(scopes: &Scopes<'_, 's>, target: Node<'s>) -> Step<'s> {
         "CallExpression" => fixed_call(scopes, target),
         "NewExpression" => {
             let arguments = target.nodes("arguments");
-            Step::Done(name_of(target.node("callee")).as_deref() == Some(ARRAY) && arguments.len() == 1 && is_size_text(scopes, arguments.first().copied()))
+            Step::Done(
+                name_of(target.node("callee")).as_deref() == Some(ARRAY)
+                    && arguments.len() == 1
+                    && is_size_text(scopes, arguments.first().copied()),
+            )
         }
         "Identifier" => Step::Done(is_enum(scopes, target) || is_chunk_variable(scopes, target)),
         _ => Step::Done(false),

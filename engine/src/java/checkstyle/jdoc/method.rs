@@ -1,5 +1,5 @@
-use crate::engine::source::Up;
 use super::{Doc, source};
+use crate::engine::source::Up;
 use crate::java::checkstyle::report::Report;
 use tree_sitter::Node;
 
@@ -47,15 +47,9 @@ pub fn check(doc: &Doc, report: &mut Report) {
     let mut returns = 0;
     for tag in &tags {
         match tag.name {
-            "param" if element => {
-                report.at(tag.line, None, &rule, "Unused Javadoc tag.".to_string())
-            }
+            "param" if element => report.at(tag.line, None, &rule, "Unused Javadoc tag.".to_string()),
             "param" => {
-                let names = match tag
-                    .arg
-                    .strip_prefix('<')
-                    .and_then(|arg| arg.strip_suffix('>'))
-                {
+                let names = match tag.arg.strip_prefix('<').and_then(|arg| arg.strip_suffix('>')) {
                     Some(inner) => (&mut types, inner),
                     None => (&mut parameters, tag.arg.as_str()),
                 };
@@ -73,12 +67,7 @@ pub fn check(doc: &Doc, report: &mut Report) {
             "return" => {
                 returns += 1;
                 if returns > 1 {
-                    report.at(
-                        tag.line,
-                        Some(tag.col),
-                        &rule,
-                        "Duplicate @return tag.".to_string(),
-                    );
+                    report.at(tag.line, Some(tag.col), &rule, "Duplicate @return tag.".to_string());
                 }
             }
             _ => {}
@@ -117,8 +106,7 @@ fn declared_public(declaration: Node, text: &str) -> bool {
         return true;
     }
     let body = declaration.up().map_or("", |parent| parent.kind());
-    matches!(body, "interface_body" | "annotation_type_body")
-        && !has_modifier(declaration, text, "private")
+    matches!(body, "interface_body" | "annotation_type_body") && !has_modifier(declaration, text, "private")
 }
 
 fn has_modifier(declaration: Node, text: &str, word: &str) -> bool {
@@ -137,10 +125,7 @@ fn has_modifier(declaration: Node, text: &str, word: &str) -> bool {
 fn start(node: Node, text: &str) -> (usize, usize) {
     let point = node.start_position();
     let byte = node.start_byte();
-    (
-        point.row + 1,
-        text[byte - point.column..byte].encode_utf16().count(),
-    )
+    (point.row + 1, text[byte - point.column..byte].encode_utf16().count())
 }
 
 fn parameters(declaration: Node, text: &str) -> (Vec<String>, Vec<String>) {
@@ -200,9 +185,7 @@ fn tags(doc: &Doc) -> Vec<Tag> {
         let Some((col, rest)) = tag_start(line, index > 0) else {
             continue;
         };
-        let length = rest
-            .find(|c: char| !c.is_ascii_alphabetic())
-            .unwrap_or(rest.len());
+        let length = rest.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(rest.len());
         let (word, after) = rest.split_at(length);
         if !after.is_empty() && !after.starts_with(char::is_whitespace) {
             continue;

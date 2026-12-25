@@ -2,14 +2,14 @@
 //! `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`, with the `env` option added where the options are a plain object.
 mod fix;
 
-use crate::typescript::rules::runtime::processes::bindings::subprocess_bindings;
 use super::object_keys::collect_object_keys;
 use crate::typescript::rules::Context;
+use crate::typescript::rules::runtime::processes::bindings::subprocess_bindings;
+use crate::typescript::rules::runtime::processes::timeouts::keys::property_key_name;
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::runtime::processes::timeouts::keys::property_key_name;
 use crate::typescript::rules::test_runtime::per_test::subprocess::describe_subprocess;
 use crate::typescript::rules::test_runtime::per_test::wrapper::describe_wrapper_call;
 
@@ -40,15 +40,22 @@ pub fn check(context: &mut Context) {
         let candidate = match describe_subprocess(scopes, call, &bindings) {
             Some(direct) => Some((direct.command, direct.options_node, call)),
             None => describe_wrapper_call(scopes, call, &bindings)
-                .filter(|wrapped| wrapped.inner.command.as_deref() != Some("git") && wrapped.command.as_deref() == Some("git"))
+                .filter(|wrapped| {
+                    wrapped.inner.command.as_deref() != Some("git") && wrapped.command.as_deref() == Some("git")
+                })
                 .map(|wrapped| (Some("git".to_string()), wrapped.inner.options_node, wrapped.node)),
         };
-        let Some((command, options, node)) = candidate else { continue };
+        let Some((command, options, node)) = candidate else {
+            continue;
+        };
         if command.as_deref() != Some("git") || reported.contains(&node) || is_hermetic(scopes, options) {
             continue;
         }
         reported.push(node);
-        found.push((node, Fixes::fix(fix::hermetic_fix(context, options).into_iter().collect())));
+        found.push((
+            node,
+            Fixes::fix(fix::hermetic_fix(context, options).into_iter().collect()),
+        ));
     }
     for (node, fixes) in found {
         context.report_fixing(RULE, (node.start(), Some(node.end())), MESSAGE.to_string(), &fixes);

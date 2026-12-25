@@ -105,16 +105,19 @@ fn variable_name(ctx: &Ctx, node: u32) -> Option<String> {
 
 /// A receiver parameter (`Foo this`) that the grammar reads as a formal parameter.
 pub fn receiver(ctx: &Ctx, formal: u32) -> bool {
-    ctx.kid(formal, "VariableId").is_some_and(|id| ctx.text(id, "Name") == "this")
+    ctx.kid(formal, "VariableId")
+        .is_some_and(|id| ctx.text(id, "Name") == "this")
 }
 
 /// A method as PMD names it in messages: its name and the written types of its parameters.
 pub fn signature(ctx: &Ctx, method: u32) -> String {
     let mut out = ctx.text(method, "Name");
     out.push('(');
-    let parameters = ctx
-        .kid(method, "FormalParameters")
-        .map(|list| ctx.kids_named(list, "FormalParameter").filter(|formal| !receiver(ctx, *formal)).collect::<Vec<_>>());
+    let parameters = ctx.kid(method, "FormalParameters").map(|list| {
+        ctx.kids_named(list, "FormalParameter")
+            .filter(|formal| !receiver(ctx, *formal))
+            .collect::<Vec<_>>()
+    });
     for (at, parameter) in parameters.unwrap_or_default().into_iter().enumerate() {
         if at > 0 {
             out.push_str(", ");
@@ -197,7 +200,14 @@ pub struct TypePrinter<'i> {
 
 impl<'i> TypePrinter<'i> {
     pub fn new(index: &'i crate::java::types::index::TypeIndex, qualify: bool) -> Self {
-        TypePrinter { index, qualify, bounds: None, known: Vec::new(), outer: Vec::new(), implicit: Vec::new() }
+        TypePrinter {
+            index,
+            qualify,
+            bounds: None,
+            known: Vec::new(),
+            outer: Vec::new(),
+            implicit: Vec::new(),
+        }
     }
 
     fn outer(&self, name: &str) -> Option<String> {
@@ -213,7 +223,8 @@ impl<'i> TypePrinter<'i> {
         let outer = self.outer(name)?;
         let info = self.index.get(name)?;
         let in_interface = self.index.get(&outer).is_some_and(|outer| outer.is_interface);
-        let implicit = in_interface || info.is_interface || info.flags & (flag::STATIC | flag::ENUM | flag::RECORD) != 0;
+        let implicit =
+            in_interface || info.is_interface || info.flags & (flag::STATIC | flag::ENUM | flag::RECORD) != 0;
         (!implicit).then_some(outer)
     }
 
@@ -221,7 +232,9 @@ impl<'i> TypePrinter<'i> {
     pub fn simple(name: &str) -> &str {
         let tail = name.rsplit('.').next().unwrap_or(name);
         let tail = tail.rsplit('$').next().unwrap_or(tail);
-        Some(tail.trim_start_matches(|c: char| c.is_ascii_digit())).filter(|local| !local.is_empty()).unwrap_or(tail)
+        Some(tail.trim_start_matches(|c: char| c.is_ascii_digit()))
+            .filter(|local| !local.is_empty())
+            .unwrap_or(tail)
     }
 
     pub fn class(&mut self, name: &str, arguments: &[Type], out: &mut String) {
@@ -249,7 +262,15 @@ impl<'i> TypePrinter<'i> {
     }
 
     fn variables_of(&self, name: &str) -> Vec<Type> {
-        self.index.get(name).map(|info| info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect()).unwrap_or_default()
+        self.index
+            .get(name)
+            .map(|info| {
+                info.type_parameters
+                    .iter()
+                    .map(|(name, _)| Type::Variable(name.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// A generic class as its declaration writes it: its type variables, and those of the outer classes of an inner class.
@@ -283,7 +304,12 @@ impl<'i> TypePrinter<'i> {
 
     pub fn variable(&mut self, name: &str, out: &mut String) {
         out.push_str(name);
-        let bound = self.known.iter().rev().find(|(known, _)| known == name).and_then(|(_, bound)| bound.clone());
+        let bound = self
+            .known
+            .iter()
+            .rev()
+            .find(|(known, _)| known == name)
+            .and_then(|(_, bound)| bound.clone());
         if self.bounds == Some(true)
             && let Some(bound) = bound
         {
@@ -365,7 +391,11 @@ pub fn shown_parameters(text: &str, variables: &[String]) -> Option<Vec<Type>> {
                 return Some(Type::Bounded(lower, Box::new(self.kind()?)));
             }
             let start = self.at;
-            while self.text.get(self.at).is_some_and(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$' | b'.')) {
+            while self
+                .text
+                .get(self.at)
+                .is_some_and(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$' | b'.'))
+            {
                 if self.text[self.at..].starts_with(b"...") {
                     break;
                 }
@@ -389,16 +419,18 @@ pub fn shown_parameters(text: &str, variables: &[String]) -> Option<Vec<Type>> {
                 }
             }
             let mut kind = match name.as_str() {
-                "int" | "long" | "short" | "byte" | "char" | "boolean" | "float" | "double" => Type::Primitive(match name.as_str() {
-                    "int" => "int",
-                    "long" => "long",
-                    "short" => "short",
-                    "byte" => "byte",
-                    "char" => "char",
-                    "boolean" => "boolean",
-                    "float" => "float",
-                    _ => "double",
-                }),
+                "int" | "long" | "short" | "byte" | "char" | "boolean" | "float" | "double" => {
+                    Type::Primitive(match name.as_str() {
+                        "int" => "int",
+                        "long" => "long",
+                        "short" => "short",
+                        "byte" => "byte",
+                        "char" => "char",
+                        "boolean" => "boolean",
+                        "float" => "float",
+                        _ => "double",
+                    })
+                }
                 _ if arguments.is_empty() && self.variables.contains(&name) => Type::Variable(name),
                 _ => Type::Class(name, arguments),
             };
@@ -415,7 +447,11 @@ pub fn shown_parameters(text: &str, variables: &[String]) -> Option<Vec<Type>> {
     if text.is_empty() {
         return Some(Vec::new());
     }
-    let mut reader = Reader { text: text.as_bytes(), at: 0, variables };
+    let mut reader = Reader {
+        text: text.as_bytes(),
+        at: 0,
+        variables,
+    };
     let mut found = Vec::new();
     loop {
         found.push(reader.kind()?);

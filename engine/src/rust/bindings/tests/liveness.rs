@@ -56,7 +56,10 @@ fn let_values_live_to_their_block_end_drop_move_or_reassignment() {
         assert_eq!(live.by, end, "{name}");
     }
     let inner = binding(&facts, "inner", 0).live.clone().expect("inner");
-    assert_eq!(inner.end, view.nodes[node(&view, "block", "{\n        let inner") as usize].end);
+    assert_eq!(
+        inner.end,
+        view.nodes[node(&view, "block", "{\n        let inner") as usize].end
+    );
     assert!(binding(&facts, "m", 0).live.is_none());
 }
 

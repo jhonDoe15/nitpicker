@@ -36,7 +36,9 @@ pub fn check(context: &mut Context) {
     let runner = setting(context, "runner").unwrap_or("").to_string();
     let project = setting(context, "environment").unwrap_or("").to_string();
     let found = declared::declared_environment(context, view, &runner);
-    let environment = found.as_ref().map_or(project.as_str(), |declared| declared.name.as_str());
+    let environment = found
+        .as_ref()
+        .map_or(project.as_str(), |declared| declared.name.as_str());
     if !is_dom_environment(environment) {
         return;
     }
@@ -50,10 +52,23 @@ pub fn check(context: &mut Context) {
         conditions.push((SETUP.to_string(), setup.to_string()));
     }
     let global_dom = setting(context, "global-dom");
-    let message = messages::report(found.as_ref(), &messages::Project { environment: &project, global_dom, runner: &runner });
+    let message = messages::report(
+        found.as_ref(),
+        &messages::Project {
+            environment: &project,
+            global_dom,
+            runner: &runner,
+        },
+    );
     let program = view.program();
-    let (start, end) = found.as_ref().and_then(|declared| declared.span).unwrap_or((first_token(context.file.text) as u32, program.end()));
-    let fix = found.as_ref().and_then(|declared| declared.span.zip(declared.name_range)).map(|(_, (from, to))| Edit::replace(from, to, "node"));
+    let (start, end) = found
+        .as_ref()
+        .and_then(|declared| declared.span)
+        .unwrap_or((first_token(context.file.text) as u32, program.end()));
+    let fix = found
+        .as_ref()
+        .and_then(|declared| declared.span.zip(declared.name_range))
+        .map(|(_, (from, to))| Edit::replace(from, to, "node"));
     let fixes = Fixes::fix(fix.into_iter().collect());
     context.report_fixing_when(RULE, (start, Some(end)), message, conditions, &fixes);
 }

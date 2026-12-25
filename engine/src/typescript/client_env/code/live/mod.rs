@@ -120,21 +120,40 @@ impl<'m, 'b> Live<'m, 'b> {
             return;
         }
         let place = self.module.place(read.span);
-        self.add(self.module.parsed.path.to_string(), place, read.name, read.kind, read.source);
+        self.add(
+            self.module.parsed.path.to_string(),
+            place,
+            read.name,
+            read.kind,
+            read.source,
+        );
     }
 
     pub(super) fn add(&mut self, file: String, place: (usize, usize), name: String, kind: Kind, source: Source) {
-        self.found.push(Found { file, place, name, kind, source });
+        self.found.push(Found {
+            file,
+            place,
+            name,
+            kind,
+            source,
+        });
     }
 
     /// Whatever a name of the module stands for.
     pub fn symbol(&mut self, symbol: SymbolId, want: &Want) {
         let declared = self.module.semantic.scoping().symbol_declaration(symbol);
-        let want = Want { name: None, is_effect: false, ..want.clone() };
+        let want = Want {
+            name: None,
+            is_effect: false,
+            ..want.clone()
+        };
         if want.members.len() > MAX_MEMBERS {
             return;
         }
-        if !self.seen.insert((self.module.semantic.scoping().symbol_span(symbol).start, want.clone())) {
+        if !self
+            .seen
+            .insert((self.module.semantic.scoping().symbol_span(symbol).start, want.clone()))
+        {
             return;
         }
         match self.module.declaration(symbol) {
@@ -143,11 +162,17 @@ impl<'m, 'b> Live<'m, 'b> {
             AstKind::VariableDeclarator(declarator) => {
                 let Some(init) = &declarator.init else { return };
                 let is_mutated = self.module.semantic.scoping().symbol_is_mutated(symbol);
-                let want = Want { reader: want.reader.clone().filter(|_| !is_mutated), ..want };
+                let want = Want {
+                    reader: want.reader.clone().filter(|_| !is_mutated),
+                    ..want
+                };
                 match &declarator.id {
                     BindingPattern::BindingIdentifier(_) => self.value(init, &want),
                     BindingPattern::ObjectPattern(pattern) => {
-                        let Some(property) = pattern.properties.iter().find(|each| bound(&each.value) == Some(symbol))
+                        let Some(property) = pattern
+                            .properties
+                            .iter()
+                            .find(|each| bound(&each.value) == Some(symbol))
                         else {
                             return;
                         };
@@ -166,7 +191,14 @@ impl<'m, 'b> Live<'m, 'b> {
             }
             AstKind::ImportSpecifier(_) | AstKind::ImportDefaultSpecifier(_) => {
                 if let Some((source, name)) = self.module.imported(symbol) {
-                    self.import(declared, source, Want { name: Some(name), ..want });
+                    self.import(
+                        declared,
+                        source,
+                        Want {
+                            name: Some(name),
+                            ..want
+                        },
+                    );
                 }
             }
             AstKind::ImportNamespaceSpecifier(_) if !want.members.is_empty() => {
@@ -210,7 +242,10 @@ impl<'m, 'b> Live<'m, 'b> {
                 let mut at = 0;
                 while let Some(symbol) = symbols.get(at).copied() {
                     at += 1;
-                    for id in uses(self.module, symbol).into_iter().filter(|id| !is_server_only(self.module, *id)) {
+                    for id in uses(self.module, symbol)
+                        .into_iter()
+                        .filter(|id| !is_server_only(self.module, *id))
+                    {
                         self.looked_up(id, asked, name);
                         symbols.extend(element(self.module, id).filter(|found| !symbols.contains(found)));
                     }

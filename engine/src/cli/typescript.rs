@@ -63,8 +63,11 @@ impl ListedProject {
         let list = arguments.required(files, "--files");
         let project = std::path::absolute(&project).unwrap_or_else(|_| project.clone().into());
         let listed = args::read(&list);
-        let mut names: Vec<String> =
-            listed.lines().map(|line| line.trim().replace('\\', "/")).filter(|name| considered(name)).collect();
+        let mut names: Vec<String> = listed
+            .lines()
+            .map(|line| line.trim().replace('\\', "/"))
+            .filter(|name| considered(name))
+            .collect();
         names.sort();
         names.dedup();
         ListedProject { out, project, names }
@@ -73,7 +76,10 @@ impl ListedProject {
 
 /// How a file is reported: relative to the project, with forward slashes.
 pub fn shown(file: &Path, project: &Path) -> String {
-    file.strip_prefix(project).unwrap_or(file).to_string_lossy().replace('\\', "/")
+    file.strip_prefix(project)
+        .unwrap_or(file)
+        .to_string_lossy()
+        .replace('\\', "/")
 }
 
 /// `typescript-reuse --files <list> [--out <file>]`: the header line, then one JSON line per file with its
@@ -83,7 +89,8 @@ pub fn reuse(rest: &[String]) {
     let (files, out) = listed_files("typescript-reuse", rest);
     let mut sink = args::sink(out.as_deref());
     write_header(&mut sink, "typescript-reuse");
-    typescript::structure::reuse::write_facts(&files, &mut sink).unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
+    typescript::structure::reuse::write_facts(&files, &mut sink)
+        .unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
     drop(sink);
     eprintln!("{} files; {:.0} ms", files.len(), started.elapsed().as_secs_f64() * 1e3);
 }
@@ -105,7 +112,11 @@ pub fn imports(rest: &[String]) {
             };
             modules.sources(file).iter().map(entry).collect()
         };
-        let readable = || std::fs::metadata(file).map(|_| ()).map_err(|problem| problem.to_string());
+        let readable = || {
+            std::fs::metadata(file)
+                .map(|_| ())
+                .map_err(|problem| problem.to_string())
+        };
         typescript::resolve::take_unread();
         let line = match readable().and_then(|()| crate::engine::guard::file("typescript-imports", display, imports)) {
             Ok(_) if let Some(unread) = typescript::resolve::take_unread() => {
@@ -120,7 +131,8 @@ pub fn imports(rest: &[String]) {
 
 /// Writes the header line of a command that writes JSON lines.
 pub fn write_header(sink: &mut dyn Write, command: &str) {
-    writeln!(sink, "{}", report::header(command)).unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
+    writeln!(sink, "{}", report::header(command))
+        .unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
 }
 
 /// `typescript-structure --files <list> [--out <file>]`: function and class metrics of the listed files.
@@ -128,13 +140,24 @@ pub fn structure(rest: &[String]) {
     let started = Instant::now();
     let (files, out) = listed_files("typescript-structure", rest);
     let analysis = typescript::structure::analyze_files(&files);
-    let hand_backs = analysis.unparsed.iter().map(|unparsed| report::fact_hand_back(&unparsed.file, Reason::Unparsed, Some(&unparsed.reason))).collect();
+    let hand_backs = analysis
+        .unparsed
+        .iter()
+        .map(|unparsed| report::fact_hand_back(&unparsed.file, Reason::Unparsed, Some(&unparsed.reason)))
+        .collect();
     let body = serde_json::json!({ "summary": analysis.summary, "functions": analysis.functions, "classes": analysis.classes });
-    args::emit(out.as_deref(), &serde_json::to_string(&report::facts("typescript-structure", hand_backs, body)).expect("json"));
+    args::emit(
+        out.as_deref(),
+        &serde_json::to_string(&report::facts("typescript-structure", hand_backs, body)).expect("json"),
+    );
     eprintln!(
         "{} files, {} lines, {} functions, {} classes, {} unparsed; {:.0} ms",
-        analysis.summary.files, analysis.summary.lines, analysis.summary.functions, analysis.summary.classes,
-        analysis.unparsed.len(), started.elapsed().as_secs_f64() * 1e3
+        analysis.summary.files,
+        analysis.summary.lines,
+        analysis.summary.functions,
+        analysis.summary.classes,
+        analysis.unparsed.len(),
+        started.elapsed().as_secs_f64() * 1e3
     );
 }
 
@@ -146,12 +169,11 @@ pub fn structure(rest: &[String]) {
 /// one file and `testing-library/scope=off` leaves the file to no testing-library rule.
 /// `testing-library/fallback-utils-module=<suffix>` is the module for a file under `--testing-library-scope` that
 /// reaches no helper through its imports (empty for none); the scope check stays on.
-/// A row of the output is file, rule, line, column and message, then the end line and column of a reported range (null
-/// for a point), then, when the finding holds only if the caller agrees, the `[kind, value]` questions to ask.
+/// A finding that holds only if the caller agrees has the `[kind, value]` questions to ask in `data.conditions`.
 /// `--testing-library-scope` has the engine decide both for every file without such settings, by following the file's
 /// imports as the preset does; `--end-to-end-root <folder>` names the folder of browser tests for that decision.
 /// Rules that ask about types run only with `--compiler` and `--project`, on the files of that program; every other
-/// file gets a `!types` row, and so does every file when the compiler's types are not available. With `--server`,
+/// file is handed back with `no-types`, and so does every file when the compiler's types are not available. With `--server`,
 /// the run's shared compiler server runs the rules that ask about types, when one listens there and no custom rule
 /// is given; otherwise up to `--typed-sessions` compilers of the call's own, 1 unless given, share the files out.
 pub fn lint(rest: &[String]) {
@@ -166,15 +188,26 @@ pub fn lint(rest: &[String]) {
             "--compiler" => compiler = Some(PathBuf::from(arguments.value("--compiler"))),
             "--project" => project = Some(arguments.value("--project")),
             "--server" => server = Some(arguments.value("--server")),
-            "--typed-sessions" => sessions = typescript::rules::typed::sessions::count(&arguments.value("--typed-sessions")).unwrap_or_else(|problem| args::fail(&format!("typescript-lint: {problem}"))),
+            "--typed-sessions" => {
+                sessions = typescript::rules::typed::sessions::count(&arguments.value("--typed-sessions"))
+                    .unwrap_or_else(|problem| args::fail(&format!("typescript-lint: {problem}")))
+            }
             "--out" => out = Some(arguments.value("--out")),
-            "--rules" => only.get_or_insert_with(Vec::new).extend(arguments.value("--rules").split(',').filter(|name| !name.is_empty()).map(String::from)),
+            "--rules" => only.get_or_insert_with(Vec::new).extend(
+                arguments
+                    .value("--rules")
+                    .split(',')
+                    .filter(|name| !name.is_empty())
+                    .map(String::from),
+            ),
             "--testing-library-utils-module" => {
                 let module = arguments.value("--testing-library-utils-module");
                 typescript::rules::testing_library::set_utils_module(Some(module).filter(|module| !module.is_empty()));
             }
             "--testing-library-scope" => typescript::rules::testing_library::set_scope_from_imports(),
-            "--end-to-end-root" => typescript::rules::testing_library::scope::set_end_to_end_root(arguments.value("--end-to-end-root")),
+            "--end-to-end-root" => {
+                typescript::rules::testing_library::scope::set_end_to_end_root(arguments.value("--end-to-end-root"))
+            }
             "--testing-library-upstream" => typescript::rules::testing_library::set_upstream_only(),
             "--custom-rules" => custom_paths.push(PathBuf::from(arguments.value("--custom-rules"))),
             other => arguments.unknown(other),
@@ -187,7 +220,11 @@ pub fn lint(rest: &[String]) {
             let mut columns = line.split('\t').map(String::from);
             let path = columns.next().unwrap_or_default();
             let display = columns.next().unwrap_or_else(|| path.clone());
-            typescript::rules::Listed { path, display, settings: columns.collect() }
+            typescript::rules::Listed {
+                path,
+                display,
+                settings: columns.collect(),
+            }
         })
         .collect();
     if only.as_ref().is_some_and(Vec::is_empty) {
@@ -198,28 +235,47 @@ pub fn lint(rest: &[String]) {
         args::fail(&format!("unknown rules: {}", unknown.join(", ")));
     }
     if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
-        crate::custom::typescript::activate(super::java::custom_rules(&custom_paths, only.as_deref(), |language| matches!(language, crate::custom::language::Language::TypeScript | crate::custom::language::Language::JavaScript)));
+        crate::custom::typescript::activate(super::java::custom_rules(&custom_paths, only.as_deref(), |language| {
+            matches!(
+                language,
+                crate::custom::language::Language::TypeScript | crate::custom::language::Language::JavaScript
+            )
+        }));
     }
     let rules = typescript::rules::selected(only.as_deref());
     let custom = !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/"));
     let findings = match (compiler, project) {
         (Some(compiler), Some(project)) if rules.has_typed() => {
             let server = server.filter(|_| !custom);
-            typescript::rules::lint_files_typed_by(&files, &rules, |typed| typescript::rules::typed::served::findings(typed, &rules, (&compiler, &project), (server.as_deref(), sessions)))
+            typescript::rules::lint_files_typed_by(&files, &rules, |typed| {
+                typescript::rules::typed::served::findings(
+                    typed,
+                    &rules,
+                    (&compiler, &project),
+                    (server.as_deref(), sessions),
+                )
+            })
         }
         _ => typescript::rules::lint_files(&files, &rules, None),
     };
-    let typed: Vec<String> = rules.names().iter().filter(|name| typescript::rules::typed::is_typed(name)).map(|name| name.to_string()).collect();
+    let typed: Vec<String> = rules
+        .names()
+        .iter()
+        .filter(|name| typescript::rules::typed::is_typed(name))
+        .map(|name| name.to_string())
+        .collect();
     let written = typescript::rules::written(&findings, |findings| {
-        let written = match format {
-            report::Format::Legacy => serde_json::Value::Array(findings.iter().map(legacy_row).collect()),
-            format => lint_report(findings, &typed, format),
-        };
-        serde_json::to_string(&written).expect("json")
+        serde_json::to_string(&lint_report(findings, &typed, format)).expect("json")
     });
     args::emit(out.as_deref(), &written);
     crate::custom::typescript::write_stats();
-    eprintln!("{} files, {} rules, {} findings; {:.0} ms", files.len(), rules.len(), findings.len(), started.elapsed().as_secs_f64() * 1e3);
+    eprintln!(
+        "{} files, {} rules, {} findings; {:.0} ms",
+        files.len(),
+        rules.len(),
+        findings.len(),
+        started.elapsed().as_secs_f64() * 1e3
+    );
 }
 
 fn types_unavailable(error: impl std::fmt::Display) -> ! {
@@ -233,18 +289,38 @@ fn types_unavailable(error: impl std::fmt::Display) -> ! {
 pub fn typed(rest: &[String]) {
     use typescript::typed::serve;
     let request = serve::parse(rest).unwrap_or_else(|error| args::fail(&format!("typescript-typed: {error}")));
-    let compiler = request.compiler.clone().unwrap_or_else(|| args::fail("typescript-typed: --compiler is required"));
-    let project = request.project.clone().unwrap_or_else(|| args::fail("typescript-typed: --project is required"));
+    let compiler = request
+        .compiler
+        .clone()
+        .unwrap_or_else(|| args::fail("typescript-typed: --compiler is required"));
+    let project = request
+        .project
+        .clone()
+        .unwrap_or_else(|| args::fail("typescript-typed: --project is required"));
     if request.checks.iter().any(|name| name == "dump-trees") {
-        let out = request.out.clone().unwrap_or_else(|| args::fail("typescript-typed: --out is required"));
+        let out = request
+            .out
+            .clone()
+            .unwrap_or_else(|| args::fail("typescript-typed: --out is required"));
         let text = typescript::typed::dump_trees(&compiler, &project).unwrap_or_else(|error| types_unavailable(error));
         args::write(&out, &text);
         return;
     }
-    if let Some(unknown) = request.checks.iter().find(|name| !typescript::typed::CHECKS.contains(&name.as_str())) {
-        args::fail(&format!("unknown check {unknown}; known: {}", typescript::typed::CHECKS.join(", ")));
+    if let Some(unknown) = request
+        .checks
+        .iter()
+        .find(|name| !typescript::typed::CHECKS.contains(&name.as_str()))
+    {
+        args::fail(&format!(
+            "unknown check {unknown}; known: {}",
+            typescript::typed::CHECKS.join(", ")
+        ));
     }
-    let served = request.server.as_deref().filter(|_| request.out.is_some()).and_then(|address| serve::forward(address, &request).ok());
+    let served = request
+        .server
+        .as_deref()
+        .filter(|_| request.out.is_some())
+        .and_then(|address| serve::forward(address, &request).ok());
     let answer = served.unwrap_or_else(|| serve::answer(&request, &mut None));
     if let Some(report) = &answer.report {
         println!("{report}");
@@ -264,42 +340,53 @@ pub fn typed_serve(rest: &[String]) {
     typescript::typed::serve::serve(std::io::stdin().lock(), std::io::stdout()).expect("typed server pipe");
 }
 
-fn legacy_row(reported: &typescript::rules::Reported) -> serde_json::Value {
-    let found = &reported.finding;
-    let mut row = vec![found.file.clone().into(), found.rule.clone().into(), found.line.into(), found.column.into(), found.message.clone().into()];
-    let end = reported.end.map_or([serde_json::Value::Null, serde_json::Value::Null], |(line, column)| [line.into(), column.into()]);
-    let conditions = match reported.conditions.is_empty() {
-        true => serde_json::Value::Null,
-        false => serde_json::json!(reported.conditions.iter().map(|(kind, value)| [kind, value]).collect::<Vec<_>>()),
-    };
-    row.extend(end.into_iter().chain([conditions]).chain(typescript::rules::support::fixes::cells(&reported.offered)));
-    while row.last().is_some_and(serde_json::Value::is_null) {
-        row.pop();
-    }
-    serde_json::Value::Array(row)
-}
-
 /// The report of a lint run: a `!parse` row hands the file back, a `!types` row the rules that need types on it, a
 /// `_HandBack` row the rules its message names.
-fn lint_report(findings: &[typescript::rules::Reported], typed: &[String], format: report::Format) -> serde_json::Value {
+fn lint_report(
+    findings: &[typescript::rules::Reported],
+    typed: &[String],
+    format: report::Format,
+) -> serde_json::Value {
     let mut hand_backs = report::HandBacks::default();
     let mut listed = Vec::new();
     for reported in findings {
         let found = &reported.finding;
         match found.rule.as_str() {
-            "!parse" => hand_backs.add(&found.file, [report::EVERY_RULE.to_string()], Reason::Unparsed, Some(found.message.clone())),
+            "!parse" => hand_backs.add(
+                &found.file,
+                [report::EVERY_RULE.to_string()],
+                Reason::Unparsed,
+                Some(found.message.clone()),
+            ),
             "_HandBack" => {
-                let rules = found.message.split(',').filter(|rule| !rule.is_empty()).map(String::from);
+                let rules = found
+                    .message
+                    .split(',')
+                    .filter(|rule| !rule.is_empty())
+                    .map(String::from);
                 hand_backs.add(&found.file, rules, Reason::NotAnswered, None);
             }
             "!types" => {
-                let rules = if typed.is_empty() { vec![report::EVERY_RULE.to_string()] } else { typed.to_vec() };
+                let rules = if typed.is_empty() {
+                    vec![report::EVERY_RULE.to_string()]
+                } else {
+                    typed.to_vec()
+                };
                 hand_backs.add(&found.file, rules, Reason::NoTypes, Some(found.message.clone()));
             }
             _ => {
                 let mut data = serde_json::Map::new();
                 if !reported.conditions.is_empty() {
-                    data.insert("conditions".into(), serde_json::json!(reported.conditions.iter().map(|(kind, value)| [kind, value]).collect::<Vec<_>>()));
+                    data.insert(
+                        "conditions".into(),
+                        serde_json::json!(
+                            reported
+                                .conditions
+                                .iter()
+                                .map(|(kind, value)| [kind, value])
+                                .collect::<Vec<_>>()
+                        ),
+                    );
                 }
                 let [fix, suggestions] = typescript::rules::support::fixes::cells(&reported.offered);
                 if !fix.is_null() {
@@ -308,7 +395,14 @@ fn lint_report(findings: &[typescript::rules::Reported], typed: &[String], forma
                 if !suggestions.is_null() {
                     data.insert("suggestions".into(), suggestions);
                 }
-                listed.push(report::finding(&found.file, &found.rule, (found.line, found.column), reported.end, &found.message, data));
+                listed.push(report::finding(
+                    &found.file,
+                    &found.rule,
+                    (found.line, found.column),
+                    reported.end,
+                    &found.message,
+                    data,
+                ));
             }
         }
     }

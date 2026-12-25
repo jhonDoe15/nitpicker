@@ -51,20 +51,27 @@ fn unescaped(raw: &str) -> Option<String> {
 impl Refusals<'_> {
     /// A member name written with escapes that spells `constructor`.
     fn escaped_constructor(&self, key: &PropertyKey) -> bool {
-        let PropertyKey::StaticIdentifier(name) = key else { return false };
+        let PropertyKey::StaticIdentifier(name) = key else {
+            return false;
+        };
         name.name == "constructor" && name.span.source_text(self.text) != "constructor"
     }
 
     /// A head that TypeScript reads as a `let` declaration: the word `let` first, and not the plain name `let`.
     fn let_head(&self, start: u32, plain_name: bool) -> bool {
         let rest = self.text.get(start as usize..).unwrap_or_default();
-        let word = rest.strip_prefix("let").is_some_and(|after| !after.starts_with(|next: char| next == '_' || next == '$' || next.is_alphanumeric()));
+        let word = rest
+            .strip_prefix("let")
+            .is_some_and(|after| !after.starts_with(|next: char| next == '_' || next == '$' || next.is_alphanumeric()));
         (word && !plain_name) || self.escaped_let(rest)
     }
 
     /// A head whose first word spells `let` with escapes: TypeScript refuses it whatever follows.
     fn escaped_let(&self, rest: &str) -> bool {
-        let raw: String = rest.chars().take_while(|next| next.is_alphanumeric() || matches!(next, '_' | '$' | '\\' | '{' | '}')).collect();
+        let raw: String = rest
+            .chars()
+            .take_while(|next| next.is_alphanumeric() || matches!(next, '_' | '$' | '\\' | '{' | '}'))
+            .collect();
         raw.contains('\\') && unescaped(&raw).as_deref() == Some("let")
     }
 }
@@ -76,12 +83,17 @@ impl<'a> Visit<'a> for Refusals<'_> {
     }
 
     fn visit_logical_expression(&mut self, it: &LogicalExpression<'a>) {
-        self.refused |= it.operator == LogicalOperator::Coalesce && matches!(&it.right, Expression::LogicalExpression(right) if right.operator == LogicalOperator::Or);
+        self.refused |= it.operator == LogicalOperator::Coalesce
+            && matches!(&it.right, Expression::LogicalExpression(right) if right.operator == LogicalOperator::Or);
         walk::walk_logical_expression(self, it);
     }
 
     fn visit_for_statement(&mut self, it: &ForStatement<'a>) {
-        if let Some(init) = it.init.as_ref().filter(|init| !matches!(init, ForStatementInit::VariableDeclaration(_))) {
+        if let Some(init) = it
+            .init
+            .as_ref()
+            .filter(|init| !matches!(init, ForStatementInit::VariableDeclaration(_)))
+        {
             self.refused |= self.let_head(init.span().start, matches!(init, ForStatementInit::Identifier(_)));
         }
         walk::walk_for_statement(self, it);

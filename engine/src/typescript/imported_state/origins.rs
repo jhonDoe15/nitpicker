@@ -21,7 +21,9 @@ pub struct Origin<'b> {
 /// The import that binds `symbol`: its module, and the name exported there, or `None` for the whole namespace.
 fn imported<'b>(module: Module<'b, 'b>, symbol: SymbolId) -> Option<(&'b str, &'b str, Option<&'b str>)> {
     module.program.body.iter().find_map(|statement| {
-        let Statement::ImportDeclaration(import) = statement else { return None };
+        let Statement::ImportDeclaration(import) = statement else {
+            return None;
+        };
         if import.import_kind.is_type() {
             return None;
         }
@@ -63,7 +65,12 @@ fn named<'b>(
     let symbol = nodes.symbol(identifier)?;
     if let Some((source, local, export)) = imported(module, symbol) {
         let export = export.unwrap_or("*").to_string();
-        return Some(Origin { source, name: local.to_string(), export, path: Vec::new() });
+        return Some(Origin {
+            source,
+            name: local.to_string(),
+            export,
+            path: Vec::new(),
+        });
     }
     let declarator = nodes.declarator(symbol)?;
     if !nodes.semantic.scoping().symbol_flags(symbol).is_const_variable() || depth >= MAX_ALIASES {
@@ -88,12 +95,20 @@ fn reached<'b>(
     if let Expression::ChainExpression(chain) = object {
         let member = chain.expression.as_member_expression()?;
         let mut origin = reached(nodes, module, member.object(), depth)?;
-        origin.path.push(member.static_property_name().and_then(|name| name.as_str().map(String::from)));
+        origin.path.push(
+            member
+                .static_property_name()
+                .and_then(|name| name.as_str().map(String::from)),
+        );
         return Some(origin);
     }
     let member = object.as_member_expression()?;
     let mut origin = reached(nodes, module, member.object(), depth)?;
-    origin.path.push(member.static_property_name().and_then(|name| name.as_str().map(String::from)));
+    origin.path.push(
+        member
+            .static_property_name()
+            .and_then(|name| name.as_str().map(String::from)),
+    );
     Some(origin)
 }
 

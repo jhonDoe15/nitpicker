@@ -4,14 +4,19 @@
 use super::super::command::{Arg, Context, Inputs, Overrides, args_after, args_from, copy, from_args, input};
 use super::super::command::{strip_version, text_input, to_word_args, values, with};
 use super::super::table::manager_commands;
+use super::super::text::js::join;
 use super::super::text::parse_args::{Options, parse_args};
 use super::npm::child_args;
-use super::super::text::js::join;
 use super::{Js, expand_script_in, is_script, optional, packages};
 use serde_json::json;
 
 pub fn yarn(words: &[Arg], context: &Context) -> Option<Inputs> {
-    let options = Options { boolean: &["top-level"], string: &["cwd"], double_dash: true, ..Options::default() };
+    let options = Options {
+        boolean: &["top-level"],
+        string: &["cwd"],
+        double_dash: true,
+        ..Options::default()
+    };
     let parsed = parse_args(&values(words), &options)?;
     if parsed.get("top-level").truthy() {
         return None;
@@ -50,10 +55,16 @@ pub fn yarn(words: &[Arg], context: &Context) -> Option<Inputs> {
         let expanded = expand_script_in(&command, args_after(words, command.text()?), context, dir.clone())?;
         return Some(expanded.unwrap_or(child));
     }
-    if command.text().is_some_and(|name| manager_commands("yarn").iter().any(|known| known == name)) {
+    if command
+        .text()
+        .is_some_and(|name| manager_commands("yarn").iter().any(|known| known == name))
+    {
         return Some(child);
     }
-    let elsewhere = || Overrides { cwd: dir.clone(), ..Overrides::default() };
+    let elsewhere = || Overrides {
+        cwd: dir.clone(),
+        ..Overrides::default()
+    };
     if command.is("exec") {
         let rest = args_from(words, &binary);
         if rest.len() == 1 {
@@ -67,26 +78,42 @@ pub fn yarn(words: &[Arg], context: &Context) -> Option<Inputs> {
 /// `resolveDlx` of the yarn resolver.
 fn dlx(words: &[Arg], context: &Context) -> Option<Inputs> {
     let aliases: &[(&str, &[&str])] = &[("package", &["p"]), ("quiet", &["q"])];
-    let parsed = parse_args(&values(words), &Options { boolean: &["quiet"], alias: aliases, ..Options::default() })?;
+    let parsed = parse_args(
+        &values(words),
+        &Options {
+            boolean: &["quiet"],
+            alias: aliases,
+            ..Options::default()
+        },
+    )?;
     let positionals = parsed.get("_").flat();
     let package = positionals.first().cloned().unwrap_or(Js::Undefined);
-    let specifier = if package.truthy() { strip_version(package.text()?) } else { String::new() };
-    let mut inputs: Inputs = packages(&parsed)?.iter().map(|id| text_input("dependency", &strip_version(id))).collect();
+    let specifier = if package.truthy() {
+        strip_version(package.text()?)
+    } else {
+        String::new()
+    };
+    let mut inputs: Inputs = packages(&parsed)?
+        .iter()
+        .map(|id| text_input("dependency", &strip_version(id)))
+        .collect();
     if !specifier.is_empty() {
-        inputs.extend(from_args(&to_word_args(&positionals, words)?, context, Overrides::default())?);
+        inputs.extend(from_args(
+            &to_word_args(&positionals, words)?,
+            context,
+            Overrides::default(),
+        )?);
     }
     Some(
         inputs
             .into_iter()
-            .map(
-                |input| {
-                    if matches!(input["type"].as_str(), Some("dependency" | "binary")) {
-                        optional(input)
-                    } else {
-                        input
-                    }
-                },
-            )
+            .map(|input| {
+                if matches!(input["type"].as_str(), Some("dependency" | "binary")) {
+                    optional(input)
+                } else {
+                    input
+                }
+            })
             .collect(),
     )
 }

@@ -28,7 +28,13 @@ impl<'a> Visit<'a> for Builder<'a> {
     fn enter_node(&mut self, kind: AstKind<'a>) {
         let span = kind.span();
         let index = self.nodes.len() as u32;
-        self.nodes.push(Node { kind, parent: self.open.last().copied().unwrap_or(ROOT), start: span.start, end: span.end, after: 0 });
+        self.nodes.push(Node {
+            kind,
+            parent: self.open.last().copied().unwrap_or(ROOT),
+            start: span.start,
+            end: span.end,
+            after: 0,
+        });
         self.open.push(index);
     }
     fn leave_node(&mut self, _kind: AstKind<'a>) {
@@ -39,7 +45,10 @@ impl<'a> Visit<'a> for Builder<'a> {
 
 impl<'a> Tree<'a> {
     pub fn of(program: &'a Program<'a>) -> Tree<'a> {
-        let mut builder = Builder { nodes: Vec::with_capacity(1024), open: Vec::new() };
+        let mut builder = Builder {
+            nodes: Vec::with_capacity(1024),
+            open: Vec::new(),
+        };
         builder.visit_program(program);
         Tree { nodes: builder.nodes }
     }
@@ -51,7 +60,11 @@ impl<'a> Tree<'a> {
         (parent != ROOT).then_some(parent)
     }
     pub fn children(&self, index: u32) -> Children<'_, 'a> {
-        Children { tree: self, next: index + 1, end: self.nodes[index as usize].after }
+        Children {
+            tree: self,
+            next: index + 1,
+            end: self.nodes[index as usize].after,
+        }
     }
     /// The child that covers exactly this span, for telling which field of the parent a child is.
     pub fn is_span(&self, index: u32, span: oxc_span::Span) -> bool {

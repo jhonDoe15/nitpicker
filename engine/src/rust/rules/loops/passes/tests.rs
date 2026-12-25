@@ -1,7 +1,7 @@
+use crate::rust::rules::lines;
 use crate::rust::rules::loops::early_exit::WorkBeforeEarlyExit;
 use crate::rust::rules::loops::keyed_scan::RepeatedKeyedScan;
 use crate::rust::rules::loops::pairing::FilteredPositionalPairing;
-use crate::rust::rules::lines;
 
 const OPTIONAL: &str = r#"
 struct Holder { chosen: Option<Row>, many: Vec<Row> }
@@ -417,5 +417,8 @@ fn from_inside(names: &[String]) {
 fn a_check_of_the_lengths_the_errors_or_a_flag_says_that_nothing_was_left_out() {
     let found = lines(&FilteredPositionalPairing, "src/a.rs", CHECKED);
     assert!(found.is_empty(), "{found:?}");
-    assert_eq!(lines(&FilteredPositionalPairing, "src/a.rs", UNCHECKED), [8, 16, 24, 33, 41, 50, 58, 66]);
+    assert_eq!(
+        lines(&FilteredPositionalPairing, "src/a.rs", UNCHECKED),
+        [8, 16, 24, 33, 41, 50, 58, 66]
+    );
 }

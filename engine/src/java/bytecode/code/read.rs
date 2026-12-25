@@ -16,7 +16,9 @@ pub(super) struct Labels {
 impl Labels {
     /// `createLabel` and `createDebugLabel`: an offset outside `0..=code length` fails as the array access does.
     pub fn create(&mut self, offset: i64) -> Read<()> {
-        let slot = usize::try_from(offset).ok().and_then(|offset| self.nodes.get_mut(offset));
+        let slot = usize::try_from(offset)
+            .ok()
+            .and_then(|offset| self.nodes.get_mut(offset));
         slot.ok_or(Malformed("label outside the code"))?.get_or_insert(NO_NODE);
         Ok(())
     }
@@ -53,8 +55,14 @@ pub(in crate::java::bytecode) fn read(pool: &Pool, at: usize, size: usize, optio
     if length > size.saturating_sub(12) || length > pool.data.len().saturating_sub(start) {
         return Err(Malformed("code longer than its attribute"));
     }
-    let mut code = Code { max_stack: pool.u2(at)?, max_locals: pool.u2(at + 2)?, ..Code::default() };
-    let mut labels = Labels { nodes: vec![None; length + 1] };
+    let mut code = Code {
+        max_stack: pool.u2(at)?,
+        max_locals: pool.u2(at + 2)?,
+        ..Code::default()
+    };
+    let mut labels = Labels {
+        nodes: vec![None; length + 1],
+    };
     let mut decoded = Vec::new();
     let mut offset = 0;
     while offset < length {
@@ -63,7 +71,10 @@ pub(in crate::java::bytecode) fn read(pool: &Pool, at: usize, size: usize, optio
             Operand::Jump(target) => labels.create(i64::from(*target))?,
             Operand::Switch(switch) => {
                 labels.create(i64::from(switch.default))?;
-                switch.targets.iter().try_for_each(|target| labels.create(i64::from(*target)))?;
+                switch
+                    .targets
+                    .iter()
+                    .try_for_each(|target| labels.create(i64::from(*target)))?;
             }
             _ => {}
         }
@@ -75,7 +86,12 @@ pub(in crate::java::bytecode) fn read(pool: &Pool, at: usize, size: usize, optio
         let range = [pool.u2(at + 2)?, pool.u2(at + 4)?, pool.u2(at + 6)?].map(u32::from);
         range.iter().try_for_each(|offset| labels.create(i64::from(*offset)))?;
         let kind = pool.optional_text(pool.entry(pool.u2(at + 8)?)?)?;
-        code.try_catch.push(TryCatch { start: range[0], end: range[1], handler: range[2], kind });
+        code.try_catch.push(TryCatch {
+            start: range[0],
+            end: range[1],
+            handler: range[2],
+            kind,
+        });
         at += 8;
     }
     let tables = attributes(pool, at + 2, options, &mut labels)?;
@@ -146,7 +162,10 @@ fn emit(
                 next_line += 1;
             }
             let mut lined = false;
-            while !options.skip_debug && next_line < tables.lines.len() && usize::from(tables.lines[next_line].0) == offset {
+            while !options.skip_debug
+                && next_line < tables.lines.len()
+                && usize::from(tables.lines[next_line].0) == offset
+            {
                 let line = tables.lines[next_line].1;
                 lined |= line != 0;
                 if lined {
@@ -155,7 +174,11 @@ fn emit(
                 next_line += 1;
             }
         }
-        while let Some(map) = tables.stack_map.as_mut().filter(|map| map.offset == offset as i64 || map.offset == -1) {
+        while let Some(map) = tables
+            .stack_map
+            .as_mut()
+            .filter(|map| map.offset == offset as i64 || map.offset == -1)
+        {
             if map.offset != -1 {
                 code.nodes.push(Node::Frame { kind: map.kind() });
             }
@@ -195,7 +218,14 @@ fn variables(pool: &Pool, table: usize, types: Option<usize>) -> Read<Vec<LocalV
         };
         let end = u32::from(start) + u32::from(pool.u2(at + 2)?);
         let (name, desc) = (pool.text(at + 4)?, pool.text(at + 6)?);
-        found.push(LocalVariable { name, desc, signature, start: u32::from(start), end, index });
+        found.push(LocalVariable {
+            name,
+            desc,
+            signature,
+            start: u32::from(start),
+            end,
+            index,
+        });
     }
     Ok(found)
 }
@@ -204,8 +234,14 @@ fn variables(pool: &Pool, table: usize, types: Option<usize>) -> Read<Vec<LocalV
 fn resolve(code: &mut Code, labels: &Labels) -> Read<()> {
     for node in &mut code.nodes {
         match node {
-            Node::Insn(super::Insn { operand: Operand::Jump(target), .. }) => *target = labels.node(*target)?,
-            Node::Insn(super::Insn { operand: Operand::Switch(switch), .. }) => {
+            Node::Insn(super::Insn {
+                operand: Operand::Jump(target),
+                ..
+            }) => *target = labels.node(*target)?,
+            Node::Insn(super::Insn {
+                operand: Operand::Switch(switch),
+                ..
+            }) => {
                 let switch = Arc::get_mut(switch).ok_or(Malformed("shared switch"))?;
                 switch.default = labels.node(switch.default)?;
                 for target in &mut switch.targets {
@@ -216,7 +252,11 @@ fn resolve(code: &mut Code, labels: &Labels) -> Read<()> {
         }
     }
     for block in &mut code.try_catch {
-        (block.start, block.end, block.handler) = (labels.node(block.start)?, labels.node(block.end)?, labels.node(block.handler)?);
+        (block.start, block.end, block.handler) = (
+            labels.node(block.start)?,
+            labels.node(block.end)?,
+            labels.node(block.handler)?,
+        );
     }
     for local in &mut code.locals {
         local.start = labels.node(local.start).unwrap_or(NOT_IN_LIST);

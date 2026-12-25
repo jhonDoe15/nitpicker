@@ -34,7 +34,11 @@ fn reported(case: &str, files: &[(&str, String)]) -> Vec<String> {
     found
         .filter(|row| row["rule"] == "helper-copy")
         .map(|row| {
-            format!("{} {}", row["file"].as_str().unwrap_or_default(), row["message"].as_str().unwrap_or_default())
+            format!(
+                "{} {}",
+                row["file"].as_str().unwrap_or_default(),
+                row["message"].as_str().unwrap_or_default()
+            )
         })
         .collect()
 }
@@ -49,23 +53,38 @@ fn a_group_is_one_finding_that_names_the_shared_copy() {
         ("src/a/one.ts", copy("slashed")),
         ("src/b/two.ts", copy("toPosix")),
         ("src/shared/paths.ts", copy("posix")),
-        ("src/a/use.ts", "import { posix } from '../shared/paths';\nexport const at = posix;\n".to_string()),
-        ("src/b/use.ts", "import { posix } from '../shared/paths';\nexport const at = posix;\n".to_string()),
+        (
+            "src/a/use.ts",
+            "import { posix } from '../shared/paths';\nexport const at = posix;\n".to_string(),
+        ),
+        (
+            "src/b/use.ts",
+            "import { posix } from '../shared/paths';\nexport const at = posix;\n".to_string(),
+        ),
     ];
     let expected = told("src/a/one.ts", "slashed", "posix", "src/shared/paths.ts");
-    assert_eq!(reported("shared", &files), vec![format!("{expected} So can the same body at src/b/two.ts:1.")]);
+    assert_eq!(
+        reported("shared", &files),
+        vec![format!("{expected} So can the same body at src/b/two.ts:1.")]
+    );
 }
 
 #[test]
 fn a_copy_in_a_folder_the_caller_does_not_depend_on_is_not_offered() {
-    let files = [("src/billing/one.ts", copy("slashed")), ("src/orders/two.ts", copy("posix"))];
+    let files = [
+        ("src/billing/one.ts", copy("slashed")),
+        ("src/orders/two.ts", copy("posix")),
+    ];
     assert_eq!(reported("apart", &files), Vec::<String>::new());
 }
 
 #[test]
 fn a_copy_in_an_enclosing_folder_is_offered() {
     let files = [("src/posix.ts", copy("posix")), ("src/orders/two.ts", copy("slashed"))];
-    assert_eq!(reported("outer", &files), vec![told("src/orders/two.ts", "slashed", "posix", "src/posix.ts")]);
+    assert_eq!(
+        reported("outer", &files),
+        vec![told("src/orders/two.ts", "slashed", "posix", "src/posix.ts")]
+    );
 }
 
 #[test]
@@ -81,12 +100,33 @@ fn copies_a_call_would_not_fit_are_left_alone() {
     let entry = format!("{}process.exit(0);\n", copy("posix"));
     let hosted = format!("'use server';\n{}", copy("posix"));
     let cases: [(&str, [(&str, String); 2]); 6] = [
-        ("contextual", [("src/a.ts", typed.to_string()), ("src/x/b.ts", typed.replace("fa", "fb"))]),
-        ("guard", [("src/a.ts", guard("isText")), ("src/x/b.ts", guard("isName"))]),
+        (
+            "contextual",
+            [
+                ("src/a.ts", typed.to_string()),
+                ("src/x/b.ts", typed.replace("fa", "fb")),
+            ],
+        ),
+        (
+            "guard",
+            [("src/a.ts", guard("isText")), ("src/x/b.ts", guard("isName"))],
+        ),
         ("runs", [("src/main.ts", entry), ("src/x/b.ts", copy("slashed"))]),
         ("server", [("src/a.ts", hosted), ("src/x/b.ts", copy("slashed"))]),
-        ("fixture", [("src/posix.ts", copy("posix")), ("src/__fixtures__/b.ts", copy("slashed"))]),
-        ("script", [("src/posix.ts", copy("posix")), ("src/x/b.js", copy("slashed").replace(": string", ""))]),
+        (
+            "fixture",
+            [
+                ("src/posix.ts", copy("posix")),
+                ("src/__fixtures__/b.ts", copy("slashed")),
+            ],
+        ),
+        (
+            "script",
+            [
+                ("src/posix.ts", copy("posix")),
+                ("src/x/b.js", copy("slashed").replace(": string", "")),
+            ],
+        ),
     ];
     for (name, files) in cases {
         assert_eq!(reported(name, &files), Vec::<String>::new(), "{name}");
@@ -99,15 +139,27 @@ fn tests_small_bodies_and_unchecked_guards_are_left_alone() {
         format!("export type Id = string;\nexport const {name} = (v: unknown): v is Date => typeof v === 'object';\n")
     };
     let cases: [(&str, [(&str, String); 2]); 3] = [
-        ("test", [("src/posix.ts", copy("posix")), ("src/x.test.ts", copy("slashed"))]),
+        (
+            "test",
+            [("src/posix.ts", copy("posix")), ("src/x.test.ts", copy("slashed"))],
+        ),
         (
             "small",
             [
-                ("src/a.ts", "export const millis = (s: number) => s * 1000;\n".to_string()),
-                ("src/b.ts", "export const grams = (kg: number) => kg * 1000;\n".to_string()),
+                (
+                    "src/a.ts",
+                    "export const millis = (s: number) => s * 1000;\n".to_string(),
+                ),
+                (
+                    "src/b.ts",
+                    "export const grams = (kg: number) => kg * 1000;\n".to_string(),
+                ),
             ],
         ),
-        ("unchecked-guard", [("src/a.ts", guard("isDate")), ("src/b.ts", guard("isDay"))]),
+        (
+            "unchecked-guard",
+            [("src/a.ts", guard("isDate")), ("src/b.ts", guard("isDay"))],
+        ),
     ];
     for (name, files) in cases {
         assert_eq!(reported(name, &files), Vec::<String>::new(), "{name}");

@@ -59,7 +59,9 @@ pub(super) fn rewrite(text: &[u32], jdk: u32) -> Option<Vec<u32>> {
             at += 1;
             continue;
         }
-        let end = (at + 1..text.len()).find(|end| table.kind(text[*end]) != Kind::Mark).unwrap_or(text.len());
+        let end = (at + 1..text.len())
+            .find(|end| table.kind(text[*end]) != Kind::Mark)
+            .unwrap_or(text.len());
         let sequence = &text[at..end];
         let spellings = spellings(table, sequence)?;
         if sequence.len() == 1 && spellings.len() == 1 {
@@ -106,7 +108,12 @@ fn spellings(table: &Table, sequence: &[u32]) -> Option<Vec<Vec<u32>>> {
     if decomposed.len() > MOST_MARKS + 1 {
         return None;
     }
-    let mut speller = Speller { table, out: vec![sequence.to_vec()], seen: HashSet::new(), work: 0 };
+    let mut speller = Speller {
+        table,
+        out: vec![sequence.to_vec()],
+        seen: HashSet::new(),
+        work: 0,
+    };
     speller.seen.insert(sequence.to_vec());
     speller.spell(decomposed[0], &decomposed[1..]).then_some(speller.out)
 }
@@ -153,7 +160,10 @@ fn orders(table: &Table, marks: &[u32]) -> Vec<Vec<u32>> {
     }
     let mut out = Vec::new();
     for (at, mark) in marks.iter().enumerate() {
-        if marks[..at].iter().any(|earlier| table.class(*earlier) == table.class(*mark)) {
+        if marks[..at]
+            .iter()
+            .any(|earlier| table.class(*earlier) == table.class(*mark))
+        {
             continue;
         }
         let rest: Vec<u32> = marks[..at].iter().chain(&marks[at + 1..]).copied().collect();

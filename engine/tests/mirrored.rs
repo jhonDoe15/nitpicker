@@ -5,8 +5,7 @@ const PRICE: &str = "class Price {\n  static double total(double price, double r
     double tax = price * rate;\n    return price + tax;\n  }\n}\n";
 
 fn reported(case: &str, body: &str) -> usize {
-    let root =
-        std::env::temp_dir().join(format!("nitpicker-mirrored-{}-{case}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("nitpicker-mirrored-{}-{case}", std::process::id()));
     let test = format!("class PriceTest {{\n  @Test void total() {{\n{body}\n  }}\n}}\n");
     let files = [
         ("src/main/java/Price.java", PRICE),
@@ -18,11 +17,7 @@ fn reported(case: &str, body: &str) -> usize {
         std::fs::write(path, text).expect("file");
     }
     let list = root.join("files");
-    std::fs::write(
-        &list,
-        "src/main/java/Price.java\nsrc/test/java/PriceTest.java\n",
-    )
-    .expect("list");
+    std::fs::write(&list, "src/main/java/Price.java\nsrc/test/java/PriceTest.java\n").expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["mirrored-expectations", "--root"])
         .arg(&root)
@@ -48,14 +43,8 @@ fn a_formula_copied_into_the_expected_value_is_reported() {
 #[test]
 fn a_value_worked_out_another_way_is_silent() {
     for (case, body) in [
-        (
-            "literal",
-            "assertEquals(117.0, Price.total(100, 0.17), 0.01);",
-        ),
-        (
-            "oracle",
-            "assertEquals(100 * 1.17, Price.total(100, 0.17), 0.01);",
-        ),
+        ("literal", "assertEquals(117.0, Price.total(100, 0.17), 0.01);"),
+        ("oracle", "assertEquals(100 * 1.17, Price.total(100, 0.17), 0.01);"),
         (
             "round-trip",
             "assertEquals(Price.total(100, 0.17), Price.total(100, 0.17));",
@@ -85,10 +74,7 @@ fn other_assertion_forms_and_receivers_are_read() {
             "described",
             "assertThat(Price.total(100, 0.17)).as(\"sum\").isEqualTo(100 + 100 * 0.17);",
         ),
-        (
-            "swapped",
-            "assertEquals(Price.total(100, 0.17), 100 + 100 * 0.17);",
-        ),
+        ("swapped", "assertEquals(Price.total(100, 0.17), 100 + 100 * 0.17);"),
     ] {
         assert_eq!(reported(case, body), 1, "{case}");
     }

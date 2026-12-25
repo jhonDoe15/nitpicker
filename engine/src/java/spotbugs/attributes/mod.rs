@@ -120,9 +120,7 @@ fn used_name(usage: Node) -> bool {
         "variable_declarator" => is("value"),
         "lambda_expression" => is("body"),
         "element_value_pair" => is("value"),
-        "method_reference" => above
-            .named_child(0)
-            .is_some_and(|first| first.id() == usage.id()),
+        "method_reference" => above.named_child(0).is_some_and(|first| first.id() == usage.id()),
         "scoped_identifier"
         | "labeled_statement"
         | "break_statement"
@@ -149,63 +147,54 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
     let path = context.file.path.clone();
     let known = std::cell::RefCell::new(writes::Constructors::new());
     let seen = std::cell::RefCell::new(std::collections::HashMap::new());
-    let access =
-        |key: (String, String), node: Node, value: Option<Node>, store: bool| {
-            let (Some(by), Some(mut order)) = (
-                writes::writer(context, node),
-                writes::order(node, &mut known.borrow_mut()),
-            ) else {
-                return None;
-            };
-            if node.kind() == "variable_declarator"
-                && order.0 == Phase::Construct
-                && made_static(context, &key)
-            {
-                order = (Phase::StaticInit, 0, 0, order.3);
-            }
-            let empty = value.is_some_and(|value| writes::empty_array(context, value));
-            let collection = value.is_some_and(|value| writes::mutable_collection(context, value));
-            let setup = writes::setup(context, node);
-            let line = writes::line(context, node, store);
-            let code = writes::code(node, &mut known.borrow_mut());
-            let copy = if store {
-                writes::self_assigns(context, node)
-            } else {
-                writes::copies_itself(context, node)
-            };
-            Some(Write {
-                store,
-                package: context.resolver.scope.package.clone(),
-                key,
-                by,
-                order,
-                code,
-                copy,
-                file: path.clone(),
-                line,
-                empty,
-                collection,
-                setup,
-            })
+    let access = |key: (String, String), node: Node, value: Option<Node>, store: bool| {
+        let (Some(by), Some(mut order)) = (
+            writes::writer(context, node),
+            writes::order(node, &mut known.borrow_mut()),
+        ) else {
+            return None;
         };
+        if node.kind() == "variable_declarator" && order.0 == Phase::Construct && made_static(context, &key) {
+            order = (Phase::StaticInit, 0, 0, order.3);
+        }
+        let empty = value.is_some_and(|value| writes::empty_array(context, value));
+        let collection = value.is_some_and(|value| writes::mutable_collection(context, value));
+        let setup = writes::setup(context, node);
+        let line = writes::line(context, node, store);
+        let code = writes::code(node, &mut known.borrow_mut());
+        let copy = if store {
+            writes::self_assigns(context, node)
+        } else {
+            writes::copies_itself(context, node)
+        };
+        Some(Write {
+            store,
+            package: context.resolver.scope.package.clone(),
+            key,
+            by,
+            order,
+            code,
+            copy,
+            file: path.clone(),
+            line,
+            empty,
+            collection,
+            setup,
+        })
+    };
     walk(context.file.tree.root_node(), |node| match node.kind() {
         "variable_declarator" => {
-            let Some(declaration) = parent(node).filter(|holder| {
-                matches!(holder.kind(), "field_declaration" | "constant_declaration")
-            }) else {
+            let Some(declaration) =
+                parent(node).filter(|holder| matches!(holder.kind(), "field_declaration" | "constant_declaration"))
+            else {
                 return;
             };
-            let (Some(class), Some(name)) = (
-                writes::writer(context, node),
-                node.child_by_field_name("name"),
-            ) else {
+            let (Some(class), Some(name)) = (writes::writer(context, node), node.child_by_field_name("name")) else {
                 return;
             };
             let key = (class, context.text(name).to_string());
             let mut off = quiet(context, declaration);
-            if !has_modifier(declaration, "static")
-                && super::lombok::reads_field(context, declaration)
-            {
+            if !has_modifier(declaration, "static") && super::lombok::reads_field(context, declaration) {
                 off.extend([unread::UNREAD, unread::UNREAD_OPEN]);
             }
             notes.quiet.push((key.clone(), (path.clone(), off)));
@@ -223,7 +212,9 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 return;
             };
             if let Some(key) = field_key(context, left) {
-                notes.writes.extend(access(key, node, node.child_by_field_name("right"), true));
+                notes
+                    .writes
+                    .extend(access(key, node, node.child_by_field_name("right"), true));
             } else if let Some(key) = elements::target(context, left) {
                 notes.elements.extend(access(key, node, None, true));
             }
@@ -293,12 +284,7 @@ fn written_accesses(context: &Context, names: &HashSet<String>, notes: &mut Note
             };
             for (at, access) in method.accesses.iter().enumerate() {
                 let own_line = method.name != "<init>" || Some(access.line) == method.entry_line;
-                let Some(owner) = context
-                    .project
-                    .binaries
-                    .get(&access.owner)
-                    .filter(|_| own_line)
-                else {
+                let Some(owner) = context.project.binaries.get(&access.owner).filter(|_| own_line) else {
                     continue;
                 };
                 if !access.store && !names.contains(&access.name) {

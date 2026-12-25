@@ -1,18 +1,23 @@
 //! What the type tracker reads from single nodes: literals, array and object expressions, operators and property
 //! keys.
-use super::data::{self, Return, Ty, array, build, function, has, of_node};
 use super::super::super::source::values::string_literal;
-use super::tables::Builtin;
 use super::Tracker;
+use super::data::{self, Return, Ty, array, build, function, has, of_node};
+use super::tables::Builtin;
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::static_value::{coerce::string_of, static_string, Js};
+use crate::typescript::rules::support::static_value::{Js, coerce::string_of, static_string};
 use crate::typescript::rules::support::view::{Node, Value};
 use std::rc::Rc;
 
 impl<'v> Tracker<'_, '_, 'v> {
     pub(super) fn binary(&self, node: Node<'v>) -> Option<Ty<'v>> {
         let operator = node.text("operator")?;
-        let pair = || (node.node("left").and_then(|left| self.get(left)), node.node("right").and_then(|right| self.get(right)));
+        let pair = || {
+            (
+                node.node("left").and_then(|left| self.get(left)),
+                node.node("right").and_then(|right| self.get(right)),
+            )
+        };
         match operator.as_ref() {
             "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=" | "in" | "instanceof" => Some(Ty::Bool),
             "<<" | ">>" | ">>>" => Some(Ty::Num),
@@ -97,14 +102,19 @@ pub(super) fn literal<'v>(node: Node<'v>) -> Option<Ty<'v>> {
 
 pub(super) fn array_of<'v>(node: Node<'v>) -> Ty<'v> {
     let elements = node.list("elements");
-    let tuple = elements.iter().all(|element| element.is_some_and(|element| !element.is("SpreadElement")));
+    let tuple = elements
+        .iter()
+        .all(|element| element.is_some_and(|element| !element.is("SpreadElement")));
     array(
         Rc::new(move |typer| {
             elements
                 .iter()
                 .map(|element| match element {
                     None => None,
-                    Some(spread) if spread.is("SpreadElement") => spread.node("argument").and_then(|argument| typer.type_of(argument)).and_then(|own| own.iterate(typer)),
+                    Some(spread) if spread.is("SpreadElement") => spread
+                        .node("argument")
+                        .and_then(|argument| typer.type_of(argument))
+                        .and_then(|own| own.iterate(typer)),
                     Some(element) => typer.type_of(*element),
                 })
                 .collect()
@@ -122,7 +132,10 @@ pub(super) fn object_of<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> data::Pr
             continue;
         }
         let Some(value) = property.node("value") else { continue };
-        if matches!(value.kind(), "ObjectPattern" | "ArrayPattern" | "RestElement" | "AssignmentPattern") {
+        if matches!(
+            value.kind(),
+            "ObjectPattern" | "ArrayPattern" | "RestElement" | "AssignmentPattern"
+        ) {
             continue;
         }
         if let Some(name) = property_key(scopes, property) {
@@ -180,21 +193,31 @@ pub(super) fn string_if_constant(scopes: &Scopes, node: Node) -> Option<String> 
 
 /// `getParamPath`: the name and position of a parameter, through the patterns that hold it.
 pub(super) fn param_path(scopes: &Scopes, name: Option<String>, node: Node) -> Vec<(Option<String>, Option<usize>)> {
-    let Some(parent) = node.parent() else { return vec![(name, None)] };
+    let Some(parent) = node.parent() else {
+        return vec![(name, None)];
+    };
     match parent.kind() {
         "FunctionDeclaration" | "ArrowFunctionExpression" | "FunctionExpression" => {
             vec![(name, parent.nodes("params").iter().position(|param| *param == node))]
         }
         "AssignmentPattern" | "RestElement" => param_path(scopes, name, parent),
         "ArrayPattern" => {
-            let index = parent.list("elements").iter().position(|element| *element == Some(node));
+            let index = parent
+                .list("elements")
+                .iter()
+                .position(|element| *element == Some(node));
             let mut path = param_path(scopes, None, parent);
             path.push((name, index));
             path
         }
         "Property" => {
-            let Some(object) = parent.parent() else { return vec![(name, None)] };
-            let index = object.nodes("properties").iter().position(|property| *property == parent);
+            let Some(object) = parent.parent() else {
+                return vec![(name, None)];
+            };
+            let index = object
+                .nodes("properties")
+                .iter()
+                .position(|property| *property == parent);
             let mut path = param_path(scopes, None, object);
             path.push((property_key(scopes, parent), index));
             path

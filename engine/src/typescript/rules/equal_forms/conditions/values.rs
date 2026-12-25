@@ -31,8 +31,14 @@ const NUMBER_MEMBERS: [&str; 10] = [
 
 /// The types a value can have: the parts of a union, or the type alone; none when the compiler gives no type.
 pub fn members(types: &mut Types, node: Node) -> Vec<Type> {
-    let Some(kind) = types.type_at(node.start(), node.end()) else { return Vec::new() };
-    if kind.flags & type_flags::UNION == 0 { vec![kind] } else { types.parts(&kind).to_vec() }
+    let Some(kind) = types.type_at(node.start(), node.end()) else {
+        return Vec::new();
+    };
+    if kind.flags & type_flags::UNION == 0 {
+        vec![kind]
+    } else {
+        types.parts(&kind).to_vec()
+    }
 }
 
 pub fn all_members(facts: Facts, node: Node, accepted: impl Fn(&mut Types, &Type) -> bool) -> bool {
@@ -54,11 +60,16 @@ fn excludes(types: &mut Types, kind: &Type, unwanted: u32) -> bool {
 fn fits_number(types: &mut Types, kind: &Type) -> bool {
     kind.flags & type_flags::OBJECT != 0
         && types.signature_count(kind, false) + types.signature_count(kind, true) == 0
-        && types.properties(kind).iter().all(|property| NUMBER_MEMBERS.contains(&property.name.as_str()))
+        && types
+            .properties(kind)
+            .iter()
+            .all(|property| NUMBER_MEMBERS.contains(&property.name.as_str()))
 }
 
 pub fn is_never_nan(facts: Facts, node: Node) -> bool {
-    all_members(facts, node, |types, kind| excludes(types, kind, NAN) && !fits_number(types, kind))
+    all_members(facts, node, |types, kind| {
+        excludes(types, kind, NAN) && !fits_number(types, kind)
+    })
 }
 
 /// Never `undefined` by its type. What the type hides matters only for a list with holes: `includes(undefined)` finds a
@@ -71,8 +82,16 @@ pub fn is_never_undefined<'a>(facts: Facts<'a>, node: Node<'a>, list: Option<Nod
 /// Whether the part reads a name declared inside the whole, such as the parameter of its callback.
 pub fn names_from(facts: Facts, part: Node, whole: Node) -> bool {
     let outer = |name: Node| !part.contains(name) && whole.contains(name);
-    std::iter::once(part).chain(part.subtree()).filter(|node| node.is("Identifier")).any(|node| {
-        variable_of(facts.scopes, node)
-            .is_some_and(|symbol| facts.scopes.defs(symbol).iter().any(|definition| outer(definition.name)))
-    })
+    std::iter::once(part)
+        .chain(part.subtree())
+        .filter(|node| node.is("Identifier"))
+        .any(|node| {
+            variable_of(facts.scopes, node).is_some_and(|symbol| {
+                facts
+                    .scopes
+                    .defs(symbol)
+                    .iter()
+                    .any(|definition| outer(definition.name))
+            })
+        })
 }

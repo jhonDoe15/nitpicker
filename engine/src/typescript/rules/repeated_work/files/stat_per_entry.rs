@@ -6,22 +6,31 @@ use crate::typescript::rules::repeated_runs::member_name;
 use crate::typescript::rules::repeated_work::calls::is_fs_call;
 use crate::typescript::rules::repeated_work::text_of;
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::support::nodes::is_identifier;
 
 const RULE: &str = "no-stat-per-listed-entry";
 const STATS: &[&str] = &["lstat", "lstatSync", "stat", "statSync"];
 const KIND_TESTS: &[&str] = &["isDirectory", "isFile", "isSymbolicLink"];
 
 fn outer_value(call: Node) -> Node {
-    call.parent().filter(|parent| parent.is("AwaitExpression")).unwrap_or(call)
+    call.parent()
+        .filter(|parent| parent.is("AwaitExpression"))
+        .unwrap_or(call)
 }
 
 fn is_kind_test(value: Node) -> bool {
-    let Some(member) = value.parent().filter(|member| member.is("MemberExpression") && member.node("object") == Some(value)) else { return false };
+    let Some(member) = value
+        .parent()
+        .filter(|member| member.is("MemberExpression") && member.node("object") == Some(value))
+    else {
+        return false;
+    };
     KIND_TESTS.contains(&member_name(member).unwrap_or_default().as_str())
-        && member.parent().is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(member))
+        && member
+            .parent()
+            .is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(member))
 }
 
 fn ends_with_entry(path: Node, entry: &str) -> bool {
@@ -33,7 +42,9 @@ fn ends_with_entry(path: Node, entry: &str) -> bool {
         "TemplateLiteral" => {
             let last_quasi = path.nodes("quasis").last().copied();
             let cooked = last_quasi.and_then(|quasi| match quasi.get("value") {
-                crate::typescript::rules::support::view::Value::Node(index) => quasi.view.at(index).text("cooked").map(|text| text.into_owned()),
+                crate::typescript::rules::support::view::Value::Node(index) => {
+                    quasi.view.at(index).text("cooked").map(|text| text.into_owned())
+                }
                 _ => None,
             });
             is_identifier(path.nodes("expressions").last().copied(), entry) && cooked.as_deref() == Some("")
@@ -47,14 +58,25 @@ fn only_kind_tests(scopes: &Scopes, value: Node) -> bool {
     if is_kind_test(value) {
         return true;
     }
-    let Some(declarator) = value.parent().filter(|declarator| declarator.is("VariableDeclarator") && declarator.node("init") == Some(value)) else {
+    let Some(declarator) = value
+        .parent()
+        .filter(|declarator| declarator.is("VariableDeclarator") && declarator.node("init") == Some(value))
+    else {
         return false;
     };
-    let Some(id) = declarator.node("id").filter(|id| id.is("Identifier")) else { return false };
-    let Some(symbol) = variable_of(scopes, id) else { return false };
+    let Some(id) = declarator.node("id").filter(|id| id.is("Identifier")) else {
+        return false;
+    };
+    let Some(symbol) = variable_of(scopes, id) else {
+        return false;
+    };
     let names: Vec<Node> = scopes.defs(symbol).iter().map(|definition| definition.name).collect();
-    let reads: Vec<Node> =
-        scopes.references(symbol).into_iter().map(|reference| reference.identifier).filter(|identifier| !names.contains(identifier)).collect();
+    let reads: Vec<Node> = scopes
+        .references(symbol)
+        .into_iter()
+        .map(|reference| reference.identifier)
+        .filter(|identifier| !names.contains(identifier))
+        .collect();
     !reads.is_empty() && reads.into_iter().all(is_kind_test)
 }
 
@@ -63,12 +85,19 @@ pub fn check(context: &mut Context) {
     let text = context.file.text;
     let mut found = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some(path) = call.list("arguments").first().copied().flatten() else { continue };
+        let Some(path) = call.list("arguments").first().copied().flatten() else {
+            continue;
+        };
         let Some(callee) = call.node("callee") else { continue };
-        if !STATS.contains(&called_name(callee).unwrap_or_default().as_str()) || !is_fs_call(scopes, callee) || !only_kind_tests(scopes, outer_value(call)) {
+        if !STATS.contains(&called_name(callee).unwrap_or_default().as_str())
+            || !is_fs_call(scopes, callee)
+            || !only_kind_tests(scopes, outer_value(call))
+        {
             continue;
         }
-        let Some(entry) = listed_entry(scopes, call).and_then(|entry| entry.name()) else { continue };
+        let Some(entry) = listed_entry(scopes, call).and_then(|entry| entry.name()) else {
+            continue;
+        };
         if ends_with_entry(path, &entry) {
             let message = format!(
                 "`{}` asks the file system about every entry of this directory listing, one system call per entry, only to learn its \

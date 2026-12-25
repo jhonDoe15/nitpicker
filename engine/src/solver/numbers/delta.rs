@@ -10,27 +10,45 @@ pub struct Delta {
 
 impl Delta {
     pub fn zero() -> Delta {
-        Delta { value: Rational::zero(), steps: Rational::zero() }
+        Delta {
+            value: Rational::zero(),
+            steps: Rational::zero(),
+        }
     }
 
     pub fn exact(value: Rational) -> Delta {
-        Delta { value, steps: Rational::zero() }
+        Delta {
+            value,
+            steps: Rational::zero(),
+        }
     }
 
     pub fn just_below(value: Rational) -> Delta {
-        Delta { value, steps: Rational::whole(-1) }
+        Delta {
+            value,
+            steps: Rational::whole(-1),
+        }
     }
 
     pub fn add(&self, other: &Delta) -> Delta {
-        Delta { value: self.value.add(&other.value), steps: self.steps.add(&other.steps) }
+        Delta {
+            value: self.value.add(&other.value),
+            steps: self.steps.add(&other.steps),
+        }
     }
 
     pub fn sub(&self, other: &Delta) -> Delta {
-        Delta { value: self.value.sub(&other.value), steps: self.steps.sub(&other.steps) }
+        Delta {
+            value: self.value.sub(&other.value),
+            steps: self.steps.sub(&other.steps),
+        }
     }
 
     pub fn scale(&self, factor: &Rational) -> Delta {
-        Delta { value: self.value.mul(factor), steps: self.steps.mul(factor) }
+        Delta {
+            value: self.value.mul(factor),
+            steps: self.steps.mul(factor),
+        }
     }
 
     pub fn at_step(&self, step: &Rational) -> Rational {

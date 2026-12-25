@@ -36,7 +36,10 @@ struct Check<'c, 'a, 'v> {
 
 /// `isBindCall`.
 pub fn is_bind_call(node: Node) -> bool {
-    node.is("CallExpression") && node.node("callee").is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("bind"))
+    node.is("CallExpression")
+        && node
+            .node("callee")
+            .is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("bind"))
 }
 
 fn is_callback(node: Node) -> bool {
@@ -52,7 +55,9 @@ pub fn compiler_node(types: &mut Types, node: Node) -> Option<At> {
         "CallExpression" => Some(k::CALL_EXPRESSION),
         _ => None,
     };
-    let found = types.handle_at(kind, node.start(), node.end()).and_then(|handle| At::of(types, &handle));
+    let found = types
+        .handle_at(kind, node.start(), node.end())
+        .and_then(|handle| At::of(types, &handle));
     if found.is_none() {
         types.refuse("the compiler has no node for an expression of the file");
     }
@@ -72,7 +77,11 @@ impl Check<'_, '_, '_> {
     }
 
     fn reference_path(&mut self, node: Node) -> Option<Vec<String>> {
-        let target = if is_bind_call(node) { node.node("callee").and_then(|callee| callee.node("object"))? } else { node };
+        let target = if is_bind_call(node) {
+            node.node("callee").and_then(|callee| callee.node("object"))?
+        } else {
+            node
+        };
         let mut types = self.types.borrow_mut();
         let compiler = compiler_node(&mut types, target)?;
         let text = &self.source[target.start() as usize..target.end() as usize];
@@ -81,7 +90,11 @@ impl Check<'_, '_, '_> {
     }
 
     fn report(&mut self, node: Node, path: &[String], scope: &str) {
-        self.found.push((node.start(), node.end(), interpolate(MESSAGE, &[("callee", &describe_path(path)), ("scope", scope)])));
+        self.found.push((
+            node.start(),
+            node.end(),
+            interpolate(MESSAGE, &[("callee", &describe_path(path)), ("scope", scope)]),
+        ));
     }
 
     fn check_scope(&mut self, node: Node, scope: RetryScope) {
@@ -125,7 +138,9 @@ impl Check<'_, '_, '_> {
 }
 
 pub fn no_retry_without_idempotency(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let setting = context.setting(&format!("{RULE}.test-sources")).map(str::to_string);
     let mut state: State = {
         let mut borrowed = types.borrow_mut();
@@ -135,7 +150,14 @@ pub fn no_retry_without_idempotency(context: &mut Context) {
         borrowed.take_store()
     };
     state.with_tests(setting.as_deref());
-    let mut check = Check { types, state, scopes, bindings: imported_bindings(view.program()), source: context.file.text, found: Vec::new() };
+    let mut check = Check {
+        types,
+        state,
+        scopes,
+        bindings: imported_bindings(view.program()),
+        source: context.file.text,
+        found: Vec::new(),
+    };
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         if check.refused() {
             break;
@@ -144,7 +166,9 @@ pub fn no_retry_without_idempotency(context: &mut Context) {
     }
     let refused = check.refused();
     let Check { state, found, .. } = check;
-    types.borrow_mut().put_store(if refused { state.after_refusal() } else { state });
+    types
+        .borrow_mut()
+        .put_store(if refused { state.after_refusal() } else { state });
     if refused {
         return;
     }

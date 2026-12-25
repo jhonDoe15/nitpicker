@@ -39,7 +39,11 @@ impl Builder<'_> {
             let default = default.or_else(|| bound.defaults.first().copied().filter(|_| symbol.is_some()));
             let others = bound.defaults.into_iter().filter(|id| Some(*id) != default);
             self.module.functions[function].defaults.extend(others);
-            found.push(Parameter { default, written, rest: false });
+            found.push(Parameter {
+                default,
+                written,
+                rest: false,
+            });
         }
         if let Some(rest) = &parameters.rest {
             let bound = self.pattern(&rest.rest.argument, Some(From::Parameter(function, found.len())));
@@ -49,7 +53,11 @@ impl Builder<'_> {
             if let Some(symbol) = symbol {
                 self.module.symbols[symbol].written.clone_from(&written);
             }
-            found.push(Parameter { default: None, written, rest: true });
+            found.push(Parameter {
+                default: None,
+                written,
+                rest: true,
+            });
         }
         found
     }
@@ -60,7 +68,9 @@ impl Builder<'_> {
         let (body, is_expression) = match arrow.get_expression() {
             Some(expression) => (self.expression(expression), true),
             None => {
-                let statements = arrow.get_function_body().map_or(Vec::new(), |body| self.statements(&body.statements));
+                let statements = arrow
+                    .get_function_body()
+                    .map_or(Vec::new(), |body| self.statements(&body.statements));
                 (self.add(Kind::List(statements), arrow.body.span()), false)
             }
         };
@@ -76,7 +86,10 @@ impl Builder<'_> {
         let own = written.id.as_ref().map(|id| id.name.to_string());
         let index = self.reserved(own.or(name));
         let parameters = self.parameters(index, &written.params);
-        let statements = written.body.as_ref().map_or(Vec::new(), |body| self.statements(&body.statements));
+        let statements = written
+            .body
+            .as_ref()
+            .map_or(Vec::new(), |body| self.statements(&body.statements));
         let span = written.body.as_ref().map_or(written.span, |body| body.span);
         let body = self.add(Kind::List(statements), span);
         let node = self.add(Kind::Function(index), written.span);
@@ -93,13 +106,22 @@ impl Builder<'_> {
         }
         let name = key_name(&method.key).filter(|_| !method.computed);
         let node = self.function(&method.value, name.clone());
-        let Kind::Function(index) = self.module.nodes[node].kind else { return };
+        let Kind::Function(index) = self.module.nodes[node].kind else {
+            return;
+        };
         self.module.functions[index].class = Some(class);
         if method.kind == MethodDefinitionKind::Constructor {
             self.module.classes[class].constructor = Some(index);
-            let owned = method.value.params.items.iter().filter(|one| one.accessibility.is_some() || one.readonly);
+            let owned = method
+                .value
+                .params
+                .items
+                .iter()
+                .filter(|one| one.accessibility.is_some() || one.readonly);
             for one in owned {
-                let Some(name) = one.pattern.get_binding_identifier() else { continue };
+                let Some(name) = one.pattern.get_binding_identifier() else {
+                    continue;
+                };
                 self.module.classes[class].fields.push(Field {
                     name: name.name.to_string(),
                     value: None,
@@ -109,7 +131,10 @@ impl Builder<'_> {
             }
             return;
         }
-        if let Some(name) = name.as_ref().filter(|_| method.kind != MethodDefinitionKind::Method && !method.r#static) {
+        if let Some(name) = name
+            .as_ref()
+            .filter(|_| method.kind != MethodDefinitionKind::Method && !method.r#static)
+        {
             self.module.classes[class].accessors.push((name.clone(), index));
         }
         let plain = method.kind == MethodDefinitionKind::Method && !method.r#static;
@@ -123,13 +148,19 @@ impl Builder<'_> {
             _ => None,
         };
         let extends = written.heritage.is_some();
-        self.module.classes.push(Class { extends, base, ..Class::default() });
+        self.module.classes.push(Class {
+            extends,
+            base,
+            ..Class::default()
+        });
         let class = self.module.classes.len() - 1;
         for element in &written.body.body {
             match element {
                 ClassElement::MethodDefinition(method) => self.method(class, method),
                 ClassElement::PropertyDefinition(property) if !property.r#static => {
-                    let Some(name) = key_name(&property.key).filter(|_| !property.computed) else { continue };
+                    let Some(name) = key_name(&property.key).filter(|_| !property.computed) else {
+                        continue;
+                    };
                     let value = property.value.as_ref().map(|value| self.expression(value));
                     if let Some(Kind::Function(function)) = value.map(|value| &self.module.nodes[value].kind) {
                         let function = *function;
@@ -139,7 +170,12 @@ impl Builder<'_> {
                     }
                     let is_private = name.starts_with('#') || property.accessibility == Some(TSAccessibility::Private);
                     let written = annotation(property.type_annotation.as_deref());
-                    self.module.classes[class].fields.push(Field { name, value, is_private, written });
+                    self.module.classes[class].fields.push(Field {
+                        name,
+                        value,
+                        is_private,
+                        written,
+                    });
                 }
                 _ => {}
             }

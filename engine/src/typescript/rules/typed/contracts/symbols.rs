@@ -18,7 +18,8 @@ impl Types {
         if kind.alias_symbol.is_none() {
             return Vec::new();
         }
-        let found: Option<Vec<Type>> = self.about("getAliasTypeArgumentsOfType", kind.id, json!({ "objectId": kind.id }));
+        let found: Option<Vec<Type>> =
+            self.about("getAliasTypeArgumentsOfType", kind.id, json!({ "objectId": kind.id }));
         found.unwrap_or_default()
     }
 
@@ -29,7 +30,11 @@ impl Types {
 
     /// The parameters of a signature, kept for the run.
     pub fn parameters_of(&mut self, signature: &Signature) -> Vec<Symbol> {
-        let found: Option<Vec<Symbol>> = self.about("getParametersOfSignature", signature.id, json!({ "objectId": signature.id }));
+        let found: Option<Vec<Symbol>> = self.about(
+            "getParametersOfSignature",
+            signature.id,
+            json!({ "objectId": signature.id }),
+        );
         found.unwrap_or_default()
     }
 
@@ -46,7 +51,9 @@ impl Types {
     /// `getExportsOfModule`.
     pub fn module_exports(&mut self, module: &Symbol) -> Vec<Rc<Symbol>> {
         let found = self.session.exports_of(module);
-        self.answered(found.map(Some)).map(|found| found.to_vec()).unwrap_or_default()
+        self.answered(found.map(Some))
+            .map(|found| found.to_vec())
+            .unwrap_or_default()
     }
 
     /// The symbol itself, or what it stands for when it is an alias.

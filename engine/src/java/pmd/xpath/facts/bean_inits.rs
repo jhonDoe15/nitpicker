@@ -3,10 +3,15 @@
 //! of the returned constructor call, are not the bean.
 use super::super::eval::Machine;
 use crate::java::context::lifecycle;
-use crate::java::pmd::tree::{Value, ROOT};
+use crate::java::pmd::tree::{ROOT, Value};
 use std::collections::BTreeSet;
 
-const TYPES: &[&str] = &["ClassDeclaration", "InterfaceDeclaration", "EnumDeclaration", "RecordDeclaration"];
+const TYPES: &[&str] = &[
+    "ClassDeclaration",
+    "InterfaceDeclaration",
+    "EnumDeclaration",
+    "RecordDeclaration",
+];
 /// What a `return` returns from.
 const OWN_RETURNS: &[&str] = &["MethodDeclaration", "LambdaExpression"];
 
@@ -34,7 +39,10 @@ impl<'a, 't> Machine<'a, 't> {
             let owner = if body == ROOT { ROOT } else { self.parent(body) };
             let scope = self.chain(owner);
             let classes = self.bean_classes(method, &scope, &declared);
-            for pair in self.below(annotation).filter(|node| self.name(*node) == "MemberValuePair") {
+            for pair in self
+                .below(annotation)
+                .filter(|node| self.name(*node) == "MemberValuePair")
+            {
                 if self.text_of(pair, "Name").as_deref() != Some("initMethod") {
                     continue;
                 }
@@ -74,13 +82,18 @@ impl<'a, 't> Machine<'a, 't> {
         let news = self.returned_news(method).into_iter();
         let kinds = news.filter_map(|call| self.kids_named(call, "ClassType").first().copied());
         written.extend(kinds.filter_map(|kind| self.written_name(kind)));
-        written.iter().filter_map(|name| resolved(name, scope, declared)).collect()
+        written
+            .iter()
+            .filter_map(|name| resolved(name, scope, declared))
+            .collect()
     }
 
     /// A class name as the source writes it, with the outer classes before it (`Outer.Inner`). `None` for a class of
     /// another package.
     fn written_name(&self, kind: u32) -> Option<String> {
-        let package = self.text_of(kind, "PackageQualifier").filter(|package| !package.is_empty());
+        let package = self
+            .text_of(kind, "PackageQualifier")
+            .filter(|package| !package.is_empty());
         if package.is_some_and(|package| !self.is_own_package(&package)) {
             return None;
         }
@@ -93,7 +106,9 @@ impl<'a, 't> Machine<'a, 't> {
 
     fn is_own_package(&self, name: &str) -> bool {
         let declarations = self.tree.named.get("PackageDeclaration").into_iter().flatten();
-        declarations.copied().any(|declaration| self.text_of(declaration, "Name").as_deref() == Some(name))
+        declarations
+            .copied()
+            .any(|declaration| self.text_of(declaration, "Name").as_deref() == Some(name))
     }
 
     /// The `new` expressions a method returns directly, or returns through the local variables it assigns them to. A
@@ -137,15 +152,21 @@ impl<'a, 't> Machine<'a, 't> {
     /// The expressions a variable may hold where `access` reads it: those assigned before it, back to the last one
     /// that a statement of a block around the read assigns in any case.
     fn values_of(&self, method: u32, access: u32) -> Vec<u32> {
-        let Some(var) = self.text_of(access, "Name") else { return Vec::new() };
+        let Some(var) = self.text_of(access, "Name") else {
+            return Vec::new();
+        };
         let declared = self.declarator_of(method, access, &var);
         let mut values = Vec::new();
-        for node in (method + 1..access).rev().filter(|node| self.tree.last[*node as usize] < access) {
+        for node in (method + 1..access)
+            .rev()
+            .filter(|node| self.tree.last[*node as usize] < access)
+        {
             let kids = &self.tree.nodes[node as usize].children;
             let assigns = match self.name(node) {
                 "VariableDeclarator" => Some(node) == declared,
                 "AssignmentExpression" => kids.first().is_some_and(|left| {
-                    let named = self.name(*left) == "VariableAccess" && self.text_of(*left, "Name").as_ref() == Some(&var);
+                    let named =
+                        self.name(*left) == "VariableAccess" && self.text_of(*left, "Name").as_ref() == Some(&var);
                     named && self.declarator_of(method, *left, &var) == declared
                 }),
                 _ => false,

@@ -14,7 +14,12 @@ pub struct Globals {
 impl Globals {
     /// From the `regexp/globals` setting, a comma-separated list; `RegExp` and `globalThis` without one.
     pub fn of(setting: Option<&str>) -> Globals {
-        let names = setting.unwrap_or("RegExp,globalThis").split(',').filter(|name| !name.is_empty()).map(String::from).collect();
+        let names = setting
+            .unwrap_or("RegExp,globalThis")
+            .split(',')
+            .filter(|name| !name.is_empty())
+            .map(String::from)
+            .collect();
         Globals { names }
     }
 
@@ -39,8 +44,13 @@ struct Tracker<'s, 'a, 'v> {
 
 /// The calls, in the order the tracker yields them.
 pub fn regexp_calls<'v>(semantic: &Semantic, scopes: &Scopes<'_, 'v>, globals: &Globals) -> Vec<Node<'v>> {
-    let mut tracker = Tracker { scopes, stack: Vec::new(), found: Vec::new() };
-    let roots = std::iter::once(("RegExp", Level::RegExp)).chain(GLOBAL_OBJECTS.iter().map(|name| (*name, Level::Root)));
+    let mut tracker = Tracker {
+        scopes,
+        stack: Vec::new(),
+        found: Vec::new(),
+    };
+    let roots =
+        std::iter::once(("RegExp", Level::RegExp)).chain(GLOBAL_OBJECTS.iter().map(|name| (*name, Level::Root)));
     for (name, level) in roots {
         if !globals.declared(name) || written_global(semantic, name) {
             continue;
@@ -55,7 +65,10 @@ pub fn regexp_calls<'v>(semantic: &Semantic, scopes: &Scopes<'_, 'v>, globals: &
 /// `isModifiedGlobal` for a global the file does not declare: whether the file writes it.
 fn written_global(semantic: &Semantic, name: &str) -> bool {
     let scoping = semantic.scoping();
-    let mut references = scoping.root_unresolved_references().iter().filter(|(found, _)| found.as_str() == name);
+    let mut references = scoping
+        .root_unresolved_references()
+        .iter()
+        .filter(|(found, _)| found.as_str() == name);
     references.any(|(_, ids)| ids.iter().any(|id| scoping.get_reference(*id).flags().is_write()))
 }
 
@@ -66,7 +79,11 @@ fn passes_through(node: Node) -> bool {
         "ConditionalExpression" => parent.node("consequent") == Some(node) || parent.node("alternate") == Some(node),
         "LogicalExpression" | "ChainExpression" => true,
         "SequenceExpression" => parent.nodes("expressions").last() == Some(&node),
-        "TSAsExpression" | "TSSatisfiesExpression" | "TSTypeAssertion" | "TSNonNullExpression" | "TSInstantiationExpression" => true,
+        "TSAsExpression"
+        | "TSSatisfiesExpression"
+        | "TSTypeAssertion"
+        | "TSNonNullExpression"
+        | "TSInstantiationExpression" => true,
         _ => false,
     }
 }
@@ -96,12 +113,16 @@ impl<'v> Tracker<'_, '_, 'v> {
         let Some(parent) = node.parent() else { return };
         match parent.kind() {
             "MemberExpression" if parent.node("object") == Some(node) => {
-                let key = parent.node("property").and_then(|property| key_name(self.scopes, parent, property));
+                let key = parent
+                    .node("property")
+                    .and_then(|property| key_name(self.scopes, parent, property));
                 if level == Level::Root && key.as_deref() == Some("RegExp") {
                     self.property_references(parent, Level::RegExp);
                 }
             }
-            "CallExpression" | "NewExpression" if parent.node("callee") == Some(node) && level == Level::RegExp => self.found.push(parent),
+            "CallExpression" | "NewExpression" if parent.node("callee") == Some(node) && level == Level::RegExp => {
+                self.found.push(parent)
+            }
             "AssignmentExpression" if parent.node("right") == Some(node) => {
                 if let Some(left) = parent.node("left") {
                     self.lhs_references(left, level);
@@ -131,7 +152,10 @@ impl<'v> Tracker<'_, '_, 'v> {
             }
             "ObjectPattern" if level == Level::Root => {
                 for property in pattern.nodes("properties") {
-                    let key = property.node("key").filter(|_| property.is("Property")).and_then(|key| key_name(self.scopes, property, key));
+                    let key = property
+                        .node("key")
+                        .filter(|_| property.is("Property"))
+                        .and_then(|key| key_name(self.scopes, property, key));
                     if key.as_deref() == Some("RegExp")
                         && let Some(value) = property.node("value")
                     {

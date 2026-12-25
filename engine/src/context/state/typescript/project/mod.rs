@@ -77,7 +77,12 @@ fn redeclared(classes: &Classes) -> HashSet<(usize, String)> {
     let mut found = HashSet::new();
     for (id, class) in classes.list.iter().enumerate() {
         for base in classes.ancestors(id) {
-            found.extend(class.fields.intersection(&classes.list[base].fields).map(|name| (base, name.clone())));
+            found.extend(
+                class
+                    .fields
+                    .intersection(&classes.list[base].fields)
+                    .map(|name| (base, name.clone())),
+            );
         }
     }
     found
@@ -102,7 +107,12 @@ struct Outside<'a> {
 }
 
 fn finish(own: file::Own, relative: &str, classes: &Classes, outside: &mut Outside) -> Declared {
-    let file::Own { class, mut declared, mut written, mut shared } = own;
+    let file::Own {
+        class,
+        mut declared,
+        mut written,
+        mut shared,
+    } = own;
     let Some(id) = class else { return declared };
     let mut opened = HashSet::new();
     for touched in outside.joined.touched.remove(&id).unwrap_or_default() {
@@ -140,9 +150,12 @@ pub fn read(request: &Request) -> (Vec<(String, Vec<Declared>)>, Vec<Value>) {
         .par_iter()
         .enumerate()
         .map(|(at, relative)| {
-            let found =
-                parsed(request, relative, |file| summary::of(at, View::of(file.program, file.halves).program()));
-            found.map(|summary| (relative.clone(), summary)).ok_or_else(|| relative.clone())
+            let found = parsed(request, relative, |file| {
+                summary::of(at, View::of(file.program, file.halves).program())
+            });
+            found
+                .map(|summary| (relative.clone(), summary))
+                .ok_or_else(|| relative.clone())
         })
         .collect();
     let (mut files, mut kept, mut broken) = (Vec::new(), Vec::new(), Vec::new());
@@ -170,12 +183,21 @@ pub fn read(request: &Request) -> (Vec<(String, Vec<Declared>)>, Vec<Value>) {
     joined.inherited(&classes);
     let published = request.published.iter().map(String::as_str).collect();
     let unread = unread(request, &broken);
-    let mut outside = Outside { joined, unread, redeclared: redeclared(&classes), published };
+    let mut outside = Outside {
+        joined,
+        unread,
+        redeclared: redeclared(&classes),
+        published,
+    };
     let states = files
         .iter()
         .zip(reads)
         .map(|(relative, read)| {
-            let owners = read.owners.into_iter().map(|own| finish(own, relative, &classes, &mut outside)).collect();
+            let owners = read
+                .owners
+                .into_iter()
+                .map(|own| finish(own, relative, &classes, &mut outside))
+                .collect();
             (relative.clone(), owners)
         })
         .collect();

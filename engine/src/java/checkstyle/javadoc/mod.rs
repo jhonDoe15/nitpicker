@@ -26,9 +26,7 @@ impl JNode {
         }
     }
     pub fn branch(kind: &'static str, children: Vec<JNode>) -> JNode {
-        let (line, col) = children
-            .first()
-            .map_or((0, 0), |first| (first.line, first.col));
+        let (line, col) = children.first().map_or((0, 0), |first| (first.line, first.col));
         JNode {
             kind,
             line,

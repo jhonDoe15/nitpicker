@@ -1,8 +1,8 @@
 //! The simplex method over bounded sums, with strict bounds kept as an infinitely small step.
 use super::{Constraint, Relation};
-use crate::solver::numbers::delta::Delta;
-use crate::solver::numbers::Rational;
 use crate::solver::Budget;
+use crate::solver::numbers::Rational;
+use crate::solver::numbers::delta::Delta;
 
 struct Tableau {
     rows: Vec<Vec<Rational>>,
@@ -25,43 +25,74 @@ fn tableau(variables: usize, constraints: &[Constraint]) -> Tableau {
         }
         rows.push(row);
         let limit = constraint.form.constant.neg();
-        upper[variables + index] = Some(if constraint.relation == Relation::Below { Delta::just_below(limit.clone()) } else { Delta::exact(limit.clone()) });
+        upper[variables + index] = Some(if constraint.relation == Relation::Below {
+            Delta::just_below(limit.clone())
+        } else {
+            Delta::exact(limit.clone())
+        });
         if constraint.relation == Relation::Equal {
             lower[variables + index] = Some(Delta::exact(limit));
         }
     }
     let basic: Vec<usize> = (variables..total).collect();
     let row_of = (0..total).map(|variable| variable.checked_sub(variables)).collect();
-    Tableau { rows, basic, row_of, values: vec![Delta::zero(); total], lower, upper }
+    Tableau {
+        rows,
+        basic,
+        row_of,
+        values: vec![Delta::zero(); total],
+        lower,
+        upper,
+    }
 }
 
 impl Tableau {
     fn below_lower(&self, variable: usize) -> bool {
-        self.lower[variable].as_ref().is_some_and(|bound| self.values[variable] < *bound)
+        self.lower[variable]
+            .as_ref()
+            .is_some_and(|bound| self.values[variable] < *bound)
     }
 
     fn above_upper(&self, variable: usize) -> bool {
-        self.upper[variable].as_ref().is_some_and(|bound| self.values[variable] > *bound)
+        self.upper[variable]
+            .as_ref()
+            .is_some_and(|bound| self.values[variable] > *bound)
     }
 
     fn can_rise(&self, variable: usize) -> bool {
-        self.upper[variable].as_ref().is_none_or(|bound| self.values[variable] < *bound)
+        self.upper[variable]
+            .as_ref()
+            .is_none_or(|bound| self.values[variable] < *bound)
     }
 
     fn can_fall(&self, variable: usize) -> bool {
-        self.lower[variable].as_ref().is_none_or(|bound| self.values[variable] > *bound)
+        self.lower[variable]
+            .as_ref()
+            .is_none_or(|bound| self.values[variable] > *bound)
     }
 
     fn broken(&self) -> Option<usize> {
-        (0..self.values.len()).find(|variable| self.row_of[*variable].is_some() && (self.below_lower(*variable) || self.above_upper(*variable)))
+        (0..self.values.len()).find(|variable| {
+            self.row_of[*variable].is_some() && (self.below_lower(*variable) || self.above_upper(*variable))
+        })
     }
 
     fn entering(&self, row: usize, rising: bool) -> Option<usize> {
         (0..self.values.len()).find(|variable| {
             let weight = &self.rows[row][*variable];
             self.row_of[*variable].is_none()
-                && ((weight.is_positive() && if rising { self.can_rise(*variable) } else { self.can_fall(*variable) })
-                    || (weight.is_negative() && if rising { self.can_fall(*variable) } else { self.can_rise(*variable) }))
+                && ((weight.is_positive()
+                    && if rising {
+                        self.can_rise(*variable)
+                    } else {
+                        self.can_fall(*variable)
+                    })
+                    || (weight.is_negative()
+                        && if rising {
+                            self.can_fall(*variable)
+                        } else {
+                            self.can_rise(*variable)
+                        }))
         })
     }
 
@@ -115,21 +146,41 @@ impl Tableau {
 
 /// Numbers that meet the constraints (`Some(Some)`), proof that none do (`Some(None)`), or nothing when the budget ran out.
 pub fn model_of(variables: usize, constraints: &[Constraint], budget: &mut Budget) -> Option<Option<Vec<Rational>>> {
-    if constraints.iter().any(|constraint| constraint.form.terms.is_empty() && !constraint.holds_for_constant()) {
+    if constraints
+        .iter()
+        .any(|constraint| constraint.form.terms.is_empty() && !constraint.holds_for_constant())
+    {
         return Some(None);
+    }
+    let cells = constraints.len().saturating_mul(variables + constraints.len());
+    budget.work.charge(cells);
+    if budget.work.is_spent() {
+        return None;
     }
     let mut state = tableau(variables, constraints);
     while let Some(leaving) = state.broken() {
+        budget.work.charge(cells);
         if !budget.spend() {
             return None;
         }
         let rising = state.below_lower(leaving);
         let row = state.row_of[leaving].expect("a broken variable is basic");
-        let Some(entering) = state.entering(row, rising) else { return Some(None) };
-        let bound = if rising { &state.lower[leaving] } else { &state.upper[leaving] };
+        let Some(entering) = state.entering(row, rising) else {
+            return Some(None);
+        };
+        let bound = if rising {
+            &state.lower[leaving]
+        } else {
+            &state.upper[leaving]
+        };
         let target = bound.clone().expect("a broken bound exists");
         state.pivot(leaving, entering, target);
     }
     let step = state.step();
-    Some(Some(state.values[..variables].iter().map(|value| value.at_step(&step)).collect()))
+    Some(Some(
+        state.values[..variables]
+            .iter()
+            .map(|value| value.at_step(&step))
+            .collect(),
+    ))
 }

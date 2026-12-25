@@ -17,7 +17,10 @@ pub struct Checks {
 
 impl Checks {
     pub fn of(context: &Context, body: Node) -> Self {
-        let mut checks = Checks { starts: Vec::new(), nodes: HashMap::new() };
+        let mut checks = Checks {
+            starts: Vec::new(),
+            nodes: HashMap::new(),
+        };
         let mut pending = vec![body];
         while let Some(node) = pending.pop() {
             checks.nodes.insert(node.id(), node.start_byte());
@@ -54,7 +57,10 @@ fn checking(context: &Context, call: Node) -> bool {
         return true;
     }
     name == "requireNonNull"
-        && context.resolver.resolve_call(call).is_some_and(|call| call.declaring == "java.util.Objects")
+        && context
+            .resolver
+            .resolve_call(call)
+            .is_some_and(|call| call.declaring == "java.util.Objects")
 }
 
 fn on_value(context: &Context, on: Node) -> bool {

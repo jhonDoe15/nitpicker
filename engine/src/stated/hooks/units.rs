@@ -14,7 +14,9 @@ pub fn names(file: &ParsedFile, semantic: &Semantic) -> (Names, BTreeSet<u32>) {
     let scoping = semantic.scoping();
     let mut imported = HashMap::new();
     for statement in &file.program.body {
-        let Statement::ImportDeclaration(import) = statement else { continue };
+        let Statement::ImportDeclaration(import) = statement else {
+            continue;
+        };
         let written = import.source.value.as_str().unwrap_or_default();
         let module = if written.starts_with('.') {
             crate::stated::shapes::module_path(file.path, written).unwrap_or_else(|| written.to_string())
@@ -62,12 +64,17 @@ struct Unit<'f, 's, 'a> {
 
 impl Unit<'_, '_, '_> {
     fn used(&self, span: Span) -> impl Iterator<Item = (u32, SymbolId)> + '_ {
-        self.names.uses.range(span.start..span.end).map(|(at, symbol)| (*at, *symbol))
+        self.names
+            .uses
+            .range(span.start..span.end)
+            .map(|(at, symbol)| (*at, *symbol))
     }
 
     fn declared(&self, span: Span) -> impl Iterator<Item = SymbolId> + '_ {
         let scoping = self.semantic.scoping();
-        self.used(span).filter(move |(at, symbol)| scoping.symbol_span(*symbol).start == *at).map(|(_, symbol)| symbol)
+        self.used(span)
+            .filter(move |(at, symbol)| scoping.symbol_span(*symbol).start == *at)
+            .map(|(_, symbol)| symbol)
     }
 
     fn groups(&self, found: &[Member]) -> Vec<Vec<usize>> {
@@ -81,7 +88,9 @@ impl Unit<'_, '_, '_> {
             for (_, symbol) in self.used(member.span) {
                 let Some(&other) = owner.get(&symbol) else { continue };
                 let (from, to) = (root[at], root[other]);
-                root.iter_mut().filter(|held| **held == from).for_each(|held| *held = to);
+                root.iter_mut()
+                    .filter(|held| **held == from)
+                    .for_each(|held| *held = to);
             }
         }
         let mut groups: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -92,7 +101,9 @@ impl Unit<'_, '_, '_> {
     }
 
     fn within(group: &[&Member], at: Span) -> bool {
-        group.iter().any(|member| member.span.start <= at.start && at.end <= member.span.end)
+        group
+            .iter()
+            .any(|member| member.span.start <= at.start && at.end <= member.span.end)
     }
 
     fn tainted(&self, group: &[&Member], rest: &[Rest]) -> BTreeSet<SymbolId> {
@@ -103,7 +114,9 @@ impl Unit<'_, '_, '_> {
         loop {
             let before = tainted.len();
             for held in rest {
-                let touched = self.used(held.span).any(|(_, symbol)| inside(symbol) || tainted.contains(&symbol));
+                let touched = self
+                    .used(held.span)
+                    .any(|(_, symbol)| inside(symbol) || tainted.contains(&symbol));
                 if !touched {
                     continue;
                 }
@@ -121,13 +134,22 @@ impl Unit<'_, '_, '_> {
     }
 
     fn effects_together(group: &[&Member], found: &[Member], rest: &[Rest]) -> bool {
-        let mut effects = group.iter().filter(|member| member.kind == Kind::Effect).map(|member| member.span.start);
+        let mut effects = group
+            .iter()
+            .filter(|member| member.kind == Kind::Effect)
+            .map(|member| member.span.start);
         let Some(first) = effects.next() else { return true };
         let last = effects.next_back().unwrap_or(first);
         let between = |at: u32| first < at && at < last;
         let other = |member: &&Member| !group.iter().any(|held| held.span == member.span);
-        let effect = found.iter().filter(other).any(|member| member.kind == Kind::Effect && between(member.span.start));
-        !effect && !rest.iter().any(|held| held.other == Other::Hook && between(held.span.start))
+        let effect = found
+            .iter()
+            .filter(other)
+            .any(|member| member.kind == Kind::Effect && between(member.span.start));
+        !effect
+            && !rest
+                .iter()
+                .any(|held| held.other == Other::Hook && between(held.span.start))
     }
 
     fn movable(&self, group: &[&Member], found: &[Member], rest: &[Rest]) -> bool {
@@ -137,9 +159,16 @@ impl Unit<'_, '_, '_> {
         let scoping = self.semantic.scoping();
         let tainted = self.tainted(group, rest);
         let leaves = rest.iter().filter(|held| held.other == Other::Statement);
-        let early = leaves.filter(|held| self.marks.returns_in(held.span)).map(|held| held.span.start).min();
+        let early = leaves
+            .filter(|held| self.marks.returns_in(held.span))
+            .map(|held| held.span.start)
+            .min();
         group.iter().all(|member| {
-            let marked = self.marks.markup.iter().any(|at| member.span.start <= *at && *at < member.span.end);
+            let marked = self
+                .marks
+                .markup
+                .iter()
+                .any(|at| member.span.start <= *at && *at < member.span.end);
             !marked
                 && self.used(member.span).all(|(at, symbol)| {
                     let declared = scoping.symbol_span(symbol);
@@ -162,19 +191,33 @@ impl Unit<'_, '_, '_> {
         for member in group {
             let pieces = tokens::pieces(self.file, &self.marks, &self.names, &own, member.span);
             length += pieces.len();
-            if member.kind == Kind::Effect { ordered.push(pieces) } else { unordered.push(pieces) }
+            if member.kind == Kind::Effect {
+                ordered.push(pieces)
+            } else {
+                unordered.push(pieces)
+            }
         }
         let names: Vec<String> = group
             .iter()
             .flat_map(|member| {
-                let named = self.declared(member.span).next().filter(|_| member.kind != Kind::Effect);
+                let named = self
+                    .declared(member.span)
+                    .next()
+                    .filter(|_| member.kind != Kind::Effect);
                 named.map(|symbol| scoping.symbol_name(symbol).to_string())
             })
             .collect();
         let (line, column) = place(group[0].span.start);
         let (end_line, _) = place(group.iter().map(|member| member.span.end).max().unwrap_or_default());
         let key = tokens::canonical(unordered, ordered);
-        (length >= MINIMUM_TOKENS).then(|| Block { unit: unit.to_string(), names, key, line, column, end_line })
+        (length >= MINIMUM_TOKENS).then(|| Block {
+            unit: unit.to_string(),
+            names,
+            key,
+            line,
+            column,
+            end_line,
+        })
     }
 }
 
@@ -197,11 +240,26 @@ pub fn read(path: &str, source: &str, place: &dyn Fn(u32) -> (usize, usize), blo
         return;
     }
     crate::typescript::with_tokens(path, source, |file| {
-        let semantic = SemanticBuilder::new().with_build_nodes(true).build(file.program).semantic;
+        let semantic = SemanticBuilder::new()
+            .with_build_nodes(true)
+            .build(file.program)
+            .semantic;
         let marks = Marks::read(file.program);
         let (names, writes) = names(file, &semantic);
-        let unit = Unit { file, semantic: &semantic, marks, names, writes };
-        for (name, body) in file.program.body.iter().flat_map(units).filter(|(name, _)| unit_name(name)) {
+        let unit = Unit {
+            file,
+            semantic: &semantic,
+            marks,
+            names,
+            writes,
+        };
+        for (name, body) in file
+            .program
+            .body
+            .iter()
+            .flat_map(units)
+            .filter(|(name, _)| unit_name(name))
+        {
             let (found, rest) = members(body);
             for group in unit.groups(&found) {
                 let group: Vec<&Member> = group.iter().map(|at| &found[*at]).collect();

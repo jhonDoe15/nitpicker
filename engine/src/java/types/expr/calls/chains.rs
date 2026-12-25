@@ -12,7 +12,10 @@ impl Resolver<'_> {
     pub(in crate::java::types::expr) fn type_long_chain(&self, expression: Node) {
         let mut chain = Vec::new();
         let mut link = expression;
-        while let Some(object) = Some(link).filter(|link| link.kind() == "method_invocation").and_then(|link| link.field("object")) {
+        while let Some(object) = Some(link)
+            .filter(|link| link.kind() == "method_invocation")
+            .and_then(|link| link.field("object"))
+        {
             link = unwrap(object);
             if self.cache.borrow().contains_key(&link.id()) {
                 break;
@@ -22,7 +25,11 @@ impl Resolver<'_> {
         if chain.len() <= SHORT {
             return;
         }
-        for link in chain.into_iter().rev().filter(|link| link.kind() == "method_invocation") {
+        for link in chain
+            .into_iter()
+            .rev()
+            .filter(|link| link.kind() == "method_invocation")
+        {
             if self.type_of(link).is_none() {
                 return;
             }

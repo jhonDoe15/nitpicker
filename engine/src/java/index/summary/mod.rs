@@ -57,7 +57,10 @@ impl Names {
     }
 
     pub fn bytes(&self) -> usize {
-        self.text.iter().map(|name| name.len() + size_of::<Arc<str>>() * 2 + size_of::<Symbol>()).sum()
+        self.text
+            .iter()
+            .map(|name| name.len() + size_of::<Arc<str>>() * 2 + size_of::<Symbol>())
+            .sum()
     }
 }
 
@@ -125,7 +128,9 @@ fn files(folder: &Path, problems: &mut Vec<String>) -> Vec<PathBuf> {
 }
 
 fn extension(file: &Path) -> &str {
-    file.extension().and_then(|extension| extension.to_str()).unwrap_or_default()
+    file.extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default()
 }
 
 fn has_class(source: &Path, compiled: &HashSet<PathBuf>, file_names: &HashSet<Arc<str>>) -> bool {
@@ -140,7 +145,10 @@ fn has_class(source: &Path, compiled: &HashSet<PathBuf>, file_names: &HashSet<Ar
 fn source_of(class: &ClassFile, roots: &[PathBuf]) -> Option<PathBuf> {
     let file = class.source_file.as_deref()?;
     let package = class.name.rsplit_once('/').map_or("", |(package, _)| package);
-    roots.iter().map(|root| root.join(package).join(file)).find(|path| path.is_file())
+    roots
+        .iter()
+        .map(|root| root.join(package).join(file))
+        .find(|path| path.is_file())
 }
 
 pub fn read(sets: &[SourceSet], resources: &[PathBuf]) -> Summary {

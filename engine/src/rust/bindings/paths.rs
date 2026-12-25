@@ -16,12 +16,19 @@ pub fn written_path<'f>(view: &View<'f>, model: &Model<'f>, node: u32) -> String
         if at.start < copied {
             continue;
         }
-        let Some(between) = view.file.text.get(copied..at.start) else { continue };
+        let Some(between) = view.file.text.get(copied..at.start) else {
+            continue;
+        };
         text.push_str(between);
         text.push_str(&resolved_type(view, model, inner).unwrap_or_else(|| view.text(inner).to_string()));
         copied = at.end;
     }
-    text.push_str(view.file.text.get(copied..view.nodes[node as usize].end).unwrap_or_default());
+    text.push_str(
+        view.file
+            .text
+            .get(copied..view.nodes[node as usize].end)
+            .unwrap_or_default(),
+    );
     text.trim().to_string()
 }
 

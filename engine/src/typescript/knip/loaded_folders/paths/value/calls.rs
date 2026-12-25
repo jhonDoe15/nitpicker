@@ -23,17 +23,31 @@ const GLOB_MODULES: [&str; 10] = [
     "graceful-fs",
 ];
 const GLOB_CALLS: [&str; 7] = ["glob", "globSync", "sync", "default", "*", "globby", "globbySync"];
-pub(super) const SAME_ENTRIES: [&str; 11] =
-    ["filter", "sort", "toSorted", "reverse", "toReversed", "slice", "flat", "toString", "values", "at", "splice"];
+pub(super) const SAME_ENTRIES: [&str; 11] = [
+    "filter",
+    "sort",
+    "toSorted",
+    "reverse",
+    "toReversed",
+    "slice",
+    "flat",
+    "toString",
+    "values",
+    "at",
+    "splice",
+];
 const SAME_FOLDER: [&str; 5] = ["replace", "replaceAll", "trim", "normalize", "concat"];
 
 impl<'b> Reader<'_, 'b> {
     fn joined(&self, call: &'b CallExpression<'b>, is_resolve: bool, depth: usize) -> Texts {
         let parts = call.arguments.iter().map(|argument| {
-            argument.as_expression().map_or_else(|| vec![Text::unknown_path()], |part| self.read(part, depth + 1))
+            argument
+                .as_expression()
+                .map_or_else(|| vec![Text::unknown_path()], |part| self.read(part, depth + 1))
         });
-        let found = parts
-            .fold(vec![Text::fixed("")], |found, part| each(found, &part, |one, other| one.joined(other, is_resolve)));
+        let found = parts.fold(vec![Text::fixed("")], |found, part| {
+            each(found, &part, |one, other| one.joined(other, is_resolve))
+        });
         if !is_resolve {
             return found;
         }
@@ -65,7 +79,11 @@ impl<'b> Reader<'_, 'b> {
             Expression::Identifier(callee) => match callee.name.as_str() {
                 "fileURLToPath" | "pathToFileURL" | "String" | "decodeURI" => of_first(),
                 name if READ_FOLDER.contains(&name) => vec![listed(call)],
-                _ => match self.module.symbol(callee).and_then(|symbol| self.module.function_of(symbol)) {
+                _ => match self
+                    .module
+                    .symbol(callee)
+                    .and_then(|symbol| self.module.function_of(symbol))
+                {
                     Some(function) => self.answered(function, call, depth),
                     None => unknown(),
                 },
@@ -85,7 +103,10 @@ impl<'b> Reader<'_, 'b> {
         if let Some(function) = self.own_method(&member.object, &member.property.name) {
             return self.answered(function, call, depth);
         }
-        let without_ending = |text: Text| Text { end: String::new(), ..text };
+        let without_ending = |text: Text| Text {
+            end: String::new(),
+            ..text
+        };
         match (owner, member.property.name.as_str()) {
             ("process", "cwd") => vec![Text::process_folder(self.root)],
             ("Promise", "all" | "allSettled") | ("Array", "from") | ("url", "fileURLToPath" | "pathToFileURL") => {
@@ -96,23 +117,33 @@ impl<'b> Reader<'_, 'b> {
             (_, name) if READ_FOLDER.contains(&name) => vec![listed(call)],
             (_, "map" | "flatMap") => first.map_or_else(unknown, |callback| self.mapped(callback, object, depth)),
             (_, "filter") => {
-                let ending = first.and_then(Function::written).and_then(|kept| kept_data_ending(self.module, kept));
+                let ending = first
+                    .and_then(Function::written)
+                    .and_then(|kept| kept_data_ending(self.module, kept));
                 let kept = |text: Text| match &ending {
-                    Some(end) if text.tail != Tail::None => Text { end: end.clone(), ..text },
+                    Some(end) if text.tail != Tail::None => Text {
+                        end: end.clone(),
+                        ..text
+                    },
                     _ => text,
                 };
                 object().into_iter().map(kept).collect()
             }
             (_, "slice") => object().into_iter().map(without_ending).collect(),
             (_, name) if SAME_ENTRIES.contains(&name) => object(),
-            (_, name) if SAME_FOLDER.contains(&name) => {
-                object()
-                    .into_iter()
-                    .map(|text| {
-                        if text.tail == Tail::None { Text::unknown_path() } else { Text { end: String::new(), ..text } }
-                    })
-                    .collect()
-            }
+            (_, name) if SAME_FOLDER.contains(&name) => object()
+                .into_iter()
+                .map(|text| {
+                    if text.tail == Tail::None {
+                        Text::unknown_path()
+                    } else {
+                        Text {
+                            end: String::new(),
+                            ..text
+                        }
+                    }
+                })
+                .collect(),
             _ => unknown(),
         }
     }
@@ -124,9 +155,11 @@ impl<'b> Reader<'_, 'b> {
             return found;
         }
         let from = option(call, "cwd").map(|folder| self.read(folder, depth + 1));
-        each(from.unwrap_or_else(|| vec![Text::process_folder(self.root)]), &found, |one, other| {
-            one.joined(other, true)
-        })
+        each(
+            from.unwrap_or_else(|| vec![Text::process_folder(self.root)]),
+            &found,
+            |one, other| one.joined(other, true),
+        )
     }
 
     /// What the callback of `map` makes of the entries.
@@ -137,32 +170,46 @@ impl<'b> Reader<'_, 'b> {
         let Expression::Identifier(name) = callback.get_inner_expression() else {
             return unknown();
         };
-        let named = self.module.symbol(name).and_then(|symbol| self.module.function_of(symbol));
+        let named = self
+            .module
+            .symbol(name)
+            .and_then(|symbol| self.module.function_of(symbol));
         let Some(function) = named else {
             return unknown();
         };
         let entries = entries();
-        self.replaced(
-            function,
-            depth,
-            |index, key| {
-                if index == 0 && key.is_none() { entries.clone() } else { unknown() }
-            },
-        )
+        self.replaced(function, depth, |index, key| {
+            if index == 0 && key.is_none() {
+                entries.clone()
+            } else {
+                unknown()
+            }
+        })
     }
 
     /// The texts that a function of the module answers with, whatever its parameters are. One that calls itself for the
     /// folders below answers with their files too.
     fn answer(&self, function: Function<'b>, depth: usize) -> Texts {
         self.state.settled(Part::Function(function.start()), || {
-            let answers = self.module.answers(function).into_iter().map(|value| self.read(value, depth + 1));
+            let answers = self
+                .module
+                .answers(function)
+                .into_iter()
+                .map(|value| self.read(value, depth + 1));
             let found = answers.reduce(both).unwrap_or_else(unknown);
             if !self.module.calls_itself(function) {
                 return found;
             }
-            let is_own = |text: &Text| text.start.as_ref().is_some_and(|slot| slot.function == function.start());
+            let is_own = |text: &Text| {
+                text.start
+                    .as_ref()
+                    .is_some_and(|slot| slot.function == function.start())
+            };
             let deeper = |text: Text| match text.tail {
-                Tail::Name if is_own(&text) => Text { tail: Tail::Deep, ..text },
+                Tail::Name if is_own(&text) => Text {
+                    tail: Tail::Deep,
+                    ..text
+                },
                 _ => text,
             };
             found.into_iter().map(deeper).collect()
@@ -171,12 +218,18 @@ impl<'b> Reader<'_, 'b> {
 
     fn replaced(&self, function: Function<'b>, depth: usize, given: impl Fn(usize, Option<&str>) -> Texts) -> Texts {
         let whole = |text: Text| match &text.start {
-            Some(slot) if slot.function == function.start() => {
-                each(vec![text.clone()], &given(slot.index, slot.key.as_deref()), |text, given| text.with(&given))
-            }
+            Some(slot) if slot.function == function.start() => each(
+                vec![text.clone()],
+                &given(slot.index, slot.key.as_deref()),
+                |text, given| text.with(&given),
+            ),
             _ => vec![text],
         };
-        self.answer(function, depth).into_iter().map(whole).reduce(both).unwrap_or_default()
+        self.answer(function, depth)
+            .into_iter()
+            .map(whole)
+            .reduce(both)
+            .unwrap_or_default()
     }
 
     /// What a call of a function of the module answers with.
@@ -192,11 +245,16 @@ impl<'b> Reader<'_, 'b> {
         let Expression::ThisExpression(this) = owner.get_inner_expression() else {
             return None;
         };
-        self.module.class_around(this.node_id.get())?.body.body.iter().find_map(|element| match element {
-            ClassElement::MethodDefinition(method) if is_named(&method.key, name) => {
-                Some(Function::Plain(&method.value))
-            }
-            _ => None,
-        })
+        self.module
+            .class_around(this.node_id.get())?
+            .body
+            .body
+            .iter()
+            .find_map(|element| match element {
+                ClassElement::MethodDefinition(method) if is_named(&method.key, name) => {
+                    Some(Function::Plain(&method.value))
+                }
+                _ => None,
+            })
     }
 }

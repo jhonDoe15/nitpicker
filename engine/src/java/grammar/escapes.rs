@@ -25,9 +25,17 @@ fn units(text: &str) -> Vec<Unit> {
             while raw.get(digits) == Some(&b'u') {
                 digits += 1;
             }
-            let value = raw.get(digits..digits + 4).and_then(|hex| std::str::from_utf8(hex).ok()).and_then(|hex| u16::from_str_radix(hex, 16).ok());
+            let value = raw
+                .get(digits..digits + 4)
+                .and_then(|hex| std::str::from_utf8(hex).ok())
+                .and_then(|hex| u16::from_str_radix(hex, 16).ok());
             if let Some(value) = value.filter(|_| raw[digits..digits + 4].iter().all(u8::is_ascii_hexdigit)) {
-                out.push(Unit { value, start: at, end: digits + 4, escaped: true });
+                out.push(Unit {
+                    value,
+                    start: at,
+                    end: digits + 4,
+                    escaped: true,
+                });
                 backslashes = 0;
                 at = digits + 4;
                 continue;
@@ -35,7 +43,12 @@ fn units(text: &str) -> Vec<Unit> {
         }
         backslashes = if raw[at] == b'\\' { backslashes + 1 } else { 0 };
         let width = text[at..].chars().next().map_or(1, char::len_utf8);
-        out.push(Unit { value: if width == 1 { u16::from(raw[at]) } else { 0xffff }, start: at, end: at + width, escaped: false });
+        out.push(Unit {
+            value: if width == 1 { u16::from(raw[at]) } else { 0xffff },
+            start: at,
+            end: at + width,
+            escaped: false,
+        });
         at += width;
     }
     out
@@ -75,9 +88,18 @@ fn rewrites(units: &[Unit]) -> (Vec<(usize, usize, Vec<u8>)>, bool) {
             State::Code if is(Some(here), b'/') && (is(next, b'*') || is(next, b'/')) => {
                 let next = &units[at + 1];
                 if escaped_pair {
-                    out.push(pair(here, next, if next.value == u16::from(b'*') { b"/*" } else { b"//" }, false));
+                    out.push(pair(
+                        here,
+                        next,
+                        if next.value == u16::from(b'*') { b"/*" } else { b"//" },
+                        false,
+                    ));
                 }
-                state = if next.value == u16::from(b'*') { State::Block } else { State::Line };
+                state = if next.value == u16::from(b'*') {
+                    State::Block
+                } else {
+                    State::Line
+                };
                 at += 2;
                 continue;
             }
@@ -90,7 +112,11 @@ fn rewrites(units: &[Unit]) -> (Vec<(usize, usize, Vec<u8>)>, bool) {
             State::Code if here.escaped => {
                 if let Some(character) = u8::try_from(here.value).ok().filter(|byte| b"([{,)]};".contains(byte)) {
                     let mut bytes = vec![b' '; here.end - here.start];
-                    let place = if b"([{,".contains(&character) { 0 } else { bytes.len() - 1 };
+                    let place = if b"([{,".contains(&character) {
+                        0
+                    } else {
+                        bytes.len() - 1
+                    };
                     bytes[place] = character;
                     out.push((here.start, here.end, bytes));
                 }
@@ -108,7 +134,9 @@ fn rewrites(units: &[Unit]) -> (Vec<(usize, usize, Vec<u8>)>, bool) {
                 continue;
             }
             State::Quoted(_) if is(Some(here), b'\\') => at += 1,
-            State::Quoted(quote) if is(Some(here), quote) || is(Some(here), b'\n') || is(Some(here), b'\r') => state = State::Code,
+            State::Quoted(quote) if is(Some(here), quote) || is(Some(here), b'\n') || is(Some(here), b'\r') => {
+                state = State::Code
+            }
             State::TextBlock if is(Some(here), b'\\') => at += 1,
             State::TextBlock if is(Some(here), b'"') && is(next, b'"') && is(units.get(at + 2), b'"') => {
                 state = State::Code;

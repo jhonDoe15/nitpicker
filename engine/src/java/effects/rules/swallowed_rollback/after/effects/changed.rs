@@ -11,8 +11,9 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 /// The first word of the names of methods that only read.
-const READS: &[&str] =
-    &["get", "is", "has", "size", "contains", "equals", "hashCode", "toString", "to", "find", "load"];
+const READS: &[&str] = &[
+    "get", "is", "has", "size", "contains", "equals", "hashCode", "toString", "to", "find", "load",
+];
 /// Libraries that only write a log or a metric.
 const LOGS: &[&str] = &[
     "org/slf4j/",
@@ -33,7 +34,13 @@ const LOGS: &[&str] = &[
     "com/codahale/metrics/",
 ];
 /// Values nothing can be changed in.
-const FIXED: &[&str] = &["java/lang/", "java/math/", "java/time/", "java/util/UUID", "java/util/Optional"];
+const FIXED: &[&str] = &[
+    "java/lang/",
+    "java/math/",
+    "java/time/",
+    "java/util/UUID",
+    "java/util/Optional",
+];
 
 /// An object as two places of a method see it.
 #[derive(PartialEq, Eq, Hash, Clone)]
@@ -48,7 +55,11 @@ pub enum Key {
 pub fn field(program: &Program, field: &Member) -> Key {
     let mut owner = field.owner.to_string();
     while let Some(node) = program.index.node(&owner) {
-        let above = node.class.super_name.as_deref().filter(|above| program.index.node(above).is_some());
+        let above = node
+            .class
+            .super_name
+            .as_deref()
+            .filter(|above| program.index.node(above).is_some());
         match above.filter(|_| !node.class.fields.iter().any(|one| one.name == field.name)) {
             Some(above) => owner = above.to_string(),
             None => break,
@@ -78,8 +89,16 @@ pub struct Changed {
 impl Changed {
     /// The fields among them. An object sees those of its own in all its methods.
     pub fn of_the_object(&self) -> Changed {
-        let named = |keys: &HashSet<Key>| keys.iter().filter(|key| matches!(key, Key::Field(_))).cloned().collect();
-        Changed { keys: named(&self.keys), fields: named(&self.fields) }
+        let named = |keys: &HashSet<Key>| {
+            keys.iter()
+                .filter(|key| matches!(key, Key::Field(_)))
+                .cloned()
+                .collect()
+        };
+        Changed {
+            keys: named(&self.keys),
+            fields: named(&self.fields),
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -123,18 +142,28 @@ fn called(program: &Program, flow: &MethodFlow, at: usize) -> Option<Rc<MethodFl
 
 fn stores(program: &Program, body: &MethodFlow) -> Vec<Key> {
     let stores = (0..body.len()).filter(|at| body.is(*at, PUTFIELD) || body.is(*at, PUTSTATIC));
-    stores.filter_map(|at| body.field(at).map(|one| field(program, one))).collect()
+    stores
+        .filter_map(|at| body.field(at).map(|one| field(program, one)))
+        .collect()
 }
 
 /// The state that the call changes in its object: the fields its method stores to and the collections in fields
 /// that it changes.
 pub fn state(program: &Program, flow: &MethodFlow, at: usize) -> Vec<Key> {
-    let Some(body) = called(program, flow, at) else { return Vec::new() };
+    let Some(body) = called(program, flow, at) else {
+        return Vec::new();
+    };
     let mut found = stores(program, &body);
     for at in 0..body.len() {
-        if body.call(at).is_some_and(|call| call.owner.starts_with("java/util/") && !reads(&call.name)) {
-            found
-                .extend(keys(program, &body, body.receiver(at)).into_iter().filter(|key| matches!(key, Key::Field(_))));
+        if body
+            .call(at)
+            .is_some_and(|call| call.owner.starts_with("java/util/") && !reads(&call.name))
+        {
+            found.extend(
+                keys(program, &body, body.receiver(at))
+                    .into_iter()
+                    .filter(|key| matches!(key, Key::Field(_))),
+            );
         }
     }
     found
@@ -146,7 +175,10 @@ pub fn changes(program: &Program, flow: &MethodFlow, nodes: &[bool]) -> Changed 
     let instance = flow.def().access & ACC_STATIC == 0;
     let this = |key: &Key| instance && *key == Key::Parameter(0);
     for at in (0..flow.len()).filter(|at| nodes[*at]) {
-        if let Some(field) = flow.field(at).filter(|_| flow.is(at, PUTFIELD) || flow.is(at, PUTSTATIC)) {
+        if let Some(field) = flow
+            .field(at)
+            .filter(|_| flow.is(at, PUTFIELD) || flow.is(at, PUTSTATIC))
+        {
             found.keys.insert(self::field(program, field));
         }
         let operands = flow.operands(at);
@@ -161,7 +193,9 @@ pub fn changes(program: &Program, flow: &MethodFlow, nodes: &[bool]) -> Changed 
         let receiver = usize::from(!flow.is(at, INVOKESTATIC));
         let kinds = descriptor::arguments(&call.desc);
         for (position, operand) in operands.iter().enumerate() {
-            let kind = position.checked_sub(receiver).and_then(|argument| kinds.get(argument).copied());
+            let kind = position
+                .checked_sub(receiver)
+                .and_then(|argument| kinds.get(argument).copied());
             let class = kind.map_or(Some(&*call.owner), descriptor::object_name);
             let fixed = |class: &str| !class.contains("StringBu") && FIXED.iter().any(|one| class.starts_with(one));
             if class.is_none_or(fixed) {

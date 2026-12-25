@@ -2,6 +2,6 @@
 pub mod handwritten_guard;
 mod instanceof_guards;
 mod schema_calls;
-mod schema_receivers;
 mod schema_fields;
+mod schema_receivers;
 pub mod unvalidated_schema_field;

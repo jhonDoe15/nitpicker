@@ -19,7 +19,8 @@ fn is_line_terminator(unit: u16) -> bool {
 }
 
 fn starts_with(text: &[u16], at: usize, word: &str) -> bool {
-    text.get(at..at + word.len()).is_some_and(|slice| slice.iter().copied().eq(word.bytes().map(u16::from)))
+    text.get(at..at + word.len())
+        .is_some_and(|slice| slice.iter().copied().eq(word.bytes().map(u16::from)))
 }
 
 fn spaces_from(text: &[u16], at: usize) -> usize {
@@ -38,8 +39,11 @@ fn default_name(text: &[u16], at: usize) -> bool {
     if name == after_default {
         return false;
     }
-    let name_end =
-        name + text[name..].iter().take_while(|&&unit| is_word(unit) || unit == u16::from(b'$') || unit == 46).count();
+    let name_end = name
+        + text[name..]
+            .iter()
+            .take_while(|&&unit| is_word(unit) || unit == u16::from(b'$') || unit == 46)
+            .count();
     if name_end == name {
         return false;
     }
@@ -65,7 +69,10 @@ fn template_load(text: &[u16], at: usize) -> Option<usize> {
     if !word_starts(text, at) {
         return None;
     }
-    let after = ["import", "require"].iter().find(|word| starts_with(text, at, word)).map(|word| at + word.len())?;
+    let after = ["import", "require"]
+        .iter()
+        .find(|word| starts_with(text, at, word))
+        .map(|word| at + word.len())?;
     let paren = spaces_from(text, after);
     if text.get(paren) != Some(&40) {
         return None;
@@ -80,7 +87,11 @@ pub fn template_prefixes(text: &[u16]) -> Vec<Vec<u16>> {
     while at < text.len() {
         match template_load(text, at) {
             Some(start) => {
-                let end = start + text[start..].iter().take_while(|&&unit| unit != 96 && unit != 36).count();
+                let end = start
+                    + text[start..]
+                        .iter()
+                        .take_while(|&&unit| unit != 96 && unit != 36)
+                        .count();
                 prefixes.push(text[start..end].to_vec());
                 at = end.max(at + 1);
             }

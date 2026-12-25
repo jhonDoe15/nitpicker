@@ -7,12 +7,36 @@ pub enum Fate {
     Judged,
 }
 
-const DROPS: &[&str] =
-    &["ok", "is_ok", "is_err", "unwrap_or", "unwrap_or_default", "unwrap_or_else", "map_or", "map_or_else", "or_else"];
-const DUPLICATES: &[&str] = &["unique", "duplicate", "conflict", "already", "exists", "23505", "1062", "409"];
+const DROPS: &[&str] = &[
+    "ok",
+    "is_ok",
+    "is_err",
+    "unwrap_or",
+    "unwrap_or_default",
+    "unwrap_or_else",
+    "map_or",
+    "map_or_else",
+    "or_else",
+];
+const DUPLICATES: &[&str] = &[
+    "unique",
+    "duplicate",
+    "conflict",
+    "already",
+    "exists",
+    "23505",
+    "1062",
+    "409",
+];
 const REFUSALS: &[&str] = &[
-    "INTERNAL_SERVER_ERROR", "BAD_REQUEST", "BAD_GATEWAY", "SERVICE_UNAVAILABLE", "InternalServerError", "BadRequest",
-    "ServiceUnavailable", "BadGateway",
+    "INTERNAL_SERVER_ERROR",
+    "BAD_REQUEST",
+    "BAD_GATEWAY",
+    "SERVICE_UNAVAILABLE",
+    "InternalServerError",
+    "BadRequest",
+    "ServiceUnavailable",
+    "BadGateway",
 ];
 const ENDS: &[&str] = &["bail", "panic", "unreachable", "todo", "unimplemented"];
 
@@ -28,33 +52,46 @@ pub fn macro_name<'f>(view: &View<'f>, node: u32) -> &'f str {
 
 fn gives_failure(view: &View, branch: u32) -> bool {
     let text = view.text(branch);
-    REFUSALS.iter().any(|status| text.contains(status)) || view.below(branch).any(|node| match view.kind(node) {
-        "return_expression" | "try_expression" => true,
-        "macro_invocation" => ENDS.contains(&macro_name(view, node)),
-        "call_expression" => {
-            let name = callee(view, node).unwrap_or_default();
-            name == "Err" || name == "exit" || name.ends_with("Error") || name == "into_response"
-        }
-        _ => false,
-    })
+    REFUSALS.iter().any(|status| text.contains(status))
+        || view.below(branch).any(|node| match view.kind(node) {
+            "return_expression" | "try_expression" => true,
+            "macro_invocation" => ENDS.contains(&macro_name(view, node)),
+            "call_expression" => {
+                let name = callee(view, node).unwrap_or_default();
+                name == "Err" || name == "exit" || name.ends_with("Error") || name == "into_response"
+            }
+            _ => false,
+        })
 }
 
 fn of_branch(view: &View, branch: Option<u32>) -> Fate {
-    if branch.is_some_and(|branch| gives_failure(view, branch)) { Fate::Passed } else { Fate::Dropped }
+    if branch.is_some_and(|branch| gives_failure(view, branch)) {
+        Fate::Passed
+    } else {
+        Fate::Dropped
+    }
 }
 
 fn of_match(view: &View, matched: u32) -> Fate {
-    let arms = view.field(matched, "body").map(|body| view.children(body).to_vec()).unwrap_or_default();
+    let arms = view
+        .field(matched, "body")
+        .map(|body| view.children(body).to_vec())
+        .unwrap_or_default();
     let mut found = Fate::Passed;
     for arm in arms {
-        let Some(pattern) = view.field(arm, "pattern") else { continue };
+        let Some(pattern) = view.field(arm, "pattern") else {
+            continue;
+        };
         let text = view.text(pattern);
         let is_own = text.starts_with("Ok(") || text.starts_with("Some(");
         if is_own {
             continue;
         }
         let is_plain = view.below(pattern).filter(|node| *node != pattern).all(|node| {
-            matches!(view.kind(node), "identifier" | "tuple_struct_pattern" | "or_pattern" | "remaining_field_pattern")
+            matches!(
+                view.kind(node),
+                "identifier" | "tuple_struct_pattern" | "or_pattern" | "remaining_field_pattern"
+            )
         });
         if !is_plain || knows_duplicates(text) {
             return Fate::Judged;
@@ -78,7 +115,11 @@ fn of_condition(view: &View, node: u32, is_failure: bool) -> Fate {
     };
     let side = if is_failure { "consequence" } else { "alternative" };
     let taken = view.field(branch, side);
-    if view.field(branch, "consequence").is_some_and(|side| knows_duplicates(view.text(side))) && is_failure {
+    if view
+        .field(branch, "consequence")
+        .is_some_and(|side| knows_duplicates(view.text(side)))
+        && is_failure
+    {
         return Fate::Judged;
     }
     of_branch(view, taken)
@@ -91,7 +132,12 @@ fn of_method(view: &View, call: u32) -> Option<Fate> {
         "is_ok" => Some(of_condition(view, call, false)),
         "unwrap" | "expect" => Some(Fate::Passed),
         _ if DROPS.contains(&name) => Some(Fate::Dropped),
-        _ if arguments(view, call).iter().any(|given| knows_duplicates(view.text(*given))) => Some(Fate::Judged),
+        _ if arguments(view, call)
+            .iter()
+            .any(|given| knows_duplicates(view.text(*given))) =>
+        {
+            Some(Fate::Judged)
+        }
         _ => None,
     }
 }

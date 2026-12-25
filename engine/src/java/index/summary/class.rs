@@ -20,11 +20,17 @@ impl Summary {
         let mut file_names = HashSet::new();
         for folder in &set.classes {
             let kept: Arc<Path> = folder.as_path().into();
-            for file in files(folder, &mut self.problems).into_iter().filter(|file| extension(file) == "class") {
-                let options = Options { skip_frames: true, ..Options::default() };
-                let read = std::fs::read(&file).ok().and_then(|bytes| {
-                    Some((ClassFile::read(&bytes, options).ok()?, extras::read(&bytes).ok()?))
-                });
+            for file in files(folder, &mut self.problems)
+                .into_iter()
+                .filter(|file| extension(file) == "class")
+            {
+                let options = Options {
+                    skip_frames: true,
+                    ..Options::default()
+                };
+                let read = std::fs::read(&file)
+                    .ok()
+                    .and_then(|bytes| Some((ClassFile::read(&bytes, options).ok()?, extras::read(&bytes).ok()?)));
                 let Some((class, extras)) = read else {
                     self.problems.push(format!("unreadable class {}", file.display()));
                     continue;
@@ -90,7 +96,11 @@ impl Summary {
             }
             self.element(value, from);
         }
-        self.names.intern(class_names(&annotation.desc).first().map_or(&annotation.desc, String::as_str))
+        self.names.intern(
+            class_names(&annotation.desc)
+                .first()
+                .map_or(&annotation.desc, String::as_str),
+        )
     }
 
     fn element(&mut self, value: &Element, from: Symbol) {
@@ -129,13 +139,22 @@ impl Summary {
         }
         let name = self.names.intern(owner);
         self.bound_class(class, name);
-        let generated = source.as_ref().is_some_and(|source| set.generated.iter().any(|root| source.starts_with(root)));
+        let generated = source
+            .as_ref()
+            .is_some_and(|source| set.generated.iter().any(|root| source.starts_with(root)));
         let role = if generated { Role::Generated } else { set.role };
         let nested = class.inner_classes.iter().find(|inner| *inner.name == *owner);
         let access = nested.map_or(class.access, |inner| u32::from(inner.access) | (class.access & !0x0007));
-        let enclosing = nested.and_then(|inner| inner.outer_name.as_ref()).or(class.outer_class.as_ref());
+        let enclosing = nested
+            .and_then(|inner| inner.outer_name.as_ref())
+            .or(class.outer_class.as_ref());
         let enclosing = enclosing.map(|outer| self.names.intern(outer));
-        let supertypes = class.super_name.iter().chain(&class.interfaces).map(|name| self.names.intern(name)).collect();
+        let supertypes = class
+            .super_name
+            .iter()
+            .chain(&class.interfaces)
+            .map(|name| self.names.intern(name))
+            .collect();
         for supertype in class.super_name.iter().chain(&class.interfaces) {
             self.refer(supertype, None, name, Kind::Type);
         }
@@ -185,17 +204,27 @@ impl Summary {
             self.code_string(text);
         }
         let annotations = self.annotations([&field.visible_annotations, &field.invisible_annotations], from);
-        Member { name, access: field.access, annotations, constant: field.value.is_some() }
+        Member {
+            name,
+            access: field.access,
+            annotations,
+            constant: field.value.is_some(),
+        }
     }
 
     fn bridge(&mut self, owner: &str, method: &Method) -> Option<(Symbol, Symbol)> {
         let nodes = &method.code.as_ref()?.nodes;
-        let target = nodes.iter().filter_map(|node| node.insn()).find_map(|insn| match &insn.operand {
-            Operand::Method(member) if member.name == method.name => Some(member.clone()),
-            _ => None,
-        })?;
+        let target = nodes
+            .iter()
+            .filter_map(|node| node.insn())
+            .find_map(|insn| match &insn.operand {
+                Operand::Method(member) if member.name == method.name => Some(member.clone()),
+                _ => None,
+            })?;
         let bridge = self.names.intern(&format!("{owner}#{}{}", method.name, method.desc));
-        let target = self.names.intern(&format!("{}#{}{}", target.owner, target.name, target.desc));
+        let target = self
+            .names
+            .intern(&format!("{}#{}{}", target.owner, target.name, target.desc));
         Some((bridge, target))
     }
 
@@ -205,7 +234,10 @@ impl Summary {
         let lists = [&method.visible_annotations[..], &method.invisible_annotations[..]];
         let annotations = self.annotations(lists, from);
         self.bound_bean(method);
-        let parameters = method.visible_parameter_annotations.iter().chain(&method.invisible_parameter_annotations);
+        let parameters = method
+            .visible_parameter_annotations
+            .iter()
+            .chain(&method.invisible_parameter_annotations);
         for annotation in parameters.flatten() {
             self.annotation(annotation, from);
         }
@@ -227,23 +259,42 @@ impl Summary {
             }
         }
         self.describing(false);
-        Member { name, access: method.access, annotations, constant: false }
+        Member {
+            name,
+            access: method.access,
+            annotations,
+            constant: false,
+        }
     }
 
     fn instruction(&mut self, opcode: u8, operand: &Operand, from: Symbol) {
         match operand {
             Operand::Method(member) => {
                 self.type_name(&member.owner, from, Kind::Type);
-                self.refer(&member.owner, Some(&format!("{}{}", member.name, member.desc)), from, Kind::Call);
+                self.refer(
+                    &member.owner,
+                    Some(&format!("{}{}", member.name, member.desc)),
+                    from,
+                    Kind::Call,
+                );
             }
             Operand::Field(member) => {
                 let written = opcode == opcodes::PUTFIELD || opcode == opcodes::PUTSTATIC;
                 let kind = if written { Kind::Write } else { Kind::Read };
                 self.type_name(&member.owner, from, Kind::Type);
-                self.refer(&member.owner, Some(&format!("{}:{}", member.name, member.desc)), from, kind);
+                self.refer(
+                    &member.owner,
+                    Some(&format!("{}:{}", member.name, member.desc)),
+                    from,
+                    kind,
+                );
             }
             Operand::Type(name) => {
-                let kind = if opcode == opcodes::NEW { Kind::Instantiate } else { Kind::Type };
+                let kind = if opcode == opcodes::NEW {
+                    Kind::Instantiate
+                } else {
+                    Kind::Type
+                };
                 self.type_name(name, from, kind);
             }
             Operand::MultiNewArray { desc, .. } => self.types_in(desc, from, Kind::Type),
@@ -267,7 +318,10 @@ impl Summary {
             Const::Class(name) => self.type_name(name, from, Kind::Literal),
             Const::MethodType(desc) => self.types_in(desc, from, Kind::Type),
             Const::Handle(handle) => self.handle(handle, from),
-            Const::Dynamic(dynamic) => dynamic.arguments.iter().for_each(|argument| self.constant(argument, from)),
+            Const::Dynamic(dynamic) => dynamic
+                .arguments
+                .iter()
+                .for_each(|argument| self.constant(argument, from)),
             _ => {}
         }
     }
@@ -285,4 +339,3 @@ impl Summary {
         self.refer(&member.owner, Some(&signature), from, kind);
     }
 }
-

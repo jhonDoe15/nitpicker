@@ -43,7 +43,9 @@ impl<'b> Sources<'b> {
     }
 
     fn is_readable(&self, written: &TSType) -> bool {
-        let TSType::TSTypeReference(reference) = written else { return false };
+        let TSType::TSTypeReference(reference) = written else {
+            return false;
+        };
         match &reference.type_name {
             TSTypeName::IdentifierReference(name) => {
                 let imported = self.nodes.symbol(name).and_then(|symbol| self.imported(symbol));
@@ -82,8 +84,13 @@ impl<'b> Sources<'b> {
     pub(in crate::typescript::rescanned_stream) fn holds_only_numbers(&self, written: &'b TSType<'b>) -> bool {
         self.members(written).is_some_and(|members| {
             members.iter().all(|each| {
-                let TSSignature::TSPropertySignature(property) = each else { return false };
-                let written = property.type_annotation.as_deref().map(|written| &written.type_annotation);
+                let TSSignature::TSPropertySignature(property) = each else {
+                    return false;
+                };
+                let written = property
+                    .type_annotation
+                    .as_deref()
+                    .map(|written| &written.type_annotation);
                 written.is_some_and(is_fixed_size)
             })
         })
@@ -94,8 +101,12 @@ impl<'b> Sources<'b> {
         let named = self.written_type(holder).and_then(|named| self.named_members(named));
         named.is_some_and(|members| {
             members.iter().any(|each| {
-                let TSSignature::TSPropertySignature(property) = each else { return false };
-                let PropertyKey::StaticIdentifier(key) = &property.key else { return false };
+                let TSSignature::TSPropertySignature(property) = each else {
+                    return false;
+                };
+                let PropertyKey::StaticIdentifier(key) = &property.key else {
+                    return false;
+                };
                 let written = property.type_annotation.as_deref();
                 key.name == member && written.is_some_and(|written| self.is_readable(&written.type_annotation))
             })

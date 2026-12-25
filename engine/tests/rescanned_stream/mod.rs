@@ -23,7 +23,9 @@ impl Case {
             return self.files.push((file.to_string(), String::new()));
         }
         let (file, text) = self.files.last_mut().expect("a case starts with a file");
-        let (code, kept) = line.split_once(MARK).map_or((line, None), |(code, kept)| (code, Some(kept)));
+        let (code, kept) = line
+            .split_once(MARK)
+            .map_or((line, None), |(code, kept)| (code, Some(kept)));
         text.push_str(code);
         text.push('\n');
         let number = text.lines().count();
@@ -35,8 +37,13 @@ impl Case {
 /// end of a line says that the line is reported for that kept text; the engine never sees the mark.
 fn read(cases: &str, wanted: &str) -> Case {
     let mut case = Case::default();
-    let of_case = cases.lines().skip_while(|line| line.strip_prefix("=== ") != Some(wanted)).skip(1);
-    of_case.take_while(|line| !line.starts_with("=== ")).for_each(|line| case.add(line));
+    let of_case = cases
+        .lines()
+        .skip_while(|line| line.strip_prefix("=== ") != Some(wanted))
+        .skip(1);
+    of_case
+        .take_while(|line| !line.starts_with("=== "))
+        .for_each(|line| case.add(line));
     assert!(!case.files.is_empty(), "no case `{wanted}`");
     case
 }

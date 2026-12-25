@@ -16,14 +16,20 @@ fn analyze(name: &str, source: &str) -> BTreeSet<(String, u64)> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
         .as_array()
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.starts_with("DM_")))
-        .map(|finding| (finding["rule"].as_str().expect("rule").to_string(), finding["line"].as_u64().expect("line")))
+        .map(|finding| {
+            (
+                finding["rule"].as_str().expect("rule").to_string(),
+                finding["line"].as_u64().expect("line"),
+            )
+        })
         .collect()
 }
 
@@ -40,7 +46,11 @@ fn for_update_is_emitted_after_the_body() {
 }
 ";
     let found = analyze("update", source);
-    assert_eq!(found, BTreeSet::from([("DM_BOXED_PRIMITIVE_FOR_PARSING".to_string(), 5)]), "{found:?}");
+    assert_eq!(
+        found,
+        BTreeSet::from([("DM_BOXED_PRIMITIVE_FOR_PARSING".to_string(), 5)]),
+        "{found:?}"
+    );
 }
 
 #[test]

@@ -40,7 +40,11 @@ impl Visitor for Sites<'_> {
             let only_handled = handled.get(index).copied().unwrap_or(false);
             let later = self.later.contains(&flow.id) || self.made_later.contains(&(flow.id, index));
             self.spared.push(only_handled || later);
-            self.found.push(Call { flow: flow.clone(), index, target: target.clone() });
+            self.found.push(Call {
+                flow: flow.clone(),
+                index,
+                target: target.clone(),
+            });
         }
     }
 
@@ -77,8 +81,15 @@ pub fn sites(program: &Program) -> CallSites {
     let mut sites = Vec::new();
     for flow in program.summarised() {
         let (later, made_later, handled) = (HashSet::new(), HashSet::new(), HashMap::new());
-        let mut visitor =
-            Sites { program, once: &once, found: Vec::new(), spared: Vec::new(), later, made_later, handled };
+        let mut visitor = Sites {
+            program,
+            once: &once,
+            found: Vec::new(),
+            spared: Vec::new(),
+            later,
+            made_later,
+            handled,
+        };
         if !detached(&flow) {
             walker.walk(&flow, Ctx::NONE, &mut visitor);
         }

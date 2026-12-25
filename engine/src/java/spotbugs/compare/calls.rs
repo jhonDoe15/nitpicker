@@ -15,11 +15,18 @@ impl<'c, 'a> Walk<'c, 'a> {
                 held = Some(self.eval(object));
             }
         }
-        let arguments: Vec<Node> = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+        let arguments: Vec<Node> = node
+            .child_by_field_name("arguments")
+            .map(named_children)
+            .unwrap_or_default();
         let values: Vec<Value> = arguments.iter().map(|argument| self.eval(*argument)).collect();
-        let Some(found) = context.resolver.resolve_call(node) else { return self.plain(self.kind_of(node)) };
+        let Some(found) = context.resolver.resolve_call(node) else {
+            return self.plain(self.kind_of(node));
+        };
         self.note_equals(node, &found, held.as_ref(), &values);
-        let boxing = found.declaring == BOOLEAN && found.method.name == "valueOf" && matches!(found.method.parameters.as_slice(), [Type::Primitive("boolean")]);
+        let boxing = found.declaring == BOOLEAN
+            && found.method.name == "valueOf"
+            && matches!(found.method.parameters.as_slice(), [Type::Primitive("boolean")]);
         if let (true, Some(value)) = (boxing, values.first()) {
             let inner = self.boxed(value.clone(), Some(&Type::Primitive("boolean")));
             return (self.fresh(Origin::Boxed(inner.0)), Some(Type::class(BOOLEAN)));
@@ -42,14 +49,26 @@ impl<'c, 'a> Walk<'c, 'a> {
         self.frame = Frame::Lambda(0);
         self.public = false;
         if let Some(parameters) = node.child_by_field_name("parameters") {
-            let names: Vec<Node> = if parameters.kind() == "identifier" { vec![parameters] } else { named_children(parameters) };
+            let names: Vec<Node> = if parameters.kind() == "identifier" {
+                vec![parameters]
+            } else {
+                named_children(parameters)
+            };
             for parameter in names {
-                let name = if parameter.kind() == "identifier" { Some(parameter) } else { parameter.child_by_field_name("name") };
+                let name = if parameter.kind() == "identifier" {
+                    Some(parameter)
+                } else {
+                    parameter.child_by_field_name("name")
+                };
                 if let Some(name) = name {
-                    let kind = self.context.resolver.binding(name, self.context.text(name)).and_then(|bound| match bound {
-                        Binding::Local(kind) => kind,
-                        Binding::Field(..) => None,
-                    });
+                    let kind =
+                        self.context
+                            .resolver
+                            .binding(name, self.context.text(name))
+                            .and_then(|bound| match bound {
+                                Binding::Local(kind) => kind,
+                                Binding::Field(..) => None,
+                            });
                     let value = self.parameter(kind.clone());
                     self.declare(self.context.text(name), value, kind);
                 }

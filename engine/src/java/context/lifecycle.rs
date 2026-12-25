@@ -34,14 +34,22 @@ pub const INJECTED_FIELD_ANNOTATIONS: &[&str] = &[
 pub const BOUND_PROPERTIES: &[&str] = &["org.springframework.boot.context.properties.ConfigurationProperties"];
 
 /// (supertype, method name, parameter count) of the methods the container calls once on a finished bean.
-pub const POST_CONSTRUCT_METHODS: &[(&str, &str, usize)] = &[("org.springframework.beans.factory.InitializingBean", "afterPropertiesSet", 0)];
+pub const POST_CONSTRUCT_METHODS: &[(&str, &str, usize)] = &[(
+    "org.springframework.beans.factory.InitializingBean",
+    "afterPropertiesSet",
+    0,
+)];
 
 /// (supertype, method name, parameter count) of the hooks that run once, on one thread, when the application has
 /// started (Play 1 runs its plugins' start hooks again after a reload in development, still on one thread).
 pub const STARTUP_METHODS: &[(&str, &str, usize)] = &[
     ("org.springframework.boot.ApplicationRunner", "run", 1),
     ("org.springframework.boot.CommandLineRunner", "run", 1),
-    ("org.springframework.beans.factory.SmartInitializingSingleton", "afterSingletonsInstantiated", 0),
+    (
+        "org.springframework.beans.factory.SmartInitializingSingleton",
+        "afterSingletonsInstantiated",
+        0,
+    ),
     ("play.PlayPlugin", "onApplicationStart", 0),
     ("play.PlayPlugin", "afterApplicationStart", 0),
 ];
@@ -67,7 +75,10 @@ pub const SHUTDOWN_METHODS: &[(&str, &str, usize)] = &[
 /// The events an `@EventListener` method can take that fire once, at shutdown.
 pub const SHUTDOWN_EVENTS: &[&str] = &["org.springframework.context.event.ContextClosedEvent"];
 
-pub const SCHEDULED_ANNOTATIONS: &[&str] = &["org.springframework.scheduling.annotation.Scheduled", "org.springframework.scheduling.annotation.Schedules"];
+pub const SCHEDULED_ANNOTATIONS: &[&str] = &[
+    "org.springframework.scheduling.annotation.Scheduled",
+    "org.springframework.scheduling.annotation.Schedules",
+];
 
 /// Methods a message broker calls once per message.
 pub const LISTENER_ANNOTATIONS: &[&str] = &[
@@ -93,11 +104,31 @@ pub const REQUEST_ANNOTATIONS: &[&str] = &[
 /// (supertype, method name, parameter count) of health probes, which must turn any failure into a status.
 pub const HEALTH_METHODS: &[(&str, &str, usize)] = &[
     ("org.springframework.boot.actuate.health.HealthIndicator", "health", 0),
-    ("org.springframework.boot.actuate.health.ReactiveHealthIndicator", "health", 0),
-    ("org.springframework.boot.actuate.health.AbstractHealthIndicator", "doHealthCheck", 1),
-    ("org.springframework.boot.actuate.health.AbstractReactiveHealthIndicator", "doHealthCheck", 1),
-    ("org.springframework.boot.health.contributor.HealthIndicator", "health", 0),
-    ("org.springframework.boot.health.contributor.AbstractHealthIndicator", "doHealthCheck", 1),
+    (
+        "org.springframework.boot.actuate.health.ReactiveHealthIndicator",
+        "health",
+        0,
+    ),
+    (
+        "org.springframework.boot.actuate.health.AbstractHealthIndicator",
+        "doHealthCheck",
+        1,
+    ),
+    (
+        "org.springframework.boot.actuate.health.AbstractReactiveHealthIndicator",
+        "doHealthCheck",
+        1,
+    ),
+    (
+        "org.springframework.boot.health.contributor.HealthIndicator",
+        "health",
+        0,
+    ),
+    (
+        "org.springframework.boot.health.contributor.AbstractHealthIndicator",
+        "doHealthCheck",
+        1,
+    ),
 ];
 
 /// What a method declares that the moments are read from.
@@ -112,15 +143,23 @@ pub struct Declared<'d> {
 }
 
 fn hooked(hooks: &[(&str, &str, usize)], method: &Declared, is_a: &dyn Fn(&str) -> bool) -> bool {
-    !method.is_static && hooks.iter().any(|(owner, name, parameters)| *name == method.name && *parameters == method.parameters && is_a(owner))
+    !method.is_static
+        && hooks
+            .iter()
+            .any(|(owner, name, parameters)| *name == method.name && *parameters == method.parameters && is_a(owner))
 }
 
 fn marked(method: &Declared, names: &[&str]) -> bool {
-    method.annotations.iter().any(|carried| carried.iter().any(|name| names.contains(&name.as_str())))
+    method
+        .annotations
+        .iter()
+        .any(|carried| carried.iter().any(|name| names.contains(&name.as_str())))
 }
 
 fn listens(method: &Declared, events: &[&str]) -> bool {
-    marked(method, &[EVENT_LISTENER]) && !method.events.is_empty() && method.events.iter().all(|event| events.contains(&event.as_str()))
+    marked(method, &[EVENT_LISTENER])
+        && !method.events.is_empty()
+        && method.events.iter().all(|event| events.contains(&event.as_str()))
 }
 
 /// The moments a method of a class runs at, from what it declares; `is_a` tells whether the class is the given type.
@@ -136,13 +175,20 @@ pub fn moments_of(method: &Declared, is_a: &dyn Fn(&str) -> bool) -> Vec<Moment>
     if hooked(STARTUP_METHODS, method, is_a) || listens(method, STARTUP_EVENTS) {
         found.push(Moment::Startup);
     }
-    if marked(method, SHUTDOWN_ANNOTATIONS) || hooked(SHUTDOWN_METHODS, method, is_a) || listens(method, SHUTDOWN_EVENTS) {
+    if marked(method, SHUTDOWN_ANNOTATIONS)
+        || hooked(SHUTDOWN_METHODS, method, is_a)
+        || listens(method, SHUTDOWN_EVENTS)
+    {
         found.push(Moment::Shutdown);
     }
     if marked(method, SCHEDULED_ANNOTATIONS) {
         found.push(Moment::Scheduled);
     }
-    if marked(method, LISTENER_ANNOTATIONS) || (marked(method, &[EVENT_LISTENER]) && !found.contains(&Moment::Startup) && !found.contains(&Moment::Shutdown)) {
+    if marked(method, LISTENER_ANNOTATIONS)
+        || (marked(method, &[EVENT_LISTENER])
+            && !found.contains(&Moment::Startup)
+            && !found.contains(&Moment::Shutdown))
+    {
         found.push(Moment::Listener);
     }
     if marked(method, REQUEST_ANNOTATIONS) {
@@ -157,7 +203,14 @@ pub fn moments_of(method: &Declared, is_a: &dyn Fn(&str) -> bool) -> Vec<Moment>
 /// Calls that ask whether the worker running a loop has been told to stop: a loop whose every exit tests only these
 /// or a boolean field (`while (running)`, `while (!executor.isShutdown())`) runs for the life of its worker.
 pub const STOP_SIGNALS: &[&str] = &[
-    "isShutdown", "isTerminated", "isInterrupted", "interrupted", "isCancelled", "isRunning", "isStopped", "isClosed",
+    "isShutdown",
+    "isTerminated",
+    "isInterrupted",
+    "interrupted",
+    "isCancelled",
+    "isRunning",
+    "isStopped",
+    "isClosed",
     "isAlive",
 ];
 
@@ -170,11 +223,20 @@ pub fn worker_body(name: &str, takes_and_returns_nothing: bool) -> bool {
 /// Whether a stop-signal call is the JDK's or the framework's rather than a project's own method of the same name
 /// (packages in dotted or internal form).
 pub fn signal_owner(owner: &str) -> bool {
-    ["java.", "java/", "javax.", "javax/", "jakarta.", "jakarta/"].iter().any(|prefix| owner.starts_with(prefix))
+    ["java.", "java/", "javax.", "javax/", "jakarta.", "jakarta/"]
+        .iter()
+        .any(|prefix| owner.starts_with(prefix))
 }
 
 /// The flag type whose `get()` reads a stop signal.
 pub const ATOMIC_FLAG: &str = "java.util.concurrent.atomic.AtomicBoolean";
 
 /// Calls that start a worker running the lambda handed to them.
-pub const WORKER_STARTS: &[&str] = &["submit", "execute", "runAsync", "startVirtualThread", "start", "unstarted"];
+pub const WORKER_STARTS: &[&str] = &[
+    "submit",
+    "execute",
+    "runAsync",
+    "startVirtualThread",
+    "start",
+    "unstarted",
+];

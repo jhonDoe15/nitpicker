@@ -35,12 +35,18 @@ pub fn parse(source: &str) -> Option<Value> {
         .split('\n')
         .map(|raw| {
             let indent = raw.len() - raw.trim_start_matches(' ').len();
-            Line { indent, text: &raw[indent..] }
+            Line {
+                indent,
+                text: &raw[indent..],
+            }
         })
         .collect();
     let mut reader = Reader { lines, at: 0 };
     reader.skip_blank();
-    if reader.current().is_some_and(|line| line.indent == 0 && is_marker(line.text, "---")) {
+    if reader
+        .current()
+        .is_some_and(|line| line.indent == 0 && is_marker(line.text, "---"))
+    {
         let rest = &reader.lines[reader.at].text[3..];
         if !rest.trim_start_matches(' ').is_empty() && !(rest.starts_with(' ') && rest.trim_start().starts_with('#')) {
             return None;
@@ -48,11 +54,18 @@ pub fn parse(source: &str) -> Option<Value> {
         reader.at += 1;
     }
     let first = reader.at;
-    if reader.lines[first..].iter().any(|line| line.indent == 0 && marker_or_directive(line.text)) {
+    if reader.lines[first..]
+        .iter()
+        .any(|line| line.indent == 0 && marker_or_directive(line.text))
+    {
         return None;
     }
     reader.skip_blank();
-    let value = if reader.current().is_none() { Value::Null } else { reader.node(-1)? };
+    let value = if reader.current().is_none() {
+        Value::Null
+    } else {
+        reader.node(-1)?
+    };
     reader.skip_blank();
     if reader.current().is_some() { None } else { Some(value) }
 }
@@ -63,7 +76,8 @@ fn allowed(c: char) -> bool {
 }
 
 fn is_marker(text: &str, marker: &str) -> bool {
-    text.strip_prefix(marker).is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+    text.strip_prefix(marker)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
 }
 
 fn marker_or_directive(text: &str) -> bool {
@@ -149,7 +163,10 @@ impl<'a> Reader<'a> {
                 self.at += 1;
                 self.nested(indent)?
             } else {
-                self.lines[self.at] = Line { indent: indent + line.text.len() - rest.len(), text: rest };
+                self.lines[self.at] = Line {
+                    indent: indent + line.text.len() - rest.len(),
+                    text: rest,
+                };
                 self.node(indent as isize)?
             };
             if !self.closed(indent as isize) {
@@ -174,7 +191,9 @@ impl<'a> Reader<'a> {
                 break;
             }
             let line = self.lines[self.at];
-            let Entry::Pair(key, rest) = entry(line.text)? else { return None };
+            let Entry::Pair(key, rest) = entry(line.text)? else {
+                return None;
+            };
             if found > indent || entries.iter().any(|(seen, _)| *seen == key) || key == "<<" || key == "__proto__" {
                 return None;
             }

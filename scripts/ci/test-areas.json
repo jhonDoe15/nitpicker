@@ -36,6 +36,7 @@
     {
       "id": "maintainer-tools",
       "paths": [
+        ".git-blame-ignore-revs",
         ".github/dependabot.yml",
         ".pre-commit-hooks.yaml",
         "scripts/errorprone-skip/skip-compare.mts",

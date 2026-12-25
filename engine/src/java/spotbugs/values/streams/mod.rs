@@ -15,27 +15,41 @@
 //! constructor that does not start with `this(...)`, in source order before the constructor's own code; static
 //! initializer blocks and static field initializers make the class's static initializer.
 mod tests;
-use tests::{read_call, tested};
 use super::super::{Context, compare, folds, names, place, statements};
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::flow::cfg::{self, Exit, unwrap};
 use crate::java::types::expr::Binding;
 use std::collections::{HashMap, HashSet};
+use tests::{read_call, tested};
 use tree_sitter::Node;
 
 pub const PATTERN: &str = "EOS_BAD_END_OF_STREAM_CHECK";
 
 pub(super) const STREAM: &str = "java.io.FileInputStream";
 pub(super) const READER: &str = "java.io.FileReader";
-const BODIES: &[&str] = &["method_declaration", "compact_constructor_declaration", "lambda_expression"];
+const BODIES: &[&str] = &[
+    "method_declaration",
+    "compact_constructor_declaration",
+    "lambda_expression",
+];
 
 #[derive(Clone, PartialEq)]
 pub(super) enum Value {
     /// The result of a `read`; `home` is the first variable it was kept in.
-    Read { home: Option<String>, call: String },
-    Cast { home: Option<String>, call: String, kind: &'static str },
+    Read {
+        home: Option<String>,
+        call: String,
+    },
+    Cast {
+        home: Option<String>,
+        call: String,
+        kind: &'static str,
+    },
     /// `fixed` for a constant javac folds, which it can compare with zero by itself.
-    Number { value: i64, fixed: bool },
+    Number {
+        value: i64,
+        fixed: bool,
+    },
     Other,
 }
 
@@ -52,17 +66,31 @@ fn counted(home: &Option<String>) -> String {
 type Event<'t> = Node<'t>;
 
 fn homes(state: &State) -> HashSet<Option<String>> {
-    state.keys().filter_map(|key| key.strip_prefix('\0')).map(|name| (!name.is_empty()).then(|| name.to_string())).collect()
+    state
+        .keys()
+        .filter_map(|key| key.strip_prefix('\0'))
+        .map(|name| (!name.is_empty()).then(|| name.to_string()))
+        .collect()
 }
 
 fn meet(a: &State, b: &State) -> State {
-    a.iter().filter(|(name, value)| b.get(*name) == Some(*value)).map(|(name, value)| (name.clone(), value.clone())).collect()
+    a.iter()
+        .filter(|(name, value)| b.get(*name) == Some(*value))
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect()
 }
 
 fn kept(value: Value, name: &str) -> Value {
     match value {
-        Value::Read { home: None, call } => Value::Read { home: Some(name.to_string()), call },
-        Value::Cast { home: None, call, kind } => Value::Cast { home: Some(name.to_string()), call, kind },
+        Value::Read { home: None, call } => Value::Read {
+            home: Some(name.to_string()),
+            call,
+        },
+        Value::Cast { home: None, call, kind } => Value::Cast {
+            home: Some(name.to_string()),
+            call,
+            kind,
+        },
         other => other,
     }
 }
@@ -81,7 +109,10 @@ fn order(node: Node, loops: &mut HashMap<usize, Option<usize>>) -> (usize, usize
         }
         let Some(at) = parent(inner) else { break };
         climbed.push(inner.id());
-        let update = at.kind() == "for_statement" && at.children_by_field_name("update", &mut at.walk()).any(|step| step.id() == inner.id());
+        let update = at.kind() == "for_statement"
+            && at
+                .children_by_field_name("update", &mut at.walk())
+                .any(|step| step.id() == inner.id());
         if let Some(body) = at.child_by_field_name("body").filter(|_| update) {
             found = Some(body.end_byte());
             break;
@@ -128,14 +159,28 @@ impl<'t> Walk<'_, '_, 't> {
                 Some(name) => state.get(&name).cloned().unwrap_or(Value::Other),
                 None => folds::number(context, node).map_or(Value::Other, |value| Value::Number { value, fixed: true }),
             },
-            "unary_expression" if node.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "+") => {
-                node.child_by_field_name("operand").map_or(Value::Other, |operand| self.value(operand))
+            "unary_expression"
+                if node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| operator.kind() == "+") =>
+            {
+                node.child_by_field_name("operand")
+                    .map_or(Value::Other, |operand| self.value(operand))
             }
-            "parenthesized_expression" => named_children(node).into_iter().find(|part| !part.kind().ends_with("comment")).map_or(Value::Other, |inner| self.value(inner)),
+            "parenthesized_expression" => named_children(node)
+                .into_iter()
+                .find(|part| !part.kind().ends_with("comment"))
+                .map_or(Value::Other, |inner| self.value(inner)),
             "cast_expression" => self.cast(node, state),
-            "method_invocation" => read_call(context, node).map_or(Value::Other, |call| Value::Read { home: None, call }),
+            "method_invocation" => {
+                read_call(context, node).map_or(Value::Other, |call| Value::Read { home: None, call })
+            }
             "ternary_expression" => {
-                let arms = [node.child_by_field_name("consequence"), node.child_by_field_name("alternative")].map(|arm| arm.map(|arm| self.value(arm)));
+                let arms = [
+                    node.child_by_field_name("consequence"),
+                    node.child_by_field_name("alternative"),
+                ]
+                .map(|arm| arm.map(|arm| self.value(arm)));
                 match arms {
                     [Some(a), Some(b)] if a == b => a,
                     _ => Value::Other,
@@ -143,8 +188,12 @@ impl<'t> Walk<'_, '_, 't> {
             }
             "assignment_expression" => {
                 let left = node.child_by_field_name("left").and_then(|left| self.local(left));
-                let simple = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=");
-                let right = node.child_by_field_name("right").map_or(Value::Other, |right| self.value(right));
+                let simple = node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| context.text(operator) == "=");
+                let right = node
+                    .child_by_field_name("right")
+                    .map_or(Value::Other, |right| self.value(right));
                 if let Some(name) = left {
                     self.store(name, if simple { right.clone() } else { Value::Other }, state);
                 }
@@ -157,10 +206,17 @@ impl<'t> Walk<'_, '_, 't> {
                 Value::Other
             }
             "variable_declarator" => {
-                let Some(name) = node.child_by_field_name("name").map(|name| context.text(name).to_string()) else { return };
+                let Some(name) = node
+                    .child_by_field_name("name")
+                    .map(|name| context.text(name).to_string())
+                else {
+                    return;
+                };
                 let constant = parent(node).is_some_and(|declaration| context.text(declaration).starts_with("final"));
                 match node.child_by_field_name("value").map(|value| self.value(value)) {
-                    Some(Value::Number { value, .. }) => self.store(name, Value::Number { value, fixed: constant }, state),
+                    Some(Value::Number { value, .. }) => {
+                        self.store(name, Value::Number { value, fixed: constant }, state)
+                    }
                     Some(value) => self.store(name, value, state),
                     None => {
                         state.remove(&name);
@@ -178,12 +234,21 @@ impl<'t> Walk<'_, '_, 't> {
     }
 
     fn cast(&mut self, node: Node<'t>, state: &mut State) -> Value {
-        let kind = node.child_by_field_name("type").map(|kind| self.context.text(kind)).unwrap_or_default();
-        let inner = node.child_by_field_name("value").map_or(Value::Other, |value| self.value(value));
+        let kind = node
+            .child_by_field_name("type")
+            .map(|kind| self.context.text(kind))
+            .unwrap_or_default();
+        let inner = node
+            .child_by_field_name("value")
+            .map_or(Value::Other, |value| self.value(value));
         match (kind, inner) {
             ("byte" | "char", Value::Read { home, call }) => {
                 state.insert(counted(&home), Value::Other);
-                Value::Cast { home, call, kind: if kind == "byte" { "byte" } else { "char" } }
+                Value::Cast {
+                    home,
+                    call,
+                    kind: if kind == "byte" { "byte" } else { "char" },
+                }
             }
             ("int", kept @ (Value::Cast { .. } | Value::Read { .. })) => kept,
             ("byte" | "char" | "short" | "int", Value::Number { value, fixed }) => {
@@ -223,12 +288,24 @@ struct Hit<'a> {
 fn check<'a>(context: &Context<'a>, declaration: Node<'a>, body: Node<'a>) -> Option<Hit<'a>> {
     let mut locals = HashSet::new();
     walk(declaration, |node| {
-        if matches!(node.kind(), "variable_declarator" | "formal_parameter" | "catch_formal_parameter" | "spread_parameter") {
-            locals.extend(node.child_by_field_name("name").map(|name| context.text(name).to_string()));
+        if matches!(
+            node.kind(),
+            "variable_declarator" | "formal_parameter" | "catch_formal_parameter" | "spread_parameter"
+        ) {
+            locals.extend(
+                node.child_by_field_name("name")
+                    .map(|name| context.text(name).to_string()),
+            );
         }
     });
     let graph = cfg::build(context.file, body, &|_| Vec::new());
-    let mut run = Walk { context, locals, values: HashMap::new(), events: Vec::new(), loops: HashMap::new() };
+    let mut run = Walk {
+        context,
+        locals,
+        values: HashMap::new(),
+        events: Vec::new(),
+        loops: HashMap::new(),
+    };
     let mut entries: Vec<Option<State>> = vec![None; graph.blocks.len()];
     entries[0] = Some(State::new());
     let mut open = vec![0];
@@ -267,22 +344,53 @@ fn check<'a>(context: &Context<'a>, declaration: Node<'a>, body: Node<'a>) -> Op
     run.events.sort_by_key(|(key, _, _)| *key);
     run.events.iter().find_map(|(_, comparison, active)| {
         let (constant, call, kind) = tested(context, *comparison, &run.values, active)?;
-        Some(Hit { comparison: *comparison, call, kind, constant })
+        Some(Hit {
+            comparison: *comparison,
+            call,
+            kind,
+            constant,
+        })
     })
 }
 
 /// One finding for the compiled method `label`, at the first hit of its pieces of code.
 fn report<'a>(context: &Context<'a>, label: String, hit: Option<Hit<'a>>) {
-    let Some(Hit { comparison, call, kind, constant }) = hit else { return };
-    let message = format!("The return value of {call} in method {label} is converted to {kind} before comparison to {constant}.");
+    let Some(Hit {
+        comparison,
+        call,
+        kind,
+        constant,
+    }) = hit
+    else {
+        return;
+    };
+    let message =
+        format!("The return value of {call} in method {label} is converted to {kind} before comparison to {constant}.");
     let symbol = format!("{}|{}@{call}", place::function(&call), context.resolver.scope.package);
     let listed = vec![call.clone(), label, kind.to_string(), constant.to_string()];
-    context.report_listed(PATTERN, comparison, compare::lines::line(context, comparison), message, symbol, 2, listed);
+    context.report_listed(
+        PATTERN,
+        comparison,
+        compare::lines::line(context, comparison),
+        message,
+        symbol,
+        2,
+        listed,
+    );
 }
 
 fn delegates(constructor: Node) -> bool {
-    let first = constructor.child_by_field_name("body").and_then(|body| named_children(body).into_iter().find(|part| !part.kind().ends_with("comment")));
-    first.is_some_and(|first| first.kind() == "explicit_constructor_invocation" && first.child_by_field_name("constructor").is_some_and(|called| called.kind() == "this"))
+    let first = constructor.child_by_field_name("body").and_then(|body| {
+        named_children(body)
+            .into_iter()
+            .find(|part| !part.kind().ends_with("comment"))
+    });
+    first.is_some_and(|first| {
+        first.kind() == "explicit_constructor_invocation"
+            && first
+                .child_by_field_name("constructor")
+                .is_some_and(|called| called.kind() == "this")
+    })
 }
 
 /// The code a member adds to the constructors (`fixed` false) or to the static initializer: an initializer block,
@@ -290,10 +398,15 @@ fn delegates(constructor: Node) -> bool {
 fn pieces<'a>(member: Node<'a>, fixed: bool) -> Vec<Node<'a>> {
     match member.kind() {
         "block" if !fixed => vec![member],
-        "static_initializer" if fixed => children(member).into_iter().filter(|part| part.kind() == "block").collect(),
-        "field_declaration" if crate::java::helpers::has_modifier(member, "static") == fixed => {
-            children(member).into_iter().filter(|part| part.kind() == "variable_declarator").filter_map(|part| part.child_by_field_name("value")).collect()
-        }
+        "static_initializer" if fixed => children(member)
+            .into_iter()
+            .filter(|part| part.kind() == "block")
+            .collect(),
+        "field_declaration" if crate::java::helpers::has_modifier(member, "static") == fixed => children(member)
+            .into_iter()
+            .filter(|part| part.kind() == "variable_declarator")
+            .filter_map(|part| part.child_by_field_name("value"))
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -301,24 +414,54 @@ fn pieces<'a>(member: Node<'a>, fixed: bool) -> Vec<Node<'a>> {
 /// The constructors of a class, and its static initializer, with the initializer code javac copies into them.
 fn constructors<'a>(context: &Context<'a>, class: Node<'a>) {
     let anonymous = matches!(class.kind(), "object_creation_expression" | "enum_constant");
-    if !(anonymous || matches!(class.kind(), "class_declaration" | "enum_declaration" | "record_declaration")) {
+    if !(anonymous
+        || matches!(
+            class.kind(),
+            "class_declaration" | "enum_declaration" | "record_declaration"
+        ))
+    {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&class.id()) else { return };
-    let Some(body) = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body")) else { return };
+    let Some(own) = context.resolver.scope.names.get(&class.id()) else {
+        return;
+    };
+    let Some(body) = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
+    else {
+        return;
+    };
     let members = place::members(body);
     let initializers: Vec<Node> = members.iter().flat_map(|member| pieces(*member, false)).collect();
     let statics: Vec<Node> = members.iter().flat_map(|member| pieces(*member, true)).collect();
-    let mut found: Vec<Option<Node>> = members.iter().copied().filter(|member| member.kind() == "constructor_declaration").map(Some).collect();
+    let mut found: Vec<Option<Node>> = members
+        .iter()
+        .copied()
+        .filter(|member| member.kind() == "constructor_declaration")
+        .map(Some)
+        .collect();
     if found.is_empty() && !initializers.is_empty() {
         found.push(None);
     }
     for constructor in found {
-        let label = if anonymous { Some(names::anonymous(context, own, class)) } else { statements::member_label(context, own, class, constructor.unwrap_or(class)) };
-        let own_code = constructor.and_then(|constructor| constructor.child_by_field_name("body").map(|body| (constructor, body)));
+        let label = if anonymous {
+            Some(names::anonymous(context, own, class))
+        } else {
+            statements::member_label(context, own, class, constructor.unwrap_or(class))
+        };
+        let own_code =
+            constructor.and_then(|constructor| constructor.child_by_field_name("body").map(|body| (constructor, body)));
         let before = constructor.is_none_or(|constructor| !delegates(constructor));
-        let first = before.then_some(&initializers).into_iter().flatten().find_map(|piece| check(context, *piece, *piece));
-        let hit = first.or_else(|| own_code.filter(|(_, body)| !children(*body).is_empty()).and_then(|(constructor, body)| check(context, constructor, body)));
+        let first = before
+            .then_some(&initializers)
+            .into_iter()
+            .flatten()
+            .find_map(|piece| check(context, *piece, *piece));
+        let hit = first.or_else(|| {
+            own_code
+                .filter(|(_, body)| !children(*body).is_empty())
+                .and_then(|(constructor, body)| check(context, constructor, body))
+        });
         if let Some(label) = label {
             report(context, label, hit);
         }
@@ -338,7 +481,11 @@ pub fn streams<'a>(context: &Context<'a>, root: Node<'a>, declared: &[Node<'a>])
     let mut found = Vec::new();
     walk(root, |node| {
         if BODIES.contains(&node.kind()) {
-            found.extend(node.child_by_field_name("body").filter(|body| matches!(body.kind(), "block" | "constructor_body")).map(|body| (node, body)));
+            found.extend(
+                node.child_by_field_name("body")
+                    .filter(|body| matches!(body.kind(), "block" | "constructor_body"))
+                    .map(|body| (node, body)),
+            );
         }
     });
     for (declaration, body) in found {
@@ -347,7 +494,9 @@ pub fn streams<'a>(context: &Context<'a>, root: Node<'a>, declared: &[Node<'a>])
         }
         let hit = check(context, declaration, body);
         if hit.is_some() {
-            let Some(label) = names::around(context, body) else { continue };
+            let Some(label) = names::around(context, body) else {
+                continue;
+            };
             report(context, label, hit);
         }
     }

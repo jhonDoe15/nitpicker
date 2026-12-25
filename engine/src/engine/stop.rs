@@ -20,7 +20,10 @@ pub const PANICKED: i32 = 101;
 pub fn stop(status: i32, line: &str) -> ! {
     eprintln!("{line}");
     if CONTAINED.load(Ordering::Relaxed) {
-        std::panic::panic_any(Stop { status, line: line.to_string() });
+        std::panic::panic_any(Stop {
+            status,
+            line: line.to_string(),
+        });
     }
     std::process::exit(status)
 }
@@ -36,7 +39,10 @@ pub fn family<R>(work: impl FnOnce() -> R) -> Result<R, Stop> {
     CONTAINED.store(true, Ordering::Relaxed);
     catch_unwind(AssertUnwindSafe(work)).map_err(|payload| match payload.downcast::<Stop>() {
         Ok(stop) => *stop,
-        Err(payload) => Stop { status: PANICKED, line: super::guard::reason(payload.as_ref()) },
+        Err(payload) => Stop {
+            status: PANICKED,
+            line: super::guard::reason(payload.as_ref()),
+        },
     })
 }
 

@@ -50,7 +50,8 @@ pub(super) fn is_function_type(kind: &TSType) -> bool {
                     TSType::TSVoidKeyword(_) | TSType::TSUndefinedKeyword(_) | TSType::TSNullKeyword(_)
                 )
             };
-            union.types.iter().any(is_function_type) && union.types.iter().all(|one| empty(one) || is_function_type(one))
+            union.types.iter().any(is_function_type)
+                && union.types.iter().all(|one| empty(one) || is_function_type(one))
         }
         TSType::TSTypeReference(reference) => {
             matches!(&reference.type_name, TSTypeName::IdentifierReference(name) if name.name == "Promise")

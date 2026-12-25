@@ -64,7 +64,9 @@ impl Join<'_> {
                     self.report(rule, &one.place, message(transaction, commit, lost, &one.place, false));
                 }
             }
-            let (Act::Lent(lent), Some(commit)) = (&one.act, is_inside(&one.worked)) else { continue };
+            let (Act::Lent(lent), Some(commit)) = (&one.act, is_inside(&one.worked)) else {
+                continue;
+            };
             if !self.is_sure(statements, &one.worked) {
                 continue;
             }
@@ -82,7 +84,11 @@ pub fn findings(rule: &str, facts: &[Facts], out: &mut Vec<Finding>) {
     let mut transactions: Vec<&Transaction> = facts.iter().flat_map(|facts| &facts.transactions).collect();
     let lent = helpers.lent_a_transaction(&transactions);
     transactions.retain(|transaction| transaction.lent_to.as_ref().is_none_or(|holder| !lent.contains(holder)));
-    let mut join = Join { helpers, reported: HashSet::new(), out: Vec::new() };
+    let mut join = Join {
+        helpers,
+        reported: HashSet::new(),
+        out: Vec::new(),
+    };
     for transaction in transactions {
         join.check(rule, transaction);
     }

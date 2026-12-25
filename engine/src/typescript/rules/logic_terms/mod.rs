@@ -30,8 +30,23 @@ impl PartialEq for Term {
         self.kind == other.kind
             && self.value == other.value
             && self.children == other.children
-            && (self.loose, self.assignment, self.boolean, self.integer, self.model, self.bits, self.signed)
-                == (other.loose, other.assignment, other.boolean, other.integer, other.model, other.bits, other.signed)
+            && (
+                self.loose,
+                self.assignment,
+                self.boolean,
+                self.integer,
+                self.model,
+                self.bits,
+                self.signed,
+            ) == (
+                other.loose,
+                other.assignment,
+                other.boolean,
+                other.integer,
+                other.model,
+                other.bits,
+                other.signed,
+            )
     }
 }
 
@@ -56,7 +71,19 @@ const COMPARISONS: [&str; 4] = ["<", "<=", ">", ">="];
 
 impl Term {
     pub fn new(kind: &'static str, value: Option<&str>, children: Vec<Term>) -> Term {
-        Term { kind, value: value.map(str::to_string), children, range: None, loose: false, assignment: false, boolean: false, integer: false, model: None, bits: None, signed: false }
+        Term {
+            kind,
+            value: value.map(str::to_string),
+            children,
+            range: None,
+            loose: false,
+            assignment: false,
+            boolean: false,
+            integer: false,
+            model: None,
+            bits: None,
+            signed: false,
+        }
     }
 
     /// `withRange`: the same term, placed at `range`.
@@ -102,7 +129,10 @@ impl Term {
 }
 
 pub fn is_statement(term: &Term) -> bool {
-    matches!(term.kind, "block" | "if" | "return" | "throw" | "break" | "continue" | "expression" | "declaration" | "statement")
+    matches!(
+        term.kind,
+        "block" | "if" | "return" | "throw" | "break" | "continue" | "expression" | "declaration" | "statement"
+    )
 }
 
 pub fn flipped_equality(operator: &str) -> Option<&'static str> {
@@ -158,16 +188,28 @@ pub fn js_order(left: &str, right: &str) -> Ordering {
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
-pub fn key(term: &Term) -> String {
-    let head = match term.value() {
-        None => term.kind.to_string(),
-        Some(value) => format!("{}:{}", term.kind, json_text(value)),
-    };
-    if term.children.is_empty() {
-        return head;
+fn push_key(term: &Term, text: &mut String) {
+    if !term.children.is_empty() {
+        text.push('(');
     }
-    let children: Vec<String> = term.children.iter().map(key).collect();
-    format!("({head} {})", children.join(" "))
+    text.push_str(term.kind);
+    if let Some(value) = term.value() {
+        text.push(':');
+        text.push_str(&json_text(value));
+    }
+    for child in &term.children {
+        text.push(' ');
+        push_key(child, text);
+    }
+    if !term.children.is_empty() {
+        text.push(')');
+    }
+}
+
+pub fn key(term: &Term) -> String {
+    let mut text = String::new();
+    push_key(term, &mut text);
+    text
 }
 
 pub fn is_boolean_valued(term: &Term) -> bool {
@@ -177,7 +219,9 @@ pub fn is_boolean_valued(term: &Term) -> bool {
     if term.is_logical("&&") || term.is_logical("||") {
         return term.children.iter().all(is_boolean_valued);
     }
-    term.kind == "conditional" && term.children.get(1).is_some_and(is_boolean_valued) && term.children.get(2).is_some_and(is_boolean_valued)
+    term.kind == "conditional"
+        && term.children.get(1).is_some_and(is_boolean_valued)
+        && term.children.get(2).is_some_and(is_boolean_valued)
 }
 
 /// Whether any node of the term passes the test.

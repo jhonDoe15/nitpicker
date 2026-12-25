@@ -33,15 +33,19 @@ fn used(stated: &Stated) -> Vec<(&'static Library, &Import)> {
 
 fn required(files: &[Stated], package: &str, library: &Library) -> bool {
     files.iter().filter(|stated| stated.package == package).any(|stated| {
-        stated
-            .libraries
-            .iter()
-            .any(|import| library.required_by.iter().any(|name| imports_of(&import.module, '/', name)))
+        stated.libraries.iter().any(|import| {
+            library
+                .required_by
+                .iter()
+                .any(|name| imports_of(&import.module, '/', name))
+        })
     })
 }
 
 fn found(files: &[Stated], package: &str, job: &str, users: &Users, findings: &mut Vec<Finding>) {
-    let Some((&kept, (_, kept_files))) = users.iter().max_by_key(|(_, (_, using))| using.len()) else { return };
+    let Some((&kept, (_, kept_files))) = users.iter().max_by_key(|(_, (_, using))| using.len()) else {
+        return;
+    };
     let count = kept_files.len();
     for (&name, (library, using)) in users.iter().filter(|(name, _)| **name != kept) {
         if using.len() == count || required(files, package, library) {
@@ -51,7 +55,13 @@ fn found(files: &[Stated], package: &str, job: &str, users: &Users, findings: &m
             let plural = if count == 1 { "file uses" } else { "files use" };
             let message =
                 format!("This imports {name} for {job}, but {count} {plural} {kept}. Use {kept} here as well.");
-            findings.push(super::finding(file, (import.line, import.column), RULE, format!("{job}:{name}"), message));
+            findings.push(super::finding(
+                file,
+                (import.line, import.column),
+                RULE,
+                format!("{job}:{name}"),
+                message,
+            ));
         }
     }
 }
@@ -68,7 +78,9 @@ pub fn findings(files: &[Stated]) -> Vec<Finding> {
             if of_job.iter().any(|(other, _)| other.name != library.name) {
                 continue;
             }
-            let users = groups.entry((stated.family, stated.package.as_str(), library.job)).or_default();
+            let users = groups
+                .entry((stated.family, stated.package.as_str(), library.job))
+                .or_default();
             let (_, using) = users.entry(library.name).or_insert((library, BTreeMap::new()));
             using.insert(stated.file.as_str(), import);
         }

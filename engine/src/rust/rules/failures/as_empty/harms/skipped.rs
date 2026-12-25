@@ -10,21 +10,46 @@ use crate::wording::verbs::Act;
 use crate::wording::{has_word, words};
 
 const LIGHT: &[&str] = &["invalidate", "expire", "detach", "block"];
-const PASSING: &[&str] = &["tmp", "temp", "temporary", "lock", "timer", "reaction", "typing", "progress", "spinner"];
+const PASSING: &[&str] = &[
+    "tmp",
+    "temp",
+    "temporary",
+    "lock",
+    "timer",
+    "reaction",
+    "typing",
+    "progress",
+    "spinner",
+];
 const DONE: &[&str] = &["sent", "done", "completed", "finished", "processed"];
 const STATES: &[&str] = &[
-    "sent", "done", "complete", "completed", "finished", "processed", "deleted", "removed", "revoked", "canceled",
-    "cancelled", "archived", "success",
+    "sent",
+    "done",
+    "complete",
+    "completed",
+    "finished",
+    "processed",
+    "deleted",
+    "removed",
+    "revoked",
+    "canceled",
+    "cancelled",
+    "archived",
+    "success",
 ];
 const SENDS: &[&str] = &["send", "notify", "post", "publish"];
 const WHOLE: &[&str] = &["all", "many", "by", "every", "where", "rest", "remaining", "for", "of"];
 
 fn sets_done(sql: &str) -> bool {
     let sql = sql.to_ascii_lowercase();
-    let Some((_, set)) = sql.split_once(" set ") else { return false };
+    let Some((_, set)) = sql.split_once(" set ") else {
+        return false;
+    };
     let set = set.split(" where ").next().unwrap_or(set);
     set.split(',').any(|part| {
-        let Some((name, value)) = part.split_once('=') else { return false };
+        let Some((name, value)) = part.split_once('=') else {
+            return false;
+        };
         let (name, value) = (name.trim(), value.trim());
         let state = value.trim_matches(|letter: char| !letter.is_alphanumeric());
         let is_state = ["status", "state"].contains(&name) && STATES.contains(&state);
@@ -100,7 +125,10 @@ impl Judge<'_, '_> {
         let mut at = construct;
         while let Some(outer) = view.parent(at).filter(|_| view.kind(at) != "function_item") {
             if view.kind(outer) == "block" {
-                let later = view.children(outer).iter().filter(|child| view.nodes[**child as usize].start >= end);
+                let later = view
+                    .children(outer)
+                    .iter()
+                    .filter(|child| view.nodes[**child as usize].start >= end);
                 found.extend(later.copied());
             }
             at = outer;
@@ -115,7 +143,11 @@ impl Judge<'_, '_> {
         for holder in outer.iter().rev().filter(|at| view.kind(**at) == "for_expression") {
             let walked = view.field(*holder, "value");
             if walked.is_some_and(|walked| known.iter().any(|name| reads(view, walked, name))) {
-                known.extend(view.field(*holder, "pattern").map(|one| bound(view, one)).unwrap_or_default());
+                known.extend(
+                    view.field(*holder, "pattern")
+                        .map(|one| bound(view, one))
+                        .unwrap_or_default(),
+                );
             }
         }
         known.iter().any(|name| reads(view, node, name))
@@ -123,7 +155,10 @@ impl Judge<'_, '_> {
 
     fn left_out(&self, construct: u32) -> Option<Wrong> {
         let names = self.names();
-        let later = self.after(construct).into_iter().flat_map(|statement| self.calls.inside(statement));
+        let later = self
+            .after(construct)
+            .into_iter()
+            .flat_map(|statement| self.calls.inside(statement));
         let mut removals = later.filter(|(node, called)| {
             called.act == Some(Act::Remove)
                 && called.changes_a_store()
@@ -131,7 +166,9 @@ impl Judge<'_, '_> {
                 && fate(self.view, *node) == Fate::Passed
                 && self.is_about(*node, &names)
         });
-        removals.next().map(|(node, called)| self.wrong(&called, node, Harm::Skipped { relied: 0 }))
+        removals
+            .next()
+            .map(|(node, called)| self.wrong(&called, node, Harm::Skipped { relied: 0 }))
     }
 
     pub fn skipped(&self, path: &[Event]) -> Option<Wrong> {
@@ -141,9 +178,17 @@ impl Judge<'_, '_> {
         for (at, event) in path.iter().enumerate() {
             let skipped = match event {
                 Event::Skipped { called, .. } => called,
-                Event::Claimed { node, because: Some(because) } if self.claims(*node) => {
+                Event::Claimed {
+                    node,
+                    because: Some(because),
+                } if self.claims(*node) => {
                     let Some(wrong) = self.left_out(*because) else { continue };
-                    return Some(Wrong { harm: Harm::Skipped { relied: self.line(*node) }, ..wrong });
+                    return Some(Wrong {
+                        harm: Harm::Skipped {
+                            relied: self.line(*node),
+                        },
+                        ..wrong
+                    });
                 }
                 _ => continue,
             };
@@ -156,7 +201,13 @@ impl Judge<'_, '_> {
                 _ => None,
             });
             if let Some(relied) = relied {
-                return Some(self.wrong(skipped, skipped.call, Harm::Skipped { relied: self.line(relied) }));
+                return Some(self.wrong(
+                    skipped,
+                    skipped.call,
+                    Harm::Skipped {
+                        relied: self.line(relied),
+                    },
+                ));
             }
         }
         None

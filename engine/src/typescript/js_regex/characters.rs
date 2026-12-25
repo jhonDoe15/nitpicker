@@ -30,11 +30,15 @@ fn single(mut mapped: impl Iterator<Item = char>) -> Option<char> {
 }
 
 fn upper(code: u32) -> u32 {
-    char::from_u32(code).and_then(|character| single(character.to_uppercase())).map_or(code, u32::from)
+    char::from_u32(code)
+        .and_then(|character| single(character.to_uppercase()))
+        .map_or(code, u32::from)
 }
 
 fn lower(code: u32) -> u32 {
-    char::from_u32(code).and_then(|character| single(character.to_lowercase())).map_or(code, u32::from)
+    char::from_u32(code)
+        .and_then(|character| single(character.to_lowercase()))
+        .map_or(code, u32::from)
 }
 
 /// `Canonicalize(rer, ch)`: simple case folding with `u` or `v`, upper case without.
@@ -43,11 +47,23 @@ pub fn canonical(code: u32, unicode: bool) -> u32 {
         if let Some((_, folded)) = FOLDINGS.iter().find(|(from, _)| *from == code) {
             return *folded;
         }
-        return if code == 0x130 || code == 0x131 { code } else { lower(upper(code)) };
+        return if code == 0x130 || code == 0x131 {
+            code
+        } else {
+            lower(upper(code))
+        };
     }
-    let Some(character) = char::from_u32(code) else { return code };
-    let Some(cased) = single(character.to_uppercase()).map(u32::from) else { return code };
-    if cased > 0xffff || (code >= 128 && cased < 128) { code } else { cased }
+    let Some(character) = char::from_u32(code) else {
+        return code;
+    };
+    let Some(cased) = single(character.to_uppercase()).map(u32::from) else {
+        return code;
+    };
+    if cased > 0xffff || (code >= 128 && cased < 128) {
+        code
+    } else {
+        cased
+    }
 }
 
 /// Every character canonically equal to a character, itself included.

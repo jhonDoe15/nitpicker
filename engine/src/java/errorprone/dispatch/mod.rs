@@ -32,11 +32,19 @@ impl Dispatch {
         let java: Language = tree_sitter_java::LANGUAGE.into();
         let reading = |kind: &str| -> Vec<usize> {
             let checks = kinds.clone().enumerate();
-            checks.filter(|(_, read)| read.is_empty() || read.contains(&kind)).map(|(at, _)| at).collect()
+            checks
+                .filter(|(_, read)| read.is_empty() || read.contains(&kind))
+                .map(|(at, _)| at)
+                .collect()
         };
         let ids = (0..=u16::MAX).take(java.node_kind_count());
-        let by_kind = ids.map(|id| reading(java.node_kind_for_id(id).unwrap_or_default())).collect();
-        Dispatch { by_kind, unknown: reading("ERROR") }
+        let by_kind = ids
+            .map(|id| reading(java.node_kind_for_id(id).unwrap_or_default()))
+            .collect();
+        Dispatch {
+            by_kind,
+            unknown: reading("ERROR"),
+        }
     }
 
     pub fn checks(&self, node: Node) -> &[usize] {

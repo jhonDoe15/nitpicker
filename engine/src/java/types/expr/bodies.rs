@@ -1,7 +1,7 @@
 //! What the body of a lambda gives, where javac checks it while choosing an overload: the lambda takes no parameters
 //! or writes their types, and the returned expression has a type of its own (JLS 15.12.2.2, 15.2).
-use super::mentions;
 use super::Resolver;
+use super::mentions;
 use crate::engine::source::{children, named_children};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -12,10 +12,13 @@ impl Resolver<'_> {
         let explicit = lambda.child_by_field_name("parameters").is_some_and(|list| {
             list.kind() == "formal_parameters"
                 && named_children(list).into_iter().all(|part| {
-                    part.child_by_field_name("type").is_none_or(|written| self.file.text_of(written) != "var")
+                    part.child_by_field_name("type")
+                        .is_none_or(|written| self.file.text_of(written) != "var")
                 })
         });
-        let Some(body) = lambda.child_by_field_name("body").filter(|_| explicit) else { return Vec::new() };
+        let Some(body) = lambda.child_by_field_name("body").filter(|_| explicit) else {
+            return Vec::new();
+        };
         let mut returned = Vec::new();
         if body.kind() == "block" {
             returned_expressions(body, &mut returned);
@@ -25,7 +28,10 @@ impl Resolver<'_> {
         if returned.is_empty() || !self.claim(lambda) {
             return Vec::new();
         }
-        let found = returned.into_iter().filter_map(|expression| self.standalone(expression)).collect();
+        let found = returned
+            .into_iter()
+            .filter_map(|expression| self.standalone(expression))
+            .collect();
         self.busy.borrow_mut().remove(&lambda.id());
         found
     }
@@ -43,9 +49,20 @@ impl Resolver<'_> {
     fn standalone(&self, expression: Node) -> Option<Type> {
         let expression = super::unwrap(expression);
         let own_type = match expression.kind() {
-            "string_literal" | "binary_expression" | "cast_expression" | "field_access" | "identifier" | "this"
-            | "class_literal" | "array_access" | "array_creation_expression" | "instanceof_expression"
-            | "unary_expression" | "character_literal" | "true" | "false" => true,
+            "string_literal"
+            | "binary_expression"
+            | "cast_expression"
+            | "field_access"
+            | "identifier"
+            | "this"
+            | "class_literal"
+            | "array_access"
+            | "array_creation_expression"
+            | "instanceof_expression"
+            | "unary_expression"
+            | "character_literal"
+            | "true"
+            | "false" => true,
             number if number.ends_with("_literal") && number != "null_literal" => true,
             "object_creation_expression" => {
                 let written = expression.child_by_field_name("type")?;
@@ -53,7 +70,11 @@ impl Resolver<'_> {
             }
             "method_invocation" => {
                 let call = self.resolve_call(expression)?;
-                !call.method.type_parameters.iter().any(|name| mentions(&call.method.generic_returns, name))
+                !call
+                    .method
+                    .type_parameters
+                    .iter()
+                    .any(|name| mentions(&call.method.generic_returns, name))
             }
             _ => false,
         };
@@ -71,7 +92,11 @@ fn returned_expressions<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) {
     for child in children(node) {
         match child.kind() {
             "lambda_expression" | "class_body" | "interface_body" | "enum_body" | "annotation_type_body" => {}
-            "return_statement" => found.extend(named_children(child).into_iter().find(|part| !part.kind().ends_with("comment"))),
+            "return_statement" => found.extend(
+                named_children(child)
+                    .into_iter()
+                    .find(|part| !part.kind().ends_with("comment")),
+            ),
             _ => returned_expressions(child, found),
         }
     }

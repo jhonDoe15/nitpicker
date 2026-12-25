@@ -16,18 +16,25 @@ fn lombok_annotations<'t>(context: &Context, holder: Node<'t>, name: &str) -> Ve
         return Vec::new();
     }
     let annotations = modifiers(holder).map(children).unwrap_or_default();
-    annotations.into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation") && named(context, *part, &[name])).collect()
+    annotations
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation") && named(context, *part, &[name]))
+        .collect()
 }
 
 /// The exceptions `@SneakyThrows` on a method or constructor catches, in the order it lists them (`Throwable` when
 /// it lists none); `None` in an entry the engine cannot resolve. Empty without the annotation.
 pub fn sneaky_throws(context: &Context, method: Node) -> Vec<Option<String>> {
-    let Some(annotation) = lombok_annotations(context, method, SNEAKY_THROWS).into_iter().next() else { return Vec::new() };
+    let Some(annotation) = lombok_annotations(context, method, SNEAKY_THROWS).into_iter().next() else {
+        return Vec::new();
+    };
     let mut listed = Vec::new();
     if let Some(arguments) = annotation.child_by_field_name("arguments") {
         walk(arguments, |node| {
             if node.kind() == "class_literal" {
-                let kind = node.named_child(0).and_then(|written| context.resolver.type_node(written));
+                let kind = node
+                    .named_child(0)
+                    .and_then(|written| context.resolver.type_node(written));
                 listed.push(match kind {
                     Some(Type::Class(name, _)) if name != "?" => Some(name),
                     _ => None,
@@ -44,13 +51,19 @@ pub fn sneaky_throws(context: &Context, method: Node) -> Vec<Option<String>> {
 /// The method or constructor whose body `block` is.
 pub fn body_owner(block: Node) -> Option<Node> {
     let owner = parent(block)?;
-    (matches!(block.kind(), "block" | "constructor_body") && matches!(owner.kind(), "method_declaration" | "constructor_declaration") && owner.child_by_field_name("body") == Some(block)).then_some(owner)
+    (matches!(block.kind(), "block" | "constructor_body")
+        && matches!(owner.kind(), "method_declaration" | "constructor_declaration")
+        && owner.child_by_field_name("body") == Some(block))
+    .then_some(owner)
 }
 
 /// The statements of a body `@SneakyThrows` wraps: all of them after a leading `this(...)` or `super(...)` call.
 /// Empty when Lombok leaves the body as written.
 pub fn sneaky_wrapped(block: Node) -> Vec<Node> {
-    let statements: Vec<Node> = children(block).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")).collect();
+    let statements: Vec<Node> = children(block)
+        .into_iter()
+        .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
+        .collect();
     match statements.split_first() {
         Some((first, rest)) if first.kind() == "explicit_constructor_invocation" => rest.to_vec(),
         _ => statements,
@@ -104,7 +117,10 @@ pub fn cleanup_method(context: &Context, declaration: Node) -> Option<String> {
         return None;
     }
     let annotation = lombok_annotations(context, declaration, CLEANUP).into_iter().next()?;
-    let arguments = annotation.child_by_field_name("arguments").map(|list| context.text(list)).unwrap_or_default();
+    let arguments = annotation
+        .child_by_field_name("arguments")
+        .map(|list| context.text(list))
+        .unwrap_or_default();
     Some(arguments.split('"').nth(1).unwrap_or("close").to_string())
 }
 
@@ -112,7 +128,9 @@ pub fn cleanup_method(context: &Context, declaration: Node) -> Option<String> {
 pub fn cleanup_type(context: &Context, declaration: Node, declarator: Node) -> Option<crate::java::types::model::Type> {
     let written = declaration.child_by_field_name("type")?;
     match context.text(written) {
-        "var" | "val" | "lombok.val" => declarator.child_by_field_name("value").and_then(|value| context.resolver.type_of(value)),
+        "var" | "val" | "lombok.val" => declarator
+            .child_by_field_name("value")
+            .and_then(|value| context.resolver.type_of(value)),
         _ => context.resolver.declared_type(declaration, Some(declarator)),
     }
 }
@@ -127,8 +145,16 @@ pub fn behind_cleanup(context: &Context, statement: Node) -> bool {
 /// The statements Error Prone sees next to `statement` after Lombok: of `list`, the statements of its block in order,
 /// those after the last `@Cleanup` declaration before it up to and with the next `@Cleanup` declaration.
 pub fn cleanup_group<'t>(context: &Context, list: &[Node<'t>], statement: Node<'t>) -> Vec<Node<'t>> {
-    let Some(at) = list.iter().position(|part| *part == statement) else { return list.to_vec() };
-    let start = list[..at].iter().rposition(|part| cleanup_method(context, *part).is_some()).map_or(0, |found| found + 1);
-    let end = list[at..].iter().position(|part| cleanup_method(context, *part).is_some()).map_or(list.len(), |found| at + found + 1);
+    let Some(at) = list.iter().position(|part| *part == statement) else {
+        return list.to_vec();
+    };
+    let start = list[..at]
+        .iter()
+        .rposition(|part| cleanup_method(context, *part).is_some())
+        .map_or(0, |found| found + 1);
+    let end = list[at..]
+        .iter()
+        .position(|part| cleanup_method(context, *part).is_some())
+        .map_or(list.len(), |found| at + found + 1);
     list[start..end].to_vec()
 }

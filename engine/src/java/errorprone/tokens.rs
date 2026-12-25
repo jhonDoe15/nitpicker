@@ -19,17 +19,79 @@ pub struct Token<'f> {
     pub comments: Vec<(usize, &'f str)>,
 }
 
-const MODIFIERS: &[&str] =
-    &["public", "protected", "private", "abstract", "static", "final", "transient", "volatile", "synchronized", "native", "strictfp", "default"];
+const MODIFIERS: &[&str] = &[
+    "public",
+    "protected",
+    "private",
+    "abstract",
+    "static",
+    "final",
+    "transient",
+    "volatile",
+    "synchronized",
+    "native",
+    "strictfp",
+    "default",
+];
 const KEYWORDS: &[&str] = &[
-    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", "double", "else",
-    "enum", "extends", "final", "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int", "interface", "long",
-    "native", "new", "package", "private", "protected", "public", "return", "short", "static", "strictfp", "super", "switch", "synchronized",
-    "this", "throw", "throws", "transient", "try", "void", "volatile", "while", "true", "false", "null", "_",
+    "abstract",
+    "assert",
+    "boolean",
+    "break",
+    "byte",
+    "case",
+    "catch",
+    "char",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "do",
+    "double",
+    "else",
+    "enum",
+    "extends",
+    "final",
+    "finally",
+    "float",
+    "for",
+    "goto",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "int",
+    "interface",
+    "long",
+    "native",
+    "new",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "short",
+    "static",
+    "strictfp",
+    "super",
+    "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "try",
+    "void",
+    "volatile",
+    "while",
+    "true",
+    "false",
+    "null",
+    "_",
 ];
 const OPERATORS: &[&str] = &[
-    ">>>=", "<<=", ">>=", ">>>", "...", "->", "::", "++", "--", "&&", "||", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", "&=", "|=", "^=",
-    "%=", "<<", ">>",
+    ">>>=", "<<=", ">>=", ">>>", "...", "->", "::", "++", "--", "&&", "||", "==", "!=", "<=", ">=", "+=", "-=", "*=",
+    "/=", "&=", "|=", "^=", "%=", "<<", ">>",
 ];
 
 fn part(character: char) -> bool {
@@ -64,7 +126,9 @@ pub fn tokens(text: &str, from: usize, to: usize) -> Vec<Token<'_>> {
         }
         let length = if part(character) && !character.is_ascii_digit() {
             rest.find(|next: char| !part(next)).unwrap_or(rest.len())
-        } else if character.is_ascii_digit() || (character == '.' && rest[1..].starts_with(|next: char| next.is_ascii_digit())) {
+        } else if character.is_ascii_digit()
+            || (character == '.' && rest[1..].starts_with(|next: char| next.is_ascii_digit()))
+        {
             let mut end = 1;
             let digits = rest.as_bytes();
             while end < digits.len() {
@@ -91,7 +155,10 @@ pub fn tokens(text: &str, from: usize, to: usize) -> Vec<Token<'_>> {
             }
             (end + 1).min(rest.len())
         } else {
-            OPERATORS.iter().find(|operator| rest.starts_with(*operator)).map_or(character.len_utf8(), |operator| operator.len())
+            OPERATORS
+                .iter()
+                .find(|operator| rest.starts_with(*operator))
+                .map_or(character.len_utf8(), |operator| operator.len())
         };
         let word = &rest[..length];
         let kind = if MODIFIERS.contains(&word) || matches!(word, "<" | ">" | ">>") {
@@ -101,9 +168,21 @@ pub fn tokens(text: &str, from: usize, to: usize) -> Vec<Token<'_>> {
         } else {
             Tok::Other
         };
-        out.push(Token { kind, start: from + at, end: from + at + length, text: word, comments: std::mem::take(&mut comments) });
+        out.push(Token {
+            kind,
+            start: from + at,
+            end: from + at + length,
+            text: word,
+            comments: std::mem::take(&mut comments),
+        });
         at += length;
     }
-    out.push(Token { kind: Tok::End, start: from + slice.len(), end: from + slice.len(), text: "", comments });
+    out.push(Token {
+        kind: Tok::End,
+        start: from + slice.len(),
+        end: from + slice.len(),
+        text: "",
+        comments,
+    });
     out
 }

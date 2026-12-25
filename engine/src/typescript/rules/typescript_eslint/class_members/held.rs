@@ -21,20 +21,38 @@ pub fn annotated_class(annotation: Node) -> Option<(String, Side)> {
         "TSTypeQuery" => (annotation.node("exprName")?, Side::Static),
         _ => return None,
     };
-    if entity.is("Identifier") { Some((entity.name()?.into_owned(), side)) } else { None }
+    if entity.is("Identifier") {
+        Some((entity.name()?.into_owned(), side))
+    } else {
+        None
+    }
 }
 
 /// What the first definition of a variable says it holds: `const self = this` that nothing assigns again, or a name
 /// with a type annotation.
 pub fn held_by(names: &Scopes, variable: SymbolId) -> Held {
     let definitions = names.defs(variable);
-    let Some(first) = definitions.first() else { return Held::Unknown };
+    let Some(first) = definitions.first() else {
+        return Held::Unknown;
+    };
     if !first.node.is("VariableDeclarator") {
         let annotated = annotation_of(first.name).and_then(annotated_class);
         return annotated.map_or(Held::Unknown, |(name, side)| Held::Class(name, side));
     }
-    let holds_this = first.node.node("init").is_some_and(|init| bare(init).is("ThisExpression"));
+    let holds_this = first
+        .node
+        .node("init")
+        .is_some_and(|init| bare(init).is("ThisExpression"));
     let declares = |name: Node| definitions.iter().any(|definition| definition.name == name);
-    let assigned = || names.references(variable).iter().any(|found| found.write && !declares(found.identifier));
-    if holds_this && !assigned() { Held::This } else { Held::Unknown }
+    let assigned = || {
+        names
+            .references(variable)
+            .iter()
+            .any(|found| found.write && !declares(found.identifier))
+    };
+    if holds_this && !assigned() {
+        Held::This
+    } else {
+        Held::Unknown
+    }
 }

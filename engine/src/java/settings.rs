@@ -35,14 +35,20 @@ static UNSET: LazyLock<Settings> = LazyLock::new(Settings::default);
 impl Settings {
     /// The Java settings of a run; the defaults when it has none.
     pub fn of(options: &Options) -> &Settings {
-        debug_assert!(options.language.is_none() || options.language::<Settings>().is_some(), "the settings of another language");
+        debug_assert!(
+            options.language.is_none() || options.language::<Settings>().is_some(),
+            "the settings of another language"
+        );
         options.language::<Settings>().unwrap_or(&UNSET)
     }
 
     /// Options that hold these settings and no others.
     #[cfg(test)]
     pub fn options(self) -> Options {
-        Options { language: Some(Box::new(self)), ..Options::default() }
+        Options {
+            language: Some(Box::new(self)),
+            ..Options::default()
+        }
     }
 }
 
@@ -55,7 +61,10 @@ pub fn argument(arguments: &mut Args, argument: &str, options: &mut Options) -> 
     match argument {
         "--classpath" => java(options).classpath.extend(arguments.paths("--classpath")),
         "--module-path" => java(options).module_path.extend(arguments.paths("--module-path")),
-        "--spotbugs-classpath" => java(options).spotbugs_classpath.get_or_insert_with(Vec::new).extend(arguments.paths("--spotbugs-classpath")),
+        "--spotbugs-classpath" => java(options)
+            .spotbugs_classpath
+            .get_or_insert_with(Vec::new)
+            .extend(arguments.paths("--spotbugs-classpath")),
         "--classes" => java(options).classes.extend(arguments.paths("--classes")),
         "--audit-calls" => java(options).audit_calls.extend(arguments.paths("--audit-calls")),
         "--lombok" => java(options).lombok = true,
@@ -65,7 +74,10 @@ pub fn argument(arguments: &mut Args, argument: &str, options: &mut Options) -> 
         "--source" => {
             let level = arguments.value("--source");
             let parsed = level.trim_start_matches("1.").parse();
-            java(options).source = Some(parsed.unwrap_or_else(|_| crate::cli::fail(&format!("java: --source needs a Java level, not {level:?}"))));
+            java(options).source =
+                Some(parsed.unwrap_or_else(|_| {
+                    crate::cli::fail(&format!("java: --source needs a Java level, not {level:?}"))
+                }));
         }
         _ => return false,
     }

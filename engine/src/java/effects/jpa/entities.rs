@@ -34,24 +34,34 @@ pub struct Entities<'a> {
 
 /// `Entities.jpa`: the annotation `<namespace><simple>;` of the first namespace that has it.
 fn jpa<'a>(simple: &str, visible: &'a [Annotation], invisible: &'a [Annotation]) -> Option<&'a Annotation> {
-    NAMESPACES.iter().find_map(|namespace| find(&format!("{namespace}{simple};"), visible, invisible))
+    NAMESPACES
+        .iter()
+        .find_map(|namespace| find(&format!("{namespace}{simple};"), visible, invisible))
 }
 
 /// Java's `Character.toUpperCase` or `toLowerCase` of the first character, the rest kept.
 fn first_changed(text: &str, upper: bool) -> String {
     let mut chars = text.chars();
-    let Some(first) = chars.next() else { return String::new() };
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
     let changed = if upper { jdk::upper(first) } else { jdk::lower(first) };
     std::iter::once(changed).chain(chars).collect()
 }
 
 fn getter(field: &str) -> String {
-    if field.is_empty() { String::new() } else { format!("get{}", first_changed(field, true)) }
+    if field.is_empty() {
+        String::new()
+    } else {
+        format!("get{}", first_changed(field, true))
+    }
 }
 
 /// The internal name of a class type descriptor; `None` for primitives and arrays.
 fn object(desc: &str) -> Option<String> {
-    desc.strip_prefix('L').and_then(|rest| rest.strip_suffix(';')).map(String::from)
+    desc.strip_prefix('L')
+        .and_then(|rest| rest.strip_suffix(';'))
+        .map(String::from)
 }
 
 /// `Entities.elementType`: the class of the last type argument of a generic signature.
@@ -110,11 +120,17 @@ impl<'a> Entities<'a> {
         if descriptor::argument_count(desc) > 0 {
             return None;
         }
-        self.lineage(owner).iter().find_map(|kind| self.relations.get(kind).and_then(|known| known.get(getter)))
+        self.lineage(owner)
+            .iter()
+            .find_map(|kind| self.relations.get(kind).and_then(|known| known.get(getter)))
     }
 
     pub fn identifier(&self, owner: &str, getter: &str) -> bool {
-        let has = |kind: &String| self.identifiers.get(kind).is_some_and(|known| known.iter().any(|it| it == getter));
+        let has = |kind: &String| {
+            self.identifiers
+                .get(kind)
+                .is_some_and(|known| known.iter().any(|it| it == getter))
+        };
         self.lineage(owner).iter().any(has)
     }
 
@@ -128,7 +144,9 @@ impl<'a> Entities<'a> {
 
     fn lineage(&self, owner: &str) -> Vec<String> {
         let ancestors = self.index.ancestors(owner);
-        std::iter::once(owner.to_string()).chain(ancestors.order.iter().map(|name| name.to_string())).collect()
+        std::iter::once(owner.to_string())
+            .chain(ancestors.order.iter().map(|name| name.to_string()))
+            .collect()
     }
 
     fn read(&mut self, class: &crate::java::bytecode::class::ClassFile) {
@@ -150,7 +168,14 @@ impl<'a> Entities<'a> {
                 let property = first_changed(&method.name[3..], false);
                 let desc = object(descriptor::returns(&method.desc));
                 let annotations = (method.visible(), method.invisible());
-                self.member(name, &method.name, &property, desc, method.signature.as_deref(), annotations);
+                self.member(
+                    name,
+                    &method.name,
+                    &property,
+                    desc,
+                    method.signature.as_deref(),
+                    annotations,
+                );
             }
         }
         for annotation in class.annotations() {
@@ -174,10 +199,16 @@ impl<'a> Entities<'a> {
             }
         }
         for kind in TO_MANY.iter().chain(TO_ONE) {
-            let Some(mapping) = jpa(kind, visible, invisible) else { continue };
+            let Some(mapping) = jpa(kind, visible, invisible) else {
+                continue;
+            };
             let collection = TO_MANY.contains(kind);
             let fetch = annotations::enum_value(Some(mapping), "fetch");
-            let lazy = if collection { fetch != Some("EAGER") } else { fetch == Some("LAZY") };
+            let lazy = if collection {
+                fetch != Some("EAGER")
+            } else {
+                fetch == Some("LAZY")
+            };
             if !lazy {
                 return;
             }
@@ -191,10 +222,20 @@ impl<'a> Entities<'a> {
             let batched = self.default_batch
                 || find(BATCH_SIZE, visible, invisible).is_some()
                 || annotations::enum_value(fetch_mode, "value") == Some("SUBSELECT")
-                || target.as_deref().is_some_and(|target| self.index.annotated(target, BATCH_SIZE));
-            let relation =
-                Relation { entity: owner.to_string(), name: property.to_string(), target, collection, batched };
-            self.relations.entry(owner.to_string()).or_default().insert(getter.to_string(), relation);
+                || target
+                    .as_deref()
+                    .is_some_and(|target| self.index.annotated(target, BATCH_SIZE));
+            let relation = Relation {
+                entity: owner.to_string(),
+                name: property.to_string(),
+                target,
+                collection,
+                batched,
+            };
+            self.relations
+                .entry(owner.to_string())
+                .or_default()
+                .insert(getter.to_string(), relation);
             return;
         }
     }
@@ -242,9 +283,18 @@ mod tests {
 
     #[test]
     fn element_types() {
-        assert_eq!(element_type(Some("Ljava/util/List<Lp/Item;>;")).as_deref(), Some("p/Item"));
-        assert_eq!(element_type(Some("Ljava/util/Map<Lp/K;Lp/V<Lp/X;>;>;")).as_deref(), Some("p/V"));
-        assert_eq!(element_type(Some("Ljava/util/Set<+Lp/Item;>;")).as_deref(), Some("p/Item"));
+        assert_eq!(
+            element_type(Some("Ljava/util/List<Lp/Item;>;")).as_deref(),
+            Some("p/Item")
+        );
+        assert_eq!(
+            element_type(Some("Ljava/util/Map<Lp/K;Lp/V<Lp/X;>;>;")).as_deref(),
+            Some("p/V")
+        );
+        assert_eq!(
+            element_type(Some("Ljava/util/Set<+Lp/Item;>;")).as_deref(),
+            Some("p/Item")
+        );
         assert_eq!(element_type(Some("Ljava/util/List<TT;>;")), None);
         assert_eq!(element_type(None), None);
     }

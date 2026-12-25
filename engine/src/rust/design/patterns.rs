@@ -3,7 +3,16 @@ use crate::engine::source::{named_children, walk};
 use tree_sitter::{Node, Parser};
 
 /// What may stand inside a variant's parentheses or braces and still take every value of it.
-const OPEN: &[&str] = &["identifier", "mut_pattern", "ref_pattern", "mutable_specifier", "remaining_field_pattern", "field_pattern", "shorthand_field_identifier", "field_identifier"];
+const OPEN: &[&str] = &[
+    "identifier",
+    "mut_pattern",
+    "ref_pattern",
+    "mutable_specifier",
+    "remaining_field_pattern",
+    "field_pattern",
+    "shorthand_field_identifier",
+    "field_identifier",
+];
 
 /// The variant paths of `pattern`, one per alternative; `None` when an alternative is not a whole variant.
 pub fn alternatives(text: &str, pattern: Node) -> Option<Vec<String>> {
@@ -20,10 +29,14 @@ pub fn alternatives(text: &str, pattern: Node) -> Option<Vec<String>> {
         _ => return None,
     };
     let mut whole = true;
-    for inside in named_children(pattern).into_iter().filter(|inside| *inside != path && pattern.kind() != "scoped_identifier") {
+    for inside in named_children(pattern)
+        .into_iter()
+        .filter(|inside| *inside != path && pattern.kind() != "scoped_identifier")
+    {
         walk(inside, |node| {
             let kind = node.kind();
-            let constant = kind == "identifier" && text[node.byte_range()].starts_with(|first: char| first.is_uppercase());
+            let constant =
+                kind == "identifier" && text[node.byte_range()].starts_with(|first: char| first.is_uppercase());
             whole &= !node.is_named() || (OPEN.contains(&kind) && !constant);
         });
     }
@@ -44,7 +57,10 @@ pub fn of_matches(tokens: &str) -> Option<Vec<String>> {
     let mut found = None;
     walk(tree.root_node(), |node| {
         if node.kind() == "match_pattern" && found.is_none() && node.child_by_field_name("condition").is_none() {
-            found = named_children(node).into_iter().next().and_then(|pattern| alternatives(&text, pattern));
+            found = named_children(node)
+                .into_iter()
+                .next()
+                .and_then(|pattern| alternatives(&text, pattern));
         }
     });
     found
@@ -67,8 +83,14 @@ fn comma(text: &str) -> Option<usize> {
 /// Whether the value of an arm is just `true` or `false`, however it is wrapped.
 pub fn is_yes_or_no(value: Node) -> bool {
     let mut inside = value;
-    while matches!(inside.kind(), "block" | "expression_statement" | "parenthesized_expression" | "return_expression") {
-        let held: Vec<Node> = named_children(inside).into_iter().filter(|child| !child.kind().ends_with("comment")).collect();
+    while matches!(
+        inside.kind(),
+        "block" | "expression_statement" | "parenthesized_expression" | "return_expression"
+    ) {
+        let held: Vec<Node> = named_children(inside)
+            .into_iter()
+            .filter(|child| !child.kind().ends_with("comment"))
+            .collect();
         let [only] = held[..] else { return false };
         inside = only;
     }
