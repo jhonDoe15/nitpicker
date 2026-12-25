@@ -1,7 +1,9 @@
 import ast
 
 from checks.common import LOG_METHODS
-from null_branches.targets import EXIT_CALLS, is_store, nodes_within, target_key
+from null_branches.targets import is_store, nodes_within, target_key
+from smells.leaving import always_leaves
+from smells.raising import never_returns
 
 LEAVING = (ast.Return, ast.Raise, ast.Break, ast.Continue)
 LEAVING_NAMES = {"fail", "abort", "die", "panic", "unreachable", "assert_never"}
@@ -25,11 +27,10 @@ def called_name(call):
     return func.attr if isinstance(func, ast.Attribute) else None
 
 
-def is_exit(node, raisers):
+def is_exit(node, context):
     if not isinstance(node, ast.Call):
         return False
-    name = called_name(node)
-    return ast.unparse(node.func) in EXIT_CALLS or name in LEAVING_NAMES | raisers
+    return called_name(node) in LEAVING_NAMES or never_returns(node, context, always_leaves)
 
 
 def is_placeholder_call(call):
@@ -44,9 +45,9 @@ def rebinds(node, key):
     return target_key(node) == key and is_store(node)
 
 
-def leaves(nodes, key, raisers):
+def leaves(nodes, key, context):
     return any(
-        isinstance(node, LEAVING) or is_exit(node, raisers) or rebinds(node, key)
+        isinstance(node, LEAVING) or is_exit(node, context) or rebinds(node, key)
         for node in nodes
     )
 
@@ -70,11 +71,11 @@ def initialises(nodes):
     )
 
 
-def branch_facts(body, key, raisers):
+def branch_facts(body, key, context):
     nodes = [inner for statement in body for inner in nodes_within(statement)]
     return {
         "acts": does_something(body),
-        "leaves": leaves(nodes, key, raisers),
+        "leaves": leaves(nodes, key, context),
         "initialises": initialises(nodes),
         "callees": stand_in_callees(nodes, key),
     }

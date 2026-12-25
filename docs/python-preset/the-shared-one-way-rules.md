@@ -1996,14 +1996,18 @@ x.key == value)` and `any(x.key == value for x in xs)` inside a loop, comprehens
 - `null-branch-fall-through` reports `if x is None:` (or `x == None:`, `None is x`, `self.field`)
   with no `else` whose body does something (a call, a write, an append, a log, an assignment of a
   placeholder to another variable) and does not leave (`return`, `raise`, `break`, `continue`,
-  `sys.exit`, `exit`, `os._exit`, or an assignment to `x`), when later in the same block `x` is read
+  `sys.exit`, `exit`, `os._exit`, a call to a project function that never comes back, or an assignment to `x`), when later in the same block `x` is read
   as present: `x.attr`, `x.method()`, `x[i]`, `for item in x`, `len(x)` (also `list`, `tuple`,
   `set`, `sorted`, `sum`, `iter`, `enumerate`, `min`, `max`), unpacking, `*x`, or an argument of a
   call the branch also made with a placeholder (`out.append("null")` then `out.append(str(x))`). It is
   reported on the `if` line, and the message names the first later use (`x.foo()`, shortened to 40 characters), not its line. A branch that calls a function or method other than `print`, a logging call or a writer given
   literals does not count when `x` is `self.field` or a module variable, since that call may set
-  it; `fail(...)`, `abort`, `die`, `panic` or a same-file function that only raises count as leaving,
-  and `match x:` with a `case None` ends the search. A use inside `try` is still reported.
+  it; `fail(...)`, `abort`, `die`, `panic` and a project function that never comes back count as leaving. Such a
+  function is annotated `NoReturn` or `Never`, or raises on every path; a method that a subclass of the project replaces, or that raises `NotImplementedError`,
+  and a decorated function do not count. It is found through imports, also `from texts import refuse` in a script beside
+  `texts.py`, in a folder that is no package. `empty-sequence-access`, `null-branch-fall-through`, `self-recursion` and the rules that follow the
+  end of a loop read calls this way. A
+  `match x:` with a `case None` ends the search. A use inside `try` is still reported.
   Not reported: an empty branch (`pass`), `if not x:`, a use
   after another test of `x` (`if x is not None`, `x and x.attr`, `x if x else ...`, `assert x`,
   `isinstance`), a lambda or function that is not called on the spot, and test files.
@@ -2234,7 +2238,9 @@ ids: return`, `if not q:`), a `Q` that is not the Django one and test files. A l
   that is rebound or grows (`append`, `extend`, `insert`, `+=`) in the function, a function not annotated as returning
   a list, test files, and any access that a guard dominates: an enclosing `if`, conditional expression, `while`,
   `and`/`or` operand, loop or comprehension over the sequence whose test or source names it, an earlier `if` that
-  names it and returns, raises, continues, breaks or reassigns it, an earlier `assert` that names it, a local holding
+  names it and returns, raises, continues, breaks, calls a project function that never comes back or reassigns it,
+  the same tests of a name that is `None` for an empty sequence (`last = xs[-1].name if xs else None`, when nothing is
+  taken out of the sequence), an earlier `assert` that names it, a local holding
   `len(xs)` that such a test names, a `match` on it, an earlier early-exit `if` whose test holds a comprehension over
   the same source as an inline generator, or a `try` that catches `ValueError`, `IndexError`, `LookupError` or
   `Exception`. The guard check is lexical, so a sequence known to be non-empty by construction takes an exception. The
