@@ -50,3 +50,20 @@ pub fn after_a_lookup(view: &View, scan: u32) -> bool {
         first.is_some_and(|first| calls(view, first).into_iter().any(|call| callee(view, call) == Some("get")))
     })
 }
+
+pub fn lent<'f>(view: &View<'f>, body: u32) -> Vec<(&'f str, &'f str)> {
+    let given = outer_function(view, body).and_then(|item| view.field(item, "parameters"));
+    let changeable = given
+        .map(|given| view.children(given))
+        .unwrap_or_default()
+        .iter()
+        .filter(|one| view.field(**one, "type").is_some_and(|kind| view.text(kind).starts_with("&mut ")));
+    let names: Vec<&str> = changeable.filter_map(|one| Some(view.text(view.field(*one, "pattern")?))).collect();
+    let lent = |given: u32| {
+        let text = view.text(given);
+        text.strip_prefix("&mut ").or(Some(text).filter(|text| names.contains(text)))
+    };
+    let each = calls(view, body).into_iter().filter_map(|call| Some((callee(view, call)?, arguments(view, call))));
+    each.flat_map(|(to, given)| given.into_iter().filter_map(lent).map(move |list| (to, list)).collect::<Vec<_>>())
+        .collect()
+}

@@ -80,6 +80,11 @@ fn a_search_that_is_not_repeated_over_the_same_list_is_left() {
         ),
         ("under", "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(under(all, *id, \"a\")); } }"),
         ("at", "pub fn mails(all: &[User], ids: &[usize]) { for id in ids { send(at(all, *id)); } }"),
+        (
+            "lent",
+            "pub fn mails(all: &mut Vec<User>, ids: &[u64]) {
+            for id in ids { if user(all, *id).is_none() { put(all, *id); } } }",
+        ),
         ("removed", "pub fn mails(users: &mut Users, ids: &[u64]) { for id in ids { users.drop(*id); } }"),
         ("array", "pub fn mails(users: &Users, ids: &[u64]) { for id in ids { send(users.role(*id)); } }"),
         ("each", "pub fn mails(teams: &[Team]) { for team in teams { send(user(&team.users, team.lead)); } }"),

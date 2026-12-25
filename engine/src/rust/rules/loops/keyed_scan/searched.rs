@@ -1,4 +1,4 @@
-use super::few::{after_a_lookup, few, given_few};
+use super::few::{after_a_lookup, few, given_few, lent};
 use super::{Pass, SCANS, WALKS, fixed, keyed};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
@@ -199,12 +199,14 @@ fn walks_many(view: &View, pass: &Pass) -> bool {
 }
 
 fn calls_in(view: &View, pass: &Pass, found: &mut Vec<Call>) {
-    let changed = changed(view, pass);
-    let same = |node: u32| {
-        let name = collection(view, node);
-        name != pass.walked && !changed.iter().any(|one| one == last_name(name)) && kept(view, pass, node)
-    };
+    let (changed, lent) = (changed(view, pass), lent(view, pass.body));
     for call in calls(view, pass.body) {
+        let same = |node: u32| {
+            let name = collection(view, node);
+            let left = changed.iter().any(|one| one == last_name(name));
+            let lent = lent.iter().any(|(to, list)| *list == name && Some(*to) != callee(view, call));
+            name != pass.walked && !left && !lent && kept(view, pass, node)
+        };
         let given = arguments(view, call);
         let varies = |node: &u32| pass.element.iter().any(|name| reads(view, *node, name));
         if !given.iter().any(varies) {
