@@ -103,7 +103,8 @@ function unusedFileFindings(file: unknown, analyzerName: string): NamedFinding[]
   return [{ finding }];
 }
 
-const UNUSED_FILE_ALLOWED_FORM = 'Delete it, or import it where it is needed.';
+const UNUSED_FILE_ALLOWED_FORM =
+  'Delete it, or import it where it is needed. A file loaded by its path at run time needs an entry in `layout.entryPoints`.';
 
 function sourceHashOf(entry: unknown): string | undefined {
   const sourceHash = fieldOf(entry, 'sourceHash');
