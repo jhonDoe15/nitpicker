@@ -160,27 +160,28 @@ export function gradleSettings(
   { context, skip, names }: GradleSettingOptions,
 ): FoundSetting[] {
   const pattern = settingPattern(names);
-  return scripts.flatMap((script) =>
-    script.statements.flatMap((statement) =>
-      [...statement.text.matchAll(pattern)].flatMap((match) => {
-        const segments = [...statement.path, statement.text.slice(0, match.index)];
-        const before = segments.join('.');
-        if (!context.test(before) || skip?.test(before) === true) {
-          return [];
-        }
-        return [
-          {
-            file: script.file,
-            directory: script.directory,
-            name: String(match[1]),
-            conditional: segments.some((segment) => CONDITIONAL.test(segment.trim())),
-            text: statement.text,
-            value: statement.text.slice(match.index + match[0].length),
-          },
-        ];
-      }),
-    ),
-  );
+  return scripts
+    .flatMap((script) => script.statements.map((statement) => ({ script, statement })))
+    .flatMap(({ script, statement }) =>
+      [...statement.text.matchAll(pattern)].map((match) => ({ script, statement, match })),
+    )
+    .flatMap(({ script, statement, match }) => {
+      const segments = [...statement.path, statement.text.slice(0, match.index)];
+      const before = segments.join('.');
+      if (!context.test(before) || skip?.test(before) === true) {
+        return [];
+      }
+      return [
+        {
+          file: script.file,
+          directory: script.directory,
+          name: String(match[1]),
+          conditional: segments.some((segment) => CONDITIONAL.test(segment.trim())),
+          text: statement.text,
+          value: statement.text.slice(match.index + match[0].length),
+        },
+      ];
+    });
 }
 
 function insideProject(relative: string): string | undefined {

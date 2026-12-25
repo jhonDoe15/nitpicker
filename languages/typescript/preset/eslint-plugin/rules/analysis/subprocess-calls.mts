@@ -91,12 +91,9 @@ export function literalTokens(context: SourceContext, node: TSESTree.Node | unde
     return [value];
   }
   if (resolved?.type === AST_NODE_TYPES.ArrayExpression) {
-    return resolved.elements.flatMap((element) => {
-      if (element === null || element.type === AST_NODE_TYPES.SpreadElement) {
-        return [];
-      }
-      return [stringValue(element) ?? ''];
-    });
+    return resolved.elements
+      .filter((element) => element !== null && element.type !== AST_NODE_TYPES.SpreadElement)
+      .map((element) => stringValue(element) ?? '');
   }
   return [];
 }

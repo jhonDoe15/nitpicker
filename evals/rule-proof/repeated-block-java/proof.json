@@ -1,0 +1,69 @@
+{
+  "issue": 6179,
+  "language": "java",
+  "rules": ["repeated-block"],
+  "expect": "Reports a short block of logic that three or more files of one package repeat, too short for the clone check. No wrong reports.",
+  "runner": "command",
+  "command": [
+    "stated-values",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--rules",
+    "repeated-block"
+  ],
+  "cases": [
+    {
+      "name": "tomcat-third-registration",
+      "kind": "seeded",
+      "repo": "https://github.com/apache/tomcat",
+      "commit": "6e982ac0250b4308c913eed60f04e0b903f86a37",
+      "files": [
+        "java/org/apache/catalina/tribes/group/ChannelInterceptorBase.java",
+        "java/org/apache/catalina/tribes/transport/ReceiverBase.java",
+        "java/org/apache/catalina/tribes/jmx",
+        "java/org/apache/catalina/tribes/Channel.java"
+      ],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "java/org/apache/catalina/tribes/group/RegisteredHeartbeat.java",
+          "lines": [18, 24]
+        }
+      ]
+    },
+    {
+      "name": "tomcat-tribes",
+      "kind": "sample",
+      "repo": "https://github.com/apache/tomcat",
+      "commit": "6e982ac0250b4308c913eed60f04e0b903f86a37",
+      "files": ["java/org/apache/catalina/tribes"]
+    },
+    {
+      "name": "hazelcast-map-operations",
+      "kind": "sample",
+      "repo": "https://github.com/hazelcast/hazelcast",
+      "commit": "523b69ebbfecfcb199dc37a2c88115b7e52554c4",
+      "files": [
+        "hazelcast/src/main/java/com/hazelcast/map/impl/operation",
+        "hazelcast/src/main/java/com/hazelcast/cache/impl/operation",
+        "hazelcast/pom.xml"
+      ]
+    },
+    {
+      "name": "hazelcast-discovery",
+      "kind": "sample",
+      "repo": "https://github.com/hazelcast/hazelcast",
+      "commit": "523b69ebbfecfcb199dc37a2c88115b7e52554c4",
+      "files": [
+        "hazelcast/src/main/java/com/hazelcast/azure",
+        "hazelcast/src/main/java/com/hazelcast/gcp",
+        "hazelcast/src/main/java/com/hazelcast/kubernetes",
+        "hazelcast/pom.xml"
+      ]
+    }
+  ]
+}

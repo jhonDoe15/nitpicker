@@ -1,9 +1,12 @@
 import { findNearDuplicates } from '../../near-duplicates/engine.mts';
 import type { ProveLogic, SkippedPair } from '../../near-duplicates/engine.mts';
-import { KEY_MODES, compareText, keyOf } from '../../near-duplicates/tree/keys.mts';
+import { equalUnitsCheck } from '../../near-duplicates/equal-units.mts';
+import { compareText } from '../../near-duplicates/tree/keys.mts';
 import { RULE_IDS } from '../../policy.mts';
 import { listNames } from '../../messages/messages.mts';
 import { reuseFinding } from '../reuse/reuse-finding.mts';
+import { isLeftToCloneAnalyzer } from './clones/clone-analyzer.mts';
+import { oncePerCopy, type CopyCheck } from './groups/copy-groups.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
 import { localValueAdvice } from './local-values.mts';
 import { isPlatformVariant } from './platform-variants.mts';
@@ -25,12 +28,10 @@ import type {
   NearSide,
 } from './near-types.mts';
 
-const CLONE_ANALYZER_MINIMUM = { lines: 5, tokens: 100, exactTokens: 50 };
 const PARAMETERIZABLE = 'parameterizable';
 const SHOWN_TEXT = 40;
 const SHOWN_BEFORE = 12;
 const TYPE_HOME = /^(?<pointers>\**)[\w./~-]+#(?=\w+$)/u;
-const NORMALIZED_LITERALS = new Set<string | undefined>(['string', 'number', 'char']);
 
 const FIXES: Readonly<Record<string, string>> = {
   same: 'Keep one, and call it from both places.',
@@ -169,41 +170,6 @@ function sides(finding: NearFinding, units: ReadonlyMap<string, FactUnit>): Near
   return [present(first), present(second)];
 }
 
-function isNormalizedByCloneAnalyzer(node: TreeNode): boolean {
-  return (
-    node.children.length === 0 &&
-    (node.kind === 'name' || (node.kind === 'literal' && NORMALIZED_LITERALS.has(node.literal)))
-  );
-}
-
-function hasCloneTokens(finding: NearFinding): boolean {
-  return (
-    finding.verdict === 'same' ||
-    (finding.verdict === PARAMETERIZABLE &&
-      present(finding.parameters).every(
-        ({ a, b }) => isNormalizedByCloneAnalyzer(a) && isNormalizedByCloneAnalyzer(b),
-      ))
-  );
-}
-
-function cloneTokensMinimum([here, other]: NearPair): number {
-  const left = keyOf(here.tree, KEY_MODES.own);
-  const right = keyOf(other.tree, KEY_MODES.own);
-  return left === right ? CLONE_ANALYZER_MINIMUM.exactTokens : CLONE_ANALYZER_MINIMUM.tokens;
-}
-
-function isLeftToCloneAnalyzer(finding: NearFinding, pair: NearPair): boolean {
-  const minimum = cloneTokensMinimum(pair);
-  return (
-    hasCloneTokens(finding) &&
-    !finding.rewritten &&
-    pair.every(
-      ({ start, end, tokens }) =>
-        end - start + 1 >= CLONE_ANALYZER_MINIMUM.lines && tokens >= minimum,
-    )
-  );
-}
-
 function nearDuplicateFinding(
   finding: NearFinding,
   { pair, analyzerName }: { readonly pair: NearPair; readonly analyzerName: string },
@@ -244,18 +210,31 @@ export type NearDuplicateSearch = {
   readonly exactCopies?: 'reported' | 'left-to-duplicate-clone';
 };
 
+type MatchOptions = Pick<RuleContext, 'isExcepted'> & NearDuplicateSearch;
+
+function isReported(match: NearMatch, { isExcepted, exactCopies }: MatchOptions): boolean {
+  const { finding, pair } = match;
+  return !(
+    (exactCopies !== 'reported' && isLeftToCloneAnalyzer(finding, pair)) ||
+    isTypeSpecialized(finding, pair) ||
+    isObjectContractBoilerplate(finding, pair) ||
+    isPlatformVariant(pair) ||
+    pair.some(({ file }) => isExcepted(RULE_IDS.nearDuplicate, file)) ||
+    isSeparateRustPair(match)
+  );
+}
+
+function identifiedUnits(units: readonly FactUnit[]) {
+  return new Map(units.map((unit) => [unitIdOf(unit), { ...unit, id: unitIdOf(unit) }]));
+}
+
 export function nearDuplicateMatches(
   units: readonly FactUnit[],
-  options: Pick<RuleContext, 'isExcepted'> & NearDuplicateSearch,
+  options: MatchOptions,
 ): NearMatch[] {
-  const { isExcepted, exactCopies } = options;
-  const byId = new Map(units.map((unit) => [unitIdOf(unit), unit]));
-  const rule = RULE_IDS.nearDuplicate;
+  const byId = identifiedUnits(units);
   const failed: SkippedPair[] = [];
-  const identified = units.map((unit) => ({
-    ...unit,
-    id: unitIdOf(unit),
-  }));
+  const identified = units.map((unit) => ({ ...unit, id: unitIdOf(unit) }));
   const findings = (options.search ?? findNearDuplicates)(identified, {
     onSkipped: (skipped) => failed.push(skipped),
     proveLogic: options.proveLogic,
@@ -264,14 +243,17 @@ export function nearDuplicateMatches(
   warnOfSkipped(failed);
   return findings
     .map((finding) => ({ finding, pair: sides(finding, byId) }))
-    .filter(
-      ({ finding, pair }) => exactCopies === 'reported' || !isLeftToCloneAnalyzer(finding, pair),
-    )
-    .filter(({ finding, pair }) => !isTypeSpecialized(finding, pair))
-    .filter(({ finding, pair }) => !isObjectContractBoilerplate(finding, pair))
-    .filter(({ pair }) => !isPlatformVariant(pair))
-    .filter(({ pair }) => !pair.some(({ file }) => isExcepted(rule, file)))
-    .filter((match) => !isSeparateRustPair(match));
+    .filter((match) => isReported(match, options));
+}
+
+function copyCheck(units: readonly FactUnit[], options: MatchOptions): CopyCheck {
+  const byId = identifiedUnits(units);
+  const equalUnits = equalUnitsCheck();
+  return (first, other) => {
+    const finding = equalUnits(present(byId.get(first)), present(byId.get(other)));
+    const match = finding && { finding, pair: sides(finding, byId) };
+    return match !== undefined && isReported(match, options) ? match : undefined;
+  };
 }
 
 export function nearDuplicateFindings(
@@ -279,7 +261,9 @@ export function nearDuplicateFindings(
   { analyzerName, isExcepted }: RuleContext,
   search: NearDuplicateSearch = {},
 ): Finding[] {
-  return nearDuplicateMatches(units, { ...search, isExcepted }).map(({ finding, pair }) =>
+  const options = { ...search, isExcepted };
+  const matches = nearDuplicateMatches(units, options);
+  return oncePerCopy(matches, copyCheck(units, options)).map(({ finding, pair }) =>
     nearDuplicateFinding(finding, { pair, analyzerName }),
   );
 }
