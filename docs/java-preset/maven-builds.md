@@ -212,5 +212,4 @@ by field. Per snapshot:
   `<haltOnFailure>true</haltOnFailure>`, explicitly overrides the command line, so a violated
   ArchUnit rule or coverage rule stops the build as a tool error. Maven 3 cannot resolve a
   `test-jar` dependency on another module in the `test` phase; such reactors fail as they would with
-  `mvn test` (a `verify` build packages them first). Gradle multi-project builds still read only the
-  root project's reports (see [Slice 1](slice-1-what-is-deliberately-not-included.md)).
+  `mvn test` (a `verify` build packages them first).

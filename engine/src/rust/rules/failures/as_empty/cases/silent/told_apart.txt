@@ -1,0 +1,177 @@
+== the failure is passed on and the default means no row
+pub async fn customer_for(billing: &Billing, email: &str) -> Result<Customer, Error> {
+    match billing.find_customer(email).await? {
+        Some(customer) => Ok(customer),
+        None => billing.create_customer(email).await,
+    }
+}
+== a default after the question mark
+pub async fn seed(pool: &PgPool) -> sqlx::Result<()> {
+    let users: i64 = sqlx::query_scalar("SELECT count FROM totals").fetch_optional(pool).await?.unwrap_or(0);
+    if users == 0 {
+        sqlx::query("INSERT INTO totals VALUES (1)").execute(pool).await?;
+    }
+    Ok(())
+}
+== only not found becomes nothing
+pub async fn signing_key(db: &Connection) -> Result<Key, Error> {
+    match db.get_key_by_name("jwt").await {
+        Ok(key) => Ok(key),
+        Err(Error::NotFound) => {
+            let fresh = Key::generate();
+            db.create_key("jwt", &fresh).await?;
+            Ok(fresh)
+        }
+        Err(error) => Err(error),
+    }
+}
+== a guard asks for not found
+pub async fn signing_key(db: &Connection) -> Result<Key, Error> {
+    let found = match db.get_key_by_name("jwt").await {
+        Ok(key) => Some(key),
+        Err(error) if error.is_not_found() => None,
+        Err(error) => return Err(error),
+    };
+    match found {
+        Some(key) => Ok(key),
+        None => db.create_key("jwt", &Key::generate()).await,
+    }
+}
+== the option is turned into a failure
+pub async fn revoke(keys: &Keys, user: i64) -> Result<(), Error> {
+    let active = keys.find_active(user).await.ok().ok_or(Error::Unavailable)?;
+    for key in active {
+        keys.revoke(key.id).await?;
+    }
+    Ok(())
+}
+== nothing found stops the work without a claim
+pub async fn revoke(keys: &Keys, user: i64) -> Result<(), Error> {
+    let Ok(active) = keys.find_active(user).await else {
+        return Err(Error::Unavailable);
+    };
+    for key in active {
+        keys.revoke(key.id).await?;
+    }
+    Ok(())
+}
+== a flag keeps the failure
+pub async fn revoke(keys: &Keys, user: i64) -> Result<Outcome, Error> {
+    let mut complete = true;
+    let active = keys.find_active(user).await.unwrap_or_else(|_| {
+        complete = false;
+        Vec::new()
+    });
+    for key in active {
+        keys.revoke(key.id).await?;
+    }
+    Ok(Outcome { complete })
+}
+== another source is asked
+pub async fn revoke(keys: &Keys, backup: &Keys, user: i64) -> Result<(), Error> {
+    let active = match keys.find_active(user).await {
+        Ok(active) => active,
+        Err(_) => backup.find_active(user).await?,
+    };
+    for key in active {
+        keys.revoke(key.id).await?;
+    }
+    Ok(())
+}
+== the read answers with an Option and cannot fail
+pub async fn sign_out(sessions: &Sessions, user: i64) -> Result<(), Error> {
+    for id in ids_in_memory(user).await.unwrap_or_default() {
+        sessions.revoke(id).await?;
+    }
+    Ok(())
+}
+async fn ids_in_memory(user: i64) -> Option<Vec<i64>> {
+    INDEX.read().await.get(&user).cloned()
+}
+== nothing shows whether the read can fail
+pub async fn sign_out(sessions: &Sessions, user: i64) -> Result<(), Error> {
+    for id in sessions.ids_of.get_ids(user).await.unwrap_or_default() {
+        sessions.revoke(id).await?;
+    }
+    Ok(())
+}
+== the handler asks what the failure was
+pub async fn signing_key(db: &Connection) -> Result<Key, Error> {
+    match db.get_key_by_name("jwt").await {
+        Ok(key) => Ok(key),
+        Err(error) => match error {
+            Error::NotFound => db.create_key("jwt", &Key::generate()).await,
+            _ => Err(error),
+        },
+    }
+}
+== the failure is sent to whoever waits for the answer
+pub async fn run(orders: &Orders, answers: &Sender<Result<Order, Error>>, id: i64) -> Result<(), Error> {
+    match orders.get_order(id).await {
+        Ok(order) => answers.send(Ok(order)).await?,
+        Err(error) => answers.send(Err(error)).await?,
+    }
+    Ok(())
+}
+== each of the three answers has an arm
+pub async fn customer_for(billing: &Billing, email: &str) -> Result<Customer, Error> {
+    match billing.find_customer(email).await {
+        Ok(Some(customer)) => Ok(customer),
+        Ok(None) => billing.create_customer(email).await,
+        Err(error) => Err(error),
+    }
+}
+== nothing found is told to the caller
+pub async fn remove(teams: &Teams, id: i64) -> Result<(), Error> {
+    let Some(team) = teams.find_team(id).await.ok().flatten() else {
+        return Err(Error::NotFound);
+    };
+    teams.delete_team(team.id).await?;
+    Ok(())
+}
+== an empty list is told to the caller
+pub async fn sign_out(sessions: &Sessions, user: i64) -> Result<(), Error> {
+    let open = sessions.list_for_user(user).await.ok().unwrap_or_default();
+    if open.is_empty() {
+        return Err(Error::NoSessions);
+    }
+    for session in open {
+        sessions.revoke(session.id).await?;
+    }
+    Ok(())
+}
+== rusqlite names the missing row
+## rusqlite = "0.32"
+pub fn tag_id(conn: &rusqlite::Connection, name: &str) -> rusqlite::Result<i64> {
+    match conn.query_row("SELECT id FROM tags WHERE name = ?1", [name], |row| row.get(0)) {
+        Err(rusqlite::Error::QueryReturnedNoRows) => {
+            conn.execute("INSERT INTO tags (name) VALUES (?1)", [name])?;
+            Ok(conn.last_insert_rowid())
+        }
+        answer => answer,
+    }
+}
+== the default is for a column and the query is passed on
+## rusqlite = "0.32"
+pub fn seed(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
+    let users: i64 = conn.query_row("SELECT SUM(n) FROM users", [], |row| Ok(row.get(0).unwrap_or(0)))?;
+    if users == 0 {
+        conn.execute("INSERT INTO users (n) VALUES (1)", [])?;
+    }
+    Ok(())
+}
+== the result is held, and the failure is asked about next
+## rusqlite = "0.32"
+pub fn seed(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
+    let existing = conn.query_row("SELECT id FROM checkpoints", [], |row| row.get::<_, i64>(0));
+    if existing.is_ok() {
+        return Ok(());
+    }
+    if let Err(error) = existing {
+        if !matches!(error, rusqlite::Error::QueryReturnedNoRows) {
+            return Err(error);
+        }
+    }
+    conn.execute("INSERT INTO checkpoints (id) VALUES (1)", [])?;
+    Ok(())
+}

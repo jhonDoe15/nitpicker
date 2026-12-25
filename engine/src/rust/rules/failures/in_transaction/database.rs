@@ -131,9 +131,14 @@ fn names_only_postgres(view: &View) -> bool {
 
 pub fn is_postgres(view: &View, form: Form) -> bool {
     let model = model_of(view.file);
-    if !is_checked(view, &model, form) {
-        return false;
-    }
-    let databases = databases(&model);
-    databases.iter().all(|database| *database == Database::Postgres) || names_only_postgres(view)
+    is_checked(view, &model, form) && speaks_to_postgres(view, &model)
+}
+
+fn speaks_to_postgres(view: &View, model: &Model) -> bool {
+    databases(model).iter().all(|database| *database == Database::Postgres) || names_only_postgres(view)
+}
+
+pub fn runs_on_postgres(view: &View) -> bool {
+    let model = model_of(view.file);
+    !databases(&model).is_empty() && speaks_to_postgres(view, &model)
 }

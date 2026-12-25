@@ -1,4 +1,4 @@
-import { closeSync, openSync, readFileSync, writeSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
 import type { TreeListing } from '../project-files-types.mts';
 
@@ -48,7 +48,7 @@ export function seededTree(top: string): TreeListing | undefined {
   return source.seeded.top === top ? source.seeded.tree : undefined;
 }
 
-function writeRecords(handle: number, top: string, tree: TreeListing): void {
+function seedText(top: string, tree: TreeListing): string {
   const lists: [string, Iterable<string>][] = [
     ['top', [top]],
     ['file', tree.files],
@@ -56,11 +56,9 @@ function writeRecords(handle: number, top: string, tree: TreeListing): void {
     ['submodule', tree.submodules],
     ['gitPath', tree.gitPaths],
   ];
-  for (const [kind, values] of lists) {
-    for (const value of values) {
-      writeSync(handle, `${JSON.stringify({ kind, value })}\n`);
-    }
-  }
+  return lists
+    .flatMap(([kind, values]) => [...values].map((value) => `${JSON.stringify({ kind, value })}\n`))
+    .join('');
 }
 
 export function writeTreeSeed(
@@ -68,11 +66,6 @@ export function writeTreeSeed(
   tree: TreeListing,
   file: string,
 ): Record<string, string> {
-  const handle = openSync(file, 'w');
-  try {
-    writeRecords(handle, top, tree);
-  } finally {
-    closeSync(handle);
-  }
+  writeFileSync(file, seedText(top, tree));
   return { [SEEDED_TREE_VARIABLE]: file };
 }

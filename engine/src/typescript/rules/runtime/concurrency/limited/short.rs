@@ -10,6 +10,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 const SAME_OR_FEWER: [&str; 6] = ["filter", "map", "sort", "toSorted", "reverse", "toReversed"];
 const GROWS: [&str; 3] = ["push", "unshift", "splice"];
 const MAX_STEPS: usize = 6;
+const MOST_AT_ONCE: f64 = 100.0;
 
 fn is_written_list(value: Node) -> bool {
     let value = skipped(value);
@@ -100,16 +101,37 @@ fn declaration_name<'v>(env: &Env<'_, '_, 'v>, node: Node<'v>) -> Option<Node<'v
     Some(node).filter(|node| node.is("Identifier")).and_then(|node| env.first_def(node)).map(|definition| definition.name)
 }
 
-fn limits<'v>(env: &Env<'_, '_, 'v>, test: Node<'v>, list: &List<'_, 'v>) -> bool {
+/// The number a constant of another file is set to, when it is written there without names.
+fn imported_number(module: Module, target: Node) -> Option<f64> {
+    if !target.is("Identifier") && !target.is("MemberExpression") {
+        return None;
+    }
+    let mut number = None;
+    declaration_of(module, target, &mut |declared| {
+        let Declared::Here(place, definition) = declared else { return };
+        let written = constant_value(definition).map(skipped).filter(|value| place.imported && !walk(*value, |_| false).into_iter().any(|part| part.is("Identifier")));
+        number = written.and_then(|value| Env { scopes: place.scopes, source: "" }.constant_number(Some(value)));
+    });
+    number
+}
+
+fn is_large<'v>(env: &Env<'_, '_, 'v>, module: Module, most: Node<'v>, operator: &str) -> bool {
+    let Some(named) = env.resolve_constant(Some(skipped(most))) else { return false };
+    let value = env.constant_number(Some(named)).or_else(|| imported_number(module, named));
+    let allowed = if operator.ends_with('=') { MOST_AT_ONCE + 1.0 } else { MOST_AT_ONCE };
+    value.is_some_and(|value| value > allowed)
+}
+
+fn limits<'v>(env: &Env<'_, '_, 'v>, module: Module, test: Node<'v>, list: &List<'_, 'v>) -> bool {
     let (Some(left), Some(right), Some(operator)) = (test.node("left"), test.node("right"), test.text("operator")) else { return false };
     if test.is("LogicalExpression") {
-        return operator == "||" && (limits(env, left, list) || limits(env, right, list));
+        return operator == "||" && (limits(env, module, left, list) || limits(env, module, right, list));
     }
     let (size, most) = if operator.starts_with('>') { (left, right) } else { (right, left) };
     let of_list = size.is("MemberExpression")
         && member_name(size).as_deref() == Some("length")
         && size.node("object").is_some_and(|object| env.text(object) == list.text && declaration_name(env, root_of(object)) == declaration_name(env, list.root));
-    test.is("BinaryExpression") && [">", ">=", "<", "<="].contains(&operator.as_ref()) && of_list && Fixed { env }.count_of(Some(most)) && !is_small(most)
+    test.is("BinaryExpression") && [">", ">=", "<", "<="].contains(&operator.as_ref()) && of_list && Fixed { env }.count_of(Some(most)) && !is_small(most) && !is_large(env, module, most, &operator)
 }
 
 fn replaces(env: &Env, target: Node, list: &List) -> bool {
@@ -146,13 +168,13 @@ fn earlier(at: Node) -> Vec<Node> {
     found
 }
 
-pub fn is_checked_size<'v>(env: &Env<'_, '_, 'v>, collection: Node<'v>, at: Node<'v>) -> bool {
+pub fn is_checked_size<'v>(env: &Env<'_, '_, 'v>, module: Module, collection: Node<'v>, at: Node<'v>) -> bool {
     let node = list_of(collection);
     let list = List { text: env.text(node), root: root_of(node) };
     let before = earlier(at);
     let is_check = |node: &Node<'v>| {
         let parts = node.node("test").zip(node.node("consequent")).filter(|_| node.is("IfStatement"));
-        parts.is_some_and(|(test, consequent)| exits(consequent) && limits(env, test, &list))
+        parts.is_some_and(|(test, consequent)| exits(consequent) && limits(env, module, test, &list))
     };
     let Some(check) = before.iter().rposition(is_check) else { return false };
     !before[check + 1..].iter().any(|node| walk(*node, |_| false).into_iter().any(|part| writes(env, part, &list)))
