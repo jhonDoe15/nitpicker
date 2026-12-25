@@ -1,0 +1,225 @@
+=== only_a_log_line_follows
+export class PostController {
+  async remove(@Param('id') id: string, @Res() res: Response) {
+    if (!(await this.posts.exists(id))) {
+      res.status(404).json({ error: 'Not found' });
+    }
+    this.logger.log(`remove ${id} answered`);
+  }
+}
+=== only_the_log_of_the_request_follows
+export async function status(request, reply) {
+  if (!ready) {
+    reply.code(503).send({ error: 'Starting' });
+  }
+  request.log.info('status answered');
+}
+=== only_metrics_follow
+export function check(req, res) {
+  if (!ready) {
+    res.status(503).end('Starting');
+  }
+  checks.inc();
+  duration.observe(performance.now() - req.startedAt);
+}
+=== only_clean_up_follows
+export async function query(req, res) {
+  const client = await pool.connect();
+  const timer = setTimeout(() => client.cancel(), 1000);
+  if (!req.body.sql) {
+    res.status(400).json({ error: 'No query' });
+  }
+  clearTimeout(timer);
+  client.release();
+}
+=== the_temporary_upload_is_removed
+export async function upload(req, res) {
+  if (!isImage(req.file)) {
+    res.status(415).json({ error: 'No image' });
+  }
+  await fs.unlink(req.file.path);
+}
+=== a_removed_file_can_be_the_work
+export async function removeReport(req, res) {
+  if (!req.user.isAdmin) {
+    res.status(403).json({ error: 'Not allowed' }); //~ if res response
+  }
+  await fs.unlink(path.join(REPORTS, req.params.name));
+}
+=== the_connection_is_dropped
+export function collect(req, res) {
+  req.on('data', (chunk) => {
+    size += chunk.length;
+    if (size > LIMIT) {
+      res.status(413).end('Too large');
+    }
+    req.destroy();
+  });
+}
+=== a_destroyed_record_is_work
+export async function removeUser(req, res) {
+  const user = await User.findByPk(req.params.id);
+  if (user.id !== req.user.id) {
+    res.status(403).json({ error: 'Not allowed' }); //~ if res response
+  }
+  await user.destroy();
+}
+=== the_answer_is_only_closed
+export function finish(req, res) {
+  if (req.query.verbose) {
+    res.send(details);
+  }
+  res.end();
+}
+=== only_a_value_is_computed
+export function show(req, res) {
+  if (!req.query.page) {
+    res.status(400).json({ error: 'Page is missing' });
+  }
+  const page = req.query.page - 1;
+  return page;
+}
+=== a_changed_request_is_work
+export function readTenant(req, res) {
+  if (!req.headers['x-tenant']) {
+    res.status(400).json({ error: 'Tenant is missing' }); //~ if res response
+  }
+  req.tenant = req.headers['x-tenant'];
+}
+=== clean_up_does_not_hide_the_work_after_it
+export async function query(req, res) {
+  const client = await pool.connect();
+  if (!req.body.sql) {
+    res.status(400).json({ error: 'No query' }); //~ if res response
+  }
+  client.release();
+  await history.add(req.body.sql);
+}
+=== the_other_branch_cannot_be_the_same_request
+export async function handler(req, res) {
+  if (req.method === 'GET') {
+    res.json(await posts.list());
+  }
+  if (req.method === 'POST') {
+    res.json(await posts.create(req.body));
+  }
+}
+=== an_answer_for_every_other_method_follows
+export async function handler(req, res) {
+  if (req.method === 'GET') {
+    res.json(await posts.list()); //~ if res response
+  }
+  if (req.method === 'POST') {
+    res.json(await posts.create(req.body)); //~ if res response
+  }
+  res.status(405).end('Method not allowed');
+}
+=== two_changes_in_one_request_answer_twice
+export async function updateMe(req, res) {
+  const { email, phone } = req.body;
+  if (email) {
+    await users.setEmail(req.user.id, email);
+    res.json({ ok: true }); //~ if res response
+  }
+  if (phone) {
+    await users.setPhone(req.user.id, phone);
+    res.json({ ok: true });
+  }
+}
+=== the_opposite_condition_holds_the_rest
+export async function update(req, res) {
+  const user = await users.find(req.params.id);
+  if (!user) {
+    res.status(404).json({ error: 'Not found' });
+  }
+  if (user) {
+    await users.update(user.id, req.body);
+    res.json({ ok: true });
+  }
+}
+=== the_opposite_condition_is_part_of_a_longer_one
+export async function update(req, res) {
+  const user = await users.find(req.params.id);
+  if (!user) {
+    res.status(404).json({ error: 'Not found' });
+  }
+  if (user && req.body.name) {
+    await users.rename(user.id, req.body.name);
+    res.json({ ok: true });
+  }
+}
+=== the_opposite_condition_is_a_logical_expression
+export async function update(req, res) {
+  const user = await users.find(req.params.id);
+  if (!user) {
+    res.status(404).json({ error: 'Not found' });
+  }
+  user && (await users.update(user.id, req.body));
+}
+=== the_same_condition_ends_the_function_later
+export async function update(req, res) {
+  const user = await users.find(req.params.id);
+  if (!user) {
+    res.status(404).json({ error: 'Not found' });
+  }
+  logger.info('looked up', req.params.id);
+  if (!user) return;
+  await users.update(user.id, req.body);
+}
+=== a_condition_that_changed_in_between_holds_nothing_back
+export async function update(req, res) {
+  let user = await users.find(req.params.id);
+  if (!user) {
+    res.status(404).json({ error: 'Not found' }); //~ if res response
+  }
+  user = await users.create(req.body);
+  if (user) {
+    res.json(user);
+  }
+}
+=== a_flag_holds_the_rest
+export async function update(req, res) {
+  let refused = false;
+  if (!isValid(req.body)) {
+    res.status(400).json({ error: 'Invalid' });
+    refused = true;
+  }
+  if (!refused) {
+    await users.update(req.user.id, req.body);
+  }
+}
+=== a_flag_ends_the_function
+export async function update(req, res) {
+  let refused = false;
+  if (!isValid(req.body)) {
+    refused = true;
+    res.status(400).json({ error: 'Invalid' });
+  }
+  if (refused) return;
+  await users.update(req.user.id, req.body);
+}
+=== the_open_answer_is_checked_before_the_rest
+export async function update(req, res) {
+  if (!isValid(req.body)) {
+    res.status(400).json({ error: 'Invalid' });
+  }
+  if (res.headersSent) return;
+  await users.update(req.user.id, req.body);
+}
+=== an_unrelated_condition_holds_nothing_back
+export async function update(req, res) {
+  if (!isValid(req.body)) {
+    res.status(400).json({ error: 'Invalid' }); //~ if res response
+  }
+  if (req.body.name) {
+    await users.rename(req.user.id, req.body.name);
+  }
+}
+=== a_function_that_is_only_defined_afterwards
+export function open(req, res) {
+  if (!req.query.id) {
+    res.status(400).json({ error: 'Id is missing' });
+  }
+  const load = () => posts.find(req.query.id);
+  return load;
+}

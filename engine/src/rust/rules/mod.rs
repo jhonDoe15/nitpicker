@@ -1,13 +1,17 @@
 //! The built-in Rust rules: forms of the shared design rules rules from bugs fixed in the engine, and rules on
 //! code the language has a simpler form for.
+pub mod clients;
 pub mod crates;
 pub mod dropped;
+pub mod files;
 pub mod flags;
 pub mod honesty;
 pub mod http;
 pub mod images;
 pub mod locks;
 pub mod loops;
+#[cfg(test)]
+mod marked;
 pub mod memory;
 pub mod order;
 pub mod per_item;
@@ -64,6 +68,8 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(tokio::unflushed::UnflushedAsyncWriter),
         Box::new(tokio::select::CancelUnsafeSelect::default()),
         Box::new(unused::UnusedPublicItem::default()),
+        Box::new(files::UnbufferedFileIo::default()),
+        Box::new(clients::HttpClientPerCall::default()),
         Box::new(dropped::SilentErrorDrop::default()),
     ];
     rules.extend(locks::rules());

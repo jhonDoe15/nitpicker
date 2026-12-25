@@ -73,7 +73,7 @@ implemented there: `readChangedLines` in `core/diff/git/repository/git.mts`, app
   baseline it. A line whose only change is formatting (a Prettier run: whitespace, line breaks,
   quotes, semicolons, trailing commas, arrow parentheses), or that git shows as deleted and
   re-added because code went in above it, is not a changed line (see "Changed lines" in
-  `docs/internals.md`), so running the formatter over a legacy file does not promote its findings.
+  `docs/internals/core.md`), so running the formatter over a legacy file does not promote its findings.
 - Scope is rule-level, not tool-wide: only rules marked `strict` in the preset promote, so
   descriptive metrics (CRAP, duplication) keep their delta logic.
 

@@ -92,3 +92,21 @@ pub fn runs_once(view: &View, around: u32, call: u32) -> bool {
         false
     })
 }
+
+fn jumps(view: &View, statement: u32) -> Option<&'static str> {
+    let inner = view.children(statement).first().copied().filter(|_| view.kind(statement) == "expression_statement");
+    let kind = view.kind(inner.unwrap_or(statement));
+    ["return_expression", "break_expression"].into_iter().find(|jump| kind == *jump)
+}
+
+pub fn jump_after(view: &View, at: u32) -> Option<&'static str> {
+    let parent = view.parent(at)?;
+    if view.kind(parent) == "return_expression" {
+        return Some("return_expression");
+    }
+    if view.kind(parent) != "block" {
+        return None;
+    }
+    let later = view.children(parent).iter().skip_while(|statement| **statement != at);
+    later.filter_map(|statement| jumps(view, *statement)).next()
+}
