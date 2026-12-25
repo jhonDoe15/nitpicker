@@ -1,6 +1,7 @@
 use crate::behaviours::{Answer, for_crate_of};
+use crate::rust::is_test;
 use crate::rust::rules::crates::{model_of, resolved};
-use crate::rust::rules::support::{View, attributes, callee};
+use crate::rust::rules::support::{View, attributes, callee, in_test};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -144,6 +145,11 @@ pub fn in_a_browser(view: &View, node: u32) -> bool {
     std::iter::successors(Some(node), |at| view.parent(*at)).any(|item| {
         attributes(view, item).iter().any(|one| one.contains("cfg(") && one.contains("wasm") && !one.contains("not("))
     })
+}
+
+pub fn in_test_code(view: &View, node: u32) -> bool {
+    in_test(view, node)
+        || std::iter::successors(Some(node), |at| view.parent(*at)).any(|item| is_test(&attributes(view, item)))
 }
 
 pub fn message(kind: Kind, path: &str) -> String {

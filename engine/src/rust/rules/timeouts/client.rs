@@ -1,6 +1,6 @@
 use super::flow::Flow;
 use super::limits::{Limits, named, wrapped};
-use super::site::{Kind, Sites, built, in_a_browser, mentions, message};
+use super::site::{Kind, Sites, built, in_a_browser, in_test_code, mentions, message};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::support::{View, callee, calls, in_test, outer_function, report};
@@ -133,7 +133,7 @@ fn waiting(view: &View, call: u32, message: String) -> impl Iterator<Item = Wait
 fn check(view: &View, out: &mut Vec<Finding>) -> Vec<Waiting> {
     let sites = Sites::of(view);
     let calls = view.all().filter(|node| view.kind(*node) == "call_expression");
-    let found = calls.filter_map(|call| Some((call, sites.site(call)?))).filter(|(call, _)| !in_test(view, *call));
+    let found = calls.filter_map(|call| Some((call, sites.site(call)?))).filter(|(call, _)| !in_test_code(view, *call));
     let mut found: Vec<(u32, (Kind, String))> = found.collect();
     if found.is_empty() {
         return Vec::new();

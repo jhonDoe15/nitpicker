@@ -29,7 +29,7 @@ fn is_it(view: &View, node: u32, touch: u32) -> bool {
     true
 }
 
-fn waiting(view: &View, node: u32, touch: u32) -> bool {
+pub fn waiting(view: &View, node: u32, touch: u32) -> bool {
     let mut at = touch;
     let mut waits = true;
     while at != node {

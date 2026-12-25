@@ -125,6 +125,11 @@ async fn read(u: &str) -> R { reqwest::get(u).await }
 mod tests { async fn f() { timeout(LIMIT, read(U)).await } }
 ";
     expect("tested", tested, &[2]);
+    let before = "
+async fn read(u: &str) -> R { reqwest::get(u).await }
+async fn all() { let a = read(U).await; timeout(LIMIT, save(a)).await }
+";
+    expect("before", before, &[2]);
     let namesakes = [
         ("src/lib.rs", "mod a;\nmod b;\n"),
         ("src/a.rs", "pub async fn read(u: &str) -> R { reqwest::get(u).await }\n"),

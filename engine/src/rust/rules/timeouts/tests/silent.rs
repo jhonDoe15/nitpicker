@@ -168,3 +168,26 @@ fn a_channel_behind_a_timeout_layer() {
     let dialed = "async fn f(a: String) { let e = tonic::transport::Endpoint::from_shared(a)?; let dial = Dial::new(e.uri()); dial.connect().await }\n";
     quiet("dialed", dialed);
 }
+
+#[test]
+fn futures_that_are_collected_and_then_limited() {
+    let source = "
+async fn read(u: String) { reqwest::get(u).await; }
+async fn all(us: &[String]) {
+    let reads = us.iter().map(|u| read(u.clone())).collect::<JoinSet<_>>();
+    timeout(LIMIT, reads.join_all()).await;
+}
+async fn load(u: String) { reqwest::get(u).await; }
+async fn some(us: &[String]) {
+    let mut set = JoinSet::new();
+    for u in us { set.spawn(load(u.clone())); }
+    timeout(LIMIT, set.join_all()).await;
+}
+";
+    quiet("collected", source);
+}
+
+#[test]
+fn a_statement_that_only_tests_run() {
+    quiet("statement", "fn f() {\n    #[cfg(test)]\n    let a = ureq::get(U).call();\n}\n");
+}
