@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fieldAt } from '../scripts/json/fields.mts';
+import { moduleImports } from '../scripts/typescript/module-graph.mts';
 import { listOf, parseJson, textOf } from '../shared/values/readers.mts';
 import { PAGE_IDS as UNTYPED_PAGE_IDS } from '../shared/reference/pages.mts';
 import { REFERENCE_DATA_DIRECTORY as UNTYPED_DATA_DIRECTORY } from '../shared/reference/store.mts';
@@ -36,6 +37,7 @@ const GENERATOR_ONLY_PATH = new RegExp(
     '^languages/[^/]+/reference/',
     '^languages/[^/]+/reference-source\\.mts$',
     '^core/languages/reference-sources\\.mts$',
+    '^core/fix/status/fix-status\\.mts$',
     '^languages/python/ruff/ruff-rules\\.json$',
     '^languages/java/gradle/rulesets/',
   ].join('|'),
@@ -178,6 +180,13 @@ describe('npm package contents', () => {
       fieldAt(manifest, 'scripts', 'prepack'),
       'replay new prepack steps in the listing hook',
     ).toBe(PREPACK);
+  });
+  it('ships every module that a shipped module imports', () => {
+    const modules = [...packedFiles].filter((file) =>
+      /^(?:core|shared|languages)\/.*js$/u.test(file),
+    );
+    const imports = moduleImports(packedCopy(), modules);
+    expect(imports.filter(({ target }) => !packedFiles.has(target))).toEqual([]);
   });
   it('fails when a runtime file is omitted from files', () => {
     const files = new Set(['package.json']);

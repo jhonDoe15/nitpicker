@@ -7,10 +7,10 @@ import {
   scope,
   sourceFile,
   type Loose,
-} from '../../spring-test-facts.mts';
+} from '../../test-support/spring-test-facts.mts';
 import { COLUMN_RULES } from '../columns.mts';
 import { ENTITY_RULES } from '../entities.mts';
-import { annotation, imported, reportedBy } from './data-findings.mts';
+import { annotation, imported, reportedBy } from './test-support/data-findings.mts';
 
 const PERSISTENCE = 'jakarta.persistence';
 const ENTITY = `${PERSISTENCE}.Entity`;

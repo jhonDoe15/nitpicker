@@ -37,6 +37,22 @@ describe('scriptCheckFindings', () => {
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
   });
 
+  it('knows an undefined variable again by its name, whatever client module leads there', () => {
+    const rowOf = (subject: string, client: string) => ({
+      rule: 'undefined-client-env',
+      file: 'src/api.ts',
+      line: 3,
+      message: `undefined in the browser through ${client}`,
+      data: { subject },
+    });
+    const rows = [rowOf('API_URL', 'a.tsx'), rowOf('API_URL', 'b.tsx'), rowOf('KEY', 'a.tsx')];
+    const [first, renamed, other] = rows.map(
+      (row) => scriptCheckFindings(REQUEST, answering({ findings: [row] }))[0]?.identity,
+    );
+    expect(renamed).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
   it('knows a skipped request rule by its place, whatever the message says', () => {
     const row = { ...ROW, rule: 'skipped-request-validation', file: 'src/order.ts' };
     const rows = [

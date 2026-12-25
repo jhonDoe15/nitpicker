@@ -1,6 +1,6 @@
 import { afterAll } from 'vitest';
 import { rule } from '../../rules/concurrency/unbounded-fan-out.mts';
-import { typedProject } from './typed-project.mts';
+import { typedProject } from './test-support/typed-project.mts';
 
 const ESM = { type: 'module', dependencies: { 'p-map': '^7.0.0' } };
 const IMPORT = "import pMap from 'p-map';\n";
