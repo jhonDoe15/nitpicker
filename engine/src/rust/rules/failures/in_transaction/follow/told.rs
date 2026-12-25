@@ -52,6 +52,28 @@ fn is_handed_over(file: &File, value: u32) -> bool {
         })
 }
 
+fn is_a_value(file: &File, node: u32) -> Option<bool> {
+    let view = &file.view;
+    let mut at = node;
+    while let Some(outer) = view.parent(at) {
+        match view.kind(outer) {
+            "function_item" => return Some(view.field(outer, "return_type").is_some()),
+            "closure_expression" | "async_block" => return None,
+            "expression_statement" if !file.is_tail(outer) => return Some(false),
+            "block" if !file.is_tail(at) => return Some(false),
+            "expression_statement"
+            | "block"
+            | "if_expression"
+            | "else_clause"
+            | "match_arm"
+            | "match_block"
+            | "match_expression" => at = outer,
+            _ => return Some(true),
+        }
+    }
+    Some(false)
+}
+
 pub fn answers(file: &File, node: u32, choice: &Choice) -> bool {
     let view = &file.view;
     let leaves = |branch: u32| {
@@ -62,11 +84,10 @@ pub fn answers(file: &File, node: u32, choice: &Choice) -> bool {
                     && ["panic", "bail", "unreachable", "anyhow::bail"].iter().any(|name| text.starts_with(name))
         })
     };
-    let is_statement = view.parent(node).is_some_and(|outer| view.kind(outer) == "expression_statement");
-    let is_used = !is_statement || view.parent(node).is_some_and(|outer| file.is_tail(outer));
+    let is_used = is_a_value(file, node);
     let gives = |branch: u32| {
-        let is_call = |tail: u32| view.kind(tail) == "call_expression";
-        is_used && tail_values(file, branch).into_iter().any(|tail| !is_call(tail) && value_of(file, tail).is_some())
+        let is_given = |tail: u32| is_used.unwrap_or(view.kind(tail) != "call_expression");
+        tail_values(file, branch).into_iter().any(|tail| is_given(tail) && value_of(file, tail).is_some())
     };
     choice.failed.iter().flatten().any(|branch| leaves(*branch) || gives(*branch))
 }

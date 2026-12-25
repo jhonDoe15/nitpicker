@@ -182,3 +182,22 @@ fn a_statement_built_from_no_text_in_sight_counts_as_a_write() {
         assert_eq!(found(&body), [2], "{statement}");
     }
 }
+
+#[test]
+fn a_statement_named_before_it_runs_is_read_where_it_is_written() {
+    for (written, lines) in [
+        ("let query = format!(\"SET LOCAL app.shop = '{shop}'\");", vec![]),
+        ("let query = \"SELECT 1\";", vec![]),
+        ("let text = format!(\"SELECT {column}\");\n    let query = sqlx::AssertSqlSafe(text);", vec![]),
+        ("let query = format!(\"DELETE FROM {table}\");", vec![2]),
+        ("let query = format!(\"{verb} orders\");", vec![2]),
+        ("let mut query = String::from(\"SELECT 1\");\n    query = other;", vec![2]),
+        ("let query = String::from(query);", vec![2]),
+    ] {
+        let body = format!(
+            "async fn f(pool: &PgPool) -> Result<()> {{\n    let mut tx = pool.begin().await?;\n    {written}\n    \
+             sqlx::query(&query).execute(&mut *tx).await?;\n    Ok(())\n}}\n"
+        );
+        assert_eq!(found(&body), lines, "{written}");
+    }
+}

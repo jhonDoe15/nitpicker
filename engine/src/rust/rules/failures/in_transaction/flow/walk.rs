@@ -178,6 +178,10 @@ impl Walker<'_, '_> {
             let unless = flows.iter().flat_map(|flow| flow.unless.clone()).collect();
             return self.closed(&flows, unless);
         }
+        self.either(&flows)
+    }
+
+    pub fn either(&self, flows: &[Flow]) -> Flow {
         let open: Vec<&Flow> = flows.iter().filter(|flow| !flow.leaves()).collect();
         let is_sure = !open.is_empty() && open.iter().all(|flow| !flow.unless.is_empty());
         let unless = match open.as_slice() {
@@ -185,18 +189,33 @@ impl Walker<'_, '_> {
             _ if is_sure => vec![Doubt::Each(open.iter().map(|flow| flow.unless.clone()).collect())],
             _ => Vec::new(),
         };
-        self.closed(&flows, unless)
+        self.closed(flows, unless)
     }
 
     fn closed(&self, flows: &[Flow], unless: Vec<Doubt<u32>>) -> Flow {
         let stops = flows.iter().all(|flow| flow.stops);
         let reached = |flow: &&Flow| flow.commit.is_some() || flow.returns;
-        let first = flows.iter().filter(reached).min_by_key(|flow| flow.waits_for_a_statement());
-        if let Some(first) = first {
-            return Flow { stops, ..first.clone() };
+        let ways: Vec<&Flow> = flows.iter().filter(reached).collect();
+        if let Some(first) = ways.iter().min_by_key(|flow| flow.waits_for_a_statement()) {
+            let unless = match ways.as_slice() {
+                [_, _, ..] if ways.iter().all(|flow| !flow.unless.is_empty()) => {
+                    vec![Doubt::Each(ways.iter().map(|flow| flow.unless.clone()).collect())]
+                }
+                _ => first.unless.clone(),
+            };
+            return Flow { stops, unless, ..(*first).clone() };
         }
         let gives_error = flows.iter().any(|flow| flow.gives_error);
-        Flow { stops, gives_error, jump: flows.iter().find_map(|flow| flow.jump), unless, ..Flow::default() }
+        let jumping = flows.iter().filter(|flow| flow.jump.is_some()).min_by_key(|flow| flow.waits_for_a_statement());
+        let before_the_jump = jumping.map(|flow| flow.unless.clone()).unwrap_or_default();
+        Flow {
+            stops,
+            gives_error,
+            jump: jumping.and_then(|flow| flow.jump),
+            before_the_jump,
+            unless,
+            ..Flow::default()
+        }
     }
 }
 

@@ -47,6 +47,23 @@ export function* depthFirst<Node>(
   }
 }
 
+export function leafItems<Item>(
+  root: Item,
+  branches: (item: Item) => readonly Item[] | undefined,
+): Item[] {
+  const leaves: Item[] = [];
+  Array.from(
+    depthFirst(root, (item) => {
+      const next = branches(item);
+      if (next === undefined) {
+        leaves.push(item);
+      }
+      return next ?? [];
+    }),
+  );
+  return leaves;
+}
+
 function pushReversed<Node extends object>(pending: Node[], items: readonly Node[]): void {
   const [only] = items;
   if (items.length === 1 && only !== undefined) {

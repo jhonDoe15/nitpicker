@@ -39,7 +39,7 @@ type Guard = {
   readonly exit?: string | undefined;
   readonly branch?: MaybeStatement;
 };
-type Loop =
+export type Loop =
   | TSESTree.WhileStatement
   | TSESTree.DoWhileStatement
   | TSESTree.ForStatement
@@ -50,7 +50,7 @@ type Declaration =
   | TSESTree.FunctionDeclarationWithName
   | TSESTree.ClassDeclarationWithName;
 
-function isLoop(node: TSESTree.Node): node is Loop {
+export function isLoop(node: TSESTree.Node): node is Loop {
   return (
     node.type === AST_NODE_TYPES.WhileStatement ||
     node.type === AST_NODE_TYPES.DoWhileStatement ||

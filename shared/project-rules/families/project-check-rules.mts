@@ -6,6 +6,8 @@ export const PROJECT_CHECK_RULE_IDS = {
   serverActionWithoutAuth: 'server-action-without-auth',
   stalePropCopy: 'stale-prop-copy',
   lossyJsonType: 'lossy-json-type',
+  failedReadAsEmpty: 'failed-read-as-empty',
+  rescannedStreamText: 'rescanned-stream-text',
   skippedRequestValidation: 'skipped-request-validation',
   overwrittenOptionalSpread: 'overwritten-optional-spread',
   overwrittenMerge: 'overwritten-merge',
@@ -25,6 +27,41 @@ const SCRIPTS = {
 const IN_SCRIPTS = { check: 'structure', enforcedBy: SCRIPTS, reportOnly: true as const };
 
 const IN_TYPESCRIPT = { ...IN_SCRIPTS, enforcedBy: { ...SCRIPTS, javascript: false } };
+
+function failedReadAsEmptyRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a read whose failure becomes an empty value (`[]`, `{}`, `null`, `undefined`, `false`), and code that acts on "nothing found" there or in a caller of the helper that hands it on: a removal that is skipped before a success is claimed, a second thing that is made, or a stored value that is replaced; a value that is only shown, a failure that is thrown on, answered as a failure or told apart by a typed result, caches, files, browser storage, clean-ups that run again and stores that refuse a second one are left alone, and a log line alone does not excuse it',
+  };
+}
+
+function rescannedStreamTextRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a message that arrives in chunks is searched, copied or parsed again from its start for every chunk, where its length comes from the data (`Content-Length` or a field of 32 bits or more), whole JSON lines come from a child process, standard input, a socket or a file, or all of it is parsed until it is complete; messages held to a mebibyte or less, server-sent events, web responses, plain lines and parsers that do not show their source are left alone',
+  };
+}
+
+function overwrittenRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
+  return [
+    {
+      id: ids.overwrittenOptionalSpread,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: two optional spreads in one object set the same key to two parts of one condition, such as `gte` and `lte` or two `OR` lists, each under its own input, so that only the last one is left when both are given; inputs that the code shows cannot both be given, or whose case it handles, choices between values of one variable, plain values and test files are left alone',
+    },
+    {
+      id: ids.overwrittenMerge,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a key whose value is merged, changed, wrapped or meant to win over `x.key` is followed by a spread of `x` that sets the key again, so the value is thrown away, in objects and JSX elements; fallbacks, copies with nothing added, handlers that only pass the call on, other functions that get the value, keys taken out of `x` or set again, and test files are left alone',
+    },
+  ];
+}
 
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
@@ -58,18 +95,9 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       limit:
         'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
     },
-    {
-      id: ids.overwrittenOptionalSpread,
-      ...IN_SCRIPTS,
-      limit:
-        'report-only: two optional spreads in one object set the same key to two parts of one condition, such as `gte` and `lte` or two `OR` lists, each under its own input, so that only the last one is left when both are given; inputs that the code shows cannot both be given, or whose case it handles, choices between values of one variable, plain values and test files are left alone',
-    },
-    {
-      id: ids.overwrittenMerge,
-      ...IN_SCRIPTS,
-      limit:
-        'report-only: a key whose value is merged, changed, wrapped or meant to win over `x.key` is followed by a spread of `x` that sets the key again, so the value is thrown away, in objects and JSX elements; fallbacks, copies with nothing added, handlers that only pass the call on, other functions that get the value, keys taken out of `x` or set again, and test files are left alone',
-    },
+    failedReadAsEmptyRule(ids.failedReadAsEmpty),
+    rescannedStreamTextRule(ids.rescannedStreamText),
+    ...overwrittenRules(ids),
     {
       id: ids.importedStateChange,
       ...IN_SCRIPTS,

@@ -217,9 +217,8 @@ function reportCandidates(
     workerBindings: scope.workerBindings,
     types: scope.types,
   };
-  const blocked = (node: TSESTree.Node) => blockedContext(context, node, surroundings);
   for (const candidate of candidates) {
-    const direct = blocked(candidate.node);
+    const direct = blockedContext(context, candidate.node, surroundings);
     if (direct !== undefined) {
       reportBlocking(context, candidate, { found: direct, inHelper: false });
       continue;

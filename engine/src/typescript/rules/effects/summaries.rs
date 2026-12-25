@@ -156,4 +156,34 @@ impl State {
         let summary = self.summary(types, &function.handle(), MAX_HOPS);
         prefixed(&format!("{text}()"), &summary)
     }
+
+    /// The functions a call runs, or the one a reference names.
+    fn called_functions(&mut self, types: &mut Types, node: &At) -> Vec<String> {
+        if matches!(node.kind(), k::CALL_EXPRESSION | k::TAGGED_TEMPLATE_EXPRESSION) {
+            return self.resolve(types, node).and_then(|resolved| resolved.targets).unwrap_or_default();
+        }
+        let function = callee_declaration(types, node).and_then(|declaration| function_like(&declaration));
+        function.map(|function| function.handle()).into_iter().collect()
+    }
+
+    /// `methodsReached`: whether a function that `node` runs, or one it calls in turn, calls one of the methods.
+    pub fn reaches_method(&mut self, types: &mut Types, node: &At, methods: &[&str]) -> bool {
+        let mut reached: Vec<(String, usize)> = self.called_functions(types, node).into_iter().map(|function| (function, 0)).collect();
+        let mut at = 0;
+        while at < reached.len() {
+            let (function, level) = reached[at].clone();
+            at += 1;
+            for descriptor in self.descriptors(types, &function).iter() {
+                if descriptor.view.method.as_deref().is_some_and(|method| methods.contains(&method)) {
+                    return true;
+                }
+                for target in descriptor.targets.iter().flatten().filter(|_| level < MAX_HOPS) {
+                    if !reached.iter().any(|(known, _)| known == target) {
+                        reached.push((target.clone(), level + 1));
+                    }
+                }
+            }
+        }
+        false
+    }
 }

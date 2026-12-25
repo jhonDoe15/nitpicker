@@ -308,6 +308,12 @@ describe('config file', () => {
     expect(() => validateConfig({ layout: { sourceRoots: [root] } })).not.toThrow();
   });
 
+  it('accepts "." as a test root when the whole project is a source root too', () => {
+    expect(() =>
+      validateConfig({ layout: { sourceRoots: ['.'], testRoots: ['.'] } }),
+    ).not.toThrow();
+  });
+
   it('accepts the folders the duplicate scan skips, for every preset', () => {
     const duplicates = { skippedFolders: ['dist', 'generated'] };
     expect(ALL_PRESETS.map((preset) => validateConfig({ preset, duplicates }))).toEqual(

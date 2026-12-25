@@ -119,6 +119,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A value from `.json()` or `JSON.parse` never gets a type with a `Date`, `Map` or `Set` in it: declare the string or
   list that JSON holds and convert it where it is read, `{ ...raw, at: new Date(raw.at) }`
   (`structure/lossy-json-type`, report-only).
+- A message that arrives in chunks is searched only in the new chunk: keep the parts in a list and join them once when
+  it is complete, and keep arriving bytes in a list until there are enough (`structure/rescanned-stream-text`,
+  report-only).
 - A function never changes what another module exports (`settings.verbose = true`, `languages.sort()` on an
   imported list): export a function from the owning module that makes the change, or work on a copy
   (`structure/no-imported-state-change`, report-only).
@@ -136,8 +139,10 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A caught error, rejection reason or `error`/`cause` property of type `unknown` is not tested by truthiness (`if (error)`,
   `props.error || state.error`) or by `typeof e === 'object'` without `e !== null`, because code can throw `undefined`, `0` or
   `''`: keep a presence flag, or compare with `!== undefined` or `'cause' in error` (`nitpicker/no-falsy-error-check`).
-- A guard that sends a response or calls `next`/`callback` returns right after it (`return res.status(400).json(...)`,
-  `return next()`), so the code below does not run too (`nitpicker/no-send-without-return`).
+- A guard or `catch` that sends a response, calls `next`/`callback` or rejects returns right after it
+  (`return res.status(400).json(...)`, `return next()`), so the code below does not run too. A `return` in the callback of
+  an awaited `.catch(...)` leaves only the callback: check the result, or use `try`/`catch`
+  (`nitpicker/no-send-without-return`).
 - A `catch` in a request handler that answers with `{ error }` gives the status too (`NextResponse.json({ error }, {
 status: 500 })`, `res.status(500).json({ error })`): without one the failure is sent as `200 OK`. When 200 is meant,
   write `{ status: 200 }` (`nitpicker/no-error-response-without-status`).
@@ -245,8 +250,8 @@ Date(), 'yyyy-MM-dd')`, not cut out of `new Date().toISOString()`, which is the 
 - A page of rows has an order: `limit`/`offset`/`take`/`skip`, a Prisma `cursor` or SQL `LIMIT` comes with
   `orderBy` on a unique key (or a tie-breaker after a non-unique one), and `json_agg`/`array_agg` or
   Kysely `jsonArrayFrom` lists sort inside (`json_agg(t ORDER BY t.name)`) (`nitpicker/no-unordered-query`).
-  One row by its `id`, rows that are only counted, and a batch that the same function deletes (or updates so
-  that the query no longer finds it) need no order.
+  One row by its `id` or by a unique key declared on its Drizzle table, rows that are only counted, and a batch that
+  the same function deletes (or updates so that the query no longer finds it) need no order.
 - A runtime array in an SQL `in` list or a multi-row insert gets an empty check and a size bound: return early when
   it is empty, then send it as one parameter (`= any($1::uuid[])`) or split it with the project's chunking
   helper (`nitpicker/no-unbounded-query-array`). This holds for
@@ -528,7 +533,7 @@ a.startsWith(`${base}/`)`, `host === domain || host.endsWith(`.${domain}`)`, `ne
 - A worklist that can add several items per turn keeps a `Set` of the items already expanded; a depth limit alone
   does not bound how many paths reach an item (`nitpicker/no-depth-only-worklist`).
 - A stream is decoded and searched as a whole, not chunk by chunk: collect the chunks and decode once, pass
-  `{ stream: true }` to a `TextDecoder`, or search an accumulated buffer (`nitpicker/no-chunkwise-stream-text`).
+  `{ stream: true }` to a `TextDecoder`, or search each new chunk with the end of the one before (`nitpicker/no-chunkwise-stream-text`).
 - A pino, bunyan or winston call keeps every value it is given: the values go in the fields object first
   (`log.info({ config }, 'loaded config')`) or one per placeholder, and a winston logger fills placeholders only
   with `format.splat()` (`nitpicker/no-dropped-log-arguments`).

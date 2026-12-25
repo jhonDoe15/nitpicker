@@ -1,0 +1,349 @@
+=== the_same_value_is_asked_for_again
+app.post('/orders', async (req, res) => {
+  if (req.body.kind !== Kind.Order) {
+    res.status(400).json({ error: 'No order' });
+  }
+  if (Kind.Order === req.body.kind) {
+    await saveOrder(req.body);
+  }
+});
+
+=== another_value_is_asked_for
+app.post('/orders', async (req, res) => {
+  if (req.body.kind === Kind.Refund) {
+    res.status(400).json({ error: 'No order' });
+  }
+  if (req.body.kind === Kind.Order) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_yes_or_no_is_compared_with_true
+app.post('/orders', async (req, res) => {
+  if (req.body.paid === false) {
+    res.status(402).json({ error: 'Not paid' });
+  }
+  if (req.body.paid === true) {
+    await saveOrder(req.body);
+  }
+});
+
+=== two_values_are_compared_with_each_other
+app.post('/orders', async (req, res) => {
+  if (req.user.id !== req.body.owner) {
+    res.status(403).json({ error: 'Not yours' });
+  }
+  if (req.body.owner === req.user.id) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_number_that_is_too_high
+app.post('/orders', async (req, res) => {
+  if (req.body.amount > 100) {
+    res.status(400).json({ error: 'Too many' });
+  }
+  if (req.body.amount <= 100) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_number_that_is_too_low
+app.post('/orders', async (req, res) => {
+  if (req.body.amount < 1) {
+    res.status(400).json({ error: 'Too few' });
+  }
+  if (req.body.amount >= 1) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_number_against_a_variable
+app.post('/orders', async (req, res) => {
+  if (req.body.amount > limit) {
+    res.status(400).json({ error: 'Too many' });
+  }
+  if (req.body.amount <= limit) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_number_that_may_be_the_limit
+app.post('/orders', async (req, res) => {
+  if (req.body.amount >= limit) {
+    res.status(400).json({ error: 'Too many' });
+  }
+  if (req.body.amount < limit) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_list_with_at_least_one_item
+app.post('/orders', async (req, res) => {
+  if (req.body.items.length === 0) {
+    res.status(400).json({ error: 'Nothing ordered' });
+  }
+  if (req.body.items.length >= 1) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_list_counted_from_the_other_side
+app.post('/orders', async (req, res) => {
+  if (1 > req.body.items.length) {
+    res.status(400).json({ error: 'Nothing ordered' });
+  }
+  if (0 < req.body.items.length) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_list_that_is_not_empty_from_the_other_side
+app.post('/orders', async (req, res) => {
+  if (0 >= req.body.items.length) {
+    res.status(400).json({ error: 'Nothing ordered' });
+  }
+  if (req.body.items.length > 0) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_sum_is_no_yes_or_no
+app.post('/orders', async (req, res) => {
+  if (req.body.amount % 2) {
+    res.status(400).json({ error: 'Only pairs' });
+  }
+  if (!(req.body.amount % 2)) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_value_turned_into_yes_or_no
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  if (Boolean(req.user)) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_yes_or_no_without_a_value
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  if (Boolean()) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_condition_that_always_holds
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  if (true) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_condition_that_never_holds
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  if (false) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_condition_that_is_too_long_to_follow
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  if (
+    req.user &&
+    (req.body.firstLineOfTheInvoiceAddress !== req.body.firstLineOfTheDeliveryAddress ||
+      req.body.secondLineOfTheInvoiceAddress !== req.body.secondLineOfTheDeliveryAddress ||
+      req.body.postalCodeOfTheInvoiceAddress !== req.body.postalCodeOfTheDeliveryAddress ||
+      req.body.countryOfTheInvoiceAddress !== req.body.countryOfTheDeliveryAddress)
+  ) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_value_that_the_branch_fills_in
+app.post('/orders', async (req, res) => {
+  let user = req.user;
+  let tries = 1;
+  if (!user) {
+    user = { name: 'guest' };
+    tries = 2;
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  if (!user || tries === 1) {
+    await saveOrder(req.body);
+  }
+});
+
+=== a_value_that_the_branch_counts_up
+app.post('/orders', async (req, res) => {
+  let tries = 1;
+  if (!req.user) {
+    tries = 2;
+    tries++;
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  if (tries === 1) {
+    await saveOrder(req.body);
+  }
+});
+
+=== the_condition_is_given_back
+function isAllowed(req, res) {
+  if (!isKnown(req.user)) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  return isKnown(req.user);
+}
+
+=== a_fixed_value_is_given_back
+function isAllowed(req, res) {
+  if (!isKnown(req.user)) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  return true;
+}
+
+=== an_error_in_a_variable_of_its_own
+app.post('/orders', async (req, res) => {
+  const error = await checkStock(req.body);
+  if (error) {
+    res.status(409).json({ error: error.message }); //~ if res response
+  }
+  await saveOrder(req.body);
+});
+
+=== an_error_from_outside
+app.post('/orders', async (req, res) => {
+  if (lastError) {
+    res.status(409).json({ error: lastError.message }); //~ if res response
+  }
+  await saveOrder(req.body);
+});
+
+=== a_result_taken_apart_beside_the_error
+app.get('/orders', (req, res) => {
+  findOrders(req.user, (error, { rows }) => {
+    if (error) {
+      res.status(500).json({ error: error.message }); //~ if res response
+    }
+    saveVisit(rows);
+  });
+});
+
+=== a_switch_on_what_the_branch_ruled_out
+app.post('/orders', async (req, res) => {
+  if (req.body.kind !== 'order') {
+    res.status(400).json({ error: 'No order' });
+  }
+  switch (req.body.kind) {
+    case 'order':
+      await saveOrder(req.body);
+      break;
+  }
+});
+
+=== a_switch_on_what_the_branch_found
+app.post('/orders', async (req, res) => {
+  if (req.body.kind === 'order') {
+    res.status(400).json({ error: 'No order' });
+  }
+  switch (req.body.kind) {
+    case 'order':
+      break;
+    default:
+      await saveOrder(req.body);
+  }
+});
+
+=== a_switch_that_falls_into_the_next_case
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  switch (req.body.kind) {
+    case 'refund':
+    case 'order':
+      await saveOrder(req.body);
+  }
+});
+
+=== many_ways_lead_to_the_answer
+app.post('/orders', async (req, res) => {
+  if (req.query.a) count.a = 1;
+  if (req.query.b) count.b = 1;
+  if (req.query.c) count.c = 1;
+  if (req.query.d) count.d = 1;
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  await saveOrder(req.body);
+});
+
+=== many_ways_lead_past_the_answer
+app.post('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  if (req.query.a) measure(res);
+  if (req.query.b) count.b = 1;
+  if (req.query.c) count.c = 1;
+  if (req.query.d) count.d = 1;
+  if (req.query.e) count.e = 1;
+  await saveOrder(req.body);
+});
+
+=== a_value_that_is_compared_with_nothing
+app.post('/orders', async (req, res) => {
+  if (req.body.order === null) {
+    res.status(400).json({ error: 'No order' });
+  }
+  if (req.body.order !== null) {
+    await saveOrder(req.body);
+  }
+});
+
+=== the_missing_result_is_compared_with_a_value
+app.get('/orders', (req, res) => {
+  findOrder(req.query.id, (error, order) => {
+    if (error) {
+      res.status(500).json({ error: error.message });
+    }
+    if (order.kind === 'refund') {
+      saveVisit(order);
+    }
+  });
+});
+
+=== the_missing_result_is_counted
+app.get('/orders', (req, res) => {
+  findOrders(req.query.id, (error, orders) => {
+    if (error) {
+      res.status(500).json({ error: error.message });
+    }
+    if (orders.length > 3) {
+      saveVisit(orders);
+    }
+  });
+});
+
+=== the_opposite_of_the_condition_is_given_back
+function isRefused(req, res) {
+  if (!isKnown(req.user) && !isGuest(req.user)) {
+    res.status(401).json({ error: 'Sign in first' });
+  }
+  return !isKnown(req.user);
+}

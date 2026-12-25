@@ -11,6 +11,16 @@ impl Walker<'_, '_> {
         while at != self.scope.end {
             let Some(outer) = view.parent(at) else { break };
             flow = flow.then(self.after(at, outer));
+            let sometimes = flow.jump.filter(|_| !flow.stops && !flow.is_final());
+            if let Some(target) = sometimes {
+                let before = Flow { unless: std::mem::take(&mut flow.before_the_jump), ..Flow::default() };
+                let is_out = self.file.covers(target, self.scope.end);
+                let away =
+                    if is_out { Flow { stops: true, ..Flow::default() } } else { before.then(self.from(target)) };
+                flow.jump = None;
+                let onward = flow.then(self.from(outer));
+                return self.either(&[away, onward]);
+            }
             if let Some(target) = flow.jump.take().filter(|_| flow.commit.is_none() && !flow.returns) {
                 if self.file.covers(target, self.scope.end) {
                     return Flow { stops: true, ..Flow::default() };

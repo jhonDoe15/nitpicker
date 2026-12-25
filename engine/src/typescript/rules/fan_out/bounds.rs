@@ -8,7 +8,7 @@ use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 
 const LIMITER_NAMES: [&str; 8] = ["limit", "limiter", "queue", "sema", "semaphore", "throttle", "throttler", "mutex"];
-const ACQUIRES: [&str; 3] = ["acquire", "removeTokens", "runExclusive"];
+pub const ACQUIRES: [&str; 3] = ["acquire", "removeTokens", "runExclusive"];
 
 pub struct Bounds<'s, 'a, 'v> {
     origins: Origins<'s, 'a, 'v>,
