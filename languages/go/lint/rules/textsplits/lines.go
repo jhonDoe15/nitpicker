@@ -79,11 +79,11 @@ func readSources(pass *analysis.Pass) map[types.Object]ast.Expr {
 }
 
 func newlineOnly(info *types.Info, expr ast.Expr) bool {
-	if text, ok := constString(info, expr); ok {
+	if text, ok := support.ConstString(info, expr); ok {
 		return text == "\n"
 	}
 	if operand, ok := conversionOperand(info, expr); ok {
-		text, isConst := constString(info, operand)
+		text, isConst := support.ConstString(info, operand)
 		return isConst && text == "\n"
 	}
 	return false

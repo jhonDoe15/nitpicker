@@ -59,7 +59,7 @@ func sink(info *types.Info, call *ast.CallExpr) bool {
 	}
 	name := callee.Pkg().Path() + "." + callee.Name()
 	if slices.Contains(streamSinks, name) {
-		return len(call.Args) > 0 && standardStream(info, call.Args[0])
+		return len(call.Args) > 0 && support.IsStandardStream(info, call.Args[0])
 	}
 	return slices.Contains(textSinks, name)
 }
@@ -67,16 +67,6 @@ func sink(info *types.Info, call *ast.CallExpr) bool {
 func nestedInLogger(info *types.Info, call *ast.CallExpr) bool {
 	callee, _ := support.LoggerCall(info, call)
 	return callee.Signature().Recv() == nil && callee.Signature().Results().Len() > 0
-}
-
-func standardStream(info *types.Info, writer ast.Expr) bool {
-	selector, ok := ast.Unparen(writer).(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-	variable, isVar := info.Uses[selector.Sel].(*types.Var)
-	return isVar && variable.Pkg() != nil && variable.Pkg().Path() == "os" &&
-		(variable.Name() == "Stdout" || variable.Name() == "Stderr")
 }
 
 type leak struct {

@@ -5,6 +5,8 @@ import (
 	"go/token"
 
 	"golang.org/x/tools/go/ast/inspector"
+
+	"github.com/jhonDoe15/nitpicker/languages/go/lint/rules/support"
 )
 
 func insideLiteral(cursor inspector.Cursor) bool {
@@ -24,7 +26,7 @@ func exitsAfter(cursor inspector.Cursor) bool {
 		case *ast.RangeStmt, *ast.ForStmt, *ast.FuncLit, *ast.FuncDecl:
 			return false
 		case *ast.IfStmt:
-			if !within(node.Body, cursor.Node()) && exitsOnSuccess(node) {
+			if !support.Contains(node.Body, cursor.Node()) && exitsOnSuccess(node) {
 				return true
 			}
 		}
