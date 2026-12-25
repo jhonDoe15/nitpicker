@@ -31,6 +31,21 @@ describe('a package that is tests as a whole', () => {
   });
 });
 
+describe('a project with production code', () => {
+  it('exempts support files, contract tests and end-to-end tests only', () => {
+    const own = path.join(folder, 'own.json');
+    writeFileSync(own, JSON.stringify({ layout: {} }));
+    vi.stubEnv(HEAD_POLICY_ENV, own);
+    const files = ['src/a.ts', 'test/contract/a.test.ts', 'e2e/a.test.ts', 'src/a.test.ts'];
+
+    const exempt = files.map((file) =>
+      isExemptPath({ cwd: project, options: [{}] }, path.join(project, file)),
+    );
+
+    expect(exempt).toEqual([true, true, true, false]);
+  });
+});
+
 typescriptRuleTester().run('approved harness in a test package', approvedHarness, {
   valid: [{ code: "import { x } from './x';", filename: path.join(project, 'unit/a.test.ts') }],
   invalid: [

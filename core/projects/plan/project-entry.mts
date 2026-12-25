@@ -12,6 +12,7 @@ import { sharedConfigFiles } from '../../configuration/layers/shared-files.mts';
 import { isInside as untypedIsInside } from '../discovery/repository-files.mts';
 import { containedPath as untypedContainedPath } from '../../../shared/paths/contained-path.mts';
 import { derivedSourceRoots } from './layout/derived-roots.mts';
+import { isTestPackage, setsTestRoots } from './layout/test-package.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
 const { configuredJavaBuildTool } = DESCRIPTORS.java.discovery;
@@ -161,12 +162,6 @@ function presetOf(loaded: Loaded, overlay: ProjectOverlay | undefined): string {
   return loaded.config?.preset ?? overlay?.preset ?? DEFAULT_PRESET;
 }
 
-const TEST_FOLDERS = new Set(['test', 'tests', '__tests__', 'e2e']);
-
-function isTestPackage(folder: string): boolean {
-  return TEST_FOLDERS.has(folder.replace(/\/.*$/u, ''));
-}
-
 function rootsToDerive(
   entry: ProjectEntry,
   { absolute, overlay }: { absolute: string; overlay: ProjectOverlay | undefined },
@@ -176,13 +171,6 @@ function rootsToDerive(
   return entry.path !== '.' && unset && SCRIPT_PRESETS.has(presetOf(loaded, overlay))
     ? (derivedSourceRoots(absolute) ?? (isTestPackage(entry.path) ? ['.'] : undefined))
     : undefined;
-}
-
-function setsTestRoots(
-  declared: Record<string, unknown> | undefined,
-  config: NitpickerConfig | undefined,
-): boolean {
-  return (fieldOf(declared, 'testRoots') ?? config?.layout?.['testRoots']) !== undefined;
 }
 
 function withSourceRoots(
