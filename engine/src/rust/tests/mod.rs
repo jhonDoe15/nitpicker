@@ -47,6 +47,10 @@ fn a_tree_is_built_once_for_every_rule_that_checks_the_same_text() {
     assert!(!std::rc::Rc::ptr_eq(&built, &RustTree::shared(&file("fn h() {}\n"))));
 }
 
+fn listed(path: std::path::PathBuf) -> super::context::Listed {
+    super::context::Listed::new(path, String::new())
+}
+
 #[test]
 fn test_modules_declared_elsewhere_cover_their_files() {
     let root = std::env::temp_dir().join(format!("nitpicker-rust-test-modules-{}", std::process::id()));
@@ -55,7 +59,7 @@ fn test_modules_declared_elsewhere_cover_their_files() {
     std::fs::write(&lib, "mod parts;\n#[cfg(test)]\nmod tests;\n#[cfg(test)]\n#[path = \"other_tests.rs\"]\nmod renamed;\n").expect("lib");
     let parts = root.join("parts.rs");
     std::fs::write(&parts, "#[cfg(test)] pub(crate) mod checks;\n").expect("parts");
-    let modules = super::test_modules::TestModules::of(&[lib, parts]);
+    let modules = super::test_modules::TestModules::of(&[listed(lib), listed(parts)]);
     let _ = std::fs::remove_dir_all(&root);
     for path in ["tests.rs", "tests/mod.rs", "tests/deep/x.rs", "other_tests.rs", "parts/checks.rs"] {
         assert!(modules.holds(&root.join(path)), "{path}");
@@ -88,7 +92,7 @@ fn test_modules_are_read_from_the_tree_past_other_attributes_comments_and_macros
         "const TEXT: &str = \"#[cfg(test)] mod in_a_string;\";\n",
     );
     std::fs::write(&lib, text).expect("lib");
-    let modules = super::test_modules::TestModules::of(&[lib]);
+    let modules = super::test_modules::TestModules::of(&[listed(lib)]);
     let _ = std::fs::remove_dir_all(&root);
     for path in ["fixtures.rs", "support.rs", "commented.rs", "after.rs", "wrapped.rs", "branch.rs", "round.rs", "armed.rs", "inline/child.rs", "holder/moved.rs", "outer/deep.rs"] {
         assert!(modules.holds(&root.join(path)), "{path}");
