@@ -131,10 +131,14 @@ function takenStep(call: Call): Step {
     : goesTo([call, ...(taken?.values ?? [])]);
 }
 
-function enteredBy(value: Node, call: Call, checker: TypeScript.TypeChecker): Entry | undefined {
-  const fn = ts.isIdentifier(call.expression)
+function calledFunction(call: Call, checker: TypeScript.TypeChecker) {
+  return ts.isIdentifier(call.expression)
     ? checker.getResolvedSignature(call)?.declaration
     : undefined;
+}
+
+function enteredBy(value: Node, call: Call, checker: TypeScript.TypeChecker): Entry | undefined {
+  const fn = calledFunction(call, checker);
   const parameter = fn?.parameters.find((_, index) => call.arguments?.[index] === value);
   return fn !== undefined &&
     parameter !== undefined &&
