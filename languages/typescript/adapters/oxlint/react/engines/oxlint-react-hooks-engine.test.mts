@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { engineReplay } from '../engine-replay/engine-replay.mts';
+import { engineReplay } from '../engine-replay/test-support/engine-replay.mts';
 
 const replay = engineReplay(
   {

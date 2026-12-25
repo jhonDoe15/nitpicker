@@ -1,6 +1,11 @@
 import { structureFindings } from '../../../../../shared/function-reports/structure-report.mts';
 import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
+import {
+  hasGeneratorHeader,
+  hasGeneratorMarker,
+} from '../../../../../shared/conventions/generated/generator-marker.mts';
 import { RULE_IDS } from '../../../../../shared/policy.mts';
+import type { FactUnit } from '../../../../../shared/rules/facts/typed/fact-types.mts';
 import type { FindingRow, RustContext, RustPolicy, RustSource } from '../../rust-types.mts';
 import { withFreshReads } from './fresh-reads.mts';
 import { engineFunctions, engineUnits, type RustFunction } from './engine-facts.mts';
@@ -8,6 +13,8 @@ import { engineFunctions, engineUnits, type RustFunction } from './engine-facts.
 const STRUCTURE_TOOL = 'structure';
 const LANGUAGE = 'rust';
 const CONDITION_RULES = [RULE_IDS.decidedCondition, RULE_IDS.shorterCondition];
+const STANDALONE_SOURCE =
+  /^(?!(?:.*\/)?src\/.*(?:examples\/|build\.rs$))(?:.*\/)?(?:examples\/|build\.rs$)/u;
 const STRUCTURE_HINTS = {
   maxControlNesting:
     'An `else if` chain counts as one level; return early, use `?` or `let ... else`, or move what nests inside a branch into a helper function.',
@@ -38,6 +45,15 @@ export function rustFunctionFindings(
       );
 }
 
+function isGenerated({ text }: RustSource): boolean {
+  return hasGeneratorMarker(text) || hasGeneratorHeader(text);
+}
+
+function unitsToJoin(units: readonly FactUnit[], sources: readonly RustSource[]): FactUnit[] {
+  const generated = new Set(sources.filter(isGenerated).map((source) => source.path));
+  return units.filter(({ file }) => !(STANDALONE_SOURCE.test(file) || generated.has(file)));
+}
+
 export { engineFunctions };
 
 /**
@@ -60,8 +76,8 @@ export function rustUnitFindings(
   };
   return [
     ...sharedFactFindings(
-      { nearDuplicateUnits: units },
-      { ...options, rules: [RULE_IDS.nearDuplicate] },
+      { nearDuplicateUnits: unitsToJoin(units, sources) },
+      { ...options, rules: [RULE_IDS.nearDuplicate], exactCopies: 'reported' },
     ),
     ...sharedFactFindings(
       { nearDuplicateUnits: units.map(withFreshReads) },

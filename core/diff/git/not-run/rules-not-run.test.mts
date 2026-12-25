@@ -24,6 +24,6 @@ describe('a rule a tool did not run on either side', () => {
     const report = await compare(root);
 
     expect(report.newFindings).toEqual([]);
-    expect(report.summary['notices']).toEqual([expect.stringContaining('probe/rule-not-run:')]);
+    expect(report.summary['notices']).toEqual(['probe/rule-not-run: probe finding']);
   });
 });

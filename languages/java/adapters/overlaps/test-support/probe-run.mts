@@ -1,4 +1,12 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -16,6 +24,10 @@ import { ENGINE_GAPS } from './engine-gaps.mts';
 type Probe = {
   readonly sources: Record<string, string>;
   readonly findings: readonly unknown[];
+};
+type ProbeProject = {
+  readonly sources: Record<string, string>;
+  readonly release: number;
 };
 type ProbeOptions = {
   readonly environment: NodeJS.ProcessEnv;
@@ -35,6 +47,13 @@ type ProbeEntry = {
 export const PROBE_FILE = path.resolve(import.meta.dirname, '../fixtures/probe-findings.json');
 const PROJECT = path.resolve(import.meta.dirname, '../../fixtures/gradle-project');
 const POM = path.resolve(import.meta.dirname, '../../../maven/fixtures/single/pom.xml');
+const CHARSET_SOURCES = new Set([
+  'src/main/java/probe/C6Encoding.java',
+  'src/main/java/probe/Encodings.java',
+]);
+const CHARSET_RELEASE = 17;
+const SLEEP_OVERLOAD_RELEASE = 21;
+const MAVEN_RELEASE = /(<maven\.compiler\.release>)\d+/u;
 const GRADLE_FILES = ['build.gradle', 'settings.gradle'];
 const EXTRA_DEPENDENCIES = [
   "    implementation 'org.jspecify:jspecify:1.0.0'",
@@ -81,19 +100,25 @@ function addDependencies(file: string, opening: string, lines: readonly string[]
   );
 }
 
-function writeBuild(root: string, build: string): void {
+function writeBuild(root: string, build: string, release: number): void {
   if (build === 'maven') {
     for (const name of GRADLE_FILES) {
       rmSync(path.join(root, name));
     }
     cpSync(POM, path.join(root, 'pom.xml'));
     addDependencies(path.join(root, 'pom.xml'), '<dependencies>\n', EXTRA_MAVEN_DEPENDENCIES);
+    const pom = readFileSync(path.join(root, 'pom.xml'), 'utf8');
+    writeFileSync(path.join(root, 'pom.xml'), pom.replace(MAVEN_RELEASE, `$1${release}`));
   } else {
     addDependencies(path.join(root, 'build.gradle'), 'dependencies {\n', EXTRA_DEPENDENCIES);
+    appendFileSync(
+      path.join(root, 'build.gradle'),
+      `\ntasks.withType(JavaCompile).configureEach { options.release = ${release} }\n`,
+    );
   }
 }
 
-function writeProject(root: string, sources: Record<string, string>, build: string): void {
+function writeProject(root: string, { sources, release }: ProbeProject, build: string): void {
   cpSync(PROJECT, root, { recursive: true });
   rmSync(path.join(root, 'src'), { recursive: true });
   for (const [file, text] of Object.entries(sources)) {
@@ -104,7 +129,7 @@ function writeProject(root: string, sources: Record<string, string>, build: stri
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, text);
   }
-  writeBuild(root, build);
+  writeBuild(root, build, release);
 }
 
 function fixtureEntry({
@@ -143,23 +168,42 @@ function probeEntries(findings: readonly JavaFinding[]): ProbeEntry[] {
     .sort((left, right) => sortKey(left).localeCompare(sortKey(right), 'en'));
 }
 
-export function runProbe(
-  sources: Record<string, string>,
+function probeProjects(sources: Record<string, string>): ProbeProject[] {
+  const entries = Object.entries(sources);
+  return [
+    { charset: false, release: SLEEP_OVERLOAD_RELEASE },
+    { charset: true, release: CHARSET_RELEASE },
+  ]
+    .map(({ charset, release }) => ({
+      sources: Object.fromEntries(
+        entries.filter(([name]) => CHARSET_SOURCES.has(name) === charset),
+      ),
+      release,
+    }))
+    .filter((project) => Object.keys(project.sources).length > 0);
+}
+
+function projectFindings(
+  project: ProbeProject,
   { environment, gradle = 'gradle', maven, build = 'gradle' }: ProbeOptions,
-): Probe {
+): readonly JavaFinding[] {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-overlap-probe-'));
   try {
-    writeProject(root, sources, build);
-    const findings = collectJavaFindings(root, {
+    writeProject(root, project, build);
+    return collectJavaFindings(root, {
       gradle,
       maven,
       resolveOverlaps: (reported) => reported,
       environment: { ...environment, NITPICKER_SPOTBUGS_JVM: '1' },
     });
-    return { sources, findings: probeEntries(findings) };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+export function runProbe(sources: Record<string, string>, options: ProbeOptions): Probe {
+  const findings = probeProjects(sources).flatMap((project) => projectFindings(project, options));
+  return { sources, findings: probeEntries(findings) };
 }
 
 function lines(probe: Probe): string[] {
