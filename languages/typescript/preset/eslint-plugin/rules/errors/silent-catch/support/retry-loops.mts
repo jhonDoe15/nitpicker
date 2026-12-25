@@ -59,9 +59,10 @@ function isWholeCondition(header: TSESTree.Node, flag: Flag): boolean {
 }
 
 function isReadAfter(sourceCode: SourceCode, round: TSESTree.Node, flag: Flag): boolean {
-  return (variableOf(sourceCode, flag.target)?.references ?? []).some(
+  const read = variableOf(sourceCode, flag.target)?.references.some(
     (reference) => reference.isRead() && reference.identifier.range[0] > round.range[1],
   );
+  return read === true;
 }
 
 function gaveUpShows(sourceCode: SourceCode, header: TSESTree.Node, flag: Flag): boolean {
