@@ -159,12 +159,9 @@ function matcherName(text: TSESTree.Node): string | undefined {
 
 function searchesOneByte(
   sourceCode: Readonly<TSESLint.SourceCode>,
-  call: TSESTree.Node | undefined,
+  call: TSESTree.CallExpression,
   rawChunk: boolean,
 ): boolean {
-  if (call?.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
   const [separator, ...rest] = call.arguments.map(
     (argument) => ASTUtils.getStaticValue(argument, sourceCode.getScope(argument))?.value,
   );
@@ -187,7 +184,8 @@ function matchedUse(
   if (node === undefined || method === undefined) {
     return undefined;
   }
-  return PLAIN_SEARCHES.has(method) && searchesOneByte(sourceCode, node.parent, rawChunk)
+  return PLAIN_SEARCHES.has(method) &&
+    searchesOneByte(sourceCode, node.parent as TSESTree.CallExpression, rawChunk)
     ? undefined
     : { kind: 'matched', node, method };
 }
