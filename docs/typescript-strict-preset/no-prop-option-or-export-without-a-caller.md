@@ -29,12 +29,13 @@ from a real caller) and the `exceptions` entry that lifts it.
     (`ComponentProps<typeof Part>`);
   - several members of a union type declare the prop;
   - other code reads the prop from the element: by name (`child.props.tone`) anywhere, or as a whole
-    (`{...child.props}`) for the components placed under that reader. For the second, an element that is not
-    rendered where it is written also counts, because it may end up under the reader: one that a variable, a list,
-    an object, a call or a function other than a component holds or gives back;
+    (`{...child.props}`) for the components placed under that reader. An element in a variable, a list, a local
+    function or a method is followed to the places in its file where it is shown. One that goes further (an
+    exported name, a property of an object, an argument of a call, a method that only other code calls, or more
+    than 20 steps) may end up under any reader;
   - a library component may read it as a marker: a literal, a constant (`EXIT_DELAY`) or an enum member is given
     to a component inside a library component (`<Presence><Backdrop position="absolute" /></Presence>`), or to an
-    element that a variable, a list, an object or a call holds;
+    element that goes to an object, a call or another file;
   - the module, or a module that exports the component by name, has a second file of the same name, with another
     extension or a platform suffix (`Button.ios.tsx`, `Button.client.tsx`);
   - the package is published, or the prop is `children`, `key` or `ref`.
