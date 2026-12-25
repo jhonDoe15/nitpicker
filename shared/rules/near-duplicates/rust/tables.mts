@@ -46,7 +46,7 @@ function tableParts(node: TreeNode, tables: ReadonlySet<string>): string {
   return [...new Set(parts)].sort(compareText).join(' ');
 }
 
-export function differsInTable({ parameters = [] }: NearFinding, pair: NearPair): boolean {
+export function differsInTable({ parameters }: NearFinding, pair: NearPair): boolean {
   const tables = new Set(pair.flatMap(({ tree }) => tablesOf(tree)));
   return parameters.some(({ a, b }) => tableParts(a, tables) !== tableParts(b, tables));
 }

@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { type SourceCode } from '../../typed/node-views.mts';
+import { type FileContext, type SourceCode } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { calledMember, memberName, outerOf, unwrapped } from './repeated-runs.mts';
 import { movesMeanwhile } from './scans/moving.mts';
@@ -93,35 +93,35 @@ function lookupCall(sourceCode: SourceCode, call: TSESTree.CallExpression): Look
 }
 
 function isUnhelped(
-  sourceCode: SourceCode,
+  context: FileContext,
   call: TSESTree.CallExpression,
   { list, method, comparison, boundary }: LookupCall & { readonly boundary: TSESTree.Node },
 ): boolean {
-  if (!isRepeated(sourceCode, call, boundary)) {
+  if (!isRepeated(context, call, boundary)) {
     return true;
   }
-  if (isDedupe(sourceCode, call, { list, compared: comparison.compared })) {
+  if (isDedupe(context.sourceCode, call, { list, compared: comparison.compared })) {
     return true;
   }
-  if (movesMeanwhile(sourceCode, { node: call, boundary, list, method }, comparison)) {
+  if (movesMeanwhile(context.sourceCode, { node: call, boundary, list, method }, comparison)) {
     return true;
   }
   return (
     method === FILTER &&
-    !comparison.compared.some((compared) => readsElement(sourceCode, compared, call))
+    !comparison.compared.some((compared) => readsElement(context.sourceCode, compared, call))
   );
 }
 
 export function keyedLookup(
-  sourceCode: SourceCode,
+  context: FileContext,
   call: TSESTree.CallExpression,
 ): Finding | undefined {
-  const lookup = lookupCall(sourceCode, call);
-  const source = lookup && sourceOf(sourceCode, lookup.list);
+  const lookup = lookupCall(context.sourceCode, call);
+  const source = lookup && sourceOf(context, lookup.list);
   if (!(lookup && source)) {
     return undefined;
   }
-  if (isUnhelped(sourceCode, call, { ...lookup, boundary: source.boundary })) {
+  if (isUnhelped(context, call, { ...lookup, boundary: source.boundary })) {
     return undefined;
   }
   const { method, comparison } = lookup;

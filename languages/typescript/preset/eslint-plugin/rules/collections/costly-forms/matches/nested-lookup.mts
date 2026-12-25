@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import type { SourceCode } from '../../../typed/node-views.mts';
+import type { FileContext, SourceCode } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import { constDeclarator, memberName, unwrapped } from '../repeated-runs.mts';
 import { sourceOf } from '../receivers/sources.mts';
@@ -142,19 +142,19 @@ function isFileConstant(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   );
 }
 
-export function nestedLookup(sourceCode: SourceCode, node: Walking): Finding | undefined {
-  const inner = innerOf(sourceCode, node);
+export function nestedLookup(context: FileContext, node: Walking): Finding | undefined {
+  const inner = innerOf(context.sourceCode, node);
   const comparison = inner && matched(inner);
   if (inner === undefined || comparison === undefined) {
     return undefined;
   }
   const list = unwrapped(inner.list);
-  const source = sourceOf(sourceCode, list);
+  const source = sourceOf(context, list);
   return source &&
-    isRepeated(sourceCode, node, source.boundary) &&
-    !comparison.compared.every((value) => isFileConstant(sourceCode, value)) &&
+    isRepeated(context, node, source.boundary) &&
+    !comparison.compared.every((value) => isFileConstant(context.sourceCode, value)) &&
     !movesMeanwhile(
-      sourceCode,
+      context.sourceCode,
       { node, boundary: source.boundary, list, method: 'for' },
       comparison,
     )

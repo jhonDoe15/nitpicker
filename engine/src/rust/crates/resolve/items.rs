@@ -48,6 +48,13 @@ fn named_once(path: &[String]) -> &[String] {
     }
 }
 
+/// The path of a library item, by its place in `std` where `core` or `alloc` has it.
+fn library_path(path: &[String]) -> String {
+    let path = named_once(path).join(PATH_SEPARATOR);
+    let shared = ["core::", "alloc::"].iter().find_map(|home| path.strip_prefix(home));
+    shared.map_or(path.clone(), |rest| format!("std::{rest}"))
+}
+
 fn declared_at(home: &Home, path: &[String]) -> Option<Standing> {
     let root = home.package.crates.get(home.root)?;
     let prefix = folded(&root.root);
@@ -76,7 +83,7 @@ impl<'f> Model<'f> {
         match self.looked_up(node, &path, &[])? {
             Lookup::Found(Place { home: Some(home), path }) => declared_at(&home, &path),
             Lookup::Found(Place { home: None, path }) => {
-                Some(Standing { id: named_once(&path).join(PATH_SEPARATOR), rest: Vec::new(), site: None })
+                Some(Standing { id: library_path(&path), rest: Vec::new(), site: None })
             }
             Lookup::Absent => None,
             Lookup::Unknown => self.outside_the_tree(node, &path),

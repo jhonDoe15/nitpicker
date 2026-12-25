@@ -3,6 +3,7 @@ import { parseForESLint } from '@typescript-eslint/parser';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { SourceCode as ParsedSourceCode } from 'eslint';
 import { resolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
+import { childrenOf, descendants } from '../../loops/shapes/loop-shapes.mts';
 import type { StampedCache } from '../../react/support/typed-sources.mts';
 import { readStamped } from '../../../../modules/stamped-file-cache.mts';
 import { nameOf, nameText, type FileContext } from '../../typed/node-views.mts';
@@ -54,11 +55,21 @@ function parsedFile(filename: string): ParsedFile {
   }
 }
 
+function linkParents({ ast, visitorKeys }: TSESLint.SourceCode): void {
+  for (const node of descendants(ast, visitorKeys, () => false)) {
+    for (const child of childrenOf(node, visitorKeys)) {
+      Reflect.set(child, 'parent', node);
+    }
+  }
+}
+
 function parsedModule(filename: string): FileContext | undefined {
   const parsed = parsedFile(filename);
-  return parsed.kind === 'parsed' && isSourceCode(parsed.sourceCode)
-    ? { sourceCode: parsed.sourceCode, filename }
-    : undefined;
+  if (parsed.kind !== 'parsed' || !isSourceCode(parsed.sourceCode)) {
+    return undefined;
+  }
+  linkParents(parsed.sourceCode);
+  return { sourceCode: parsed.sourceCode, filename };
 }
 
 const modules: StampedCache<FileContext | undefined> = new Map();

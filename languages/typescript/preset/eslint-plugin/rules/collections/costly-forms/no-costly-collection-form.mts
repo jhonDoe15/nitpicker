@@ -40,14 +40,13 @@ function extremeFinding(context: Context, call: TSESTree.CallExpression): Findin
 }
 
 function callFinding(context: Context, call: TSESTree.CallExpression): Finding | undefined {
-  const { sourceCode } = context;
-  const collected = listAsMap(sourceCode, call);
+  const collected = listAsMap(context, call);
   if (collected !== undefined) {
     return collected;
   }
-  const lookup = keyedLookup(sourceCode, call);
+  const lookup = keyedLookup(context, call);
   if (lookup === undefined) {
-    return membershipScan(sourceCode, call) ?? extremeFinding(context, call);
+    return membershipScan(context, call) ?? extremeFinding(context, call);
   }
   if (lookup.messageId === 'groupInLoop') {
     const { fixable: _, ...group } = lookup;
@@ -73,7 +72,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
     const { sourceCode } = context;
     const report = optionalReporter(context);
     function nested(node: Parameters<typeof nestedLookup>[1]): void {
-      report(nestedLookup(sourceCode, node));
+      report(nestedLookup(context, node));
     }
     return {
       ForOfStatement: nested,
