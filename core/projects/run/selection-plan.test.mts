@@ -119,4 +119,20 @@ describe('a base whose project plan cannot be read', () => {
     expect(written).toEqual([expect.stringContaining('gone')]);
     expect(written[0]).toContain('the base is analysed with the head config.');
   });
+
+  it('is not read when the change cannot touch the plan', () => {
+    const { root } = git.createGitRepository(
+      { 'nitpicker.config.json': '{"projects":["web"]}', 'web/a.ts': 'export {};\n' },
+      { baseRef: 'base' },
+    );
+    writeFiles(root, { 'web/a.ts': 'export const a = 1;\n' });
+
+    const { comparison } = selectionOf(plan(root), {
+      options: { all: false, staged: false, baseRef: 'base' },
+      environment: {},
+    });
+
+    expect(comparison.basePlanProblem).toBeUndefined();
+    expect(comparison.basePlan).toEqual(plan(root));
+  });
 });

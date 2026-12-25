@@ -78,6 +78,15 @@ function isConstant(name: string): boolean {
   return name === name.toUpperCase();
 }
 
+function isFailureMember(value: TSESTree.Node): boolean {
+  const name = memberName(value);
+  if (value.type !== AST_NODE_TYPES.MemberExpression || name === undefined) {
+    return false;
+  }
+  const listed = /^[A-Z]/u.test(lastName(value.object) ?? '');
+  return (listed || isConstant(name)) && saysFailure(name);
+}
+
 function namesFailure(value: TSESTree.Node): boolean {
   if (value.type === AST_NODE_TYPES.Literal) {
     return typeof value.value === 'string' && saysFailure(value.value);
@@ -85,12 +94,7 @@ function namesFailure(value: TSESTree.Node): boolean {
   if (value.type === AST_NODE_TYPES.Identifier) {
     return isConstant(value.name) && saysFailure(value.name);
   }
-  const name = memberName(value);
-  if (value.type !== AST_NODE_TYPES.MemberExpression || name === undefined) {
-    return false;
-  }
-  const listed = /^[A-Z]/u.test(lastName(value.object) ?? '');
-  return (listed || isConstant(name)) && saysFailure(name);
+  return isFailureMember(value);
 }
 
 function memberRoot(node: TSESTree.Node): TSESTree.Node {

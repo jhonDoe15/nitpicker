@@ -20,9 +20,18 @@ function headerOf(attempt: TSESTree.TryStatement): TSESTree.Node | undefined {
 
 type Flag = { readonly name: string; readonly value: boolean };
 
-function flagSet(statement: TSESTree.Statement | undefined): Flag | undefined {
+function assigned(
+  statement: TSESTree.Statement | undefined,
+): TSESTree.AssignmentExpression | undefined {
   const set = statement?.type === AST_NODE_TYPES.ExpressionStatement ? statement.expression : null;
-  if (set?.type !== AST_NODE_TYPES.AssignmentExpression || set.operator !== '=') {
+  return set?.type === AST_NODE_TYPES.AssignmentExpression && set.operator === '='
+    ? set
+    : undefined;
+}
+
+function flagSet(statement: TSESTree.Statement | undefined): Flag | undefined {
+  const set = assigned(statement);
+  if (set === undefined) {
     return undefined;
   }
   const { left, right } = set;
