@@ -78,6 +78,21 @@ async fn f(us: Vec<String>) {
     expect("set-free", &spawned.replace("timeout(LIMIT, set.join_next())", "set.join_next()"), &[4]);
 }
 
+#[test]
+fn a_limit_on_a_value_that_holds_a_client() {
+    let source = "
+struct Api { client: reqwest::Client }
+impl Api { fn new() -> Api { let client = reqwest::Client::new(); client.get(U).send(); Api { client } } }
+fn market() { let mut market = Market::of(Api::new()); market = market.with_timeout(LIMIT); market.start(); }
+";
+    expect("held", source, &[3]);
+    let request = "
+fn request(u: &str) -> Request { let r = ureq::get(u); r.clone().call(); r }
+fn f() { let r = if A { request(U) } else { request(V) }; Ok(r).map(|r| r.timeout(LIMIT)); }
+";
+    quiet("returned", request);
+}
+
 fn quickly(name: &str, source: &str) {
     let started = std::time::Instant::now();
     quiet(name, source);

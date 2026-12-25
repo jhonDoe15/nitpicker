@@ -118,40 +118,56 @@ impl<'v, 'f> Flow<'v, 'f> {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Reach {
+    Chain,
+    Under,
+    Inside,
+}
+
 pub struct Covered<'l, 'v, 'f> {
     view: &'v View<'f>,
     bindings: &'l Bindings,
     values: &'l Values,
-    seen: HashSet<(u32, bool)>,
-    open: Vec<(u32, bool)>,
-    names: HashSet<u32>,
+    seen: HashSet<(u32, Reach)>,
+    open: Vec<(u32, Reach)>,
+    names: HashSet<(u32, bool)>,
     pub nodes: HashSet<u32>,
 }
 
 impl<'l, 'v, 'f> Covered<'l, 'v, 'f> {
-    pub fn of(view: &'v View<'f>, bindings: &'l Bindings, values: &'l Values, regions: Vec<u32>) -> HashSet<u32> {
-        let open = regions.into_iter().map(|region| (region, false)).collect();
+    pub fn of(view: &'v View<'f>, bindings: &'l Bindings, values: &'l Values, open: Vec<(u32, Reach)>) -> HashSet<u32> {
         let (seen, names, nodes) = (HashSet::new(), HashSet::new(), HashSet::new());
         let mut covered = Covered { view, bindings, values, seen, open, names, nodes };
-        while let Some((node, inside)) = covered.open.pop() {
-            covered.visit(node, inside);
+        while let Some((node, reach)) = covered.open.pop() {
+            covered.visit(node, reach);
         }
         covered.nodes
     }
 
-    fn visit(&mut self, node: u32, inside: bool) {
+    fn visit(&mut self, node: u32, reach: Reach) {
         let kind = self.view.kind(node);
-        let awaited = kind == "await_expression" && !inside;
-        if awaited || self.seen.contains(&(node, true)) || !self.seen.insert((node, inside)) {
+        let known = self.seen.contains(&(node, Reach::Inside)) || !self.seen.insert((node, reach));
+        let awaited = kind == "await_expression" && reach != Reach::Inside;
+        if awaited || known || reach == Reach::Chain && self.leaves_the_chain(node) {
             return;
         }
         self.nodes.insert(node);
-        let inside = inside || BODIES.contains(&kind);
-        self.open.extend(self.view.children(node).iter().map(|child| (*child, inside)));
-        let binding = self.bindings.resolve(node).map(|binding| binding.node);
-        if let Some(binding) = binding.filter(|binding| self.names.insert(*binding)) {
-            let added = self.values.added.get(&binding).into_iter().flatten();
-            self.open.extend(self.values.taken(binding).iter().chain(added).map(|value| (*value, false)));
+        let inner = if BODIES.contains(&kind) { Reach::Inside } else { reach };
+        self.open.extend(self.view.children(node).iter().map(|child| (*child, inner)));
+        let (binding, chain) = (self.bindings.resolve(node).map(|binding| binding.node), reach == Reach::Chain);
+        if let Some(binding) = binding.filter(|binding| self.names.insert((*binding, chain))) {
+            let next = if chain { Reach::Chain } else { Reach::Under };
+            let added = self.values.added.get(&binding).into_iter().flatten().filter(|_| !chain);
+            self.open.extend(self.values.taken(binding).iter().chain(added).map(|value| (*value, next)));
+        }
+    }
+
+    fn leaves_the_chain(&self, node: u32) -> bool {
+        match self.view.kind(node) {
+            "arguments" => !self.view.parent(node).is_some_and(|call| holds(self.view, call)),
+            "struct_expression" | "closure_expression" | "macro_invocation" => true,
+            _ => false,
         }
     }
 }

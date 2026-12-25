@@ -146,7 +146,7 @@ impl crate::engine::FileRule for ClientWithoutTimeout {
         let view = View::of(file);
         let under = LazyCell::new(|| Under::of(&view));
         let waiting = if mentions(&file.text) { check(&view, &under, out) } else { Vec::new() };
-        if waiting.is_empty() && !may_run_a_request(file) {
+        if waiting.is_empty() && !may_run_a_request(&file.path) {
             return;
         }
         let none = HashSet::new();
