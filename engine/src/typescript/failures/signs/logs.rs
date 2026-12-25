@@ -2,11 +2,16 @@
 use crate::typescript::failures::calls::Called;
 use crate::typescript::failures::calls::view::{View, view};
 use crate::typescript::support::words::words;
-use oxc_ast::ast::{CallExpression, Expression, Statement};
+use oxc_ast::ast::{Argument, ArrowFunctionBody, CallExpression, Expression, Statement};
 
 const LOGGERS: &[&str] = &["console", "logger", "log", "sentry", "debug", "winston", "pino", "bugsnag", "rollbar"];
 const SERVICES: &[&str] = &["sentry", "bugsnag", "rollbar"];
 const REPORTS: &[&str] = &["captureException", "captureError", "captureMessage", "reportError", "recordException"];
+/// How the names start of what an error service offers to send something.
+const SENDING: &[&str] = &[
+    "capture", "critical", "debug", "error", "exception", "fatal", "info", "log", "notify", "report", "send", "warn",
+    "warning",
+];
 
 const THROWING: &[&str] = &["throw", "throws", "rethrow", "reject"];
 
@@ -35,10 +40,35 @@ pub fn is_log(call: &CallExpression) -> bool {
     })
 }
 
+fn is_service(name: &str) -> bool {
+    words(name).last().is_some_and(|word| SERVICES.contains(&word.as_str()))
+}
+
+/// The call sends something to an error service. `Sentry.addBreadcrumb` and `Sentry.logger.info` only write it down.
+fn sends_report(shown: &str) -> bool {
+    let names: Vec<&str> = shown.split('.').collect();
+    let sends = |name: &str| words(name).first().is_some_and(|word| SENDING.contains(&word.as_str()));
+    names.iter().any(|name| REPORTS.contains(name))
+        || matches!(names[..], [.., service, name] if is_service(service) && sends(name))
+        || names.last().is_some_and(|name| is_service(name))
+}
+
+/// Who hears of the failure from the functions that a call is given: `Sentry.withScope((scope) => { ... })`.
+fn told_inside(call: &CallExpression) -> Option<Told> {
+    let given = call.arguments.iter().filter_map(Argument::as_expression);
+    let each = given.filter_map(|value| match value.get_inner_expression() {
+        Expression::ArrowFunctionExpression(arrow) => match &arrow.body {
+            ArrowFunctionBody::FunctionBody(body) => told_by(&body.statements),
+            body => told(body.as_expression()?),
+        },
+        Expression::FunctionExpression(function) => told_by(&function.body.as_ref()?.statements),
+        _ => None,
+    });
+    each.max()
+}
+
 fn told_by_call(call: &CallExpression) -> Told {
-    let called = Called::named(&call.callee);
-    let is_service = |name: &str| words(name).last().is_some_and(|word| SERVICES.contains(&word.as_str()));
-    let is_report = called.shown.split('.').any(|name| REPORTS.contains(&name) || is_service(name));
+    let is_report = sends_report(&Called::named(&call.callee).shown) || told_inside(call) == Some(Told::Report);
     if is_report { Told::Report } else { Told::Log }
 }
 

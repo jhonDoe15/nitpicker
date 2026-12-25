@@ -9,9 +9,8 @@ const RULES_WITH_CHOICES = RULE_CHOICES.map(({ rule }) => rule);
 function acceptSchema(accept: Readonly<Record<string, string>>): JsonSchema {
   const values = Object.entries(accept).map(([value, meaning]) => `"${value}" (${meaning})`);
   return {
-    description: `What is enough for the rule to stay silent: ${values.join(', ')}.`,
+    description: `What is enough for the rule to stay silent: ${values.join(', ')}. An empty list goes back to the default, where neither is enough.`,
     type: 'array',
-    minItems: 1,
     uniqueItems: true,
     items: { enum: Object.keys(accept) },
   };

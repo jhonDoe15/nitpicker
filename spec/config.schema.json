@@ -241,9 +241,8 @@
           "required": ["accept"],
           "properties": {
             "accept": {
-              "description": "What is enough for the rule to stay silent: \"log\" (a log line, or a report to an error service, about the failure), \"report\" (a report to an error service such as Sentry; a plain log line is still not enough).",
+              "description": "What is enough for the rule to stay silent: \"log\" (a log line, or a report to an error service, about the failure), \"report\" (a report to an error service such as Sentry; a plain log line is still not enough). An empty list goes back to the default, where neither is enough.",
               "type": "array",
-              "minItems": 1,
               "uniqueItems": true,
               "items": { "enum": ["log", "report"] }
             }

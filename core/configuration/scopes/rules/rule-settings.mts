@@ -11,8 +11,8 @@ const ACCEPT = 'accept';
 
 function validateAccept(accept: unknown, label: string, choice: RuleChoice): void {
   const allowed = Object.keys(choice.accept);
-  if (!Array.isArray(accept) || accept.length === 0) {
-    throw configError(`"${label}" must be a non-empty array of: ${allowed.join(', ')}`);
+  if (!Array.isArray(accept)) {
+    throw configError(`"${label}" must be an array of: ${allowed.join(', ')}`);
   }
   const values: readonly unknown[] = accept;
   const unknown = values.find((value) => !allowed.some((name) => name === value));

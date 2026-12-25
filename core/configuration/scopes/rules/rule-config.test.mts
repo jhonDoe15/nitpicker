@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveHeadPolicy } from '../../../../shared/head-policy.mts';
+import { acceptedBy } from '../../../../shared/project-rules/families/rule-choices.mts';
 import { mergeLayers } from '../../layers/merge.mts';
 import { validateConfig } from '../../validate.mts';
 
@@ -13,6 +14,7 @@ describe('rules config', () => {
   it.each([
     [{ rules: {} }],
     [{ preset: 'java', rules: {} }],
+    [accepting([])],
     [accepting(['log'])],
     [accepting(['report', 'log'])],
     [{ preset: 'javascript', ...accepting(['report']) }],
@@ -24,9 +26,8 @@ describe('rules config', () => {
     [{ rules: [] }, /"rules" must be an object of settings by rule id/],
     [{ rules: { [RULE]: true } }, /"rules.failed-read-as-empty" must be an object such as/],
     [{ rules: { [RULE]: { allow: [] } } }, /unknown key "allow" in "rules.failed-read-as-empty"/],
-    [{ rules: { [RULE]: {} } }, /"rules.failed-read-as-empty.accept" must be a non-empty array/],
-    [accepting([]), /must be a non-empty array of: log, report/],
-    [accepting('log'), /must be a non-empty array of: log, report/],
+    [{ rules: { [RULE]: {} } }, /"rules.failed-read-as-empty.accept" must be an array of/],
+    [accepting('log'), /must be an array of: log, report/],
     [accepting(['logs']), /unknown value "logs" in "rules.failed-read-as-empty.accept"/],
     [accepting([null]), /unknown value "null"/],
     [accepting(['log', 'log']), /must not contain duplicates/],
@@ -42,5 +43,12 @@ describe('rules config', () => {
 
   it('merges a shared config rule by rule', () => {
     expect(mergeLayers([accepting(['log']), { rules: {} }])).toEqual(accepting(['log']));
+  });
+
+  it('lets a project go back to the default of a shared config', () => {
+    const merged = mergeLayers([accepting(['log']), accepting([])]);
+
+    expect(validateConfig(merged)).toEqual(accepting([]));
+    expect(acceptedBy(resolveHeadPolicy(merged).rules, RULE)).toEqual([]);
   });
 });

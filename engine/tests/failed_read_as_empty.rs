@@ -188,3 +188,50 @@ fn a_log_line_is_enough_only_where_the_project_accepts_it() {
 fn a_report_to_an_error_service_can_be_accepted_without_plain_log_lines() {
     assert_eq!(lines_accepting("report", TOLD), [3, 10, 28, 37]);
 }
+
+/// Who hears of the failure from one line in the handler, where only a report is enough.
+fn is_report(line: &str) -> bool {
+    let text = format!(
+        "import {{ db, Sentry, Bugsnag, rollbar, reportToSentry, revokeSession }} from './lib';
+export async function f(id: string) {{
+  const sessions = await db.session.findMany({{ where: {{ id }} }}).catch((error) => {{
+    {line}
+    return [];
+  }});
+  for (const session of sessions) await revokeSession(session.id);
+  return {{ ok: true }};
+}}
+"
+    );
+    assert!(lines_accepting("log", &text).is_empty(), "a log at least: {line}");
+    lines_accepting("report", &text).is_empty()
+}
+
+#[test]
+fn only_a_call_that_sends_something_to_an_error_service_is_a_report() {
+    let reports = [
+        "Sentry.captureException(error);",
+        "Sentry.captureMessage('sessions');",
+        "Sentry.captureEvent({ message: 'sessions' });",
+        "Sentry.withScope((scope) => { scope.setTag('id', id); Sentry.captureException(error); });",
+        "Sentry.withScope((scope) => scope.captureException(error));",
+        "Sentry.withScope(function (scope) { scope.captureException(error); });",
+        "Bugsnag.notify(error);",
+        "rollbar.error('sessions', error);",
+        "rollbar.warning(error);",
+        "reportToSentry(error);",
+    ];
+    let logs = [
+        "Sentry.addBreadcrumb({ message: 'sessions' });",
+        "Sentry.logger.info('sessions');",
+        "Sentry.logger.error('sessions');",
+        "Sentry.setTag('sessions', 'failed');",
+        "Sentry.withScope((scope) => { scope.setTag('id', id); });",
+        "Sentry.withScope((scope) => { console.error(error); });",
+        "Bugsnag.leaveBreadcrumb('sessions');",
+        "rollbar.configure({ enabled: true });",
+        "console.error(error);",
+    ];
+    assert_eq!(reports.iter().filter(|line| !is_report(line)).collect::<Vec<_>>(), Vec::<&&str>::new());
+    assert_eq!(logs.iter().filter(|line| is_report(line)).collect::<Vec<_>>(), Vec::<&&str>::new());
+}

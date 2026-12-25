@@ -1511,7 +1511,10 @@ Most rules have one answer. Where teams have good reasons to answer differently,
 | `failed-read-as-empty` | TypeScript, JavaScript | `"log"`: a log line about the failure, or a report to an error service, before the empty value. `"report"`: only a report to an error service, such as `Sentry.captureException(error)`; a plain log line is still a finding. |
 
 A log line counts also where a condition decides whether it is written, such as `if (error.status !== 404)`. An empty
-value without either is always a finding. A setting for a rule or a value that is not in this table is a config error.
+value without either is always a finding. A breadcrumb (`Sentry.addBreadcrumb`) or a line for the logs of the service
+(`Sentry.logger.info`) counts as a log line, not as a report. A project whose shared config accepts more than it wants
+goes back to the default with an empty list, `"accept": []`. When a change makes the setting stricter, the comparison
+uses the stricter side for both, so places that were there before are not reported as new. A setting for a rule or a value that is not in this table is a config error.
 To leave out single places, use [`exceptions`](#exceptions-for-rules-nitpicker-adds) instead.
 
 A new setting is worth adding only where the strict answer is right for most findings and a project can still have a
