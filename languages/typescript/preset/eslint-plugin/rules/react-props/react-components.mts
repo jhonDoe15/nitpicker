@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { waysOf } from '../analysis/logic/value-ways.mts';
 import { isComponentName as untypedIsComponentName } from '../../../syntax/component-names.mts';
 import { nameOf } from '../typed/node-views.mts';
 import type { FunctionNode } from '../react/react-effects.mts';
@@ -43,20 +44,13 @@ function functionName(fn: FunctionNode): string | undefined {
   return fn.id?.name ?? declaratorOf(fn)?.id.name;
 }
 
-function branchesOf(node: TSESTree.Node): TSESTree.Node[] {
-  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
-    return [node.consequent, node.alternate];
-  }
-  return node.type === AST_NODE_TYPES.LogicalExpression ? [node.left, node.right] : [];
-}
-
 function isJsxValue(expression: TSESTree.Node | undefined): boolean {
   const pending = expression === undefined ? [] : [expression];
   for (const node of pending) {
     if (node.type === AST_NODE_TYPES.JSXElement || node.type === AST_NODE_TYPES.JSXFragment) {
       return true;
     }
-    appendAll(pending, branchesOf(node));
+    appendAll(pending, waysOf(node));
   }
   return false;
 }

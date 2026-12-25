@@ -1,5 +1,6 @@
 //! Which versions of a library behave the way a rule says: the table `shared/library-behaviours/behaviours.json`,
 //! asked for the version one file uses.
+mod cargo;
 pub mod npm;
 mod range;
 #[cfg(test)]
@@ -37,6 +38,12 @@ fn behaviour(id: &str, ecosystem: &str) -> &'static Behaviour {
     let behaviour = BEHAVIOURS.get(id).unwrap_or_else(|| panic!("{id} is not in behaviours.json"));
     assert_eq!(behaviour.ecosystem, ecosystem, "{id} is about another ecosystem");
     behaviour
+}
+
+/// The answer for the version of the crate that this Rust source file uses.
+pub fn for_crate_of(id: &str, source_file: &Path) -> Answer {
+    let behaviour = behaviour(id, "cargo");
+    cargo::answer(source_file, &behaviour.library, &behaviour.versions)
 }
 
 /// The answer for the version of the npm package that this source file uses, for a rule without types.

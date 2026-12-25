@@ -99,6 +99,60 @@
   79
  ],
  [
+  "rethrow-04-receivers.ts",
+  "nitpicker/no-log-and-rethrow",
+  4,
+  51,
+  "This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine.",
+  4,
+  67
+ ],
+ [
+  "rethrow-04-receivers.ts",
+  "nitpicker/no-log-and-rethrow",
+  5,
+  51,
+  "This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine.",
+  5,
+  66
+ ],
+ [
+  "rethrow-04-receivers.ts",
+  "nitpicker/no-log-and-rethrow",
+  6,
+  51,
+  "This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine.",
+  6,
+  67
+ ],
+ [
+  "rethrow-04-receivers.ts",
+  "nitpicker/no-log-and-rethrow",
+  7,
+  51,
+  "This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine.",
+  7,
+  70
+ ],
+ [
+  "rethrow-04-receivers.ts",
+  "nitpicker/no-log-and-rethrow",
+  8,
+  51,
+  "This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine.",
+  8,
+  68
+ ],
+ [
+  "rethrow-04-receivers.ts",
+  "nitpicker/no-log-and-rethrow",
+  9,
+  51,
+  "This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine.",
+  9,
+  67
+ ],
+ [
   "silent-01-empty.ts",
   "nitpicker/no-silent-catch",
   1,
