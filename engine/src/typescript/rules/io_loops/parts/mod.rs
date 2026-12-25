@@ -1,5 +1,5 @@
 //! `chunked-loops.mts`: a call that takes a whole part of the list, itself or in an earlier step of its chain.
-mod lists;
+pub mod lists;
 mod slices;
 pub mod values;
 

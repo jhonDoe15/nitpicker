@@ -136,3 +136,25 @@ export function referencedNames(node: TSESTree.Node, visitorKeys: VisitorKeys): 
       .map(({ name }) => name),
   );
 }
+
+function isPropertyName(node: TSESTree.Node): boolean {
+  const { parent } = node;
+  return (
+    (parent?.type === AST_NODE_TYPES.MemberExpression &&
+      parent.property === node &&
+      !parent.computed) ||
+    (parent?.type === AST_NODE_TYPES.Property && parent.key === node && !parent.shorthand)
+  );
+}
+
+export function isReference(node: TSESTree.Node): node is TSESTree.Identifier {
+  return node.type === AST_NODE_TYPES.Identifier && !isPropertyName(node);
+}
+
+export function namesIn(node: TSESTree.Node, visitorKeys: VisitorKeys): Set<string> {
+  return new Set(
+    descendants(node, visitorKeys, isFunction)
+      .filter(isReference)
+      .map(({ name }) => name),
+  );
+}

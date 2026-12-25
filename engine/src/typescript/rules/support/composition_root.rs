@@ -13,6 +13,11 @@ static COMPOSITION_ROOT: LazyLock<Regex> = LazyLock::new(|| {
 pub fn is_composition_root(context: &Context, rule: &str) -> bool {
     match context.setting(&format!("{rule}.composition-root")) {
         Some(answer) => answer == "true",
-        None => COMPOSITION_ROOT.is_match(&context.file.path.replace('\\', "/")),
+        None => is_composition_root_path(&context.file.path),
     }
+}
+
+/// Whether the path is one of the default root names.
+pub fn is_composition_root_path(path: &str) -> bool {
+    COMPOSITION_ROOT.is_match(&path.replace('\\', "/"))
 }
