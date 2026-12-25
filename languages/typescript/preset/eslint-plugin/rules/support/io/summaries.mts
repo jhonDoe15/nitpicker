@@ -133,6 +133,32 @@ export function typedCallEffects(call: CallNode, program: TypeScript.Program): E
   return cachedValue(state.calls, call, () => resolvedEffects(state, call));
 }
 
+function isCall(node: TypeScript.Node): node is CallNode {
+  return ts.isCallExpression(node) || ts.isTaggedTemplateExpression(node);
+}
+
+function calledFunctions(
+  node: TypeScript.Node,
+  program: TypeScript.Program,
+): readonly TsFunction[] {
+  if (isCall(node)) {
+    return resolveCall(stateOf(program), node).targets ?? [];
+  }
+  const fn = referencedFunction(node, program);
+  return fn === undefined ? [] : [fn];
+}
+
+export function typedMethodsReached(
+  node: TypeScript.Node,
+  program: TypeScript.Program,
+): Set<string | undefined> {
+  const state = stateOf(program);
+  const functions = [...discovered(state, calledFunctions(node, program)).keys()];
+  return new Set(
+    functions.flatMap((fn) => descriptorsOf(state, fn).map(({ view }) => view.method)),
+  );
+}
+
 export { stateOf as programState };
 
 type ImportingFile = TypeScript.SourceFile & {

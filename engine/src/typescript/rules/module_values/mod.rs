@@ -113,6 +113,31 @@ pub fn bindings_of(program: Node, modules: &'static [&'static str]) -> Bindings 
     bindings
 }
 
+fn is_type_only<'s>(scopes: &Scopes<'_, 's>, statement: Node<'s>) -> bool {
+    let specifiers = if statement.is("ImportDeclaration") { statement.nodes("specifiers") } else { Vec::new() };
+    let only_types = |specifier: &Node<'s>| {
+        let local = specifier.node("local").and_then(|local| scopes.declared_named(local));
+        let references = local.map(|local| scopes.references_with_types(local)).unwrap_or_default();
+        specifier.text("importKind").as_deref() == Some("type") || (!references.is_empty() && references.iter().all(|reference| reference.as_type))
+    };
+    statement.text("importKind").as_deref() == Some("type") || (!specifiers.is_empty() && specifiers.iter().all(only_types))
+}
+
+/// `loadedModules`: the modules the top of a file loads, imports of only types left out.
+pub fn loaded_modules<'s>(scopes: &Scopes<'_, 's>, program: Node<'s>) -> Vec<String> {
+    let mut found = Vec::new();
+    for statement in program.nodes("body").into_iter().filter(|statement| !is_type_only(scopes, *statement)) {
+        if statement.is("ImportDeclaration") {
+            found.extend(string_value(statement.node("source")));
+        }
+        found.extend(import_equals_module(statement));
+        if statement.is("VariableDeclaration") {
+            found.extend(statement.nodes("declarations").into_iter().filter_map(|declarator| loaded_module(declarator.node("init"))));
+        }
+    }
+    found
+}
+
 fn is_bind_call(node: Node) -> Option<Node> {
     let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
     (member_name(callee).as_deref() == Some("bind")).then_some(callee)

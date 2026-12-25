@@ -52,11 +52,10 @@ pub fn table_label(module: &ModuleScope, node: Option<Node>) -> Option<String> {
     (target.is("Identifier") || target.is("MemberExpression")).then(|| module.source(target).to_string())
 }
 
-/// `queriedLabel`.
-pub fn queried_label(module: &ModuleScope, steps: &[Step], root: Node) -> Option<String> {
-    let table = match steps.iter().find(|step| named(step, &TABLE_STEPS)) {
+/// `queriedNode`: the table a query names, before its alias or its text is read.
+pub fn queried_node<'s>(steps: &[Step<'s>], root: Node<'s>) -> Option<Node<'s>> {
+    match steps.iter().find(|step| named(step, &TABLE_STEPS)) {
         Some(step) => first_argument(step.call),
         None => first_argument(root).filter(|_| root.is("CallExpression")),
-    };
-    table_label(module, table)
+    }
 }

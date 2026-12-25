@@ -133,7 +133,16 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `add`, `push`, `unshift`, `[key] =`) with a non-literal key outside the constructor, it reports the collection when
   nothing in the scope removes from it (`delete`, `clear`, `splice`, `shift`, `pop`, `length = 0`, a reassignment),
   reads its `size` or `length` (a bound), or hands it to a call. Registries are skipped: adds in the constructor, in
-  `init*`, `register*` or `on*Init` functions, or with a literal key, and a `WeakMap` or `WeakSet`. Module-level
+  `init*`, `register*`, `define*`, `setup*`, `configure*`, `install*` or `on*Init` functions, or with a literal key,
+  and a `WeakMap` or `WeakSet`. So are collections whose written key type (`Map<Key, ...>`, `Set<Key>`,
+  `Record<Key, ...>`) allows only a few keys: a union of literals, an enum, `boolean`, `keyof` an object type without
+  an index signature, the elements of an `as const` list, the values of an `as const` object that holds only
+  literals (`(typeof Plan)[keyof typeof Plan]`), a field of a type (`Event['kind']`) or a template
+  (`` `${Size}-${Color}` ``) made of these, or a name for one of these, also imported from another file of the
+  project (not from a package). A constant with a written type has the keys and elements of that type. So are those
+  with a class or function as key: `Function`, a constructor type, `typeof X` where `X` is a class or a function, or
+  a type that no file of the project declares and that is named `Type`, `Constructor`, `Class`, `EntityTarget` or
+  `EntityClass`. Static fields are not checked. Module-level
   bindings are not checked, also in files where the module state rule is off, because a module has no close
   function to compare with, and collections that `nitpicker/settle-pending-on-close` owns are skipped. An access
   through `const { m } = this` or `this['m']` counts like `this.m`. And callbacks passed to a call (`forEach`, `on`)
@@ -1121,8 +1130,11 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   Service Bus, SQS, SNS, EventBridge and Kinesis). The HTTP module lists are shared with
   `require-http-timeout`. It follows aliases, `require`, `await import()`, `axios.create()`-style
   instances, `this.client` class fields and parameters typed with the library type, and a helper
-  function or method of the same file (up to three calls deep), reporting `load()` with the
-  `fetch()` it reaches. `pMap(xs, fn)` without a numeric `concurrency` runs unlimited too and is
+  function or method of the same file or, in a TypeScript project, of another file (an import, a
+  renamed export, the declared class of an injected field), up to three calls deep, reporting
+  `load()` with the `fetch()` it reaches. A helper in another file that takes its turn from a
+  limiter of its own (`limit(() => fetch(url))`, `acquire()`, `removeTokens()`, `runExclusive()`)
+  passes. `pMap(xs, fn)` without a numeric `concurrency` runs unlimited too and is
   reported. `race` and `any` are reported like `all`: they settle on the first result, but every
   call has started by then. Database calls are not this rule's business: the per-item I/O rule
   reports them with the batching remedy. Allowed: the call wrapped in a limiter created outside the
@@ -1133,13 +1145,23 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   the project whose name ends in `limit`, `limiter`, `queue`, `sema`, `semaphore`, `throttle` or
   `mutex`; `sema.acquire()` in the callback; a literal or `const` array or object (also
   `as const`, `satisfies` and `!`) or its `Array.from` copy, the values of a TypeScript `enum`,
-  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`), and `for...of` over
-  `chunk(xs, 20)`-style calls (`chunk`, `chunked`, `chunks`, `splitEvery`, `cluster`, `batch`). A
+  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`), a loop or `Array.from`
+  that ends at `Math.min(LIMIT, urls.length)`, and a part of a list
+  that a loop reads one after another (`for...of`, `for await`, `parts[index]` or `parts.shift()`)
+  from a call that has `chunk`, `chunks`, `chunked`, `batch` or `batches` as a word of its name, or
+  is called `splitEvery`, `cluster` or `inGroupsOf`, and that gets a size other than a `.length`
+  (all parts at once are reported; a text, a boolean, a date or a name or parameter whose written type
+  is one of these or a list is no size; `any`, `unknown` or an own name such as `Size` says nothing against it); a list that the filling loop awaits and empties when it reaches
+  a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`); the rows of a
+  query with a written `take` or `limit` that is not itself a `count()` of the rows; `Object.keys`, `values` or `entries` of a parameter whose
+  written type is an interface or object type without an index signature; and a value read from
+  `config`, `configuration`, `configService` or `process.env`. A
   worker pool is bounded by its count: `Array.from({ length: workers }, ...)` and `for (let i = 0;
 i < workers; i++)` pass, while a count taken from a collection (`xs.length`, `xs.size`) stays a
   fan-out over `xs`. A concurrency constant that no limiter uses, a limiter built inside the
   callback and `pLimit(Infinity)` bound nothing. The message names the collection, the call and the target, and
-  the limiter, chunked and batch forms. Limits: a helper in another file is not followed, an array
+  the limiter, chunked and batch forms. Limits: a helper in another file is not followed without types or
+  when only an interface is known, an array
   built with `reduce` or promises wrapped in `new Promise(...)` are not traced, an imported
   limiter is recognized by its name only, a client that arrives untyped through a parameter or an
   unlisted library is not recognized, and a collection that is small in practice but not by
@@ -2141,8 +2163,11 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     `NODE_EXTRA_CA_CERTS`, and pin a browser certificate with `--ignore-certificate-errors-spki-list`.
   - `nitpicker/require-http-timeout`: a `fetch` without a `signal` or `dispatcher`, `axios` (`get`,
     `post`, `request`, `create`) and `got` without `timeout` or `signal`, and `http`/`https`
-    `request`/`get` without `timeout`, `signal` or `setTimeout` (also after a chained `.on()`, and with a
-    named callback). A call whose options come from a parameter or a spread is not reported, options
+    `request`/`get` without `timeout`, `signal` or `setTimeout` (also after a chained `.on()`, on the
+    variable or the field of `this` that holds the request, on the socket in a `socket` listener, and with a
+    named callback). A request that other code destroys also passes, such as a timer or an abort listener
+    that calls `req.destroy()`; a `destroy()` that runs only in the request's own `error` or `response`
+    listener does not end a request that is never answered. A call whose options come from a parameter or a spread is not reported, options
     built in steps (`init.signal = ...`) count, and a client made by `axios.create({ timeout })` or
     `got.extend({ timeout })` covers its calls, as does an `axios.create()` instance whose every call
     passes its own timeout. A timeout set once for the project counts: `axios.defaults.timeout` with a
@@ -2151,8 +2176,19 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     production module of the project. node-fetch 2's `timeout` option counts when the project's
     node-fetch is 2.x. `fetch(request)` passthrough (a service worker's `event.request`, an edge
     handler's `Request`), `data:` and `blob:` URLs and `new URL(path, import.meta.url)` are not
-    reported, and `axios.getUri` sends nothing. `fetch` is not checked in browser projects (React,
-    Preact, Vue, Svelte, Solid, Angular, read from `package.json`). Allowed:
+    reported, and `axios.getUri` sends nothing. `http.get(url)` with only an address counts when the
+    address is written as text or a `URL`, or its type says so (`url: string`). A superagent request
+    (`get`, `post`, `put`, `patch`, `delete`, `del`, `head`) that is awaited or gets
+    `.then`, `.catch` or `.end` needs `.timeout(...)` on the chain or on the variable that holds it;
+    one that is handed on is not reported. For got
+    and superagent a limit on one phase that can still hang (`{ connect }`, `{ timeout: {} }`) is not
+    enough; got's `{ socket }` is. In browser projects (React, Preact, Vue, Svelte, Solid, Angular, read from
+    `package.json`) `fetch` is checked only in code that runs on the server: a file with
+    `'use server'`, an `app/**/route.*` or `pages/api/**` file, or a file that loads a Node module
+    (other than ones with a browser twin, such as `path`) or a server framework, type-only imports
+    left out. A file with `'use client'` or one that asks where it runs (`typeof window`,
+    `'window' in globalThis`, `globalThis.window`) is not server code, and an address that starts with one
+    slash (`fetch('/api/orders')`, `fetch(new Request('/api/orders'))`) is a page's own call. Allowed:
     `fetch(url, { signal: AbortSignal.timeout(10_000) })`.
   - `nitpicker/require-client-timeout`: a database or AWS SDK client built without a timeout, whose
     default wait has no limit. An AWS SDK v3 client (any client class from `@aws-sdk/client-*`, such as
@@ -2217,7 +2253,7 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     instance, `http`/`https`) are left to that rule: without a timeout it reports them, so the code
     gets one finding, and with one (`axios.get(url, { timeout })`, `axios.create({ timeout })`, a
     project default) the call has its own deadline. A browser project's `fetch`, which that rule
-    does not check, is checked here. Allowed: create an `AbortController`, abort it in the timeout
+    does not check outside server code, is checked here, also in server code. Allowed: create an `AbortController`, abort it in the timeout
     path and pass `{ signal: controller.signal }`, or pass `AbortSignal.timeout(ms)` to an API that
     takes `signal` and remove the race. Production source only: tests, stories and support files are
     not checked. Not recognized (so never reported): a race built from a spread or a computed array,

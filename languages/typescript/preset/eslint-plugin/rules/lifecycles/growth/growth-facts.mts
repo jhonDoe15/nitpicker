@@ -12,7 +12,7 @@ import { useKind, type AddUse } from '../scope/collections.mts';
 export type Container = TSESTree.ClassBody | FunctionNode;
 export type GrowingAdd = AddUse & { readonly use: NonRoot };
 
-const REGISTRATION_NAME = /^(?:init|register)|^on\w*Init/u;
+const REGISTRATION_NAME = /^(?:init|register|define|set[Uu]p|configure|install)|^on\w*Init/u;
 const BOUNDING_READS = new Set<string | undefined>(['size', 'length']);
 
 function adderOf(use: NonRoot): FunctionNode | undefined {

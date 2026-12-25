@@ -98,6 +98,7 @@ export const rule: TSESLint.RuleModule<'noSignal' | 'ignoredSignal', Options> = 
     const scope: Scope = {
       context,
       checkFetch: fetchOption !== false,
+      skipPagePaths: false,
       nodeFetchTimeout: nodeOption !== false,
       ...clientBindings(program),
       ...timeoutBindings(program),
