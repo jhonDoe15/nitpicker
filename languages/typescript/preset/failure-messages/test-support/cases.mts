@@ -3,10 +3,11 @@ import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import loggingConfig from '../../eslint-config/policies/logging.config.mts';
-import { strictConfig, strictSyntaxConfig } from '../../eslint-config/strict.mts';
+import { defaultResolvedLayout } from '../../layout.mts';
+import { strictPresetConfig, strictSyntaxConfig } from '../../eslint-config/strict.mts';
 import type { FailureMessageCase } from './typed/case-types.mts';
 import { domainFailureMessageCases } from './domain-cases.mts';
-import { strictDomainConfig } from '../../eslint-config/strict/strict-domain.mts';
+import { strictDomainConfig } from '../../eslint-config/test-support/strict-scopes.mts';
 import { adapterFailureMessageCases, adapterSyntaxFailureMessageCases } from './adapter-cases.mts';
 import { productionPolicyConfig } from '../../eslint-config/policies/base.mts';
 import { i18nFailureMessageCases } from '../../eslint-config/i18n/test-support/i18n-cases.mts';
@@ -47,7 +48,7 @@ export const TYPED_CASE_ROOT = path.join(tmpdir(), 'nitpicker-typed-cases');
 
 const typedFixture = path.join(TYPED_CASE_ROOT, 'src/fixture.ts');
 
-const typedStrictConfig = strictConfig({
+const typedStrictConfig = strictPresetConfig(defaultResolvedLayout, {
   projectService: { allowDefaultProject: ['src/*.ts'] },
   tsconfigRootDir: TYPED_CASE_ROOT,
 });
@@ -220,14 +221,14 @@ const failureMessageCases: FailureMessageCase[] = [
   ...domainFailureMessageCases,
   {
     name: 'domain recursion names flatMap',
-    config: strictDomainConfig,
+    config: strictSyntaxConfig(),
     filename: 'src/main/features/billing/domain/total.ts',
     banned: 'function total(items) { return items.length === 0 ? 0 : 1 + total(items.slice(1)); }',
     allowed: 'flatMap',
   },
   {
     name: 'domain arrow recursion names flatMap',
-    config: strictDomainConfig,
+    config: strictSyntaxConfig(),
     filename: 'src/main/features/billing/domain/walk.ts',
     banned: 'const walk = (node) => node.children.flatMap((child) => walk(child));',
     allowed: 'flatMap',

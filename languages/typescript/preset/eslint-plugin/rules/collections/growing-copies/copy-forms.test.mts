@@ -1,6 +1,6 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule } from '../no-accumulator-concat.mts';
-import { reported, silent } from '../costly-forms/forms/marked-cases.mts';
+import { reported, silent } from '../costly-forms/forms/test-support/marked-cases.mts';
 
 const tester = typescriptRuleTester();
 const copied = (name: string, copy: string) => ({ messageId: 'loopCopy', data: { name, copy } });

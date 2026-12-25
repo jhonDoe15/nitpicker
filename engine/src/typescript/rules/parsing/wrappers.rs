@@ -73,7 +73,7 @@ pub fn guards_argument(program: Node, file: &Path, name: &str, index: usize, dep
     }
     let Some((exported, specifier)) = imported(program, name) else { return false };
     let Some(target) = Modules::shared().followed(&specifier, file) else { return false };
-    let Ok(text) = std::fs::read_to_string(&target) else { return false };
+    let Ok(text) = crate::engine::encoding::read_typescript(&target) else { return false };
     let path = target.to_string_lossy();
     with_side_parsed(&path, &text, |parsed| {
         let view = View::of(parsed.program, parsed.halves);

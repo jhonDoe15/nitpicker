@@ -72,7 +72,7 @@ fn exports_of(file: &Path) -> Option<Arc<Exports>> {
             let stars = sources.filter_map(|source| Modules::shared().followed(&source, file)).collect();
             Arc::new(Exports { names: exported_names(view), stars })
         };
-        let text = std::fs::read(file).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).ok();
+        let text = std::fs::read(file).map(|bytes| crate::engine::encoding::typescript_lossy(&bytes)).ok();
         let found = text.and_then(|text| {
             with_side_parsed(&file.to_string_lossy(), &text, |parsed| read(&View::of(parsed.program, parsed.halves)))
         });

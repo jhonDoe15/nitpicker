@@ -15,8 +15,8 @@ const METADATA_RULE = '@typescript-eslint/consistent-type-imports';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-oxlint-plan-'));
 mkdirSync(path.join(root, 'src'));
-const SOURCES: Readonly<Record<string, string>> = {
-  'src/a.ts': '@Injectable()\nexport class A {}\n',
+const SOURCES: Readonly<Record<string, string | Buffer>> = {
+  'src/a.ts': Buffer.from('\uFEFF@Injectable()\nexport class A {}\n', 'utf16le'),
   'src/b.ts': 'export const b = 1;\n',
   'src/c.ts': '@Injectable()\nexport class C {}\n',
   'src/d.ts': '@Injectable()\nexport class D {}\n',

@@ -23,7 +23,7 @@ const message = "this job loop stops at the first item whose call fails, so ever
 
 func run(pass *analysis.Pass) (any, error) {
 	for _, function := range jobFunctions(pass) {
-		body := functionBody(function)
+		body := support.BodyOf(function)
 		if body == nil || support.InTestFile(pass, function) {
 			continue
 		}
@@ -41,16 +41,6 @@ func run(pass *analysis.Pass) (any, error) {
 		})
 	}
 	return nil, nil
-}
-
-func functionBody(function ast.Node) *ast.BlockStmt {
-	switch node := function.(type) {
-	case *ast.FuncDecl:
-		return node.Body
-	case *ast.FuncLit:
-		return node.Body
-	}
-	return nil
 }
 
 func overItems(info *types.Info, collection ast.Expr) bool {

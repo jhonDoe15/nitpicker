@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { detectedFor, measureOf } from '../../typed/convention-views.mts';
+import { detectedFor, measureOf } from '../test-support/convention-lookup.mts';
 import { estreeFrom, programOf } from './estree-program.mts';
 import { lazyMeasure } from './lazy-measure.mts';
 

@@ -29,9 +29,9 @@ pub struct Tally {
 const NO_TRUNCATION: u32 = 1;
 
 pub fn run(compiler: &Path, tsconfig: &str, questions: &str, kinds: &str, differences: Option<&str>) -> Result<BTreeMap<String, Tally>, String> {
-    let kinds: HashMap<String, u32> = serde_json::from_str(&std::fs::read_to_string(kinds).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+    let kinds: HashMap<String, u32> = serde_json::from_str(&crate::engine::encoding::read_typescript(kinds).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
     let mut by_method: BTreeMap<String, Vec<Question>> = BTreeMap::new();
-    for line in std::fs::read_to_string(questions).map_err(|error| error.to_string())?.lines() {
+    for line in crate::engine::encoding::read_typescript(questions).map_err(|error| error.to_string())?.lines() {
         let row: Vec<Value> = serde_json::from_str(line).map_err(|error| error.to_string())?;
         let question = Question {
             method: row[0].as_str().unwrap_or_default().to_string(),

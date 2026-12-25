@@ -35,12 +35,12 @@ pub struct App {
 fn config_file(folder: &Path, stem: &str) -> Option<(PathBuf, String)> {
     CONFIG_ENDINGS.iter().find_map(|ending| {
         let file = folder.join(format!("{stem}.{ending}"));
-        std::fs::read_to_string(&file).ok().map(|text| (file, text))
+        crate::engine::encoding::read_typescript(&file).ok().map(|text| (file, text))
     })
 }
 
 pub fn manifest(folder: &Path) -> Option<Value> {
-    serde_json::from_str(&std::fs::read_to_string(folder.join("package.json")).ok()?).ok()
+    serde_json::from_str(&crate::engine::encoding::read_typescript(folder.join("package.json")).ok()?).ok()
 }
 
 fn lists(manifest: &Value, section: &str, name: &str) -> bool {

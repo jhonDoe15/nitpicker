@@ -2,7 +2,11 @@ import type { Rule } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { REACT_PLATFORM_SETTING } from '../third-party-rules.mts';
 import { stringsByPlatform } from './string-operands.mts';
-import { reactProject, reactProjectLint, removeReactProject } from './react-project-lint.mts';
+import {
+  reactProject,
+  reactProjectLint,
+  removeReactProject,
+} from './test-support/react-project-lint.mts';
 
 const RULE = 'react-x/no-leaked-conditional-rendering';
 const web = reactProject({ react: '17.0.2', 'react-dom': '17.0.2' });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockPinVerdict } from './mock-pin-rerun.mts';
-import { testOptions } from './typed/test-options.mts';
+import { testOptions } from './test-support/test-options.mts';
 import type { TestOptions, TestReport, TestRun } from './typed/runner-types.mts';
 
 const OPTIONS = testOptions({ projectRoot: '/p' });

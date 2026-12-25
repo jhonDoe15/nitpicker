@@ -28,7 +28,7 @@ enum Manifest {
 
 fn manifest_at(directory: &Path) -> Option<Manifest> {
     let file = directory.join("package.json");
-    let text = std::fs::read_to_string(&file).ok()?;
+    let text = crate::engine::encoding::read_typescript(&file).ok()?;
     let Ok(serde_json::Value::Object(value)) = serde_json::from_str::<serde_json::Value>(&text) else { return Some(Manifest::Unreadable) };
     if !DEPENDENCY_SECTIONS.iter().any(|section| value.contains_key(*section)) {
         return None;

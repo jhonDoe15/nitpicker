@@ -8,7 +8,7 @@ import {
 import { isSourceFile, resolveLayout } from '../../preset/layout.mts';
 import { configuredTargets, mutationTargets } from './runners/scope/mutation-scope.mts';
 import { createQualityAreaAnalyzer as untypedCreateQualityAreaAnalyzer } from './analyzer.mts';
-import { testOptions } from '../test-runners/typed/test-options.mts';
+import { testOptions } from '../test-runners/test-support/test-options.mts';
 
 type Roots = {
   readonly baselineRoot?: string;
