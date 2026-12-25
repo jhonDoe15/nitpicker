@@ -5,6 +5,7 @@ import { depthFirst, isIdentifierNamed, nodeChildren } from '../../typed/node-vi
 import { countOf } from '../collections/fixed-collections.mts';
 import { enclosingLoopStatement } from '../collections/part-variables.mts';
 import { skipped } from '../io-origin.mts';
+import { isEveryNth, type Loop } from './counted/every-nth.mts';
 
 const COMPARISONS = new Set(['>', '>=', '<', '<=', '===', '==']);
 const FIRST_ONLY = new Set<string | undefined>(['race', 'any']);
@@ -35,6 +36,17 @@ function comparesSize(context: Context, node: TSESTree.Node, list: string): bool
   );
   const [left, right] = readsList;
   return left !== right && countOf(context, left === true ? node.right : node.left);
+}
+
+function isBelowSize(context: Context, node: TSESTree.Node, list: string): boolean {
+  if (node.type !== AST_NODE_TYPES.BinaryExpression) {
+    return false;
+  }
+  const { left, operator, right } = node;
+  const [size, most, below] = isSizeOf(left, list)
+    ? [left, right, ['<', '<=']]
+    : [right, left, ['>', '>=']];
+  return isSizeOf(size, list) && below.includes(operator) && countOf(context, most);
 }
 
 function isRace(node: TSESTree.Node): boolean {
@@ -94,15 +106,39 @@ function empties(node: TSESTree.Node, list: string): boolean {
     : isSizeOf(left, list) && isZero(right);
 }
 
-function isFlush(context: Context, node: TSESTree.Node, list: string): boolean {
+function flushes(statements: readonly TSESTree.Node[], list: string): boolean {
+  const nodes = statements.flatMap(within);
+  return (
+    nodes.some((part) => waitsFor(part, list)) && nodes.some((part) => empties(part, list))
+  );
+}
+
+function onlyContinues(node: TSESTree.Statement): boolean {
+  const [first, ...others] = node.type === AST_NODE_TYPES.BlockStatement ? node.body : [node];
+  return first?.type === AST_NODE_TYPES.ContinueStatement && others.length === 0;
+}
+
+function skipsUntilFull(context: Context, node: TSESTree.IfStatement, loop: Loop): boolean {
+  const { parent, test } = node;
+  if (parent.type !== AST_NODE_TYPES.BlockStatement || !onlyContinues(node.consequent)) {
+    return false;
+  }
+  return (
+    (isBelowSize(context, test, loop.list) || isEveryNth(context, test, loop, '!')) &&
+    flushes(parent.body.slice(parent.body.indexOf(node) + 1), loop.list)
+  );
+}
+
+function isFlush(context: Context, node: TSESTree.Node, loop: Loop): boolean {
   if (node.type !== AST_NODE_TYPES.IfStatement) {
     return false;
   }
-  const branch = within(node.consequent);
+  const full = within(node.test).some(
+    (part) =>
+      comparesSize(context, part, loop.list) || isEveryNth(context, part, loop, '='),
+  );
   return (
-    within(node.test).some((part) => comparesSize(context, part, list)) &&
-    branch.some((part) => waitsFor(part, list)) &&
-    branch.some((part) => empties(part, list))
+    (full && flushes([node.consequent], loop.list)) || skipsUntilFull(context, node, loop)
   );
 }
 
@@ -114,7 +150,8 @@ export function flushCheck(context: Context): (name: TSESTree.Node) => boolean {
       return false;
     }
     const answer =
-      answers.get(loop) ?? within(loop).some((node) => isFlush(context, node, name.name));
+      answers.get(loop) ??
+      within(loop).some((node) => isFlush(context, node, { list: name.name, statement: loop }));
     answers.set(loop, answer);
     return answer;
   };

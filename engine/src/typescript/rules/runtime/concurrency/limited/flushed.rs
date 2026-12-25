@@ -7,6 +7,8 @@ use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashMap;
 
 const COMPARISONS: [&str; 6] = [">", ">=", "<", "<=", "===", "=="];
+const EQUALS: [&str; 2] = ["===", "=="];
+const DIFFERS: [&str; 2] = ["!==", "!="];
 const STARTED_WORK: [&str; 5] = ["splice", "map", "slice", "concat", "values"];
 
 /// The nodes below `root` that run with it: functions are kept, their insides are not.
@@ -64,13 +66,64 @@ fn empties(node: Node, list: &str) -> bool {
     splices && is_zero(arguments.first().copied()) && arguments.get(1).is_none_or(|count| is_size_of(*count, list))
 }
 
-fn is_flush<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>, list: &str) -> bool {
-    let (Some(test), Some(consequent)) = (node.node("test"), node.node("consequent")) else { return false };
-    if !node.is("IfStatement") || !within(test).into_iter().any(|part| compares_size(fixed, part, list)) {
+fn is_below_size<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>, list: &str) -> bool {
+    let (Some(left), Some(right), Some(operator)) = (node.node("left"), node.node("right"), node.text("operator")) else { return false };
+    let (size, most, below) = if is_size_of(left, list) { (left, right, ["<", "<="]) } else { (right, left, [">", ">="]) };
+    node.is("BinaryExpression") && is_size_of(size, list) && below.contains(&operator.as_ref()) && fixed.count_of(Some(most))
+}
+
+fn counts(node: Node, name: &str) -> bool {
+    let operator = node.text("operator");
+    if node.is("UpdateExpression") {
+        return operator.as_deref() == Some("++") && is_list(node.node("argument"), name);
+    }
+    node.is("AssignmentExpression") && operator.as_deref() == Some("+=") && is_list(node.node("left"), name)
+}
+
+/// A number that grows by one each round: a counter of the loop, or the length of the list.
+fn is_counter(node: Node, list: &str, lp: Node) -> bool {
+    match node.kind() {
+        "BinaryExpression" => node.text("operator").as_deref() == Some("+") && node.node("left").is_some_and(|left| is_counter(left, list, lp)),
+        "MemberExpression" => is_size_of(node, list),
+        "Identifier" => node.name().is_some_and(|name| walk(lp, |_| false).into_iter().any(|part| counts(part, &name))),
+        _ => false,
+    }
+}
+
+fn is_every_nth<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>, (list, lp): (&str, Node<'v>), operators: [&str; 2]) -> bool {
+    let compares = node.is("BinaryExpression") && node.text("operator").is_some_and(|operator| operators.contains(&operator.as_ref()));
+    let Some(remainder) = node.node("left").filter(|left| compares && left.is("BinaryExpression")) else { return false };
+    let counter = remainder.node("left").is_some_and(|left| is_counter(left, list, lp));
+    remainder.text("operator").as_deref() == Some("%") && counter && fixed.count_of(remainder.node("right")) && fixed.count_of(node.node("right"))
+}
+
+fn flushes(statements: Vec<Node>, list: &str) -> bool {
+    let nodes: Vec<Node> = statements.into_iter().flat_map(within).collect();
+    nodes.iter().any(|part| waits_for(*part, list)) && nodes.iter().any(|part| empties(*part, list))
+}
+
+fn only_continues(node: Node) -> bool {
+    let statements = if node.is("BlockStatement") { node.nodes("body") } else { vec![node] };
+    statements.len() == 1 && statements[0].is("ContinueStatement")
+}
+
+/// `if (list.length < 8) continue;` before the wait that empties the list.
+fn skips_until_full<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>, (list, lp): (&str, Node<'v>)) -> bool {
+    let (Some(parent), Some(test), Some(consequent)) = (node.parent(), node.node("test"), node.node("consequent")) else { return false };
+    if !parent.is("BlockStatement") || !only_continues(consequent) {
         return false;
     }
-    let branch = within(consequent);
-    branch.iter().any(|part| waits_for(*part, list)) && branch.iter().any(|part| empties(*part, list))
+    let after = parent.nodes("body").into_iter().skip_while(|statement| *statement != node).skip(1).collect();
+    (is_below_size(fixed, test, list) || is_every_nth(fixed, test, (list, lp), DIFFERS)) && flushes(after, list)
+}
+
+fn is_flush<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>, (list, lp): (&str, Node<'v>)) -> bool {
+    let (Some(test), Some(consequent)) = (node.node("test"), node.node("consequent")) else { return false };
+    if !node.is("IfStatement") {
+        return false;
+    }
+    let full = within(test).into_iter().any(|part| compares_size(fixed, part, list) || is_every_nth(fixed, part, (list, lp), EQUALS));
+    (full && flushes(vec![consequent], list)) || skips_until_full(fixed, node, (list, lp))
 }
 
 /// `flushCheck`: whether the loop around a use of a list keeps the list short, remembered for each loop.
@@ -87,6 +140,6 @@ impl<'e, 's, 'a, 'v> FlushCheck<'e, 's, 'a, 'v> {
     pub fn is_flushed(&mut self, name: Node<'v>) -> bool {
         let (Some(lp), Some(list)) = (enclosing_loop_statement(name), name.name()) else { return false };
         let fixed = Fixed { env: self.env };
-        *self.answers.entry(lp.start()).or_insert_with(|| within(lp).into_iter().any(|node| is_flush(&fixed, node, &list)))
+        *self.answers.entry(lp.start()).or_insert_with(|| within(lp).into_iter().any(|node| is_flush(&fixed, node, (&list, lp))))
     }
 }

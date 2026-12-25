@@ -1,0 +1,5 @@
+export const REGIONS = ['eu', 'us', 'ap'] as const;
+export const BY_NAME = { eu: 'a.test', us: 'b.test' };
+export enum Region { Eu, Us }
+export const found = await list();
+export const grown: string[] = [];
