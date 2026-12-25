@@ -111,6 +111,7 @@ describe('nitpicker with "preset": "python" and function structure', () => {
         exceptionList: 'python.exceptions',
         classification: 'enforceable',
         location: { line: 1 },
+        enclosingFunction: { name: 'order_total', startLine: 1, endLine: 10 },
         ratchet: {
           key: 'pair:src/demo/a.py|src/demo/b.py:clone',
           value: 59,
