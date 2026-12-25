@@ -38,7 +38,7 @@ impl Repeat<'_> {
     }
 
     /// The one node a value comes from, through the locals it passed.
-    fn one(&self, value: Option<Sources<'_>>) -> Option<usize> {
+    pub(super) fn one(&self, value: Option<Sources<'_>>) -> Option<usize> {
         match self.origins.identity(value).terminals.items() {
             [single] => Some(*single as usize),
             _ => None,

@@ -72,7 +72,10 @@ when the class is on the compile classpath, by its declared type name (`*Reposit
 `*Client`, `EntityManager`, `JdbcTemplate`, `RestTemplate`, `Connection`, `Statement`) or by its name
 as a whole word (`orderRepository`, `client`, `gateway`, `api`). Paging and polling loops (the loop
 condition reads a variable the body assigns; an index stepped with `i += 1`, `i++` or `i = i + 1`
-does not make one), retry loops (a `try` that returns or breaks on success and a `catch` that lets
+does not make one), a walk over counted pages (a `for` that raises the page number by one up to a count
+it does not change, whose query takes `PageRequest.of(page, 500)` or `PageRequest.ofSize(500).withPage(page)`
+with a constant size above one, uses the number nowhere else, passes nothing else that changes between passes
+and is not itself inside a loop), retry loops (a `try` that returns or breaks on success and a `catch` that lets
 the loop go on), file system calls (one read or write per file has no batch form), the batch forms
 (`saveAll`, `deleteAll`, `deleteAllById`, `findAllById` and similar, called once per chunk), a call
 that passes the loop's own element when that element is a collection (also through a query chain

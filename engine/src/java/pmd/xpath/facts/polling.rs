@@ -11,8 +11,9 @@ const BRANCHES: &[&str] = &["IfStatement", "SwitchStatement", "SwitchExpression"
 impl<'a, 't> Machine<'a, 't> {
     /// The loop runs in a worker body (`run()`, or a lambda handed to an executor or thread) and every way out of it
     /// tests a stop signal: `true`, a boolean field, an `AtomicBoolean` field's `get()`, or a call of
-    /// `context::lifecycle::STOP_SIGNALS`, joined by `!`, `&&` and `||`. A `break` or `return` under a branch in the
-    /// body is a way out the rule cannot read, so such a loop is not polling.
+    /// `context::lifecycle::STOP_SIGNALS`, joined by `!`, `&&` and `||`. A `break` or `return` under an `if` of the
+    /// body itself that has no `else` and tests such a signal is that test written in the body; one under any other
+    /// branch is a way out the rule cannot read, so such a loop is not polling.
     pub fn polling(&self, node: u32) -> bool {
         let kids = &self.tree.nodes[node as usize].children;
         let test = match self.name(node) {
@@ -22,7 +23,7 @@ impl<'a, 't> Machine<'a, 't> {
             _ => return false,
         };
         let Some(body) = kids.iter().copied().find(|kid| Some(*kid) != test) else { return false };
-        self.in_worker(node) && test.is_none_or(|test| self.signal(test, body)) && !self.branch_exit(body)
+        self.in_worker(node) && test.is_none_or(|test| self.signal(test, body)) && !self.other_exit(body)
     }
 
     fn enclosing(&self, node: u32, names: &[&str]) -> Option<u32> {
@@ -111,15 +112,37 @@ impl<'a, 't> Machine<'a, 't> {
 
     fn assigned_in(&self, body: u32, name: Option<std::sync::Arc<str>>) -> bool {
         self.below(body).any(|node| {
-            matches!(self.name(node), "AssignmentExpression" | "UnaryExpression")
+            let writes = match self.name(node) {
+                "AssignmentExpression" => true,
+                "UnaryExpression" => matches!(self.text_of(node, "Operator").as_deref(), Some("++" | "--")),
+                _ => false,
+            };
+            writes
                 && self.tree.nodes[node as usize].children.first().is_some_and(|target| {
                     matches!(self.name(*target), "VariableAccess" | "FieldAccess") && self.text_of(*target, "Name") == name
                 })
         })
     }
 
-    fn branch_exit(&self, body: u32) -> bool {
-        self.below(body).filter(|node| matches!(self.name(*node), "BreakStatement" | "ReturnStatement")).any(|exit| {
+    /// Whether the exit sits under an `if` without `else` that is a statement of the loop body and tests a stop
+    /// signal.
+    fn guarded_stop(&self, exit: u32, body: u32) -> bool {
+        let mut at = self.parent(exit);
+        if at != ROOT && self.name(at) == "Block" {
+            at = self.parent(at);
+        }
+        if at == ROOT || self.name(at) != "IfStatement" || self.parent(at) != body {
+            return false;
+        }
+        match self.tree.nodes[at as usize].children.as_slice() {
+            [test, _] => self.signal(*test, body),
+            _ => false,
+        }
+    }
+
+    fn other_exit(&self, body: u32) -> bool {
+        let exits = self.below(body).filter(|node| matches!(self.name(*node), "BreakStatement" | "ReturnStatement"));
+        exits.filter(|exit| !self.guarded_stop(*exit, body)).any(|exit| {
             let mut at = self.parent(exit);
             while at != body && at != ROOT {
                 if BRANCHES.contains(&self.name(at)) {
