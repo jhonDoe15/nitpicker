@@ -17,7 +17,8 @@ fn spotbugs_switch_findings(source: &str, name: &str) -> Vec<(String, u64, Strin
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
         .as_array()
@@ -54,7 +55,10 @@ public class L {
 }
 ";
     let findings = spotbugs_switch_findings(source, "ctor_gap_gt_5");
-    assert!(findings.is_empty(), "expected no SF_SWITCH_NO_DEFAULT, got {findings:?}");
+    assert!(
+        findings.is_empty(),
+        "expected no SF_SWITCH_NO_DEFAULT, got {findings:?}"
+    );
 }
 
 #[test]
@@ -136,7 +140,10 @@ public class L {
 }
 ";
     let findings = spotbugs_switch_findings(source, "method_gap_gt_5");
-    assert!(findings.is_empty(), "expected no SF_SWITCH_NO_DEFAULT, got {findings:?}");
+    assert!(
+        findings.is_empty(),
+        "expected no SF_SWITCH_NO_DEFAULT, got {findings:?}"
+    );
 }
 
 #[test]

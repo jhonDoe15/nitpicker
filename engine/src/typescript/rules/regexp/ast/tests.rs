@@ -11,7 +11,12 @@ pub fn shape(pattern: &Pattern, id: Id) -> String {
         Kind::CharacterClass => format!("{},{}", node.negate, node.unicode_sets),
         Kind::ExpressionCharacterClass => format!("{}", node.negate),
         Kind::CapturingGroup => node.name.clone().unwrap_or_default(),
-        Kind::Backreference => node.resolved.iter().map(|group| pattern.node(*group).start.to_string()).collect::<Vec<_>>().join("/"),
+        Kind::Backreference => node
+            .resolved
+            .iter()
+            .map(|group| pattern.node(*group).start.to_string())
+            .collect::<Vec<_>>()
+            .join("/"),
         _ => String::new(),
     };
     let children: Vec<String> = node.children.iter().map(|child| shape(pattern, *child)).collect();
@@ -21,7 +26,8 @@ pub fn shape(pattern: &Pattern, id: Id) -> String {
 }
 
 fn tree(source: &str, flags: &str) -> String {
-    parse(source, flags.contains('u'), flags.contains('v')).map_or_else(|| "invalid".to_string(), |pattern| shape(&pattern, 0))
+    parse(source, flags.contains('u'), flags.contains('v'))
+        .map_or_else(|| "invalid".to_string(), |pattern| shape(&pattern, 0))
 }
 
 #[test]
@@ -33,7 +39,10 @@ fn nests_set_operations_to_the_left() {
 #[test]
 fn splits_an_astral_character_without_u() {
     let shaped = tree("😀+", "");
-    assert_eq!(shaped, "Pattern[0,3]{}(Alternative[0,3]{}(Character[0,1]{55357}() Quantifier[1,3]{1,inf,true}(Character[1,2]{56832}())))");
+    assert_eq!(
+        shaped,
+        "Pattern[0,3]{}(Alternative[0,3]{}(Character[0,1]{55357}() Quantifier[1,3]{1,inf,true}(Character[1,2]{56832}())))"
+    );
 }
 
 #[test]

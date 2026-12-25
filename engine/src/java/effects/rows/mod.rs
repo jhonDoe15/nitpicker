@@ -107,7 +107,9 @@ impl<'a> Rows<'a> {
     /// returns, or the repository's type argument.
     pub fn entity_of(&self, call: &Member) -> Option<Arc<Loaded>> {
         let declaration = self.program.declaration(&call.owner, &call.name, &call.desc);
-        let signature = declaration.as_ref().and_then(|(owner, method)| owner.method(*method).signature.clone());
+        let signature = declaration
+            .as_ref()
+            .and_then(|(owner, method)| owner.method(*method).signature.clone());
         let found = signature
             .and_then(|signature| ELEMENT.captures(&signature).map(|found| found[1].to_string()))
             .or_else(|| self.concrete(&call.desc))
@@ -137,7 +139,9 @@ impl<'a> Rows<'a> {
             return Some(own[1].to_string());
         }
         let parents = node.class.interfaces.iter();
-        parents.into_iter().find_map(|parent| self.repository_entity(self.program.index.node(parent), depth + 1))
+        parents
+            .into_iter()
+            .find_map(|parent| self.repository_entity(self.program.index.node(parent), depth + 1))
     }
 }
 

@@ -29,7 +29,10 @@ struct Lower<'f> {
 }
 
 pub fn of(file: &SourceFile) -> Vec<Declared> {
-    owners::lowered(file, None).into_iter().map(owners::Lowered::finish).collect()
+    owners::lowered(file, None)
+        .into_iter()
+        .map(owners::Lowered::finish)
+        .collect()
 }
 
 fn kind(node: Node) -> Option<OwnerKind> {
@@ -42,7 +45,9 @@ fn kind(node: Node) -> Option<OwnerKind> {
 }
 
 fn members(declaration: Node) -> Vec<Node> {
-    let Some(body) = declaration.child_by_field_name("body") else { return Vec::new() };
+    let Some(body) = declaration.child_by_field_name("body") else {
+        return Vec::new();
+    };
     named_children(body)
         .into_iter()
         .flat_map(|item| match item.kind() {
@@ -93,14 +98,24 @@ impl<'f> Lower<'f> {
     }
 
     fn body(&mut self, name: String, line: usize, construction: bool, node: Node, steps: Vec<Step>) -> Body {
-        let mut body = Body { name, line, construction, steps, ..Body::default() };
+        let mut body = Body {
+            name,
+            line,
+            construction,
+            steps,
+            ..Body::default()
+        };
         self.method = body.name.clone();
         self.statement(node, &mut body.steps);
         body
     }
 
     fn callable(&mut self, item: Node, prefix: &str) -> Option<Body> {
-        let callables = ["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
+        let callables = [
+            "method_declaration",
+            "constructor_declaration",
+            "compact_constructor_declaration",
+        ];
         if !callables.contains(&item.kind()) && !matches!(item.kind(), "static_initializer" | "block") {
             return None;
         }
@@ -119,18 +134,35 @@ impl<'f> Lower<'f> {
         self.scopes = vec![HashMap::new()];
         self.parameters(item);
         self.unstable = unstable(self.file, block);
-        let parameters = item.child_by_field_name("parameters").map_or(0, |list| list.named_child_count());
-        let body = self.body(format!("{prefix}{name}"), self.file.line(item), construction, block, Vec::new());
+        let parameters = item
+            .child_by_field_name("parameters")
+            .map_or(0, |list| list.named_child_count());
+        let body = self.body(
+            format!("{prefix}{name}"),
+            self.file.line(item),
+            construction,
+            block,
+            Vec::new(),
+        );
         let plain = expressions::uses::plain_parameters(self.file, item, block);
         let tested = expressions::uses::tested(self.file, block);
-        Some(Body { parameters, plain, tested, ..body })
+        Some(Body {
+            parameters,
+            plain,
+            tested,
+            ..body
+        })
     }
 
     fn parameters(&mut self, item: Node) {
-        let Some(parameters) = item.child_by_field_name("parameters") else { return };
+        let Some(parameters) = item.child_by_field_name("parameters") else {
+            return;
+        };
         for parameter in named_children(parameters) {
             if let Some(name) = parameter.child_by_field_name("name") {
-                let declared = parameter.child_by_field_name("type").map(|it| self.text(it).to_string());
+                let declared = parameter
+                    .child_by_field_name("type")
+                    .map(|it| self.text(it).to_string());
                 let name = self.text(name);
                 self.declare(name, declared);
             }

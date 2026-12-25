@@ -10,16 +10,30 @@ pub fn is_equality(node: Node) -> bool {
 }
 
 fn is_discriminant_access(node: Option<Node>) -> bool {
-    let access = node.map(|node| if node.is("ChainExpression") { node.node("expression") } else { Some(node) }).flatten();
+    let access = node
+        .map(|node| {
+            if node.is("ChainExpression") {
+                node.node("expression")
+            } else {
+                Some(node)
+            }
+        })
+        .flatten();
     access.is_some_and(|access| {
         access.is("MemberExpression")
             && !access.flag("computed")
-            && access.node("property").is_some_and(|property| property.is("Identifier") && DISCRIMINANT_KEYS.contains(&property.name().unwrap_or_default().as_ref()))
+            && access.node("property").is_some_and(|property| {
+                property.is("Identifier") && DISCRIMINANT_KEYS.contains(&property.name().unwrap_or_default().as_ref())
+            })
     })
 }
 
 pub fn other_side<'v>(node: Node<'v>, parent: Node<'v>) -> Option<Node<'v>> {
-    if parent.node("left") == Some(node) { parent.node("right") } else { parent.node("left") }
+    if parent.node("left") == Some(node) {
+        parent.node("right")
+    } else {
+        parent.node("left")
+    }
 }
 
 pub fn is_discriminant_comparison(node: Node, parent: Node) -> bool {
@@ -29,7 +43,9 @@ pub fn is_discriminant_comparison(node: Node, parent: Node) -> bool {
 fn collection_of(array: Node) -> Node {
     let set = array.parent().filter(|parent| {
         parent.is("NewExpression")
-            && parent.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Set"))
+            && parent
+                .node("callee")
+                .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Set"))
             && parent.list("arguments").first().copied().flatten() == Some(array)
     });
     set.unwrap_or(array)
@@ -40,11 +56,19 @@ pub fn is_discriminant_list(parent: Node) -> bool {
         return false;
     }
     let collection = collection_of(parent);
-    let Some(access) = collection.parent() else { return false };
+    let Some(access) = collection.parent() else {
+        return false;
+    };
     let Some(call) = access.parent() else { return false };
     access.is("MemberExpression")
         && access.node("object") == Some(collection)
-        && MEMBERSHIP_METHODS.contains(&access.node("property").and_then(|property| property.name()).unwrap_or_default().as_ref())
+        && MEMBERSHIP_METHODS.contains(
+            &access
+                .node("property")
+                .and_then(|property| property.name())
+                .unwrap_or_default()
+                .as_ref(),
+        )
         && call.is("CallExpression")
         && call.node("callee") == Some(access)
         && is_discriminant_access(call.list("arguments").first().copied().flatten())
@@ -62,11 +86,15 @@ fn is_rule_key(key: Node) -> bool {
 
 pub fn is_rule_severity(node: Node, parent: Node) -> bool {
     let listed = parent.is("ArrayExpression") && parent.list("elements").first().copied().flatten() == Some(node);
-    let Some(property) = (if listed { parent.parent() } else { Some(parent) }) else { return false };
+    let Some(property) = (if listed { parent.parent() } else { Some(parent) }) else {
+        return false;
+    };
     let severity = node.is("Literal") && !node.has("bigint") && node.text("value").as_deref() == Some("error");
     severity
         && property.is("Property")
         && property.node("value") == Some(if listed { parent } else { node })
         && !property.flag("computed")
-        && property.node("key").is_some_and(|key| key.is("Literal") && is_rule_key(key))
+        && property
+            .node("key")
+            .is_some_and(|key| key.is("Literal") && is_rule_key(key))
 }

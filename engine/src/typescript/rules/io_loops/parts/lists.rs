@@ -12,11 +12,16 @@ const FETCHING_VERBS: [&str; 15] = [
     "get", "fetch", "find", "load", "read", "query", "next", "take", "claim", "receive", "poll", "pull", "dequeue",
     "pop", "current",
 ];
-const LABEL_WORDS: [&str; 12] =
-    ["id", "key", "name", "number", "index", "size", "count", "label", "row", "item", "record", "entity"];
+const LABEL_WORDS: [&str; 12] = [
+    "id", "key", "name", "number", "index", "size", "count", "label", "row", "item", "record", "entity",
+];
 
 fn words_of_call(node: Node) -> Vec<String> {
-    if node.is("CallExpression") { words_of(&callee_name(node.node("callee"))) } else { Vec::new() }
+    if node.is("CallExpression") {
+        words_of(&callee_name(node.node("callee")))
+    } else {
+        Vec::new()
+    }
 }
 
 fn has_word(words: &[String], known: &[&str]) -> bool {
@@ -25,7 +30,9 @@ fn has_word(words: &[String], known: &[&str]) -> bool {
 
 /// `isPageIterator`: the whole pages of `octokit.paginate.iterator(...)`.
 fn is_page_iterator(call: Node) -> bool {
-    let callee = call.node("callee").filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"));
+    let callee = call
+        .node("callee")
+        .filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"));
     callee.is_some_and(|callee| {
         callee_name(Some(callee)) == "iterator" && callee_name(callee.node("object")) == "paginate"
     })
@@ -35,7 +42,8 @@ fn splits_into_parts(call: Node) -> bool {
     let words = words_of_call(call);
     !has_word(&words, &JOINING_VERBS)
         && (is_page_iterator(call)
-            || has_word(&words, &MANY_PARTS) || (has_word(&words, &ONE_PART) && !has_word(&words, &FETCHING_VERBS)))
+            || has_word(&words, &MANY_PARTS)
+            || (has_word(&words, &ONE_PART) && !has_word(&words, &FETCHING_VERBS)))
 }
 
 /// `makesParts`: a call named like a chunk helper that is given a list, but not one that names a label of the part (`batchId(row)`).
@@ -51,22 +59,37 @@ pub fn makes_parts(node: Node) -> bool {
 fn kept_value<'v>(scopes: &Scopes<'_, 'v>, name: Node<'v>) -> Option<Node<'v>> {
     let variable = scopes.variable_by_name(&name.name()?, name.start())?;
     let definitions = scopes.defs(variable);
-    let [definition] = definitions.as_slice() else { return None };
-    let rewritten = scopes.references(variable).iter().any(|other| other.write && other.identifier != definition.name);
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
+    let rewritten = scopes
+        .references(variable)
+        .iter()
+        .any(|other| other.write && other.identifier != definition.name);
     if definition.kind != DefKind::Variable || rewritten {
         return None;
     }
     let init = unwrap(definition.node.node("init")?, TYPE_WRAPPERS);
-    let value = if init.is("AwaitExpression") { init.node("argument")? } else { init };
+    let value = if init.is("AwaitExpression") {
+        init.node("argument")?
+    } else {
+        init
+    };
     Some(unwrap(value, TYPE_WRAPPERS))
 }
 
 /// `holdsParts`.
 pub fn holds_parts<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
-    let target = if node.is("AwaitExpression") { node.node("argument") } else { Some(node) };
+    let target = if node.is("AwaitExpression") {
+        node.node("argument")
+    } else {
+        Some(node)
+    };
     let Some(target) = target else { return false };
     if splits_into_parts(target)
-        || words_of(&callee_name(Some(target))).last().is_some_and(|word| MANY_PARTS.contains(&word.as_str()))
+        || words_of(&callee_name(Some(target)))
+            .last()
+            .is_some_and(|word| MANY_PARTS.contains(&word.as_str()))
     {
         return true;
     }

@@ -48,13 +48,7 @@ impl Compared<'_> {
             .value
             .properties
             .iter()
-            .filter(|property| {
-                !then
-                    .value
-                    .properties
-                    .iter()
-                    .any(|other| other.name == property.name)
-            })
+            .filter(|property| !then.value.properties.iter().any(|other| other.name == property.name))
             .collect();
         let mut found = Vec::new();
         for old in &gone {
@@ -67,17 +61,13 @@ impl Compared<'_> {
             if accessor || listed || word(&now.value.text, &old.name) {
                 continue;
             }
-            let same =
-                |list: &[&Property]| list.iter().filter(|one| one.written == old.written).count();
+            let same = |list: &[&Property]| list.iter().filter(|one| one.written == old.written).count();
             let renamed = new.iter().find(|one| one.written == old.written);
             let harm = match renamed {
                 Some(to) if same(&gone) == 1 && same(&new) == 1 => {
                     format!("renames {} to {}", old.name, to.name)
                 }
-                _ if self.strict
-                    && !now.value.ignores_unknown
-                    && !then.value.text.contains("@JsonIgnore") =>
-                {
+                _ if self.strict && !now.value.ignores_unknown && !then.value.text.contains("@JsonIgnore") => {
                     format!("removes {}", old.name)
                 }
                 _ => continue,
@@ -98,10 +88,7 @@ impl Compared<'_> {
             {
                 found.push(Change {
                     names: vec![old.name.clone()],
-                    harm: format!(
-                        "changes {} from {} to {}",
-                        old.name, old.written, kept.written
-                    ),
+                    harm: format!("changes {} from {} to {}", old.name, old.written, kept.written),
                 });
             }
         }
@@ -110,9 +97,7 @@ impl Compared<'_> {
 }
 
 pub fn findings(base: &[Source], head: &[Source], changes: &[&Source]) -> Vec<Finding> {
-    let mapped = |source: &Source| {
-        source.text.contains("SqlTypes.JSON") || source.text.contains("AttributeConverter")
-    };
+    let mapped = |source: &Source| source.text.contains("SqlTypes.JSON") || source.text.contains("AttributeConverter");
     if !head.iter().any(mapped) {
         return Vec::new();
     }
@@ -145,9 +130,9 @@ pub fn findings(base: &[Source], head: &[Source], changes: &[&Source]) -> Vec<Fi
                      rewrites the column.",
                     now.value.name, root.entity, key.2, change.harm,
                 );
-                let reported = found.iter().any(|one| {
-                    one.file == now.path && one.line == now.value.line && one.message == message
-                });
+                let reported = found
+                    .iter()
+                    .any(|one| one.file == now.path && one.line == now.value.line && one.message == message);
                 if !reported && !rewritten(changes, &root.column, &change.names) {
                     found.push(Finding {
                         file: now.path.to_string(),

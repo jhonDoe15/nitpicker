@@ -30,9 +30,21 @@ pub fn locale_text(number: f64) -> String {
     let (shortest, point) = shortest_digits(number);
     let length = shortest.len() as i32;
     let (whole, fraction): (Vec<u8>, Vec<u8>) = if point <= 0 {
-        (vec![b'0'], std::iter::repeat_n(b'0', point.unsigned_abs() as usize).chain(shortest).collect())
+        (
+            vec![b'0'],
+            std::iter::repeat_n(b'0', point.unsigned_abs() as usize)
+                .chain(shortest)
+                .collect(),
+        )
     } else if point >= length {
-        (shortest.iter().copied().chain(std::iter::repeat_n(b'0', (point - length) as usize)).collect(), Vec::new())
+        (
+            shortest
+                .iter()
+                .copied()
+                .chain(std::iter::repeat_n(b'0', (point - length) as usize))
+                .collect(),
+            Vec::new(),
+        )
     } else {
         (shortest[..point as usize].to_vec(), shortest[point as usize..].to_vec())
     };

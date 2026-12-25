@@ -10,12 +10,19 @@ use crate::typescript::strings::is_space;
 
 /// `hasCommentIn`: a comment overlaps `start..end`.
 pub fn has_comment_in(context: &Context, start: u32, end: u32) -> bool {
-    context.file.program.comments.iter().any(|comment| comment.span.start < end && start < comment.span.end)
+    context
+        .file
+        .program
+        .comments
+        .iter()
+        .any(|comment| comment.span.start < end && start < comment.span.end)
 }
 
 /// `isDeclared`: the name resolves, from `getScope(node)`, to a variable some declaration defines.
 pub fn is_declared(scopes: &Scopes, node: Node, name: &str) -> bool {
-    scopes.find_by_name(name, node).is_some_and(|symbol| !scopes.defs(symbol).is_empty())
+    scopes
+        .find_by_name(name, node)
+        .is_some_and(|symbol| !scopes.defs(symbol).is_empty())
 }
 
 /// The text of a node.
@@ -25,7 +32,10 @@ pub fn text_of<'a>(context: &Context<'a, '_>, node: Node) -> &'a str {
 
 pub(crate) fn token_char_after(context: &Context, end: u32) -> Option<(u32, char)> {
     let at = token_after(context.file.text, &context.file.program.comments, end)?;
-    context.file.text[at as usize..].chars().next().map(|character| (at, character))
+    context.file.text[at as usize..]
+        .chars()
+        .next()
+        .map(|character| (at, character))
 }
 
 /// Where the last token before `start` starts, skipping white space and comments; only one-character tokens are asked.
@@ -48,7 +58,10 @@ pub(crate) fn token_char_before(context: &Context, start: u32) -> Option<(u32, c
 /// `removalRange`: the statement's whole line when nothing else is on it, else the statement.
 pub fn removal_range(text: &str, start: u32, end: u32) -> (u32, u32) {
     let (start, end) = (start as usize, end as usize);
-    let line_start = text.as_bytes()[..start].iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
+    let line_start = text.as_bytes()[..start]
+        .iter()
+        .rposition(|byte| *byte == b'\n')
+        .map_or(0, |at| at + 1);
     let newline = text[end..].find('\n').map(|at| end + at);
     let line_end = newline.unwrap_or(text.len());
     let blank = |from: usize, to: usize| from > to || text[from..to].chars().all(is_space);
@@ -76,7 +89,11 @@ pub fn appending_argument(context: &Context, call: Node, text: &str) -> Option<E
         call.end() - 1
     } else {
         let callee = call.node("callee")?;
-        let last = if callee.is("MemberExpression") && !callee.flag("computed") { callee.node("property")? } else { callee };
+        let last = if callee.is("MemberExpression") && !callee.flag("computed") {
+            callee.node("property")?
+        } else {
+            callee
+        };
         if !last.is("Identifier") && !last.is("PrivateIdentifier") {
             return None;
         }
@@ -110,7 +127,10 @@ pub fn key_name(property: Node) -> Option<String> {
     }
     match key.get("value") {
         Value::Number(number) => Some(js_number(number)),
-        _ => key.text("value").map(|value| value.into_owned()).or_else(|| key.text("raw").map(|raw| raw.into_owned())),
+        _ => key
+            .text("value")
+            .map(|value| value.into_owned())
+            .or_else(|| key.text("raw").map(|raw| raw.into_owned())),
     }
 }
 
@@ -119,7 +139,9 @@ pub fn is_plain_object(node: Option<Node>) -> bool {
     node.is_some_and(|node| {
         node.is("ObjectExpression")
             && node.nodes("properties").into_iter().all(|property| {
-                !property.is("SpreadElement") && !property.flag("computed") && property.text("kind").as_deref() == Some("init")
+                !property.is("SpreadElement")
+                    && !property.flag("computed")
+                    && property.text("kind").as_deref() == Some("init")
             })
     })
 }
@@ -129,7 +151,8 @@ pub fn adding_property(context: &Context, object: Node, text: &str) -> Option<Ed
     if let Some(last) = object.nodes("properties").last() {
         return Some(Edit::insert(last.end(), format!(", {text}")));
     }
-    (!has_comment_in(context, object.start(), object.end())).then(|| Edit::replace(object.start(), object.end(), format!("{{ {text} }}")))
+    (!has_comment_in(context, object.start(), object.end()))
+        .then(|| Edit::replace(object.start(), object.end(), format!("{{ {text} }}")))
 }
 
 /// `removingProperty`: with the comma after it and the spaces after that, or the comma before it.

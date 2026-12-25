@@ -11,21 +11,37 @@ fn function_of(definition: Node) -> Option<Node> {
     if FUNCTIONS.contains(&definition.kind()) {
         return Some(definition);
     }
-    let constant = definition.is("VariableDeclarator") && definition.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
-    definition.node("init").filter(|init| constant && FUNCTIONS.contains(&init.kind()))
+    let constant = definition.is("VariableDeclarator")
+        && definition
+            .parent()
+            .is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
+    definition
+        .node("init")
+        .filter(|init| constant && FUNCTIONS.contains(&init.kind()))
 }
 
 fn predicate_of(function: Node) -> Option<Node> {
-    function.node("returnType").and_then(|annotation| annotation.node("typeAnnotation")).filter(|predicate| predicate.is("TSTypePredicate"))
+    function
+        .node("returnType")
+        .and_then(|annotation| annotation.node("typeAnnotation"))
+        .filter(|predicate| predicate.is("TSTypePredicate"))
 }
 
 fn is_unknown_predicate(function: Node) -> bool {
     let parameters = function.nodes("params");
-    let [parameter] = parameters.as_slice() else { return false };
+    let [parameter] = parameters.as_slice() else {
+        return false;
+    };
     let unknown = parameter.is("Identifier")
-        && parameter.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation")).is_some_and(|written| bare(written).is("TSUnknownKeyword"));
+        && parameter
+            .node("typeAnnotation")
+            .and_then(|annotation| annotation.node("typeAnnotation"))
+            .is_some_and(|written| bare(written).is("TSUnknownKeyword"));
     let guards = predicate_of(function).is_some_and(|predicate| {
-        !predicate.flag("asserts") && predicate.node("parameterName").is_some_and(|name| name.is("Identifier") && name.name() == parameter.name())
+        !predicate.flag("asserts")
+            && predicate
+                .node("parameterName")
+                .is_some_and(|name| name.is("Identifier") && name.name() == parameter.name())
     });
     unknown && guards
 }
@@ -47,7 +63,9 @@ impl<'s> Widened<'_, '_, 's> {
             return None;
         }
         let predicate = predicate_of(self.local_predicate(call)?)?;
-        predicate.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation"))
+        predicate
+            .node("typeAnnotation")
+            .and_then(|annotation| annotation.node("typeAnnotation"))
     }
 }
 

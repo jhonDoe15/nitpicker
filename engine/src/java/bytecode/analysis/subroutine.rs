@@ -15,7 +15,11 @@ pub(super) struct Subroutine {
 
 impl Subroutine {
     pub fn new(start: Option<u32>, max_locals: usize, caller: Option<u32>) -> Subroutine {
-        Subroutine { start, locals_used: vec![false; max_locals], callers: caller.into_iter().collect() }
+        Subroutine {
+            start,
+            locals_used: vec![false; max_locals],
+            callers: caller.into_iter().collect(),
+        }
     }
 
     /// `Subroutine.merge`: adds the locals the other one uses and, for the same subroutine, its callers.
@@ -41,7 +45,10 @@ impl Subroutine {
     /// Marks the local a load, store or `iinc` of a subroutine touches, and the second slot of a long or double.
     pub fn uses(&mut self, var: usize, wide: bool) -> Analysed<()> {
         for slot in [Some(var), wide.then_some(var + 1)].into_iter().flatten() {
-            *self.locals_used.get_mut(slot).ok_or(Unanalyzable("Error at instruction: local outside max_locals"))? = true;
+            *self
+                .locals_used
+                .get_mut(slot)
+                .ok_or(Unanalyzable("Error at instruction: local outside max_locals"))? = true;
         }
         Ok(())
     }
@@ -56,10 +63,19 @@ pub(super) fn find(code: &Code, handlers: &[Vec<u32>]) -> Analysed<Vec<Option<Su
     let max_locals = usize::from(code.max_locals);
     let mut found: Vec<Option<Subroutine>> = vec![None; code.nodes.len()];
     let mut jsrs = VecDeque::new();
-    walk(code, handlers, 0, &Subroutine::new(None, 0, None), &mut found, &mut jsrs)?;
+    walk(
+        code,
+        handlers,
+        0,
+        &Subroutine::new(None, 0, None),
+        &mut found,
+        &mut jsrs,
+    )?;
     let mut started = HashSet::new();
     while let Some(jsr) = jsrs.pop_front() {
-        let Some(Operand::Jump(start)) = code.nodes[jsr as usize].insn().map(|insn| &insn.operand) else { continue };
+        let Some(Operand::Jump(start)) = code.nodes[jsr as usize].insn().map(|insn| &insn.operand) else {
+            continue;
+        };
         if started.insert(*start) {
             let subroutine = Subroutine::new(Some(*start), max_locals, Some(jsr));
             walk(code, handlers, *start as usize, &subroutine, &mut found, &mut jsrs)?;
@@ -106,8 +122,15 @@ fn walk(
             }
             _ => {}
         }
-        top.extend(handlers[index].iter().map(|block| code.try_catch[*block as usize].handler as usize));
-        let stops = matches!(insn.map(|insn| insn.opcode), Some(GOTO | RET | TABLESWITCH | LOOKUPSWITCH | IRETURN..=RETURN | ATHROW));
+        top.extend(
+            handlers[index]
+                .iter()
+                .map(|block| code.try_catch[*block as usize].handler as usize),
+        );
+        let stops = matches!(
+            insn.map(|insn| insn.opcode),
+            Some(GOTO | RET | TABLESWITCH | LOOKUPSWITCH | IRETURN..=RETURN | ATHROW)
+        );
         if !stops {
             top.push(index + 1);
         }

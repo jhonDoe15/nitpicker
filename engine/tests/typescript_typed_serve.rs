@@ -16,7 +16,8 @@ fn compiler() -> Option<PathBuf> {
         _ => return None,
     };
     let name = if cfg!(windows) { "tsc.exe" } else { "tsc" };
-    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
     let named = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER").map(PathBuf::from);
     named.or_else(|| installed.is_file().then_some(installed))
 }
@@ -35,14 +36,35 @@ fn copy_folder(from: &Path, to: &Path) {
 }
 
 fn job(compiler: &Path, project: &Path, out: &Path) -> String {
-    let args = ["--compiler", &compiler.to_string_lossy(), "--project", &project.to_string_lossy(), "--checks", "public-contracts", "--out", &out.to_string_lossy()];
+    let args = [
+        "--compiler",
+        &compiler.to_string_lossy(),
+        "--project",
+        &project.to_string_lossy(),
+        "--checks",
+        "public-contracts",
+        "--out",
+        &out.to_string_lossy(),
+    ];
     serde_json::json!({ "args": args }).to_string()
 }
 
 fn methods(out: &Path) -> Vec<String> {
     let report: Value = serde_json::from_str(&std::fs::read_to_string(out).expect("report")).expect("json");
-    let rows = report["checks"]["public-contracts"]["findings"].as_array().expect("findings").clone();
-    let mut methods: Vec<String> = rows.iter().map(|row| format!("{}.{}", row["contract"].as_str().unwrap(), row["method"].as_str().unwrap())).collect();
+    let rows = report["checks"]["public-contracts"]["findings"]
+        .as_array()
+        .expect("findings")
+        .clone();
+    let mut methods: Vec<String> = rows
+        .iter()
+        .map(|row| {
+            format!(
+                "{}.{}",
+                row["contract"].as_str().unwrap(),
+                row["method"].as_str().unwrap()
+            )
+        })
+        .collect();
     methods.sort();
     methods
 }
@@ -77,7 +99,12 @@ fn served_calls_match_separate_calls_and_see_changed_files() {
     std::fs::copy(&contracts, &again).expect("copy");
     let workspace = folder.join("workspace/tsconfig.json");
 
-    let mut server = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg("typescript-typed-serve").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("server");
+    let mut server = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg("typescript-typed-serve")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("server");
     let mut input = server.stdin.take().expect("stdin");
     let mut output = BufReader::new(server.stdout.take().expect("stdout"));
     let mut ask = |project: &Path, name: &str| -> Vec<String> {
@@ -95,7 +122,10 @@ fn served_calls_match_separate_calls_and_see_changed_files() {
     assert_eq!(first, alone(&compiler, &contracts, &folder.join("alone-first.json")));
     assert!(first.contains(&"Store.remove".to_string()));
     let other = ask(&workspace, "workspace.json");
-    assert_eq!(other, alone(&compiler, &workspace, &folder.join("alone-workspace.json")));
+    assert_eq!(
+        other,
+        alone(&compiler, &workspace, &folder.join("alone-workspace.json"))
+    );
 
     let consumer = folder.join("contracts/src/nested/consumer.ts");
     let text = std::fs::read_to_string(&consumer).expect("consumer");
@@ -134,8 +164,20 @@ fn a_server_that_let_go_of_its_project_between_calls_reports_what_it_reported_be
         .expect("server");
     let (lines, released) = std::sync::mpsc::channel();
     let trace = BufReader::new(server.stderr.take().expect("stderr"));
-    std::thread::spawn(move || trace.lines().map_while(Result::ok).filter(|line| line.contains("let go of the last project")).for_each(|line| drop(lines.send(line))));
-    let wait_for_release = || assert!(released.recv_timeout(std::time::Duration::from_secs(60)).is_ok_and(|line| line.ends_with("Ok(())")));
+    std::thread::spawn(move || {
+        trace
+            .lines()
+            .map_while(Result::ok)
+            .filter(|line| line.contains("let go of the last project"))
+            .for_each(|line| drop(lines.send(line)))
+    });
+    let wait_for_release = || {
+        assert!(
+            released
+                .recv_timeout(std::time::Duration::from_secs(60))
+                .is_ok_and(|line| line.ends_with("Ok(())"))
+        )
+    };
     let mut input = server.stdin.take().expect("stdin");
     let mut output = BufReader::new(server.stdout.take().expect("stdout"));
     let mut ask = |project: &Path, name: &str| -> Vec<String> {
@@ -154,7 +196,10 @@ fn a_server_that_let_go_of_its_project_between_calls_reports_what_it_reported_be
     assert_eq!(ask(&contracts, "second.json"), first);
     wait_for_release();
     let other = ask(&workspace, "workspace.json");
-    assert_eq!(other, alone(&compiler, &workspace, &folder.join("alone-workspace.json")));
+    assert_eq!(
+        other,
+        alone(&compiler, &workspace, &folder.join("alone-workspace.json"))
+    );
     assert_eq!(ask(&contracts, "third.json"), first);
 
     drop(ask);

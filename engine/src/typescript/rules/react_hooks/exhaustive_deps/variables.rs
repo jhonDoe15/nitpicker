@@ -42,7 +42,14 @@ pub struct Variables<'r, 'a, 's> {
 
 impl<'r, 'a, 's> Variables<'r, 'a, 's> {
     pub fn new(scopes: &'r Scopes<'a, 's>, tree: Tree, view: &'s View) -> Variables<'r, 'a, 's> {
-        Variables { scopes, tree, view, vars: Default::default(), declared: OnceCell::new(), qualified: OnceCell::new() }
+        Variables {
+            scopes,
+            tree,
+            view,
+            vars: Default::default(),
+            declared: OnceCell::new(),
+            qualified: OnceCell::new(),
+        }
     }
 
     /// The plain function whose `arguments` a name means: the closest one around it that is not an arrow function.
@@ -67,7 +74,9 @@ impl<'r, 'a, 's> Variables<'r, 'a, 's> {
         if let Some((_, key)) = self.qualified().iter().find(|(node, _)| *node == identifier) {
             return Some(*key);
         }
-        let implicit = identifier.is("Identifier") && identifier.name().as_deref() == Some("arguments") && self.scopes.is_reference(identifier);
+        let implicit = identifier.is("Identifier")
+            && identifier.name().as_deref() == Some("arguments")
+            && self.scopes.is_reference(identifier);
         if implicit { self.arguments_of(identifier) } else { None }
     }
 
@@ -80,9 +89,19 @@ impl<'r, 'a, 's> Variables<'r, 'a, 's> {
     fn written(&self, identifier: Node<'s>, writes: Vec<Node<'s>>, found: &mut Vec<Ref<'s>>) {
         let from = self.tree.scope_of(identifier);
         if writes.is_empty() {
-            found.push(Ref { identifier, from, write: true, write_expr: None });
+            found.push(Ref {
+                identifier,
+                from,
+                write: true,
+                write_expr: None,
+            });
         }
-        found.extend(writes.into_iter().map(|written| Ref { identifier, from, write: true, write_expr: Some(written) }));
+        found.extend(writes.into_iter().map(|written| Ref {
+            identifier,
+            from,
+            write: true,
+            write_expr: Some(written),
+        }));
     }
 
     fn build(&self, key: VarKey) -> Var<'s> {
@@ -93,17 +112,29 @@ impl<'r, 'a, 's> Variables<'r, 'a, 's> {
                 let mut references = Vec::new();
                 for reference in self.scopes.references(symbol) {
                     let identifier = reference.identifier;
-                    if skipped(identifier) || (names.contains(&identifier.index) && self.scopes.referenced(identifier) != Some(symbol)) {
+                    if skipped(identifier)
+                        || (names.contains(&identifier.index) && self.scopes.referenced(identifier) != Some(symbol))
+                    {
                         continue;
                     }
                     if reference.write {
                         self.written(identifier, reference_writes(identifier), &mut references);
                     } else {
-                        references.push(Ref { identifier, from: self.tree.scope_of(identifier), write: false, write_expr: None });
+                        references.push(Ref {
+                            identifier,
+                            from: self.tree.scope_of(identifier),
+                            write: false,
+                            write_expr: None,
+                        });
                     }
                 }
                 for (identifier, _) in self.qualified().iter().filter(|(_, found)| *found == key) {
-                    references.push(Ref { identifier: *identifier, from: self.tree.scope_of(*identifier), write: false, write_expr: None });
+                    references.push(Ref {
+                        identifier: *identifier,
+                        from: self.tree.scope_of(*identifier),
+                        write: false,
+                        write_expr: None,
+                    });
                 }
                 for def in &defs {
                     let writes = binding_writes(def.name);
@@ -112,17 +143,46 @@ impl<'r, 'a, 's> Variables<'r, 'a, 's> {
                     }
                 }
                 references.sort_by_key(|reference| reference.identifier.start());
-                let scope = defs.first().map_or(Scope { kind: Kind::Global, block: self.view.program() }, |def| self.tree.of_definition(def));
-                Var { defs, scope, references }
+                let scope = defs.first().map_or(
+                    Scope {
+                        kind: Kind::Global,
+                        block: self.view.program(),
+                    },
+                    |def| self.tree.of_definition(def),
+                );
+                Var {
+                    defs,
+                    scope,
+                    references,
+                }
             }
             VarKey::Arguments(function) => {
                 let block = self.view.at(function);
-                let named = self.view.nodes().filter(|node| node.is("Identifier") && node.name().as_deref() == Some("arguments"));
+                let named = self
+                    .view
+                    .nodes()
+                    .filter(|node| node.is("Identifier") && node.name().as_deref() == Some("arguments"));
                 let references = named
-                    .filter(|identifier| self.scopes.referenced(*identifier).is_none() && self.scopes.is_reference(*identifier) && self.arguments_of(*identifier) == Some(key))
-                    .map(|identifier| Ref { identifier, from: self.tree.scope_of(identifier), write: false, write_expr: None })
+                    .filter(|identifier| {
+                        self.scopes.referenced(*identifier).is_none()
+                            && self.scopes.is_reference(*identifier)
+                            && self.arguments_of(*identifier) == Some(key)
+                    })
+                    .map(|identifier| Ref {
+                        identifier,
+                        from: self.tree.scope_of(identifier),
+                        write: false,
+                        write_expr: None,
+                    })
                     .collect();
-                Var { defs: Vec::new(), scope: Scope { kind: Kind::Function, block }, references }
+                Var {
+                    defs: Vec::new(),
+                    scope: Scope {
+                        kind: Kind::Function,
+                        block,
+                    },
+                    references,
+                }
             }
         }
     }
@@ -144,10 +204,22 @@ impl<'r, 'a, 's> Variables<'r, 'a, 's> {
                 let defs = self.scopes.defs(symbol);
                 let Some(first) = defs.first() else { continue };
                 let scope = self.tree.of_definition(first);
-                found.entry(scope.key()).or_default().push((first.name.start(), self.scopes.name(symbol).to_string(), VarKey::Symbol(symbol)));
+                found.entry(scope.key()).or_default().push((
+                    first.name.start(),
+                    self.scopes.name(symbol).to_string(),
+                    VarKey::Symbol(symbol),
+                ));
             }
-            for function in self.view.nodes().filter(|node| FUNCTIONS.contains(&node.kind()) && !node.is("ArrowFunctionExpression")) {
-                found.entry((Kind::Function, function.index)).or_default().push((0, "arguments".to_string(), VarKey::Arguments(function.index)));
+            for function in self
+                .view
+                .nodes()
+                .filter(|node| FUNCTIONS.contains(&node.kind()) && !node.is("ArrowFunctionExpression"))
+            {
+                found.entry((Kind::Function, function.index)).or_default().push((
+                    0,
+                    "arguments".to_string(),
+                    VarKey::Arguments(function.index),
+                ));
             }
             found
                 .into_iter()
@@ -163,7 +235,11 @@ impl<'r, 'a, 's> Variables<'r, 'a, 's> {
     /// typescript-eslint resolves them: to the closest variable of that name, a class, interface or alias included.
     fn qualified(&self) -> &Vec<(Node<'s>, VarKey)> {
         self.qualified.get_or_init(|| {
-            let lefts = self.view.nodes().filter(|node| node.is("TSQualifiedName")).filter_map(|node| node.node("left"));
+            let lefts = self
+                .view
+                .nodes()
+                .filter(|node| node.is("TSQualifiedName"))
+                .filter_map(|node| node.node("left"));
             let unresolved = lefts.filter(|left| left.is("Identifier") && self.scopes.referenced(*left).is_none());
             unresolved.filter_map(|left| Some((left, self.lookup(left)?))).collect()
         })
@@ -205,15 +281,21 @@ impl<'r, 'a, 's> Variables<'r, 'a, 's> {
         if !self.is_reference(identifier) || !self.within(self.tree.scope_of(identifier), scope) {
             return false;
         }
-        self.resolve(identifier).is_none_or(|key| !self.within(self.var(key).scope, scope))
+        self.resolve(identifier)
+            .is_none_or(|key| !self.within(self.var(key).scope, scope))
     }
 }
 
 /// A name in the decorators of a parameter, which typescript-eslint's scope manager never visits.
 fn skipped(identifier: Node) -> bool {
-    identifier.ancestors().filter(|node| node.is("Decorator")).any(|decorator| {
-        let Some(holder) = decorator.parent() else { return false };
-        let function = holder.parent().filter(|function| function.nodes("params").contains(&holder));
-        holder.is("TSParameterProperty") || function.is_some()
-    })
+    identifier
+        .ancestors()
+        .filter(|node| node.is("Decorator"))
+        .any(|decorator| {
+            let Some(holder) = decorator.parent() else { return false };
+            let function = holder
+                .parent()
+                .filter(|function| function.nodes("params").contains(&holder));
+            holder.is("TSParameterProperty") || function.is_some()
+        })
 }

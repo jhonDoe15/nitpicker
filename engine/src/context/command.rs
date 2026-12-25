@@ -1,6 +1,6 @@
 use super::FileUnits;
-use crate::engine::report::{self, Reason};
 use crate::engine::Language;
+use crate::engine::report::{self, Reason};
 use crate::java::Java;
 use crate::rust::context::Listed;
 use crate::rust::test_modules::TestModules;
@@ -26,7 +26,9 @@ pub fn inside(relative: &str) -> bool {
     let path = std::path::Path::new(relative);
     !path.is_absolute()
         && !relative.starts_with('/')
-        && path.components().all(|part| matches!(part, std::path::Component::Normal(_) | std::path::Component::CurDir))
+        && path
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_) | std::path::Component::CurDir))
 }
 
 fn read_java(project: &std::path::Path, relative: &str) -> Read {
@@ -58,7 +60,11 @@ pub struct Model {
 
 fn java_model(project: &std::path::Path, names: &[String]) -> Model {
     let read: Vec<Read> = names.par_iter().map(|relative| read_java(project, relative)).collect();
-    let mut model = Model { units: Vec::new(), hand_backs: Vec::new(), incomplete: HashSet::new() };
+    let mut model = Model {
+        units: Vec::new(),
+        hand_backs: Vec::new(),
+        incomplete: HashSet::new(),
+    };
     for result in read {
         match result {
             Ok(files) => model.units.extend(files),
@@ -72,7 +78,10 @@ fn java_model(project: &std::path::Path, names: &[String]) -> Model {
 }
 
 fn rust_model(project: &std::path::Path, names: &[String]) -> Model {
-    let listed: Vec<Listed> = names.iter().map(|shown| Listed::new(project.join(shown), shown.clone())).collect();
+    let listed: Vec<Listed> = names
+        .iter()
+        .map(|shown| Listed::new(project.join(shown), shown.clone()))
+        .collect();
     crate::rust::context::model(&listed, &TestModules::of(&listed))
 }
 
@@ -110,14 +119,25 @@ pub fn run(args: &[String]) {
     }
     let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
     let listed = crate::cli::args::read(&list);
-    let names: Vec<String> =
-        listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
+    let names: Vec<String> = listed
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.replace('\\', "/"))
+        .collect();
     let packages: Vec<Package> = packages.map_or_else(Vec::new, |file| {
         let request = crate::cli::args::read(&file);
         serde_json::from_str(&request).unwrap_or_else(|problem| usage(&format!("{file}: {problem}")))
     });
-    let Model { units, hand_backs, incomplete } = model(&project, &language, &names, &packages);
+    let Model {
+        units,
+        hand_backs,
+        incomplete,
+    } = model(&project, &language, &names, &packages);
     let depth = super::depth::depths(&units, &incomplete);
-    let output = report::facts(PASS, hand_backs, json!({ "language": language, "units": units, "depth": depth }));
+    let output = report::facts(
+        PASS,
+        hand_backs,
+        json!({ "language": language, "units": units, "depth": depth }),
+    );
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
 }

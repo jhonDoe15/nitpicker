@@ -18,18 +18,29 @@ fn widened(texts: Texts) -> Texts {
         return vec![Text::unknown_path()];
     }
     let shared = texts.iter().fold(first.fixed.as_str(), |shared, text| {
-        let same = shared.char_indices().zip(text.fixed.chars()).take_while(|((_, one), other)| one == other);
+        let same = shared
+            .char_indices()
+            .zip(text.fixed.chars())
+            .take_while(|((_, one), other)| one == other);
         &shared[..same.last().map_or(0, |((at, letter), _)| at + letter.len_utf8())]
     });
     let folder = &shared[..shared.rfind('/').map_or(0, |at| at + 1)];
     let is_name = |text: &Text| text.tail != Tail::Deep && !text.fixed[folder.len()..].contains('/');
     let ending = |text: &Text| {
-        if text.tail == Tail::None { text.fixed.clone() } else { text.end.clone() }
+        if text.tail == Tail::None {
+            text.fixed.clone()
+        } else {
+            text.end.clone()
+        }
     };
     let is_all_data = texts.iter().all(|text| is_data(&ending(text)));
     let widest = Text {
         fixed: folder.to_string(),
-        tail: if texts.iter().all(is_name) { Tail::Name } else { Tail::Deep },
+        tail: if texts.iter().all(is_name) {
+            Tail::Name
+        } else {
+            Tail::Deep
+        },
         end: if is_all_data { ending(first) } else { String::new() },
         from_process: texts.iter().all(|text| text.from_process),
         start: first.start.clone(),
@@ -50,7 +61,11 @@ pub fn each(left: Texts, right: &Texts, combine: impl Fn(Text, Text) -> Text) ->
     for one in &left {
         for other in right {
             let whole = combine(one.clone(), other.clone());
-            let whole = if whole.fixed.len() + whole.end.len() > MAX_LENGTH { Text::unknown_path() } else { whole };
+            let whole = if whole.fixed.len() + whole.end.len() > MAX_LENGTH {
+                Text::unknown_path()
+            } else {
+                whole
+            };
             if !found.contains(&whole) {
                 found.push(whole);
             }

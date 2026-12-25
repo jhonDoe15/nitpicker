@@ -24,14 +24,23 @@ pub fn inline_concat(elements: &mut Vec<Element>, ctx: &mut Ctx) {
                 ctx.signal();
                 continue;
             }
-            Element::Quantifier { alternatives, min, max, source, .. } if *min == 1.0 && *max == 1.0 => {
+            Element::Quantifier {
+                alternatives,
+                min,
+                max,
+                source,
+                ..
+            } if *min == 1.0 && *max == 1.0 => {
                 if alternatives.len() == 1 {
                     let inner = std::mem::take(&mut alternatives[0].elements);
                     elements.splice(index..=index, inner);
                     ctx.signal();
                     continue;
                 }
-                let alternation = Element::Alternation { alternatives: std::mem::take(alternatives), source: *source };
+                let alternation = Element::Alternation {
+                    alternatives: std::mem::take(alternatives),
+                    source: *source,
+                };
                 elements[index] = alternation;
                 ctx.signal();
             }
@@ -45,7 +54,12 @@ pub fn inline_concat(elements: &mut Vec<Element>, ctx: &mut Ctx) {
 pub fn inline_parent(alternatives: &mut Vec<Concat>, ctx: &mut Ctx) {
     let mut index = 0;
     while index < alternatives.len() {
-        if let [Element::Alternation { alternatives: inner, .. }] = alternatives[index].elements.as_mut_slice() {
+        if let [
+            Element::Alternation {
+                alternatives: inner, ..
+            },
+        ] = alternatives[index].elements.as_mut_slice()
+        {
             let inner = std::mem::take(inner);
             alternatives.splice(index..=index, inner);
             ctx.signal();
@@ -57,11 +71,25 @@ pub fn inline_parent(alternatives: &mut Vec<Concat>, ctx: &mut Ctx) {
 
 /// `inline`'s `onAssertion`.
 pub fn inline_assertion(element: &mut Element, ctx: &mut Ctx) {
-    let Element::Assertion { alternatives, behind, negate, .. } = element else { return };
+    let Element::Assertion {
+        alternatives,
+        behind,
+        negate,
+        ..
+    } = element
+    else {
+        return;
+    };
     inline_parent(alternatives, ctx);
     if let [single] = alternatives.as_mut_slice()
-        && let [Element::Assertion { alternatives: inner, behind: inner_behind, negate: inner_negate, .. }] =
-            single.elements.as_mut_slice()
+        && let [
+            Element::Assertion {
+                alternatives: inner,
+                behind: inner_behind,
+                negate: inner_negate,
+                ..
+            },
+        ] = single.elements.as_mut_slice()
     {
         *behind = *inner_behind;
         *negate = *negate != *inner_negate;
@@ -192,12 +220,24 @@ fn selection_sort(run: &mut [Element]) -> bool {
 
 /// `nestedQuantifiers` with ambiguity and order ignored.
 pub fn nested_quantifiers(element: &mut Element, ctx: &mut Ctx) {
-    let Element::Quantifier { alternatives, min, max, .. } = element else { return };
+    let Element::Quantifier {
+        alternatives, min, max, ..
+    } = element
+    else {
+        return;
+    };
     if *max == 0.0 {
         return;
     }
     if alternatives.len() == 1 {
-        let [Element::Quantifier { alternatives: inner, min: a, max: b, .. }] = alternatives[0].elements.as_mut_slice()
+        let [
+            Element::Quantifier {
+                alternatives: inner,
+                min: a,
+                max: b,
+                ..
+            },
+        ] = alternatives[0].elements.as_mut_slice()
         else {
             return;
         };
@@ -205,7 +245,11 @@ pub fn nested_quantifiers(element: &mut Element, ctx: &mut Ctx) {
             return;
         }
         let (a, b, c, d) = (*a, *b, *min, *max);
-        let combine = if b == f64::INFINITY && c == 0.0 { a <= 1.0 } else { c == d || b * c + 1.0 >= a * (c + 1.0) };
+        let combine = if b == f64::INFINITY && c == 0.0 {
+            a <= 1.0
+        } else {
+            c == d || b * c + 1.0 >= a * (c + 1.0)
+        };
         if combine {
             ctx.signal();
             *min = a * c;
@@ -245,7 +289,14 @@ pub fn move_up_empty(alternatives: &mut Vec<Concat>, source: Span, ctx: &mut Ctx
             mutated = true;
             return false;
         }
-        if let [Element::Quantifier { alternatives: inner, min, max, .. }] = concat.elements.as_mut_slice()
+        if let [
+            Element::Quantifier {
+                alternatives: inner,
+                min,
+                max,
+                ..
+            },
+        ] = concat.elements.as_mut_slice()
             && *min == 0.0
             && *max > 0.0
         {
@@ -270,7 +321,10 @@ pub fn move_up_empty(alternatives: &mut Vec<Concat>, source: Span, ctx: &mut Ctx
 
 fn make_optional(alternatives: &mut Vec<Concat>, source: Span) {
     if alternatives.is_empty() {
-        alternatives.push(Concat { elements: Vec::new(), source });
+        alternatives.push(Concat {
+            elements: Vec::new(),
+            source,
+        });
         return;
     }
     if let [single] = alternatives.as_mut_slice()
@@ -281,6 +335,15 @@ fn make_optional(alternatives: &mut Vec<Concat>, source: Span) {
         return;
     }
     let copy = std::mem::take(alternatives);
-    let quantifier = Element::Quantifier { alternatives: copy, min: 0.0, max: 1.0, lazy: false, source };
-    alternatives.push(Concat { elements: vec![quantifier], source });
+    let quantifier = Element::Quantifier {
+        alternatives: copy,
+        min: 0.0,
+        max: 1.0,
+        lazy: false,
+        source,
+    };
+    alternatives.push(Concat {
+        elements: vec![quantifier],
+        source,
+    });
 }

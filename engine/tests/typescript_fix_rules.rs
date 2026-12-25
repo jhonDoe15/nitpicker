@@ -31,7 +31,8 @@ fn compiler() -> Option<PathBuf> {
         _ => return None,
     };
     let name = if cfg!(windows) { "tsc.exe" } else { "tsc" };
-    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
     installed.is_file().then_some(installed)
 }
 
@@ -49,14 +50,21 @@ fn sorted(rows: Vec<Row>) -> Vec<Row> {
 }
 
 fn listed(dir: &Path, prefix: &str, lines: &mut Vec<String>) {
-    let mut entries: Vec<_> = std::fs::read_dir(dir).expect("fixtures").map(|entry| entry.expect("entry").path()).collect();
+    let mut entries: Vec<_> = std::fs::read_dir(dir)
+        .expect("fixtures")
+        .map(|entry| entry.expect("entry").path())
+        .collect();
     entries.sort();
     for path in entries {
         let name = format!("{prefix}{}", path.file_name().expect("name").to_string_lossy());
         if path.is_dir() {
             listed(&path, &format!("{name}/"), lines);
         } else {
-            let dom = if name.starts_with("no-unused-dom-environment/") { format!("\t{DOM_SETTINGS}") } else { String::new() };
+            let dom = if name.starts_with("no-unused-dom-environment/") {
+                format!("\t{DOM_SETTINGS}")
+            } else {
+                String::new()
+            };
             lines.push(format!("{}\t{name}\t{SETTINGS}\t{STUB_SETTINGS}{dom}", path.display()));
         }
     }
@@ -69,11 +77,18 @@ fn fixes_are_the_fixes_eslint_prints() {
     listed(&root.join("fixtures").join("typescript-fix-rules"), "", &mut lines);
     let list = std::env::temp_dir().join(format!("nitpicker-engine-fix-rules-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", RULES, "--files"])
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let found: Vec<Row> = lint_rows::rows(&output.stdout);
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-fix-rules.json")).expect("expected")).expect("json");
+    let expected: Vec<Row> = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected").join("typescript-fix-rules.json")).expect("expected"),
+    )
+    .expect("json");
     assert!(expected.iter().any(|row| row.len() > 8), "the fixtures offer fixes");
     assert_eq!(sorted(found), sorted(expected));
 }
@@ -106,8 +121,10 @@ fn typed_fixes_are_the_fixes_eslint_prints() {
     let found: Vec<Row> = lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
     let _ = std::fs::remove_file(&list);
     let _ = std::fs::remove_file(&out);
-    let expected: Vec<Row> =
-        serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-typed-fix-rules.json")).expect("expected")).expect("json");
+    let expected: Vec<Row> = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected").join("typescript-typed-fix-rules.json")).expect("expected"),
+    )
+    .expect("json");
     assert!(expected.iter().any(|row| row.len() > 8), "the fixtures offer fixes");
     assert_eq!(sorted(found), sorted(expected));
 }

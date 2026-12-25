@@ -36,9 +36,14 @@ pub fn is_arithmetic_self_update(node: Node) -> bool {
     if op != "=" {
         return ARITHMETIC_OPERATORS.contains(&&op[..op.len().saturating_sub(1)]);
     }
-    let Some(right) = node.node("right").filter(|right| right.is("BinaryExpression")) else { return false };
+    let Some(right) = node.node("right").filter(|right| right.is("BinaryExpression")) else {
+        return false;
+    };
     let name = left_name(node);
-    ARITHMETIC_OPERATORS.contains(&operator(right).as_str()) && [right.node("left"), right.node("right")].into_iter().any(|side| is_named(side, &name))
+    ARITHMETIC_OPERATORS.contains(&operator(right).as_str())
+        && [right.node("left"), right.node("right")]
+            .into_iter()
+            .any(|side| is_named(side, &name))
 }
 
 pub fn is_open_loop(lp: Node) -> bool {
@@ -49,7 +54,13 @@ pub fn is_open_loop(lp: Node) -> bool {
 }
 
 fn is_unit(node: Option<Node>) -> bool {
-    let value = node.and_then(|node| if node.is("UnaryExpression") { node.node("argument") } else { Some(node) });
+    let value = node.and_then(|node| {
+        if node.is("UnaryExpression") {
+            node.node("argument")
+        } else {
+            Some(node)
+        }
+    });
     value.is_some_and(|value| value.is("Literal") && value.get("value") == Value::Number(1.0))
 }
 
@@ -57,21 +68,40 @@ pub fn is_counter_step(node: Node) -> bool {
     if operator(node) != "=" {
         return is_unit(node.node("right"));
     }
-    let Some(right) = node.node("right").filter(|right| right.is("BinaryExpression")) else { return false };
-    let step = if is_named(right.node("left"), &left_name(node)) { right.node("right") } else { right.node("left") };
+    let Some(right) = node.node("right").filter(|right| right.is("BinaryExpression")) else {
+        return false;
+    };
+    let step = if is_named(right.node("left"), &left_name(node)) {
+        right.node("right")
+    } else {
+        right.node("left")
+    };
     is_unit(step)
 }
 
 fn stepped_names(lp: Node) -> HashSet<String> {
-    let nodes = pass_roots(lp).into_iter().flat_map(|root| descendants(root, is_function));
-    nodes.filter(|node| is_identifier_assignment(*node) && is_arithmetic_self_update(*node) && !is_counter_step(*node)).filter_map(left_name).collect()
+    let nodes = pass_roots(lp)
+        .into_iter()
+        .flat_map(|root| descendants(root, is_function));
+    nodes
+        .filter(|node| is_identifier_assignment(*node) && is_arithmetic_self_update(*node) && !is_counter_step(*node))
+        .filter_map(left_name)
+        .collect()
 }
 
 fn is_paging_loop(lp: Node, nodes: &[Node]) -> bool {
-    let Some(test) = lp.node("test").filter(|_| !is_open_loop(lp)) else { return true };
-    let tested: HashSet<String> = descendants(test, is_function).into_iter().filter(|node| node.is("Identifier")).filter_map(|node| name_of(Some(node))).collect();
+    let Some(test) = lp.node("test").filter(|_| !is_open_loop(lp)) else {
+        return true;
+    };
+    let tested: HashSet<String> = descendants(test, is_function)
+        .into_iter()
+        .filter(|node| node.is("Identifier"))
+        .filter_map(|node| name_of(Some(node)))
+        .collect();
     nodes.iter().any(|node| {
-        is_identifier_assignment(*node) && left_name(*node).is_some_and(|name| tested.contains(&name)) && !is_arithmetic_self_update(*node)
+        is_identifier_assignment(*node)
+            && left_name(*node).is_some_and(|name| tested.contains(&name))
+            && !is_arithmetic_self_update(*node)
     })
 }
 
@@ -87,14 +117,19 @@ pub fn is_reference(node: Node) -> bool {
 
 /// `namesIn`: the names a subtree reads, member properties and object keys left out.
 pub fn names_in(node: Node) -> HashSet<String> {
-    descendants(node, is_function).into_iter().filter(|each| is_reference(*each)).filter_map(|each| name_of(Some(each))).collect()
+    descendants(node, is_function)
+        .into_iter()
+        .filter(|each| is_reference(*each))
+        .filter_map(|each| name_of(Some(each)))
+        .collect()
 }
 
 fn binding_of(node: Node) -> Option<(Option<Node>, Option<Node>, bool)> {
     if node.is("AssignmentExpression") {
         return Some((node.node("left"), node.node("right"), true));
     }
-    node.is("VariableDeclarator").then(|| (node.node("id"), node.node("init"), false))
+    node.is("VariableDeclarator")
+        .then(|| (node.node("id"), node.node("init"), false))
 }
 
 /// `derivesFrom`: the value holds the call, or reads one of the names.
@@ -104,7 +139,11 @@ pub fn derives_from(value: Node, call: Node, names: &HashSet<String>) -> bool {
 
 /// `resultNames`: the names bound to the call's result, or to a value read from one of them.
 pub fn result_names(call: Node, nodes: &[Node]) -> HashSet<String> {
-    let bindings: Vec<(Node, Node)> = nodes.iter().filter_map(|node| binding_of(*node)).filter_map(|(target, value, _)| target.zip(value)).collect();
+    let bindings: Vec<(Node, Node)> = nodes
+        .iter()
+        .filter_map(|node| binding_of(*node))
+        .filter_map(|(target, value, _)| target.zip(value))
+        .collect();
     let mut names = HashSet::new();
     loop {
         let known = names.len();
@@ -122,23 +161,40 @@ pub fn result_names(call: Node, nodes: &[Node]) -> HashSet<String> {
 /// `nodesPerPass`: the nodes of the loop body, and the assignments of a `for` update that wait for the next page or
 /// read the call's result.
 pub fn nodes_per_pass<'v>(call: Node<'v>, lp: Node<'v>) -> Vec<Node<'v>> {
-    let mut nodes = lp.node("body").map(|body| descendants(body, is_function)).unwrap_or_default();
-    let Some(update) = lp.node("update").filter(|_| lp.is("ForStatement")) else { return nodes };
+    let mut nodes = lp
+        .node("body")
+        .map(|body| descendants(body, is_function))
+        .unwrap_or_default();
+    let Some(update) = lp.node("update").filter(|_| lp.is("ForStatement")) else {
+        return nodes;
+    };
     let results = result_names(call, &nodes);
-    nodes.extend(descendants(update, is_function).into_iter().filter(|node| is_identifier_assignment(*node)).filter(|node| {
-        let Some(right) = node.node("right") else { return false };
-        let mut names = results.clone();
-        left_name(*node).map(|name| names.remove(&name));
-        descendants(right, is_function).iter().any(|each| each.is("AwaitExpression")) || derives_from(right, call, &names)
-    }));
+    nodes.extend(
+        descendants(update, is_function)
+            .into_iter()
+            .filter(|node| is_identifier_assignment(*node))
+            .filter(|node| {
+                let Some(right) = node.node("right") else { return false };
+                let mut names = results.clone();
+                left_name(*node).map(|name| names.remove(&name));
+                descendants(right, is_function)
+                    .iter()
+                    .any(|each| each.is("AwaitExpression"))
+                    || derives_from(right, call, &names)
+            }),
+    );
     nodes
 }
 
 fn loop_assignments(nodes: &[Node]) -> HashMap<String, bool> {
     let mut varying = HashMap::new();
     for node in nodes {
-        let Some((Some(target), Some(value), assigned)) = binding_of(*node) else { continue };
-        let Some(name) = name_of(Some(target)).filter(|_| target.is("Identifier")) else { continue };
+        let Some((Some(target), Some(value), assigned)) = binding_of(*node) else {
+            continue;
+        };
+        let Some(name) = name_of(Some(target)).filter(|_| target.is("Identifier")) else {
+            continue;
+        };
         let sources: Vec<String> = names_in(value).into_iter().filter(|each| *each != name).collect();
         let carried = assigned && !sources.is_empty();
         let derived = sources.iter().any(|each| varying.get(each) == Some(&true));
@@ -148,7 +204,11 @@ fn loop_assignments(nodes: &[Node]) -> HashMap<String, bool> {
 }
 
 pub fn arguments_of(call: Node) -> Vec<Node> {
-    if call.is("CallExpression") { call.nodes("arguments") } else { Vec::new() }
+    if call.is("CallExpression") {
+        call.nodes("arguments")
+    } else {
+        Vec::new()
+    }
 }
 
 /// `followsCursor`: a call that takes the cursor its last result gave, in a loop that ends when there is none.
@@ -159,20 +219,29 @@ fn follows_cursor(call: Node, lp: Node, nodes: &[Node]) -> bool {
     }
     let inputs: HashSet<String> = arguments.into_iter().flat_map(names_in).collect();
     let results = result_names(call, nodes);
-    nodes.iter().filter(|node| is_identifier_assignment(**node) && operator(**node) == "=").any(|node| {
-        let (Some(name), Some(right)) = (left_name(*node), node.node("right")) else { return false };
-        let mut names = results.clone();
-        names.remove(&name);
-        let read = descendants(right, is_function).into_iter().filter_map(|each| name_of(Some(each)));
-        inputs.contains(&name)
-            && derives_from(right, call, &names)
-            && std::iter::once(name).chain(read).any(|each| CURSOR.is_match(&each))
-    })
+    nodes
+        .iter()
+        .filter(|node| is_identifier_assignment(**node) && operator(**node) == "=")
+        .any(|node| {
+            let (Some(name), Some(right)) = (left_name(*node), node.node("right")) else {
+                return false;
+            };
+            let mut names = results.clone();
+            names.remove(&name);
+            let read = descendants(right, is_function)
+                .into_iter()
+                .filter_map(|each| name_of(Some(each)));
+            inputs.contains(&name)
+                && derives_from(right, call, &names)
+                && std::iter::once(name).chain(read).any(|each| CURSOR.is_match(&each))
+        })
 }
 
 /// `isPagingCall`; `lp` is the loop of the enclosing site (`None` for an iteration callback).
 pub fn is_paging_call(call: Node, lp: Option<Node>) -> bool {
-    let Some(lp) = lp.filter(|lp| !(lp.is("ForOfStatement") || lp.is("ForInStatement"))) else { return false };
+    let Some(lp) = lp.filter(|lp| !(lp.is("ForOfStatement") || lp.is("ForInStatement"))) else {
+        return false;
+    };
     let inputs: Vec<String> = arguments_of(call).into_iter().flat_map(names_in).collect();
     let stepped = stepped_names(lp);
     let polling = lp.node("test").is_some_and(|test| test.contains(call));
@@ -190,5 +259,9 @@ pub fn is_paging_call(call: Node, lp: Option<Node>) -> bool {
     let varying = loop_assignments(&nodes);
     let changing: Vec<&String> = inputs.iter().filter(|name| varying.contains_key(*name)).collect();
     let carried = changing.iter().any(|name| varying.get(*name) == Some(&true));
-    if is_open_loop(lp) { carried } else { changing.is_empty() || carried }
+    if is_open_loop(lp) {
+        carried
+    } else {
+        changing.is_empty() || carried
+    }
 }

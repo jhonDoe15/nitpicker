@@ -78,7 +78,11 @@ fn unlimited(view: &View, limits: &Limits, kind: Kind, call: u32) -> bool {
             };
             let sent = flow.called_on(SENDS).is_some();
             let kept = made.is_some_and(|made| !only_tried(view, made));
-            kept && if sent { !limits.beside(&flow) } else { !limits.somewhere(call) }
+            kept && if sent {
+                !limits.beside(&flow)
+            } else {
+                !limits.somewhere(call)
+            }
         }
     }
 }
@@ -88,7 +92,10 @@ fn only_tried(view: &View, call: u32) -> bool {
     while let Some(outer) = view.parent(at) {
         let tested = match view.kind(outer) {
             "field_expression" => {
-                matches!(view.field(outer, "field").map(|name| view.text(name)), Some("is_ok" | "is_err"))
+                matches!(
+                    view.field(outer, "field").map(|name| view.text(name)),
+                    Some("is_ok" | "is_err")
+                )
             }
             "call_expression" => callee(view, outer) == Some("map") && view.text(outer).ends_with("(|_| ())"),
             _ => return false,
@@ -115,7 +122,9 @@ fn waiting(view: &View, call: u32, message: String) -> impl Iterator<Item = Wait
 fn check(view: &View, under: &LazyCell<Under, impl FnOnce() -> Under>, out: &mut Vec<Finding>) -> Vec<Waiting> {
     let sites = Sites::of(view);
     let calls = view.all().filter(|node| view.kind(*node) == "call_expression");
-    let found = calls.filter_map(|call| Some((call, sites.site(call)?))).filter(|(call, _)| !in_test_code(view, *call));
+    let found = calls
+        .filter_map(|call| Some((call, sites.site(call)?)))
+        .filter(|(call, _)| !in_test_code(view, *call));
     let mut found: Vec<(u32, (Kind, String))> = found.collect();
     if found.is_empty() {
         return Vec::new();
@@ -134,7 +143,10 @@ fn check(view: &View, under: &LazyCell<Under, impl FnOnce() -> Under>, out: &mut
     }
     let limits = Limits::of(view, &sites, under);
     found.retain(|(call, (kind, _))| !in_a_browser(view, *call) && unlimited(view, &limits, *kind, *call));
-    found.into_iter().flat_map(|(call, (kind, path))| waiting(view, call, message(kind, &path))).collect()
+    found
+        .into_iter()
+        .flat_map(|(call, (kind, path))| waiting(view, call, message(kind, &path)))
+        .collect()
 }
 
 impl crate::engine::FileRule for ClientWithoutTimeout {
@@ -145,7 +157,11 @@ impl crate::engine::FileRule for ClientWithoutTimeout {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let view = View::of(file);
         let under = LazyCell::new(|| Under::of(&view));
-        let waiting = if mentions(&file.text) { check(&view, &under, out) } else { Vec::new() };
+        let waiting = if mentions(&file.text) {
+            check(&view, &under, out)
+        } else {
+            Vec::new()
+        };
         if waiting.is_empty() && !may_run_a_request(&file.path) {
             return;
         }
@@ -158,13 +174,20 @@ impl crate::engine::FileRule for ClientWithoutTimeout {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let Found { waiting, calls } = self.0.lock().map(|mut found| std::mem::take(&mut *found)).unwrap_or_default();
+        let Found { waiting, calls } = self
+            .0
+            .lock()
+            .map(|mut found| std::mem::take(&mut *found))
+            .unwrap_or_default();
         if waiting.values().all(Vec::is_empty) {
             return;
         }
         let limited = always_limited(&calls);
         for (file, waiting) in &waiting {
-            let free = |one: &&Waiting| one.function.is_none_or(|item| !limited.contains(&(file.as_str(), item)));
+            let free = |one: &&Waiting| {
+                one.function
+                    .is_none_or(|item| !limited.contains(&(file.as_str(), item)))
+            };
             out.extend(waiting.iter().filter(free).map(|one| one.finding.clone()));
         }
     }

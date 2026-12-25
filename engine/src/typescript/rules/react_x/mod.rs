@@ -36,7 +36,13 @@ pub const RULES: &[&str] = &[
     legacy::UNSTABLE_DEFAULTS,
 ];
 
-pub(crate) const TYPE_EXPRESSIONS: [&str; 5] = ["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression", "TSInstantiationExpression"];
+pub(crate) const TYPE_EXPRESSIONS: [&str; 5] = [
+    "TSAsExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+    "TSSatisfiesExpression",
+    "TSInstantiationExpression",
+];
 
 const HAND_BACK: &str = "_HandBack";
 
@@ -66,7 +72,17 @@ fn checked(context: &mut Context, rule: &str, run: fn(&mut Context)) {
     if take_unsure() {
         context.findings.truncate(before);
         let file = context.display().to_string();
-        let finding = Finding { file, line: 1, column: 1, rule: HAND_BACK.into(), message: rule.to_string(), symbol: None, priority: None, arguments: None, end: None };
+        let finding = Finding {
+            file,
+            line: 1,
+            column: 1,
+            rule: HAND_BACK.into(),
+            message: rule.to_string(),
+            symbol: None,
+            priority: None,
+            arguments: None,
+            end: None,
+        };
         context.findings.push(Reported::from(finding));
     }
 }
@@ -89,7 +105,9 @@ pub fn callee_name(call: Node) -> Option<String> {
     if callee.is("Identifier") {
         return callee.name().map(|name| name.into_owned());
     }
-    let property = callee.node("property").filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
+    let property = callee
+        .node("property")
+        .filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
     property.name().map(|name| name.into_owned())
 }
 
@@ -98,17 +116,27 @@ pub(crate) fn qualified_name(context: &Context, node: Node) -> String {
     let expression = unwrap(node);
     let text = || context.file.slice(expression.start(), expression.end()).to_string();
     match expression.kind() {
-        "Identifier" | "JSXIdentifier" | "PrivateIdentifier" => expression.name().map(|name| name.into_owned()).unwrap_or_default(),
+        "Identifier" | "JSXIdentifier" | "PrivateIdentifier" => {
+            expression.name().map(|name| name.into_owned()).unwrap_or_default()
+        }
         "MemberExpression" if expression.flag("computed") => text(),
         "MemberExpression" | "JSXMemberExpression" => {
-            let part = |key: &str| expression.node(key).map(|part| qualified_name(context, part)).unwrap_or_default();
+            let part = |key: &str| {
+                expression
+                    .node(key)
+                    .map(|part| qualified_name(context, part))
+                    .unwrap_or_default()
+            };
             format!("{}.{}", part("object"), part("property"))
         }
         "JSXNamespacedName" => {
             let part = |key: &str| expression.node(key).and_then(|part| part.name()).unwrap_or_default();
             format!("{}:{}", part("namespace"), part("name"))
         }
-        "JSXText" => expression.text("value").map(|value| value.into_owned()).unwrap_or_default(),
+        "JSXText" => expression
+            .text("value")
+            .map(|value| value.into_owned())
+            .unwrap_or_default(),
         "Literal" => expression.text("raw").map(|raw| raw.into_owned()).unwrap_or_else(text),
         _ => text(),
     }

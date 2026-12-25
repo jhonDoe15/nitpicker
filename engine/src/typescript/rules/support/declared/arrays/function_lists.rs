@@ -5,7 +5,10 @@ use crate::typescript::rules::support::declared::members::{Step, key_of, member_
 use crate::typescript::rules::support::view::Node;
 
 fn splits_text(node: Node) -> bool {
-    node.is("MemberExpression") && node.node("property").is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some("split"))
+    node.is("MemberExpression")
+        && node
+            .node("property")
+            .is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some("split"))
 }
 
 /// What the node sets for a member or a variable with the name.
@@ -15,7 +18,11 @@ fn value_named<'s>(node: Node<'s>, name: &str) -> Option<Node<'s>> {
         "VariableDeclarator" => (name_of(node.node("id")), "init"),
         "AssignmentExpression" => {
             let target = node.node("left")?;
-            let member = if target.is("MemberExpression") { member_step(target) } else { name_of(Some(target)).map(Step::Member) };
+            let member = if target.is("MemberExpression") {
+                member_step(target)
+            } else {
+                name_of(Some(target)).map(Step::Member)
+            };
             let Some(Step::Member(set)) = member else { return None };
             (Some(set), "right")
         }
@@ -39,12 +46,17 @@ fn root_name(value: Node) -> Option<String> {
 /// Whether the body splits a text for the list: for a member, where the member is set or a name it is made from.
 pub fn makes_lines(body: Node, step: Option<&Step>) -> bool {
     let within = |node: Node| std::iter::once(node).chain(node.subtree()).any(splits_text);
-    let Some(Step::Member(name)) = step else { return within(body) };
+    let Some(Step::Member(name)) = step else {
+        return within(body);
+    };
     let mut names = vec![name.clone()];
     let mut next = 0;
     while let Some(name) = names.get(next).cloned() {
         next += 1;
-        for value in std::iter::once(body).chain(body.subtree()).filter_map(|node| value_named(node, &name)) {
+        for value in std::iter::once(body)
+            .chain(body.subtree())
+            .filter_map(|node| value_named(node, &name))
+        {
             if within(value) {
                 return true;
             }

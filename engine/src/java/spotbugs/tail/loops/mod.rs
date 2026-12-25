@@ -17,7 +17,10 @@ fn single<'a>(node: Node<'a>, field: &str) -> Option<Node<'a>> {
 
 fn local(context: &Context, node: Node) -> bool {
     node.kind() == "identifier"
-        && matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Local(_)))
+        && matches!(
+            context.resolver.binding(node, context.text(node)),
+            Some(Binding::Local(_))
+        )
 }
 
 fn initialized(context: &Context, statement: Node) -> Option<String> {
@@ -80,11 +83,20 @@ fn comparison<'a>(context: &Context, statement: Node<'a>) -> Option<Node<'a>> {
         }
         let right = unwrap(test.child_by_field_name("right")?);
         let index = initialized(context, statement)?;
-        let (counter, bound) = if context.text(left) == index { (left, right) } else { (right, left) };
-        if context.text(counter) != index || !local(context, counter) || local(context, bound)
+        let (counter, bound) = if context.text(left) == index {
+            (left, right)
+        } else {
+            (right, left)
+        };
+        if context.text(counter) != index
+            || !local(context, counter)
+            || local(context, bound)
             || folds::number(context, bound) == Some(0)
             || context.resolver.type_of(counter) != Some(Type::Primitive("int"))
-            || matches!(context.resolver.type_of(bound), Some(Type::Primitive("double" | "float" | "long")))
+            || matches!(
+                context.resolver.type_of(bound),
+                Some(Type::Primitive("double" | "float" | "long"))
+            )
         {
             return None;
         }
@@ -100,19 +112,35 @@ pub fn check(context: &Context, methods: &[Compiled]) {
     }
     for method in methods {
         for &node in method.nodes.iter().filter(|node| node.kind() == "for_statement") {
-            let Some(bound) = comparison(context, node) else { continue };
+            let Some(bound) = comparison(context, node) else {
+                continue;
+            };
             if !loops_back(context, node) {
                 continue;
             }
             let line = context.line(node);
             let separate = node.child_by_field_name("body").is_some_and(|body| {
-                let statements = if body.kind() == "block" { named_children(body) } else { vec![body] };
-                statements.iter().any(|part| !part.is_extra() && context.line(*part) > line)
+                let statements = if body.kind() == "block" {
+                    named_children(body)
+                } else {
+                    vec![body]
+                };
+                statements
+                    .iter()
+                    .any(|part| !part.is_extra() && context.line(*part) > line)
             });
             if separate {
                 let label = &method.label;
                 let message = format!("Complicated, subtle or wrong increment in for-loop {label}");
-                context.report_listed(RULE, node, line, message, place::function(label), 2, vec![label.clone()]);
+                context.report_listed(
+                    RULE,
+                    node,
+                    line,
+                    message,
+                    place::function(label),
+                    2,
+                    vec![label.clone()],
+                );
             }
             if folds::number(context, bound).is_some() {
                 break;

@@ -26,13 +26,22 @@ const MAX_SERVER_FILES: usize = 500;
 
 fn considered(relative: &str) -> bool {
     let extension = Path::new(relative).extension().and_then(|extension| extension.to_str());
-    let support = [".stories.", ".config.", ".d.ts"].iter().any(|sign| relative.contains(sign))
-        || relative.split('/').any(|folder| matches!(folder, "e2e" | "cypress" | "playwright" | ".storybook"));
+    let support = [".stories.", ".config.", ".d.ts"]
+        .iter()
+        .any(|sign| relative.contains(sign))
+        || relative
+            .split('/')
+            .any(|folder| matches!(folder, "e2e" | "cypress" | "playwright" | ".storybook"));
     extension.is_some_and(|extension| EXTENSIONS.contains(&extension)) && !is_test(relative) && !support
 }
 
 fn whole(file: PathBuf, process: bool) -> Step {
-    Step { origin: file.clone(), file, want: Want::default(), process }
+    Step {
+        origin: file.clone(),
+        file,
+        want: Want::default(),
+        process,
+    }
 }
 
 /// The step that starts at this file, when the browser may get the file on its own account. The directive itself is
@@ -98,9 +107,15 @@ pub fn run(args: &[String]) {
     let mut apps: BTreeMap<PathBuf, (Arc<App>, Vec<PathBuf>)> = BTreeMap::new();
     for file in names.iter().map(|name| project.join(name)) {
         let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
-        let app = folders.entry(folder).or_insert_with(|| App::of(&file, &project).map(Arc::new)).clone();
+        let app = folders
+            .entry(folder)
+            .or_insert_with(|| App::of(&file, &project).map(Arc::new))
+            .clone();
         if let Some(app) = app.filter(|app| !app.settings.is_unreadable) {
-            apps.entry(app.root.clone()).or_insert_with(|| (app, Vec::new())).1.push(file);
+            apps.entry(app.root.clone())
+                .or_insert_with(|| (app, Vec::new()))
+                .1
+                .push(file);
         }
     }
     let (mut findings, mut hand_backs) = (BTreeMap::new(), Vec::new());

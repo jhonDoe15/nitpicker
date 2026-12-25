@@ -10,8 +10,14 @@ use crate::java::effects::flow::program::Program;
 use crate::java::effects::starts::values;
 use std::sync::Arc;
 
-const COMPONENTS: &[&str] =
-    &["/Component;", "/Service;", "/Repository;", "/Controller;", "/RestController;", "/Configuration;"];
+const COMPONENTS: &[&str] = &[
+    "/Component;",
+    "/Service;",
+    "/Repository;",
+    "/Controller;",
+    "/RestController;",
+    "/Configuration;",
+];
 
 /// What the module's stores of one field put there.
 #[derive(Default)]
@@ -45,14 +51,18 @@ fn read(pools: &Pools, method: &MethodFlow, at: usize, stores: &mut Stores) {
         };
         let qualifier = beans::qualified(values::annotations(method, position));
         let slot = method.parameter_slot(position);
-        stores
-            .given
-            .push(qualifier.map(|name| format!("@{name}")).or_else(|| method.local_name(slot, at).map(String::from)));
+        stores.given.push(
+            qualifier
+                .map(|name| format!("@{name}"))
+                .or_else(|| method.local_name(slot, at).map(String::from)),
+        );
         return;
     }
     for source in identity.terminals.items() {
         let source = *source as usize;
-        let bean = method.call(source).and_then(|call| pools.beans.made_by(&call.owner, &call.name, &call.desc));
+        let bean = method
+            .call(source)
+            .and_then(|call| pools.beans.made_by(&call.owner, &call.name, &call.desc));
         match (sizes::made(method, source), bean) {
             (Some(size), _) => stores.made.push(Pool::new(String::new(), size)),
             (None, Some(pool)) => stores.made.push(pool),
@@ -66,7 +76,12 @@ fn stores(pools: &Pools, program: &Program, home: &Arc<Loaded>, field: &str) -> 
     let mut found = Stores::default();
     let subclass = |node: &&Arc<Loaded>| program.index.is_subtype(&node.class.name, &home.class.name);
     let classes = std::iter::once(home).chain(
-        program.index.project_classes().iter().filter(subclass).filter(|node| node.class.name != home.class.name),
+        program
+            .index
+            .project_classes()
+            .iter()
+            .filter(subclass)
+            .filter(|node| node.class.name != home.class.name),
     );
     let same = |member: &Member| {
         *member.name == *field && declaring(program, member).is_some_and(|node| node.class.name == home.class.name)
@@ -99,7 +114,9 @@ fn stores(pools: &Pools, program: &Program, home: &Arc<Loaded>, field: &str) -> 
 }
 
 fn resolve(pools: &Pools, program: &Program, home: &Arc<Loaded>, field: &str, unknown: Pool) -> Pool {
-    let Some(declared) = home.class.fields.iter().find(|one| *one.name == *field) else { return unknown };
+    let Some(declared) = home.class.fields.iter().find(|one| *one.name == *field) else {
+        return unknown;
+    };
     let found = stores(pools, program, home, field);
     if found.other {
         return unknown;
@@ -107,7 +124,10 @@ fn resolve(pools: &Pools, program: &Program, home: &Arc<Loaded>, field: &str, un
     let ends = |annotated: &str| declared.annotations().any(|a| a.desc.ends_with(annotated));
     let qualifier = beans::qualified(declared.annotations());
     let wired = qualifier.is_some() || ends("/Autowired;") || ends("/Inject;");
-    let component = home.class.annotations().any(|a| COMPONENTS.iter().any(|kind| a.desc.ends_with(kind)));
+    let component = home
+        .class
+        .annotations()
+        .any(|a| COMPONENTS.iter().any(|kind| a.desc.ends_with(kind)));
     if found.made.is_empty() && (wired || (component && !found.given.is_empty())) {
         let asked = found.given.first().cloned().flatten();
         if found.given.iter().any(|name| *name != asked) {
@@ -122,19 +142,26 @@ fn resolve(pools: &Pools, program: &Program, home: &Arc<Loaded>, field: &str, un
         };
         return pool.unwrap_or(unknown);
     }
-    let Some(first) = found.made.first().filter(|_| found.given.is_empty() && !wired) else { return unknown };
+    let Some(first) = found.made.first().filter(|_| found.given.is_empty() && !wired) else {
+        return unknown;
+    };
     if found.made.iter().any(|pool| pool != first) {
         return unknown;
     }
     match first.id.is_empty() {
-        true => Pool { size: first.size, ..unknown },
+        true => Pool {
+            size: first.size,
+            ..unknown
+        },
         false => first.clone(),
     }
 }
 
 pub(super) fn pool(pools: &Pools, program: &Program, field: &Member) -> Pool {
     let unknown = |owner: &str| Pool::new(format!("field:{owner}.{}", field.name), Size::Unknown);
-    let Some(home) = declaring(program, field) else { return unknown(&field.owner) };
+    let Some(home) = declaring(program, field) else {
+        return unknown(&field.owner);
+    };
     let id = unknown(&home.class.name);
     if let Some(known) = pools.fields.borrow().get(&id.id) {
         return known.clone();

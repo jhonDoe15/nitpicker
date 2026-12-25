@@ -14,10 +14,24 @@ pub enum Store {
     SeaOrm,
 }
 
-const RUSQLITE: &[&str] = &["execute", "query_row", "query_row_and_then", "query_map", "query_one", "exists"];
-const SEA_ORM: &[&str] =
-    &[
-    "one", "all", "count", "exec", "exec_with_returning", "exec_without_returning", "insert", "update", "delete",
+const RUSQLITE: &[&str] = &[
+    "execute",
+    "query_row",
+    "query_row_and_then",
+    "query_map",
+    "query_one",
+    "exists",
+];
+const SEA_ORM: &[&str] = &[
+    "one",
+    "all",
+    "count",
+    "exec",
+    "exec_with_returning",
+    "exec_without_returning",
+    "insert",
+    "update",
+    "delete",
     "save",
 ];
 const DIESEL_WRITES: &[(&str, Act)] = &[
@@ -41,7 +55,9 @@ impl Store {
 fn is_rusqlite(view: &View, call: u32, name: &str) -> bool {
     let on = receiver(view, call).filter(|_| RUSQLITE.contains(&name));
     on.is_some_and(|on| {
-        let own = arguments(view, call).first().is_some_and(|given| is_statement(view.text(*given)));
+        let own = arguments(view, call)
+            .first()
+            .is_some_and(|given| is_statement(view.text(*given)));
         let is_prepared = || view.text(on).contains("stmt") || view.text(on).contains("statement");
         dependency(view, "rusqlite").is_some() && (own || connection(view, on) || is_prepared())
     })
@@ -73,22 +89,39 @@ pub fn store_of(view: &View, call: u32) -> Option<Store> {
 }
 
 fn model_call(view: &View, call: u32) -> Option<(u32, &'static str)> {
-    chain(view, call).into_iter().filter(|link| view.kind(*link) == "call_expression").find_map(|link| {
-        let names = ["find", "find_by_id", "insert", "insert_many", "update", "update_many", "delete"];
-        let more = ["delete_many", "delete_by_id"];
-        let name = callee(view, link)?;
-        let known = names.into_iter().chain(more).find(|one| *one == name)?;
-        receiver(view, link).is_none().then_some((link, known))
-    })
+    chain(view, call)
+        .into_iter()
+        .filter(|link| view.kind(*link) == "call_expression")
+        .find_map(|link| {
+            let names = [
+                "find",
+                "find_by_id",
+                "insert",
+                "insert_many",
+                "update",
+                "update_many",
+                "delete",
+            ];
+            let more = ["delete_many", "delete_by_id"];
+            let name = callee(view, link)?;
+            let known = names.into_iter().chain(more).find(|one| *one == name)?;
+            receiver(view, link).is_none().then_some((link, known))
+        })
 }
 
 pub fn act_of_model(view: &View, call: u32) -> Option<Act> {
     let links = behind_locals(view, call);
-    let written = links.iter().filter(|link| view.kind(**link) == "call_expression").find_map(|link| {
-        let name = callee(view, *link)?;
-        let is_path = receiver(view, *link).is_none();
-        DIESEL_WRITES.iter().find(|(known, _)| *known == name && is_path).map(|(_, act)| *act)
-    });
+    let written = links
+        .iter()
+        .filter(|link| view.kind(**link) == "call_expression")
+        .find_map(|link| {
+            let name = callee(view, *link)?;
+            let is_path = receiver(view, *link).is_none();
+            DIESEL_WRITES
+                .iter()
+                .find(|(known, _)| *known == name && is_path)
+                .map(|(_, act)| *act)
+        });
     match store_of(view, call)? {
         Store::Diesel => Some(written.unwrap_or(Act::Read)),
         Store::SeaOrm => match model_call(view, call) {
@@ -101,7 +134,10 @@ pub fn act_of_model(view: &View, call: u32) -> Option<Act> {
 
 fn model_in(path: &str) -> Option<&str> {
     let mut parts: Vec<&str> = path.trim_end_matches("::").split("::").collect();
-    while parts.last().is_some_and(|part| ["Entity", "ActiveModel", "Model", "table", "Column"].contains(part)) {
+    while parts
+        .last()
+        .is_some_and(|part| ["Entity", "ActiveModel", "Model", "table", "Column"].contains(part))
+    {
         parts.pop();
     }
     parts.last().copied()
@@ -117,7 +153,9 @@ pub fn model_table(view: &View, call: u32) -> Option<String> {
             let text = behind_locals(view, call).into_iter().map(|link| view.text(link));
             let text = text.filter(|text| text.contains("::table")).last()?;
             let path = text.split("::table").next()?;
-            let name = path.rsplit(|letter: char| !letter.is_alphanumeric() && letter != '_').next()?;
+            let name = path
+                .rsplit(|letter: char| !letter.is_alphanumeric() && letter != '_')
+                .next()?;
             Some(name.to_string())
         }
         Store::SeaOrm => {
@@ -137,7 +175,9 @@ pub fn inserted_table(view: &View, call: u32) -> Option<String> {
         let (link, _) = model_call(view, call)?;
         model_in(view.text(view.field(link, "function")?).rsplit_once("::")?.0)
     };
-    through_entity().or_else(|| model_path(view, call).and_then(model_in)).map(str::to_string)
+    through_entity()
+        .or_else(|| model_path(view, call).and_then(model_in))
+        .map(str::to_string)
 }
 
 fn model_path<'f>(view: &View<'f>, call: u32) -> Option<&'f str> {
@@ -173,7 +213,9 @@ pub fn table_of(sql: &str) -> Option<String> {
         .filter(|word| !word.is_empty());
     while let Some(word) = words.next() {
         if ["FROM", "INTO", "UPDATE", "TABLE"].contains(&word.to_ascii_uppercase().as_str()) {
-            return words.next().map(|name| name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase());
+            return words
+                .next()
+                .map(|name| name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase());
         }
     }
     None

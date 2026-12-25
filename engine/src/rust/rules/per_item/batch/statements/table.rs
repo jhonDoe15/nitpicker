@@ -27,7 +27,10 @@ const UNLIKE: &[&str] = &[
 ];
 
 fn names<'f>(view: &View<'f>, node: u32) -> Vec<&'f str> {
-    calls(view, node).into_iter().filter_map(|call| callee(view, call)).collect()
+    calls(view, node)
+        .into_iter()
+        .filter_map(|call| callee(view, call))
+        .collect()
 }
 
 fn keyed(names: &[&str]) -> bool {
@@ -37,9 +40,15 @@ fn keyed(names: &[&str]) -> bool {
 
 pub fn plain(view: &View, call: u32) -> Option<String> {
     let links = behind_locals(view, receiver(view, call)?);
-    let text = links.iter().map(|link| view.text(*link)).find(|text| text.contains("::table"))?;
-    let table =
-        text.split("::table").next()?.rsplit(|letter: char| !letter.is_alphanumeric() && letter != '_').next()?;
+    let text = links
+        .iter()
+        .map(|link| view.text(*link))
+        .find(|text| text.contains("::table"))?;
+    let table = text
+        .split("::table")
+        .next()?
+        .rsplit(|letter: char| !letter.is_alphanumeric() && letter != '_')
+        .next()?;
     let found: Vec<&str> = links.iter().flat_map(|link| names(view, *link)).collect();
     let verb = match found.iter().find(|name| WRITES.contains(name)) {
         Some(&"delete") => "delete from",

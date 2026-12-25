@@ -37,7 +37,11 @@ pub fn java_part(character: char) -> bool {
 
 impl<'c> Parser<'c> {
     pub fn new(text: &'c [char]) -> Parser<'c> {
-        Parser { text, at: 0, line_start: true }
+        Parser {
+            text,
+            at: 0,
+            line_start: true,
+        }
     }
 
     pub fn peek(&self) -> Option<char> {
@@ -126,7 +130,12 @@ impl<'c> Parser<'c> {
                 }
                 '@' if self.line_start && matches!(self.ahead(1), Some('@' | '*')) => {
                     out.extend(from.take().map(|start| Tree::text(start, self.at)));
-                    out.push(Tree::leaf(Kind::Escape, self.slice(self.at, self.at + 2), self.at, self.at + 2));
+                    out.push(Tree::leaf(
+                        Kind::Escape,
+                        self.slice(self.at, self.at + 2),
+                        self.at,
+                        self.at + 2,
+                    ));
                     self.at += 2;
                     self.line_start = false;
                 }
@@ -195,7 +204,13 @@ impl<'c> Parser<'c> {
             let hexadecimal = matches!(self.peek(), Some('x' | 'X'));
             self.at += usize::from(hexadecimal);
             let digits = self.at;
-            while self.peek().is_some_and(|digit| if hexadecimal { digit.is_ascii_hexdigit() } else { digit.is_ascii_digit() }) {
+            while self.peek().is_some_and(|digit| {
+                if hexadecimal {
+                    digit.is_ascii_hexdigit()
+                } else {
+                    digit.is_ascii_digit()
+                }
+            }) {
                 self.at += 1;
             }
             self.at > digits
@@ -233,7 +248,10 @@ impl<'c> Parser<'c> {
                     return None;
                 }
                 self.at += 1;
-                Some(Tree { children, ..Tree::leaf(Kind::StartElement, name, from, self.at) })
+                Some(Tree {
+                    children,
+                    ..Tree::leaf(Kind::StartElement, name, from, self.at)
+                })
             }
             '/' => {
                 self.at += 1;
@@ -246,7 +264,8 @@ impl<'c> Parser<'c> {
                 Some(Tree::leaf(Kind::EndElement, name, from, self.at))
             }
             '!' if self.ahead(1) == Some('-') && self.ahead(2) == Some('-') => {
-                let close = (from + 4..self.text.len().saturating_sub(2)).find(|at| self.text[*at..*at + 3] == ['-', '-', '>'])?;
+                let close = (from + 4..self.text.len().saturating_sub(2))
+                    .find(|at| self.text[*at..*at + 3] == ['-', '-', '>'])?;
                 self.at = close + 3;
                 Some(Tree::leaf(Kind::Comment, self.slice(from, self.at), from, self.at))
             }
@@ -275,7 +294,9 @@ impl<'c> Parser<'c> {
         loop {
             self.skip_space();
             let from = self.at;
-            let Some(name) = self.word(name_start, |part| name_part(part) || part == '-') else { return Ok(out) };
+            let Some(name) = self.word(name_start, |part| name_part(part) || part == '-') else {
+                return Ok(out);
+            };
             let mut attribute = Tree::leaf(Kind::Attribute, name, from, self.at);
             let named = (self.at, self.line_start);
             self.skip_space();

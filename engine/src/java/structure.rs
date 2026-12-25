@@ -5,9 +5,9 @@
 //! `functions`, the classes file's `files` and `classes`. `parity/java-structure/` regenerates the expected answers
 //! from it. Exit status 3
 //! (reason on stderr) means "leave this module to StructureMetrics": a file the grammar rejects or a symbolic link.
-use crate::engine::source::Up;
-use crate::engine::report;
 use crate::engine::Language;
+use crate::engine::report;
+use crate::engine::source::Up;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::Java;
 use serde_json::{Map, Value, json};
@@ -59,7 +59,8 @@ pub fn prepare(args: &[String]) -> Call {
     let structure = arguments.required(structure, "--structure");
     let classes = arguments.required(classes, "--classes");
     let project = arguments.required(project, "--project");
-    let project = std::path::absolute(&project).unwrap_or_else(|problem| leave(&format!("cannot resolve {project}: {problem}")));
+    let project =
+        std::path::absolute(&project).unwrap_or_else(|problem| leave(&format!("cannot resolve {project}: {problem}")));
     let files = java_files(&project, &roots)
         .into_iter()
         .map(|path| match path.strip_prefix(&project) {
@@ -70,7 +71,11 @@ pub fn prepare(args: &[String]) -> Call {
             Err(_) => leave(&format!("{} is outside the project", path.display())),
         })
         .collect();
-    Call { files, structure, classes }
+    Call {
+        files,
+        structure,
+        classes,
+    }
 }
 
 /// Parses one file on its own and describes it.
@@ -91,13 +96,22 @@ pub fn describe(file: &SourceFile, relative: &str) -> Described {
     }
     let (mut entries, mut class_entries) = (Vec::new(), Vec::new());
     let described = crate::engine::guard::file("java-structure", relative, || {
-        let mut collector = Collector { file, name: relative, entries: &mut entries, scopes: Vec::new() };
+        let mut collector = Collector {
+            file,
+            name: relative,
+            entries: &mut entries,
+            scopes: Vec::new(),
+        };
         let root = file.tree.root_node();
         for member in named_children(root) {
             collector.visit_type(member, "");
         }
         let entry = describe_file(file, root);
-        let mut found = ClassCollector { file, name: relative, classes: &mut class_entries };
+        let mut found = ClassCollector {
+            file,
+            name: relative,
+            classes: &mut class_entries,
+        };
         found.scan(root, "");
         entry
     });
@@ -110,7 +124,8 @@ pub fn describe(file: &SourceFile, relative: &str) -> Described {
 impl Call {
     /// Writes the two files from what each file of `files` gave, in order, or stops as the command does.
     pub fn write(&self, described: Vec<Described>) {
-        let (mut entries, mut file_entries, mut class_entries, mut errors) = (Vec::new(), Map::new(), Vec::new(), Vec::new());
+        let (mut entries, mut file_entries, mut class_entries, mut errors) =
+            (Vec::new(), Map::new(), Vec::new(), Vec::new());
         for ((_, relative), found) in self.files.iter().zip(described) {
             match found {
                 Ok((functions, entry, classes)) => {
@@ -125,8 +140,18 @@ impl Call {
             let shown: Vec<&str> = errors.iter().take(MAX_REPORTED_ERRORS).map(String::as_str).collect();
             leave(&format!("could not parse the sources:\n{}", shown.join("\n")));
         }
-        write(&self.structure, &report::facts("java-structure", Vec::new(), json!({ "functions": entries })));
-        write(&self.classes, &report::facts("java-structure", Vec::new(), json!({ "files": file_entries, "classes": class_entries })));
+        write(
+            &self.structure,
+            &report::facts("java-structure", Vec::new(), json!({ "functions": entries })),
+        );
+        write(
+            &self.classes,
+            &report::facts(
+                "java-structure",
+                Vec::new(),
+                json!({ "files": file_entries, "classes": class_entries }),
+            ),
+        );
     }
 }
 
@@ -167,7 +192,11 @@ fn is_comment(node: Node) -> bool {
 fn is_class_like(node: Node) -> bool {
     matches!(
         node.kind(),
-        "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration"
+        "class_declaration"
+            | "interface_declaration"
+            | "enum_declaration"
+            | "record_declaration"
+            | "annotation_type_declaration"
     )
 }
 
@@ -176,7 +205,11 @@ pub(super) fn compact(file: &SourceFile, node: Node) -> String {
     if node.child_count() == 0 {
         return file.text_of(node).to_string();
     }
-    children(node).into_iter().filter(|child| !is_comment(*child)).map(|child| compact(file, child)).collect()
+    children(node)
+        .into_iter()
+        .filter(|child| !is_comment(*child))
+        .map(|child| compact(file, child))
+        .collect()
 }
 
 fn line_of(node: Node) -> u64 {
@@ -186,7 +219,11 @@ fn line_of(node: Node) -> u64 {
 /// The line of the last character of the node, as `getEndPosition - 1` gives it.
 fn end_line_of(node: Node) -> u64 {
     let end = node.end_position();
-    if end.column == 0 && end.row > node.start_position().row { end.row as u64 } else { end.row as u64 + 1 }
+    if end.column == 0 && end.row > node.start_position().row {
+        end.row as u64
+    } else {
+        end.row as u64 + 1
+    }
 }
 
 fn describe_file(file: &SourceFile, root: Node) -> Value {
@@ -195,7 +232,10 @@ fn describe_file(file: &SourceFile, root: Node) -> Value {
     for node in named_children(root) {
         match node.kind() {
             "package_declaration" => {
-                if let Some(name) = named_children(node).into_iter().find(|n| matches!(n.kind(), "identifier" | "scoped_identifier")) {
+                if let Some(name) = named_children(node)
+                    .into_iter()
+                    .find(|n| matches!(n.kind(), "identifier" | "scoped_identifier"))
+                {
                     package = compact(file, name);
                 }
             }
@@ -204,7 +244,9 @@ fn describe_file(file: &SourceFile, root: Node) -> Value {
                 if parts.iter().any(|part| part.kind() == "static") {
                     continue;
                 }
-                let name = parts.iter().find(|n| matches!(n.kind(), "identifier" | "scoped_identifier"));
+                let name = parts
+                    .iter()
+                    .find(|n| matches!(n.kind(), "identifier" | "scoped_identifier"));
                 if let Some(name) = name {
                     let star = parts.iter().any(|part| part.kind() == "asterisk");
                     imports.push(format!("{}{}", compact(file, *name), if star { ".*" } else { "" }));
@@ -229,16 +271,27 @@ fn is_statement_switch(node: Node) -> bool {
     node.up().is_some_and(|parent| {
         matches!(
             parent.kind(),
-            "block" | "constructor_body" | "switch_block_statement_group" | "if_statement" | "while_statement"
-                | "for_statement" | "enhanced_for_statement" | "do_statement" | "labeled_statement"
+            "block"
+                | "constructor_body"
+                | "switch_block_statement_group"
+                | "if_statement"
+                | "while_statement"
+                | "for_statement"
+                | "enhanced_for_statement"
+                | "do_statement"
+                | "labeled_statement"
         )
     })
 }
 
 /// The body of an arrow arm of a switch expression: javac holds it as an expression, not a statement.
 fn is_expression_arm(node: Node) -> bool {
-    let Some(rule) = node.up().filter(|parent| parent.kind() == "switch_rule") else { return false };
-    rule.up().and_then(|block| block.up()).is_some_and(|switch| !is_statement_switch(switch))
+    let Some(rule) = node.up().filter(|parent| parent.kind() == "switch_rule") else {
+        return false;
+    };
+    rule.up()
+        .and_then(|block| block.up())
+        .is_some_and(|switch| !is_statement_switch(switch))
 }
 
 /// Whether a `;` is a statement of its own: the body of a statement or a statement in a block, not a separator.
@@ -246,7 +299,9 @@ fn is_empty_statement(node: Node) -> bool {
     let Some(parent) = node.up() else { return false };
     match parent.kind() {
         "block" | "constructor_body" | "switch_block_statement_group" | "labeled_statement" => true,
-        "if_statement" => ["consequence", "alternative"].iter().any(|field| parent.child_by_field_name(field) == Some(node)),
+        "if_statement" => ["consequence", "alternative"]
+            .iter()
+            .any(|field| parent.child_by_field_name(field) == Some(node)),
         "for_statement" | "enhanced_for_statement" | "while_statement" | "do_statement" => {
             parent.child_by_field_name("body") == Some(node)
         }
@@ -258,14 +313,29 @@ fn is_empty_statement(node: Node) -> bool {
 fn statements_of(node: Node) -> u64 {
     match node.kind() {
         "expression_statement" if is_expression_arm(node) => 0,
-        "expression_statement" | "return_statement" | "throw_statement" | "break_statement" | "continue_statement"
-        | "labeled_statement" | "yield_statement" | "try_statement" | "try_with_resources_statement"
-        | "synchronized_statement" | "assert_statement" | "if_statement" | "for_statement" | "while_statement"
-        | "do_statement" | "explicit_constructor_invocation" | "switch_label" | "type_pattern" => 1,
+        "expression_statement"
+        | "return_statement"
+        | "throw_statement"
+        | "break_statement"
+        | "continue_statement"
+        | "labeled_statement"
+        | "yield_statement"
+        | "try_statement"
+        | "try_with_resources_statement"
+        | "synchronized_statement"
+        | "assert_statement"
+        | "if_statement"
+        | "for_statement"
+        | "while_statement"
+        | "do_statement"
+        | "explicit_constructor_invocation"
+        | "switch_label"
+        | "type_pattern" => 1,
         "enhanced_for_statement" => 2,
-        "local_variable_declaration" => {
-            children(node).iter().filter(|part| part.kind() == "variable_declarator").count() as u64
-        }
+        "local_variable_declaration" => children(node)
+            .iter()
+            .filter(|part| part.kind() == "variable_declarator")
+            .count() as u64,
         "switch_expression" => u64::from(is_statement_switch(node)),
         ";" => u64::from(is_empty_statement(node)),
         "instanceof_expression" => u64::from(node.child_by_field_name("name").is_some()),
@@ -277,8 +347,13 @@ fn statements_of(node: Node) -> u64 {
 fn is_control(node: Node) -> bool {
     matches!(
         node.kind(),
-        "if_statement" | "for_statement" | "enhanced_for_statement" | "while_statement" | "do_statement"
-            | "switch_expression" | "catch_clause"
+        "if_statement"
+            | "for_statement"
+            | "enhanced_for_statement"
+            | "while_statement"
+            | "do_statement"
+            | "switch_expression"
+            | "catch_clause"
     )
 }
 
@@ -289,7 +364,12 @@ fn is_unit_boundary(node: Node) -> bool {
 
 impl<'f> Body<'f> {
     fn new(file: &'f SourceFile, statements: u64) -> Self {
-        Body { file, statements, own_nesting: 0, max_nesting: 0 }
+        Body {
+            file,
+            statements,
+            own_nesting: 0,
+            max_nesting: 0,
+        }
     }
 
     fn walk(&mut self, node: Node, depth: u64) {
@@ -300,7 +380,10 @@ impl<'f> Body<'f> {
         let next = if is_control(node) { depth + 1 } else { depth };
         self.own_nesting = self.own_nesting.max(next);
         self.max_nesting = self.max_nesting.max(next);
-        for own in callbacks::list_callbacks(self.file, node).into_iter().map(|lambda| joined_nesting(self.file, lambda)) {
+        for own in callbacks::list_callbacks(self.file, node)
+            .into_iter()
+            .map(|lambda| joined_nesting(self.file, lambda))
+        {
             if own > 0 {
                 self.max_nesting = self.max_nesting.max(next + 1 + own);
             }
@@ -342,7 +425,12 @@ impl<'f> Body<'f> {
                 }
             }
             _ => {
-                let header = is_control(node).then(|| node.child_by_field_name("condition").or_else(|| node.child_by_field_name("value"))).flatten();
+                let header = is_control(node)
+                    .then(|| {
+                        node.child_by_field_name("condition")
+                            .or_else(|| node.child_by_field_name("value"))
+                    })
+                    .flatten();
                 for part in children(node) {
                     self.walk(part, if Some(part) == header { next - 1 } else { next });
                 }
@@ -369,25 +457,46 @@ impl<'f> Body<'f> {
 fn joined_nesting(file: &SourceFile, lambda: Node) -> u64 {
     let mut body = Body::new(file, 0);
     body.each(lambda.child_by_field_name("body"), 0);
-    if body.own_nesting > u64::from(crate::engine::CONTROL_NESTING_LIMIT) { 0 } else { body.max_nesting }
+    if body.own_nesting > u64::from(crate::engine::CONTROL_NESTING_LIMIT) {
+        0
+    } else {
+        body.max_nesting
+    }
 }
 
 /// `default`, or `case null, default`: the grammar reads the second `default` as a name.
 fn is_default(file: &SourceFile, label: Node) -> bool {
-    children(label).iter().any(|part| part.kind() == "default" || (part.kind() == "identifier" && file.text_of(*part) == "default"))
+    children(label)
+        .iter()
+        .any(|part| part.kind() == "default" || (part.kind() == "identifier" && file.text_of(*part) == "default"))
 }
 
 fn has_pattern(label: Node) -> bool {
-    children(label).iter().any(|part| matches!(part.kind(), "pattern" | "type_pattern" | "record_pattern"))
+    children(label)
+        .iter()
+        .any(|part| matches!(part.kind(), "pattern" | "type_pattern" | "record_pattern"))
 }
 
 /// A switch that counts once: arrow arms only, none with a block, and an expression or one with patterns.
 fn is_flat(switch: Node, rules: &[Node]) -> bool {
-    let Some(block) = switch.child_by_field_name("body") else { return false };
-    let groups = children(block).iter().any(|part| part.kind() == "switch_block_statement_group");
-    let labels: Vec<Node> = rules.iter().flat_map(|rule| children(*rule)).filter(|part| part.kind() == "switch_label").collect();
+    let Some(block) = switch.child_by_field_name("body") else {
+        return false;
+    };
+    let groups = children(block)
+        .iter()
+        .any(|part| part.kind() == "switch_block_statement_group");
+    let labels: Vec<Node> = rules
+        .iter()
+        .flat_map(|rule| children(*rule))
+        .filter(|part| part.kind() == "switch_label")
+        .collect();
     let exhaustive = !is_statement_switch(switch) || labels.iter().any(|label| has_pattern(*label));
-    exhaustive && !groups && !rules.is_empty() && rules.iter().all(|rule| !children(*rule).iter().any(|part| part.kind() == "block"))
+    exhaustive
+        && !groups
+        && !rules.is_empty()
+        && rules
+            .iter()
+            .all(|rule| !children(*rule).iter().any(|part| part.kind() == "block"))
 }
 
 struct Complexity<'f> {
@@ -401,10 +510,18 @@ impl Complexity<'_> {
             return;
         }
         match node.kind() {
-            "if_statement" | "for_statement" | "enhanced_for_statement" | "while_statement" | "do_statement"
-            | "catch_clause" | "ternary_expression" => self.branches += 1,
+            "if_statement"
+            | "for_statement"
+            | "enhanced_for_statement"
+            | "while_statement"
+            | "do_statement"
+            | "catch_clause"
+            | "ternary_expression" => self.branches += 1,
             "binary_expression" => {
-                if node.child_by_field_name("operator").is_some_and(|op| matches!(op.kind(), "&&" | "||")) {
+                if node
+                    .child_by_field_name("operator")
+                    .is_some_and(|op| matches!(op.kind(), "&&" | "||"))
+                {
                     self.branches += 1;
                 }
             }
@@ -412,7 +529,12 @@ impl Complexity<'_> {
             "switch_expression" => {
                 let rules: Vec<Node> = node
                     .child_by_field_name("body")
-                    .map(|block| children(block).into_iter().filter(|part| part.kind() == "switch_rule").collect())
+                    .map(|block| {
+                        children(block)
+                            .into_iter()
+                            .filter(|part| part.kind() == "switch_rule")
+                            .collect()
+                    })
                     .unwrap_or_default();
                 if is_flat(node, &rules) {
                     self.count_once(node, &rules);
@@ -428,9 +550,16 @@ impl Complexity<'_> {
 
     /// The arms of a flat switch add `min(non-default arms, 1 + guards)`, whatever their number.
     fn count_once(&mut self, switch: Node, rules: &[Node]) {
-        let labels: Vec<Node> = rules.iter().flat_map(|rule| children(*rule)).filter(|part| part.kind() == "switch_label").collect();
+        let labels: Vec<Node> = rules
+            .iter()
+            .flat_map(|rule| children(*rule))
+            .filter(|part| part.kind() == "switch_label")
+            .collect();
         let counted = labels.iter().filter(|label| !is_default(self.file, **label)).count() as u64;
-        let guards = labels.iter().filter(|label| children(**label).iter().any(|part| part.kind() == "guard")).count() as u64;
+        let guards = labels
+            .iter()
+            .filter(|label| children(**label).iter().any(|part| part.kind() == "guard"))
+            .count() as u64;
         self.branches += counted.min(1 + guards);
         if let Some(selector) = switch.child_by_field_name("condition") {
             self.walk(selector);
@@ -501,7 +630,10 @@ impl<'a, 't> Collector<'a, 't> {
         let (name, members, parameters) = match node.kind() {
             "class_body" => ("<anonymous>".to_string(), named_parts(node), None),
             kind if is_class_like(node) => {
-                let name = node.child_by_field_name("name").map(|n| self.file.text_of(n).to_string()).unwrap_or_default();
+                let name = node
+                    .child_by_field_name("name")
+                    .map(|n| self.file.text_of(n).to_string())
+                    .unwrap_or_default();
                 let body = node.child_by_field_name("body");
                 let mut members = Vec::new();
                 for member in body.map(named_parts).unwrap_or_default() {
@@ -515,7 +647,11 @@ impl<'a, 't> Collector<'a, 't> {
             }
             _ => return,
         };
-        let qualified = if owner.is_empty() { name } else { format!("{owner}.{name}") };
+        let qualified = if owner.is_empty() {
+            name
+        } else {
+            format!("{owner}.{name}")
+        };
         self.scopes.push(declared(self.file, parameters));
         for member in members {
             self.visit_member(member, &qualified);
@@ -525,12 +661,19 @@ impl<'a, 't> Collector<'a, 't> {
 
     fn visit_member(&mut self, node: Node<'t>, owner: &str) {
         match node.kind() {
-            "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => self.visit_method(node, owner),
+            "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
+                self.visit_method(node, owner)
+            }
             "field_declaration" | "constant_declaration" => {
-                let declarators: Vec<Node> = children(node).into_iter().filter(|part| part.kind() == "variable_declarator").collect();
+                let declarators: Vec<Node> = children(node)
+                    .into_iter()
+                    .filter(|part| part.kind() == "variable_declarator")
+                    .collect();
                 let count = declarators.len();
                 for (at, declarator) in declarators.into_iter().enumerate() {
-                    let Some(value) = declarator.child_by_field_name("value") else { continue };
+                    let Some(value) = declarator.child_by_field_name("value") else {
+                        continue;
+                    };
                     // javac ends the last declarator of a field at its `;`.
                     let end = if at + 1 == count { node } else { declarator };
                     let name = self.file.text_of(declarator.child_by_field_name("name").expect("name"));
@@ -558,7 +701,9 @@ impl<'a, 't> Collector<'a, 't> {
         }
         let body = node.child_by_field_name("body");
         let name = if node.kind() == "method_declaration" {
-            self.file.text_of(node.child_by_field_name("name").expect("name")).to_string()
+            self.file
+                .text_of(node.child_by_field_name("name").expect("name"))
+                .to_string()
         } else {
             owner.rsplit('.').next().unwrap_or(owner).to_string()
         };
@@ -574,12 +719,17 @@ impl<'a, 't> Collector<'a, 't> {
     /// The parameters of a method; a compact constructor takes the components of its record.
     fn parameters_of(&self, node: Node<'t>) -> Vec<Node<'t>> {
         let list = if node.kind() == "compact_constructor_declaration" {
-            node.up().and_then(|body| body.up()).and_then(|record| record.child_by_field_name("parameters"))
+            node.up()
+                .and_then(|body| body.up())
+                .and_then(|record| record.child_by_field_name("parameters"))
         } else {
             node.child_by_field_name("parameters")
         };
         list.map(|list| {
-            named_parts(list).into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).collect()
+            named_parts(list)
+                .into_iter()
+                .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+                .collect()
         })
         .unwrap_or_default()
     }
@@ -588,7 +738,12 @@ impl<'a, 't> Collector<'a, 't> {
     fn type_of(&self, parameter: Node<'t>) -> (Node<'t>, Arrays<'t>) {
         if parameter.kind() == "spread_parameter" {
             let parts = named_parts(parameter);
-            let kind = parts.iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator" | "annotation" | "marker_annotation"));
+            let kind = parts.iter().find(|part| {
+                !matches!(
+                    part.kind(),
+                    "modifiers" | "variable_declarator" | "annotation" | "marker_annotation"
+                )
+            });
             let kind = *kind.expect("type");
             return (kind, Arrays::of_spread(self.file, parameter, kind));
         }
@@ -596,8 +751,23 @@ impl<'a, 't> Collector<'a, 't> {
         (kind, Arrays::of(parameter))
     }
 
-    fn report(&mut self, node: Node<'t>, body: Option<Node<'t>>, owner: &str, name: &str, own: &[(String, Option<Node<'t>>)]) {
-        let nothing = || (Body::new(self.file, 0), Complexity { file: self.file, branches: 0 });
+    fn report(
+        &mut self,
+        node: Node<'t>,
+        body: Option<Node<'t>>,
+        owner: &str,
+        name: &str,
+        own: &[(String, Option<Node<'t>>)],
+    ) {
+        let nothing = || {
+            (
+                Body::new(self.file, 0),
+                Complexity {
+                    file: self.file,
+                    branches: 0,
+                },
+            )
+        };
         let (counted, complexity) = body.map_or_else(nothing, |body| measure(self.file, body, 0));
         let mut variables: Variables = HashMap::new();
         for (scope_name, bound) in self.scopes.iter().flatten().chain(own.iter()) {
@@ -618,7 +788,10 @@ impl<'a, 't> Collector<'a, 't> {
         if is_private_empty_constructor(node, parameters.len()) {
             extra.push(("privateEmptyConstructor", Value::Bool(true)));
         }
-        if super::helpers::annotation_names(self.file, node).iter().any(|name| matches!(*name, "Override" | "java.lang.Override")) {
+        if super::helpers::annotation_names(self.file, node)
+            .iter()
+            .any(|name| matches!(*name, "Override" | "java.lang.Override"))
+        {
             extra.push(("override", Value::Bool(true)));
         }
         if super::bound_parameters::all_bound(self.file, &parameters) {
@@ -639,14 +812,25 @@ impl<'a, 't> Collector<'a, 't> {
     }
 
     /// A variable with an initializer: a lambda is a unit of its own, anything else an entry only when it branches.
-    fn visit_variable(&mut self, start: Node<'t>, end: Node<'t>, name: &str, initializer: Vec<Node<'t>>, value: Option<Node<'t>>, owner: &str) {
+    fn visit_variable(
+        &mut self,
+        start: Node<'t>,
+        end: Node<'t>,
+        name: &str,
+        initializer: Vec<Node<'t>>,
+        value: Option<Node<'t>>,
+        owner: &str,
+    ) {
         let scope = format!("{owner}.{name}");
         if let Some(lambda) = value.and_then(lambda_of) {
             self.lambda_unit(lambda, owner, &scope);
             return;
         }
         let mut counted = Body::new(self.file, 1);
-        let mut complexity = Complexity { file: self.file, branches: 0 };
+        let mut complexity = Complexity {
+            file: self.file,
+            branches: 0,
+        };
         for part in &initializer {
             counted.walk(*part, 0);
             complexity.walk(*part);
@@ -669,10 +853,17 @@ impl<'a, 't> Collector<'a, 't> {
 
     fn visit_block(&mut self, node: Node<'t>, owner: &str) {
         let is_static = node.kind() == "static_initializer";
-        let block = if is_static { children(node).into_iter().find(|part| part.kind() == "block") } else { Some(node) };
+        let block = if is_static {
+            children(node).into_iter().find(|part| part.kind() == "block")
+        } else {
+            Some(node)
+        };
         let Some(block) = block else { return };
         let scope = format!("{owner}{}", if is_static { ".<clinit>" } else { ".<init>" });
-        if children(block).iter().any(|part| !is_comment(*part) && !matches!(part.kind(), "{" | "}")) {
+        if children(block)
+            .iter()
+            .any(|part| !is_comment(*part) && !matches!(part.kind(), "{" | "}"))
+        {
             let (counted, complexity) = measure(self.file, block, 0);
             let metrics = Metrics {
                 name: scope.clone(),
@@ -691,7 +882,9 @@ impl<'a, 't> Collector<'a, 't> {
         let body = lambda.child_by_field_name("body").expect("lambda body");
         let (mut counted, complexity) = measure(self.file, body, u64::from(body.kind() != "block"));
         // Every lambda stands in a method or an initializer, which judges a list callback with itself.
-        if counted.own_nesting <= u64::from(crate::engine::CONTROL_NESTING_LIMIT) && callbacks::is_list_callback(self.file, lambda) {
+        if counted.own_nesting <= u64::from(crate::engine::CONTROL_NESTING_LIMIT)
+            && callbacks::is_list_callback(self.file, lambda)
+        {
             counted.max_nesting = counted.own_nesting;
         }
         let metrics = Metrics {
@@ -754,7 +947,9 @@ impl<'a, 't> Collector<'a, 't> {
 }
 
 fn has_modifier(node: Node, word: &str) -> bool {
-    children(node).iter().any(|part| part.kind() == "modifiers" && children(*part).iter().any(|own| own.kind() == word))
+    children(node)
+        .iter()
+        .any(|part| part.kind() == "modifiers" && children(*part).iter().any(|own| own.kind() == word))
 }
 
 fn is_private_empty_constructor(node: Node, parameters: usize) -> bool {
@@ -765,12 +960,19 @@ fn is_private_empty_constructor(node: Node, parameters: usize) -> bool {
     let body = node.child_by_field_name("body");
     private
         && body.is_some_and(|body| {
-            children(body).iter().filter(|part| !is_comment(**part) && !matches!(part.kind(), "{" | "}")).all(|statement| {
-                statement.kind() == "explicit_constructor_invocation"
-                    && statement.child_by_field_name("constructor").is_some_and(|word| word.kind() == "super")
-                    && statement.child_by_field_name("object").is_none()
-                    && statement.child_by_field_name("arguments").is_none_or(|list| named_parts(list).is_empty())
-            })
+            children(body)
+                .iter()
+                .filter(|part| !is_comment(**part) && !matches!(part.kind(), "{" | "}"))
+                .all(|statement| {
+                    statement.kind() == "explicit_constructor_invocation"
+                        && statement
+                            .child_by_field_name("constructor")
+                            .is_some_and(|word| word.kind() == "super")
+                        && statement.child_by_field_name("object").is_none()
+                        && statement
+                            .child_by_field_name("arguments")
+                            .is_none_or(|list| named_parts(list).is_empty())
+                })
         })
 }
 
@@ -786,8 +988,15 @@ impl ClassCollector<'_> {
     /// Every named type, wherever it sits; an anonymous class passes its members on under the owner it was found in.
     fn scan(&mut self, node: Node, owner: &str) {
         if is_class_like(node) {
-            let simple = node.child_by_field_name("name").map(|n| self.file.text_of(n).to_string()).unwrap_or_default();
-            let qualified = if owner.is_empty() { simple } else { format!("{owner}.{simple}") };
+            let simple = node
+                .child_by_field_name("name")
+                .map(|n| self.file.text_of(n).to_string())
+                .unwrap_or_default();
+            let qualified = if owner.is_empty() {
+                simple
+            } else {
+                format!("{owner}.{simple}")
+            };
             let members = members_of(node);
             self.describe(node, &qualified, &members);
             for member in members {
@@ -815,14 +1024,20 @@ impl ClassCollector<'_> {
             match member.kind() {
                 "method_declaration" | "annotation_type_element_declaration" => methods += 1,
                 "field_declaration" | "constant_declaration" if !in_interface && !has_static(*member) => {
-                    fields += children(*member).iter().filter(|part| part.kind() == "variable_declarator").count();
+                    fields += children(*member)
+                        .iter()
+                        .filter(|part| part.kind() == "variable_declarator")
+                        .count();
                 }
                 _ => {}
             }
         }
         if kind == "record" {
             if let Some(header) = node.child_by_field_name("parameters") {
-                fields += named_parts(header).iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).count();
+                fields += named_parts(header)
+                    .iter()
+                    .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+                    .count();
             }
         }
         let mut entry = Map::new();
@@ -833,8 +1048,15 @@ impl ClassCollector<'_> {
         entry.insert("methods".into(), json!(methods));
         entry.insert("fields".into(), json!(fields));
         if kind == "class" {
-            if let Some(extended) = node.child_by_field_name("superclass").and_then(|clause| named_parts(clause).into_iter().next()) {
-                let raw = if extended.kind() == "generic_type" { named_parts(extended)[0] } else { extended };
+            if let Some(extended) = node
+                .child_by_field_name("superclass")
+                .and_then(|clause| named_parts(clause).into_iter().next())
+            {
+                let raw = if extended.kind() == "generic_type" {
+                    named_parts(extended)[0]
+                } else {
+                    extended
+                };
                 entry.insert("extends".into(), json!(print_type(self.file, raw)));
             }
         }
@@ -843,7 +1065,9 @@ impl ClassCollector<'_> {
 }
 
 fn has_static(member: Node) -> bool {
-    children(member).iter().any(|part| part.kind() == "modifiers" && children(*part).iter().any(|word| word.kind() == "static"))
+    children(member)
+        .iter()
+        .any(|part| part.kind() == "modifiers" && children(*part).iter().any(|word| word.kind() == "static"))
 }
 
 fn members_of(node: Node) -> Vec<Node> {

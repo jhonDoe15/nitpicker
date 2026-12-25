@@ -2,8 +2,16 @@ use super::{ALL, expect, found};
 
 #[test]
 fn a_request_with_the_default_client() {
-    expect("get", "async fn f(u: &str) -> R { reqwest::get(u).await?.text().await }\n", &[1]);
-    expect("get-import", "use reqwest::get;\nasync fn f(u: &str) -> R {\n    get(u).await\n}\n", &[3]);
+    expect(
+        "get",
+        "async fn f(u: &str) -> R { reqwest::get(u).await?.text().await }\n",
+        &[1],
+    );
+    expect(
+        "get-import",
+        "use reqwest::get;\nasync fn f(u: &str) -> R {\n    get(u).await\n}\n",
+        &[3],
+    );
     let later = "async fn f(u: &str) { let answer = reqwest::get(u); log(); answer.await; }\n";
     expect("get-later", later, &[1]);
 }
@@ -27,9 +35,16 @@ fn sign(request: &mut Builder, key: &str) { request.headers_mut().insert(KEY, ke
 fn read(u: &str) { let mut request = ureq::get(u); sign(&mut request, KEY); request.call(); }
 ";
     expect("signed", signed, &[3]);
-    let limited = signed.replace("request.headers_mut().insert(KEY, key)", "*request = request.timeout(LIMIT)");
+    let limited = signed.replace(
+        "request.headers_mut().insert(KEY, key)",
+        "*request = request.timeout(LIMIT)",
+    );
     expect("signed-limited", &limited, &[]);
-    expect("signed-further", &signed.replace("request.headers_mut().insert(KEY, key)", "tune(request, key)"), &[]);
+    expect(
+        "signed-further",
+        &signed.replace("request.headers_mut().insert(KEY, key)", "tune(request, key)"),
+        &[],
+    );
     let chained = "
 struct Api;
 impl Api {
@@ -127,12 +142,20 @@ fn config() { let c = ureq::Agent::config_builder().http_status_as_error(false);
 
 #[test]
 fn a_limit_that_is_turned_off() {
-    expect("off", "fn f() { ureq::Agent::config_builder().timeout_global(None).build(); }\n", &[1]);
+    expect(
+        "off",
+        "fn f() { ureq::Agent::config_builder().timeout_global(None).build(); }\n",
+        &[1],
+    );
 }
 
 #[test]
 fn a_function_imported_under_another_name() {
-    expect("renamed", "use reqwest::get as fetch;\nasync fn f(u: &str) -> R { fetch(u).await }\n", &[2]);
+    expect(
+        "renamed",
+        "use reqwest::get as fetch;\nasync fn f(u: &str) -> R { fetch(u).await }\n",
+        &[2],
+    );
 }
 
 #[test]
@@ -150,8 +173,14 @@ async fn all() { let a = read(U).await; timeout(LIMIT, save(a)).await }
     expect("before", before, &[2]);
     let namesakes = [
         ("src/lib.rs", "mod a;\nmod b;\n"),
-        ("src/a.rs", "pub async fn read(u: &str) -> R { reqwest::get(u).await }\n"),
-        ("src/b.rs", "async fn read() -> R { file().await }\nasync fn all() { timeout(LIMIT, read()).await }\n"),
+        (
+            "src/a.rs",
+            "pub async fn read(u: &str) -> R { reqwest::get(u).await }\n",
+        ),
+        (
+            "src/b.rs",
+            "async fn read() -> R { file().await }\nasync fn all() { timeout(LIMIT, read()).await }\n",
+        ),
     ];
     assert_eq!(found("namesakes", ALL, &namesakes), vec![1]);
 }

@@ -18,7 +18,8 @@ fn run_spotbugs(name: &str, source: &str) -> BTreeSet<Row> {
         .status()
         .expect("engine runs");
     assert!(status.success(), "engine failed for {name}");
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
@@ -52,8 +53,18 @@ public class Case {
 }
 "#;
     let expected: BTreeSet<Row> = [
-        row("DLS_DEAD_LOCAL_STORE", 4, "Dead store to x in p.Case$Nested.m(String)", 2),
-        row("DLS_DEAD_LOCAL_STORE", 5, "Dead store to y in p.Case$Nested.flipped(String)", 2),
+        row(
+            "DLS_DEAD_LOCAL_STORE",
+            4,
+            "Dead store to x in p.Case$Nested.m(String)",
+            2,
+        ),
+        row(
+            "DLS_DEAD_LOCAL_STORE",
+            5,
+            "Dead store to y in p.Case$Nested.flipped(String)",
+            2,
+        ),
     ]
     .into_iter()
     .collect();
@@ -83,9 +94,24 @@ public class Case {
 }
 "#;
     let expected: BTreeSet<Row> = [
-        row("NP_ALWAYS_NULL", 4, "Null pointer dereference of e in p.Case$Nested.m()", 2),
-        row("NP_ALWAYS_NULL", 5, "Null pointer dereference of s in p.Case$Nested.n()", 1),
-        row("THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION", 4, "Method lists Exception in its throws clause, but it could be more specific.", 3),
+        row(
+            "NP_ALWAYS_NULL",
+            4,
+            "Null pointer dereference of e in p.Case$Nested.m()",
+            2,
+        ),
+        row(
+            "NP_ALWAYS_NULL",
+            5,
+            "Null pointer dereference of s in p.Case$Nested.n()",
+            1,
+        ),
+        row(
+            "THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION",
+            4,
+            "Method lists Exception in its throws clause, but it could be more specific.",
+            3,
+        ),
     ]
     .into_iter()
     .collect();

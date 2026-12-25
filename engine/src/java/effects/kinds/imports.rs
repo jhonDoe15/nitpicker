@@ -31,6 +31,9 @@ impl Exported {
     /// The summary of a method of the module, empty when it reaches nothing.
     pub fn sum(&self, which: Which, key: &str) -> Sum {
         let rows = self.tables[which as usize].get(key).map_or(&[][..], Vec::as_slice);
-        Sum(rows.iter().map(|(kind, path)| (kind.clone(), Rc::new(path.clone()))).collect())
+        Sum(rows
+            .iter()
+            .map(|(kind, path)| (kind.clone(), Rc::new(path.clone())))
+            .collect())
     }
 }

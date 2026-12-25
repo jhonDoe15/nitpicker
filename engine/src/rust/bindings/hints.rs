@@ -2,8 +2,8 @@
 //! struct field, a static, a function's return type, a constructor (`Vec::new()`,
 //! `HashMap::with_capacity(..)`), a macro (`vec![..]`) or a lock or borrow method called on a
 //! value whose type is known (`self.state.lock()` on a field declared `Mutex<T>`).
-use super::paths::{head, written_path};
 pub use super::paths::base;
+use super::paths::{head, written_path};
 use crate::rust::crates::Model;
 use crate::rust::rules::crates::{model_of, resolved_type_name};
 use crate::rust::rules::support::{View, callee, receiver};
@@ -80,9 +80,17 @@ impl<'v, 'f> Typer<'v, 'f> {
     pub fn new(view: &'v View<'f>) -> Typer<'v, 'f> {
         let (structs, functions, statics) = (HashMap::new(), HashMap::new(), HashMap::new());
         let model = model_of(view.file);
-        let mut typer = Typer { view, model, structs, functions, statics };
+        let mut typer = Typer {
+            view,
+            model,
+            structs,
+            functions,
+            statics,
+        };
         for node in view.all() {
-            let Some(name) = view.field(node, "name").map(|name| view.text(name)) else { continue };
+            let Some(name) = view.field(node, "name").map(|name| view.text(name)) else {
+                continue;
+            };
             match view.kind(node) {
                 "struct_item" => {
                     typer.structs.entry(name).or_insert(node);
@@ -110,8 +118,14 @@ impl<'v, 'f> Typer<'v, 'f> {
 
     /// A written type, `Self` read as the type of the `impl` around it.
     pub fn written(&self, ty: u32) -> Hint {
-        let ty = if self.view.text(ty) == "Self" { self.impl_type_node(ty) } else { Some(ty) };
-        ty.map_or(Hint::Unknown, |ty| Hint::Written(written_path(self.view, &self.model, ty)))
+        let ty = if self.view.text(ty) == "Self" {
+            self.impl_type_node(ty)
+        } else {
+            Some(ty)
+        };
+        ty.map_or(Hint::Unknown, |ty| {
+            Hint::Written(written_path(self.view, &self.model, ty))
+        })
     }
 
     /// The hint of a value; `known` gives the hint of the binding an identifier reads.
@@ -127,9 +141,9 @@ impl<'v, 'f> Typer<'v, 'f> {
         match view.kind(core) {
             "call_expression" => self.call(core, awaited),
             _ if awaited => Hint::Unknown,
-            "struct_expression" => {
-                view.field(core, "name").map_or(Hint::Unknown, |name| self.written(name))
-            }
+            "struct_expression" => view
+                .field(core, "name")
+                .map_or(Hint::Unknown, |name| self.written(name)),
             "macro_invocation" => self.macro_type(core),
             "identifier" => match known(core) {
                 Hint::Unknown => {
@@ -139,12 +153,10 @@ impl<'v, 'f> Typer<'v, 'f> {
                 hint => hint,
             },
             "field_expression" => self.field_type(core, known),
-            "reference_expression" => {
-                match view.field(core, "value").map(|inner| self.value(inner, known)) {
-                    Some(Hint::Written(text)) => Hint::Written(format!("&{text}")),
-                    _ => Hint::Unknown,
-                }
-            }
+            "reference_expression" => match view.field(core, "value").map(|inner| self.value(inner, known)) {
+                Some(Hint::Written(text)) => Hint::Written(format!("&{text}")),
+                _ => Hint::Unknown,
+            },
             _ => Hint::Unknown,
         }
     }
@@ -156,9 +168,14 @@ impl<'v, 'f> Typer<'v, 'f> {
             return None;
         }
         let method = callee(view, call)?;
-        let Hint::Written(of) = self.value(receiver(view, call)?, known) else { return None };
+        let Hint::Written(of) = self.value(receiver(view, call)?, known) else {
+            return None;
+        };
         let name = base(&of);
-        GUARD_METHODS.iter().any(|(called, ty)| *called == method && *ty == name).then_some(Hint::Guard)
+        GUARD_METHODS
+            .iter()
+            .any(|(called, ty)| *called == method && *ty == name)
+            .then_some(Hint::Guard)
     }
 
     /// The value under parentheses, `?`, `.await` and `unwrap`-like calls, with whether it was
@@ -195,12 +212,16 @@ impl<'v, 'f> Typer<'v, 'f> {
     /// `async fn` only when awaited), else the type a constructor is called on.
     fn call(&self, call: u32, awaited: bool) -> Hint {
         let view = self.view;
-        let Some(function) = view.field(call, "function") else { return Hint::Unknown };
+        let Some(function) = view.field(call, "function") else {
+            return Hint::Unknown;
+        };
         if let Some(item) = self.called(call, function) {
             if super::context::is_async(view, item) != awaited {
                 return Hint::Unknown;
             }
-            return view.field(item, "return_type").map_or(Hint::Unknown, |ty| self.written(ty));
+            return view
+                .field(item, "return_type")
+                .map_or(Hint::Unknown, |ty| self.written(ty));
         }
         if awaited {
             return Hint::Unknown;
@@ -222,9 +243,10 @@ impl<'v, 'f> Typer<'v, 'f> {
                 let owner = if path == "Self" { self.impl_type(call)? } else { path };
                 (view.text(view.field(function, "name")?), Some(base(owner)))
             }
-            "field_expression" if self_value => {
-                (view.text(view.field(function, "field")?), Some(base(self.impl_type(call)?)))
-            }
+            "field_expression" if self_value => (
+                view.text(view.field(function, "field")?),
+                Some(base(self.impl_type(call)?)),
+            ),
             _ => return None,
         };
         let candidates = self.functions.get(name)?.iter().copied();
@@ -239,7 +261,9 @@ impl<'v, 'f> Typer<'v, 'f> {
         let view = self.view;
         let scoped = view.kind(function) == "scoped_identifier";
         let parts = scoped.then(|| (view.field(function, "path"), view.field(function, "name")));
-        let Some((Some(path), Some(name))) = parts else { return Hint::Unknown };
+        let Some((Some(path), Some(name))) = parts else {
+            return Hint::Unknown;
+        };
         let typed = base(view.text(path)).starts_with(char::is_uppercase);
         if !typed || !CONSTRUCTORS.contains(&view.text(name)) {
             return Hint::Unknown;
@@ -263,7 +287,9 @@ impl<'v, 'f> Typer<'v, 'f> {
     fn field_type(&self, node: u32, known: Known) -> Hint {
         let view = self.view;
         let parts = (view.field(node, "value"), view.field(node, "field"));
-        let (Some(value), Some(field)) = parts else { return Hint::Unknown };
+        let (Some(value), Some(field)) = parts else {
+            return Hint::Unknown;
+        };
         let owner = match view.kind(value) {
             "self" => self.impl_type(node).map(str::to_string),
             _ => match self.value(value, known) {
@@ -292,7 +318,9 @@ impl<'v, 'f> Typer<'v, 'f> {
             return members.filter(named).find_map(|member| view.field(member, "type"));
         }
         let index: usize = field.parse().ok()?;
-        members.filter(|member| view.nodes[*member as usize].field == Some("type")).nth(index)
+        members
+            .filter(|member| view.nodes[*member as usize].field == Some("type"))
+            .nth(index)
     }
 
     /// The written type of the `impl` around a node.

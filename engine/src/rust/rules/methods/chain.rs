@@ -10,7 +10,10 @@ const OPENS: &[&str] = &["Some", "Ok"];
 const POINTERS: &[&str] = &["Arc::new", "Rc::new", "Box::new"];
 
 fn first(view: &View, node: u32) -> Option<u32> {
-    view.children(node).iter().copied().find(|child| view.kind(*child) != "mutable_specifier")
+    view.children(node)
+        .iter()
+        .copied()
+        .find(|child| view.kind(*child) != "mutable_specifier")
 }
 
 fn after(chain: &str, step: char, name: &str) -> String {
@@ -27,7 +30,9 @@ fn parameter(view: &View, binding: &Binding) -> Option<String> {
     if view.kind(pattern) != "tuple_struct_pattern" {
         return (view.kind(pattern) == "identifier").then(|| format!("{TYPE}{written}"));
     }
-    let named = view.field(pattern, "type").is_some_and(|name| base(view.text(name)) == base(&written));
+    let named = view
+        .field(pattern, "type")
+        .is_some_and(|name| base(view.text(name)) == base(&written));
     (named && view.children(pattern).last() == Some(&binding.node)).then(|| opened(&format!("{TYPE}{written}")))
 }
 
@@ -40,7 +45,9 @@ fn held(view: &View, binding: &Binding, steps: usize) -> Option<String> {
     }
     let pattern = view.field(binding.holder, "pattern")?;
     let opens = view.kind(pattern) == "tuple_struct_pattern"
-        && view.field(pattern, "type").is_some_and(|name| OPENS.contains(&view.text(name)));
+        && view
+            .field(pattern, "type")
+            .is_some_and(|name| OPENS.contains(&view.text(name)));
     if pattern != binding.node && !(opens && view.children(pattern).last() == Some(&binding.node)) {
         return None;
     }
@@ -55,7 +62,9 @@ fn own_type(view: &View, node: u32) -> Option<String> {
     let mut at = view.parent(node);
     while let Some(outer) = at {
         if view.kind(outer) == "impl_item" {
-            return view.field(outer, "type").map(|kind| format!("{TYPE}{}", written(view, kind)));
+            return view
+                .field(outer, "type")
+                .map(|kind| format!("{TYPE}{}", written(view, kind)));
         }
         at = view.parent(outer);
     }

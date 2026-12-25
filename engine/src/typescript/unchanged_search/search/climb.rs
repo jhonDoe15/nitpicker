@@ -25,10 +25,15 @@ fn comes_from(code: &Module, value: Id, call: Id, inside: Id) -> bool {
         }
         for symbol in names(code, region).filter(|symbol| code.declares(inside, *symbol)) {
             if seen.insert(symbol) {
-                left.extend(code.symbols[symbol].sources.iter().filter_map(|source| match source.from {
-                    From::Value(id) => Some(id),
-                    _ => None,
-                }));
+                left.extend(
+                    code.symbols[symbol]
+                        .sources
+                        .iter()
+                        .filter_map(|source| match source.from {
+                            From::Value(id) => Some(id),
+                            _ => None,
+                        }),
+                );
             }
         }
     }
@@ -40,7 +45,13 @@ impl Searches<'_> {
         let code = self.flow.world.module(module);
         let mut over = BTreeSet::new();
         for id in self.running(module, code.function(function).node) {
-            let Kind::Loop { turns: Turns::Test { .. }, body } = code.kind(id) else { continue };
+            let Kind::Loop {
+                turns: Turns::Test { .. },
+                body,
+            } = code.kind(id)
+            else {
+                continue;
+            };
             let nodes = code.run_in(id);
             let current: Vec<(Symbol, Id)> = nodes
                 .iter()
@@ -53,9 +64,15 @@ impl Searches<'_> {
                 })
                 .collect();
             for node in &nodes {
-                let Kind::Call { callee, given, .. } = code.kind(*node) else { continue };
-                let Kind::Member { object, name } = code.kind(*callee) else { continue };
-                let Some(callback) = given.first().filter(|_| matches!(name.as_str(), "find" | "findLast" | "filter"))
+                let Kind::Call { callee, given, .. } = code.kind(*node) else {
+                    continue;
+                };
+                let Kind::Member { object, name } = code.kind(*callee) else {
+                    continue;
+                };
+                let Some(callback) = given
+                    .first()
+                    .filter(|_| matches!(name.as_str(), "find" | "findLast" | "filter"))
                 else {
                     continue;
                 };

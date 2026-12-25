@@ -25,7 +25,11 @@ fn refactor(fix: Fix, declaration: Node, wanted: Option<&str>) -> Fix {
         Some(word) => add_modifiers(fix, declaration, &[word]),
         None => fix,
     };
-    let others: Vec<&str> = VISIBILITIES.iter().copied().filter(|word| Some(*word) != wanted).collect();
+    let others: Vec<&str> = VISIBILITIES
+        .iter()
+        .copied()
+        .filter(|word| Some(*word) != wanted)
+        .collect();
     remove_modifiers(fix, declaration, &others)
 }
 
@@ -34,11 +38,19 @@ fn test_case(context: &Context, method: Node) -> bool {
     let junit3 = method.child_by_field_name("name").is_some_and(named_test)
         && super::hierarchy::formals(method).is_empty()
         && has_modifier(method, "public")
-        && method.child_by_field_name("type").is_some_and(|kind| context.text(kind) == "void");
+        && method
+            .child_by_field_name("type")
+            .is_some_and(|kind| context.text(kind) == "void");
     junit3
         || annotation_names(context, method).into_iter().any(|written| {
-            let name = context.resolver.class_name(method, written).unwrap_or_else(|| written.to_string());
-            matches!(name.as_str(), "org.junit.Test" | "org.junit.experimental.theories.Theory")
+            let name = context
+                .resolver
+                .class_name(method, written)
+                .unwrap_or_else(|| written.to_string());
+            matches!(
+                name.as_str(),
+                "org.junit.Test" | "org.junit.experimental.theories.Theory"
+            )
         })
 }
 
@@ -46,14 +58,23 @@ fn should_reduce(context: &Context, node: Node) -> bool {
     if !super::members::is_method(node) {
         return true;
     }
-    let overrides = declared_method(context, node).is_some_and(|(origin, method)| !super_methods(context.resolver.index, origin, method).is_empty());
+    let overrides = declared_method(context, node)
+        .is_some_and(|(origin, method)| !super_methods(context.resolver.index, origin, method).is_empty());
     !overrides && !test_case(context, node)
 }
 
 fn declaration_of<'t>(context: &Context, root: Node<'t>, class: &str) -> Option<Node<'t>> {
     let mut found = None;
     walk(root, |part| {
-        if found.is_none() && TYPE_DECLARATIONS.contains(&part.kind()) && context.resolver.scope.names.get(&part.id()).is_some_and(|name| name == class) {
+        if found.is_none()
+            && TYPE_DECLARATIONS.contains(&part.kind())
+            && context
+                .resolver
+                .scope
+                .names
+                .get(&part.id())
+                .is_some_and(|name| name == class)
+        {
             found = Some(part);
         }
     });
@@ -66,7 +87,9 @@ pub fn fixes(context: &Context, node: Node, classes: &[&String]) -> Vec<Fix> {
     if should_reduce(context, node) {
         out.push(refactor(Fix::new(), node, Some("private")));
     }
-    let root = std::iter::successors(Some(node), |at| parent(*at)).last().unwrap_or(node);
+    let root = std::iter::successors(Some(node), |at| parent(*at))
+        .last()
+        .unwrap_or(node);
     let wanted = visibility(node);
     let mut raise = Fix::new();
     for class in classes {

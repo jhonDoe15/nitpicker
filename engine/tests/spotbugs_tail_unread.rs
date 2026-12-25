@@ -2,10 +2,7 @@
 use std::process::Command;
 
 fn run_spotbugs(name: &str, java_source: &str) -> Vec<(String, u64, String)> {
-    let dir = std::env::temp_dir().join(format!(
-        "nitpicker-spotbugs-tail-unread-{name}-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-tail-unread-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let pkg = dir.join("p");
     std::fs::create_dir_all(&pkg).expect("create temp dir");
@@ -57,10 +54,7 @@ public class V {
         .iter()
         .filter(|(rule, _, _)| rule.starts_with("URF_UNREAD"))
         .collect();
-    assert!(
-        unread.is_empty(),
-        "expected no URF_UNREAD_* findings, got {unread:?}"
-    );
+    assert!(unread.is_empty(), "expected no URF_UNREAD_* findings, got {unread:?}");
     let self_assigns: Vec<_> = findings
         .iter()
         .filter(|(rule, _, _)| rule == "SA_FIELD_SELF_ASSIGNMENT")
@@ -136,22 +130,10 @@ public class V {
     assert_eq!(
         unread,
         vec![
-            (
-                "URF_UNREAD_FIELD".to_string(),
-                "Unread field: p.V.a".to_string()
-            ),
-            (
-                "URF_UNREAD_FIELD".to_string(),
-                "Unread field: p.V.c".to_string()
-            ),
-            (
-                "URF_UNREAD_FIELD".to_string(),
-                "Unread field: p.V.d".to_string()
-            ),
-            (
-                "URF_UNREAD_FIELD".to_string(),
-                "Unread field: p.V.e".to_string()
-            ),
+            ("URF_UNREAD_FIELD".to_string(), "Unread field: p.V.a".to_string()),
+            ("URF_UNREAD_FIELD".to_string(), "Unread field: p.V.c".to_string()),
+            ("URF_UNREAD_FIELD".to_string(), "Unread field: p.V.d".to_string()),
+            ("URF_UNREAD_FIELD".to_string(), "Unread field: p.V.e".to_string()),
             (
                 "URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD".to_string(),
                 "Unread public/protected field: p.V.b".to_string()
@@ -182,9 +164,15 @@ fn unread_lines(case: &str, files: &[(String, String)]) -> Vec<u64> {
         std::fs::write(path, source).expect("write");
     }
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut lines: Vec<u64> = report["findings"]
         .as_array()
@@ -236,7 +224,10 @@ public class Ledger {
 /// look-alike `SerializedName` of another package do not count.
 #[test]
 fn fields_a_framework_reads_are_not_reported_as_unread() {
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-tail-unread-framework-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-spotbugs-tail-unread-framework-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     let mut files = vec![
         annotation("com.google.gson.annotations", "SerializedName"),
@@ -278,9 +269,15 @@ public class Envelope {
         std::fs::write(path, source).expect("write");
     }
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut lines: Vec<u64> = report["findings"]
         .as_array()

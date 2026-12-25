@@ -1,12 +1,17 @@
 //! `guard-forms.mts` and `enclosing-unit.mts` of the flow support, with the scope lookups the three rules share.
 use crate::typescript::js_regex::JsRegex;
+use crate::typescript::rules::support::nodes::unwrap as unwrap_forms;
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, is_function};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::support::nodes::unwrap as unwrap_forms;
 use crate::typescript::rules::test_runtime::production_runtime::first_token;
 
-const LEAVES: [&str; 4] = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
+const LEAVES: [&str; 4] = [
+    "ReturnStatement",
+    "ThrowStatement",
+    "ContinueStatement",
+    "BreakStatement",
+];
 
 pub fn unwrap(node: Node) -> Node {
     unwrap_forms(node, ASSERTION_FORMS)
@@ -30,8 +35,12 @@ pub fn leaves(statement: Node) -> bool {
 }
 
 pub fn math_method_of(node: Node) -> Option<String> {
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
-    callee.node("object").filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Math"))?;
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
+    callee
+        .node("object")
+        .filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Math"))?;
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;
     property.name().map(|name| name.into_owned())
 }
@@ -49,13 +58,17 @@ pub fn escape_text(value: &str) -> String {
 }
 
 pub fn text_of<'a>(source: &'a str, node: Node) -> &'a str {
-    source.get(node.start() as usize..node.end() as usize).unwrap_or_default()
+    source
+        .get(node.start() as usize..node.end() as usize)
+        .unwrap_or_default()
 }
 
 /// `new RegExp(pattern, flags).test(text)`; a pattern the matcher does not cover answers no.
 pub fn regex_test(pattern: &str, flags: &str, text: &str) -> bool {
     let units: Vec<u16> = text.encode_utf16().collect();
-    JsRegex::new(pattern, flags).and_then(|regex| regex.test(&units)).unwrap_or(false)
+    JsRegex::new(pattern, flags)
+        .and_then(|regex| regex.test(&units))
+        .unwrap_or(false)
 }
 
 /// ESLint's `{{key}}` interpolation: one pass over the template, so a value is never read again.
@@ -130,7 +143,9 @@ fn outside_decorator(decorator: Node) -> bool {
     if owner.is("ClassDeclaration") || owner.is("ClassExpression") || owner.is("TSParameterProperty") {
         return true;
     }
-    owner.parent().is_some_and(|function| is_function(function) && function.nodes("params").contains(&owner))
+    owner
+        .parent()
+        .is_some_and(|function| is_function(function) && function.nodes("params").contains(&owner))
 }
 
 /// ESLint resolves a `var` initializer inside `catch (name)` to the catch parameter.
@@ -143,15 +158,24 @@ fn catch_var_init(identifier: Node, name: &str) -> bool {
     for ancestor in identifier.ancestors() {
         match ancestor.kind() {
             "VariableDeclarator" => declarator = Some(ancestor),
-            "ObjectPattern" | "ArrayPattern" | "Property" | "AssignmentPattern" | "RestElement" if declarator.is_none() => {}
+            "ObjectPattern" | "ArrayPattern" | "Property" | "AssignmentPattern" | "RestElement"
+                if declarator.is_none() => {}
             _ => break,
         }
     }
     let Some(declarator) = declarator else { return false };
-    if !declarator.node("id").is_some_and(|id| id.start() <= identifier.start() && identifier.end() <= id.end()) {
+    if !declarator
+        .node("id")
+        .is_some_and(|id| id.start() <= identifier.start() && identifier.end() <= id.end())
+    {
         return false;
     }
-    if declarator.parent().and_then(|declaration| declaration.text("kind")).as_deref() != Some("var") {
+    if declarator
+        .parent()
+        .and_then(|declaration| declaration.text("kind"))
+        .as_deref()
+        != Some("var")
+    {
         return false;
     }
     for ancestor in declarator.ancestors() {
@@ -159,7 +183,9 @@ fn catch_var_init(identifier: Node, name: &str) -> bool {
             return false;
         }
         if ancestor.is("CatchClause") {
-            return ancestor.node("param").is_some_and(|param| param.is("Identifier") && param.name().as_deref() == Some(name));
+            return ancestor
+                .node("param")
+                .is_some_and(|param| param.is("Identifier") && param.name().as_deref() == Some(name));
         }
     }
     false
@@ -173,7 +199,12 @@ pub fn sole_initializer<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Op
     let symbol = scopes.variable_named(identifier)?;
     let definitions = scopes.defs(symbol);
     let name = identifier.name().unwrap_or_default();
-    let writes: usize = scopes.references(symbol).iter().filter(|reference| reference.write && counted_write(reference.identifier, &name)).map(|reference| 1 + default_writes(reference.identifier)).sum();
+    let writes: usize = scopes
+        .references(symbol)
+        .iter()
+        .filter(|reference| reference.write && counted_write(reference.identifier, &name))
+        .map(|reference| 1 + default_writes(reference.identifier))
+        .sum();
     match definitions.as_slice() {
         [definition] if writes == 1 && definition.kind == DefKind::Variable => definition.node.node("init"),
         _ => None,
@@ -182,7 +213,18 @@ pub fn sole_initializer<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Op
 
 fn scope_hit<'v>(ancestor: Node<'v>) -> Option<Node<'v>> {
     match ancestor.kind() {
-        "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" | "ClassDeclaration" | "ClassExpression" | "StaticBlock" | "TSModuleDeclaration" | "Program" | "CatchClause" | "SwitchStatement" | "TSEnumDeclaration" | "WithStatement" => Some(ancestor),
+        "FunctionDeclaration"
+        | "FunctionExpression"
+        | "ArrowFunctionExpression"
+        | "ClassDeclaration"
+        | "ClassExpression"
+        | "StaticBlock"
+        | "TSModuleDeclaration"
+        | "Program"
+        | "CatchClause"
+        | "SwitchStatement"
+        | "TSEnumDeclaration"
+        | "WithStatement" => Some(ancestor),
         "BlockStatement" => match ancestor.parent() {
             Some(parent) if is_function(parent) && parent.node("body") == Some(ancestor) => None,
             Some(parent) if parent.is("CatchClause") && parent.node("body") == Some(ancestor) => Some(parent),
@@ -222,13 +264,22 @@ pub fn own_initializer<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Opt
     if block != here {
         return None;
     }
-    if first.kind == DefKind::Variable { first.node.node("init") } else { None }
+    if first.kind == DefKind::Variable {
+        first.node.node("init")
+    } else {
+        None
+    }
 }
 
 /// `enclosingUnit`: the function a node is in, or the outermost statement around it.
 pub fn enclosing_unit(node: Node) -> Node {
     let chain: Vec<Node> = node.ancestors().filter(|ancestor| !ancestor.is("Program")).collect();
-    chain.iter().find(|ancestor| is_function(**ancestor)).or(chain.last()).copied().unwrap_or(node)
+    chain
+        .iter()
+        .find(|ancestor| is_function(**ancestor))
+        .or(chain.last())
+        .copied()
+        .unwrap_or(node)
 }
 
 /// `sourceCode.getText(node)`, a program from its first token.

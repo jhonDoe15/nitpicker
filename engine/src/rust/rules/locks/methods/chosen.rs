@@ -1,6 +1,12 @@
 use crate::rust::rules::support::{View, arguments, outer_function, reads};
 
-const TESTS: &[&str] = &["if_expression", "while_expression", "match_expression", "let_declaration", "try_expression"];
+const TESTS: &[&str] = &[
+    "if_expression",
+    "while_expression",
+    "match_expression",
+    "let_declaration",
+    "try_expression",
+];
 
 #[derive(Default)]
 pub struct Choice {
@@ -35,27 +41,45 @@ struct Test {
 impl Choice {
     pub fn of(view: &View, call: u32) -> Choice {
         let fixed = arguments(view, call).into_iter().enumerate();
-        let fixed = fixed.filter(|(_, argument)| literal(view, *argument)).map(|(at, _)| at).collect();
-        let mut choice = Choice { fixed, ..Choice::default() };
-        let Some(function) = outer_function(view, call) else { return choice };
+        let fixed = fixed
+            .filter(|(_, argument)| literal(view, *argument))
+            .map(|(at, _)| at)
+            .collect();
+        let mut choice = Choice {
+            fixed,
+            ..Choice::default()
+        };
+        let Some(function) = outer_function(view, call) else {
+            return choice;
+        };
         let (parameters, constants) = (parameters(view, function), constants(view, function));
         for test in tests(view, function, call) {
             let text = view.text(test.asked);
             choice.callers |= constants.iter().any(|name| reads(view, test.asked, name));
-            for (at, one) in parameters.iter().enumerate().filter(|(_, one)| reads(view, test.asked, one.name)) {
+            for (at, one) in parameters
+                .iter()
+                .enumerate()
+                .filter(|(_, one)| reads(view, test.asked, one.name))
+            {
                 choice.callers |= one.optional || test.around && picks_a_variant(text, one.name);
                 choice.parameters.push(at);
             }
             let held_true = test.held_true.then(|| text.to_string());
             let own = own_fields(view, test.asked).into_iter();
-            choice.fields.extend(own.map(|path| OwnField { path, held_true: held_true.clone() }));
+            choice.fields.extend(own.map(|path| OwnField {
+                path,
+                held_true: held_true.clone(),
+            }));
         }
         choice
     }
 
     pub fn rules_out(&self, call: &Choice, root: &Choice) -> bool {
         self.parameters.iter().any(|at| call.fixed.contains(at))
-            || self.fields.iter().any(|field| root.fields.iter().any(|other| field.may_differ(other)))
+            || self
+                .fields
+                .iter()
+                .any(|field| root.fields.iter().any(|other| field.may_differ(other)))
     }
 }
 
@@ -63,7 +87,9 @@ fn tests(view: &View, function: u32, call: u32) -> Vec<Test> {
     let start = |node: u32| view.nodes[node as usize].start;
     let holds = |node: u32| start(node) <= start(call) && start(call) < view.nodes[node as usize].end;
     let leaves = |node: u32| view.below(node).any(|inner| view.kind(inner) == "return_expression");
-    let before = view.below(function).filter(|node| start(*node) < start(call) && TESTS.contains(&view.kind(*node)));
+    let before = view
+        .below(function)
+        .filter(|node| start(*node) < start(call) && TESTS.contains(&view.kind(*node)));
     let test = |node: u32| {
         let around = holds(node);
         let (asked, counts) = match view.kind(node) {
@@ -77,7 +103,11 @@ fn tests(view: &View, function: u32, call: u32) -> Vec<Test> {
             }
         };
         let held_true = view.field(node, "consequence").is_some_and(holds);
-        (counts && !holds(asked)).then_some(Test { asked, around, held_true })
+        (counts && !holds(asked)).then_some(Test {
+            asked,
+            around,
+            held_true,
+        })
     };
     before.filter_map(test).collect()
 }
@@ -88,7 +118,10 @@ fn picks_a_variant(asked: &str, name: &str) -> bool {
         let sides = part.split_once("==").or_else(|| part.split_once("!="));
         sides.is_some_and(|(left, right)| bare(left) && right.contains("::"))
     });
-    let matched = asked.split("matches!(").skip(1).any(|rest| rest.split(',').next().is_some_and(bare));
+    let matched = asked
+        .split("matches!(")
+        .skip(1)
+        .any(|rest| rest.split(',').next().is_some_and(bare));
     let opened = asked.starts_with("let ") && asked.rsplit_once('=').is_some_and(|(_, value)| bare(value));
     let listed = asked.strip_prefix('(').and_then(|list| list.strip_suffix(')'));
     let among = listed.is_some_and(|list| list.split(',').any(bare));
@@ -96,20 +129,37 @@ fn picks_a_variant(asked: &str, name: &str) -> bool {
 }
 
 fn parameters<'f>(view: &View<'f>, function: u32) -> Vec<Parameter<'f>> {
-    let Some(list) = view.field(function, "parameters") else { return Vec::new() };
+    let Some(list) = view.field(function, "parameters") else {
+        return Vec::new();
+    };
     let typed = view.children(list).iter().filter(|one| view.kind(**one) == "parameter");
     let parameter = |one: &u32| {
-        let text = |field: &str| view.field(*one, field).map(|inner| view.text(inner)).unwrap_or_default();
+        let text = |field: &str| {
+            view.field(*one, field)
+                .map(|inner| view.text(inner))
+                .unwrap_or_default()
+        };
         let ty = text("type").trim_start_matches('&').trim_start_matches("mut ");
-        Parameter { name: text("pattern"), optional: ty == "bool" || ty.starts_with("Option<") }
+        Parameter {
+            name: text("pattern"),
+            optional: ty == "bool" || ty.starts_with("Option<"),
+        }
     };
     typed.map(parameter).collect()
 }
 
 fn constants<'f>(view: &View<'f>, function: u32) -> Vec<&'f str> {
-    let Some(list) = view.field(function, "type_parameters") else { return Vec::new() };
-    let constants = view.children(list).iter().filter(|one| view.kind(**one) == "const_parameter");
-    constants.filter_map(|one| view.field(*one, "name")).map(|name| view.text(name)).collect()
+    let Some(list) = view.field(function, "type_parameters") else {
+        return Vec::new();
+    };
+    let constants = view
+        .children(list)
+        .iter()
+        .filter(|one| view.kind(**one) == "const_parameter");
+    constants
+        .filter_map(|one| view.field(*one, "name"))
+        .map(|name| view.text(name))
+        .collect()
 }
 
 fn own_fields(view: &View, asked: u32) -> Vec<String> {
@@ -117,8 +167,14 @@ fn own_fields(view: &View, asked: u32) -> Vec<String> {
         view.parent(node)
             .is_some_and(|outer| view.kind(outer) == "field_expression" || view.field(outer, "function") == Some(node))
     };
-    let fields = view.below(asked).filter(|node| view.kind(*node) == "field_expression" && !inside(*node));
-    fields.map(|node| view.text(node)).filter(|text| text.starts_with("self.")).map(String::from).collect()
+    let fields = view
+        .below(asked)
+        .filter(|node| view.kind(*node) == "field_expression" && !inside(*node));
+    fields
+        .map(|node| view.text(node))
+        .filter(|text| text.starts_with("self."))
+        .map(String::from)
+        .collect()
 }
 
 fn literal(view: &View, node: u32) -> bool {

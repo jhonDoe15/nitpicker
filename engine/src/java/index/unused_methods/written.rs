@@ -45,10 +45,21 @@ impl WrittenCalls {
                 "method_reference" => (last_name(node), None),
                 _ => return,
             };
-            let Some(name) = name.map(|name| file.text_of(name)).filter(|name| wanted(name)) else { return };
+            let Some(name) = name.map(|name| file.text_of(name)).filter(|name| wanted(name)) else {
+                return;
+            };
             let around = Around::of(file, node, &mut changing);
-            let call = WrittenCall { arguments, may_be_removed: around.may_be_removed };
-            found.0.entry(name.to_string()).or_default().entry(around.place).or_default().push(call);
+            let call = WrittenCall {
+                arguments,
+                may_be_removed: around.may_be_removed,
+            };
+            found
+                .0
+                .entry(name.to_string())
+                .or_default()
+                .entry(around.place)
+                .or_default()
+                .push(call);
         });
         found
     }
@@ -75,7 +86,8 @@ impl WrittenCall {
     fn fits(&self, signature: &Signature) -> bool {
         let count = signature.parameters.len();
         let takes_more = signature.parameters.last().is_some_and(|last| last.ends_with("[]"));
-        self.arguments.is_none_or(|arguments| arguments == count || (takes_more && arguments + 1 >= count))
+        self.arguments
+            .is_none_or(|arguments| arguments == count || (takes_more && arguments + 1 >= count))
     }
 }
 
@@ -92,12 +104,24 @@ impl Around {
         let mut at = call;
         while let Some(above) = parent(at) {
             if let Some(method) = declares(file, at) {
-                return Around { place: Place { owner: owner(file, at), method }, may_be_removed };
+                return Around {
+                    place: Place {
+                        owner: owner(file, at),
+                        method,
+                    },
+                    may_be_removed,
+                };
             }
             may_be_removed |= condition(above, at).is_some_and(|condition| may_be_constant(file, condition, changing));
             at = above;
         }
-        Around { place: Place { owner: String::new(), method: String::new() }, may_be_removed: true }
+        Around {
+            place: Place {
+                owner: String::new(),
+                method: String::new(),
+            },
+            may_be_removed: true,
+        }
     }
 }
 
@@ -105,7 +129,11 @@ fn owner(file: &SourceFile, member: Node) -> String {
     let is_constant_body = std::iter::successors(parent(member), |node| parent(*node))
         .take_while(|node| !TYPES.contains(&node.kind()))
         .any(|node| node.kind() == "enum_constant");
-    if is_constant_body { String::new() } else { binary_name(file, member) }
+    if is_constant_body {
+        String::new()
+    } else {
+        binary_name(file, member)
+    }
 }
 
 fn declares(file: &SourceFile, node: Node) -> Option<String> {
@@ -114,7 +142,9 @@ fn declares(file: &SourceFile, node: Node) -> Option<String> {
             && parent(node).is_some_and(|above| matches!(above.kind(), "class_body" | "enum_body_declarations"))
     };
     match node.kind() {
-        "method_declaration" => node.child_by_field_name("name").map(|name| file.text_of(name).to_string()),
+        "method_declaration" => node
+            .child_by_field_name("name")
+            .map(|name| file.text_of(name).to_string()),
         "constructor_declaration"
         | "compact_constructor_declaration"
         | "static_initializer"
@@ -132,7 +162,9 @@ fn condition<'t>(above: Node<'t>, inside: Node<'t>) -> Option<Node<'t>> {
         }
         "binary_expression" => {
             let operator = above.child_by_field_name("operator").map(|operator| operator.kind());
-            above.child_by_field_name("left").filter(|_| matches!(operator, Some("&&" | "||")))
+            above
+                .child_by_field_name("left")
+                .filter(|_| matches!(operator, Some("&&" | "||")))
         }
         _ => None,
     };
@@ -153,10 +185,15 @@ fn may_be_constant(file: &SourceFile, condition: Node, changing: &mut ChangingNa
         return is_plain;
     }
     let around = std::iter::successors(Some(condition), |node| parent(*node));
-    let method =
-        around.into_iter().find(|node| matches!(node.kind(), "method_declaration" | "constructor_declaration"));
+    let method = around
+        .into_iter()
+        .find(|node| matches!(node.kind(), "method_declaration" | "constructor_declaration"));
     method.is_none_or(|method| {
-        names.is_disjoint(changing.entry(method.id()).or_insert_with(|| changing_names(file, method)))
+        names.is_disjoint(
+            changing
+                .entry(method.id())
+                .or_insert_with(|| changing_names(file, method)),
+        )
     })
 }
 
@@ -171,7 +208,10 @@ fn changing_names(file: &SourceFile, method: Node) -> HashSet<String> {
             _ => false,
         };
         if is_changing {
-            found.extend(node.child_by_field_name("name").map(|name| file.text_of(name).to_string()));
+            found.extend(
+                node.child_by_field_name("name")
+                    .map(|name| file.text_of(name).to_string()),
+            );
         }
     });
     found

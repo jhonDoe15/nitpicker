@@ -9,8 +9,8 @@ mod lombok;
 mod overrides;
 mod raw;
 mod shown;
-mod uses;
 mod unchecked;
+mod uses;
 
 use crate::engine::source::{SourceFile, children, parent};
 use crate::engine::{FileRule, Project, finding::Finding};
@@ -35,17 +35,39 @@ impl FileRule for JavacLint {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
-        let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let Some(project) = project.downcast_ref::<JavaProject>() else {
+            return;
+        };
         let scope = &FileScope::of(file);
         let resolver = &Resolver::guarding(&project.index, file, scope);
         let _parents = crate::engine::source::ParentTable::of(file.tree.root_node());
-        let lint = Lint { index: &project.index, resolver, file, scope, found: RefCell::new(Vec::new()), handed: RefCell::new(Vec::new()) };
+        let lint = Lint {
+            index: &project.index,
+            resolver,
+            file,
+            scope,
+            found: RefCell::new(Vec::new()),
+            handed: RefCell::new(Vec::new()),
+        };
         raw::check(&lint);
-        let all = [raw::RAWTYPES, cast::CAST, DEPRECATION, REMOVAL, unchecked::UNCHECKED, default_on::DEP_ANN, default_on::STRICTFP, default_on::lock_category()];
+        let all = [
+            raw::RAWTYPES,
+            cast::CAST,
+            DEPRECATION,
+            REMOVAL,
+            unchecked::UNCHECKED,
+            default_on::DEP_ANN,
+            default_on::STRICTFP,
+            default_on::lock_category(),
+        ];
         if file.tree.root_node().has_error() {
             lint.hand_back(&all[1..], file.tree.root_node(), "the file does not parse");
         } else if let Some(annotation) = lombok::unmodelled(&lint).filter(|_| lint.index.lombok) {
-            lint.hand_back(&all, annotation, "a Lombok annotation whose effect on the warnings is not modelled");
+            lint.hand_back(
+                &all,
+                annotation,
+                "a Lombok annotation whose effect on the warnings is not modelled",
+            );
         } else {
             cast::check(&lint);
             uses::check(&lint);
@@ -53,11 +75,29 @@ impl FileRule for JavacLint {
             unchecked::check(&lint);
             default_on::check(&lint);
         }
-        let finding = |line: usize, rule: &str, message: String| Finding { file: file.path.clone(), line, column: 0, rule: rule.to_string(), message, symbol: None, priority: None, arguments: None, end: None };
-        out.extend(lint.found.take().into_iter().map(|(line, rule, message)| finding(line, rule, message)));
+        let finding = |line: usize, rule: &str, message: String| Finding {
+            file: file.path.clone(),
+            line,
+            column: 0,
+            rule: rule.to_string(),
+            message,
+            symbol: None,
+            priority: None,
+            arguments: None,
+            end: None,
+        };
+        out.extend(
+            lint.found
+                .take()
+                .into_iter()
+                .map(|(line, rule, message)| finding(line, rule, message)),
+        );
         let handed = lint.handed.take();
         if !handed.is_empty() {
-            out.push(Finding { column: 1, ..finding(1, "_HandBack", handed.join(",")) });
+            out.push(Finding {
+                column: 1,
+                ..finding(1, "_HandBack", handed.join(","))
+            });
         }
     }
 }
@@ -80,7 +120,12 @@ impl Lint<'_> {
     /// Leaves the categories to javac for this file, for what is at `node`.
     pub fn hand_back(&self, categories: &[&'static str], node: Node, why: &str) {
         if crate::engine::settings::debugging("javac-lint") {
-            eprintln!("javac-lint: {}:{} {why}: {}", self.file.path, Lint::line(node), self.file.text_of(node).lines().next().unwrap_or_default());
+            eprintln!(
+                "javac-lint: {}:{} {why}: {}",
+                self.file.path,
+                Lint::line(node),
+                self.file.text_of(node).lines().next().unwrap_or_default()
+            );
         }
         let mut handed = self.handed.borrow_mut();
         for category in categories {
@@ -101,7 +146,15 @@ impl Lint<'_> {
 
     /// javac's check of a use of a deprecated symbol at `user`: nothing inside the same outermost class, a removal
     /// warning always, a deprecation warning unless a deprecated declaration holds the use.
-    pub fn deprecated_use(&self, line: usize, user: Node, owner: &str, removal: bool, symbol: String, location: String) {
+    pub fn deprecated_use(
+        &self,
+        line: usize,
+        user: Node,
+        owner: &str,
+        removal: bool,
+        symbol: String,
+        location: String,
+    ) {
         if self.user_outermost_is(user, owner) {
             return;
         }
@@ -111,7 +164,11 @@ impl Lint<'_> {
     /// Reports a deprecated symbol as javac words it.
     pub fn warn(&self, line: usize, user: Node, removal: bool, symbol: String, location: String) {
         if removal {
-            self.report(line, REMOVAL, format!("{symbol} in {location} has been deprecated and marked for removal"));
+            self.report(
+                line,
+                REMOVAL,
+                format!("{symbol} in {location} has been deprecated and marked for removal"),
+            );
         } else if !self.quiet(user) {
             self.report(line, DEPRECATION, format!("{symbol} in {location} has been deprecated"));
         }
@@ -122,8 +179,14 @@ impl Lint<'_> {
     pub fn quiet(&self, node: Node) -> bool {
         let mut current = Some(node);
         while let Some(at) = current {
-            let declaration = matches!(at.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "enum_constant" | "annotation_type_element_declaration")
-                || crate::java::types::scope::TYPE_DECLARATIONS.contains(&at.kind())
+            let declaration = matches!(
+                at.kind(),
+                "method_declaration"
+                    | "constructor_declaration"
+                    | "compact_constructor_declaration"
+                    | "enum_constant"
+                    | "annotation_type_element_declaration"
+            ) || crate::java::types::scope::TYPE_DECLARATIONS.contains(&at.kind())
                 || at.kind() == "field_declaration"
                 || at.kind() == "constant_declaration";
             if declaration && crate::java::types::deprecation::deprecated(self.file, at) {
@@ -136,25 +199,41 @@ impl Lint<'_> {
 
     /// The top-level class a class of the index belongs to.
     pub fn outermost(&self, class: &str) -> String {
-        let package = self.index.get(class).map(|info| info.package.clone()).unwrap_or_default();
-        let rest = if package.is_empty() { class } else { class.strip_prefix(&format!("{package}.")).unwrap_or(class) };
+        let package = self
+            .index
+            .get(class)
+            .map(|info| info.package.clone())
+            .unwrap_or_default();
+        let rest = if package.is_empty() {
+            class
+        } else {
+            class.strip_prefix(&format!("{package}.")).unwrap_or(class)
+        };
         let top = rest.split('.').next().unwrap_or(rest);
-        if package.is_empty() { top.to_string() } else { format!("{package}.{top}") }
+        if package.is_empty() {
+            top.to_string()
+        } else {
+            format!("{package}.{top}")
+        }
     }
 
     fn user_outermost(&self, user: Node) -> Option<String> {
-        enclosing_types(self.scope, user).last().map(|class| self.outermost(class))
+        enclosing_types(self.scope, user)
+            .last()
+            .map(|class| self.outermost(class))
     }
 
     pub fn user_outermost_is(&self, user: Node, owner: &str) -> bool {
-        self.user_outermost(user).is_some_and(|top| top == self.outermost(owner))
+        self.user_outermost(user)
+            .is_some_and(|top| top == self.outermost(owner))
     }
 }
 
 /// Whether a symbol is deprecated, and then whether it is marked for removal.
 pub fn status(flags: u32, annotations: &[String]) -> Option<bool> {
     let removal = annotations.iter().any(|name| name == DEPRECATED_FOR_REMOVAL);
-    let deprecated = flags & flag::DEPRECATED != 0 || removal || annotations.iter().any(|name| name == DEPRECATED_BY_TAG);
+    let deprecated =
+        flags & flag::DEPRECATED != 0 || removal || annotations.iter().any(|name| name == DEPRECATED_BY_TAG);
     deprecated.then_some(removal)
 }
 
@@ -182,18 +261,31 @@ pub fn dot_line(node: Node) -> usize {
 /// `import static a.Outer.LIMIT;`. Before Java 9 javac also checks the class a single-type import names, and then
 /// checks the classes around it twice.
 fn import(lint: &Lint, node: Node) {
-    let Some(name) = node.named_children(&mut node.walk()).find(|part| matches!(part.kind(), "scoped_identifier" | "identifier")) else { return };
+    let Some(name) = node
+        .named_children(&mut node.walk())
+        .find(|part| matches!(part.kind(), "scoped_identifier" | "identifier"))
+    else {
+        return;
+    };
     let kinds: Vec<&str> = children(node).iter().map(|part| part.kind()).collect();
     let single = !kinds.contains(&"asterisk") && !kinds.contains(&"static");
     let early = lint.index.source_level < 9;
     let text: String = lint.file.text_of(name).split_whitespace().collect();
     let parts: Vec<&str> = text.split('.').collect();
-    let checked = if kinds.contains(&"asterisk") || (single && early) { parts.len() } else { parts.len() - 1 };
+    let checked = if kinds.contains(&"asterisk") || (single && early) {
+        parts.len()
+    } else {
+        parts.len() - 1
+    };
     for end in 1..=checked {
         let prefix = parts[..end].join(".");
         let Some(info) = lint.index.get(&prefix) else { continue };
         if lint.index.from_source(&prefix) && status(info.flags, &info.class_annotations).is_some() {
-            lint.hand_back(uses::BOTH, node, "javac reads a source class's deprecation after imports only when its file comes first");
+            lint.hand_back(
+                uses::BOTH,
+                node,
+                "javac reads a source class's deprecation after imports only when its file comes first",
+            );
             continue;
         }
         let times = if single && early && end < parts.len() { 2 } else { 1 };

@@ -23,7 +23,9 @@ impl KeptTypes {
     }
 
     pub fn keep(&mut self, handle: &str, found: Option<Type>) {
-        let Some((index, _, path)) = parse_handle(handle) else { return };
+        let Some((index, _, path)) = parse_handle(handle) else {
+            return;
+        };
         if !self.files.contains_key(path) {
             self.files.insert(path.to_string(), HashMap::new());
         }

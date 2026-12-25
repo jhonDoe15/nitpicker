@@ -22,9 +22,27 @@ pub enum Built {
 /// The javac kinds whose trees are expressions (javac's `JCExpression`, type trees too) and may have a class type;
 /// the other expressions are literals, operators, arrays and primitive types.
 const TYPED: [&str; 21] = [
-    "IDENTIFIER", "MEMBER_SELECT", "METHOD_INVOCATION", "NEW_CLASS", "PARENTHESIZED", "TYPE_CAST", "CONDITIONAL_EXPRESSION", "ASSIGNMENT",
-    "LAMBDA_EXPRESSION", "MEMBER_REFERENCE", "ARRAY_ACCESS", "SWITCH_EXPRESSION", "ANNOTATION", "TYPE_ANNOTATION", "ANNOTATED_TYPE",
-    "PARAMETERIZED_TYPE", "UNION_TYPE", "INTERSECTION_TYPE", "UNBOUNDED_WILDCARD", "EXTENDS_WILDCARD", "SUPER_WILDCARD",
+    "IDENTIFIER",
+    "MEMBER_SELECT",
+    "METHOD_INVOCATION",
+    "NEW_CLASS",
+    "PARENTHESIZED",
+    "TYPE_CAST",
+    "CONDITIONAL_EXPRESSION",
+    "ASSIGNMENT",
+    "LAMBDA_EXPRESSION",
+    "MEMBER_REFERENCE",
+    "ARRAY_ACCESS",
+    "SWITCH_EXPRESSION",
+    "ANNOTATION",
+    "TYPE_ANNOTATION",
+    "ANNOTATED_TYPE",
+    "PARAMETERIZED_TYPE",
+    "UNION_TYPE",
+    "INTERSECTION_TYPE",
+    "UNBOUNDED_WILDCARD",
+    "EXTENDS_WILDCARD",
+    "SUPER_WILDCARD",
 ];
 
 /// The simple name of the element of a type, as `Type.asElement().getSimpleName()` gives it.
@@ -48,7 +66,8 @@ struct Chain<'c, 't> {
 impl<'c, 't> Chain<'c, 't> {
     /// The type of an expression node: its value's type, or the class a type name stands for.
     fn type_of(&self, node: Node<'t>) -> Option<Type> {
-        if node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body") {
+        if node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body")
+        {
             return Some(Type::Null);
         }
         let resolver = self.context.resolver;
@@ -56,7 +75,10 @@ impl<'c, 't> Chain<'c, 't> {
             "type_identifier" | "scoped_type_identifier" | "generic_type" => resolver.type_node(node),
             "identifier" | "field_access" => {
                 let written: String = self.context.text(node).chars().filter(|c| !c.is_whitespace()).collect();
-                resolver.class_name(node, &written).filter(|name| resolver.index.has(name)).map(|name| Type::class(&name))
+                resolver
+                    .class_name(node, &written)
+                    .filter(|name| resolver.index.has(name))
+                    .map(|name| Type::class(&name))
             }
             _ => None,
         })
@@ -70,10 +92,14 @@ impl<'c, 't> Chain<'c, 't> {
             return Ok(None);
         }
         let above = self.path.get(at + 1).map(|index| &self.slots[*index]);
-        let invoked = above.filter(|above| above.kind == "METHOD_INVOCATION").and_then(|above| above.node);
+        let invoked = above
+            .filter(|above| above.kind == "METHOD_INVOCATION")
+            .and_then(|above| above.node);
         let selects = match (slot.kind, slot.node, invoked) {
             ("MEMBER_SELECT", None, Some(_)) => true,
-            ("IDENTIFIER", Some(node), Some(call)) => call.child_by_field_name("name") == Some(node) && call.child_by_field_name("object").is_none(),
+            ("IDENTIFIER", Some(node), Some(call)) => {
+                call.child_by_field_name("name") == Some(node) && call.child_by_field_name("object").is_none()
+            }
             _ => false,
         };
         let node = if selects { invoked } else { slot.node };
@@ -117,15 +143,25 @@ pub(in crate::java::errorprone) fn printable(kind: &Type, at: Node) -> bool {
 /// generic method called without type arguments, unless it takes no arguments and its type variables are unbounded.
 fn inferred(context: &Context, first: Node) -> bool {
     match first.kind() {
-        "object_creation_expression" => first.child_by_field_name("type").is_some_and(|written| context.text(written).replace(char::is_whitespace, "").ends_with("<>")),
-        "method_invocation" if first.child_by_field_name("type_arguments").is_none() => match context.resolver.resolve_call(first) {
-            Some(call) => {
-                let unbounded = call.method.type_bounds.iter().all(|bound| bound.name() == "java.lang.Object");
-                let empty = first.child_by_field_name("arguments").is_none_or(|list| list.named_child_count() == 0);
-                !call.method.type_parameters.is_empty() && !(unbounded && empty)
+        "object_creation_expression" => first
+            .child_by_field_name("type")
+            .is_some_and(|written| context.text(written).replace(char::is_whitespace, "").ends_with("<>")),
+        "method_invocation" if first.child_by_field_name("type_arguments").is_none() => {
+            match context.resolver.resolve_call(first) {
+                Some(call) => {
+                    let unbounded = call
+                        .method
+                        .type_bounds
+                        .iter()
+                        .all(|bound| bound.name() == "java.lang.Object");
+                    let empty = first
+                        .child_by_field_name("arguments")
+                        .is_none_or(|list| list.named_child_count() == 0);
+                    !call.method.type_parameters.is_empty() && !(unbounded && empty)
+                }
+                None => true,
             }
-            None => true,
-        },
+        }
         _ => false,
     }
 }
@@ -145,7 +181,11 @@ fn written_arguments(context: &Context, links: &[Node]) -> bool {
     };
     origin
         && links[1..].iter().all(|link| {
-            link.kind() == "method_invocation" && context.resolver.resolve_call(*link).is_some_and(|call| variables(&call.method.generic_returns))
+            link.kind() == "method_invocation"
+                && context
+                    .resolver
+                    .resolve_call(*link)
+                    .is_some_and(|call| variables(&call.method.generic_returns))
         })
 }
 
@@ -176,10 +216,16 @@ pub(in crate::java::errorprone) fn pretty_at(context: &Context, kind: &Type, sco
         Type::Class(name, arguments) => {
             let index = &context.resolver.index;
             let parts: Vec<&str> = name.split('.').collect();
-            let top = (1..=parts.len()).find(|end| index.has(&parts[..*end].join("."))).unwrap_or(parts.len());
+            let top = (1..=parts.len())
+                .find(|end| index.has(&parts[..*end].join(".")))
+                .unwrap_or(parts.len());
             let mut shown = String::new();
             for end in (top..=parts.len()).rev() {
-                shown = if shown.is_empty() { parts[end - 1].to_string() } else { format!("{}.{shown}", parts[end - 1]) };
+                shown = if shown.is_empty() {
+                    parts[end - 1].to_string()
+                } else {
+                    format!("{}.{shown}", parts[end - 1])
+                };
                 let full = parts[..end].join(".");
                 let found = context.resolver.class_name(scope, parts[end - 1]);
                 if found.as_ref() == Some(&full) {
@@ -192,7 +238,10 @@ pub(in crate::java::errorprone) fn pretty_at(context: &Context, kind: &Type, sco
             if arguments.is_empty() {
                 return shown;
             }
-            let inner: Vec<String> = arguments.iter().map(|argument| pretty_at(context, argument, scope)).collect();
+            let inner: Vec<String> = arguments
+                .iter()
+                .map(|argument| pretty_at(context, argument, scope))
+                .collect();
             format!("{shown}<{}>", inner.join(", "))
         }
         Type::Array(element) => format!("{}[]", pretty_at(context, element, scope)),
@@ -204,8 +253,20 @@ pub(in crate::java::errorprone) fn pretty_at(context: &Context, kind: &Type, sco
 pub(in crate::java::errorprone) fn local_classes(context: &Context) -> bool {
     let mut found = false;
     crate::engine::source::walk(context.file.tree.root_node(), |node| {
-        let kinds = ["class_declaration", "record_declaration", "interface_declaration", "enum_declaration"];
-        if kinds.contains(&node.kind()) && parent(node).is_some_and(|holder| matches!(holder.kind(), "block" | "switch_block_statement_group" | "constructor_body")) {
+        let kinds = [
+            "class_declaration",
+            "record_declaration",
+            "interface_declaration",
+            "enum_declaration",
+        ];
+        if kinds.contains(&node.kind())
+            && parent(node).is_some_and(|holder| {
+                matches!(
+                    holder.kind(),
+                    "block" | "switch_block_statement_group" | "constructor_body"
+                )
+            })
+        {
             found = true;
         }
     });
@@ -230,11 +291,21 @@ fn plainly_typed(context: &Context, links: &[Node]) -> bool {
     links.iter().all(|link| {
         let generic = link.kind() == "method_invocation"
             && link.child_by_field_name("type_arguments").is_none()
-            && context.resolver.resolve_call(*link).is_none_or(|call| !call.method.type_parameters.is_empty());
-        let same = kept.type_of(*link).is_some_and(|with| Some(&with) == context.resolver.type_of(*link).as_ref());
-        let wild = link.kind() == "method_invocation" && context.resolver.resolve_call(*link).is_none_or(|call| call.method.generic_returns.has_wildcard());
+            && context
+                .resolver
+                .resolve_call(*link)
+                .is_none_or(|call| !call.method.type_parameters.is_empty());
+        let same = kept
+            .type_of(*link)
+            .is_some_and(|with| Some(&with) == context.resolver.type_of(*link).as_ref());
+        let wild = link.kind() == "method_invocation"
+            && context
+                .resolver
+                .resolve_call(*link)
+                .is_none_or(|call| call.method.generic_returns.has_wildcard());
         let field = link.kind() == "field_access" || link.kind() == "identifier";
-        let generic_field = field && matches!(context.resolver.type_of(*link), Some(Type::Class(_, ref arguments)) if !arguments.is_empty());
+        let generic_field = field
+            && matches!(context.resolver.type_of(*link), Some(Type::Class(_, ref arguments)) if !arguments.is_empty());
         same && !wild && !(field && *link != links[0]) && !generic_field && (!generic || *link == links[0])
     })
 }
@@ -244,7 +315,9 @@ fn static_field(context: &Context, declaration: Node) -> bool {
     if !matches!(declaration.kind(), "field_declaration" | "constant_declaration") {
         return false;
     }
-    let modifiers = children(declaration).into_iter().find(|part| part.kind() == "modifiers");
+    let modifiers = children(declaration)
+        .into_iter()
+        .find(|part| part.kind() == "modifiers");
     let written = modifiers.is_some_and(|list| children(list).iter().any(|part| context.text(*part) == "static"));
     written || parent(declaration).is_some_and(|body| matches!(body.kind(), "interface_body" | "annotation_type_body"))
 }
@@ -291,14 +364,21 @@ fn fixed(chain: &Chain) -> Result<Option<Fix>, ()> {
         outer += 1;
     }
     let terminal = chain.slots.get(*chain.path.get(outer + 2).ok_or(())?).ok_or(())?;
-    let named = terminal.node.filter(|node| node.kind() == "method_invocation" && node.child_by_field_name("object").is_some());
-    let Some(call) = named.filter(|call| call.child_by_field_name("name").is_some_and(|name| context.text(name).starts_with("build"))) else {
+    let named = terminal
+        .node
+        .filter(|node| node.kind() == "method_invocation" && node.child_by_field_name("object").is_some());
+    let Some(call) = named.filter(|call| {
+        call.child_by_field_name("name")
+            .is_some_and(|name| context.text(name).starts_with("build"))
+    }) else {
         return Ok(None);
     };
     let enclosing = chain.slots.get(*chain.path.get(outer + 3).ok_or(())?).ok_or(())?;
     let returned = enclosing.kind == "RETURN";
     let declarator = parent(call).filter(|holder| holder.kind() == "variable_declarator");
-    let field = enclosing.node.filter(|node| enclosing.kind == "VARIABLE" && declarator.is_some() && static_field(context, *node));
+    let field = enclosing
+        .node
+        .filter(|node| enclosing.kind == "VARIABLE" && declarator.is_some() && static_field(context, *node));
     if !returned && field.is_none() {
         return Ok(None);
     }
@@ -322,7 +402,11 @@ fn fixed(chain: &Chain) -> Result<Option<Fix>, ()> {
     }
     links.reverse();
     let generic = matches!(&builder, Type::Class(_, arguments) if !arguments.is_empty());
-    if !printable(&builder, first) || inferred(context, links[0]) || !plainly_typed(context, &links) || (generic && !written_arguments(context, &links)) {
+    if !printable(&builder, first)
+        || inferred(context, links[0])
+        || !plainly_typed(context, &links)
+        || (generic && !written_arguments(context, &links))
+    {
         return Err(());
     }
     let text = &context.file.text;
@@ -339,18 +423,32 @@ fn fixed(chain: &Chain) -> Result<Option<Fix>, ()> {
         return Ok(Some(fix.and(statement.start_byte(), statement.end_byte(), replacement)));
     }
     let (declaration, declarator) = (field.ok_or(())?, declarator.ok_or(())?);
-    let name = declarator.child_by_field_name("name").map(|name| context.text(name)).ok_or(())?;
+    let name = declarator
+        .child_by_field_name("name")
+        .map(|name| context.text(name))
+        .ok_or(())?;
     let factory = format!("create{}", camel(name));
-    let written = declaration.child_by_field_name("type").map_or("?", |written| context.text(written));
-    let declared = context.resolver.declared_type(declaration, Some(declarator)).filter(|kind| printable(kind, declaration) && !written.contains('?')).ok_or(())?;
+    let written = declaration
+        .child_by_field_name("type")
+        .map_or("?", |written| context.text(written));
+    let declared = context
+        .resolver
+        .declared_type(declaration, Some(declarator))
+        .filter(|kind| printable(kind, declaration) && !written.contains('?'))
+        .ok_or(())?;
     let shown = pretty(context, &declared);
     let end = variable_end(declaration, declarator);
     let added = format!("private static {shown} {factory}() {{ {replacement} return builder.build(); }}");
-    Ok(Some(fix.and(call.start_byte(), call.end_byte(), format!("{factory}()")).insert(end, added)))
+    Ok(Some(
+        fix.and(call.start_byte(), call.end_byte(), format!("{factory}()"))
+            .insert(end, added),
+    ))
 }
 
 /// Where javac ends a field's tree: after the `,` that follows it, or the `;` after the last declarator.
 fn variable_end(declaration: Node, declarator: Node) -> usize {
-    let after = children(declaration).into_iter().find(|part| part.start_byte() >= declarator.end_byte() && matches!(part.kind(), "," | ";"));
+    let after = children(declaration)
+        .into_iter()
+        .find(|part| part.start_byte() >= declarator.end_byte() && matches!(part.kind(), "," | ";"));
     after.map_or(declaration.end_byte(), |token| token.end_byte())
 }

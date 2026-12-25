@@ -33,10 +33,21 @@ const MODIFYING: &str = "Lorg/springframework/data/jpa/repository/Modifying;";
 const READ_PREFIXES: &[&str] = &["find", "get", "read", "query", "search", "stream", "count", "exists"];
 static ROOT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i-u)\b(?:from|join)\s+([A-Za-z_][\w.]*)").expect("pattern"));
-const BUILT_IN: &[&str] =
-    &["findById", "findAll", "getById", "getReferenceById", "existsById", "count", "findAllById", "getOne"];
-const MANAGERS: &[&str] =
-    &["jakarta/persistence/EntityManager", "javax/persistence/EntityManager", "org/hibernate/SharedSessionContract"];
+const BUILT_IN: &[&str] = &[
+    "findById",
+    "findAll",
+    "getById",
+    "getReferenceById",
+    "existsById",
+    "count",
+    "findAllById",
+    "getOne",
+];
+const MANAGERS: &[&str] = &[
+    "jakarta/persistence/EntityManager",
+    "javax/persistence/EntityManager",
+    "org/hibernate/SharedSessionContract",
+];
 const JDBC: &[&str] = &[
     "org/springframework/jdbc/core/JdbcOperations",
     "org/springframework/jdbc/core/namedparam/NamedParameterJdbcOperations",
@@ -73,7 +84,11 @@ pub struct QueryReads<'a> {
 
 impl<'a> QueryReads<'a> {
     pub fn new(program: &'a Program, soft: &'a SoftDelete<'a>) -> QueryReads<'a> {
-        QueryReads { program, soft, repositories: Repositories::new(program) }
+        QueryReads {
+            program,
+            soft,
+            repositories: Repositories::new(program),
+        }
     }
 
     pub fn declared(&self) -> Vec<Read> {
@@ -127,7 +142,9 @@ impl<'a> QueryReads<'a> {
                 continue;
             }
             for index in 0..flow.len() {
-                let Some(call) = flow.call(index).filter(|call| self.query_call(call)) else { continue };
+                let Some(call) = flow.call(index).filter(|call| self.query_call(call)) else {
+                    continue;
+                };
                 let Some(text) = constant(&flow, index) else { continue };
                 for entity in self.entities(&text) {
                     reads.push(Read {
@@ -175,10 +192,13 @@ impl<'a> QueryReads<'a> {
 fn constant(flow: &MethodFlow, call: usize) -> Option<String> {
     let origins = Origins::new(flow);
     let terminals = origins.identity(flow.argument(call, 0)).terminals;
-    terminals.items().iter().find_map(|source| match &flow.insn(*source as usize)?.operand {
-        Operand::Ldc(Const::Text(text)) => Some(text.to_string()),
-        _ => None,
-    })
+    terminals
+        .items()
+        .iter()
+        .find_map(|source| match &flow.insn(*source as usize)?.operand {
+            Operand::Ldc(Const::Text(text)) => Some(text.to_string()),
+            _ => None,
+        })
 }
 
 #[cfg(test)]

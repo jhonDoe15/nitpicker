@@ -25,7 +25,9 @@ fn union_members(types: &mut Types, kind: &Type) -> Vec<Type> {
 }
 
 fn may_be_hole(types: &mut Types, kind: &Type) -> bool {
-    union_members(types, kind).iter().any(|member| member.flags & MAYBE_HOLE != 0)
+    union_members(types, kind)
+        .iter()
+        .any(|member| member.flags & MAYBE_HOLE != 0)
 }
 
 fn item_types(types: &mut Types, member: &Type) -> Option<Vec<Type>> {
@@ -41,7 +43,12 @@ fn item_types(types: &mut Types, member: &Type) -> Option<Vec<Type>> {
 /// The type at a node; a declared name is asked without the type annotation its ESTree range takes in.
 fn type_of(types: &mut Types, node: Node) -> Option<Type> {
     let annotated = node.is("Identifier") && node.node("typeAnnotation").is_some();
-    let end = if annotated { node.node("typeAnnotation").map_or(node.end(), |annotation| annotation.start()) } else { node.end() };
+    let end = if annotated {
+        node.node("typeAnnotation")
+            .map_or(node.end(), |annotation| annotation.start())
+    } else {
+        node.end()
+    };
     types.type_at(node.start(), end)
 }
 
@@ -51,10 +58,14 @@ pub fn has_dense_array_type(types: &RefCell<Types>, node: Node) -> bool {
     if types.holds_only_arrays(node.start(), node.end()) != Some(true) {
         return false;
     }
-    let Some(members) = types.non_nullable_members(node.start(), node.end()) else { return false };
+    let Some(members) = types.non_nullable_members(node.start(), node.end()) else {
+        return false;
+    };
     let mut items = Vec::new();
     for member in &members {
-        let Some(found) = item_types(&mut types, member) else { return false };
+        let Some(found) = item_types(&mut types, member) else {
+            return false;
+        };
         items.extend(found);
     }
     !items.iter().any(|item| may_be_hole(&mut types, item))
@@ -64,8 +75,12 @@ pub fn has_dense_array_type(types: &RefCell<Types>, node: Node) -> bool {
 pub fn has_dense_definite_array_type(types: &RefCell<Types>, node: Node) -> bool {
     let nullish = {
         let mut types = types.borrow_mut();
-        let Some(found) = type_of(&mut types, node) else { return false };
-        union_members(&mut types, &found).iter().any(|member| member.flags & NULLISH != 0)
+        let Some(found) = type_of(&mut types, node) else {
+            return false;
+        };
+        union_members(&mut types, &found)
+            .iter()
+            .any(|member| member.flags & NULLISH != 0)
     };
     !nullish && has_dense_array_type(types, node)
 }
@@ -78,8 +93,12 @@ pub fn has_single_type(types: &RefCell<Types>, node: Node) -> bool {
 /// `hasProperty`: the non-nullable type at the node has the property.
 pub fn has_property(types: &RefCell<Types>, node: Node, name: &str) -> bool {
     let mut types = types.borrow_mut();
-    let Some(found) = type_of(&mut types, node) else { return false };
-    let Some(plain) = types.non_nullable(&found) else { return false };
+    let Some(found) = type_of(&mut types, node) else {
+        return false;
+    };
+    let Some(plain) = types.non_nullable(&found) else {
+        return false;
+    };
     types.property(&plain, name).is_some()
 }
 
@@ -93,13 +112,20 @@ fn is_plain_concat_member(types: &mut Types, member: &Type, arrays: bool) -> boo
     }
     member.flags & type_flags::OBJECT != 0
         && types.entity_number_index(member).is_none()
-        && !types.properties(member).iter().any(|property| property.name.contains("isConcatSpreadable"))
+        && !types
+            .properties(member)
+            .iter()
+            .any(|property| property.name.contains("isConcatSpreadable"))
 }
 
 fn is_plain_concat_value(types: &RefCell<Types>, node: Node, arrays: bool) -> bool {
     let mut types = types.borrow_mut();
-    let Some(found) = type_of(&mut types, node) else { return false };
-    union_members(&mut types, &found).iter().all(|member| is_plain_concat_member(&mut types, member, arrays))
+    let Some(found) = type_of(&mut types, node) else {
+        return false;
+    };
+    union_members(&mut types, &found)
+        .iter()
+        .all(|member| is_plain_concat_member(&mut types, member, arrays))
 }
 
 /// `isPlainConcatArgument`: `concat` spreads the value's arrays and takes everything else as one item.

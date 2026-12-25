@@ -278,7 +278,11 @@ pub fn literal(image: &str, integral: bool) -> Literal {
             body.parse::<u64>()
         }
         .unwrap_or(0);
-        let value = if long { parsed as i64 } else { parsed as u32 as i32 as i64 };
+        let value = if long {
+            parsed as i64
+        } else {
+            parsed as u32 as i32 as i64
+        };
         (value, if long { value as f64 } else { parsed as f64 })
     } else if let Some(hex) = body.strip_prefix("0x") {
         let (digits, power) = hex.trim_end_matches(['f', 'd']).split_once('p').unwrap_or((hex, "0"));
@@ -290,7 +294,13 @@ pub fn literal(image: &str, integral: bool) -> Literal {
         let real = body.trim_end_matches(['f', 'd']).parse::<f64>().unwrap_or(0.0);
         (real as i64 as i32 as i64, real)
     };
-    Literal { whole, real, integral, long, float: !integral && digits.ends_with('f') }
+    Literal {
+        whole,
+        real,
+        integral,
+        long,
+        float: !integral && digits.ends_with('f'),
+    }
 }
 
 /// The value of a character literal from its image, where unicode escapes are already replaced.

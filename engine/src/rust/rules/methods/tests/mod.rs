@@ -11,7 +11,10 @@ fn runs(name: &str, sources: &[(&str, &str)]) -> Vec<String> {
     for (path, text) in sources {
         std::fs::write(root.join(path), text).expect("source");
     }
-    let listed: Vec<Listed> = sources.iter().map(|(path, _)| Listed::new(root.join(path), path.to_string())).collect();
+    let listed: Vec<Listed> = sources
+        .iter()
+        .map(|(path, _)| Listed::new(root.join(path), path.to_string()))
+        .collect();
     let files: Vec<_> = listed.iter().map(|one| one.file().expect("tree")).collect();
     let facts: Vec<_> = files.iter().map(|file| Facts::of(file)).collect();
     let index = Index::of(facts.iter());

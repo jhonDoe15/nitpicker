@@ -42,7 +42,19 @@ fn the_folder_values_of_flags_are_no_source_folders() {
     let root = scratch("flags");
     let (main, classes, top) = (root.join("main"), root.join("classes"), root.display().to_string());
     let (main, classes) = (main.display().to_string(), classes.display().to_string());
-    let family = ["--jdk", &top, "--project", &top, "--custom-rules-root", &top, "--custom-rules", &top, "--classes", &classes, &main];
+    let family = [
+        "--jdk",
+        &top,
+        "--project",
+        &top,
+        "--custom-rules-root",
+        &top,
+        "--custom-rules",
+        &top,
+        "--classes",
+        &classes,
+        &main,
+    ];
     assert_eq!(estimated(&[&family]), 30);
     std::fs::remove_dir_all(&root).expect("cleared");
 }

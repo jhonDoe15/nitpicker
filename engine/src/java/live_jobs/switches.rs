@@ -38,18 +38,24 @@ pub fn annotations<'t>(file: &SourceFile, declaration: Node<'t>) -> Vec<(String,
 /// Whether `@ConditionalOnProperty` surely holds.
 fn property_holds(settings: &Settings, annotation: &str) -> bool {
     let arguments = annotation.find('(').map_or("", |start| &annotation[start..]);
-    let Some(key) = KEYS.captures(arguments).and_then(|found| found.get(1).or(found.get(2))) else { return false };
+    let Some(key) = KEYS.captures(arguments).and_then(|found| found.get(1).or(found.get(2))) else {
+        return false;
+    };
     let key = match PREFIX.captures(arguments) {
         Some(prefix) => format!("{}.{}", prefix[1].trim_end_matches('.'), key.as_str()),
         None => key.as_str().to_string(),
     };
     let having = HAVING.captures(arguments).map(|found| found[1].to_string());
-    let missing = MATCHES_MISSING.is_match(arguments).then_some(having.as_deref().unwrap_or("true"));
+    let missing = MATCHES_MISSING
+        .is_match(arguments)
+        .then_some(having.as_deref().unwrap_or("true"));
     let holds = |value: &String| match &having {
         Some(having) if !having.is_empty() => value.eq_ignore_ascii_case(having),
         _ => !["false", "off", "no", ""].contains(&value.to_lowercase().as_str()),
     };
-    settings.values(&key, missing).is_some_and(|values| values.iter().all(holds))
+    settings
+        .values(&key, missing)
+        .is_some_and(|values| values.iter().all(holds))
 }
 
 /// Whether an annotation of the project itself brings a condition along, at any depth.
@@ -58,7 +64,10 @@ fn hides_a_condition(project: &JavaProject, name: &str) -> bool {
     let mut next = 0;
     while next < names.len() {
         let ending = format!(".{}", names[next]);
-        let own = project.sources.iter().filter(|(class, _)| **class == names[next] || class.ends_with(&ending));
+        let own = project
+            .sources
+            .iter()
+            .filter(|(class, _)| **class == names[next] || class.ends_with(&ending));
         let texts: Vec<String> = own.filter_map(|(_, path)| std::fs::read_to_string(path).ok()).collect();
         for text in texts.iter().filter(|text| text.contains("@interface")) {
             if CONDITIONAL.is_match(text) {
@@ -76,17 +85,21 @@ fn hides_a_condition(project: &JavaProject, name: &str) -> bool {
 }
 
 fn is_loaded(project: &JavaProject, file: &SourceFile, declaration: Node, settings: &Settings) -> bool {
-    annotations(file, declaration).iter().all(|(name, node)| match name.as_str() {
-        "Profile" | "Lazy" | "Scope" => false,
-        "ConditionalOnProperty" => property_holds(settings, file.text_of(*node)),
-        name => !name.starts_with("Conditional") && !hides_a_condition(project, name),
-    })
+    annotations(file, declaration)
+        .iter()
+        .all(|(name, node)| match name.as_str() {
+            "Profile" | "Lazy" | "Scope" => false,
+            "ConditionalOnProperty" => property_holds(settings, file.text_of(*node)),
+            name => !name.starts_with("Conditional") && !hides_a_condition(project, name),
+        })
 }
 
 /// Whether every profile and every setting of the test loads the class, and the classes around it.
 pub fn always_loaded(project: &JavaProject, file: &SourceFile, class: Node, settings: &Settings) -> bool {
     let around = std::iter::successors(Some(class), |inner| inner.up());
-    around.filter(|outer| outer.kind().ends_with("_declaration")).all(|outer| is_loaded(project, file, outer, settings))
+    around
+        .filter(|outer| outer.kind().ends_with("_declaration"))
+        .all(|outer| is_loaded(project, file, outer, settings))
 }
 
 /// The placeholder `@Value` gives a field: its own, or the one of a constructor parameter that the field only copies.
@@ -127,7 +140,9 @@ fn reads_setting(file: &SourceFile, class: Node, condition: Node) -> bool {
 
 /// Whether the job's own `if` on a switch may keep it from running in the test.
 pub fn may_skip(file: &SourceFile, class: Node, body: Node, settings: &Settings) -> bool {
-    let tests = named_children(body).into_iter().filter(|statement| statement.kind() == "if_statement");
+    let tests = named_children(body)
+        .into_iter()
+        .filter(|statement| statement.kind() == "if_statement");
     let mut conditions = tests.filter_map(|statement| statement.field("condition"));
     conditions.any(|condition| {
         let inner = named_children(condition).into_iter().next().unwrap_or(condition);

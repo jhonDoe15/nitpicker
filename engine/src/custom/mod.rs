@@ -1,13 +1,13 @@
 //! Rules a project writes in YAML or JSON files, without Rust: read, checked and compiled once per run.
 pub mod examples;
+pub mod java;
 pub mod language;
 pub mod matcher;
 pub mod plugin;
 pub mod printer;
 pub mod rule;
-mod tree;
-pub mod java;
 pub mod rust;
+mod tree;
 pub mod typescript;
 
 use rule::Rule;
@@ -44,7 +44,8 @@ pub(crate) fn glob(pattern: &str) -> regex::Regex {
         rest = &rest[used..];
     }
     source.push('$');
-    regex::Regex::new(&source).unwrap_or_else(|_| regex::Regex::new(&format!("^{}$", regex::escape(pattern))).expect("escaped glob"))
+    regex::Regex::new(&source)
+        .unwrap_or_else(|_| regex::Regex::new(&format!("^{}$", regex::escape(pattern))).expect("escaped glob"))
 }
 
 /// The path a `files` glob is matched against: forward slashes, relative to the working folder when inside it.
@@ -55,14 +56,28 @@ pub(crate) fn shown(path: &str) -> String {
 /// As `shown`, relative to the first of `roots` that holds the path in place of the working folder; none: as `shown`.
 pub(crate) fn shown_in(path: &str, roots: &[PathBuf]) -> String {
     static HERE: std::sync::LazyLock<Option<PathBuf>> = std::sync::LazyLock::new(|| std::env::current_dir().ok());
-    let here: Vec<&Path> = if roots.is_empty() { HERE.as_deref().into_iter().collect() } else { roots.iter().map(PathBuf::as_path).collect() };
-    let relative = here.iter().find_map(|base| Path::new(path).strip_prefix(base).ok().map(|inside| inside.display().to_string()));
-    relative.unwrap_or_else(|| path.to_string()).replace('\\', "/").trim_start_matches("./").to_string()
+    let here: Vec<&Path> = if roots.is_empty() {
+        HERE.as_deref().into_iter().collect()
+    } else {
+        roots.iter().map(PathBuf::as_path).collect()
+    };
+    let relative = here.iter().find_map(|base| {
+        Path::new(path)
+            .strip_prefix(base)
+            .ok()
+            .map(|inside| inside.display().to_string())
+    });
+    relative
+        .unwrap_or_else(|| path.to_string())
+        .replace('\\', "/")
+        .trim_start_matches("./")
+        .to_string()
 }
 
 /// Whether a rule with these `files` globs runs on the path `shown` gave.
 pub(crate) fn applies(include: &[regex::Regex], exclude: &[regex::Regex], path: &str) -> bool {
-    (include.is_empty() || include.iter().any(|pattern| pattern.is_match(path))) && !exclude.iter().any(|pattern| pattern.is_match(path))
+    (include.is_empty() || include.iter().any(|pattern| pattern.is_match(path)))
+        && !exclude.iter().any(|pattern| pattern.is_match(path))
 }
 
 /// A problem with a rule file, shown as `file:line:column: message`.
@@ -75,7 +90,11 @@ pub struct Problem {
 
 impl std::fmt::Display for Problem {
     fn fmt(&self, out: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(out, "{}:{}:{}: {}", self.file, self.at.line, self.at.column, self.message)
+        write!(
+            out,
+            "{}:{}:{}: {}",
+            self.file, self.at.line, self.at.column, self.message
+        )
     }
 }
 
@@ -83,14 +102,22 @@ impl std::fmt::Display for Problem {
 const LARGEST_PLUGIN: u64 = 32 << 20;
 
 /// Reads the plugin a rule names, relative to its rule file, compiled once however many rules name it.
-fn plugin_of(rule_file: &Path, written: &str, compiled: &mut Vec<(PathBuf, std::sync::Arc<plugin::Plugin>)>) -> Result<std::sync::Arc<plugin::Plugin>, String> {
+fn plugin_of(
+    rule_file: &Path,
+    written: &str,
+    compiled: &mut Vec<(PathBuf, std::sync::Arc<plugin::Plugin>)>,
+) -> Result<std::sync::Arc<plugin::Plugin>, String> {
     use std::io::Read;
     if Path::new(written).has_root() || Path::new(written).is_absolute() {
-        return Err(format!("the plugin path `{written}` is absolute; write it relative to the rule file"));
+        return Err(format!(
+            "the plugin path `{written}` is absolute; write it relative to the rule file"
+        ));
     }
     let path = rule_file.parent().unwrap_or(Path::new(".")).join(written);
     let shown = path.display();
-    let real = path.canonicalize().map_err(|error| format!("cannot read the plugin {shown}: {error}"))?;
+    let real = path
+        .canonicalize()
+        .map_err(|error| format!("cannot read the plugin {shown}: {error}"))?;
     if let Some((_, plugin)) = compiled.iter().find(|(seen, _)| *seen == real) {
         return Ok(plugin.clone());
     }
@@ -99,25 +126,46 @@ fn plugin_of(rule_file: &Path, written: &str, compiled: &mut Vec<(PathBuf, std::
     }
     let mut bytes = Vec::new();
     let file = std::fs::File::open(&real).map_err(|error| format!("cannot read the plugin {shown}: {error}"))?;
-    file.take(LARGEST_PLUGIN + 1).read_to_end(&mut bytes).map_err(|error| format!("cannot read the plugin {shown}: {error}"))?;
+    file.take(LARGEST_PLUGIN + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("cannot read the plugin {shown}: {error}"))?;
     if bytes.len() as u64 > LARGEST_PLUGIN {
-        return Err(format!("the plugin {shown} is larger than {} MiB", LARGEST_PLUGIN >> 20));
+        return Err(format!(
+            "the plugin {shown} is larger than {} MiB",
+            LARGEST_PLUGIN >> 20
+        ));
     }
-    let plugin = std::sync::Arc::new(plugin::Plugin::load(&bytes).map_err(|problem| format!("the plugin {shown} cannot run: {problem}"))?);
+    let plugin = std::sync::Arc::new(
+        plugin::Plugin::load(&bytes).map_err(|problem| format!("the plugin {shown} cannot run: {problem}"))?,
+    );
     compiled.push((real, plugin.clone()));
     Ok(plugin)
 }
 
 /// Loads the plugin of a plugin rule, whose match must name the kinds of node it offers the plugin.
-fn attach(rule_file: &Path, rule: &mut Rule, compiled: &mut Vec<(PathBuf, std::sync::Arc<plugin::Plugin>)>) -> Result<(), (At, String)> {
-    let Some((written, at)) = rule.plugin.clone() else { return Ok(()) };
+fn attach(
+    rule_file: &Path,
+    rule: &mut Rule,
+    compiled: &mut Vec<(PathBuf, std::sync::Arc<plugin::Plugin>)>,
+) -> Result<(), (At, String)> {
+    let Some((written, at)) = rule.plugin.clone() else {
+        return Ok(());
+    };
     let typed = rule.language == language::Language::TypeScript;
     let kinds = match rule.language {
-        language::Language::Java => rule.kinds(&|source| java::pattern::compile(source).ok()?.kinds().map(|kinds| kinds.into_iter().map(str::to_string).collect())),
+        language::Language::Java => rule.kinds(&|source| {
+            java::pattern::compile(source)
+                .ok()?
+                .kinds()
+                .map(|kinds| kinds.into_iter().map(str::to_string).collect())
+        }),
         _ => rule.kinds(&|source| typescript::pattern_kinds(source, typed)),
     };
     if kinds.is_none_or(|kinds| kinds.is_empty()) {
-        return Err((at, "a plugin rule's `match` names the kinds of node the plugin is offered, with `kind` or a pattern".into()));
+        return Err((
+            at,
+            "a plugin rule's `match` names the kinds of node the plugin is offered, with `kind` or a pattern".into(),
+        ));
     }
     rule.loaded = Some(plugin_of(rule_file, &written, compiled).map_err(|problem| (at, problem))?);
     Ok(())
@@ -140,7 +188,11 @@ fn collect(path: &Path, found: &mut Vec<(PathBuf, bool)>, problems: &mut Vec<Pro
     }
     if !path.is_dir() {
         let file = path.display().to_string();
-        problems.push(Problem { file, at: At { line: 1, column: 1 }, message: "no such file or folder".into() });
+        problems.push(Problem {
+            file,
+            at: At { line: 1, column: 1 },
+            message: "no such file or folder".into(),
+        });
         return;
     }
     let skipped = |entry: &walkdir::DirEntry| {
@@ -168,10 +220,16 @@ fn looks_like_rule(document: &tree::Item) -> bool {
 }
 
 /// The keys that tell a rule file from other JSON and YAML: every rule key but `files`, `labels` and `$schema`.
-const RULE_ONLY_KEYS: &[&str] = &["id", "language", "message", "severity", "match", "define", "where", "report", "examples", "plugin"];
+const RULE_ONLY_KEYS: &[&str] = &[
+    "id", "language", "message", "severity", "match", "define", "where", "report", "examples", "plugin",
+];
 
 fn rule_file(path: &Path) -> bool {
-    let extension = path.extension().and_then(|extension| extension.to_str()).unwrap_or_default().to_ascii_lowercase();
+    let extension = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     EXTENSIONS.contains(&extension.as_str())
 }
 
@@ -186,7 +244,13 @@ pub fn load(paths: &[PathBuf]) -> Loaded {
     let (mut rules, mut plugins, mut skipped): (Vec<(String, Rule)>, _, _) = (Vec::new(), Vec::new(), Vec::new());
     for (path, walked) in files {
         let file = path.display().to_string();
-        let mut problem = |at: At, message: String| problems.push(Problem { file: file.clone(), at, message });
+        let mut problem = |at: At, message: String| {
+            problems.push(Problem {
+                file: file.clone(),
+                at,
+                message,
+            })
+        };
         let text = match std::fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) => {
@@ -194,31 +258,49 @@ pub fn load(paths: &[PathBuf]) -> Loaded {
                 continue;
             }
         };
-        let json = path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
+        let json = path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
         let read = tree::read(&text, json);
         if walked && read.as_ref().is_ok_and(|(document, _)| !looks_like_rule(document)) {
             skipped.push(file);
             continue;
         }
-        let read = read.map_err(|problem| vec![problem]).and_then(|(document, mut found)| match rule::read(&document) {
-            Ok(rule) if found.is_empty() => Ok(rule),
-            Ok(_) => Err(found),
-            Err(more) => {
-                found.extend(more);
-                Err(found)
-            }
+        let read =
+            read.map_err(|problem| vec![problem])
+                .and_then(|(document, mut found)| match rule::read(&document) {
+                    Ok(rule) if found.is_empty() => Ok(rule),
+                    Ok(_) => Err(found),
+                    Err(more) => {
+                        found.extend(more);
+                        Err(found)
+                    }
+                });
+        let read = read.and_then(|mut rule| {
+            attach(&path, &mut rule, &mut plugins)
+                .map(|()| rule)
+                .map_err(|problem| vec![problem])
         });
-        let read = read.and_then(|mut rule| attach(&path, &mut rule, &mut plugins).map(|()| rule).map_err(|problem| vec![problem]));
         match read {
             Ok(rule) => match rules.iter().find(|(_, seen)| seen.id == rule.id) {
-                Some((other, seen)) => problem(rule.at, format!("rule id `{}` is also used by {other}:{}:{}", rule.id, seen.at.line, seen.at.column)),
+                Some((other, seen)) => problem(
+                    rule.at,
+                    format!(
+                        "rule id `{}` is also used by {other}:{}:{}",
+                        rule.id, seen.at.line, seen.at.column
+                    ),
+                ),
                 None => rules.push((file.clone(), rule)),
             },
             Err(found) => found.into_iter().for_each(|(at, message)| problem(at, message)),
         }
     }
     problems.sort();
-    Loaded { rules, problems, skipped }
+    Loaded {
+        rules,
+        problems,
+        skipped,
+    }
 }
 
 /// What a caller needs to know of a rule to run it and report its findings.
@@ -268,7 +350,9 @@ pub fn check_rules(args: &[String]) {
     if args.is_empty() {
         crate::cli::fail("check-rules: needs a rule file or folder");
     }
-    args.iter().for_each(|arg| { arguments.positional(arg.clone()); });
+    args.iter().for_each(|arg| {
+        arguments.positional(arg.clone());
+    });
     let loaded = load(&args.iter().map(PathBuf::from).collect::<Vec<_>>());
     if json && loaded.problems.is_empty() {
         let rules = loaded.rules.iter().map(|(file, rule)| described(file, rule)).collect();
@@ -289,8 +373,17 @@ pub fn check_rules(args: &[String]) {
     }
     if !loaded.skipped.is_empty() {
         let count = loaded.skipped.len();
-        eprintln!("left out {count} {} with no rule key such as `id` or `match`: {}", if count == 1 { "file" } else { "files" }, loaded.skipped.join(", "));
+        eprintln!(
+            "left out {count} {} with no rule key such as `id` or `match`: {}",
+            if count == 1 { "file" } else { "files" },
+            loaded.skipped.join(", ")
+        );
     }
-    let files = loaded.rules.iter().map(|(file, _)| file).collect::<std::collections::BTreeSet<_>>().len();
+    let files = loaded
+        .rules
+        .iter()
+        .map(|(file, _)| file)
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
     eprintln!("{} rules in {files} files, no problems", loaded.rules.len());
 }

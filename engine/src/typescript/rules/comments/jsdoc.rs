@@ -28,15 +28,24 @@ struct Grammar {
 }
 
 static NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:\[[^\]]*\]|[0-9A-Za-z_$.]+)").expect("pattern"));
-static NAME_LIST: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"^[0-9A-Za-z_$]+(?:{SPACE}*,{SPACE}*[0-9A-Za-z_$]+)*")).expect("pattern"));
+static NAME_LIST: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!(r"^[0-9A-Za-z_$]+(?:{SPACE}*,{SPACE}*[0-9A-Za-z_$]+)*")).expect("pattern"));
 static IMPORT_FORM: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(&format!(r#"^(?:\{{[^}}]*\}}|\*{SPACE}+as{SPACE}+[0-9A-Za-z_$]+){SPACE}+from{SPACE}+(?:'[^']+'|"[^"]+")$"#)).expect("pattern")
+    Regex::new(&format!(
+        r#"^(?:\{{[^}}]*\}}|\*{SPACE}+as{SPACE}+[0-9A-Za-z_$]+){SPACE}+from{SPACE}+(?:'[^']+'|"[^"]+")$"#
+    ))
+    .expect("pattern")
 });
 static STRING_LITERAL: LazyLock<Regex> = LazyLock::new(|| Regex::new("'[^']*'|\"[^\"]*\"|`[^`]*`").expect("pattern"));
-static STAR_TYPE: LazyLock<Fancy> = LazyLock::new(|| Fancy::new(r"(?<![0-9A-Za-z_$.])\*(?![0-9A-Za-z_$.])").expect("pattern"));
-static BARE_NULLABLE: LazyLock<Fancy> = LazyLock::new(|| Fancy::new(&format!(r"(?:^|[<(,|&:\[{{]){SPACE}*\?{SPACE}*(?=$|[>),|}}\]])")).expect("pattern"));
-static PREFIX_NULLABLE: LazyLock<Fancy> = LazyLock::new(|| Fancy::new(&format!(r"(?:^|[<(,|&:\[{{]){SPACE}*\?(?={SPACE}*[0-9A-Za-z_$({{\[<])")).expect("pattern"));
-static SUFFIX_NULLABLE: LazyLock<Fancy> = LazyLock::new(|| Fancy::new(&format!(r"[0-9A-Za-z_$>\])]{SPACE}*\?(?={SPACE}*(?:$|[|>]))")).expect("pattern"));
+static STAR_TYPE: LazyLock<Fancy> =
+    LazyLock::new(|| Fancy::new(r"(?<![0-9A-Za-z_$.])\*(?![0-9A-Za-z_$.])").expect("pattern"));
+static BARE_NULLABLE: LazyLock<Fancy> =
+    LazyLock::new(|| Fancy::new(&format!(r"(?:^|[<(,|&:\[{{]){SPACE}*\?{SPACE}*(?=$|[>),|}}\]])")).expect("pattern"));
+static PREFIX_NULLABLE: LazyLock<Fancy> = LazyLock::new(|| {
+    Fancy::new(&format!(r"(?:^|[<(,|&:\[{{]){SPACE}*\?(?={SPACE}*[0-9A-Za-z_$({{\[<])")).expect("pattern")
+});
+static SUFFIX_NULLABLE: LazyLock<Fancy> =
+    LazyLock::new(|| Fancy::new(&format!(r"[0-9A-Za-z_$>\])]{SPACE}*\?(?={SPACE}*(?:$|[|>]))")).expect("pattern"));
 static ANY_WORD: LazyLock<Fancy> = LazyLock::new(|| word("any"));
 static NULL_WORD: LazyLock<Fancy> = LazyLock::new(|| word("null"));
 
@@ -45,8 +54,18 @@ fn word(name: &str) -> Fancy {
 }
 
 fn grammar(tag: &str) -> Option<Grammar> {
-    let required = |usage| Grammar { typed: Some(true), name: None, whole: false, usage };
-    let named = |usage| Grammar { typed: Some(true), name: Some(&NAME), whole: false, usage };
+    let required = |usage| Grammar {
+        typed: Some(true),
+        name: None,
+        whole: false,
+        usage,
+    };
+    let named = |usage| Grammar {
+        typed: Some(true),
+        name: Some(&NAME),
+        whole: false,
+        usage,
+    };
     Some(match tag {
         "param" => named("@param {Type} name"),
         "property" => named("@property {Type} name"),
@@ -59,10 +78,30 @@ fn grammar(tag: &str) -> Option<Grammar> {
         "extends" => required("@extends {Type}"),
         "augments" => required("@augments {Type}"),
         "this" => required("@this {Type}"),
-        "callback" => Grammar { typed: None, name: Some(&NAME), whole: false, usage: "@callback Name" },
-        "template" => Grammar { typed: Some(false), name: Some(&NAME_LIST), whole: false, usage: "@template T" },
-        "import" => Grammar { typed: None, name: None, whole: true, usage: "@import {Name} from 'module'" },
-        "overload" => Grammar { typed: None, name: None, whole: false, usage: "@overload" },
+        "callback" => Grammar {
+            typed: None,
+            name: Some(&NAME),
+            whole: false,
+            usage: "@callback Name",
+        },
+        "template" => Grammar {
+            typed: Some(false),
+            name: Some(&NAME_LIST),
+            whole: false,
+            usage: "@template T",
+        },
+        "import" => Grammar {
+            typed: None,
+            name: None,
+            whole: true,
+            usage: "@import {Name} from 'module'",
+        },
+        "overload" => Grammar {
+            typed: None,
+            name: None,
+            whole: false,
+            usage: "@overload",
+        },
         _ => return None,
     })
 }
@@ -77,7 +116,9 @@ fn cleaned(line: &str) -> &str {
 /// `/^\s*@(\w+)/`: the tag a line opens, and the line without it.
 fn tag_line(line: &str) -> Option<(&str, &str)> {
     let rest = line.trim_start_matches(is_space).strip_prefix('@')?;
-    let length = rest.find(|character: char| !(character.is_ascii_alphanumeric() || character == '_')).unwrap_or(rest.len());
+    let length = rest
+        .find(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
+        .unwrap_or(rest.len());
     (length > 0).then(|| (&rest[..length], &rest[length..]))
 }
 
@@ -93,7 +134,10 @@ fn take_type(text: &str) -> Option<(String, String)> {
             _ => 0,
         };
         if depth == 0 {
-            return Some((js_trim(&text[1..index]).to_string(), js_trim(&text[index + 1..]).to_string()));
+            return Some((
+                js_trim(&text[1..index]).to_string(),
+                js_trim(&text[index + 1..]).to_string(),
+            ));
         }
     }
     None
@@ -118,20 +162,31 @@ fn parse_body(grammar: &Grammar, body: &str) -> Option<(Option<String>, Option<S
         return Some((kind, None, prose));
     };
     let name = pattern.find(&after)?;
-    Some((kind, Some(js_trim(name.as_str()).to_string()), !js_trim(&after[name.end()..]).is_empty()))
+    Some((
+        kind,
+        Some(js_trim(name.as_str()).to_string()),
+        !js_trim(&after[name.end()..]).is_empty(),
+    ))
 }
 
 fn mentions_any(kind: &str) -> bool {
     let text = STRING_LITERAL.replace_all(kind, "\"\"");
-    ANY_WORD.is_match(&text).unwrap_or(false) || STAR_TYPE.is_match(&text).unwrap_or(false) || BARE_NULLABLE.is_match(&text).unwrap_or(false)
+    ANY_WORD.is_match(&text).unwrap_or(false)
+        || STAR_TYPE.is_match(&text).unwrap_or(false)
+        || BARE_NULLABLE.is_match(&text).unwrap_or(false)
 }
 
 fn mentions_null(kind: &str) -> bool {
     let text = STRING_LITERAL.replace_all(kind, "\"\"");
-    NULL_WORD.is_match(&text).unwrap_or(false) || PREFIX_NULLABLE.is_match(&text).unwrap_or(false) || SUFFIX_NULLABLE.is_match(&text).unwrap_or(false)
+    NULL_WORD.is_match(&text).unwrap_or(false)
+        || PREFIX_NULLABLE.is_match(&text).unwrap_or(false)
+        || SUFFIX_NULLABLE.is_match(&text).unwrap_or(false)
 }
 
-fn push(problems: &mut Vec<(&'static str, Option<(&'static str, String)>)>, problem: (&'static str, Option<(&'static str, String)>)) {
+fn push(
+    problems: &mut Vec<(&'static str, Option<(&'static str, String)>)>,
+    problem: (&'static str, Option<(&'static str, String)>),
+) {
     if !problems.contains(&problem) {
         problems.push(problem);
     }
@@ -162,7 +217,10 @@ pub fn parse(value: &str) -> Parsed {
             continue;
         };
         let Some((kind, name, prose)) = parse_body(&grammar, text) else {
-            push(&mut problems, ("jsdocMalformed", Some(("usage", grammar.usage.to_string()))));
+            push(
+                &mut problems,
+                ("jsdocMalformed", Some(("usage", grammar.usage.to_string()))),
+            );
             continue;
         };
         if prose {
@@ -177,7 +235,11 @@ pub fn parse(value: &str) -> Parsed {
             }
         }
         casts |= tag == "type" && kind.as_deref() != Some("const");
-        tags.push(Tag { tag: tag.clone(), kind, name });
+        tags.push(Tag {
+            tag: tag.clone(),
+            kind,
+            name,
+        });
     }
     Parsed { problems, casts, tags }
 }

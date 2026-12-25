@@ -9,9 +9,9 @@
 use super::super::Context;
 use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
-use tree_sitter::Node;
 use std::collections::HashMap;
 use std::sync::LazyLock;
+use tree_sitter::Node;
 
 #[derive(Clone, Copy, Default)]
 pub struct Known {
@@ -28,7 +28,9 @@ static TABLE: LazyLock<HashMap<Key, Known>> = LazyLock::new(|| {
     let mut table = HashMap::new();
     for line in include_str!("jdk-returns.tsv").lines() {
         let parts: Vec<&'static str> = line.split('\t').collect();
-        let [flags, class, method, parameters, rest @ ..] = parts.as_slice() else { continue };
+        let [flags, class, method, parameters, rest @ ..] = parts.as_slice() else {
+            continue;
+        };
         let known = Known {
             ignored: flags.contains('i'),
             pure: flags.contains('p'),
@@ -60,7 +62,11 @@ pub fn known(class: &str, method: &str, parameters: &str) -> Option<Known> {
 /// What the JDK table says of a call, looked up on the class it is made on.
 fn lookup(context: &Context, call: &Call) -> Option<Known> {
     let on = match &call.receiver {
-        Type::Class(name, _) if !call.method.is_static && call.method.name != "<init>" && !context.resolver.index.from_source(name) => name.clone(),
+        Type::Class(name, _)
+            if !call.method.is_static && call.method.name != "<init>" && !context.resolver.index.from_source(name) =>
+        {
+            name.clone()
+        }
         _ => call.declaring.clone(),
     };
     known(&on, &call.method.name, &parameters(&call.method.parameters))
@@ -68,7 +74,8 @@ fn lookup(context: &Context, call: &Call) -> Option<Known> {
 
 /// Whether a call of a JDK method has no side effect for SpotBugs.
 pub fn pure(context: &Context, call: &Call) -> bool {
-    call.declaring == "java.lang.Object" && call.method.name == "<init>" || lookup(context, call).is_some_and(|known| known.pure || known.ignored)
+    call.declaring == "java.lang.Object" && call.method.name == "<init>"
+        || lookup(context, call).is_some_and(|known| known.pure || known.ignored)
 }
 
 /// `pure` for FindSelfComparison2: also any constructor and any method whose ignored result SpotBugs reports.
@@ -78,7 +85,13 @@ pub fn quiet(context: &Context, call: &Call) -> bool {
 
 /// A method returning `void` whose body has no statement.
 pub fn empty_void(context: &Context, member: Node) -> bool {
-    let void = member.child_by_field_name("type").is_some_and(|kind| context.text(kind) == "void");
+    let void = member
+        .child_by_field_name("type")
+        .is_some_and(|kind| context.text(kind) == "void");
     let body = member.child_by_field_name("body");
-    void && body.is_some_and(|body| crate::engine::source::named_children(body).iter().all(|part| part.kind().ends_with("comment")))
+    void && body.is_some_and(|body| {
+        crate::engine::source::named_children(body)
+            .iter()
+            .all(|part| part.kind().ends_with("comment"))
+    })
 }

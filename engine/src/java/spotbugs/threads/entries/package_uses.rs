@@ -19,16 +19,23 @@ pub fn touched(context: &Context, own: &str, top: Node, fields: &[&str]) -> Hash
         return all();
     }
     let mut found = HashSet::new();
-    for beside in children(context.file.tree.root_node()).into_iter().filter(|part| part.id() != top.id()) {
+    for beside in children(context.file.tree.root_node())
+        .into_iter()
+        .filter(|part| part.id() != top.id())
+    {
         collect(context.file, context.resolver, (beside, own), fields, &mut found);
     }
     for path in neighbours(context) {
         let path = PathBuf::from(path);
-        let Some(text) = read_text_in(&path, project.encoding) else { return all() };
+        let Some(text) = read_text_in(&path, project.encoding) else {
+            return all();
+        };
         if !names_any(&text, fields) {
             continue;
         }
-        let Some(file) = parse_in(&path, &Java, project.encoding) else { return all() };
+        let Some(file) = parse_in(&path, &Java, project.encoding) else {
+            return all();
+        };
         let scope = FileScope::of(&file);
         let resolver = Resolver::new(&project.index, &file, &scope);
         collect(&file, &resolver, (file.tree.root_node(), own), fields, &mut found);
@@ -37,7 +44,8 @@ pub fn touched(context: &Context, own: &str, top: Node, fields: &[&str]) -> Hash
 }
 
 fn names_any(text: &str, fields: &[&str]) -> bool {
-    let letter = |found: Option<char>| found.is_some_and(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$');
+    let letter =
+        |found: Option<char>| found.is_some_and(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$');
     text.contains("\\u")
         || fields.iter().any(|field| {
             text.match_indices(field).any(|(at, _)| {
@@ -54,7 +62,12 @@ fn collect(
     found: &mut HashSet<String>,
 ) {
     walk(within, |node| {
-        let Some(field) = node.child_by_field_name("field").filter(|_| node.kind() == "field_access") else { return };
+        let Some(field) = node
+            .child_by_field_name("field")
+            .filter(|_| node.kind() == "field_access")
+        else {
+            return;
+        };
         let name = file.text_of(field);
         if fields.contains(&name) && may_hold(resolver, node, own) {
             found.insert(name.to_string());
@@ -63,7 +76,9 @@ fn collect(
 }
 
 fn may_hold(resolver: &Resolver, access: Node, own: &str) -> bool {
-    let Some(object) = access.child_by_field_name("object").map(unwrap) else { return true };
+    let Some(object) = access.child_by_field_name("object").map(unwrap) else {
+        return true;
+    };
     match resolver.receiver(object) {
         Some(Receiver::Value(Type::Class(kind, _))) => kind == own || resolver.index.get(&kind).is_none(),
         Some(Receiver::Value(Type::Primitive(_) | Type::Array(_)) | Receiver::Static(_)) => false,
@@ -75,5 +90,8 @@ fn neighbours<'a>(context: &'a Context) -> BTreeSet<&'a str> {
     let package = context.resolver.scope.package.as_str();
     let sources = context.project.sources.iter();
     let beside = sources.filter(|(class, _)| class.rsplit_once('.').map_or("", |(found, _)| found) == package);
-    beside.map(|(_, path)| path.as_str()).filter(|path| *path != context.file.path).collect()
+    beside
+        .map(|(_, path)| path.as_str())
+        .filter(|path| *path != context.file.path)
+        .collect()
 }

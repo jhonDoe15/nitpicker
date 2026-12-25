@@ -3,8 +3,8 @@
 mod bestpractices;
 mod checks;
 mod constants;
-mod design;
 pub mod ctx;
+mod design;
 mod errorprone;
 mod exceptions;
 mod flow;
@@ -13,8 +13,8 @@ mod imports;
 mod lambdas;
 mod logging;
 mod loops;
-pub(crate) mod naming;
 pub(crate) mod message;
+pub(crate) mod naming;
 mod performance;
 pub(crate) mod redundant;
 mod resources;
@@ -43,7 +43,9 @@ pub fn port(class: &str) -> Option<Port> {
     }
     let short = class.strip_prefix(PACKAGE)?;
     let (category, name) = short.split_once('.')?;
-    if let Some(found) = text::port(name).or_else(|| unused::port(name)).or_else(|| exceptions::port(name))
+    if let Some(found) = text::port(name)
+        .or_else(|| unused::port(name))
+        .or_else(|| exceptions::port(name))
         .or_else(|| checks::port(name))
         .or_else(|| loops::port(name))
         .or_else(|| logging::port(name))
@@ -53,7 +55,8 @@ pub fn port(class: &str) -> Option<Port> {
         .or_else(|| shape::port(name))
         .or_else(|| redundant::port(name))
         .or_else(|| lambdas::port(name))
-        .or_else(|| imports::port(name)) {
+        .or_else(|| imports::port(name))
+    {
         return Some(found);
     }
     match category {
@@ -66,7 +69,11 @@ pub fn port(class: &str) -> Option<Port> {
 }
 
 pub fn hit(node: u32) -> ctx::Hit {
-    ctx::Hit { node, args: Vec::new(), message: None }
+    ctx::Hit {
+        node,
+        args: Vec::new(),
+        message: None,
+    }
 }
 
 pub fn hit_with(node: u32, args: &[&str]) -> ctx::Hit {
@@ -78,28 +85,62 @@ pub fn hit_with(node: u32, args: &[&str]) -> ctx::Hit {
 }
 
 pub fn hit_saying(node: u32, message: String) -> ctx::Hit {
-    ctx::Hit { node, args: Vec::new(), message: Some(message) }
+    ctx::Hit {
+        node,
+        args: Vec::new(),
+        message: Some(message),
+    }
 }
 
 /// Of the names before a dot that start at `starts`, the ones PMD's usage resolution ties to no declaration while
 /// the tree declares an earlier pattern variable of that name in the same body (a pattern the tree lost to a syntax
 /// error decides nothing).
-pub fn out_of_scope(tree: &super::tree::PmdTree, file: &crate::engine::source::SourceFile, resolver: &crate::java::types::scope::Resolver, starts: &[usize]) -> std::collections::HashSet<usize> {
+pub fn out_of_scope(
+    tree: &super::tree::PmdTree,
+    file: &crate::engine::source::SourceFile,
+    resolver: &crate::java::types::scope::Resolver,
+    starts: &[usize],
+) -> std::collections::HashSet<usize> {
     let machine = super::xpath::eval::Machine::new(tree, file, resolver);
-    let (properties, usages, flow) = (Default::default(), std::cell::OnceCell::new(), std::cell::OnceCell::new());
-    let ctx = ctx::Ctx { tree, file, machine: &machine, properties: &properties, usages: &usages, flow: &flow };
+    let (properties, usages, flow) = (
+        Default::default(),
+        std::cell::OnceCell::new(),
+        std::cell::OnceCell::new(),
+    );
+    let ctx = ctx::Ctx {
+        tree,
+        file,
+        machine: &machine,
+        properties: &properties,
+        usages: &usages,
+        flow: &flow,
+    };
     let accesses = tree.named.get("VariableAccess").map(Vec::as_slice).unwrap_or_default();
     let found = ctx.usages();
-    let patterns: Vec<u32> = tree.named.get("VariableId").map(Vec::as_slice).unwrap_or_default()
+    let patterns: Vec<u32> = tree
+        .named
+        .get("VariableId")
+        .map(Vec::as_slice)
+        .unwrap_or_default()
         .iter()
         .copied()
         .filter(|variable| ctx.parent(*variable).is_some_and(|owner| ctx.is(owner, "TypePattern")))
         .collect();
     let declared = |access: u32| {
         let name = ctx.text(access, "Name");
-        let body = ctx.ancestors(access).find(|at| matches!(ctx.name(*at), "MethodDeclaration" | "ConstructorDeclaration" | "ClassBody" | "EnumBody" | "RecordBody"));
+        let body = ctx.ancestors(access).find(|at| {
+            matches!(
+                ctx.name(*at),
+                "MethodDeclaration" | "ConstructorDeclaration" | "ClassBody" | "EnumBody" | "RecordBody"
+            )
+        });
         let Some(body) = body else { return false };
-        patterns.iter().any(|variable| *variable > body && *variable <= tree.last[body as usize] && *variable < access && ctx.text(*variable, "Name") == name)
+        patterns.iter().any(|variable| {
+            *variable > body
+                && *variable <= tree.last[body as usize]
+                && *variable < access
+                && ctx.text(*variable, "Name") == name
+        })
     };
     accesses
         .iter()

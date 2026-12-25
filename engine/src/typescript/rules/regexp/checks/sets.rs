@@ -14,7 +14,11 @@ pub fn check(run: &mut Run) {
         let node = run.pattern.node(id);
         match node.kind {
             Kind::StringAlternative if node.children.len() == 1 => {
-                run.report_node(STRING_LITERAL, id, "Unexpected string disjunction of single character.".to_string());
+                run.report_node(
+                    STRING_LITERAL,
+                    id,
+                    "Unexpected string disjunction of single character.".to_string(),
+                );
             }
             Kind::ClassIntersection | Kind::ClassSubtraction if run.flags.unicode_sets && run.wants(SET_OPERAND) => {
                 if operation(run, id).is_none() {
@@ -68,14 +72,18 @@ fn removable(run: &Run, id: Id, other: &UnicodeSet) -> Option<Vec<Id>> {
 }
 
 fn operation(run: &mut Run, id: Id) -> Option<()> {
-    let [left, right] = run.pattern.children(id) else { return None };
+    let [left, right] = run.pattern.children(id) else {
+        return None;
+    };
     let (left, right) = (*left, *right);
     let (left_set, right_set) = (set(run, left)?, set(run, right)?);
     let (left_raw, right_raw) = (run.raw(left), run.raw(right));
     let intersection = run.pattern.node(id).kind == Kind::ClassIntersection;
     let whole = if left_set.is_disjoint_with(&right_set) {
         Some(if intersection {
-            format!("'{left_raw}' and '{right_raw}' are disjoint, so the result of the intersection is always going to be the empty set.")
+            format!(
+                "'{left_raw}' and '{right_raw}' are disjoint, so the result of the intersection is always going to be the empty set."
+            )
         } else {
             format!("'{left_raw}' and '{right_raw}' are disjoint, so the subtraction doesn't do anything.")
         })
@@ -83,7 +91,9 @@ fn operation(run: &mut Run, id: Id) -> Option<()> {
         Some(if intersection {
             subset(&left_raw, &right_raw)
         } else {
-            format!("'{left_raw}' is a subset of '{right_raw}', so the result of the subtraction is always going to be the empty set.")
+            format!(
+                "'{left_raw}' is a subset of '{right_raw}', so the result of the subtraction is always going to be the empty set."
+            )
         })
     } else if intersection && right_set.is_subset_of(&left_set) {
         Some(subset(&right_raw, &left_raw))
@@ -100,7 +110,11 @@ fn operation(run: &mut Run, id: Id) -> Option<()> {
     }
     for element in elements {
         let raw = run.raw(element);
-        run.report_node(SET_OPERAND, element, format!("'{raw}' can be removed without changing the result of the subtraction."));
+        run.report_node(
+            SET_OPERAND,
+            element,
+            format!("'{raw}' can be removed without changing the result of the subtraction."),
+        );
     }
     Some(())
 }
@@ -114,7 +128,10 @@ pub fn might_create_new_element(before: &str, after: &str) -> bool {
     static CHECKS: LazyLock<Vec<(Regex, Regex)>> = LazyLock::new(|| {
         let lead = r"(?:^|[^\\])(?:\\{2})*";
         let pairs: [(String, &str); 12] = [
-            (format!(r"{lead}\\(?:x[0-9A-Fa-f]?|u[0-9A-Fa-f]{{0,3}})$"), r"(?i)^[0-9a-f]"),
+            (
+                format!(r"{lead}\\(?:x[0-9A-Fa-f]?|u[0-9A-Fa-f]{{0,3}})$"),
+                r"(?i)^[0-9a-f]",
+            ),
             (format!(r"{lead}\\u$"), r"(?i)^\{[0-9a-f]*(?:\}(?s:.)*)?$"),
             (format!(r"{lead}\\u\{{[0-9a-f]*$"), r"(?i)^(?:[0-9a-f]+\}?|\})"),
             (format!(r"{lead}\\0[0-7]?$"), r"^[0-7]"),
@@ -123,7 +140,10 @@ pub fn might_create_new_element(before: &str, after: &str) -> bool {
             (format!(r"{lead}\\k$"), r"^<"),
             (format!(r"{lead}\\k<[^<>]*$"), r"(?s)^.*"),
             (format!(r"(?i){lead}\\p$"), r"^\{[0-9A-Za-z_=]*(?:\}(?s:.)*)?$"),
-            (format!(r"(?i){lead}\\p\{{[0-9A-Za-z_=]*$"), r"^[0-9A-Za-z_=]+(?:\}(?s:.)*)?$|^\}"),
+            (
+                format!(r"(?i){lead}\\p\{{[0-9A-Za-z_=]*$"),
+                r"^[0-9A-Za-z_=]+(?:\}(?s:.)*)?$|^\}",
+            ),
             (format!(r"{lead}\{{[0-9]*$"), r"^[0-9,}]"),
             (format!(r"{lead}\{{[0-9]+,$"), r"^(?:[0-9]+(?:\}|$)|\})"),
         ];
@@ -131,12 +151,17 @@ pub fn might_create_new_element(before: &str, after: &str) -> bool {
             .iter()
             .map(|(before, after)| (Regex::new(before).expect("before"), Regex::new(after).expect("after")))
             .collect();
-        checks.push((Regex::new(&format!(r"{lead}\{{[0-9]+,[0-9]*$")).expect("before"), Regex::new(r"^\}").expect("after")));
+        checks.push((
+            Regex::new(&format!(r"{lead}\{{[0-9]+,[0-9]*$")).expect("before"),
+            Regex::new(r"^\}").expect("after"),
+        ));
         checks
     });
     static CONTROL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^[a-z]").expect("control"));
     if before.ends_with("\\c") && CONTROL.is_match(after) {
         return true;
     }
-    CHECKS.iter().any(|(first, second)| first.is_match(before) && second.is_match(after))
+    CHECKS
+        .iter()
+        .any(|(first, second)| first.is_match(before) && second.is_match(after))
 }

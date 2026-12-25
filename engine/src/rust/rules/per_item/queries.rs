@@ -11,9 +11,24 @@ pub enum Library {
     Redis,
 }
 
-const SQLX: &[&str] = &["execute", "execute_many", "fetch", "fetch_all", "fetch_one", "fetch_optional", "fetch_many"];
+const SQLX: &[&str] = &[
+    "execute",
+    "execute_many",
+    "fetch",
+    "fetch_all",
+    "fetch_one",
+    "fetch_optional",
+    "fetch_many",
+];
 const DIESEL: &[&str] = &["execute", "load", "first", "get_result", "get_results", "load_stream"];
-const POSTGRES: &[&str] = &["query", "query_one", "query_opt", "query_raw", "execute", "batch_execute"];
+const POSTGRES: &[&str] = &[
+    "query",
+    "query_one",
+    "query_opt",
+    "query_raw",
+    "execute",
+    "batch_execute",
+];
 const SEA_ORM: &[&str] = &["one", "all", "exec", "insert", "update", "save", "delete"];
 const ENTITY: &[&str] = &[
     "find",
@@ -43,7 +58,9 @@ pub fn behind_locals(view: &View, node: u32) -> Vec<u32> {
             break;
         }
         let held = declaration(view, base, view.text(base)).filter(|held| view.kind(*held) == "let_declaration");
-        let Some(value) = held.and_then(|held| view.field(held, "value")) else { break };
+        let Some(value) = held.and_then(|held| view.field(held, "value")) else {
+            break;
+        };
         links.extend(chain(view, value));
     }
     links
@@ -86,9 +103,11 @@ fn declared_type(view: &View, node: u32) -> Option<String> {
 }
 
 fn made_by(view: &View, value: u32) -> Option<String> {
-    chain(view, value)
-        .iter()
-        .find_map(|link| (view.kind(*link) == "call_expression").then(|| resolved(view, *link)).flatten())
+    chain(view, value).iter().find_map(|link| {
+        (view.kind(*link) == "call_expression")
+            .then(|| resolved(view, *link))
+            .flatten()
+    })
 }
 
 pub fn connection(view: &View, argument: u32) -> bool {
@@ -112,10 +131,11 @@ pub fn connection(view: &View, argument: u32) -> bool {
 
 pub fn queried(view: &View, link: u32) -> bool {
     let head = view.field(link, "function").or_else(|| view.field(link, "macro"));
-    head.filter(|head| view.kind(*head) != "field_expression").is_some_and(|head| {
-        view.text(head).starts_with("sqlx::query")
-            || resolved(view, link).is_some_and(|path| path.starts_with("sqlx::query"))
-    })
+    head.filter(|head| view.kind(*head) != "field_expression")
+        .is_some_and(|head| {
+            view.text(head).starts_with("sqlx::query")
+                || resolved(view, link).is_some_and(|path| path.starts_with("sqlx::query"))
+        })
 }
 
 fn sea_orm(view: &View, name: &str, on: u32, given: &[u32]) -> bool {
@@ -127,7 +147,10 @@ fn sea_orm(view: &View, name: &str, on: u32, given: &[u32]) -> bool {
     let model = matches!(name, "insert" | "update" | "save" | "delete");
     let built = || {
         let links = behind_locals(view, on);
-        links.into_iter().filter_map(|link| callee(view, link)).any(|link| ENTITY.contains(&link))
+        links
+            .into_iter()
+            .filter_map(|link| callee(view, link))
+            .any(|link| ENTITY.contains(&link))
     };
     SEA_ORM.contains(&name)
         && dependency(view, "sea-orm").is_some()
@@ -139,7 +162,10 @@ fn redis(view: &View, name: &str, on: u32, given: &[u32]) -> bool {
     if !REDIS.contains(&(name, given.len())) || !REDIS_CRATES.iter().any(|one| view.file.text.contains(one)) {
         return false;
     }
-    let held = behind_locals(view, on).into_iter().find_map(|link| declared_type(view, link)).unwrap_or_default();
+    let held = behind_locals(view, on)
+        .into_iter()
+        .find_map(|link| declared_type(view, link))
+        .unwrap_or_default();
     let named = REDIS_CRATES.iter().any(|one| held.starts_with(&format!("{one}::")));
     named && held.contains("Connection") && !held.contains("Cluster")
 }
@@ -159,7 +185,10 @@ pub fn database(view: &View, call: u32) -> Option<Library> {
         return None;
     }
     let links = behind_locals(view, on);
-    let held = links.into_iter().find_map(|link| declared_type(view, link)).unwrap_or_default();
+    let held = links
+        .into_iter()
+        .find_map(|link| declared_type(view, link))
+        .unwrap_or_default();
     (held.starts_with("tokio_postgres::") || held.starts_with("postgres::")).then_some(Library::Postgres)
 }
 

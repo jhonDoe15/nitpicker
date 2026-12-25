@@ -31,13 +31,21 @@ const UNLIKE: &[&str] = &[
 ];
 
 fn names<'f>(view: &View<'f>, call: u32) -> Vec<&'f str> {
-    let links = receiver(view, call).map(|on| behind_locals(view, on)).unwrap_or_default();
-    links.into_iter().flat_map(|link| calls(view, link)).filter_map(|link| callee(view, link)).collect()
+    let links = receiver(view, call)
+        .map(|on| behind_locals(view, on))
+        .unwrap_or_default();
+    links
+        .into_iter()
+        .flat_map(|link| calls(view, link))
+        .filter_map(|link| callee(view, link))
+        .collect()
 }
 
 fn entity<'f>(view: &View<'f>, call: u32) -> Option<&'f str> {
     let base = *behind_locals(view, receiver(view, call)?).last()?;
-    let path = view.field(base, "function").filter(|function| view.kind(*function) == "scoped_identifier")?;
+    let path = view
+        .field(base, "function")
+        .filter(|function| view.kind(*function) == "scoped_identifier")?;
     let owner = view.text(view.field(path, "path")?);
     owner.strip_suffix("::Entity").unwrap_or(owner).rsplit("::").next()
 }
@@ -54,7 +62,11 @@ pub fn plain(view: &View, call: u32) -> Option<String> {
         "delete" => "delete from",
         _ => "select row from",
     };
-    let lock = if has("lock_exclusive") || has("lock") { " for update" } else { "" };
+    let lock = if has("lock_exclusive") || has("lock") {
+        " for update"
+    } else {
+        ""
+    };
     Some(format!("{verb} {}{lock} ", entity(view, call).unwrap_or("this_model")))
 }
 

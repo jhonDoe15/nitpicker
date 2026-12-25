@@ -20,7 +20,12 @@ class Case {
 
 #[test]
 fn formats_and_factories_built_again_for_every_element_are_reported() {
-    own_java_rules::check(RULE, HEAD, "reported", include_str!("costly_object_per_step/reported.txt"));
+    own_java_rules::check(
+        RULE,
+        HEAD,
+        "reported",
+        include_str!("costly_object_per_step/reported.txt"),
+    );
 }
 
 #[test]

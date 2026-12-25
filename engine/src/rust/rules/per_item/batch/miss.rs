@@ -3,10 +3,31 @@ use crate::rust::rules::per_item::queries::library;
 use crate::rust::rules::per_item::shape::pattern;
 use crate::rust::rules::support::{View, arguments, bound, callee, calls, reads, receiver};
 
-const BUILDS: &[&str] =
-    &["default", "new", "into", "from", "msg", "anyhow", "to_string", "to_owned", "clone", "format", "with_capacity"];
+const BUILDS: &[&str] = &[
+    "default",
+    "new",
+    "into",
+    "from",
+    "msg",
+    "anyhow",
+    "to_string",
+    "to_owned",
+    "clone",
+    "format",
+    "with_capacity",
+];
 const FALLBACKS: &[&str] = &["or_else", "unwrap_or_else", "map_or_else"];
-const STOPS: &[&str] = &["any", "all", "find", "find_map", "position", "next", "take_while", "map_while", "take"];
+const STOPS: &[&str] = &[
+    "any",
+    "all",
+    "find",
+    "find_map",
+    "position",
+    "next",
+    "take_while",
+    "map_while",
+    "take",
+];
 
 fn in_an_error(view: &View, call: u32, branch: u32) -> bool {
     let mut at = call;
@@ -47,7 +68,9 @@ fn miss_branches(view: &View, node: u32, call: u32, result: Option<&String>) -> 
     match view.kind(node) {
         "match_arm" => {
             let found = view.parent(node).and_then(|block| view.parent(block));
-            let none = view.field(node, "pattern").is_some_and(|pattern| matches!(view.text(pattern), "None" | "_"));
+            let none = view
+                .field(node, "pattern")
+                .is_some_and(|pattern| matches!(view.text(pattern), "None" | "_"));
             let missed = none && is_about(found.and_then(|found| view.field(found, "value")));
             view.field(node, "value").filter(|_| missed).into_iter().collect()
         }
@@ -86,14 +109,20 @@ pub fn stops_early(view: &View, around: u32) -> bool {
         if callee(view, call).is_some_and(|name| STOPS.contains(&name)) {
             return true;
         }
-        let field = view.parent(call).filter(|field| view.field(*field, "value") == Some(call));
-        at = field.and_then(|field| view.parent(field)).filter(|next| view.kind(*next) == "call_expression");
+        let field = view
+            .parent(call)
+            .filter(|field| view.field(*field, "value") == Some(call));
+        at = field
+            .and_then(|field| view.parent(field))
+            .filter(|next| view.kind(*next) == "call_expression");
     }
     false
 }
 
 fn item_names(view: &View, around: u32) -> Vec<String> {
-    pattern(view, around).map(|pattern| bound(view, pattern)).unwrap_or_default()
+    pattern(view, around)
+        .map(|pattern| bound(view, pattern))
+        .unwrap_or_default()
 }
 
 fn reads_outside(view: &View, node: u32, except: u32, item: &str) -> bool {
@@ -120,14 +149,23 @@ fn holds_both(view: &View, around: u32, used: u32, items: &[String]) -> bool {
 }
 
 fn new_ids(view: &View, around: u32, call: u32) -> Vec<u32> {
-    let Some(id) = result_of(view, around, call) else { return vec![call] };
+    let Some(id) = result_of(view, around, call) else {
+        return vec![call];
+    };
     let mut names = vec![id];
     let lets = view.below(around).filter(|node| view.kind(*node) == "let_declaration");
     for held in lets {
-        let Some(value) = view.field(held, "value") else { continue };
-        let taken = [".get", ".try_get", ".id"].iter().any(|part| view.text(value).contains(part));
+        let Some(value) = view.field(held, "value") else {
+            continue;
+        };
+        let taken = [".get", ".try_get", ".id"]
+            .iter()
+            .any(|part| view.text(value).contains(part));
         if taken && names.iter().any(|name| reads(view, value, name)) {
-            names.extend(view.field(held, "pattern").and_then(|pattern| bound(view, pattern).pop()));
+            names.extend(
+                view.field(held, "pattern")
+                    .and_then(|pattern| bound(view, pattern).pop()),
+            );
         }
     }
     let named = |node: &u32| view.kind(*node) == "identifier" && names.iter().any(|name| name == view.text(*node));
@@ -135,8 +173,11 @@ fn new_ids(view: &View, around: u32, call: u32) -> Vec<u32> {
 }
 
 fn reads_the_last_id(view: &View, around: u32) -> bool {
-    view.below(around).any(|node| view.kind(node) == "field_identifier" && view.text(node) == "last_insert_id")
-        && calls(view, around).into_iter().all(|call| callee(view, call) != Some("last_insert_id"))
+    view.below(around)
+        .any(|node| view.kind(node) == "field_identifier" && view.text(node) == "last_insert_id")
+        && calls(view, around)
+            .into_iter()
+            .all(|call| callee(view, call) != Some("last_insert_id"))
 }
 
 pub fn keeps_new_id(view: &View, around: u32, call: u32) -> bool {
@@ -144,7 +185,9 @@ pub fn keeps_new_id(view: &View, around: u32, call: u32) -> bool {
         return true;
     }
     let items = item_names(view, around);
-    new_ids(view, around, call).into_iter().any(|used| holds_both(view, around, used, &items))
+    new_ids(view, around, call)
+        .into_iter()
+        .any(|used| holds_both(view, around, used, &items))
 }
 
 fn given_to(view: &View, around: u32, used: u32) -> Option<u32> {
@@ -152,7 +195,9 @@ fn given_to(view: &View, around: u32, used: u32) -> Option<u32> {
     while let Some(outer) = view.parent(at).filter(|outer| *outer != around) {
         match view.kind(outer) {
             "arguments" | "macro_invocation" => {
-                return (view.kind(outer) == "macro_invocation").then_some(outer).or_else(|| view.parent(outer));
+                return (view.kind(outer) == "macro_invocation")
+                    .then_some(outer)
+                    .or_else(|| view.parent(outer));
             }
             "block" => return None,
             _ => at = outer,
@@ -162,13 +207,18 @@ fn given_to(view: &View, around: u32, used: u32) -> Option<u32> {
 }
 
 pub fn binds_new_id(view: &View, around: u32, call: u32) -> bool {
-    new_ids(view, around, call).into_iter().filter_map(|used| given_to(view, around, used)).any(|taken| {
-        let checked = view.kind(taken) == "macro_invocation" && view.text(taken).contains("query");
-        checked || matches!(callee(view, taken), Some("bind" | "eq" | "values")) || library(view, taken).is_some()
-    })
+    new_ids(view, around, call)
+        .into_iter()
+        .filter_map(|used| given_to(view, around, used))
+        .any(|taken| {
+            let checked = view.kind(taken) == "macro_invocation" && view.text(taken).contains("query");
+            checked || matches!(callee(view, taken), Some("bind" | "eq" | "values")) || library(view, taken).is_some()
+        })
 }
 
 pub fn new_id_given_to(view: &View, around: u32, call: u32) -> Vec<String> {
-    let taken = new_ids(view, around, call).into_iter().filter_map(|used| given_to(view, around, used));
+    let taken = new_ids(view, around, call)
+        .into_iter()
+        .filter_map(|used| given_to(view, around, used));
     taken.filter_map(|taken| called(view, taken)).collect()
 }

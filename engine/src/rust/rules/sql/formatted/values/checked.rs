@@ -7,16 +7,22 @@ const CHECKS: &[&str] = &["valid", "check", "ensure", "assert", "verif", "allow"
 
 const LOOKS_AT_LETTERS: &[&str] = &["chars", "bytes", "matches", "parse", "retain", "is_match"];
 
-const TELLS_LITTLE: &[&str] = &["is_empty", "is_some", "is_none", "is_ok", "is_err", "is_null", "is_dir", "is_file"];
+const TELLS_LITTLE: &[&str] = &[
+    "is_empty", "is_some", "is_none", "is_ok", "is_err", "is_null", "is_dir", "is_file",
+];
 
 const LEAVES: &[&str] = &["return", "continue", "break", "bail!", "panic!", "Err("];
 
 pub fn checked(view: &View, bindings: &Bindings, value: u32, call: u32) -> bool {
-    let Some(function) = outer_function(view, call) else { return false };
+    let Some(function) = outer_function(view, call) else {
+        return false;
+    };
     let mut subjects = Vec::new();
     paths(view, Some(bindings), value, STEPS, &mut subjects);
     let guard = Guard { view, subjects, call };
-    view.below(function).take_while(|node| *node < call).any(|node| guard.checks(node))
+    view.below(function)
+        .take_while(|node| *node < call)
+        .any(|node| guard.checks(node))
 }
 
 struct Guard<'v, 'f> {
@@ -43,7 +49,9 @@ impl Guard<'_, '_> {
         paths(self.view, None, node, STEPS, &mut read);
         read.iter().any(|path| {
             let whole = |subject: &&str| {
-                subject.strip_prefix(path).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+                subject
+                    .strip_prefix(path)
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
             };
             self.subjects.iter().any(whole)
         })
@@ -59,19 +67,31 @@ impl Guard<'_, '_> {
                 let text = view.text(*given);
                 text.contains("\\'") || (text.contains('"') && text.contains('\''))
             };
-            return if holds { given.first().is_some_and(quote) } else { given.iter().any(|given| self.reads(*given)) };
+            return if holds {
+                given.first().is_some_and(quote)
+            } else {
+                given.iter().any(|given| self.reads(*given))
+            };
         }
         if LOOKS_AT_LETTERS.contains(&name) || name.starts_with("parse_") || name == "from_str" {
             return holds || given.iter().any(|given| self.reads(*given));
         }
-        let asks = name.split('_').any(|word| CHECKS.iter().any(|part| word.starts_with(part)))
+        let asks = name
+            .split('_')
+            .any(|word| CHECKS.iter().any(|part| word.starts_with(part)))
             || (name.starts_with("is_") && !TELLS_LITTLE.contains(&name));
-        asks && if given.is_empty() { holds } else { given.iter().any(|given| self.reads(*given)) }
+        asks && if given.is_empty() {
+            holds
+        } else {
+            given.iter().any(|given| self.reads(*given))
+        }
     }
 
     fn compared(&self, node: u32) -> bool {
         let view = self.view;
-        let Some(condition) = view.field(node, "condition") else { return false };
+        let Some(condition) = view.field(node, "condition") else {
+            return false;
+        };
         let differs = view.below(condition).any(|inner| {
             view.nodes[inner as usize].marks == "!="
                 && view.children(inner).iter().any(|side| text(view, *side))
@@ -82,16 +102,23 @@ impl Guard<'_, '_> {
 
     fn listed(&self, node: u32, done: bool) -> bool {
         let view = self.view;
-        let Some(body) = view.field(node, "body") else { return false };
+        let Some(body) = view.field(node, "body") else {
+            return false;
+        };
         if !view.field(node, "value").is_some_and(|value| self.reads(value)) {
             return false;
         }
         let named = |arm: &u32| {
-            view.field(*arm, "pattern").is_some_and(|pattern| view.below(pattern).any(|inner| text(view, inner)))
+            view.field(*arm, "pattern")
+                .is_some_and(|pattern| view.below(pattern).any(|inner| text(view, inner)))
         };
         let arms = view.children(body);
         if !done {
-            return arms.iter().take_while(|arm| **arm < self.call).last().is_some_and(named);
+            return arms
+                .iter()
+                .take_while(|arm| **arm < self.call)
+                .last()
+                .is_some_and(named);
         }
         let mut others = arms.iter().filter(|arm| !named(arm)).peekable();
         others.peek().is_some() && arms.iter().any(named) && others.all(|arm| leaves(view, *arm))
@@ -111,7 +138,9 @@ fn paths<'f>(view: &View<'f>, bindings: Option<&Bindings>, node: u32, steps: usi
         "field_expression" | "self" => found.push(view.text(node)),
         "identifier" => {
             found.push(view.text(node));
-            let held = bindings.filter(|_| steps > 0).and_then(|bindings| bindings.resolve(node));
+            let held = bindings
+                .filter(|_| steps > 0)
+                .and_then(|bindings| bindings.resolve(node));
             let value = held.filter(|held| view.kind(held.holder) == "let_declaration");
             if let Some(value) = value.and_then(|held| view.field(held.holder, "value")) {
                 paths(view, bindings, value, steps - 1, found);

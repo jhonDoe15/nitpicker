@@ -5,15 +5,15 @@ mod attributes;
 mod calendars;
 mod calls;
 mod casts;
-mod circuit;
 mod catches;
+mod circuit;
 mod classes;
-mod concurrent;
-mod crypto;
-mod compare;
 mod comparators;
+mod compare;
+mod concurrent;
 mod constructors;
 mod cookies;
+mod crypto;
 mod dead;
 mod declared;
 mod dumb;
@@ -21,15 +21,15 @@ mod equality;
 mod expose;
 mod exposure;
 mod fields;
+mod floats;
+mod flow;
+mod folds;
+pub(super) mod formats;
 pub mod halts;
 mod handlers;
 mod held;
 mod idioms;
 mod inconsistent;
-mod floats;
-mod flow;
-mod folds;
-pub(super) mod formats;
 mod known;
 mod locals;
 mod lombok;
@@ -38,13 +38,13 @@ mod mutable;
 mod names;
 mod naming;
 mod nulls;
+mod observed;
 mod order;
-mod sequence;
+pub mod place;
 mod resources;
 mod returns;
+mod sequence;
 mod serial;
-pub mod place;
-mod observed;
 mod statements;
 mod stored_anywhere;
 mod stores;
@@ -120,17 +120,34 @@ pub struct Context<'a> {
 
 impl<'a> Context<'a> {
     /// The context of a file, with its type declarations and the bodies of its anonymous classes.
-    pub fn of(resolver: &'a Resolver<'a>, project: &'a JavaProject, elsewhere: &'a nulls::Elsewhere, selected: Option<Vec<String>>) -> (Self, Vec<Node<'a>>) {
+    pub fn of(
+        resolver: &'a Resolver<'a>,
+        project: &'a JavaProject,
+        elsewhere: &'a nulls::Elsewhere,
+        selected: Option<Vec<String>>,
+    ) -> (Self, Vec<Node<'a>>) {
         let file = resolver.file;
-        let line_starts = std::iter::once(0).chain(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1)).collect();
+        let line_starts = std::iter::once(0)
+            .chain(
+                file.text
+                    .bytes()
+                    .enumerate()
+                    .filter(|(_, byte)| *byte == b'\n')
+                    .map(|(at, _)| at + 1),
+            )
+            .collect();
         let mut declared = Vec::new();
         walk(file.tree.root_node(), |node| {
-            let unnamed = matches!(node.kind(), "object_creation_expression" | "enum_constant") && children(node).iter().any(|part| part.kind() == "class_body");
+            let unnamed = matches!(node.kind(), "object_creation_expression" | "enum_constant")
+                && children(node).iter().any(|part| part.kind() == "class_body");
             if TYPE_DECLARATIONS.contains(&node.kind()) || unnamed {
                 declared.push(node);
             }
         });
-        let classes = declared.iter().filter_map(|node| Some((resolver.scope.names.get(&node.id())?.clone(), *node))).collect();
+        let classes = declared
+            .iter()
+            .filter_map(|node| Some((resolver.scope.names.get(&node.id())?.clone(), *node)))
+            .collect();
         let context = Context {
             resolver,
             project,
@@ -164,46 +181,121 @@ impl<'a> Context<'a> {
 
     /// Whether a run restricted to some patterns asks for one of these.
     pub fn wants(&self, patterns: &[&str]) -> bool {
-        self.selected.as_ref().is_none_or(|names| names.iter().any(|name| patterns.contains(&name.as_str())))
+        self.selected
+            .as_ref()
+            .is_none_or(|names| names.iter().any(|name| patterns.contains(&name.as_str())))
     }
     pub fn compiled(&self) -> &crate::java::javac::Names<'a> {
-        self.compiled.get_or_init(|| crate::java::javac::Names::of(self.resolver, self.file.tree.root_node()))
+        self.compiled
+            .get_or_init(|| crate::java::javac::Names::of(self.resolver, self.file.tree.root_node()))
     }
 
     /// Reports a pattern with the name SpotBugs gives its place, such as the variable a method stores.
     pub fn report_named(&self, pattern: &'static str, at: Node, line: usize, message: String, symbol: String) {
-        let found = self.finding(pattern, at, line, message).map(|finding| Finding { symbol: Some(symbol), ..finding });
+        let found = self.finding(pattern, at, line, message).map(|finding| Finding {
+            symbol: Some(symbol),
+            ..finding
+        });
         self.out.borrow_mut().extend(found);
     }
     /// Reports a pattern for a field a method of the class `from` hands out, once the run tells that the field is
     /// exposed. `changeable` says whether the declared type of the field can be changed.
-    pub fn report_exposed(&self, pattern: &'static str, at: Node, line: usize, message: String, key: known::Key, from: &str, changeable: bool) {
-        let Some(finding) = self.finding(pattern, at, line, message) else { return };
-        self.waiting.borrow_mut().push(known::Waiting { finding, key, from: from.to_string(), changeable });
+    pub fn report_exposed(
+        &self,
+        pattern: &'static str,
+        at: Node,
+        line: usize,
+        message: String,
+        key: known::Key,
+        from: &str,
+        changeable: bool,
+    ) {
+        let Some(finding) = self.finding(pattern, at, line, message) else {
+            return;
+        };
+        self.waiting.borrow_mut().push(known::Waiting {
+            finding,
+            key,
+            from: from.to_string(),
+            changeable,
+        });
     }
     /// Reports a pattern with SpotBugs' priority and the place its SARIF report names: `kind:name`, see `place`.
-    pub fn report_placed(&self, pattern: &'static str, at: Node, line: usize, message: String, place: String, priority: u8) {
-        let found = self.finding(pattern, at, line, message).map(|finding| Finding { symbol: Some(place), priority: Some(priority), ..finding });
+    pub fn report_placed(
+        &self,
+        pattern: &'static str,
+        at: Node,
+        line: usize,
+        message: String,
+        place: String,
+        priority: u8,
+    ) {
+        let found = self.finding(pattern, at, line, message).map(|finding| Finding {
+            symbol: Some(place),
+            priority: Some(priority),
+            ..finding
+        });
         self.out.borrow_mut().extend(found);
     }
     /// Reports a pattern as `report_placed` does, with the values SpotBugs lists with its message.
-    pub fn report_listed(&self, pattern: &'static str, at: Node, line: usize, message: String, place: String, priority: u8, arguments: Vec<String>) {
-        let found = self.finding(pattern, at, line, message).map(|finding| Finding { symbol: Some(place), priority: Some(priority), arguments: Some(arguments), ..finding });
+    pub fn report_listed(
+        &self,
+        pattern: &'static str,
+        at: Node,
+        line: usize,
+        message: String,
+        place: String,
+        priority: u8,
+        arguments: Vec<String>,
+    ) {
+        let found = self.finding(pattern, at, line, message).map(|finding| Finding {
+            symbol: Some(place),
+            priority: Some(priority),
+            arguments: Some(arguments),
+            ..finding
+        });
         self.out.borrow_mut().extend(found);
     }
     /// A finding as `report_listed` makes it, kept back for the caller to decide its priority later.
-    pub fn finding_listed(&self, pattern: &'static str, at: Node, line: usize, message: String, place: String, arguments: Vec<String>) -> Option<Finding> {
-        self.finding(pattern, at, line, message).map(|finding| Finding { symbol: Some(place), arguments: Some(arguments), ..finding })
+    pub fn finding_listed(
+        &self,
+        pattern: &'static str,
+        at: Node,
+        line: usize,
+        message: String,
+        place: String,
+        arguments: Vec<String>,
+    ) -> Option<Finding> {
+        self.finding(pattern, at, line, message).map(|finding| Finding {
+            symbol: Some(place),
+            arguments: Some(arguments),
+            ..finding
+        })
     }
     /// Adds a finding made with `finding_listed`.
     pub fn push(&self, finding: Finding) {
         self.out.borrow_mut().push(finding);
     }
     fn finding(&self, pattern: &'static str, at: Node, line: usize, message: String) -> Option<Finding> {
-        if self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == pattern)) || self.suppressed(pattern, at) {
+        if self
+            .selected
+            .as_ref()
+            .is_some_and(|names| !names.iter().any(|name| name == pattern))
+            || self.suppressed(pattern, at)
+        {
             return None;
         }
-        Some(Finding { file: self.file.path.clone(), line, column: 1, rule: pattern.to_string(), message, symbol: None, priority: None, arguments: None, end: None })
+        Some(Finding {
+            file: self.file.path.clone(),
+            line,
+            column: 1,
+            rule: pattern.to_string(),
+            message,
+            symbol: None,
+            priority: None,
+            arguments: None,
+            end: None,
+        })
     }
     /// The line of a byte offset, from one.
     pub fn line_at(&self, offset: usize) -> usize {
@@ -281,7 +373,9 @@ impl FileRule for SpotBugs {
     /// Files under `--spotbugs-context-roots` (generated sources) are what SpotBugs reads as aux classes: parsed, typed
     /// and summarized for what their methods do, but not checked and not counted as reads or writes of fields.
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
-        let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let Some(project) = project.downcast_ref::<JavaProject>() else {
+            return;
+        };
         let scope = &FileScope::of(file);
         let resolver = &Resolver::new(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
@@ -298,7 +392,12 @@ impl FileRule for SpotBugs {
         }
         let audited = project.request.paths("--spotbugs-audit-classes");
         if !audited.is_empty() {
-            out.extend(crate::java::errorprone::processor_audit::rewritten_findings(file, scope, &audited, &project.index));
+            out.extend(crate::java::errorprone::processor_audit::rewritten_findings(
+                file,
+                scope,
+                &audited,
+                &project.index,
+            ));
         }
         for node in &declared {
             for detector in DETECTORS {
@@ -333,7 +432,8 @@ impl FileRule for SpotBugs {
             self.effects.wait(context.useless.take());
         }
         self.records.note(exposure::gather(&context), context.recorded.take());
-        self.known.note(calls::gather(&context), known::gather(&context), context.waiting.take());
+        self.known
+            .note(calls::gather(&context), known::gather(&context), context.waiting.take());
         if context.wants(attributes::PATTERNS) {
             let names = self.attributes.names(&project.index, &project.sources);
             self.attributes.note(attributes::gather(&context, names));
@@ -348,7 +448,12 @@ impl FileRule for SpotBugs {
         if let Some(project) = project.downcast_ref::<JavaProject>() {
             self.known.settle(&project.index, out);
             self.serial.settle(project, out);
-            self.attributes.settle(&project.index, &project.literals, || self.known.visits(&project.index), out);
+            self.attributes.settle(
+                &project.index,
+                &project.literals,
+                || self.known.visits(&project.index),
+                out,
+            );
             self.taint.settle(project, &self.elsewhere, out);
             self.effects.settle(project, out);
             self.floats.settle(out);

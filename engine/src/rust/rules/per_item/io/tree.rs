@@ -14,10 +14,14 @@ pub fn grown(view: &View, call: u32) -> Option<(Site, String)> {
         return None;
     }
     let around = looped(view, call, false).filter(|around| worth_it(view, *around, call))?;
-    let mut queries = calls(view, function).into_iter().filter_map(|inner| Some((inner, library(view, inner)?)));
+    let mut queries = calls(view, function)
+        .into_iter()
+        .filter_map(|inner| Some((inner, library(view, inner)?)));
     let (query, library) = queries.next().filter(|_| queries.next().is_none())?;
     let reads = statement(view, query, library) == Some(Statement::Lookup);
-    let alone = other_work(view, function, query).into_iter().all(|other| other.as_ref() == Some(&own));
+    let alone = other_work(view, function, query)
+        .into_iter()
+        .all(|other| other.as_ref() == Some(&own));
     let varying = varying_arguments(view, around, call);
     let keyed = parameters(view, function)
         .into_iter()

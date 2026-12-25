@@ -31,11 +31,11 @@
 //!   its statements. One finding per method and type, `may fail to close <type>`.
 //!
 //! Not followed: initializer blocks and field initializers (a method of its own for SpotBugs).
-use crate::java::helpers::arguments;
 use super::super::{Context, names, place};
 use super::flow::{Event, Keys, Resource, leaks};
 use crate::engine::source::{ancestor, named_children, parent, walk};
 use crate::java::flow::cfg::{self, Cfg, Exit, unwrap};
+use crate::java::helpers::arguments;
 use crate::java::types::model::flag;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -43,7 +43,12 @@ use tree_sitter::Node;
 
 pub const PATTERNS: &[&str] = &["OS_OPEN_STREAM", "ODR_OPEN_DATABASE_RESOURCE"];
 
-const BASES: &[&str] = &["java.io.InputStream", "java.io.OutputStream", "java.io.Reader", "java.io.Writer"];
+const BASES: &[&str] = &[
+    "java.io.InputStream",
+    "java.io.OutputStream",
+    "java.io.Reader",
+    "java.io.Writer",
+];
 const ZIP: &str = "java.util.zip.ZipFile";
 const MEMORY: &[&str] = &[
     "java.io.ByteArrayInputStream",
@@ -67,7 +72,11 @@ const FILES: &[(&str, &str)] = &[
     ("newByteChannel", "java.nio.channels.SeekableByteChannel"),
 ];
 const CONNECTION: &str = "java.sql.Connection";
-const DATABASE: &[(&str, &str)] = &[("createStatement", "Statement"), ("prepareStatement", "PreparedStatement"), ("prepareCall", "PreparedStatement")];
+const DATABASE: &[(&str, &str)] = &[
+    ("createStatement", "Statement"),
+    ("prepareStatement", "PreparedStatement"),
+    ("prepareCall", "PreparedStatement"),
+];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
@@ -94,7 +103,11 @@ fn created(context: &Context, creation: Node) -> Option<String> {
 
 /// The kind of stream a class is: its base class, or `ZipFile`.
 fn kind_of_class(context: &Context, name: &str) -> Option<&'static str> {
-    BASES.iter().copied().chain([ZIP]).find(|base| is_a(context, name, base))
+    BASES
+        .iter()
+        .copied()
+        .chain([ZIP])
+        .find(|base| is_a(context, name, base))
 }
 
 fn memory(context: &Context, name: &str) -> bool {
@@ -117,7 +130,8 @@ fn database(context: &Context, call: Node) -> Option<&'static str> {
     let called = context.resolver.resolve_call(call)?;
     if name == "getConnection" {
         let owner = called.declaring.as_str();
-        return (owner == "java.sql.DriverManager" || is_a(context, owner, "javax.sql.DataSource")).then_some("Connection");
+        return (owner == "java.sql.DriverManager" || is_a(context, owner, "javax.sql.DataSource"))
+            .then_some("Connection");
     }
     let shown = DATABASE.iter().find(|(method, _)| *method == name)?.1;
     is_a(context, &called.declaring, CONNECTION).then_some(shown)
@@ -139,9 +153,8 @@ fn holder(node: Node) -> Node {
 impl Streams {
     fn opened_here(&self, context: &Context, step: Node) -> bool {
         match (self.mode, step.kind()) {
-            (Mode::Stream, "object_creation_expression") => {
-                created(context, step).is_some_and(|class| kind_of_class(context, &class).is_some() && !memory(context, &class))
-            }
+            (Mode::Stream, "object_creation_expression") => created(context, step)
+                .is_some_and(|class| kind_of_class(context, &class).is_some() && !memory(context, &class)),
             (Mode::Stream, "method_invocation") => factory(context, step).is_some(),
             (Mode::Database, "method_invocation") => database(context, step).is_some(),
             _ => false,
@@ -152,7 +165,9 @@ impl Streams {
     fn objects(&self, context: &Context, keys: &Keys, node: Node) -> Vec<String> {
         let node = unwrap(node);
         if node.kind() == "ternary_expression" {
-            let arms = ["consequence", "alternative"].into_iter().filter_map(|field| node.child_by_field_name(field));
+            let arms = ["consequence", "alternative"]
+                .into_iter()
+                .filter_map(|field| node.child_by_field_name(field));
             let mut found: Vec<String> = arms.flat_map(|arm| self.objects(context, keys, arm)).collect();
             found.push(keys.of(context, node));
             return found;
@@ -161,22 +176,33 @@ impl Streams {
     }
 
     fn handed(&self, context: &Context, keys: &Keys, node: Node) -> Vec<Event> {
-        self.objects(context, keys, node).into_iter().map(Event::Close).collect()
+        self.objects(context, keys, node)
+            .into_iter()
+            .map(Event::Close)
+            .collect()
     }
 
     /// Whether a stream given to a constructor comes from outside the method, or is a memory stream.
     fn borrowed(&self, context: &Context, keys: &Keys, arg: Node) -> bool {
         let arg = unwrap(arg);
         match arg.kind() {
-            "ternary_expression" => ["consequence", "alternative"].into_iter().filter_map(|field| arg.child_by_field_name(field)).any(|arm| self.borrowed(context, keys, arm)),
+            "ternary_expression" => ["consequence", "alternative"]
+                .into_iter()
+                .filter_map(|field| arg.child_by_field_name(field))
+                .any(|arm| self.borrowed(context, keys, arm)),
             "identifier" => match context.resolver.binding(arg, context.text(arg)) {
-                Some(crate::java::types::expr::Binding::Field(_, declaring, field)) => field.flags & flag::STATIC == 0 || declaring.name == "java.lang.System",
+                Some(crate::java::types::expr::Binding::Field(_, declaring, field)) => {
+                    field.flags & flag::STATIC == 0 || declaring.name == "java.lang.System"
+                }
                 _ => {
                     let key = keys.of(context, arg);
                     key.starts_with("local:") || key.starts_with("field:") || self.quiet.borrow().contains(&key)
                 }
             },
-            "field_access" => match arg.child_by_field_name("object").and_then(|object| context.resolver.receiver(object)) {
+            "field_access" => match arg
+                .child_by_field_name("object")
+                .and_then(|object| context.resolver.receiver(object))
+            {
                 Some(crate::java::types::expr::Receiver::Static(class)) => class == "java.lang.System",
                 _ => true,
             },
@@ -187,7 +213,10 @@ impl Streams {
     /// The stream arguments of a constructor: those its parameter types say are streams.
     fn stream_arguments<'t>(&self, context: &Context, creation: Node<'t>) -> Vec<Node<'t>> {
         let listed = arguments(creation);
-        let formals = context.resolver.resolve_constructor(creation).map(|call| call.method.parameters);
+        let formals = context
+            .resolver
+            .resolve_constructor(creation)
+            .map(|call| call.method.parameters);
         listed
             .into_iter()
             .enumerate()
@@ -206,7 +235,10 @@ impl Streams {
         let class = created(context, step);
         let own = keys.of(context, holder(step));
         let Some(class) = class.filter(|class| kind_of_class(context, class).is_some()) else {
-            return arguments(step).into_iter().flat_map(|arg| self.handed(context, keys, arg)).collect();
+            return arguments(step)
+                .into_iter()
+                .flat_map(|arg| self.handed(context, keys, arg))
+                .collect();
         };
         if memory(context, &class) {
             self.quiet.borrow_mut().insert(own);
@@ -217,11 +249,25 @@ impl Streams {
             self.quiet.borrow_mut().insert(own);
             return Vec::new();
         }
-        let inner: Vec<String> = streams.iter().flat_map(|arg| self.objects(context, keys, *arg)).filter(|key| opened.iter().any(|object| !object.is_empty() && keys.covers(key, object))).collect();
+        let inner: Vec<String> = streams
+            .iter()
+            .flat_map(|arg| self.objects(context, keys, *arg))
+            .filter(|key| {
+                opened
+                    .iter()
+                    .any(|object| !object.is_empty() && keys.covers(key, object))
+            })
+            .collect();
         if inner.is_empty() {
             return vec![Event::Open(own)];
         }
-        inner.into_iter().map(|inner| Event::Wrap { inner, outer: own.clone() }).collect()
+        inner
+            .into_iter()
+            .map(|inner| Event::Wrap {
+                inner,
+                outer: own.clone(),
+            })
+            .collect()
     }
 }
 
@@ -242,7 +288,10 @@ impl Resource for Streams {
         match step.kind() {
             "object_creation_expression" => match self.mode {
                 Mode::Stream => self.creation(context, step, keys, opened),
-                Mode::Database => arguments(step).into_iter().flat_map(|arg| self.handed(context, keys, arg)).collect(),
+                Mode::Database => arguments(step)
+                    .into_iter()
+                    .flat_map(|arg| self.handed(context, keys, arg))
+                    .collect(),
             },
             "method_invocation" => {
                 let mut events = Vec::new();
@@ -256,18 +305,31 @@ impl Resource for Streams {
                     }
                 }
                 // `getChannel()` hands the stream over to the channel it returns.
-                let closing = arguments(step).is_empty() && step.child_by_field_name("name").is_some_and(|name| matches!(context.text(name), "close" | "getChannel"));
+                let closing = arguments(step).is_empty()
+                    && step
+                        .child_by_field_name("name")
+                        .is_some_and(|name| matches!(context.text(name), "close" | "getChannel"));
                 match object {
                     Some(object) if closing => events.push(Event::Close(keys.of(context, object))),
-                    _ => events.extend(arguments(step).into_iter().flat_map(|arg| self.handed(context, keys, arg))),
+                    _ => events.extend(
+                        arguments(step)
+                            .into_iter()
+                            .flat_map(|arg| self.handed(context, keys, arg)),
+                    ),
                 }
                 events
             }
-            "explicit_constructor_invocation" if super::super::hardened() => arguments(step).into_iter().flat_map(|arg| self.handed(context, keys, arg)).collect(),
+            "explicit_constructor_invocation" if super::super::hardened() => arguments(step)
+                .into_iter()
+                .flat_map(|arg| self.handed(context, keys, arg))
+                .collect(),
             "assignment_expression" => {
                 let left = step.child_by_field_name("left").map(unwrap);
                 let stored = left.is_some_and(|left| match left.kind() {
-                    "identifier" => !matches!(context.resolver.binding(left, context.text(left)), Some(crate::java::types::expr::Binding::Local(_))),
+                    "identifier" => !matches!(
+                        context.resolver.binding(left, context.text(left)),
+                        Some(crate::java::types::expr::Binding::Local(_))
+                    ),
                     _ => true,
                 });
                 match step.child_by_field_name("right") {
@@ -275,12 +337,28 @@ impl Resource for Streams {
                     _ => Vec::new(),
                 }
             }
-            "return_statement" => named_children(step).into_iter().find(|part| !part.kind().ends_with("comment")).map(|value| self.handed(context, keys, value)).unwrap_or_default(),
-            "resource" => step.child_by_field_name("value").map(|value| self.handed(context, keys, value)).unwrap_or_default(),
+            "return_statement" => named_children(step)
+                .into_iter()
+                .find(|part| !part.kind().ends_with("comment"))
+                .map(|value| self.handed(context, keys, value))
+                .unwrap_or_default(),
+            "resource" => step
+                .child_by_field_name("value")
+                .map(|value| self.handed(context, keys, value))
+                .unwrap_or_default(),
             "identifier" if parent(step).is_some_and(|up| up.kind() == "resource") => self.handed(context, keys, step),
             "array_creation_expression" => {
-                let listed = named_children(step).into_iter().find(|part| part.kind() == "array_initializer");
-                listed.map(|listed| named_children(listed).into_iter().flat_map(|element| self.handed(context, keys, element)).collect()).unwrap_or_default()
+                let listed = named_children(step)
+                    .into_iter()
+                    .find(|part| part.kind() == "array_initializer");
+                listed
+                    .map(|listed| {
+                        named_children(listed)
+                            .into_iter()
+                            .flat_map(|element| self.handed(context, keys, element))
+                            .collect()
+                    })
+                    .unwrap_or_default()
             }
             _ => Vec::new(),
         }
@@ -290,8 +368,13 @@ impl Resource for Streams {
         if test.kind() != "binary_expression" {
             return None;
         }
-        let operator = test.child_by_field_name("operator").map(|operator| context.text(operator))?;
-        let (left, right) = (unwrap(test.child_by_field_name("left")?), unwrap(test.child_by_field_name("right")?));
+        let operator = test
+            .child_by_field_name("operator")
+            .map(|operator| context.text(operator))?;
+        let (left, right) = (
+            unwrap(test.child_by_field_name("left")?),
+            unwrap(test.child_by_field_name("right")?),
+        );
         let value = match (left.kind(), right.kind()) {
             ("null_literal", _) => right,
             (_, "null_literal") => left,
@@ -314,11 +397,13 @@ fn order(graph: &Cfg) -> Vec<usize> {
     let mut deferred: VecDeque<usize> = VecDeque::new();
     let mut found = Vec::new();
     seen[0] = true;
-    while let Some(block) = queue.pop_front().or_else(|| loop {
-        let next = deferred.pop_front()?;
-        if !seen[next] {
-            seen[next] = true;
-            break Some(next);
+    while let Some(block) = queue.pop_front().or_else(|| {
+        loop {
+            let next = deferred.pop_front()?;
+            if !seen[next] {
+                seen[next] = true;
+                break Some(next);
+            }
         }
     }) {
         found.push(block);
@@ -328,7 +413,11 @@ fn order(graph: &Cfg) -> Vec<usize> {
             Exit::Jump(to) => vec![*to],
             Exit::Branch(_, holds, fails) => vec![*fails, *holds],
             Exit::Any(all) => {
-                let looped = all.len() == 2 && graph.blocks[all[0]].steps.first().is_some_and(|step| step.kind() == "enhanced_for_statement");
+                let looped = all.len() == 2
+                    && graph.blocks[all[0]]
+                        .steps
+                        .first()
+                        .is_some_and(|step| step.kind() == "enhanced_for_statement");
                 if looped { vec![all[1], all[0]] } else { all.clone() }
             }
         };
@@ -357,22 +446,35 @@ fn through(graph: &Cfg, mut block: usize) -> usize {
 /// The line javac gives a `new` or a call: that of its statement (of a variable, of its name), or of the last
 /// call that finished before it.
 pub(super) fn line_of(context: &Context, site: Node) -> usize {
-    let call_line = |call: Node| call.child_by_field_name("arguments").map_or_else(|| context.line(call), |list| context.line(list));
+    let call_line = |call: Node| {
+        call.child_by_field_name("arguments")
+            .map_or_else(|| context.line(call), |list| context.line(list))
+    };
     if site.kind() == "method_invocation" {
         return call_line(site);
     }
-    const STATEMENTS: &[&str] = &["local_variable_declaration", "expression_statement", "return_statement", "resource"];
-    let Some(statement) = ancestor(site, STATEMENTS) else { return context.line(site) };
+    const STATEMENTS: &[&str] = &[
+        "local_variable_declaration",
+        "expression_statement",
+        "return_statement",
+        "resource",
+    ];
+    let Some(statement) = ancestor(site, STATEMENTS) else {
+        return context.line(site);
+    };
     let start = match statement.kind() {
         "local_variable_declaration" => {
-            let declarator = ancestor(site, &["variable_declarator"]).and_then(|declarator| declarator.child_by_field_name("name"));
+            let declarator =
+                ancestor(site, &["variable_declarator"]).and_then(|declarator| declarator.child_by_field_name("name"));
             declarator.map_or_else(|| context.line(statement), |name| context.line(name))
         }
-        "resource" => statement.child_by_field_name("name").map_or_else(|| context.line(statement), |name| context.line(name)),
+        "resource" => statement
+            .child_by_field_name("name")
+            .map_or_else(|| context.line(statement), |name| context.line(name)),
         "expression_statement" => match named_children(statement).into_iter().next() {
-            Some(expression) if expression.kind() == "assignment_expression" => {
-                expression.child_by_field_name("operator").map_or_else(|| context.line(expression), |operator| context.line(operator))
-            }
+            Some(expression) if expression.kind() == "assignment_expression" => expression
+                .child_by_field_name("operator")
+                .map_or_else(|| context.line(expression), |operator| context.line(operator)),
             Some(expression) if expression.kind() == "method_invocation" => call_line(expression),
             _ => context.line(statement),
         },
@@ -381,7 +483,10 @@ pub(super) fn line_of(context: &Context, site: Node) -> usize {
     let mut last: Option<(usize, usize)> = None;
     walk(statement, |node| {
         let earlier = node.kind() == "method_invocation" && node.end_byte() <= site.start_byte();
-        let outside = || ancestor(node, &["lambda_expression", "class_body"]).is_none_or(|inside| inside.start_byte() < statement.start_byte());
+        let outside = || {
+            ancestor(node, &["lambda_expression", "class_body"])
+                .is_none_or(|inside| inside.start_byte() < statement.start_byte())
+        };
         if earlier && last.is_none_or(|(end, _)| node.end_byte() >= end) && outside() {
             last = Some((node.end_byte(), call_line(node)));
         }
@@ -400,22 +505,39 @@ pub(super) fn ranks(graph: &Cfg, sites: &[Node]) -> Vec<usize> {
             position += 1;
         }
     }
-    sites.iter().map(|site| first.get(&site.id()).copied().unwrap_or(usize::MAX)).collect()
+    sites
+        .iter()
+        .map(|site| first.get(&site.id()).copied().unwrap_or(usize::MAX))
+        .collect()
 }
 
 pub fn open(context: &Context) {
     for body in super::bodies(context) {
         let text = context.text(body);
-        if !["new", "getResourceAsStream", "getConnection", "createStatement", "prepare"].iter().any(|word| text.contains(word)) {
+        if ![
+            "new",
+            "getResourceAsStream",
+            "getConnection",
+            "createStatement",
+            "prepare",
+        ]
+        .iter()
+        .any(|word| text.contains(word))
+        {
             continue;
         }
-        let Some(label) = names::around(context, body) else { continue };
+        let Some(label) = names::around(context, body) else {
+            continue;
+        };
         let graph = cfg::build_with(context.file, body, &|_| Vec::new(), true);
         for (mode, pattern) in [(Mode::Stream, PATTERNS[0]), (Mode::Database, PATTERNS[1])] {
             if !context.wants(&[pattern]) {
                 continue;
             }
-            let resource = Streams { mode, quiet: RefCell::new(HashSet::new()) };
+            let resource = Streams {
+                mode,
+                quiet: RefCell::new(HashSet::new()),
+            };
             let found = leaks(context, &graph, &resource);
             let rank = ranks(&graph, &found.sites);
             let mut chosen: HashMap<String, usize> = HashMap::new();
@@ -446,7 +568,9 @@ pub fn open(context: &Context) {
 /// The kind of the stream a site stands for now: that of the outermost `new` or call.
 fn outermost(context: &Context, at: Node) -> Option<String> {
     match at.kind() {
-        "object_creation_expression" => created(context, at).and_then(|class| kind_of_class(context, &class)).map(str::to_string),
+        "object_creation_expression" => created(context, at)
+            .and_then(|class| kind_of_class(context, &class))
+            .map(str::to_string),
         _ => factory(context, at).map(str::to_string),
     }
 }

@@ -4,9 +4,23 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 const OPENS: &[&str] = &["unwrap", "expect", "unwrap_or_default"];
-const KEEPS: &[&str] = &["as_ref", "as_mut", "as_deref", "as_deref_mut", "clone", "borrow", "to_owned", "by_ref"];
+const KEEPS: &[&str] = &[
+    "as_ref",
+    "as_mut",
+    "as_deref",
+    "as_deref_mut",
+    "clone",
+    "borrow",
+    "to_owned",
+    "by_ref",
+];
 const MAYBE: &[&str] = &["Option", "Result"];
-const HOLDS: &[&str] = &["actix_web::web::Data", "axum::extract::State", "axum::extract::Extension", "axum::Extension"];
+const HOLDS: &[&str] = &[
+    "actix_web::web::Data",
+    "axum::extract::State",
+    "axum::extract::Extension",
+    "axum::Extension",
+];
 
 #[derive(Default)]
 pub struct Index<'f> {
@@ -35,13 +49,17 @@ fn first_argument(kind: &str) -> Option<&str> {
 
 fn open(kind: &str) -> Option<&str> {
     let kind = kind.trim_start_matches('&').trim();
-    (MAYBE.contains(&base(kind)) || HOLDS.contains(&head(kind))).then(|| first_argument(kind)).flatten()
+    (MAYBE.contains(&base(kind)) || HOLDS.contains(&head(kind)))
+        .then(|| first_argument(kind))
+        .flatten()
 }
 
 fn named(kind: &str) -> &str {
     let mut at = kind;
     while HOLDS.contains(&head(at)) {
-        let Some(inner) = first_argument(at.trim_start_matches('&')) else { break };
+        let Some(inner) = first_argument(at.trim_start_matches('&')) else {
+            break;
+        };
         at = inner;
     }
     head(at)
@@ -50,17 +68,29 @@ fn named(kind: &str) -> &str {
 fn behind(kind: &str) -> Option<&str> {
     let named = named(kind);
     let bounds = named.strip_prefix(BEHIND).or_else(|| named.strip_prefix("impl "))?;
-    Some(bounds.trim_start_matches('(').split(['+', '<', ')']).next().unwrap_or_default().trim())
+    Some(
+        bounds
+            .trim_start_matches('(')
+            .split(['+', '<', ')'])
+            .next()
+            .unwrap_or_default()
+            .trim(),
+    )
 }
 
 impl<'f> Index<'f> {
     pub fn of(files: impl Iterator<Item = &'f Arc<Facts>>) -> Index<'f> {
         let mut index = Index::default();
         for facts in files {
+            index.fields.extend(
+                facts
+                    .fields
+                    .iter()
+                    .map(|((on, name), kind)| ((on.as_str(), name.as_str()), kind.as_str())),
+            );
             index
-                .fields
-                .extend(facts.fields.iter().map(|((on, name), kind)| ((on.as_str(), name.as_str()), kind.as_str())));
-            index.returns.extend(facts.returns.iter().map(|(key, kind)| (key.as_str(), kind.as_str())));
+                .returns
+                .extend(facts.returns.iter().map(|(key, kind)| (key.as_str(), kind.as_str())));
             for key in &facts.declared {
                 if !index.declared.insert(key) {
                     index.twice.insert(key);

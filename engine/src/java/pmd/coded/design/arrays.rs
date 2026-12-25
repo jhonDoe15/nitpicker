@@ -15,17 +15,24 @@ pub fn array_is_stored_directly(ctx: &Ctx, out: &mut Vec<Hit>) {
         if (private && allow_private) || ctx.kid(method, "Block").is_none() {
             continue;
         }
-        let Some(list) = ctx.kid(method, "FormalParameters") else { continue };
+        let Some(list) = ctx.kid(method, "FormalParameters") else {
+            continue;
+        };
         for formal in ctx.kids_named(list, "FormalParameter") {
             if !matches!(ctx.type_of(formal), Some(Type::Array(_))) {
                 continue;
             }
-            let Some(variable) = ctx.kid(formal, "VariableId") else { continue };
+            let Some(variable) = ctx.kid(formal, "VariableId") else {
+                continue;
+            };
             for &usage in ctx.usages().of_variable(variable) {
                 if ctx.text(usage, "AccessType") == "WRITE" {
                     break;
                 }
-                let Some(assignment) = ctx.parent(usage).filter(|parent| ctx.is(*parent, "AssignmentExpression")) else {
+                let Some(assignment) = ctx
+                    .parent(usage)
+                    .filter(|parent| ctx.is(*parent, "AssignmentExpression"))
+                else {
                     continue;
                 };
                 if ctx.nth(assignment, 1) == Some(usage) && field_of_this_instance(ctx, ctx.nth(assignment, 0)) {
@@ -43,7 +50,9 @@ fn zero_length(ctx: &Ctx, expression: u32) -> bool {
         "ArrayAllocation" => match ctx.kid(expression, "ArrayInitializer") {
             Some(initializer) => initializer_length(initializer),
             None => {
-                let dimensions = ctx.kid(expression, "ArrayType").and_then(|kind| ctx.kid(kind, "ArrayDimensions"));
+                let dimensions = ctx
+                    .kid(expression, "ArrayType")
+                    .and_then(|kind| ctx.kid(kind, "ArrayDimensions"));
                 let last = dimensions.and_then(|dimensions| ctx.kids(dimensions).last().copied());
                 last.filter(|last| ctx.is(*last, "ArrayDimExpr"))
                     .and_then(|last| ctx.kids(last).last().copied())
@@ -55,7 +64,9 @@ fn zero_length(ctx: &Ctx, expression: u32) -> bool {
 }
 
 fn empty_constant(ctx: &Ctx, access: u32) -> bool {
-    let Some(Symbol::Declared(variable)) = symbol(ctx, access) else { return false };
+    let Some(Symbol::Declared(variable)) = symbol(ctx, access) else {
+        return false;
+    };
     let initializer = ctx.parent(variable).and_then(|declarator| ctx.nth(declarator, 1));
     ctx.flag(variable, "Final") && initializer.is_some_and(|initializer| zero_length(ctx, initializer))
 }

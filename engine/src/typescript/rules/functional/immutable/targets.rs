@@ -1,9 +1,9 @@
 //! What the rule visits (functions and signatures, variable declarators, class properties) and the compiler node
 //! typescript-estree maps each checked ESTree node to: the node `getTypeImmutabilityOfNode` reads `.type` from, or
 //! asks the type of.
-use crate::typescript::rules::support::nodes::is_function;
 use super::shapes::{Data, NodeRef, is_error_type};
 use super::{Cache, Found, below, rate, readonly_suggestion};
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
@@ -24,7 +24,10 @@ const FUNCTIONS: [&str; 9] = [
 
 fn node_ref(handle: &str) -> Option<NodeRef> {
     let (index, _, path) = parse_handle(handle)?;
-    Some(NodeRef { path: Rc::from(path), index })
+    Some(NodeRef {
+        path: Rc::from(path),
+        index,
+    })
 }
 
 fn compiler_node(types: &mut Types, compiler_kind: Option<u32>, node: Node) -> Option<NodeRef> {
@@ -34,12 +37,26 @@ fn compiler_node(types: &mut Types, compiler_kind: Option<u32>, node: Node) -> O
 
 fn child(types: &mut Types, node: &NodeRef, name: &str) -> Option<NodeRef> {
     let table = types.table_of(&node.path)?;
-    table.child(node.index, name).map(|index| NodeRef { path: Rc::clone(&node.path), index })
+    table.child(node.index, name).map(|index| NodeRef {
+        path: Rc::clone(&node.path),
+        index,
+    })
 }
 
 fn listed(types: &mut Types, node: &NodeRef, name: &str) -> Vec<Option<NodeRef>> {
-    let Some(table) = types.table_of(&node.path) else { return Vec::new() };
-    table.listed(node.index, name).into_iter().map(|index| Some(NodeRef { path: Rc::clone(&node.path), index })).collect()
+    let Some(table) = types.table_of(&node.path) else {
+        return Vec::new();
+    };
+    table
+        .listed(node.index, name)
+        .into_iter()
+        .map(|index| {
+            Some(NodeRef {
+                path: Rc::clone(&node.path),
+                index,
+            })
+        })
+        .collect()
 }
 
 /// A parameter of a function: its `Parameter`, or that node's name for an identifier or a binding pattern.
@@ -53,10 +70,20 @@ fn parameter_node(types: &mut Types, parameter: Node, outer: Node) -> Option<Nod
 
 /// An element of a declarator's binding pattern: the `BindingElement`, or its name for an identifier or a pattern
 /// in an array pattern.
-fn element_node(types: &mut Types, pattern: &NodeRef, position: usize, element: Node, in_array: bool) -> Option<NodeRef> {
+fn element_node(
+    types: &mut Types,
+    pattern: &NodeRef,
+    position: usize,
+    element: Node,
+    in_array: bool,
+) -> Option<NodeRef> {
     let binding = listed(types, pattern, "elements").into_iter().nth(position).flatten()?;
     let named = in_array && matches!(element.kind(), "Identifier" | "ObjectPattern" | "ArrayPattern");
-    if named { child(types, &binding, "name") } else { Some(binding) }
+    if named {
+        child(types, &binding, "name")
+    } else {
+        Some(binding)
+    }
 }
 
 /// `getTypeImmutabilityOfNode`: the node's `.type` when it has one, else its type with the base constraint.
@@ -75,7 +102,15 @@ fn immutability_at(types: &mut Types, cache: &mut Cache, node: Option<NodeRef>) 
             types.refuse("ErrorType encountered.");
             return None;
         }
-        return Some(rate(types, cache, Data { kind, node: Some(written) }, false));
+        return Some(rate(
+            types,
+            cache,
+            Data {
+                kind,
+                node: Some(written),
+            },
+            false,
+        ));
     }
     let handle = types.table_of(&node.path)?.handle(node.index, &node.path);
     let Some(found) = types.type_of(&handle) else {
@@ -110,17 +145,28 @@ pub fn visit(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec<F
 }
 
 fn is_guarded_parameter(function: Node, parameter: Node) -> bool {
-    let Some(predicate) = function.node("returnType").and_then(|annotation| annotation.node("typeAnnotation")).filter(|predicate| predicate.is("TSTypePredicate")) else {
+    let Some(predicate) = function
+        .node("returnType")
+        .and_then(|annotation| annotation.node("typeAnnotation"))
+        .filter(|predicate| predicate.is("TSTypePredicate"))
+    else {
         return false;
     };
-    let name = predicate.node("parameterName").filter(|name| name.is("Identifier")).and_then(|name| name.text("name"));
+    let name = predicate
+        .node("parameterName")
+        .filter(|name| name.is("Identifier"))
+        .and_then(|name| name.text("name"));
     parameter.is("Identifier") && name.is_some() && parameter.text("name") == name
 }
 
 fn function(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec<Found>) {
     for parameter in node.nodes("params") {
         let property = parameter.is("TSParameterProperty");
-        let actual = if property { parameter.node("parameter") } else { Some(parameter) };
+        let actual = if property {
+            parameter.node("parameter")
+        } else {
+            Some(parameter)
+        };
         let Some(actual) = actual else { continue };
         if property && !parameter.flag("readonly") {
             found.push(readonly_suggestion(parameter, actual));
@@ -130,7 +176,9 @@ fn function(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec<Fo
             continue;
         }
         let target = parameter_node(types, actual, parameter);
-        let Some(immutability) = immutability_at(types, cache, target) else { return };
+        let Some(immutability) = immutability_at(types, cache, target) else {
+            return;
+        };
         found.extend(below("Parameter", immutability, actual));
     }
     return_type(types, cache, node, found);
@@ -142,8 +190,12 @@ fn function_compiler_kind(node: Node) -> u32 {
         "ArrowFunctionExpression" => return kind::ARROW_FUNCTION,
         _ => {}
     }
-    let Some(parent) = node.parent().filter(|parent| parent.node("value") == Some(node)) else { return kind::FUNCTION_EXPRESSION };
-    let method = parent.is("MethodDefinition") || parent.is("TSAbstractMethodDefinition") || (parent.is("Property") && (parent.flag("method") || parent.text("kind").as_deref() != Some("init")));
+    let Some(parent) = node.parent().filter(|parent| parent.node("value") == Some(node)) else {
+        return kind::FUNCTION_EXPRESSION;
+    };
+    let method = parent.is("MethodDefinition")
+        || parent.is("TSAbstractMethodDefinition")
+        || (parent.is("Property") && (parent.flag("method") || parent.text("kind").as_deref() != Some("init")));
     if !method {
         return kind::FUNCTION_EXPRESSION;
     }
@@ -162,7 +214,9 @@ fn return_type(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec
         && !written.is("TSTypePredicate")
     {
         let target = compiler_node(types, None, written);
-        let Some(immutability) = immutability_at(types, cache, target) else { return };
+        let Some(immutability) = immutability_at(types, cache, target) else {
+            return;
+        };
         found.extend(below("Return type", immutability, annotation));
         return;
     }
@@ -173,7 +227,10 @@ fn return_type(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec
         types.refuse("no compiler node for a function");
         return;
     };
-    let handle = types.table_of(&declared.path).map(|table| table.handle(declared.index, &declared.path)).unwrap_or_default();
+    let handle = types
+        .table_of(&declared.path)
+        .map(|table| table.handle(declared.index, &declared.path))
+        .unwrap_or_default();
     let Some(function_type) = types.type_of(&handle) else {
         types.refuse("a function has no type");
         return;
@@ -187,7 +244,15 @@ fn return_type(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec
         types.refuse("ErrorType encountered.");
         return;
     }
-    let immutability = rate(types, cache, Data { kind: returned[0].clone(), node: None }, true);
+    let immutability = rate(
+        types,
+        cache,
+        Data {
+            kind: returned[0].clone(),
+            node: None,
+        },
+        true,
+    );
     if types.refused.is_some() {
         return;
     }
@@ -206,21 +271,32 @@ fn variable(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec<Fo
         }
         return;
     }
-    let (what, holder) = if property { ("Property", Some(node)) } else { ("Variable", node.node("id")) };
+    let (what, holder) = if property {
+        ("Property", Some(node))
+    } else {
+        ("Variable", node.node("id"))
+    };
     let Some(holder) = holder else { return };
     let declared = if property {
         compiler_node(types, Some(kind::PROPERTY_DECLARATION), node)
     } else {
-        compiler_node(types, Some(kind::VARIABLE_DECLARATION), node).and_then(|declaration| child(types, &declaration, "name"))
+        compiler_node(types, Some(kind::VARIABLE_DECLARATION), node)
+            .and_then(|declaration| child(types, &declaration, "name"))
     };
     let pattern = holder.is("ArrayPattern") || holder.is("ObjectPattern");
     if !pattern {
-        let Some(immutability) = immutability_at(types, cache, declared) else { return };
+        let Some(immutability) = immutability_at(types, cache, declared) else {
+            return;
+        };
         found.extend(below(what, immutability, holder));
         return;
     }
     let in_array = holder.is("ArrayPattern");
-    let elements = if in_array { holder.list("elements") } else { holder.list("properties") };
+    let elements = if in_array {
+        holder.list("elements")
+    } else {
+        holder.list("properties")
+    };
     let Some(declared) = declared else {
         types.refuse("no compiler node for a binding pattern");
         return;
@@ -228,7 +304,9 @@ fn variable(types: &mut Types, cache: &mut Cache, node: Node, found: &mut Vec<Fo
     for (position, element) in elements.into_iter().enumerate() {
         let Some(element) = element else { continue };
         let target = element_node(types, &declared, position, element, in_array);
-        let Some(immutability) = immutability_at(types, cache, target) else { return };
+        let Some(immutability) = immutability_at(types, cache, target) else {
+            return;
+        };
         found.extend(below(what, immutability, element));
     }
 }

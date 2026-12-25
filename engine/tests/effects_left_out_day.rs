@@ -11,8 +11,16 @@ use std::time::Duration;
 
 const RULE: &str = "LastDayLeftOut";
 const FOLDER: &str = "left_out_day";
-const OFFICE: Cases = Cases { folder: FOLDER, package: "office", name: "office" };
-const SHOP: Cases = Cases { folder: FOLDER, package: "shop", name: "shop" };
+const OFFICE: Cases = Cases {
+    folder: FOLDER,
+    package: "office",
+    name: "office",
+};
+const SHOP: Cases = Cases {
+    folder: FOLDER,
+    package: "shop",
+    name: "shop",
+};
 
 fn office() -> &'static [Value] {
     static ROWS: OnceLock<Vec<Value>> = OnceLock::new();
@@ -66,7 +74,9 @@ fn nothing_else_in_the_shop_is_reported() {
 fn facts(method: &str) -> Value {
     let of_method = |row: &&Value| row["rule"] == RULE && row["method"] == method;
     let found: Vec<&Value> = office().iter().filter(of_method).collect();
-    let [row] = found[..] else { panic!("{method}: {found:?}") };
+    let [row] = found[..] else {
+        panic!("{method}: {found:?}")
+    };
     json!({ "value": row["value"], "reason": row["reason"], "detail": row["detail"] })
 }
 
@@ -138,7 +148,9 @@ fn grown(name: &str, methods: &str) -> (usize, Duration) {
 
 /// The day is replaced or kept by each of `count` conditions, which doubles the paths each time.
 fn reassigned(count: usize) -> String {
-    let steps: String = (0..count).map(|at| format!("if (flags[{at}]) {{ end = end == null ? to : end; }}\n")).collect();
+    let steps: String = (0..count)
+        .map(|at| format!("if (flags[{at}]) {{ end = end == null ? to : end; }}\n"))
+        .collect();
     format!(
         "public List<Sale> sold(LocalDate from, LocalDate to, boolean[] flags) {{\nLocalDate end = to;\n{steps}{QUERY}\n}}"
     )

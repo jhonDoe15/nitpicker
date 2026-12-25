@@ -6,8 +6,10 @@ fn is_statement(node: Option<Node>) -> bool {
 }
 
 fn is_only_assigned(node: Node, parent: Node) -> bool {
-    let assigns =
-        matches!(parent.kind(), "AssignmentExpression" | "ForInStatement" | "ForOfStatement" | "AssignmentPattern");
+    let assigns = matches!(
+        parent.kind(),
+        "AssignmentExpression" | "ForInStatement" | "ForOfStatement" | "AssignmentPattern"
+    );
     if !assigns || parent.node("left") != Some(node) {
         return false;
     }
@@ -43,22 +45,31 @@ pub fn is_write(node: Node) -> bool {
         }
 }
 
-const CASTS: [&str; 5] =
-    ["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression", "ChainExpression"];
+const CASTS: [&str; 5] = [
+    "TSAsExpression",
+    "TSTypeAssertion",
+    "TSNonNullExpression",
+    "TSSatisfiesExpression",
+    "ChainExpression",
+];
 
 /// The expression without the casts around it: `this` of `(this as unknown as Row)`.
 pub fn bare(expression: Node) -> Node {
     let inside = |node: &Node<'_>| node.node("expression").is_some() && CASTS.contains(&node.kind());
-    std::iter::successors(Some(expression), |node| if inside(node) { node.node("expression") } else { None })
-        .last()
-        .unwrap_or(expression)
+    std::iter::successors(Some(expression), |node| {
+        if inside(node) { node.node("expression") } else { None }
+    })
+    .last()
+    .unwrap_or(expression)
 }
 
 const WHOLE_OBJECT_METHODS: [&str; 5] = ["assign", "entries", "getOwnPropertyNames", "keys", "values"];
 
 /// `Object.keys(this)`, `JSON.stringify(this)` and the like, which read every field.
 pub fn reads_whole_arguments(call: Node) -> bool {
-    let Some(callee) = call.node("callee") else { return false };
+    let Some(callee) = call.node("callee") else {
+        return false;
+    };
     let owner = callee.node("object").and_then(|object| object.name());
     let method = callee.node("property").and_then(|property| property.name());
     match (owner.as_deref(), method.as_deref()) {

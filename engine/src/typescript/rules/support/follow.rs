@@ -15,7 +15,10 @@ pub struct Followed<Key, Answer> {
 
 impl<Key, Answer> Default for Followed<Key, Answer> {
     fn default() -> Self {
-        Followed { on_the_way: RefCell::default(), known: RefCell::default() }
+        Followed {
+            on_the_way: RefCell::default(),
+            known: RefCell::default(),
+        }
     }
 }
 

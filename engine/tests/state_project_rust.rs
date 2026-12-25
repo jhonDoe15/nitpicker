@@ -46,10 +46,22 @@ fn what_cannot_be_listed_opens_the_field() {
         ("fn f<C>(a: &mut C) { a.balance = 1; }", "unknown-receiver"),
         ("fn f(a: &mut Account) { change(&mut a.balance); }", "borrowed"),
         ("fn f(a: &mut Account) { set!(a.balance, 1); }", "unrecognised"),
-        ("fn f(a: &mut Account) { assert!({ a.balance = 1; true }); }", "unrecognised"),
-        ("fn f() { let all = vec![Account { balance: 1, notes: vec![], owner: 0, hidden: 0 }]; }", "unrecognised"),
-        ("static TOP: Account = Account { balance: 1, notes: Vec::new(), owner: 0, hidden: 0 };", "unrecognised"),
-        ("macro_rules! reset { ($a:ident) => { $a.balance = 0 }; }", "unrecognised"),
+        (
+            "fn f(a: &mut Account) { assert!({ a.balance = 1; true }); }",
+            "unrecognised",
+        ),
+        (
+            "fn f() { let all = vec![Account { balance: 1, notes: vec![], owner: 0, hidden: 0 }]; }",
+            "unrecognised",
+        ),
+        (
+            "static TOP: Account = Account { balance: 1, notes: Vec::new(), owner: 0, hidden: 0 };",
+            "unrecognised",
+        ),
+        (
+            "macro_rules! reset { ($a:ident) => { $a.balance = 0 }; }",
+            "unrecognised",
+        ),
     ];
     for (other, reason) in cases {
         assert_eq!(open_after(other, "balance"), json!(reason), "{other}");
@@ -98,12 +110,18 @@ impl Account { fn new() -> Self { Self { balance: 0 } } }";
 fn published_unread_and_defaults() {
     let found = rust(&[("account.rs", ACCOUNT)], &["--published=account.rs"]);
     assert_eq!(found.field("Account", "balance")["open"], json!("visible"));
-    let found = rust(&[("account.rs", ACCOUNT), ("view.kt", "balance = 1")], &["--other=view.kt"]);
+    let found = rust(
+        &[("account.rs", ACCOUNT), ("view.kt", "balance = 1")],
+        &["--other=view.kt"],
+    );
     assert_eq!(found.field("Account", "balance")["open"], json!("visible"));
     assert_eq!(found.field("Account", "owner")["open"], json!("never-written"));
     let derived = "#[derive(Default)] pub struct Account { pub balance: u8 }";
     let found = rust(&[("account.rs", derived)], &[]);
-    assert_eq!(found.writes("Account", "balance")[0]["value"]["class"], json!("default"));
+    assert_eq!(
+        found.writes("Account", "balance")[0]["value"]["class"],
+        json!("default")
+    );
 }
 
 #[test]
@@ -118,7 +136,10 @@ fn writes_hidden_in_patterns_and_macros_open_the_field() {
     ] {
         assert_eq!(open_after(other, "balance"), json!("unrecognised"), "{other}");
     }
-    assert_eq!(open_after("fn f(a: &mut Account) { assert!(a.notes.pop().is_some()); }", "notes"), "unrecognised");
+    assert_eq!(
+        open_after("fn f(a: &mut Account) { assert!(a.notes.pop().is_some()); }", "notes"),
+        "unrecognised"
+    );
 }
 
 #[test]

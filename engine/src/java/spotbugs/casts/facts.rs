@@ -45,7 +45,15 @@ pub struct Fact {
 
 impl Fact {
     pub fn new(kind: Type, origin: Origin) -> Fact {
-        Fact { kind, arguments: None, exact: false, origin, holder: None, callee: None, to_array: false }
+        Fact {
+            kind,
+            arguments: None,
+            exact: false,
+            origin,
+            holder: None,
+            callee: None,
+            to_array: false,
+        }
     }
     pub fn null() -> Fact {
         Fact::new(Type::Null, Origin::Other)
@@ -63,10 +71,20 @@ pub fn declared(context: &Context, generic: &Type, origin: Origin) -> Option<Fac
         return None;
     }
     let arguments = match generic {
-        Type::Class(_, given) if !given.is_empty() => Some(format!("<{}>", given.iter().map(|one| printed(context, one)).collect::<Vec<_>>().join(","))),
+        Type::Class(_, given) if !given.is_empty() => Some(format!(
+            "<{}>",
+            given
+                .iter()
+                .map(|one| printed(context, one))
+                .collect::<Vec<_>>()
+                .join(",")
+        )),
         _ => None,
     };
-    Some(Fact { arguments, ..Fact::new(kind, origin) })
+    Some(Fact {
+        arguments,
+        ..Fact::new(kind, origin)
+    })
 }
 
 /// A type the way SpotBugs prints a generic signature: binary names, `?`, `? extends`, no spaces between arguments.
@@ -77,7 +95,14 @@ pub fn printed(context: &Context, kind: &Type) -> String {
             if given.is_empty() {
                 return base;
             }
-            format!("{base}<{}>", given.iter().map(|one| printed(context, one)).collect::<Vec<_>>().join(","))
+            format!(
+                "{base}<{}>",
+                given
+                    .iter()
+                    .map(|one| printed(context, one))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            )
         }
         Type::Array(element) => format!("{}[]", printed(context, element)),
         Type::Variable(name) => name.clone(),
@@ -96,7 +121,9 @@ pub fn interface(context: &Context, name: &str) -> bool {
 pub fn subtype(context: &Context, kind: &Type, of: &Type) -> bool {
     match (kind, of) {
         (_, Type::Class(name, _)) if name == OBJECT => true,
-        (Type::Array(_), Type::Class(name, _)) => matches!(name.as_str(), "java.lang.Cloneable" | "java.io.Serializable"),
+        (Type::Array(_), Type::Class(name, _)) => {
+            matches!(name.as_str(), "java.lang.Cloneable" | "java.io.Serializable")
+        }
         (Type::Array(element), Type::Array(target)) => match (element.as_ref(), target.as_ref()) {
             (Type::Primitive(a), Type::Primitive(b)) => a == b,
             (Type::Primitive(_), _) | (_, Type::Primitive(_)) => false,
@@ -116,13 +143,18 @@ fn lowest(context: &Context, a: &Type, b: &Type) -> Type {
     if subtype(context, b, a) {
         return a.clone();
     }
-    let (Type::Class(left, _), Type::Class(right, _)) = (a, b) else { return Type::class(OBJECT) };
+    let (Type::Class(left, _), Type::Class(right, _)) = (a, b) else {
+        return Type::class(OBJECT);
+    };
     if interface(context, left) || interface(context, right) {
         let shared = context.resolver.shared(a, b).erased();
         return Type::class(shared.name().split('&').next().unwrap_or(OBJECT));
     }
     let above = context.resolver.index.superclasses(left);
-    above.into_iter().find(|class| context.resolver.index.is_subtype(right, class)).map_or_else(|| Type::class(OBJECT), |class| Type::class(&class))
+    above
+        .into_iter()
+        .find(|class| context.resolver.index.is_subtype(right, class))
+        .map_or_else(|| Type::class(OBJECT), |class| Type::class(&class))
 }
 
 /// The fact where two paths meet. A known null takes the other side's type; one class keeps the type and stays
@@ -134,19 +166,37 @@ pub fn merge(context: &Context, a: &Fact, b: &Fact) -> Fact {
     }
     if a.kind == Type::Null || b.kind == Type::Null {
         let known = if a.kind == Type::Null { b } else { a };
-        return Fact { origin: Origin::Merged, ..known.clone() };
+        return Fact {
+            origin: Origin::Merged,
+            ..known.clone()
+        };
     }
     let same = a.origin == b.origin && a.holder == b.holder;
     let origin = if same { a.origin } else { Origin::Merged };
     if a.kind == b.kind {
-        let arguments = if a.arguments == b.arguments { a.arguments.clone() } else { None };
+        let arguments = if a.arguments == b.arguments {
+            a.arguments.clone()
+        } else {
+            None
+        };
         let callee = if a.callee == b.callee { a.callee.clone() } else { None };
         let holder = if a.holder == b.holder { a.holder.clone() } else { None };
-        return Fact { kind: a.kind.clone(), arguments, exact: (a.exact || b.exact) && a.kind != Type::class(OBJECT), origin, holder, callee, to_array: a.to_array && b.to_array };
+        return Fact {
+            kind: a.kind.clone(),
+            arguments,
+            exact: (a.exact || b.exact) && a.kind != Type::class(OBJECT),
+            origin,
+            holder,
+            callee,
+            to_array: a.to_array && b.to_array,
+        };
     }
     let kept = same && a.holder.is_some();
     let holder = if kept { a.holder.clone() } else { None };
-    Fact { holder, ..Fact::new(lowest(context, &a.kind, &b.kind), origin) }
+    Fact {
+        holder,
+        ..Fact::new(lowest(context, &a.kind, &b.kind), origin)
+    }
 }
 
 /// The value of a catch parameter: SpotBugs types it by what the `try` body can throw that the clause catches,
@@ -156,12 +206,28 @@ pub fn caught(context: &Context, parameter: Node) -> Option<Fact> {
     let clause = crate::engine::source::parent(parameter)?;
     let statement = crate::engine::source::parent(clause)?;
     let listed = |clause: Node| -> Vec<Type> {
-        let parameter = children(clause).into_iter().find(|part| part.kind() == "catch_formal_parameter");
-        let types = parameter.and_then(|parameter| children(parameter).into_iter().find(|part| part.kind() == "catch_type"));
-        types.map(named_children).unwrap_or_default().into_iter().filter_map(|written| context.resolver.type_node(written)).map(|kind| kind.erased()).collect()
+        let parameter = children(clause)
+            .into_iter()
+            .find(|part| part.kind() == "catch_formal_parameter");
+        let types =
+            parameter.and_then(|parameter| children(parameter).into_iter().find(|part| part.kind() == "catch_type"));
+        types
+            .map(named_children)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|written| context.resolver.type_node(written))
+            .map(|kind| kind.erased())
+            .collect()
     };
-    let clauses: Vec<Node> = children(statement).into_iter().filter(|part| part.kind() == "catch_clause").collect();
-    let earlier: Vec<Type> = clauses.iter().take_while(|other| other.id() != clause.id()).flat_map(|other| listed(*other)).collect();
+    let clauses: Vec<Node> = children(statement)
+        .into_iter()
+        .filter(|part| part.kind() == "catch_clause")
+        .collect();
+    let earlier: Vec<Type> = clauses
+        .iter()
+        .take_while(|other| other.id() != clause.id())
+        .flat_map(|other| listed(*other))
+        .collect();
     let mut thrown = thrown(context, statement.child_by_field_name("body")?);
     thrown.extend([Type::class(RUNTIME), Type::class(ERROR)]);
     let mut kinds: Vec<Type> = Vec::new();
@@ -175,7 +241,10 @@ pub fn caught(context: &Context, parameter: Node) -> Option<Fact> {
             } else {
                 None
             };
-            let Some(found) = found.filter(|found| !earlier.iter().any(|before| subtype(context, found, before))) else { continue };
+            let Some(found) = found.filter(|found| !earlier.iter().any(|before| subtype(context, found, before)))
+            else {
+                continue;
+            };
             if !kinds.contains(&found) {
                 kinds.push(found);
             }
@@ -191,13 +260,23 @@ pub fn caught(context: &Context, parameter: Node) -> Option<Fact> {
 fn thrown(context: &Context, body: Node) -> Vec<Type> {
     let mut found = Vec::new();
     walk(body, |node| {
-        if ancestor(node, &["lambda_expression", "class_body"]).is_some_and(|nested| nested.start_byte() >= body.start_byte()) {
+        if ancestor(node, &["lambda_expression", "class_body"])
+            .is_some_and(|nested| nested.start_byte() >= body.start_byte())
+        {
             return;
         }
         let listed = match node.kind() {
             "method_invocation" => context.resolver.call_throws(node).unwrap_or_default(),
-            "object_creation_expression" => context.resolver.resolve_constructor(node).map(|call| call.method.throws.iter().map(Type::erased).collect()).unwrap_or_default(),
-            "throw_statement" => node.named_child(0).and_then(|thrown| context.resolver.type_of(thrown)).map(|kind| vec![kind.erased()]).unwrap_or_default(),
+            "object_creation_expression" => context
+                .resolver
+                .resolve_constructor(node)
+                .map(|call| call.method.throws.iter().map(Type::erased).collect())
+                .unwrap_or_default(),
+            "throw_statement" => node
+                .named_child(0)
+                .and_then(|thrown| context.resolver.type_of(thrown))
+                .map(|kind| vec![kind.erased()])
+                .unwrap_or_default(),
             _ => Vec::new(),
         };
         for kind in listed {

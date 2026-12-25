@@ -28,5 +28,9 @@ impl Facts<'_, '_, '_> {
 pub(super) const UNDEFINED: u32 = type_flags::UNDEFINED | type_flags::VOID;
 
 pub(super) fn members(types: &mut Types, kind: &Type) -> Vec<Type> {
-    if kind.flags & type_flags::UNION == 0 { vec![kind.clone()] } else { types.parts(kind).to_vec() }
+    if kind.flags & type_flags::UNION == 0 {
+        vec![kind.clone()]
+    } else {
+        types.parts(kind).to_vec()
+    }
 }

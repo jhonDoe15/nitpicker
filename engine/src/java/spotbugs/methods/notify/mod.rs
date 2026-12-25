@@ -6,10 +6,10 @@
 use super::super::classes::lines;
 use super::super::statements::{member_label, own_nodes};
 use super::super::{Context, lombok, names, place};
-use code::{Code, Op};
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::scope::TYPE_DECLARATIONS;
+use code::{Code, Op};
 use tree_sitter::Node;
 
 mod captures;
@@ -61,15 +61,35 @@ fn holds_monitor(context: &Context, node: Node) -> bool {
 }
 
 fn report(context: &Context, ops: &[Op], synchronized: bool, label: Option<String>) {
-    let (Some(call), Some(label)) = (naked(ops, synchronized), label) else { return };
+    let (Some(call), Some(label)) = (naked(ops, synchronized), label) else {
+        return;
+    };
     let message = format!("Naked notify in {label}");
-    context.report_listed(PATTERN, call, context.line(call), message, place::function(&label), 2, vec![label]);
+    context.report_listed(
+        PATTERN,
+        call,
+        context.line(call),
+        message,
+        place::function(&label),
+        2,
+        vec![label],
+    );
 }
 
-fn body_code<'a>(context: &Context<'a>, is_static: bool, body: Option<Node<'a>>, returns: bool, locked: bool) -> Vec<Op<'a>> {
+fn body_code<'a>(
+    context: &Context<'a>,
+    is_static: bool,
+    body: Option<Node<'a>>,
+    returns: bool,
+    locked: bool,
+) -> Vec<Op<'a>> {
     let mut code = Code::new(context, is_static);
     if let Some(body) = body {
-        if locked { code.guarded(None, Some(body)) } else { code.statement(body) }
+        if locked {
+            code.guarded(None, Some(body))
+        } else {
+            code.statement(body)
+        }
         if returns && ends::completes(context, body) {
             code.push(Op::Return);
         }
@@ -83,7 +103,10 @@ fn constructor_code<'a>(context: &Context<'a>, members: &[Node<'a>], constructor
     let mut code = Code::new(context, false);
     let body = constructor.and_then(|constructor| constructor.child_by_field_name("body"));
     let statements: Vec<Node> = body.map(named_children).unwrap_or_default();
-    let explicit = statements.first().copied().filter(|first| first.kind() == "explicit_constructor_invocation");
+    let explicit = statements
+        .first()
+        .copied()
+        .filter(|first| first.kind() == "explicit_constructor_invocation");
     match explicit {
         Some(first) => code.statement(first),
         None => code.ops.extend([Op::Load, Op::Other]),
@@ -93,7 +116,10 @@ fn constructor_code<'a>(context: &Context<'a>, members: &[Node<'a>], constructor
             match member.kind() {
                 "block" => code.statement(*member),
                 "field_declaration" if !has_modifier(*member, "static") => {
-                    for value in declarators(*member).into_iter().filter_map(|declarator| declarator.child_by_field_name("value")) {
+                    for value in declarators(*member)
+                        .into_iter()
+                        .filter_map(|declarator| declarator.child_by_field_name("value"))
+                    {
                         code.push(Op::Load);
                         code.value(value);
                         code.push(Op::Other);
@@ -103,7 +129,10 @@ fn constructor_code<'a>(context: &Context<'a>, members: &[Node<'a>], constructor
             }
         }
     }
-    statements.into_iter().skip(usize::from(explicit.is_some())).for_each(|statement| code.statement(statement));
+    statements
+        .into_iter()
+        .skip(usize::from(explicit.is_some()))
+        .for_each(|statement| code.statement(statement));
     if body.is_none_or(|body| ends::completes(context, body)) {
         code.push(Op::Return);
     }
@@ -114,10 +143,19 @@ pub fn check<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(&[PATTERN]) || !holds_monitor(context, class) {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { return };
-    let Some(body) = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body")) else { return };
+    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+        return;
+    };
+    let Some(body) = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
+    else {
+        return;
+    };
     let members = place::members(body);
-    let initialized = members.iter().any(|member| member.kind() == "block" && holds_monitor(context, *member));
+    let initialized = members
+        .iter()
+        .any(|member| member.kind() == "block" && holds_monitor(context, *member));
     let mut constructors = 0;
     for member in &members {
         let member = *member;
@@ -128,19 +166,37 @@ pub fn check<'a>(context: &Context<'a>, class: Node<'a>) {
         match member.kind() {
             "method_declaration" if holds_monitor(context, member) => {
                 let synchronized = has_modifier(member, "synchronized");
-                let void = member.child_by_field_name("type").is_some_and(|kind| kind.kind() == "void_type");
+                let void = member
+                    .child_by_field_name("type")
+                    .is_some_and(|kind| kind.kind() == "void_type");
                 let locked = lombok::annotated(context, member, "Synchronized");
-                let ops = body_code(context, has_modifier(member, "static"), member.child_by_field_name("body"), void, locked);
+                let ops = body_code(
+                    context,
+                    has_modifier(member, "static"),
+                    member.child_by_field_name("body"),
+                    void,
+                    locked,
+                );
                 report(context, &ops, synchronized, label());
             }
             "constructor_declaration" | "compact_constructor_declaration" => {
                 constructors += 1;
                 if initialized || holds_monitor(context, member) {
-                    report(context, &constructor_code(context, &members, Some(member)), false, label());
+                    report(
+                        context,
+                        &constructor_code(context, &members, Some(member)),
+                        false,
+                        label(),
+                    );
                 }
             }
             "static_initializer" if holds_monitor(context, member) => {
-                report(context, &body_code(context, true, member.named_child(0), true, false), false, label());
+                report(
+                    context,
+                    &body_code(context, true, member.named_child(0), true, false),
+                    false,
+                    label(),
+                );
             }
             _ => {}
         }
@@ -163,7 +219,9 @@ fn lambdas<'a>(context: &Context<'a>, member: Node<'a>, is_static: bool) {
     own_nodes(member, &mut nodes, &mut lambdas);
     while let Some(lambda) = lambdas.pop() {
         own_nodes(lambda, &mut nodes, &mut lambdas);
-        let body = lambda.child_by_field_name("body").filter(|body| body.kind() == "block" && holds_monitor(context, *body));
+        let body = lambda
+            .child_by_field_name("body")
+            .filter(|body| body.kind() == "block" && holds_monitor(context, *body));
         if let Some(body) = body {
             let ops = body_code(context, is_static, Some(body), true, false);
             report(context, &ops, false, names::lambda(context, lambda));

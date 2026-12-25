@@ -29,7 +29,12 @@ fn reported(name: &str, files: &[(&str, &str)]) -> Vec<(String, u64)> {
         .as_array()
         .expect("findings")
         .iter()
-        .map(|it| (it["file"].as_str().expect("file").to_string(), it["line"].as_u64().expect("line")))
+        .map(|it| {
+            (
+                it["file"].as_str().expect("file").to_string(),
+                it["line"].as_u64().expect("line"),
+            )
+        })
         .collect()
 }
 
@@ -69,7 +74,10 @@ fn types_tests_bridges_pickers_and_other_packages_are_left_alone() {
             ("src/bridge.ts", bridge),
             ("src/picker.tsx", picker),
             ("src/a.test.ts", DAYJS),
-            ("src/b.ts", "import pg from 'got-extra';\nimport local from './dayjs';\n"),
+            (
+                "src/b.ts",
+                "import pg from 'got-extra';\nimport local from './dayjs';\n",
+            ),
             ("other/package.json", "{}"),
             ("other/c.ts", DAYJS),
         ],
@@ -99,7 +107,11 @@ fn java_and_rust_libraries_are_grouped_by_job() {
 fn a_rust_module_of_the_crate_is_not_a_library() {
     let found = reported(
         "local",
-        &[("src/a.rs", "use chrono::Utc;\n"), ("src/b.rs", "use time::now;\n"), ("src/time.rs", "pub fn now() {}\n")],
+        &[
+            ("src/a.rs", "use chrono::Utc;\n"),
+            ("src/b.rs", "use time::now;\n"),
+            ("src/time.rs", "pub fn now() {}\n"),
+        ],
     );
     assert_eq!(found, []);
 }
@@ -148,5 +160,13 @@ fn re_exports_grouped_use_lists_and_renames_are_read() {
             ("src/d.rs", "use isahc as http;\n"),
         ],
     );
-    assert_eq!(found, [at("src/c.rs", 1), at("src/c.ts", 1), at("src/d.rs", 1), at("src/d.ts", 1)]);
+    assert_eq!(
+        found,
+        [
+            at("src/c.rs", 1),
+            at("src/c.ts", 1),
+            at("src/d.rs", 1),
+            at("src/d.ts", 1)
+        ]
+    );
 }

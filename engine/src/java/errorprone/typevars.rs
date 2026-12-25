@@ -9,11 +9,22 @@ use crate::java::helpers::has_modifier;
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
 
-const SCOPES: &[&str] = &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration", "method_declaration", "constructor_declaration"];
+const SCOPES: &[&str] = &[
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+    "method_declaration",
+    "constructor_declaration",
+];
 
 fn upper_camel(term: &str) -> String {
     let mut letters = term.chars();
-    letters.next().map(|first| first.to_ascii_uppercase().to_string() + letters.as_str()).unwrap_or_default()
+    letters
+        .next()
+        .map(|first| first.to_ascii_uppercase().to_string() + letters.as_str())
+        .unwrap_or_default()
 }
 
 /// The classification `TypeParameterNamingClassification.classify` gives: whether the name is valid, and whether it ends in T without being UpperCamelCase.
@@ -22,7 +33,12 @@ pub fn valid_name(name: &str) -> bool {
     if letters.next().is_some_and(|first| first.is_ascii_uppercase()) && letters.all(|rest| rest.is_ascii_digit()) {
         return true;
     }
-    name.ends_with('T') && lowercase_terms(name).iter().map(|term| upper_camel(term)).collect::<String>() == name
+    name.ends_with('T')
+        && lowercase_terms(name)
+            .iter()
+            .map(|term| upper_camel(term))
+            .collect::<String>()
+            == name
 }
 
 /// A name ending in T that is not UpperCamelCase gets no suggestion of the form `FooT`.
@@ -34,7 +50,11 @@ pub fn followed_with_t(identifier: &str) -> String {
     let letters: Vec<char> = identifier.chars().collect();
     if letters.len() > 2 && letters[0] == 'T' && letters[1].is_ascii_uppercase() && letters[2].is_ascii_lowercase() {
         let rest: String = letters[1..].iter().collect();
-        return lowercase_terms(&rest).iter().map(|term| upper_camel(term)).collect::<String>() + "T";
+        return lowercase_terms(&rest)
+            .iter()
+            .map(|term| upper_camel(term))
+            .collect::<String>()
+            + "T";
     }
     let terms = lowercase_terms(identifier);
     if let [only] = terms.as_slice() {
@@ -43,31 +63,52 @@ pub fn followed_with_t(identifier: &str) -> String {
         }
     }
     if terms.last().is_some_and(|last| last == "type") {
-        return terms[..terms.len() - 1].iter().map(|term| upper_camel(term)).collect::<String>() + "T";
+        return terms[..terms.len() - 1]
+            .iter()
+            .map(|term| upper_camel(term))
+            .collect::<String>()
+            + "T";
     }
     format!("{identifier}T")
 }
 
 fn parameter_names(context: &Context, declaration: Node) -> Vec<String> {
-    let list = declaration.child_by_field_name("type_parameters").or_else(|| children(declaration).into_iter().find(|child| child.kind() == "type_parameters"));
+    let list = declaration.child_by_field_name("type_parameters").or_else(|| {
+        children(declaration)
+            .into_iter()
+            .find(|child| child.kind() == "type_parameters")
+    });
     let parameters = list.map(children).unwrap_or_default();
     parameters
         .into_iter()
         .filter(|parameter| parameter.kind() == "type_parameter")
-        .filter_map(|parameter| children(parameter).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")))
+        .filter_map(|parameter| {
+            children(parameter)
+                .into_iter()
+                .find(|part| matches!(part.kind(), "type_identifier" | "identifier"))
+        })
         .map(|name| context.text(name).to_string())
         .collect()
 }
 
 /// Static as javac's symbol has it: declared so, or a type that is implicitly.
 fn is_interface(declaration: Node) -> bool {
-    matches!(declaration.kind(), "interface_declaration" | "annotation_type_declaration")
+    matches!(
+        declaration.kind(),
+        "interface_declaration" | "annotation_type_declaration"
+    )
 }
 
 /// javac's `isStatic`: declared static, implicitly static, or a class that is a member of an interface.
 fn is_static(declaration: Node) -> bool {
-    let in_interface = declaration.kind() != "method_declaration" && parent(declaration).and_then(parent).is_some_and(is_interface);
-    has_modifier(declaration, "static") || in_interface || matches!(declaration.kind(), "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration")
+    let in_interface =
+        declaration.kind() != "method_declaration" && parent(declaration).and_then(parent).is_some_and(is_interface);
+    has_modifier(declaration, "static")
+        || in_interface
+        || matches!(
+            declaration.kind(),
+            "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration"
+        )
 }
 
 /// The type variables of the declaration and of every declaration around it that its code can still use, outermost first.
@@ -102,7 +143,9 @@ fn first_letter_replacement(name: &str, in_scope: &[String]) -> String {
     let mut name = name;
     let digits = name.len() - name.trim_end_matches(|letter: char| letter.is_ascii_digit()).len();
     if digits > 0 && digits < name.len() {
-        number = name[name.len() - digits..].parse::<usize>().map_or(2, |given| given + 1);
+        number = name[name.len() - digits..]
+            .parse::<usize>()
+            .map_or(2, |given| given + 1);
         name = &name[..name.len() - digits];
     }
     let mut replacement = String::new();
@@ -129,10 +172,21 @@ fn first_letter_replacement(name: &str, in_scope: &[String]) -> String {
 }
 
 pub fn single_letter(context: &Context, owner: Node, name: &str) -> String {
-    let first = lowercase_terms(name).first().and_then(|term| term.chars().next()).or_else(|| name.chars().next()).unwrap_or('T').to_ascii_uppercase();
+    let first = lowercase_terms(name)
+        .first()
+        .and_then(|term| term.chars().next())
+        .or_else(|| name.chars().next())
+        .unwrap_or('T')
+        .to_ascii_uppercase();
     let in_scope = enclosing_variables(context, owner);
-    let clashes = in_scope.iter().any(|variable| variable.starts_with(first) && !valid_name(variable));
-    if clashes { first_letter_replacement(name, &in_scope) } else { first.to_string() }
+    let clashes = in_scope
+        .iter()
+        .any(|variable| variable.starts_with(first) && !valid_name(variable));
+    if clashes {
+        first_letter_replacement(name, &in_scope)
+    } else {
+        first.to_string()
+    }
 }
 
 /// `SuggestedFixes.renameTypeParameter`: the declaration, every use in its owner, and its `@param <T>` in the owner's doc comment.
@@ -148,7 +202,11 @@ pub fn rename(context: &Context, owner: Node, parameter: Node, name: &str, repla
     });
     if let Some((comment, doc)) = doc_of(context, owner) {
         doc.visit(&mut |tree, _| {
-            let generic = comment.text[..tree.pos].iter().rev().find(|letter| !super::doc::is_space(**letter)) == Some(&'<');
+            let generic = comment.text[..tree.pos]
+                .iter()
+                .rev()
+                .find(|letter| !super::doc::is_space(**letter))
+                == Some(&'<');
             if tree.kind == Kind::Identifier && tree.name == name && generic {
                 if let (Some(from), Some(to)) = (comment.source_pos(tree.pos), comment.source_pos(tree.end)) {
                     fix = std::mem::take(&mut fix).and(from, to, replacement);

@@ -33,11 +33,15 @@ fn number(part: &str) -> Option<u64> {
 
 fn identifiers(text: &str) -> bool {
     !text.is_empty()
-        && text.chars().all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '.')
+        && text
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '.')
 }
 
 fn partial(text: &str) -> Option<Partial> {
-    let (core, build) = text.split_once('+').map_or((text, None), |(core, build)| (core, Some(build)));
+    let (core, build) = text
+        .split_once('+')
+        .map_or((text, None), |(core, build)| (core, Some(build)));
     if build.is_some_and(|build| !identifiers(build)) {
         return None;
     }
@@ -69,7 +73,12 @@ fn partial(text: &str) -> Option<Partial> {
     } else {
         (values[0], values[1], values[2], prerelease.is_some())
     };
-    Some(Partial { version, major, minor, patch })
+    Some(Partial {
+        version,
+        major,
+        minor,
+        patch,
+    })
 }
 
 fn bumped(version: Version, field: u8) -> Version {
@@ -87,7 +96,15 @@ fn pre(version: Version) -> Version {
 type Comparator = (&'static str, Version);
 
 fn comparators(operator: &str, text: &str, found: &mut Vec<Comparator>) -> bool {
-    let Some(Partial { version, major, minor, patch }) = partial(text) else { return false };
+    let Some(Partial {
+        version,
+        major,
+        minor,
+        patch,
+    }) = partial(text)
+    else {
+        return false;
+    };
     if wild(&major) {
         if operator == "<" || operator == ">" {
             found.push(("<", (0, 0, 0, false)));
@@ -96,7 +113,10 @@ fn comparators(operator: &str, text: &str, found: &mut Vec<Comparator>) -> bool 
     }
     let loose = wild(&minor) || wild(&patch);
     match operator {
-        "~" => found.extend([(">=", version), ("<", bumped(version, if wild(&minor) { 0 } else { 1 }))]),
+        "~" => found.extend([
+            (">=", version),
+            ("<", bumped(version, if wild(&minor) { 0 } else { 1 })),
+        ]),
         "^" => {
             let field = if version.0 > 0 || wild(&minor) {
                 0
@@ -121,9 +141,10 @@ fn comparators(operator: &str, text: &str, found: &mut Vec<Comparator>) -> bool 
                 (">", version)
             });
         }
-        "=" | "" if loose => {
-            found.extend([(">=", pre(version)), ("<", pre(bumped(version, if wild(&minor) { 0 } else { 1 })))])
-        }
+        "=" | "" if loose => found.extend([
+            (">=", pre(version)),
+            ("<", pre(bumped(version, if wild(&minor) { 0 } else { 1 }))),
+        ]),
         "=" | "" => found.push(("=", version)),
         _ => return false,
     }
@@ -131,11 +152,15 @@ fn comparators(operator: &str, text: &str, found: &mut Vec<Comparator>) -> bool 
 }
 
 fn simple(text: &str) -> Option<(&str, &str)> {
-    let operator =
-        ["<=", ">=", "~", "^", "<", ">", "="].into_iter().find(|operator| text.starts_with(operator)).unwrap_or("");
+    let operator = ["<=", ">=", "~", "^", "<", ">", "="]
+        .into_iter()
+        .find(|operator| text.starts_with(operator))
+        .unwrap_or("");
     let rest = text[operator.len()..].trim_start();
     let valid = !rest.is_empty()
-        && rest.chars().all(|character| character.is_ascii_alphanumeric() || "-+.*".contains(character));
+        && rest
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || "-+.*".contains(character));
     valid.then_some((operator, rest))
 }
 
@@ -185,7 +210,9 @@ pub fn matches(range: &str) -> bool {
         if range.is_empty() {
             continue;
         }
-        let Some(found) = alternative(range.trim()) else { return false };
+        let Some(found) = alternative(range.trim()) else {
+            return false;
+        };
         alternatives.push(found);
     }
     alternatives.is_empty() || alternatives.iter().any(|comparators| comparators.iter().all(holds))

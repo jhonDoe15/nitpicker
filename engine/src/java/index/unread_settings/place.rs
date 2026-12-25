@@ -25,11 +25,15 @@ pub fn line(source: &Path, owner: &str, field: &str) -> Option<usize> {
 }
 
 fn is_component(node: Node) -> bool {
-    node.parent().and_then(|list| list.parent()).is_some_and(|above| above.kind() == "record_declaration")
+    node.parent()
+        .and_then(|list| list.parent())
+        .is_some_and(|above| above.kind() == "record_declaration")
 }
 
 fn declared(field: Node<'_>) -> Vec<Node<'_>> {
     let mut cursor = field.walk();
     let declarators = field.children_by_field_name("declarator", &mut cursor);
-    declarators.filter_map(|declarator| declarator.child_by_field_name("name")).collect()
+    declarators
+        .filter_map(|declarator| declarator.child_by_field_name("name"))
+        .collect()
 }

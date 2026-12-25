@@ -5,7 +5,11 @@ use crate::java::effects::classes::index::ClassIndex;
 use crate::java::live_jobs::settings::files::Files;
 use std::collections::BTreeSet;
 
-const LEVELS: &[&str] = &["transactionisolation", "transactionisolationname", "transactionisolationlevel"];
+const LEVELS: &[&str] = &[
+    "transactionisolation",
+    "transactionisolationname",
+    "transactionisolationlevel",
+];
 const FIRST_STATEMENTS: &[&str] = &["initsql", "initsqls"];
 const DRIVERS: &[(&str, Database)] = &[
     ("org/postgresql/Driver", Database::PostgreSql),
@@ -57,15 +61,22 @@ impl Level {
         if let Ok(number) = text.trim().parse() {
             return Level::numbered(number);
         }
-        let plain: String = text.chars().filter(char::is_ascii_alphabetic).collect::<String>().to_ascii_lowercase();
+        let plain: String = text
+            .chars()
+            .filter(char::is_ascii_alphabetic)
+            .collect::<String>()
+            .to_ascii_lowercase();
         let known = [
             ("serializable", Level::Serializable),
             ("repeatableread", Level::RepeatableRead),
             ("readcommitted", Level::ReadCommitted),
             ("readuncommitted", Level::ReadUncommitted),
         ];
-        let found: Vec<Level> =
-            known.iter().filter(|(name, _)| plain.contains(name)).map(|(_, level)| *level).collect();
+        let found: Vec<Level> = known
+            .iter()
+            .filter(|(name, _)| plain.contains(name))
+            .map(|(_, level)| *level)
+            .collect();
         if let [level] = found[..] { level } else { Level::Unknown }
     }
 
@@ -102,7 +113,10 @@ impl Settings {
         let mut files = Files::default();
         let mut settings = Settings::default();
         for root in roots {
-            let walked = walkdir::WalkDir::new(root).sort_by_file_name().into_iter().filter_map(Result::ok);
+            let walked = walkdir::WalkDir::new(root)
+                .sort_by_file_name()
+                .into_iter()
+                .filter_map(Result::ok);
             for file in walked {
                 let name = file.file_name().to_string_lossy();
                 if settings_file(&name) && file.depth() <= 2 {
@@ -115,7 +129,10 @@ impl Settings {
                 }
             }
         }
-        let pairs = files.values.iter().flat_map(|(key, values)| values.iter().map(move |value| (&**key, &**value)));
+        let pairs = files
+            .values
+            .iter()
+            .flat_map(|(key, values)| values.iter().map(move |value| (&**key, &**value)));
         settings.take(&pairs.collect::<Vec<_>>());
         if settings.databases.is_empty() {
             let known = DRIVERS.iter().filter(|(driver, _)| index.library(driver).is_some());
@@ -156,7 +173,12 @@ impl Settings {
         if level != Level::Default {
             return loses(level).then_some((first, Some(level)));
         }
-        let set: Vec<Level> = self.levels.iter().copied().filter(|level| *level != Level::Default).collect();
+        let set: Vec<Level> = self
+            .levels
+            .iter()
+            .copied()
+            .filter(|level| *level != Level::Default)
+            .collect();
         if !set.iter().all(|level| loses(*level)) || !loses(Level::Default) {
             return None;
         }
@@ -185,8 +207,15 @@ mod tests {
     fn a_profile_with_a_strict_level_makes_the_default_silent() {
         let url = ("springdatasourceurl", "jdbc:postgresql://db/shop");
         let level = |value| ("springdatasourcehikaritransactionisolation", value);
-        let settings = of(&[url, level("TRANSACTION_READ_COMMITTED"), level("TRANSACTION_SERIALIZABLE")]);
+        let settings = of(&[
+            url,
+            level("TRANSACTION_READ_COMMITTED"),
+            level("TRANSACTION_SERIALIZABLE"),
+        ]);
         assert_eq!(settings.losing(Level::Default), None);
-        assert_eq!(settings.losing(Level::ReadCommitted), Some((Database::PostgreSql, Some(Level::ReadCommitted))));
+        assert_eq!(
+            settings.losing(Level::ReadCommitted),
+            Some((Database::PostgreSql, Some(Level::ReadCommitted)))
+        );
     }
 }

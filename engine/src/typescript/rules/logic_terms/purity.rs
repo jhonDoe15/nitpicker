@@ -1,13 +1,32 @@
 //! `shared/logic/purity.mts`: which terms read without writing and which cannot throw.
 use super::{Term, ValueModel};
 
-const OPERATORS: [&str; 20] = ["!", "-", "+", "~", "typeof", "*", "<", "<=", ">", ">=", "==", "!=", "===", "!==", "&", "|", "^", "<<", ">>", ">>>"];
+const OPERATORS: [&str; 20] = [
+    "!", "-", "+", "~", "typeof", "*", "<", "<=", ">", ">=", "==", "!=", "===", "!==", "&", "|", "^", "<<", ">>", ">>>",
+];
 const REPEATABLE: [&str; 5] = ["/", "%", "**", "in", "instanceof"];
 const NEVER_THROWING: [&str; 4] = ["!", "typeof", "===", "!=="];
 const PURE_NAMESPACES: [&str; 3] = ["Math", "Character", "StrictMath"];
 const STRING_READS: [&str; 19] = [
-    "charAt", "charCodeAt", "codePointAt", "startsWith", "endsWith", "includes", "indexOf", "lastIndexOf", "isEmpty", "isBlank", "trim",
-    "trimStart", "trimEnd", "strip", "toLowerCase", "toUpperCase", "isPresent", "contains", "length",
+    "charAt",
+    "charCodeAt",
+    "codePointAt",
+    "startsWith",
+    "endsWith",
+    "includes",
+    "indexOf",
+    "lastIndexOf",
+    "isEmpty",
+    "isBlank",
+    "trim",
+    "trimStart",
+    "trimEnd",
+    "strip",
+    "toLowerCase",
+    "toUpperCase",
+    "isPresent",
+    "contains",
+    "length",
 ];
 
 fn is_leaf(node: &Term) -> bool {
@@ -28,7 +47,9 @@ pub fn pure_static(receiver: &str, method: &str) -> bool {
 }
 
 fn is_pure_callee(callee: Option<&Term>) -> bool {
-    let Some(callee) = callee.filter(|callee| callee.kind == "member") else { return false };
+    let Some(callee) = callee.filter(|callee| callee.kind == "member") else {
+        return false;
+    };
     let method = callee.value().unwrap_or("undefined");
     if let Some(receiver) = callee.children.first().filter(|receiver| receiver.kind == "name") {
         let name = receiver.value().unwrap_or("undefined");
@@ -51,11 +72,15 @@ pub fn is_side_effect_free(node: &Term, repeatable: bool) -> bool {
     match node.kind {
         "unary" | "binary" => {
             let operator = node.value().unwrap_or_default();
-            let known = OPERATORS.contains(&operator) || (repeatable && node.kind == "binary" && REPEATABLE.contains(&operator));
+            let known = OPERATORS.contains(&operator)
+                || (repeatable && node.kind == "binary" && REPEATABLE.contains(&operator));
             known && all()
         }
         "logical" | "conditional" | "index" | "abs" | "cast" => all(),
-        "member" => node.children.first().is_some_and(|object| is_side_effect_free(object, repeatable)),
+        "member" => node
+            .children
+            .first()
+            .is_some_and(|object| is_side_effect_free(object, repeatable)),
         "call" => all() && (node.model.is_some_and(ValueModel::is_stable) || is_pure_callee(node.children.first())),
         _ => false,
     }

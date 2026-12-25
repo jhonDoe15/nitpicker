@@ -14,10 +14,16 @@ pub fn check(context: &mut Context) {
         .nodes()
         .filter(|node| node.is("CatchClause"))
         .filter(|handler| {
-            let mut flow = Flow { logs: &logs, handler: *handler, seen: Vec::new() };
+            let mut flow = Flow {
+                logs: &logs,
+                handler: *handler,
+                seen: Vec::new(),
+            };
             !(handles_in_body(&logs, *handler)
                 || falls_through_to_a_failure(&logs, *handler)
-                || caught_references(scopes, *handler).into_iter().any(|reference| flow.is_used(reference)))
+                || caught_references(scopes, *handler)
+                    .into_iter()
+                    .any(|reference| flow.is_used(reference)))
         })
         .map(|handler| (handler.start(), handler.end()))
         .collect();

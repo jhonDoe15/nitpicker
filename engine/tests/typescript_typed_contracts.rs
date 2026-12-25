@@ -24,7 +24,8 @@ fn compiler() -> Option<PathBuf> {
         _ => return None,
     };
     let name = if cfg!(windows) { "tsc.exe" } else { "tsc" };
-    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
     installed.is_file().then_some(installed)
 }
 
@@ -45,8 +46,16 @@ fn source_files(folder: &Path, root: &Path, found: &mut Vec<String>) {
         let path = entry.path();
         if path.is_dir() {
             source_files(&path, root, found);
-        } else if path.extension().is_some_and(|extension| extension == "ts" || extension == "js") {
-            found.push(path.strip_prefix(root).expect("inside").to_string_lossy().replace('\\', "/"));
+        } else if path
+            .extension()
+            .is_some_and(|extension| extension == "ts" || extension == "js")
+        {
+            found.push(
+                path.strip_prefix(root)
+                    .expect("inside")
+                    .to_string_lossy()
+                    .replace('\\', "/"),
+            );
         }
     }
 }
@@ -72,7 +81,10 @@ fn project(tag: &str) -> (PathBuf, Vec<String>) {
 fn lint(root: &Path, files: &[String], compiler: &Path) -> Vec<Row> {
     let list = root.join("list.tsv");
     let out = root.join("rows.json");
-    let lines: Vec<String> = files.iter().map(|file| format!("{}\t{file}\t{FEATURE}={}", root.join(file).display(), feature_of(file))).collect();
+    let lines: Vec<String> = files
+        .iter()
+        .map(|file| format!("{}\t{file}\t{FEATURE}={}", root.join(file).display(), feature_of(file)))
+        .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["typescript-lint", "--rules", RULES, "--files"])
@@ -98,7 +110,8 @@ fn contract_and_handler_rules_match_the_plugin_on_the_fixture_project() {
         return;
     };
     let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/typescript-typed-contracts.json");
-    let mut expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
+    let mut expected: Vec<Row> =
+        serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
     expected.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     let (root, files) = project("compiler");
     let rows = lint(&root, &files, &compiler);

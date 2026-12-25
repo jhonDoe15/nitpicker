@@ -72,7 +72,9 @@ pub fn of<'f>(file: &'f SourceFile, targets: &'f HashMap<usize, String>, owner: 
         if inside(hit.node, owner.declaration) {
             continue;
         }
-        let Some(item) = member(hit.node).filter(|item| seen.insert(item.id())) else { continue };
+        let Some(item) = member(hit.node).filter(|item| seen.insert(item.id())) else {
+            continue;
+        };
         let prefix = format!("{}.", holder_name(file, item));
         bodies.extend(lower.callable(item, &prefix));
         bodies.append(&mut lower.deferred);
@@ -83,6 +85,18 @@ pub fn of<'f>(file: &'f SourceFile, targets: &'f HashMap<usize, String>, owner: 
         body.deferred = true;
         body.file = owner.path.map(str::to_string);
     }
-    let Lower { opened, shared, written, accounted, .. } = lower;
-    External { bodies, opened, shared, written, accounted }
+    let Lower {
+        opened,
+        shared,
+        written,
+        accounted,
+        ..
+    } = lower;
+    External {
+        bodies,
+        opened,
+        shared,
+        written,
+        accounted,
+    }
 }

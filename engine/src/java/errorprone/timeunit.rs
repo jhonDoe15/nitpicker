@@ -1,14 +1,14 @@
 //! TimeUnitMismatch.
-use crate::engine::nodes::java_kinds::Tag;
-use crate::java::helpers::arguments;
+use super::Context;
 use super::fixes::Fix;
 use super::nodes::position;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::source::ancestor;
 use crate::engine::source::{children, parent};
+use crate::java::helpers::arguments;
 use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
-use crate::engine::source::ancestor;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Unit {
@@ -21,7 +21,15 @@ enum Unit {
     Days,
 }
 
-const ALL: [Unit; 7] = [Unit::Nanoseconds, Unit::Microseconds, Unit::Milliseconds, Unit::Seconds, Unit::Minutes, Unit::Hours, Unit::Days];
+const ALL: [Unit; 7] = [
+    Unit::Nanoseconds,
+    Unit::Microseconds,
+    Unit::Milliseconds,
+    Unit::Seconds,
+    Unit::Minutes,
+    Unit::Hours,
+    Unit::Days,
+];
 
 impl Unit {
     fn nanos(self) -> i64 {
@@ -72,15 +80,21 @@ struct Found<'t> {
 fn suffix(word: &str) -> Option<Unit> {
     Some(match word {
         "sec" | "secs" | "second" | "seconds" => Unit::Seconds,
-        "milli" | "millis" | "mills" | "ms" | "msec" | "msecs" | "millisec" | "millisecs" | "millisecond" | "milliseconds" => Unit::Milliseconds,
-        "micro" | "micros" | "us" | "usec" | "usecs" | "microsec" | "microsecs" | "microsecond" | "microseconds" => Unit::Microseconds,
-        "nano" | "nanos" | "ns" | "nsec" | "nsecs" | "nanosec" | "nanosecs" | "nanosecond" | "nanoseconds" => Unit::Nanoseconds,
+        "milli" | "millis" | "mills" | "ms" | "msec" | "msecs" | "millisec" | "millisecs" | "millisecond"
+        | "milliseconds" => Unit::Milliseconds,
+        "micro" | "micros" | "us" | "usec" | "usecs" | "microsec" | "microsecs" | "microsecond" | "microseconds" => {
+            Unit::Microseconds
+        }
+        "nano" | "nanos" | "ns" | "nsec" | "nsecs" | "nanosec" | "nanosecs" | "nanosecond" | "nanoseconds" => {
+            Unit::Nanoseconds
+        }
         _ => return None,
     })
 }
 
 const NUMBER_WORDS: &[&str] = &[
-    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "twenty", "thirty", "forty", "fifty", "sixty",
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+    "fourteen", "fifteen", "twenty", "thirty", "forty", "fifty", "sixty",
 ];
 
 /// Error Prone's `NamingConventions.splitToLowercaseTerms`.
@@ -94,8 +108,10 @@ fn split_terms(name: &str) -> Vec<String> {
     let mut current = String::new();
     for (at, &part) in chars.iter().enumerate() {
         let before = at.checked_sub(1).map(|previous| chars[previous]);
-        let boundary = before.is_some_and(|previous| (previous.is_ascii_lowercase() || previous.is_ascii_digit()) && part.is_ascii_uppercase())
-            || (digits_to_end(at) && !before.is_some_and(|previous| previous.is_ascii_digit() || previous == '_'));
+        let boundary = before.is_some_and(|previous| {
+            (previous.is_ascii_lowercase() || previous.is_ascii_digit()) && part.is_ascii_uppercase()
+        }) || (digits_to_end(at)
+            && !before.is_some_and(|previous| previous.is_ascii_digit() || previous == '_'));
         if part == '_' || boundary {
             if !current.is_empty() {
                 terms.push(std::mem::take(&mut current).to_lowercase());
@@ -189,7 +205,10 @@ pub(super) fn integer_value(context: &Context, node: Node) -> Option<i64> {
             }
         }
         "identifier" => match context.resolver.binding(node, context.text(node))? {
-            Binding::Field(_, _, field) => field.number.map(i64::from).or_else(|| field.constant.as_deref()?.parse().ok()),
+            Binding::Field(_, _, field) => field
+                .number
+                .map(i64::from)
+                .or_else(|| field.constant.as_deref()?.parse().ok()),
             Binding::Local(_) => None,
         },
         "field_access" => {
@@ -197,7 +216,10 @@ pub(super) fn integer_value(context: &Context, node: Node) -> Option<i64> {
             match context.resolver.receiver(node.child_by_field_name("object")?)? {
                 Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => {
                     let field = context.resolver.index.field(&owner, name)?.1;
-                    field.number.map(i64::from).or_else(|| field.constant.as_deref()?.parse().ok())
+                    field
+                        .number
+                        .map(i64::from)
+                        .or_else(|| field.constant.as_deref()?.parse().ok())
                 }
                 _ => None,
             }
@@ -211,7 +233,16 @@ fn factor(context: &Context, node: Node) -> Option<i64> {
 }
 
 fn class_simple_name(context: &Context, node: Node) -> Option<String> {
-    let class = ancestor(node, &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"])?;
+    let class = ancestor(
+        node,
+        &[
+            "class_declaration",
+            "interface_declaration",
+            "enum_declaration",
+            "record_declaration",
+            "annotation_type_declaration",
+        ],
+    )?;
     Some(context.text(class.child_by_field_name("name")?).to_string())
 }
 
@@ -222,7 +253,11 @@ fn argument_name(context: &Context, node: Node) -> Option<String> {
         "method_reference" => Some(context.text(*children(node).last()?).to_string()),
         "field_access" => {
             let member = context.text(node.child_by_field_name("field")?);
-            if member == "get" { argument_name(context, node.child_by_field_name("object")?) } else { Some(member.to_string()) }
+            if member == "get" {
+                argument_name(context, node.child_by_field_name("object")?)
+            } else {
+                Some(member.to_string())
+            }
         }
         "method_invocation" => {
             let name = context.text(node.child_by_field_name("name")?);
@@ -243,15 +278,28 @@ fn argument_name(context: &Context, node: Node) -> Option<String> {
 fn numeric_time(context: &Context, node: Node) -> bool {
     match context.resolver.type_of(node) {
         Some(Type::Primitive(name)) => matches!(name, "int" | "long" | "double"),
-        Some(Type::Class(name, _)) => matches!(name.as_str(), "java.lang.Integer" | "java.lang.Long" | "java.lang.Double"),
+        Some(Type::Class(name, _)) => matches!(
+            name.as_str(),
+            "java.lang.Integer" | "java.lang.Long" | "java.lang.Double"
+        ),
         _ => false,
     }
 }
 
 fn with_conversion<'t>(context: &Context, factor: i64, tree: Node<'t>, reciprocal: bool) -> Option<Found<'t>> {
     let underlying = unit_by_tree(context, tree)?;
-    let unit = ALL.iter().copied().find(|unit| if reciprocal { underlying.outermost.convert(*unit) == factor } else { unit.convert(underlying.outermost) == factor })?;
-    Some(Found { innermost: underlying.innermost, outermost: unit, innermost_unit: underlying.innermost_unit })
+    let unit = ALL.iter().copied().find(|unit| {
+        if reciprocal {
+            underlying.outermost.convert(*unit) == factor
+        } else {
+            unit.convert(underlying.outermost) == factor
+        }
+    })?;
+    Some(Found {
+        innermost: underlying.innermost,
+        outermost: unit,
+        innermost_unit: underlying.innermost_unit,
+    })
 }
 
 fn unit_by_tree<'t>(context: &Context, tree: Node<'t>) -> Option<Found<'t>> {
@@ -275,30 +323,51 @@ fn unit_by_tree<'t>(context: &Context, tree: Node<'t>) -> Option<Found<'t>> {
         }
     }
     let unit = unit_by_name(&argument_name(context, tree)?)?;
-    Some(Found { innermost: tree, outermost: unit, innermost_unit: unit })
+    Some(Found {
+        innermost: tree,
+        outermost: unit,
+        innermost_unit: unit,
+    })
 }
 
 fn convert_tree(context: &Context, actual: Node, inner: Node, to: Unit, from: Unit) -> Fix {
     if to == from {
         return Fix::replace(actual.start_byte(), actual.end_byte(), context.text(inner));
     }
-    Fix::replace(actual.start_byte(), actual.end_byte(), &format!("{}.{}({})", from.upper(), to.to_method(), context.text(inner))).with_imports()
+    Fix::replace(
+        actual.start_byte(),
+        actual.end_byte(),
+        &format!("{}.{}({})", from.upper(), to.to_method(), context.text(inner)),
+    )
+    .with_imports()
 }
 
 fn descriptor_name(context: &Context, node: Node) -> Option<String> {
-    let Some(Type::Class(interface, _)) = context.resolver.expected(node) else { return None };
-    context.resolver.index.functional_method(&interface).map(|(_, method)| method.name.clone())
+    let Some(Type::Class(interface, _)) = context.resolver.expected(node) else {
+        return None;
+    };
+    context
+        .resolver
+        .index
+        .functional_method(&interface)
+        .map(|(_, method)| method.name.clone())
 }
 
 fn check(context: &Context, formal: &str, actual: Node) -> bool {
-    let Some(target) = unit_by_name(formal) else { return false };
-    let Some(provided) = unit_by_tree(context, actual) else { return false };
+    let Some(target) = unit_by_name(formal) else {
+        return false;
+    };
+    let Some(provided) = unit_by_tree(context, actual) else {
+        return false;
+    };
     if target == provided.outermost {
         return false;
     }
     if actual.kind() == "method_reference" {
         let numeric = match context.resolver.expected(actual) {
-            Some(Type::Class(interface, _)) => context.resolver.index.functional_method(&interface).map(|(_, method)| matches!(&method.returns, Type::Primitive(name) if !matches!(*name, "void" | "boolean"))),
+            Some(Type::Class(interface, _)) => context.resolver.index.functional_method(&interface).map(
+                |(_, method)| matches!(&method.returns, Type::Primitive(name) if !matches!(*name, "void" | "boolean")),
+            ),
             _ => None,
         };
         if numeric != Some(true) {
@@ -325,12 +394,20 @@ fn check(context: &Context, formal: &str, actual: Node) -> bool {
 }
 
 fn binary(context: &Context, node: Node) {
-    let (Some(left), Some(right), Some(operator)) = (node.child_by_field_name("left"), node.child_by_field_name("right"), node.child_by_field_name("operator")) else { return };
+    let (Some(left), Some(right), Some(operator)) = (
+        node.child_by_field_name("left"),
+        node.child_by_field_name("right"),
+        node.child_by_field_name("operator"),
+    ) else {
+        return;
+    };
     let operator = context.text(operator);
     if !matches!(operator, "+" | "-" | "<" | ">" | "<=" | ">=" | "==" | "!=") {
         return;
     }
-    let (Some(lhs), Some(rhs)) = (unit_by_tree(context, left), unit_by_tree(context, right)) else { return };
+    let (Some(lhs), Some(rhs)) = (unit_by_tree(context, left), unit_by_tree(context, right)) else {
+        return;
+    };
     if lhs.outermost == rhs.outermost || !numeric_time(context, left) || !numeric_time(context, right) {
         return;
     }
@@ -353,10 +430,21 @@ fn binary(context: &Context, node: Node) {
 }
 
 fn ternary(context: &Context, node: Node) {
-    let (Some(first), Some(second)) = (node.child_by_field_name("consequence"), node.child_by_field_name("alternative")) else { return };
-    let (Some(lhs), Some(rhs)) = (unit_by_tree(context, first), unit_by_tree(context, second)) else { return };
+    let (Some(first), Some(second)) = (
+        node.child_by_field_name("consequence"),
+        node.child_by_field_name("alternative"),
+    ) else {
+        return;
+    };
+    let (Some(lhs), Some(rhs)) = (unit_by_tree(context, first), unit_by_tree(context, second)) else {
+        return;
+    };
     if lhs.outermost != rhs.outermost && numeric_time(context, first) && numeric_time(context, second) {
-        let message = format!("The branches of this ternary expression have different time units: {} and {}.", lhs.outermost.upper(), rhs.outermost.upper());
+        let message = format!(
+            "The branches of this ternary expression have different time units: {} and {}.",
+            lhs.outermost.upper(),
+            rhs.outermost.upper()
+        );
         context.report_fixed("TimeUnitMismatch", node, position(node), &message, &[]);
     }
 }
@@ -370,10 +458,16 @@ fn check_all(context: &Context, names: &[String], actuals: &[Node]) {
 }
 
 fn time_unit_to_unit(context: &Context, call: Node, name: &str, actuals: &[Node]) -> bool {
-    let Some(object) = call.child_by_field_name("object") else { return false };
+    let Some(object) = call.child_by_field_name("object") else {
+        return false;
+    };
     let receiver = match object.kind() {
         "field_access" => object.child_by_field_name("field").map(|field| context.text(field)),
-        "identifier" => matches!(context.resolver.binding(object, context.text(object)), Some(Binding::Field(..))).then(|| context.text(object)),
+        "identifier" => matches!(
+            context.resolver.binding(object, context.text(object)),
+            Some(Binding::Field(..))
+        )
+        .then(|| context.text(object)),
         _ => None,
     };
     let Some(receiver) = receiver else { return false };
@@ -386,14 +480,23 @@ fn time_unit_to_unit(context: &Context, call: Node, name: &str, actuals: &[Node]
 }
 
 fn invocation(context: &Context, node: Node) {
-    if !arguments(node).iter().any(|argument| unit_by_tree(context, *argument).is_some()) {
+    if !arguments(node)
+        .iter()
+        .any(|argument| unit_by_tree(context, *argument).is_some())
+    {
         return;
     }
-    let Some(call) = context.resolver.resolve_call(node) else { return };
+    let Some(call) = context.resolver.resolve_call(node) else {
+        return;
+    };
     let actuals = arguments(node);
     let name = call.method.name.clone();
     time_unit_to_unit(context, node, &name, &actuals);
-    if call.method.parameters.len() == 1 && matches!(call.method.returns, Type::Primitive("void")) && actuals.len() == 1 && check(context, &name, actuals[0]) {
+    if call.method.parameters.len() == 1
+        && matches!(call.method.returns, Type::Primitive("void"))
+        && actuals.len() == 1
+        && check(context, &name, actuals[0])
+    {
         return;
     }
     check_all(context, &call.method.names, &actuals);
@@ -424,8 +527,12 @@ fn returned(context: &Context, node: Node) {
 pub fn time_unit_mismatch(context: &Context, node: Node) {
     match node.tag() {
         "assignment_expression" => {
-            if node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=") {
-                if let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) {
+            if node
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "=")
+            {
+                if let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
+                {
                     if let Some(name) = argument_name(context, left) {
                         check(context, &name, right);
                     }
@@ -441,7 +548,10 @@ pub fn time_unit_mismatch(context: &Context, node: Node) {
             }
         }
         "object_creation_expression" => {
-            if !arguments(node).iter().any(|argument| unit_by_tree(context, *argument).is_some()) {
+            if !arguments(node)
+                .iter()
+                .any(|argument| unit_by_tree(context, *argument).is_some())
+            {
                 return;
             }
             if let Some(call) = context.resolver.resolve_constructor(node) {

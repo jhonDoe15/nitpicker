@@ -4,7 +4,6 @@ mod random;
 mod refused;
 mod skipped;
 
-pub use again::is_harmless;
 use super::calls::fate::Fate;
 use super::calls::{Called, Relation, inserted_table};
 use super::facts::{Harm, Key, Wrong};
@@ -13,6 +12,7 @@ use super::walk::{Calls, Outcome};
 use crate::rust::rules::support::{View, bound};
 use crate::wording::things::things;
 use crate::wording::verbs::Act;
+pub use again::is_harmless;
 
 pub struct Judge<'a, 'f> {
     pub view: &'a View<'f>,
@@ -29,29 +29,44 @@ impl Judge<'_, '_> {
     }
 
     fn line(&self, node: u32) -> usize {
-        self.view.place(&self.view.file.text, self.view.nodes[node as usize].start).0
+        self.view
+            .place(&self.view.file.text, self.view.nodes[node as usize].start)
+            .0
     }
 
     fn function_name(&self) -> &str {
-        self.view.field(self.function, "name").map_or("", |name| self.view.text(name))
+        self.view
+            .field(self.function, "name")
+            .map_or("", |name| self.view.text(name))
     }
 
     fn names(&self) -> Vec<String> {
         let mut outer = std::iter::successors(Some(self.site), |at| self.view.parent(*at));
         let holder = outer.find(|at| {
-            matches!(self.view.kind(*at), "let_declaration" | "let_condition" | "match_expression" | "function_item")
+            matches!(
+                self.view.kind(*at),
+                "let_declaration" | "let_condition" | "match_expression" | "function_item"
+            )
         });
         let holder = holder.filter(|holder| self.view.kind(*holder) != "function_item");
-        let above = holder.filter(|holder| self.view.kind(*holder) == "match_expression").and_then(|matched| {
-            let outer = std::iter::successors(self.view.parent(matched), |at| self.view.parent(*at));
-            let mut outer = outer.take_while(|at| !matches!(self.view.kind(*at), "block" | "function_item"));
-            outer.find(|at| self.view.kind(*at) == "let_declaration")
-        });
+        let above = holder
+            .filter(|holder| self.view.kind(*holder) == "match_expression")
+            .and_then(|matched| {
+                let outer = std::iter::successors(self.view.parent(matched), |at| self.view.parent(*at));
+                let mut outer = outer.take_while(|at| !matches!(self.view.kind(*at), "block" | "function_item"));
+                outer.find(|at| self.view.kind(*at) == "let_declaration")
+            });
         let holders = holder.into_iter().chain(above);
         let patterns = holders.flat_map(|holder| match self.view.kind(holder) {
             "match_expression" => {
-                let arms = self.view.field(holder, "body").map(|body| self.view.children(body).to_vec());
-                arms.unwrap_or_default().iter().filter_map(|arm| self.view.field(*arm, "pattern")).collect()
+                let arms = self
+                    .view
+                    .field(holder, "body")
+                    .map(|body| self.view.children(body).to_vec());
+                arms.unwrap_or_default()
+                    .iter()
+                    .filter_map(|arm| self.view.field(*arm, "pattern"))
+                    .collect()
             }
             _ => self.view.field(holder, "pattern").into_iter().collect::<Vec<u32>>(),
         });
@@ -72,7 +87,13 @@ impl Judge<'_, '_> {
 
     fn wrong(&self, called: &Called, start: u32, harm: Harm) -> Wrong {
         let table = inserted_table(self.view, called.call).or_else(|| called.table.clone());
-        Wrong { shown: called.shown(), line: self.line(start), harm, target: self.key(called), table }
+        Wrong {
+            shown: called.shown(),
+            line: self.line(start),
+            harm,
+            target: self.key(called),
+            table,
+        }
     }
 
     fn replaces(&self, ran: &Ran) -> bool {
@@ -89,18 +110,25 @@ impl Judge<'_, '_> {
     }
 
     fn sets_what_was_read(&self, called: &Called) -> bool {
-        let (Some(read), Some(change)) = (&self.read.sql, &called.sql) else { return false };
+        let (Some(read), Some(change)) = (&self.read.sql, &called.sql) else {
+            return false;
+        };
         let (read, change) = (read.to_ascii_lowercase(), change.to_ascii_lowercase());
         let column = read.split_whitespace().nth(1).unwrap_or_default();
-        let column = column.trim_matches(|letter: char| !letter.is_alphanumeric() && letter != '_').to_string();
-        let set = change.split_once(" set ").map_or("", |(_, set)| set.split(" where ").next().unwrap_or(set));
+        let column = column
+            .trim_matches(|letter: char| !letter.is_alphanumeric() && letter != '_')
+            .to_string();
+        let set = change
+            .split_once(" set ")
+            .map_or("", |(_, set)| set.split(" where ").next().unwrap_or(set));
         let mut parts = set.split(',').filter_map(|part| part.split('=').next());
         called.act == Some(Act::Patch) && !column.is_empty() && parts.any(|part| part.trim() == column)
     }
 
     fn of_ran(&self, path: &[Event], at: usize) -> Option<Wrong> {
         let Event::Ran(ran) = &path[at] else { return None };
-        self.harm_of(&path[..at], ran).filter(|_| !self.is_in_the_cancelled_transaction(&ran.called))
+        self.harm_of(&path[..at], ran)
+            .filter(|_| !self.is_in_the_cancelled_transaction(&ran.called))
     }
 
     fn harm_of(&self, before: &[Event], ran: &Ran) -> Option<Wrong> {
@@ -108,7 +136,11 @@ impl Judge<'_, '_> {
             return Some(self.wrong(&ran.called, ran.called.call, Harm::Replaced));
         }
         self.is_made_again(before, ran).then(|| {
-            let harm = if ran.called.act == Some(Act::Make) { Harm::Again } else { Harm::Replaced };
+            let harm = if ran.called.act == Some(Act::Make) {
+                Harm::Again
+            } else {
+                Harm::Replaced
+            };
             self.wrong(&ran.called, ran.called.call, harm)
         })
     }

@@ -23,7 +23,10 @@ impl Site {
         let site = Site::of(view, call);
         let chained = receiver(view, call).is_some_and(|on| view.text(on).contains('('));
         let text = callee(view, call).filter(|_| chained).map(str::to_string);
-        Site { text: text.unwrap_or(site.text), ..site }
+        Site {
+            text: text.unwrap_or(site.text),
+            ..site
+        }
     }
 }
 
@@ -38,7 +41,9 @@ pub struct Facts {
 
 impl Facts {
     pub fn declare(&mut self, view: &View) {
-        let functions = view.all().filter(|node| view.kind(*node) == "function_item" && !in_test(view, *node));
+        let functions = view
+            .all()
+            .filter(|node| view.kind(*node) == "function_item" && !in_test(view, *node));
         self.declared = functions.filter_map(|function| declared(view, function)).collect();
     }
 }
@@ -83,7 +88,11 @@ impl Graph {
     }
 
     pub fn take(&self) -> BTreeMap<String, Facts> {
-        let mut files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
+        let mut files = self
+            .0
+            .lock()
+            .map(|mut files| std::mem::take(&mut *files))
+            .unwrap_or_default();
         follow_methods(&mut files);
         unambiguous(files)
     }
@@ -185,7 +194,10 @@ impl<'f> Namesakes<'f> {
 
     pub fn in_file(&self, view: &View, function: u32) -> Option<String> {
         let name = view.text(view.field(function, "name")?);
-        self.0.get(name).filter(|all| all.len() == 1).map(|_| format!("{}#{name}", view.file.path))
+        self.0
+            .get(name)
+            .filter(|all| all.len() == 1)
+            .map(|_| format!("{}#{name}", view.file.path))
     }
 
     pub fn first(&self, name: &str) -> Option<u32> {
@@ -210,6 +222,9 @@ pub struct Holders(HashMap<u32, Option<String>>);
 impl Holders {
     pub fn of(&mut self, view: &View, node: u32) -> Option<String> {
         let function = outer_function(view, node)?;
-        self.0.entry(function).or_insert_with(|| declared(view, function)).clone()
+        self.0
+            .entry(function)
+            .or_insert_with(|| declared(view, function))
+            .clone()
     }
 }

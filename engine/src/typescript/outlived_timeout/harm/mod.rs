@@ -68,22 +68,41 @@ impl<'w> World<'w> {
             if deeds.looks_up {
                 return None;
             }
-            let own = deeds
-                .list
-                .iter()
-                .map(|deed| Deed { site: if work.body.is_some() { deed.site } else { work.site }, ..*deed });
-            let mut case = Case { world: self, wait, work, after: &after, deeds: own.collect() };
+            let own = deeds.list.iter().map(|deed| Deed {
+                site: if work.body.is_some() { deed.site } else { work.site },
+                ..*deed
+            });
+            let mut case = Case {
+                world: self,
+                wait,
+                work,
+                after: &after,
+                deeds: own.collect(),
+            };
             case.drop_ended();
             if case.refuses_late() {
-                case.deeds.retain(|deed| !matches!(deed.lib, Some(Lib::PrismaTx | Lib::KnexTx)));
+                case.deeds
+                    .retain(|deed| !matches!(deed.lib, Some(Lib::PrismaTx | Lib::KnexTx)));
             }
             if case.is_destroyed() {
                 return None;
             }
             case.taken()
                 .or_else(|| case.lost())
-                .or_else(|| if case.is_lent_a_connection() { None } else { case.twice() })
-                .or_else(|| if case.is_lent_a_connection() || case.is_said_to_go_on() { None } else { case.paying() })
+                .or_else(|| {
+                    if case.is_lent_a_connection() {
+                        None
+                    } else {
+                        case.twice()
+                    }
+                })
+                .or_else(|| {
+                    if case.is_lent_a_connection() || case.is_said_to_go_on() {
+                        None
+                    } else {
+                        case.paying()
+                    }
+                })
         });
         let found = found.collect();
         if self.is_spent() { Vec::new() } else { found }
@@ -102,7 +121,11 @@ fn is_shutting_down(wait: At) -> bool {
 /// The name of a function, or of what holds it.
 fn name_of(function: At) -> Option<String> {
     match function.kind() {
-        AstKind::Function(it) => it.id.as_ref().map(|id| id.name.to_string()).or_else(|| key_of(function.up())),
+        AstKind::Function(it) => it
+            .id
+            .as_ref()
+            .map(|id| id.name.to_string())
+            .or_else(|| key_of(function.up())),
         AstKind::ArrowFunctionExpression(_) => key_of(function.up()),
         _ => None,
     }
@@ -150,7 +173,9 @@ impl<'w> Case<'_, 'w> {
             let is_work = given.holds(self.work.site) || self.work.body == Some(given);
             is_work && given.is_function() && !given.parameters().is_empty()
         });
-        let Callee::Own(helper) = self.world.callee(self.wait.at) else { return false };
+        let Callee::Own(helper) = self.world.callee(self.wait.at) else {
+            return false;
+        };
         is_given
             && helper.all().any(|at| {
                 matches!(at.kind(), AstKind::CallExpression(_))
@@ -166,9 +191,15 @@ impl<'w> Case<'_, 'w> {
             Regex::new(&format!("(?i){goes}[^.]*in the background|{still}")).expect("pattern")
         });
         let around = self.wait.at.function().into_iter().flat_map(At::all);
-        let mut said = self.after.regions.iter().flat_map(|region| region.all()).chain(around).filter(|at| {
-            matches!(at.kind(), AstKind::StringLiteral(_) | AstKind::TemplateLiteral(_)) && !self.wait.at.holds(*at)
-        });
+        let mut said = self
+            .after
+            .regions
+            .iter()
+            .flat_map(|region| region.all())
+            .chain(around)
+            .filter(|at| {
+                matches!(at.kind(), AstKind::StringLiteral(_) | AstKind::TemplateLiteral(_)) && !self.wait.at.holds(*at)
+            });
         said.any(|text| GOES_ON.is_match(text.text()))
     }
 
@@ -176,19 +207,31 @@ impl<'w> Case<'_, 'w> {
     fn paying(&self) -> Option<Found<'w>> {
         let has_own_limit = |deed: &Deed<'w>| {
             deed.call != self.work.site
-                && deed.call.arguments().into_iter().any(|given| !self.world.signals_in(given).is_empty())
+                && deed
+                    .call
+                    .arguments()
+                    .into_iter()
+                    .any(|given| !self.world.signals_in(given).is_empty())
         };
         let found = self
             .deeds
             .iter()
             .filter(|deed| !has_own_limit(deed))
             .find(|deed| deed.act.power == Power::ModelSteps || deed.act.power == Power::Model && deed.is_looped)?;
-        let is_stored = self.deeds.iter().skip_while(|deed| deed.call != found.call).any(Deed::is_write);
+        let is_stored = self
+            .deeds
+            .iter()
+            .skip_while(|deed| deed.call != found.call)
+            .any(Deed::is_write);
         if is_stored || found.is_kept {
             return None;
         }
         let has_signal = matches!(found.lib, Some(Lib::OpenAi | Lib::Anthropic)) || found.call.called() == "run";
         let option = if has_signal { "signal" } else { "abortSignal" };
-        Some(Found { harm: Harm::GoesOnPaying { option }, site: found.site, names: self.world.called(found.call) })
+        Some(Found {
+            harm: Harm::GoesOnPaying { option },
+            site: found.site,
+            names: self.world.called(found.call),
+        })
     }
 }

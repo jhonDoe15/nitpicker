@@ -6,8 +6,12 @@ use crate::java::bytecode::descriptor;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 
-const COLLECTIONS: &[&str] =
-    &["java/util/ArrayList", "java/util/LinkedList", "java/util/HashSet", "java/util/LinkedHashSet"];
+const COLLECTIONS: &[&str] = &[
+    "java/util/ArrayList",
+    "java/util/LinkedList",
+    "java/util/HashSet",
+    "java/util/LinkedHashSet",
+];
 const DEPTH: usize = 2;
 
 impl Sizes<'_> {
@@ -39,7 +43,10 @@ impl Sizes<'_> {
             && returns.peek().is_some()
             && returns.all(|at| {
                 let terminals = Origins::new(&callee).identity(callee.top(at)).terminals;
-                terminals.items().iter().all(|from| self.empty(&callee, *from as usize, depth + 1))
+                terminals
+                    .items()
+                    .iter()
+                    .all(|from| self.empty(&callee, *from as usize, depth + 1))
             })
     }
 
@@ -64,7 +71,9 @@ impl Sizes<'_> {
         mine: &dyn Fn(Option<Sources<'_>>) -> bool,
         depth: usize,
     ) -> bool {
-        let found = self.target(flow, at).filter(|(node, method)| node.method(*method).code.is_some());
+        let found = self
+            .target(flow, at)
+            .filter(|(node, method)| node.method(*method).code.is_some());
         let Some((node, method)) = found else { return false };
         let callee = self.program.flow(&node, method);
         let skipped = usize::from(!flow.is(at, INVOKESTATIC));
@@ -72,7 +81,9 @@ impl Sizes<'_> {
         let mut held = (0..operands.len()).filter(|position| mine(Some(operands[*position])));
         callee.analyzed()
             && held.all(|position| {
-                let Some(parameter) = position.checked_sub(skipped) else { return false };
+                let Some(parameter) = position.checked_sub(skipped) else {
+                    return false;
+                };
                 let slot = callee.parameter_slot(parameter);
                 let mine = |value: Option<Sources<'_>>| Origins::new(&callee).identity(value).parameters.contains(slot);
                 self.stays_empty(&callee, &mine, depth + 1)

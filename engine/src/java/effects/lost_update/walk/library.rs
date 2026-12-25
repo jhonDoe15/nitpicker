@@ -36,7 +36,15 @@ const SAME_LIST: &[&str] = &[
     "spliterator",
     "toArray",
 ];
-const RENEWED: &[&str] = &["valueOf", "toString", "parseInt", "parseLong", "decode", "fromString", "toBigInteger"];
+const RENEWED: &[&str] = &[
+    "valueOf",
+    "toString",
+    "parseInt",
+    "parseLong",
+    "decode",
+    "fromString",
+    "toBigInteger",
+];
 const SAME_TEXT: &[&str] = &["trim", "strip", "toUpperCase", "toLowerCase", "intern", "toString"];
 const LISTS: &[&str] = &["java/util/", "java/lang/Iterable", "org/springframework/data/domain/"];
 
@@ -46,7 +54,9 @@ fn ends_as_list(name: &str) -> bool {
 
 impl Walk<'_> {
     pub fn built(&mut self, member: &Member, arguments: &[Value]) {
-        let Some((this, given)) = arguments.split_first() else { return };
+        let Some((this, given)) = arguments.split_first() else {
+            return;
+        };
         let Some(class) = self.class_made(this) else { return };
         self.build(this, &class);
         if member.owner.starts_with("java/util/") {
@@ -87,7 +97,9 @@ impl Walk<'_> {
             "java/lang/Math" | "java/lang/StrictMath" => return self.math_call(at, name, arguments),
             "java/util/Objects" if name == "requireNonNull" => return first,
             "java/util/Objects" if name.starts_with("requireNonNullElse") => {
-                return Some(Value::any(arguments.iter().filter(|value| self.function(value).is_none()).cloned()));
+                return Some(Value::any(
+                    arguments.iter().filter(|value| self.function(value).is_none()).cloned(),
+                ));
             }
             "java/util/stream/Collectors" => return Some(self.collector(name)),
             _ => {}
@@ -96,7 +108,9 @@ impl Walk<'_> {
             return self.optional_call(at, name, arguments, fixed);
         }
         let index = &self.program().index;
-        let keeps_its_own = self.class_made(first.as_ref()?).is_some_and(|class| index.is_project(&class));
+        let keeps_its_own = self
+            .class_made(first.as_ref()?)
+            .is_some_and(|class| index.is_project(&class));
         if LISTS.iter().any(|package| owner.starts_with(package)) && !keeps_its_own {
             return self.list_call(at, member, arguments, fixed);
         }
@@ -104,13 +118,22 @@ impl Walk<'_> {
     }
 
     fn collector(&mut self, name: &str) -> Value {
-        if ends_as_list(name) { Value::Text("list".into()) } else { self.make(None) }
+        if ends_as_list(name) {
+            Value::Text("list".into())
+        } else {
+            self.make(None)
+        }
     }
 
     fn number_call(&mut self, at: Site, member: &Member, arguments: &[Value]) -> Option<Value> {
         let name = &*member.name;
         if name == "sum" && arguments.len() == 2 {
-            return Some(Value::math(Step::Add, arguments[0].clone(), arguments[1].clone(), at.frame));
+            return Some(Value::math(
+                Step::Add,
+                arguments[0].clone(),
+                arguments[1].clone(),
+                at.frame,
+            ));
         }
         if name == "max" || name == "min" {
             return Some(self.one_of(name, arguments));
@@ -119,8 +142,16 @@ impl Walk<'_> {
     }
 
     fn one_of(&self, name: &str, arguments: &[Value]) -> Value {
-        let given = name == "max" && arguments.iter().flat_map(Value::ways).any(|way| self.comes_from_outside(way));
-        if given { Value::Unknown } else { Value::any(arguments.iter().cloned()) }
+        let given = name == "max"
+            && arguments
+                .iter()
+                .flat_map(Value::ways)
+                .any(|way| self.comes_from_outside(way));
+        if given {
+            Value::Unknown
+        } else {
+            Value::any(arguments.iter().cloned())
+        }
     }
 
     fn step(at: Site, step: Step, arguments: &[Value]) -> Option<Value> {
@@ -201,7 +232,11 @@ impl Walk<'_> {
                 let pairs = member.desc.contains("java/util/function/BiConsumer");
                 let element = self.element(&this, place);
                 let pair = [element.field("key"), element.field("value")];
-                let taken = if pairs { &pair[..] } else { std::slice::from_ref(&element) };
+                let taken = if pairs {
+                    &pair[..]
+                } else {
+                    std::slice::from_ref(&element)
+                };
                 self.apply(at, given?, taken);
                 this
             }
@@ -220,7 +255,17 @@ impl Walk<'_> {
     }
 
     fn list_maker(&mut self, name: &str, arguments: &[Value]) -> Option<Value> {
-        if !["of", "asList", "singletonList", "singleton", "ofNullable", "unmodifiableList", "copyOf"].contains(&name) {
+        if ![
+            "of",
+            "asList",
+            "singletonList",
+            "singleton",
+            "ofNullable",
+            "unmodifiableList",
+            "copyOf",
+        ]
+        .contains(&name)
+        {
             return None;
         }
         if let [only] = arguments

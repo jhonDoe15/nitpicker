@@ -104,8 +104,14 @@ fn skipped_and_wrapped_statements_keep_every_combination() {
            void maybe(boolean ok) { boolean r = ok || (failed = true); loading = true; }
          }",
     );
-    assert_eq!(found.groups("A", "end"), ["return: loading=false failed=true", "return: loading=true failed=false"]);
-    assert_eq!(found.groups("A", "maybe"), ["return: failed=true loading=true", "return: loading=true"]);
+    assert_eq!(
+        found.groups("A", "end"),
+        ["return: loading=false failed=true", "return: loading=true failed=false"]
+    );
+    assert_eq!(
+        found.groups("A", "maybe"),
+        ["return: failed=true loading=true", "return: loading=true"]
+    );
 }
 
 #[test]

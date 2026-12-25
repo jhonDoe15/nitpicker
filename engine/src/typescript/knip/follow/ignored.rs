@@ -31,7 +31,9 @@ pub fn may_be_ignored(cwd: &Path, relative: &str) -> bool {
     for (file, ancestor) in sources {
         let Some(text) = read(&file) else { return true };
         let Some(text) = text else { continue };
-        let Some(found) = patterns(&text, ancestor.as_deref()) else { return true };
+        let Some(found) = patterns(&text, ancestor.as_deref()) else {
+            return true;
+        };
         if found.iter().any(|pattern| loosely_matches(pattern, relative)) {
             return true;
         }
@@ -39,11 +41,20 @@ pub fn may_be_ignored(cwd: &Path, relative: &str) -> bool {
     let segments: Vec<&str> = relative.split('/').collect();
     let mut base = String::new();
     for segment in &segments[..segments.len() - 1] {
-        base = if base.is_empty() { segment.to_string() } else { format!("{base}/{segment}") };
-        let Some(text) = read(&cwd.join(&base).join(".gitignore")) else { return true };
+        base = if base.is_empty() {
+            segment.to_string()
+        } else {
+            format!("{base}/{segment}")
+        };
+        let Some(text) = read(&cwd.join(&base).join(".gitignore")) else {
+            return true;
+        };
         let Some(text) = text else { continue };
         let found = patterns(&text, None).unwrap_or_default();
-        if found.iter().any(|pattern| loosely_matches(&format!("{base}/{pattern}"), relative)) {
+        if found
+            .iter()
+            .any(|pattern| loosely_matches(&format!("{base}/{pattern}"), relative))
+        {
             return true;
         }
     }
@@ -65,10 +76,14 @@ fn patterns(text: &str, ancestor: Option<&str>) -> Option<Vec<String>> {
         if line.trim().is_empty() || line.starts_with('#') {
             continue;
         }
-        let stripped = line.strip_prefix("\\#").map_or_else(|| line.to_string(), |rest| format!("#{rest}"));
+        let stripped = line
+            .strip_prefix("\\#")
+            .map_or_else(|| line.to_string(), |rest| format!("#{rest}"));
         let mut pattern = js_trim(&stripped).to_string();
         if let Some(up) = ancestor {
-            let (negation, body) = pattern.strip_prefix('!').map_or(("", pattern.as_str()), |rest| ("!", rest));
+            let (negation, body) = pattern
+                .strip_prefix('!')
+                .map_or(("", pattern.as_str()), |rest| ("!", rest));
             let (slash, body) = body.strip_prefix('/').map_or(("", body), |rest| ("/", rest));
             if let Some(rest) = strip_loose_prefix(body, up) {
                 pattern = format!("{negation}{slash}{rest}");

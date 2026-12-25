@@ -1,8 +1,8 @@
 //! The nodes a method can run when some of its conditional jumps are known to go one way: those the entry reaches
 //! along jumps, fall-through and into the handler of each `try` it reaches, as an exception can be the usual path.
 use super::method::MethodFlow;
-use crate::java::bytecode::code::{Operand, TryCatch};
 use crate::java::bytecode::code::opcodes::{ATHROW, GOTO, IRETURN, JSR, RET, RETURN};
+use crate::java::bytecode::code::{Operand, TryCatch};
 
 /// Which nodes the entry reaches. `decided` answers, for a conditional jump, whether it always jumps
 /// (`Some(true)`) or never does (`Some(false)`); `None` follows both ways. A method with `ret` (old subroutines)
@@ -36,7 +36,10 @@ pub fn before_a_store(flow: &MethodFlow, slot: u32) -> Vec<bool> {
 /// Whether the method runs the node at `then` whenever it goes on from the one at `index` to a return.
 pub fn always(flow: &MethodFlow, index: usize, then: usize) -> bool {
     let around = reach_from(flow, index + 1, &|_| None, false, &|_, to| to != then);
-    let returns = |at: usize| flow.insn(at).is_some_and(|insn| (IRETURN..=RETURN).contains(&insn.opcode));
+    let returns = |at: usize| {
+        flow.insn(at)
+            .is_some_and(|insn| (IRETURN..=RETURN).contains(&insn.opcode))
+    };
     then == index + 1 || !(0..flow.len()).any(|at| around[at] && returns(at))
 }
 
@@ -50,9 +53,15 @@ pub fn unhandled(flow: &MethodFlow) -> Vec<bool> {
 /// A loop that starts inside the handler runs per item of its own, so its nodes are not taken as handled only.
 pub fn handled_only(flow: &MethodFlow) -> Vec<bool> {
     let all = reach(flow, &|_| None);
-    let mut only: Vec<bool> = all.into_iter().zip(unhandled(flow)).map(|(all, plain)| all && !plain).collect();
+    let mut only: Vec<bool> = all
+        .into_iter()
+        .zip(unhandled(flow))
+        .map(|(all, plain)| all && !plain)
+        .collect();
     for index in 0..flow.len() {
-        let back = flow.jump(index).filter(|target| *target <= index && only.get(*target).copied().unwrap_or(false));
+        let back = flow
+            .jump(index)
+            .filter(|target| *target <= index && only.get(*target).copied().unwrap_or(false));
         if let Some(start) = back {
             only[start..=index].iter_mut().for_each(|node| *node = false);
         }

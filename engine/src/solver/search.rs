@@ -1,8 +1,8 @@
 //! The search for an assignment of the facts that makes every formula true and that the numbers can meet.
+use super::Budget;
 use super::formula::lower::{Atom, Nnf};
 use super::numbers::Rational;
-use super::theory::{feasible, never_zero, relaxed, Constraint, Found, Linear, Outcome, Problem, Relation};
-use super::Budget;
+use super::theory::{Constraint, Found, Linear, Outcome, Problem, Relation, feasible, never_zero, relaxed};
 use std::rc::Rc;
 
 pub struct Search<'a, 'w> {
@@ -50,7 +50,10 @@ impl Search<'_, '_> {
         match formula {
             Nnf::Constant(_) => None,
             Nnf::Fact(atom, holds) => self.assigned[*atom].is_none().then_some((*atom, *holds)),
-            Nnf::All(parts) | Nnf::Any(parts) => parts.iter().filter(|part| self.value(part).is_none()).find_map(|part| self.undecided(part)),
+            Nnf::All(parts) | Nnf::Any(parts) => parts
+                .iter()
+                .filter(|part| self.value(part).is_none())
+                .find_map(|part| self.undecided(part)),
         }
     }
 
@@ -59,7 +62,10 @@ impl Search<'_, '_> {
         match formula {
             Nnf::Constant(_) => {}
             Nnf::Fact(atom, holds) => found.push((*atom, *holds)),
-            Nnf::All(parts) => parts.iter().filter(|part| self.value(part).is_none()).for_each(|part| self.forced(part, found)),
+            Nnf::All(parts) => parts
+                .iter()
+                .filter(|part| self.value(part).is_none())
+                .for_each(|part| self.forced(part, found)),
             Nnf::Any(parts) => {
                 let mut open = parts.iter().filter(|part| self.value(part) != Some(false));
                 if let (Some(only), None) = (open.next(), open.next()) {
@@ -83,26 +89,49 @@ impl Search<'_, '_> {
         let mut constraints = Vec::new();
         let mut apart = Vec::new();
         for (atom, assigned) in self.atoms.iter().zip(&self.assigned) {
-            let (Atom::Related(constraint), Some(holds)) = (atom, assigned) else { continue };
+            let (Atom::Related(constraint), Some(holds)) = (atom, assigned) else {
+                continue;
+            };
             match (constraint.relation, holds) {
                 (_, true) => constraints.push(constraint.clone()),
-                (Relation::AtMost, false) => constraints.push(Constraint { form: constraint.form.negated(), relation: Relation::Below }),
-                (Relation::Below, false) => constraints.push(Constraint { form: constraint.form.negated(), relation: Relation::AtMost }),
+                (Relation::AtMost, false) => constraints.push(Constraint {
+                    form: constraint.form.negated(),
+                    relation: Relation::Below,
+                }),
+                (Relation::Below, false) => constraints.push(Constraint {
+                    form: constraint.form.negated(),
+                    relation: Relation::AtMost,
+                }),
                 (Relation::Equal, false) => apart.push(&constraint.form),
             }
         }
         let mut bound = vec![false; self.whole.len()];
-        constraints.iter().flat_map(|constraint| constraint.form.terms.keys()).for_each(|unknown| bound[*unknown] = true);
+        constraints
+            .iter()
+            .flat_map(|constraint| constraint.form.terms.keys())
+            .for_each(|unknown| bound[*unknown] = true);
         apart.retain(|form| is_kept(form, &bound) && !never_zero(form, self.whole));
-        let copied = constraints.iter().map(|constraint| &constraint.form).chain(apart.iter().copied());
+        let copied = constraints
+            .iter()
+            .map(|constraint| &constraint.form)
+            .chain(apart.iter().copied());
         self.budget.work.charge(self.atoms.len() + bound.len());
-        self.budget.work.charge_terms(copied.map(|form| form.terms.len() + 1).sum());
+        self.budget
+            .work
+            .charge_terms(copied.map(|form| form.terms.len() + 1).sum());
         (constraints, apart.into_iter().cloned().collect())
     }
 
     fn settled(&mut self) -> Outcome {
         let (constraints, apart) = self.numbers();
-        let found = feasible(&Problem { whole: self.whole, constraints, apart }, self.budget);
+        let found = feasible(
+            &Problem {
+                whole: self.whole,
+                constraints,
+                apart,
+            },
+            self.budget,
+        );
         let outcome = found.outcome();
         if let Found::Model(model) = found {
             self.model = Some(model);
@@ -154,12 +183,24 @@ impl Search<'_, '_> {
         }
         if numeric {
             let (constraints, apart) = self.bound_numbers();
-            if relaxed(&Problem { whole: self.whole, constraints, apart }, self.budget) == Outcome::Unsatisfiable {
+            if relaxed(
+                &Problem {
+                    whole: self.whole,
+                    constraints,
+                    apart,
+                },
+                self.budget,
+            ) == Outcome::Unsatisfiable
+            {
                 return Outcome::Unsatisfiable;
             }
         }
         let roots = self.roots.clone();
-        let Some((atom, preferred)) = roots.iter().filter(|root| self.value(root).is_none()).find_map(|root| self.undecided(root)) else {
+        let Some((atom, preferred)) = roots
+            .iter()
+            .filter(|root| self.value(root).is_none())
+            .find_map(|root| self.undecided(root))
+        else {
             return self.settled();
         };
         match self.branch(atom, preferred) {
@@ -192,7 +233,12 @@ impl Search<'_, '_> {
         if !self.propagated(&mut false) {
             return Outcome::Unsatisfiable;
         }
-        let open = self.roots.iter().filter(|root| self.value(root) != Some(true)).cloned().collect();
+        let open = self
+            .roots
+            .iter()
+            .filter(|root| self.value(root) != Some(true))
+            .cloned()
+            .collect();
         self.roots = Rc::new(open);
         self.explored(true)
     }

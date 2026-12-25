@@ -1,7 +1,7 @@
 //! Where the bits of each unknown come from, and the least and most every expression can be.
 use super::numbers::Circuit;
-use crate::solver::formula::vectors::Derived;
 use crate::solver::formula::Arith;
+use crate::solver::formula::vectors::Derived;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{Signed, Zero};
@@ -15,17 +15,35 @@ pub enum Source {
     /// Any number between two limits.
     Free(Limits),
     /// The low bits of a value, read signed or not.
-    Low { value: Rc<Arith>, bits: usize, signed: bool },
+    Low {
+        value: Rc<Arith>,
+        bits: usize,
+        signed: bool,
+    },
     /// A value without its low bits.
-    High { value: Rc<Arith>, dropped: usize },
+    High {
+        value: Rc<Arith>,
+        dropped: usize,
+    },
     /// One bit of a value.
-    Bit { value: Rc<Arith>, place: usize },
+    Bit {
+        value: Rc<Arith>,
+        place: usize,
+    },
     Both(Rc<Arith>, Rc<Arith>),
 }
 
 pub fn needed((least, most): &Limits) -> usize {
-    let below: BigInt = if least.is_negative() { -least - 1 } else { BigInt::zero() };
-    let above = if most.is_negative() { BigInt::zero() } else { most.clone() };
+    let below: BigInt = if least.is_negative() {
+        -least - 1
+    } else {
+        BigInt::zero()
+    };
+    let above = if most.is_negative() {
+        BigInt::zero()
+    } else {
+        most.clone()
+    };
     usize::try_from(below.bits().max(above.bits())).unwrap_or(usize::MAX - 1) + 1
 }
 
@@ -59,18 +77,47 @@ impl Circuit<'_> {
 
     fn wire(&mut self, derived: &Derived) -> Option<()> {
         match derived {
-            Derived::Wrap { result, value, least, span, .. } => {
+            Derived::Wrap {
+                result,
+                value,
+                least,
+                span,
+                ..
+            } => {
                 let (value, bits, signed) = (value.clone(), low_bits(span), least.is_negative());
                 self.sources.insert(*result, Source::Low { value, bits, signed });
             }
-            Derived::Floor { quotient, value, divisor } if is_power(divisor) => {
-                self.sources.insert(*quotient, Source::High { value: value.clone(), dropped: low_bits(divisor) });
+            Derived::Floor {
+                quotient,
+                value,
+                divisor,
+            } if is_power(divisor) => {
+                self.sources.insert(
+                    *quotient,
+                    Source::High {
+                        value: value.clone(),
+                        dropped: low_bits(divisor),
+                    },
+                );
             }
-            Derived::Floor { quotient, value, divisor } => {
+            Derived::Floor {
+                quotient,
+                value,
+                divisor,
+            } => {
                 let (least, most) = self.limits_of(value)?;
-                self.sources.insert(*quotient, Source::Free((least.div_floor(divisor), most.div_floor(divisor))));
+                self.sources.insert(
+                    *quotient,
+                    Source::Free((least.div_floor(divisor), most.div_floor(divisor))),
+                );
             }
-            Derived::Division { quotient, remainder, value, divisor, signed } => {
+            Derived::Division {
+                quotient,
+                remainder,
+                value,
+                divisor,
+                signed,
+            } => {
                 let (value, divisor) = (self.limits_of(value)?, self.limits_of(divisor)?);
                 let (whole, left) = (farthest(&value), farthest(&divisor) - 1);
                 let within = if *signed { around } else { from_zero };
@@ -79,7 +126,13 @@ impl Circuit<'_> {
             }
             Derived::Bits { value, bits } => {
                 for (place, bit) in bits.iter().enumerate() {
-                    self.sources.insert(*bit, Source::Bit { value: value.clone(), place });
+                    self.sources.insert(
+                        *bit,
+                        Source::Bit {
+                            value: value.clone(),
+                            place,
+                        },
+                    );
                 }
             }
             Derived::Common { common, one, other } => {
@@ -141,7 +194,12 @@ impl Circuit<'_> {
             }
             Arith::Product(left, right) => {
                 let (first, second) = (self.limits_of(left)?, self.limits_of(right)?);
-                let corners = [&first.0 * &second.0, &first.0 * &second.1, &first.1 * &second.0, &first.1 * &second.1];
+                let corners = [
+                    &first.0 * &second.0,
+                    &first.0 * &second.1,
+                    &first.1 * &second.0,
+                    &first.1 * &second.1,
+                ];
                 (corners.iter().min()?.clone(), corners.iter().max()?.clone())
             }
             Arith::Choice(_, left, right) => {

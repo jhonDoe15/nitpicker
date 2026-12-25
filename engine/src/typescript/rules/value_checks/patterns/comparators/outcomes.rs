@@ -17,16 +17,24 @@ pub struct Branch<'v> {
 
 pub fn comparator_of(function: Node<'_>) -> Option<Comparator<'_>> {
     let params = function.list("params");
-    let [Some(left), Some(right)] = params.as_slice() else { return None };
+    let [Some(left), Some(right)] = params.as_slice() else {
+        return None;
+    };
     if !left.is("Identifier") || !right.is("Identifier") {
         return None;
     }
-    Some(Comparator { function, left: left.name()?.into_owned(), right: right.name()?.into_owned() })
+    Some(Comparator {
+        function,
+        left: left.name()?.into_owned(),
+        right: right.name()?.into_owned(),
+    })
 }
 
 /// The nodes of the function's body in `depthFirst` order, nested functions as leaves.
 pub fn own_nodes(function: Node) -> Vec<Node> {
-    let Some(body) = function.node("body") else { return Vec::new() };
+    let Some(body) = function.node("body") else {
+        return Vec::new();
+    };
     let mut found = Vec::new();
     let mut pending = vec![body];
     while let Some(node) = pending.pop() {
@@ -39,18 +47,36 @@ pub fn own_nodes(function: Node) -> Vec<Node> {
 }
 
 pub fn returned_values(function: Node) -> Vec<Node> {
-    let Some(body) = function.node("body") else { return Vec::new() };
+    let Some(body) = function.node("body") else {
+        return Vec::new();
+    };
     if !body.is("BlockStatement") {
         return vec![body];
     }
-    let values: Vec<Node> = own_nodes(function).into_iter().filter(|node| node.is("ReturnStatement")).filter_map(|node| node.node("argument")).collect();
+    let values: Vec<Node> = own_nodes(function)
+        .into_iter()
+        .filter(|node| node.is("ReturnStatement"))
+        .filter_map(|node| node.node("argument"))
+        .collect();
     let last = body.nodes("body").last().copied();
-    if last.is_some_and(|last| last.is("ReturnStatement")) { values } else { Vec::new() }
+    if last.is_some_and(|last| last.is("ReturnStatement")) {
+        values
+    } else {
+        Vec::new()
+    }
 }
 
 fn conditional_arms(node: Node) -> Vec<Node> {
     let value = unwrap(node, ASSERTION_FORMS);
-    if value.is("ConditionalExpression") { value.node("consequent").into_iter().chain(value.node("alternate")).collect() } else { Vec::new() }
+    if value.is("ConditionalExpression") {
+        value
+            .node("consequent")
+            .into_iter()
+            .chain(value.node("alternate"))
+            .collect()
+    } else {
+        Vec::new()
+    }
 }
 
 /// The leaves of the tree `arms` gives, in `depthFirst` order.
@@ -111,7 +137,12 @@ fn sole_return(node: Node) -> Option<Node> {
 fn value_branch(value: Node) -> Option<Branch> {
     let node = unwrap(value, ASSERTION_FORMS);
     let test = node.node("test").filter(|_| node.is("ConditionalExpression"))?;
-    Some(Branch { test, outcome: node.node("consequent"), otherwise: node.node("alternate"), node })
+    Some(Branch {
+        test,
+        outcome: node.node("consequent"),
+        otherwise: node.node("alternate"),
+        node,
+    })
 }
 
 /// `firstDecision`: the condition both orders reach first, with nothing but declarations before it.
@@ -120,13 +151,24 @@ pub fn first_decision(function: Node<'_>) -> Option<Branch<'_>> {
     if !body.is("BlockStatement") {
         return value_branch(body);
     }
-    let mut statements = body.nodes("body").into_iter().filter(|statement| !statement.is("VariableDeclaration"));
+    let mut statements = body
+        .nodes("body")
+        .into_iter()
+        .filter(|statement| !statement.is("VariableDeclaration"));
     let first = statements.next()?;
     if !first.is("IfStatement") {
         return value_branch(sole_return(first)?);
     }
-    let otherwise = first.node("alternate").or_else(|| statements.next()).and_then(sole_return);
-    Some(Branch { test: first.node("test")?, outcome: first.node("consequent").and_then(sole_return), otherwise, node: first })
+    let otherwise = first
+        .node("alternate")
+        .or_else(|| statements.next())
+        .and_then(sole_return);
+    Some(Branch {
+        test: first.node("test")?,
+        outcome: first.node("consequent").and_then(sole_return),
+        otherwise,
+        node: first,
+    })
 }
 
 pub fn branches_of(function: Node<'_>) -> Vec<Branch<'_>> {
@@ -134,11 +176,21 @@ pub fn branches_of(function: Node<'_>) -> Vec<Branch<'_>> {
     for node in own_nodes(function) {
         let Some(test) = node.node("test") else { continue };
         if node.is("ConditionalExpression") {
-            branches.push(Branch { test, outcome: node.node("consequent"), otherwise: node.node("alternate"), node });
+            branches.push(Branch {
+                test,
+                outcome: node.node("consequent"),
+                otherwise: node.node("alternate"),
+                node,
+            });
         } else if node.is("IfStatement") {
             let outcome = node.node("consequent").and_then(sole_return);
             let otherwise = node.node("alternate").and_then(sole_return);
-            branches.push(Branch { test, outcome, otherwise, node });
+            branches.push(Branch {
+                test,
+                outcome,
+                otherwise,
+                node,
+            });
         }
     }
     branches
@@ -146,10 +198,13 @@ pub fn branches_of(function: Node<'_>) -> Vec<Branch<'_>> {
 
 fn is_call_of(node: Node, owner: &str, method: &str) -> bool {
     node.is("CallExpression")
-        && node.node("callee").filter(|callee| callee.is("MemberExpression")).is_some_and(|callee| {
-            callee.node("object").and_then(|object| object.name()).as_deref() == Some(owner)
-                && callee.node("property").and_then(|property| property.name()).as_deref() == Some(method)
-        })
+        && node
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression"))
+            .is_some_and(|callee| {
+                callee.node("object").and_then(|object| object.name()).as_deref() == Some(owner)
+                    && callee.node("property").and_then(|property| property.name()).as_deref() == Some(method)
+            })
 }
 
 enum Step<'v> {
@@ -175,11 +230,17 @@ fn unique_step(value: Node<'_>) -> Step<'_> {
         return Step::Done(true);
     }
     if is_call_of(value, "Array", "from") {
-        return value.list("arguments").first().copied().flatten().map_or(Step::Done(false), Step::Next);
+        return value
+            .list("arguments")
+            .first()
+            .copied()
+            .flatten()
+            .map_or(Step::Done(false), Step::Next);
     }
-    let keys = value.node("callee").filter(|callee| callee.is("MemberExpression")).is_some_and(|callee| {
-        callee.node("property").and_then(|property| property.name()).as_deref() == Some("keys")
-    });
+    let keys = value
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression"))
+        .is_some_and(|callee| callee.node("property").and_then(|property| property.name()).as_deref() == Some("keys"));
     Step::Done(keys && value.list("arguments").is_empty())
 }
 
@@ -195,5 +256,8 @@ fn is_unique_source(node: Node) -> bool {
 
 pub fn sorts_unique_items(receiver: Node, comparator_text: &str) -> bool {
     let value = unwrap(receiver, ASSERTION_FORMS);
-    is_unique_source(value) || (is_call_of(value, "Object", "entries") && comparator_text.contains("[0]") && !comparator_text.contains("[1]"))
+    is_unique_source(value)
+        || (is_call_of(value, "Object", "entries")
+            && comparator_text.contains("[0]")
+            && !comparator_text.contains("[1]"))
 }

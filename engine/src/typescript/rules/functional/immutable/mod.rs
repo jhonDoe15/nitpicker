@@ -69,7 +69,10 @@ fn nests_too_deep(types: &mut Types, kind: &Type) -> bool {
         if depth == MAX_TYPE_ARGUMENT_DEPTH {
             return true;
         }
-        level = references.iter().flat_map(|reference| types.type_arguments(reference)).collect();
+        level = references
+            .iter()
+            .flat_map(|reference| types.type_arguments(reference))
+            .collect();
     }
     false
 }
@@ -84,7 +87,8 @@ impl Walker<'_> {
         let deep = nests_too_deep(self.types, kind);
         self.cache.deep.insert(kind.id, deep);
         if deep {
-            self.types.refuse("a type nests type arguments too deep for an identity of its own");
+            self.types
+                .refuse("a type nests type arguments too deep for an identity of its own");
         }
         deep
     }
@@ -123,7 +127,15 @@ fn immutability_name(value: f64) -> &'static str {
 
 /// `getTypeImmutability` of a type node or a type, from a fresh task list.
 fn rate(types: &mut Types, cache: &mut Cache, data: Data, library: bool) -> f64 {
-    let mut walker = Walker { types, cache, tasks: Vec::new(), stack: Vec::new(), library, max: ENFORCEMENT, finished: 0 };
+    let mut walker = Walker {
+        types,
+        cache,
+        tasks: Vec::new(),
+        stack: Vec::new(),
+        library,
+        max: ENFORCEMENT,
+        finished: 0,
+    };
     walker.rate(data)
 }
 
@@ -138,23 +150,46 @@ fn below(what: &str, actual: f64, node: Node) -> Option<Found> {
     if actual >= ENFORCEMENT {
         return None;
     }
-    let message = format!("{what} should have an immutability of at least \"ReadonlyDeep\" (actual: \"{}\").", immutability_name(actual));
-    Some(Found { start: node.start(), end: node.end(), message, fixes: Fixes::default() })
+    let message = format!(
+        "{what} should have an immutability of at least \"ReadonlyDeep\" (actual: \"{}\").",
+        immutability_name(actual)
+    );
+    Some(Found {
+        start: node.start(),
+        end: node.end(),
+        message,
+        fixes: Fixes::default(),
+    })
 }
 
 fn readonly_suggestion(node: Node, before: Node) -> Found {
-    let fixes = Fixes::suggestion("propertyModifierSuggestion", Some(Edit::insert(before.start(), "readonly ")));
-    Found { start: node.start(), end: node.end(), message: "Property should have a readonly modifier.".to_string(), fixes }
+    let fixes = Fixes::suggestion(
+        "propertyModifierSuggestion",
+        Some(Edit::insert(before.start(), "readonly ")),
+    );
+    Found {
+        start: node.start(),
+        end: node.end(),
+        message: "Property should have a readonly modifier.".to_string(),
+        fixes,
+    }
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     if !context.selected.contains(&RULE) {
         return;
     }
     let mut types = types.borrow_mut();
     let nodes = types.take_store::<NodeAnswers>();
-    let mut cache = Cache { nodes, types: HashMap::new(), deep: HashMap::new(), changed: Vec::new() };
+    let mut cache = Cache {
+        nodes,
+        types: HashMap::new(),
+        deep: HashMap::new(),
+        changed: Vec::new(),
+    };
     let mut found = Vec::new();
     for node in view.program().subtree() {
         cache.types.clear();
@@ -173,7 +208,13 @@ pub fn check(context: &mut Context) {
     }
     types.put_store(std::mem::take(&mut cache.nodes));
     drop(types);
-    for Found { start, end, message, fixes } in found {
+    for Found {
+        start,
+        end,
+        message,
+        fixes,
+    } in found
+    {
         context.report_fixing(RULE, (start, Some(end)), message, &fixes);
     }
 }

@@ -7,8 +7,9 @@ use std::sync::LazyLock;
 
 pub const SPACE: &str = r"[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]";
 const URL_PARTS: [&str; 7] = ["href", "pathname", "search", "origin", "host", "hostname", "protocol"];
-static ENCODER_TEXT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)encode|escape|searchparams|stringify|querystring|\.toString\(\)").expect("pattern"));
+static ENCODER_TEXT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)encode|escape|searchparams|stringify|querystring|\.toString\(\)").expect("pattern")
+});
 static PLAIN_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"^(?:id|ids|uuid|guid|page|limit|offset|skip|take|count|size|index|idx|i|n|version|timestamp|ts|",
@@ -24,7 +25,11 @@ fn branches_of(node: Node) -> Vec<Node> {
     let value = unwrapped(node);
     match value.kind() {
         "LogicalExpression" => value.node("left").into_iter().chain(value.node("right")).collect(),
-        "ConditionalExpression" => value.node("consequent").into_iter().chain(value.node("alternate")).collect(),
+        "ConditionalExpression" => value
+            .node("consequent")
+            .into_iter()
+            .chain(value.node("alternate"))
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -50,7 +55,10 @@ pub fn last_name_of(node: Node) -> Option<String> {
         return value.name().map(|name| name.into_owned());
     }
     if value.is("MemberExpression") && !value.flag("computed") {
-        return value.node("property").and_then(|property| property.name()).map(|name| name.into_owned());
+        return value
+            .node("property")
+            .and_then(|property| property.name())
+            .map(|name| name.into_owned());
     }
     None
 }
@@ -62,10 +70,18 @@ fn is_plain_leaf(value: Node) -> bool {
             _ => true,
         },
         "MemberExpression" if !value.flag("computed") => {
-            let member = value.node("property").and_then(|property| property.name()).unwrap_or_default();
-            URL_PARTS.contains(&&*member) || member == "length" || PLAIN_NAME.is_match(&member) || CONSTANT_NAME.is_match(&member)
+            let member = value
+                .node("property")
+                .and_then(|property| property.name())
+                .unwrap_or_default();
+            URL_PARTS.contains(&&*member)
+                || member == "length"
+                || PLAIN_NAME.is_match(&member)
+                || CONSTANT_NAME.is_match(&member)
         }
-        "Identifier" => value.name().is_some_and(|name| PLAIN_NAME.is_match(&name) || CONSTANT_NAME.is_match(&name)),
+        "Identifier" => value
+            .name()
+            .is_some_and(|name| PLAIN_NAME.is_match(&name) || CONSTANT_NAME.is_match(&name)),
         "BinaryExpression" => value.text("operator").as_deref() != Some("+"),
         "UnaryExpression" => true,
         _ => false,
@@ -95,7 +111,9 @@ pub fn is_encoded_text(text: &str) -> bool {
 /// A string value as JavaScript holds it, each lone surrogate as the file's stand-in for it: the tests these rules
 /// make on the text answer for it as for the surrogate, and a message that quotes it writes the surrogate back.
 fn kept(node: Node, value: Value) -> Option<String> {
-    node.view.utf16(value).map(|units| node.view.halves.from_units(units.into_iter()))
+    node.view
+        .utf16(value)
+        .map(|units| node.view.halves.from_units(units.into_iter()))
 }
 
 fn quasi_field(template: Node, index: usize, field: &str) -> Option<String> {
@@ -123,9 +141,13 @@ pub fn quasi_raw(template: Node, index: usize) -> Option<String> {
 pub fn string_value(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Literal") {
-        return matches!(node.get("value"), Value::Text(..)).then(|| kept(node, node.get("value"))).flatten();
+        return matches!(node.get("value"), Value::Text(..))
+            .then(|| kept(node, node.get("value")))
+            .flatten();
     }
-    (node.is("TemplateLiteral") && node.nodes("expressions").is_empty()).then(|| quasi_field(node, 0, "cooked")).flatten()
+    (node.is("TemplateLiteral") && node.nodes("expressions").is_empty())
+        .then(|| quasi_field(node, 0, "cooked"))
+        .flatten()
 }
 
 pub fn is_url_constructor(node: Option<Node>) -> bool {
@@ -141,7 +163,9 @@ pub fn source<'t>(text: &'t str, node: Node) -> &'t str {
 pub fn string_units(node: Option<Node>) -> Option<Vec<u16>> {
     let node = node?;
     if node.is("Literal") {
-        return matches!(node.get("value"), Value::Text(..)).then(|| node.view.utf16(node.get("value"))).flatten();
+        return matches!(node.get("value"), Value::Text(..))
+            .then(|| node.view.utf16(node.get("value")))
+            .flatten();
     }
     if !node.is("TemplateLiteral") || !node.nodes("expressions").is_empty() {
         return None;

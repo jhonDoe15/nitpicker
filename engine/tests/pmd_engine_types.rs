@@ -18,16 +18,21 @@ fn run_pmd(files: &[(&str, &str)], rules_file: &str) -> Vec<(String, String, u64
         std::fs::write(&path, content).expect("write java fixture");
     }
     let out = dir.join("out.json");
-    let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join(rules_file);
+    let rules = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("rules")
+        .join(rules_file);
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
-        .arg("--xpath-rules").arg(&rules)
+        .arg("--xpath-rules")
+        .arg(&rules)
         .status()
         .expect("run nitpicker-engine");
     assert!(status.success(), "nitpicker-engine exited with {status}");
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("read report")).expect("parse json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("read report")).expect("parse json");
     let prefix = format!("{}/", dir.display());
     let rows = report["findings"]
         .as_array()
@@ -111,15 +116,42 @@ class Captures {
     assert_eq!(
         findings,
         vec![
-            (9, "Ensure that resources like this c object are closed after use".to_string()),
-            (10, "Ensure that resources like this c object are closed after use".to_string()),
-            (11, "Ensure that resources like this c object are closed after use".to_string()),
-            (11, "Ensure that resources like this Closeable object are closed after use".to_string()),
-            (12, "Ensure that resources like this c object are closed after use".to_string()),
-            (12, "Ensure that resources like this Closeable object are closed after use".to_string()),
-            (13, "Ensure that resources like this Closeable object are closed after use".to_string()),
-            (14, "Ensure that resources like this c object are closed after use".to_string()),
-            (15, "Ensure that resources like this c object are closed after use".to_string()),
+            (
+                9,
+                "Ensure that resources like this c object are closed after use".to_string()
+            ),
+            (
+                10,
+                "Ensure that resources like this c object are closed after use".to_string()
+            ),
+            (
+                11,
+                "Ensure that resources like this c object are closed after use".to_string()
+            ),
+            (
+                11,
+                "Ensure that resources like this Closeable object are closed after use".to_string()
+            ),
+            (
+                12,
+                "Ensure that resources like this c object are closed after use".to_string()
+            ),
+            (
+                12,
+                "Ensure that resources like this Closeable object are closed after use".to_string()
+            ),
+            (
+                13,
+                "Ensure that resources like this Closeable object are closed after use".to_string()
+            ),
+            (
+                14,
+                "Ensure that resources like this c object are closed after use".to_string()
+            ),
+            (
+                15,
+                "Ensure that resources like this c object are closed after use".to_string()
+            ),
         ]
     );
 }
@@ -162,8 +194,14 @@ class UnresParams {
     assert_eq!(
         findings,
         vec![
-            (3, "Overridable method called during object construction: UnresParams.a1(*Unres) ".to_string()),
-            (3, "Overridable method called during object construction: UnresParams.a2(*Unres<String>) ".to_string()),
+            (
+                3,
+                "Overridable method called during object construction: UnresParams.a1(*Unres) ".to_string()
+            ),
+            (
+                3,
+                "Overridable method called during object construction: UnresParams.a2(*Unres<String>) ".to_string()
+            ),
         ]
     );
 }
@@ -182,8 +220,20 @@ class Use {
     }
 }
 "#;
-    let rows = run_pmd(&[("p/Holder.java", holder), ("other/Inner.java", other), ("p/Use.java", source)], "types.json");
-    let lines = |rule: &str| -> Vec<u64> { rows.iter().filter(|(_, name, _, _)| name == rule).map(|(_, _, line, _)| *line).collect() };
+    let rows = run_pmd(
+        &[
+            ("p/Holder.java", holder),
+            ("other/Inner.java", other),
+            ("p/Use.java", source),
+        ],
+        "types.json",
+    );
+    let lines = |rule: &str| -> Vec<u64> {
+        rows.iter()
+            .filter(|(_, name, _, _)| name == rule)
+            .map(|(_, _, line, _)| *line)
+            .collect()
+    };
     assert_eq!(lines("AnonOfHolderInner"), vec![6]);
     assert!(lines("AnonOfOtherInner").is_empty());
 }

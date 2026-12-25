@@ -55,16 +55,26 @@ pub struct Seen {
 
 impl Seen {
     pub fn and(self, other: Seen) -> Seen {
-        Seen { moment: self.moment || other.moment, day: self.day || other.day }
+        Seen {
+            moment: self.moment || other.moment,
+            day: self.day || other.day,
+        }
     }
 }
 
 fn annotations_of<'c>(class: &'c Loaded, field: &'c Field) -> Vec<&'c Annotation> {
     let name = field.name.to_lowercase();
     let getters = class.class.methods.iter().filter(|method| {
-        method.desc.starts_with("()") && method.name.strip_prefix("get").is_some_and(|rest| rest.to_lowercase() == name)
+        method.desc.starts_with("()")
+            && method
+                .name
+                .strip_prefix("get")
+                .is_some_and(|rest| rest.to_lowercase() == name)
     });
-    field.annotations().chain(getters.flat_map(|method| method.annotations())).collect()
+    field
+        .annotations()
+        .chain(getters.flat_map(|method| method.annotations()))
+        .collect()
 }
 
 pub fn declared(class: &Loaded, field: &Field) -> Seen {

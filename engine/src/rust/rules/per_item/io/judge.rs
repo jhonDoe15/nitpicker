@@ -21,14 +21,19 @@ fn resolve(files: &mut BTreeMap<String, Found>) {
             target.is_some()
         });
         for query in &mut found.direct {
-            query.beside.iter_mut().for_each(|other| *other = other.take().and_then(|name| index.resolve(&name)));
+            query
+                .beside
+                .iter_mut()
+                .for_each(|other| *other = other.take().and_then(|name| index.resolve(&name)));
             resolve_all(&index, &mut query.calls);
             resolve_all(&index, &mut query.id_given_to);
         }
         found.repeated.retain_mut(|call| {
             let target = index.resolve(&call.target);
             call.target = target.clone().unwrap_or_default();
-            call.beside.iter_mut().for_each(|other| *other = other.take().and_then(|name| index.resolve(&name)));
+            call.beside
+                .iter_mut()
+                .for_each(|other| *other = other.take().and_then(|name| index.resolve(&name)));
             resolve_all(&index, &mut call.calls);
             resolve_all(&index, &mut call.id_given_to);
             target.is_some()
@@ -51,11 +56,22 @@ impl<'f> Judge<'f> {
     fn of(files: &'f BTreeMap<String, Found>) -> Judge<'f> {
         let twice = declared_twice(files.values().flat_map(|found| &found.declared));
         let once = |name: &String| !twice.contains(name);
-        let mut helpers: HashMap<String, Helper> =
-            files.values().flat_map(|found| &found.helpers).filter(|(name, _)| once(name)).cloned().collect();
-        let relays: Vec<_> = files.values().flat_map(|found| &found.relays).filter(|(name, _)| once(name)).collect();
+        let mut helpers: HashMap<String, Helper> = files
+            .values()
+            .flat_map(|found| &found.helpers)
+            .filter(|(name, _)| once(name))
+            .cloned()
+            .collect();
+        let relays: Vec<_> = files
+            .values()
+            .flat_map(|found| &found.relays)
+            .filter(|(name, _)| once(name))
+            .collect();
         relay::follow(&mut helpers, &relays);
-        let querying = files.values().flat_map(|found| &found.querying).map(|(name, tables)| (name, tables));
+        let querying = files
+            .values()
+            .flat_map(|found| &found.querying)
+            .map(|(name, tables)| (name, tables));
         Judge {
             helpers,
             querying: querying.filter(|(name, _)| once(name)).collect(),
@@ -65,7 +81,10 @@ impl<'f> Judge<'f> {
     }
 
     fn read_back(&self, calls: &[String], writes: Option<&String>) -> bool {
-        calls.iter().filter_map(|name| self.querying.get(name)).any(|other| touches(&other.reads, writes))
+        calls
+            .iter()
+            .filter_map(|name| self.querying.get(name))
+            .any(|other| touches(&other.reads, writes))
     }
 
     fn twice_inserted(&self, calls: &[String], inserts: &[String], table: Option<&String>) -> bool {
@@ -87,13 +106,20 @@ impl<'f> Judge<'f> {
 
     fn written(&self, list: Option<&Parameter>) -> bool {
         list.is_some_and(|list| {
-            let mut callers = self.given.iter().filter(|given| given.function == list.function).peekable();
+            let mut callers = self
+                .given
+                .iter()
+                .filter(|given| given.function == list.function)
+                .peekable();
             callers.peek().is_some() && callers.all(|given| given.written_out.get(list.at) == Some(&true))
         })
     }
 
     fn helper(&self, call: &Repeated) -> Option<&Helper> {
-        let helper = self.helpers.get(&call.target).filter(|helper| call.runs_per_item(helper))?;
+        let helper = self
+            .helpers
+            .get(&call.target)
+            .filter(|helper| call.runs_per_item(helper))?;
         let inserted = helper.writes.as_ref().filter(|_| helper.statement == Statement::Insert);
         let again = inserted.is_some() && self.queries(&call.id_given_to);
         let left = self.twice.contains(&call.target)
@@ -123,6 +149,11 @@ pub fn judge(mut files: BTreeMap<String, Found>, out: &mut Vec<Finding>) {
                 out.push(finding(file, &call.site, call.message(helper)));
             }
         }
-        out.extend(found.trees.iter().map(|(site, message)| finding(file, site, message.clone())));
+        out.extend(
+            found
+                .trees
+                .iter()
+                .map(|(site, message)| finding(file, site, message.clone())),
+        );
     }
 }

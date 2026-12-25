@@ -16,7 +16,10 @@ use values::meaning;
 type Setting<'s> = (&'s str, Namespace, &'s str);
 
 fn module<'s>(stated: &'s Stated) -> &'s str {
-    let sources = stated.file.find("src/main/").filter(|at| *at == 0 || stated.file[..*at].ends_with('/'));
+    let sources = stated
+        .file
+        .find("src/main/")
+        .filter(|at| *at == 0 || stated.file[..*at].ends_with('/'));
     sources.map_or(stated.package.as_str(), |at| stated.file[..at].trim_end_matches('/'))
 }
 
@@ -56,7 +59,13 @@ fn report(package: &str, namespace: Namespace, key: &str, reads: &[Read]) -> Vec
              it. Give it one default, in one configuration file or constant.",
             read.default.value, usual.default.value, usual.file, usual.default.line
         );
-        found.push(finding(read.file, (read.default.line, read.default.column), RULE, subject, message));
+        found.push(finding(
+            read.file,
+            (read.default.line, read.default.column),
+            RULE,
+            subject,
+            message,
+        ));
     }
     found
 }
@@ -70,7 +79,11 @@ pub fn findings(files: &[Stated]) -> Vec<Finding> {
                 continue;
             }
             let setting = (module(stated), default.namespace, default.key.as_str());
-            settings.entry(setting).or_default().push(Read { file: &stated.file, default, meaning });
+            settings.entry(setting).or_default().push(Read {
+                file: &stated.file,
+                default,
+                meaning,
+            });
         }
     }
     settings

@@ -23,7 +23,16 @@ pub use seen::{Fields, Seen};
 const DEPTH: usize = 4;
 const PASSED_ON: &[&str] = &["requireNonNull", "requireNonNullElse", "of", "ofNullable"];
 /// Library calls that may set any field of an object they are given, or read its row again.
-const REWRITES: &[&str] = &["copyProperties", "map", "updateValue", "refresh", "detach", "evict", "merge", "populate"];
+const REWRITES: &[&str] = &[
+    "copyProperties",
+    "map",
+    "updateValue",
+    "refresh",
+    "detach",
+    "evict",
+    "merge",
+    "populate",
+];
 const PERSISTENCE: &[&str] = &["jakarta/persistence/", "javax/persistence/", "org/hibernate/"];
 /// Calls on a repository or an entity manager that take the entity for its row, not for its values.
 const ROW_ONLY: &[&str] = &["delete", "remove", "contains", "setParameter"];
@@ -60,7 +69,9 @@ fn consumers(flow: &MethodFlow) -> Consumers {
     let mut found = Consumers::new();
     for index in 0..flow.len() {
         for (position, operand) in flow.operands(index).iter().enumerate() {
-            operand.iter().for_each(|source| found.entry(*source).or_default().push((index, position)));
+            operand
+                .iter()
+                .for_each(|source| found.entry(*source).or_default().push((index, position)));
         }
         if origins::is_load(flow, index) {
             for store in flow.local(index).unwrap_or_default() {
@@ -78,7 +89,10 @@ pub struct Follower<'a> {
 
 impl<'a> Follower<'a> {
     pub fn new(program: &'a Program) -> Follower<'a> {
-        Follower { program, consumers: RefCell::default() }
+        Follower {
+            program,
+            consumers: RefCell::default(),
+        }
     }
 
     pub fn follow(&self, flow: &MethodFlow, start: Start) -> Seen {
@@ -86,7 +100,11 @@ impl<'a> Follower<'a> {
     }
 
     fn consumers(&self, flow: &MethodFlow) -> Rc<Consumers> {
-        self.consumers.borrow_mut().entry(flow.id).or_insert_with(|| Rc::new(consumers(flow))).clone()
+        self.consumers
+            .borrow_mut()
+            .entry(flow.id)
+            .or_insert_with(|| Rc::new(consumers(flow)))
+            .clone()
     }
 
     fn within(&self, flow: &MethodFlow, start: Start, depth: usize) -> Seen {
@@ -142,7 +160,10 @@ impl<'a> Follower<'a> {
 
     /// An entity in a field of another entity is a reference to its row.
     fn entity(&self, name: &str) -> bool {
-        self.program.index.node(name).is_some_and(|node| node.class.any_annotation(ENTITY).is_some())
+        self.program
+            .index
+            .node(name)
+            .is_some_and(|node| node.class.any_annotation(ENTITY).is_some())
     }
 
     fn captured(&self, flow: &MethodFlow, user: usize, position: usize, depth: usize, seen: &mut Seen) {
@@ -251,7 +272,9 @@ impl<'a> Follower<'a> {
     /// Takes in what the function handed to an `Optional` call does with the entity; `None` when it is not known.
     fn mapped(&self, flow: &MethodFlow, user: usize, depth: usize, seen: &mut Seen) -> Option<Given> {
         let uses = self.program.lambdas(flow);
-        let made = uses.iter().find(|made| made.consumer == Some(user) && made.argument == 0)?;
+        let made = uses
+            .iter()
+            .find(|made| made.consumer == Some(user) && made.argument == 0)?;
         if let Some(target) = &made.reference {
             let takes = descriptor::argument_count(&target.desc);
             let last = self.program.declaration(&target.owner, &target.name, &target.desc);
@@ -284,7 +307,11 @@ fn started(flow: &MethodFlow, start: Start) -> Vec<u32> {
 /// The values that hold the object a call makes: the new object of a constructor, or the answer.
 fn made_at(flow: &MethodFlow, user: usize) -> Vec<u32> {
     let constructor = flow.call(user).is_some_and(|call| &*call.name == "<init>");
-    if constructor { flow.operands(user).first().copied().unwrap_or_default().to_vec() } else { vec![user as u32] }
+    if constructor {
+        flow.operands(user).first().copied().unwrap_or_default().to_vec()
+    } else {
+        vec![user as u32]
+    }
 }
 
 /// The parameter slot that holds operand `position` of a call to the method (or a value a lambda captured), the
@@ -293,5 +320,9 @@ pub fn slot(body: &MethodFlow, position: usize) -> u32 {
     if body.def().access & ACC_STATIC != 0 {
         return body.parameter_slot(position);
     }
-    if position == 0 { 0 } else { body.parameter_slot(position - 1) }
+    if position == 0 {
+        0
+    } else {
+        body.parameter_slot(position - 1)
+    }
 }

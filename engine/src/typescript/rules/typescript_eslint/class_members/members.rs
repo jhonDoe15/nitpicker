@@ -23,7 +23,10 @@ pub struct Member<'v> {
 /// A name for a tool (`__kind`), or one that only keeps two types of the same shape apart (`#brand`, `_nominal`).
 fn is_mark(name: &str) -> bool {
     name.starts_with("__")
-        || matches!(name.trim_start_matches(['#', '_']).to_ascii_lowercase().as_str(), "brand" | "nominal")
+        || matches!(
+            name.trim_start_matches(['#', '_']).to_ascii_lowercase().as_str(),
+            "brand" | "nominal"
+        )
 }
 
 impl Member<'_> {
@@ -65,7 +68,14 @@ pub struct Members<'v> {
 /// The constructor's parameter that is a property, with the identifier that names it.
 fn parameter_name(parameter: Node) -> Option<Name> {
     let named = parameter.node("parameter")?;
-    member_name(if named.is("Identifier") { named } else { named.node("left")? }, false)
+    member_name(
+        if named.is("Identifier") {
+            named
+        } else {
+            named.node("left")?
+        },
+        false,
+    )
 }
 
 impl<'v> Members<'v> {
@@ -73,12 +83,20 @@ impl<'v> Members<'v> {
         let mut members = Members::default();
         for declaration in class.node("body").map(|body| body.nodes("body")).unwrap_or_default() {
             if declaration.is("MethodDefinition") && declaration.text("kind").as_deref() == Some("constructor") {
-                let parameters = declaration.node("value").map(|value| value.nodes("params")).unwrap_or_default();
-                for parameter in parameters.into_iter().filter(|parameter| parameter.is("TSParameterProperty")) {
+                let parameters = declaration
+                    .node("value")
+                    .map(|value| value.nodes("params"))
+                    .unwrap_or_default();
+                for parameter in parameters
+                    .into_iter()
+                    .filter(|parameter| parameter.is("TSParameterProperty"))
+                {
                     members.declare(parameter, parameter_name(parameter));
                 }
             } else if DECLARATIONS.contains(&declaration.kind()) {
-                let name = declaration.node("key").and_then(|key| member_name(key, declaration.flag("computed")));
+                let name = declaration
+                    .node("key")
+                    .and_then(|key| member_name(key, declaration.flag("computed")));
                 members.declare(declaration, name);
             }
         }
@@ -88,8 +106,20 @@ impl<'v> Members<'v> {
     /// A later member of the same name stands for the earlier one: of a getter and its setter the last one written.
     fn declare(&mut self, declaration: Node<'v>, name: Option<Name<'v>>) {
         let Some(name) = name else { return };
-        let side = if declaration.flag("static") { Side::Static } else { Side::Instance };
-        self.on(side).insert(name.key.clone(), Member { declaration, name, read: false, written: false });
+        let side = if declaration.flag("static") {
+            Side::Static
+        } else {
+            Side::Instance
+        };
+        self.on(side).insert(
+            name.key.clone(),
+            Member {
+                declaration,
+                name,
+                read: false,
+                written: false,
+            },
+        );
     }
 
     pub fn on(&mut self, side: Side) -> &mut HashMap<Key, Member<'v>> {
@@ -109,7 +139,10 @@ impl<'v> Members<'v> {
     }
 
     pub fn read_all(&mut self) {
-        self.instance.values_mut().chain(self.shared.values_mut()).for_each(|member| member.count(false));
+        self.instance
+            .values_mut()
+            .chain(self.shared.values_mut())
+            .for_each(|member| member.count(false));
     }
 
     pub fn unused(&self) -> impl Iterator<Item = &Name<'v>> {

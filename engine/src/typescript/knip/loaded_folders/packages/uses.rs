@@ -12,9 +12,17 @@ const INSTALLED: &str = "node_modules";
 const LOADING_CALLBACKS: [&str; 3] = ["map", "forEach", "flatMap"];
 
 pub fn may_load(text: &str) -> bool {
-    ["import(", "import (", "import.meta.resolve", "require", CREATE_REQUIRE, FIND_MANIFEST, INSTALLED]
-        .iter()
-        .any(|word| text.contains(word))
+    [
+        "import(",
+        "import (",
+        "import.meta.resolve",
+        "require",
+        CREATE_REQUIRE,
+        FIND_MANIFEST,
+        INSTALLED,
+    ]
+    .iter()
+    .any(|word| text.contains(word))
 }
 
 fn first<'b>(call: &'b CallExpression<'b>) -> Option<&'b Expression<'b>> {
@@ -42,17 +50,27 @@ fn is_loader(module: &Module, callee: &Expression) -> bool {
 
 /// What `path.join(folder, 'node_modules', name, ..)` names below `node_modules`.
 fn installed<'b>(reader: &Reader<'_, 'b>, module: &Module, call: &'b CallExpression<'b>) -> Texts {
-    let is_path = module.library_call(&call.callee).is_some_and(|(_, name)| matches!(name.as_str(), "join" | "resolve"));
+    let is_path = module
+        .library_call(&call.callee)
+        .is_some_and(|(_, name)| matches!(name.as_str(), "join" | "resolve"));
     if !is_path {
         return Texts::new();
     }
     let parts: Vec<&'b Expression<'b>> = call.arguments.iter().filter_map(Argument::as_expression).collect();
-    let at = parts.iter().position(|part| literal(part).is_some_and(|text| below(&text).is_some()));
+    let at = parts
+        .iter()
+        .position(|part| literal(part).is_some_and(|text| below(&text).is_some()));
     let Some(at) = at else { return Texts::new() };
-    let start = literal(parts[at]).and_then(|text| below(&text).map(str::to_string)).unwrap_or_default();
+    let start = literal(parts[at])
+        .and_then(|text| below(&text).map(str::to_string))
+        .unwrap_or_default();
     let rest = parts[at + 1..].iter().take(2).map(|part| reader.texts(part));
     rest.fold(vec![Text::fixed(start)], |found, next| {
-        let whole = |one: &Text| next.iter().map(|other| one.clone().joined(other.clone(), false)).collect::<Vec<_>>();
+        let whole = |one: &Text| {
+            next.iter()
+                .map(|other| one.clone().joined(other.clone(), false))
+                .collect::<Vec<_>>()
+        };
         found.iter().flat_map(whole).collect()
     })
 }
@@ -61,13 +79,20 @@ fn installed<'b>(reader: &Reader<'_, 'b>, module: &Module, call: &'b CallExpress
 fn below(path: &str) -> Option<&str> {
     let (before, after) = path.rsplit_once(INSTALLED)?;
     let is_folder = before.is_empty() || before.ends_with('/');
-    let rest = if after.is_empty() { Some(after) } else { after.strip_prefix('/') };
+    let rest = if after.is_empty() {
+        Some(after)
+    } else {
+        after.strip_prefix('/')
+    };
     rest.filter(|_| is_folder)
 }
 
 /// Whether a template reads like a path: a pattern has a star, and a text for people has spaces.
 fn is_path(template: &TemplateLiteral) -> bool {
-    template.quasis.iter().all(|quasi| !quasi.value.raw.as_str().contains(['*', ' ', '\n', '\t']))
+    template
+        .quasis
+        .iter()
+        .all(|quasi| !quasi.value.raw.as_str().contains(['*', ' ', '\n', '\t']))
 }
 
 /// What a template such as `${folder}/node_modules/${name}` names below `node_modules`.
@@ -78,7 +103,9 @@ fn within<'b>(reader: &Reader<'_, 'b>, template: &'b TemplateLiteral<'b>) -> Tex
         Some(match template.expressions.get(at) {
             Some(next) => {
                 let next = reader.texts(next);
-                next.into_iter().map(|next| Text::fixed(start).then(next)).collect::<Texts>()
+                next.into_iter()
+                    .map(|next| Text::fixed(start).then(next))
+                    .collect::<Texts>()
             }
             None => vec![Text::fixed(start)],
         })

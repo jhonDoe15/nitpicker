@@ -2,18 +2,27 @@ use super::names::{self, Kind};
 use super::{Value, Values};
 use crate::typescript::unrounded_cents::flow::callee;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{
-    Argument, CallExpression, Expression, IdentifierReference, StaticMemberExpression, TSType,
-};
+use oxc_ast::ast::{Argument, CallExpression, Expression, IdentifierReference, StaticMemberExpression, TSType};
 use oxc_span::GetSpan;
 
-const SAME: [&str; 8] = ["Number", "parseFloat", "String", "abs", "toNumber", "toString", "toFixed", "valueOf"];
+const SAME: [&str; 8] = [
+    "Number",
+    "parseFloat",
+    "String",
+    "abs",
+    "toNumber",
+    "toString",
+    "toFixed",
+    "valueOf",
+];
 const WHOLE: [&str; 5] = ["round", "floor", "ceil", "trunc", "parseInt"];
 
 impl<'b> Values<'_, 'b> {
     pub fn called(&self, call: &'b CallExpression<'b>, depth: usize) -> Value {
         let mut value = Value::default();
-        let Some((object, name)) = callee(&call.callee) else { return value };
+        let Some((object, name)) = callee(&call.callee) else {
+            return value;
+        };
         let first = call.arguments.first().and_then(Argument::as_expression);
         let receiver = match &call.callee {
             Expression::StaticMemberExpression(member) => Some(&member.object),
@@ -80,11 +89,14 @@ impl<'b> Values<'_, 'b> {
     }
 
     fn is_stripe(&self, name: &IdentifierReference) -> bool {
-        let annotated = self.nodes.symbol(name).and_then(|symbol| match self.nodes.declaration(symbol) {
-            AstKind::FormalParameter(parameter) => parameter.type_annotation.as_deref(),
-            AstKind::VariableDeclarator(declarator) => declarator.type_annotation.as_deref(),
-            _ => None,
-        });
+        let annotated = self
+            .nodes
+            .symbol(name)
+            .and_then(|symbol| match self.nodes.declaration(symbol) {
+                AstKind::FormalParameter(parameter) => parameter.type_annotation.as_deref(),
+                AstKind::VariableDeclarator(declarator) => declarator.type_annotation.as_deref(),
+                _ => None,
+            });
         annotated.is_some_and(|annotation| {
             matches!(&annotation.type_annotation, TSType::TSTypeReference(found)
                 if self.nodes.text(found.type_name.span()).starts_with("Stripe."))

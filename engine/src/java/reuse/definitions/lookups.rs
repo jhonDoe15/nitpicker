@@ -6,12 +6,24 @@ use std::collections::HashMap;
 
 const TYPE_KEYWORDS: [&str; 5] = ["class", "interface", "enum", "record", "object"];
 const DISCOVERED_BY: [&str; 4] = ["Extension", "Mojo", "Plugin", "AutoService"];
-const ENTRY_MODIFIERS: [&str; 8] = ["public", "protected", "private", "static", "final", "abstract", "sealed", "open"];
+const ENTRY_MODIFIERS: [&str; 8] = [
+    "public",
+    "protected",
+    "private",
+    "static",
+    "final",
+    "abstract",
+    "sealed",
+    "open",
+];
 
 fn parameter_ranges(layout: &Layout, paren: usize, closing: usize) -> Vec<Range> {
     let mut ranges = Vec::new();
     let (mut from, mut depth) = (paren + 1, 0_i64);
-    for index in layout.top_level(Range { from: paren + 1, to: closing }) {
+    for index in layout.top_level(Range {
+        from: paren + 1,
+        to: closing,
+    }) {
         depth += angle_step(layout.text(index));
         if layout.text(index) == "," && depth == 0 {
             ranges.push(Range { from, to: index });
@@ -48,7 +60,14 @@ pub fn signature(layout: &Layout, paren: Option<usize>) -> String {
         .map(|range| {
             let start = parameter_start(layout, range.from);
             let end = range.to - 1;
-            if start < end { layout.tokens[start..end].iter().map(|token| token.text.as_str()).collect() } else { String::new() }
+            if start < end {
+                layout.tokens[start..end]
+                    .iter()
+                    .map(|token| token.text.as_str())
+                    .collect()
+            } else {
+                String::new()
+            }
         })
         .collect::<Vec<String>>()
         .join(",")
@@ -122,7 +141,9 @@ pub fn has_discovery_annotation(tokens: &[Token], start: usize, end: usize) -> b
 pub fn declared_types(tokens: &[Token]) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for (index, token) in tokens.iter().enumerate() {
-        let accessed = index.checked_sub(1).is_some_and(|before| matches!(text(tokens, before), "." | "::"));
+        let accessed = index
+            .checked_sub(1)
+            .is_some_and(|before| matches!(text(tokens, before), "." | "::"));
         let named = tokens.get(index + 1).filter(|next| next.kind == "identifier");
         if let Some(next) = named
             && TYPE_KEYWORDS.contains(&token.text.as_str())

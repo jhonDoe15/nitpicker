@@ -53,8 +53,12 @@ pub fn threaded(context: &Context, own_name: &str, members: &[Node]) -> bool {
             if has_modifier(*member, "volatile") {
                 return true;
             }
-            let kind = member.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind));
-            let arrays = declarators(*member).into_iter().any(|declarator| declarator.child_by_field_name("dimensions").is_some());
+            let kind = member
+                .child_by_field_name("type")
+                .and_then(|kind| context.resolver.type_node(kind));
+            let arrays = declarators(*member)
+                .into_iter()
+                .any(|declarator| declarator.child_by_field_name("dimensions").is_some());
             if atomic(kind.clone()) || lock(context, kind) || (arrays && field_arrays(context, *member)) {
                 return true;
             }
@@ -63,15 +67,29 @@ pub fn threaded(context: &Context, own_name: &str, members: &[Node]) -> bool {
     }
     nodes.into_iter().any(|node| match node.kind() {
         "synchronized_statement" => true,
-        "formal_parameter" | "spread_parameter" | "local_variable_declaration" | "catch_formal_parameter" | "resource" => {
-            atomic(node.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind)))
+        "formal_parameter"
+        | "spread_parameter"
+        | "local_variable_declaration"
+        | "catch_formal_parameter"
+        | "resource" => atomic(
+            node.child_by_field_name("type")
+                .and_then(|kind| context.resolver.type_node(kind)),
+        ),
+        "method_invocation"
+            if node.child_by_field_name("name").is_some_and(|name| {
+                let name = context.text(name);
+                name.starts_with("synchronized")
+                    || matches!(
+                        name,
+                        "lock" | "lockInterruptibly" | "tryLock" | "unlock" | "newCondition"
+                    )
+            }) =>
+        {
+            context.resolver.resolve_call(node).is_some_and(|call| {
+                context.resolver.index.is_subtype(&call.declaring, LOCK)
+                    || (call.declaring == "java.util.Collections" && call.method.name.starts_with("synchronized"))
+            })
         }
-        "method_invocation" if node.child_by_field_name("name").is_some_and(|name| {
-            let name = context.text(name);
-            name.starts_with("synchronized") || matches!(name, "lock" | "lockInterruptibly" | "tryLock" | "unlock" | "newCondition")
-        }) => context.resolver.resolve_call(node).is_some_and(|call| {
-            context.resolver.index.is_subtype(&call.declaring, LOCK) || (call.declaring == "java.util.Collections" && call.method.name.starts_with("synchronized"))
-        }),
         _ => false,
     })
 }

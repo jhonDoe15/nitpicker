@@ -12,8 +12,10 @@ export async function requireUser() {
 }
 ",
 );
-const DB: (&str, &str) =
-    ("lib/db.ts", "import { PrismaClient } from '@prisma/client';\nexport const db = new PrismaClient();\n");
+const DB: (&str, &str) = (
+    "lib/db.ts",
+    "import { PrismaClient } from '@prisma/client';\nexport const db = new PrismaClient();\n",
+);
 const CHECKED: (&str, &str) = (
     "actions/posts.ts",
     "'use server';
@@ -76,7 +78,11 @@ fn named(case: &str, name: &str, body: &str) -> Vec<String> {
     let action = format!("'use server';\nimport {{ db }} from '../lib/db';\n{body}");
     let view =
         format!("import {{ {name} }} from '../actions/more';\nexport const View = () => <form action={{{name}}} />;\n");
-    let more = [("package.json", "{}"), ("actions/more.ts", action.as_str()), ("app/view.tsx", view.as_str())];
+    let more = [
+        ("package.json", "{}"),
+        ("actions/more.ts", action.as_str()),
+        ("app/view.tsx", view.as_str()),
+    ];
     reported(case, &[&[GUARD, DB, CHECKED][..], &more[..]].concat())
 }
 
@@ -85,17 +91,43 @@ const NONE: [&str; 0] = [];
 
 #[test]
 fn a_change_by_id_without_a_check_is_reported() {
-    let of = |case, body| act(case, &format!("export async function act(id: string, body: any) {{ {body} }}"));
+    let of = |case, body| {
+        act(
+            case,
+            &format!("export async function act(id: string, body: any) {{ {body} }}"),
+        )
+    };
     assert_eq!(of("delete", "await db.post.delete({ where: { id } });"), OPEN);
-    assert_eq!(of("update", "await db.post.update({ where: { id }, data: { title: body.title } });"), OPEN);
     assert_eq!(
-        of("nested", "await db.post.updateMany({ where: { AND: [{ id: { in: body.ids } }] }, data: body });"),
+        of(
+            "update",
+            "await db.post.update({ where: { id }, data: { title: body.title } });"
+        ),
         OPEN
     );
-    assert_eq!(of("drizzle", "await db.update(posts).set({ title: body.title }).where(eq(posts.id, id));"), OPEN);
+    assert_eq!(
+        of(
+            "nested",
+            "await db.post.updateMany({ where: { AND: [{ id: { in: body.ids } }] }, data: body });"
+        ),
+        OPEN
+    );
+    assert_eq!(
+        of(
+            "drizzle",
+            "await db.update(posts).set({ title: body.title }).where(eq(posts.id, id));"
+        ),
+        OPEN
+    );
     assert_eq!(of("mongoose", "await Post.findByIdAndDelete(id);"), OPEN);
     assert_eq!(of("sql", "await sql`DELETE FROM post WHERE id = ${id}`;"), OPEN);
-    assert_eq!(of("query", "await db.query('UPDATE post SET title = $1 WHERE id = $2', [body.title, id]);"), OPEN);
+    assert_eq!(
+        of(
+            "query",
+            "await db.query('UPDATE post SET title = $1 WHERE id = $2', [body.title, id]);"
+        ),
+        OPEN
+    );
 }
 
 #[test]
@@ -136,7 +168,11 @@ fn a_check_anywhere_on_the_way_counts() {
 #[test]
 fn actions_that_are_open_on_purpose_are_silent() {
     let of = |case, name: &str, body: &str| {
-        named(case, name, &format!("export async function {name}(id: string, given: any) {{ {body} }}"))
+        named(
+            case,
+            name,
+            &format!("export async function {name}(id: string, given: any) {{ {body} }}"),
+        )
     };
     let views = "await db.post.update({ where: { id }, data: { views: { increment: 1 }, lastViewed: new Date() } });";
     assert_eq!(of("counter", "seen", views), NONE);
@@ -146,7 +182,10 @@ fn actions_that_are_open_on_purpose_are_silent() {
     assert_eq!(of("secret", "finish", secret), NONE);
     let sign_up = "await db.user.update({ where: { id }, data: { name: 'x' } });";
     assert_eq!(of("sign-up", "signUp", sign_up), NONE);
-    assert_eq!(of("record", "deleteRecord", sign_up), ["actions/more.ts:3 deleteRecord"]);
+    assert_eq!(
+        of("record", "deleteRecord", sign_up),
+        ["actions/more.ts:3 deleteRecord"]
+    );
     let create = "await db.post.create({ data: { id } });";
     assert_eq!(of("create", "add", create), NONE);
 }
@@ -164,7 +203,11 @@ fn a_supabase_client_acts_as_the_user_unless_it_holds_the_service_key() {
     let view = "import { act } from '../actions/more';\nexport const View = () => <form action={act} />;\n";
     let of = |case, key| {
         let client = client(key);
-        let more = [("lib/connect.ts", client.as_str()), ("actions/more.ts", action), ("app/view.tsx", view)];
+        let more = [
+            ("lib/connect.ts", client.as_str()),
+            ("actions/more.ts", action),
+            ("app/view.tsx", view),
+        ];
         reported(case, &[&[GUARD, DB, CHECKED][..], &more[..]].concat())
     };
     assert_eq!(of("service", "SUPABASE_SERVICE_ROLE_KEY"), OPEN);
@@ -179,7 +222,10 @@ export async function act(id: string) { await db.post.delete({ where: { id } });
 #[test]
 fn only_actions_that_the_browser_can_reach_are_reported() {
     let of = |case, more: &[(&str, &str)]| {
-        reported(case, &[&[GUARD, DB, CHECKED, ("actions/more.ts", DELETES)][..], more].concat())
+        reported(
+            case,
+            &[&[GUARD, DB, CHECKED, ("actions/more.ts", DELETES)][..], more].concat(),
+        )
     };
     assert_eq!(of("unused", &[]), NONE);
     let route = "import { act } from '../../actions/more';\nexport const POST = () => act('1');\n";
@@ -192,21 +238,48 @@ fn only_actions_that_the_browser_can_reach_are_reported() {
 
 #[test]
 fn an_app_that_mostly_does_not_check_is_silent() {
-    let view =
-        ("app/view.tsx", "import { act } from '../actions/more';\nexport const View = () => <form action={act} />;\n");
+    let view = (
+        "app/view.tsx",
+        "import { act } from '../actions/more';\nexport const View = () => <form action={act} />;\n",
+    );
     let unchecked = CHECKED.1.replace("  await requireUser();\n", "");
-    let files = [GUARD, DB, ("actions/posts.ts", unchecked.as_str()), ("actions/more.ts", DELETES), view];
+    let files = [
+        GUARD,
+        DB,
+        ("actions/posts.ts", unchecked.as_str()),
+        ("actions/more.ts", DELETES),
+        view,
+    ];
     assert_eq!(reported("elsewhere", &files), NONE);
-    let one = |at| DELETES.lines().last().expect("action").replace("act", &format!("open{at}")) + "\n";
+    let one = |at| {
+        DELETES
+            .lines()
+            .last()
+            .expect("action")
+            .replace("act", &format!("open{at}"))
+            + "\n"
+    };
     let more = DELETES.to_string() + &(0..4).map(one).collect::<String>();
-    assert_eq!(reported("minority", &[GUARD, DB, CHECKED, ("actions/more.ts", more.as_str()), view]), NONE);
+    assert_eq!(
+        reported(
+            "minority",
+            &[GUARD, DB, CHECKED, ("actions/more.ts", more.as_str()), view]
+        ),
+        NONE
+    );
 }
 
 #[test]
 fn a_default_export_is_named_after_its_function() {
     let action = DELETES.replace("async function act", "default async function act");
     let view = "import remove from '../actions/more';\nexport const View = () => <form action={remove} />;\n";
-    let files = [GUARD, DB, CHECKED, ("actions/more.ts", action.as_str()), ("app/view.tsx", view)];
+    let files = [
+        GUARD,
+        DB,
+        CHECKED,
+        ("actions/more.ts", action.as_str()),
+        ("app/view.tsx", view),
+    ];
     assert_eq!(reported("default", &files), OPEN);
 }
 
@@ -215,7 +288,14 @@ fn a_renaming_barrel_and_a_hook_without_react_count_as_use() {
     let barrel = ("actions/index.ts", "export { act as drop } from './more';\n");
     let hook = "import { useMutation } from '@tanstack/react-query';\nimport { drop } from '../actions';\n\
                 export const useDrop = () => useMutation({ mutationFn: drop });\n";
-    let files = [GUARD, DB, CHECKED, ("actions/more.ts", DELETES), barrel, ("hooks/drop.ts", hook)];
+    let files = [
+        GUARD,
+        DB,
+        CHECKED,
+        ("actions/more.ts", DELETES),
+        barrel,
+        ("hooks/drop.ts", hook),
+    ];
     assert_eq!(reported("renamed", &files), OPEN);
 }
 

@@ -40,8 +40,16 @@ fn java_files(folder: &Path) -> Vec<PathBuf> {
 }
 
 fn javac(out: &Path, sources: &[PathBuf]) {
-    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME")).join("bin").join("javac");
-    let status = Command::new(javac).arg("-d").arg(out).args(sources).env_remove("JAVA_TOOL_OPTIONS").status().expect("javac runs");
+    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME"))
+        .join("bin")
+        .join("javac");
+    let status = Command::new(javac)
+        .arg("-d")
+        .arg(out)
+        .args(sources)
+        .env_remove("JAVA_TOOL_OPTIONS")
+        .status()
+        .expect("javac runs");
     assert!(status.success());
 }
 
@@ -50,13 +58,19 @@ fn libraries(root: &Path) -> (PathBuf, PathBuf) {
     let base = fixtures().join("java-requests");
     let annotation = fixtures().join("errorprone-restricted").join("library").join("com");
     let (marked, plain) = (root.join("marked"), root.join("plain"));
-    javac(&marked, &[java_files(&base.join("marked")), java_files(&annotation)].concat());
+    javac(
+        &marked,
+        &[java_files(&base.join("marked")), java_files(&annotation)].concat(),
+    );
     javac(&plain, &java_files(&base.join("plain")));
     (marked, plain)
 }
 
 fn path_list(entries: &[&Path]) -> String {
-    std::env::join_paths(entries).expect("class path").to_string_lossy().into_owned()
+    std::env::join_paths(entries)
+        .expect("class path")
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn engine() -> Command {
@@ -72,7 +86,17 @@ fn requests(out: &Path, marked: &Path, plain: &Path) -> Vec<Value> {
     let main = text(&project.join("src/main/java/demo"));
     let restricted = |name: &str, entries: &[&Path]| {
         let report = text(&out.join(format!("{name}.json")));
-        let arguments = [uses.as_str(), "--classpath", &path_list(entries), "--rules", "_ErrorProne", "--errorprone-only", "RestrictedApi", "--out", &report];
+        let arguments = [
+            uses.as_str(),
+            "--classpath",
+            &path_list(entries),
+            "--rules",
+            "_ErrorProne",
+            "--errorprone-only",
+            "RestrictedApi",
+            "--out",
+            &report,
+        ];
         json!({ "name": name, "command": "java", "arguments": arguments })
     };
     let compiled = |name: &str, flags: &[&str]| {
@@ -85,18 +109,32 @@ fn requests(out: &Path, marked: &Path, plain: &Path) -> Vec<Value> {
     vec![
         module(0, vec![restricted("marked-first", &[marked, plain])]),
         module(1, vec![restricted("plain-first", &[plain, marked])]),
-        module(2, vec![
-            json!({ "name": "own", "command": "java", "arguments": [main, "--duplicates", "20", "--out", text(&out.join("own.json"))] }),
-            json!({ "name": "structure", "command": "java-structure", "arguments": ["--structure", text(&out.join("structure.json")),
+        module(
+            2,
+            vec![
+                json!({ "name": "own", "command": "java", "arguments": [main, "--duplicates", "20", "--out", text(&out.join("own.json"))] }),
+                json!({ "name": "structure", "command": "java-structure", "arguments": ["--structure", text(&out.join("structure.json")),
                 "--classes", text(&out.join("classes.json")), "--project", text(&project), "src/main/java"] }),
-            json!({ "name": "cpd", "command": "cpd", "arguments": ["--report", text(&out.join("cpd.xml")), "--tokens", "20", main] }),
-        ]),
+                json!({ "name": "cpd", "command": "cpd", "arguments": ["--report", text(&out.join("cpd.xml")), "--tokens", "20", main] }),
+            ],
+        ),
         module(3, vec![restricted("again", &[marked, plain])]),
-        module(4, vec![
-            compiled("source", &["--source", "8"]),
-            compiled("libraries", &["--classpath", &path_list(&[marked, plain]), "--spotbugs-classpath", &path_list(&[plain])]),
-            compiled("release", &["--release", "17"]),
-        ]),
+        module(
+            4,
+            vec![
+                compiled("source", &["--source", "8"]),
+                compiled(
+                    "libraries",
+                    &[
+                        "--classpath",
+                        &path_list(&[marked, plain]),
+                        "--spotbugs-classpath",
+                        &path_list(&[plain]),
+                    ],
+                ),
+                compiled("release", &["--release", "17"]),
+            ],
+        ),
     ]
 }
 
@@ -107,14 +145,23 @@ fn written(out: &Path) -> Vec<(String, String)> {
         .flatten()
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| !name.starts_with("request-"))
-        .map(|name| (name.clone(), std::fs::read_to_string(out.join(&name)).expect("file").replace(&text(out), "OUT")))
+        .map(|name| {
+            (
+                name.clone(),
+                std::fs::read_to_string(out.join(&name))
+                    .expect("file")
+                    .replace(&text(out), "OUT"),
+            )
+        })
         .collect();
     files.sort();
     files
 }
 
 fn write_requests(out: &Path, requests: &[Value]) -> Vec<PathBuf> {
-    let paths = (0..requests.len()).map(|at| out.join(format!("request-{at}.json"))).collect::<Vec<_>>();
+    let paths = (0..requests.len())
+        .map(|at| out.join(format!("request-{at}.json")))
+        .collect::<Vec<_>>();
     for (path, request) in paths.iter().zip(requests) {
         std::fs::write(path, request.to_string()).expect("request");
     }
@@ -134,11 +181,20 @@ fn alone(root: &Path, marked: &Path, plain: &Path) -> Vec<(String, String)> {
 
 fn start(inbox: &Path, settings: &[&str], extra: &[&str]) -> Child {
     let mut session = engine();
-    session.args(settings).arg("session").arg("--inbox").arg(inbox).args(extra).stderr(std::process::Stdio::piped());
+    session
+        .args(settings)
+        .arg("session")
+        .arg("--inbox")
+        .arg(inbox)
+        .args(extra)
+        .stderr(std::process::Stdio::piped());
     let child = session.spawn().expect("session starts");
     let waited = Instant::now();
     while !inbox.join("session.json").exists() {
-        assert!(waited.elapsed() < Duration::from_secs(30), "the session did not announce itself");
+        assert!(
+            waited.elapsed() < Duration::from_secs(30),
+            "the session did not announce itself"
+        );
         std::thread::sleep(Duration::from_millis(10));
     }
     child
@@ -150,11 +206,22 @@ fn submit(inbox: &Path, paths: &[PathBuf], order: &[usize], settings: &[&str]) -
         .iter()
         .map(|at| {
             let mut caller = engine();
-            caller.args(settings).arg("java-module").arg("--session").arg(inbox).arg(&paths[*at]);
-            caller.stderr(std::process::Stdio::piped()).spawn().expect("caller runs")
+            caller
+                .args(settings)
+                .arg("java-module")
+                .arg("--session")
+                .arg(inbox)
+                .arg(&paths[*at]);
+            caller
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .expect("caller runs")
         })
         .collect();
-    callers.into_iter().map(|caller| caller.wait_with_output().expect("caller ends")).collect()
+    callers
+        .into_iter()
+        .map(|caller| caller.wait_with_output().expect("caller ends"))
+        .collect()
 }
 
 fn finish(inbox: &Path, session: Child) -> Output {
@@ -165,10 +232,18 @@ fn finish(inbox: &Path, session: Child) -> Output {
 }
 
 fn stats(path: &Path) -> Vec<Value> {
-    std::fs::read_to_string(path).expect("stats").lines().map(|line| serde_json::from_str(line).expect("json")).collect()
+    std::fs::read_to_string(path)
+        .expect("stats")
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("json"))
+        .collect()
 }
 
-fn served(root: &Path, budget: Option<&str>, order: &[usize]) -> (Vec<(String, String)>, Vec<Value>, (PathBuf, PathBuf)) {
+fn served(
+    root: &Path,
+    budget: Option<&str>,
+    order: &[usize],
+) -> (Vec<(String, String)>, Vec<Value>, (PathBuf, PathBuf)) {
     let (marked, plain) = libraries(root);
     let (out, inbox, counters) = (root.join("session"), root.join("inbox"), root.join("stats.jsonl"));
     std::fs::create_dir_all(&out).expect("out");
@@ -178,7 +253,10 @@ fn served(root: &Path, budget: Option<&str>, order: &[usize]) -> (Vec<(String, S
     let session = start(&inbox, &["--debug", &switch], &budget);
     for caller in submit(&inbox, &paths, order, &[]) {
         let stderr = String::from_utf8_lossy(&caller.stderr).into_owned();
-        assert!(caller.status.success() && stderr.contains("served by the session"), "{stderr}");
+        assert!(
+            caller.status.success() && stderr.contains("served by the session"),
+            "{stderr}"
+        );
     }
     finish(&inbox, session);
     assert!(!inbox.join("session.json").exists());
@@ -192,11 +270,19 @@ fn each_unit_writes_what_a_process_of_its_own_writes_in_any_order() {
     let expected = alone(&root, &marked, &plain);
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(session, expected);
-    let by_name: std::collections::HashMap<&str, &str> = expected.iter().map(|(name, text)| (name.as_str(), text.as_str())).collect();
-    assert!(by_name["marked-first.json"].contains("RestrictedApi") && !by_name["plain-first.json"].contains("RestrictedApi"));
+    let by_name: std::collections::HashMap<&str, &str> = expected
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect();
+    assert!(
+        by_name["marked-first.json"].contains("RestrictedApi")
+            && !by_name["plain-first.json"].contains("RestrictedApi")
+    );
     let units: Vec<&Value> = counters.iter().filter(|line| line["unit"].is_string()).collect();
     assert_eq!(units.len(), 5, "{counters:?}");
-    assert!(units.iter().all(|unit| unit["status"] == "done" && unit["inFlight"].as_u64() >= Some(1) && unit["store"]["hits"].is_u64()));
+    assert!(units.iter().all(|unit| unit["status"] == "done"
+        && unit["inFlight"].as_u64() >= Some(1)
+        && unit["store"]["hits"].is_u64()));
     let last = counters.last().expect("a session line");
     assert_eq!(last["session"], 5);
     assert!(last["store"]["hits"].as_u64() > Some(0), "{last}");
@@ -211,7 +297,10 @@ fn a_budget_below_two_units_runs_them_one_at_a_time() {
     assert_eq!(session, expected);
     let units: Vec<&Value> = counters.iter().filter(|line| line["unit"].is_string()).collect();
     assert_eq!(units.len(), 5, "{counters:?}");
-    assert!(units.iter().all(|unit| unit["inFlight"] == 1 && unit["budgetMb"] == 1), "{counters:?}");
+    assert!(
+        units.iter().all(|unit| unit["inFlight"] == 1 && unit["budgetMb"] == 1),
+        "{counters:?}"
+    );
 }
 
 #[test]
@@ -229,11 +318,31 @@ fn callers_serve_the_request_themselves_without_a_usable_session() {
     let inbox = root.join("inbox");
     let mut dying = start(&inbox, &[], &[]);
     let pid = dying.id().to_string();
-    assert!(Command::new("kill").args(["-STOP", &pid]).status().expect("kill").success());
-    let caller = engine().arg("java-module").arg("--session").arg(&inbox).arg(&paths[2]).stderr(std::process::Stdio::piped()).spawn().expect("caller");
+    assert!(
+        Command::new("kill")
+            .args(["-STOP", &pid])
+            .status()
+            .expect("kill")
+            .success()
+    );
+    let caller = engine()
+        .arg("java-module")
+        .arg("--session")
+        .arg(&inbox)
+        .arg(&paths[2])
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("caller");
     let waited = Instant::now();
-    while !std::fs::read_dir(&inbox).expect("inbox").flatten().any(|entry| entry.file_name().to_string_lossy().ends_with(".java-module.json")) {
-        assert!(waited.elapsed() < Duration::from_secs(30), "the request never reached the inbox");
+    while !std::fs::read_dir(&inbox)
+        .expect("inbox")
+        .flatten()
+        .any(|entry| entry.file_name().to_string_lossy().ends_with(".java-module.json"))
+    {
+        assert!(
+            waited.elapsed() < Duration::from_secs(30),
+            "the request never reached the inbox"
+        );
         std::thread::sleep(Duration::from_millis(10));
     }
     dying.kill().expect("kill");
@@ -243,11 +352,24 @@ fn callers_serve_the_request_themselves_without_a_usable_session() {
     let found = written(&out);
     let _ = std::fs::remove_dir_all(&root);
     let reason = |output: &Output| String::from_utf8_lossy(&output.stderr).into_owned();
-    assert!(none[0].status.success() && reason(&none[0]).contains("no session; serving the request in this process"), "{}", reason(&none[0]));
-    assert!(differing[0].status.success() && reason(&differing[0]).contains("other settings"), "{}", reason(&differing[0]));
+    assert!(
+        none[0].status.success() && reason(&none[0]).contains("no session; serving the request in this process"),
+        "{}",
+        reason(&none[0])
+    );
+    assert!(
+        differing[0].status.success() && reason(&differing[0]).contains("other settings"),
+        "{}",
+        reason(&differing[0])
+    );
     assert!(quiet.contains("session: 0 units"), "{quiet}");
-    assert!(after.status.success() && reason(&after).contains("the session ended"), "{}", reason(&after));
-    let unserved = ["again", "hand-back-3", "source", "libraries", "release", "hand-back-4"].map(|name| format!("{name}.json"));
+    assert!(
+        after.status.success() && reason(&after).contains("the session ended"),
+        "{}",
+        reason(&after)
+    );
+    let unserved =
+        ["again", "hand-back-3", "source", "libraries", "release", "hand-back-4"].map(|name| format!("{name}.json"));
     let three: Vec<&(String, String)> = expected.iter().filter(|(name, _)| !unserved.contains(name)).collect();
     assert_eq!(found.iter().collect::<Vec<_>>(), three);
 }
@@ -259,7 +381,10 @@ fn a_class_folder_rebuilt_between_units_is_read_again() {
     let base = fixtures().join("java-requests");
     let annotation = fixtures().join("errorprone-restricted").join("library").join("com");
     let library = root.join("library");
-    javac(&library, &[java_files(&base.join("marked")), java_files(&annotation)].concat());
+    javac(
+        &library,
+        &[java_files(&base.join("marked")), java_files(&annotation)].concat(),
+    );
     let (out, inbox) = (root.join("session"), root.join("inbox"));
     std::fs::create_dir_all(&out).expect("out");
     let all = requests(&out, &library, &library);
@@ -271,7 +396,11 @@ fn a_class_folder_rebuilt_between_units_is_read_again() {
     let after = submit(&inbox, &paths, &[0], &[]);
     let plain = std::fs::read_to_string(out.join("marked-first.json")).expect("report");
     finish(&inbox, session);
-    let ran = engine().arg("java-module").arg(&paths[0]).output().expect("engine runs");
+    let ran = engine()
+        .arg("java-module")
+        .arg(&paths[0])
+        .output()
+        .expect("engine runs");
     let alone = std::fs::read_to_string(out.join("marked-first.json")).expect("report");
     let _ = std::fs::remove_dir_all(&root);
     assert!(before[0].status.success() && after[0].status.success() && ran.status.success());
@@ -293,14 +422,22 @@ fn entries_dropped_under_pressure_are_listed_again() {
     let session = start(&inbox, &["--debug", &switch], &["--memory-budget-mb", "1"]);
     for at in [0, 2, 4, 3, 1] {
         let caller = submit(&inbox, &paths, &[at], &[]);
-        assert!(caller[0].status.success(), "{}", String::from_utf8_lossy(&caller[0].stderr));
+        assert!(
+            caller[0].status.success(),
+            "{}",
+            String::from_utf8_lossy(&caller[0].stderr)
+        );
     }
     finish(&inbox, session);
     let found = (written(&out), stats(&counters));
     let expected = alone(&root, &marked, &plain);
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(found.0, expected);
-    assert!(found.1.iter().any(|line| line["evicted"].as_u64() > Some(0)), "{:?}", found.1);
+    assert!(
+        found.1.iter().any(|line| line["evicted"].as_u64() > Some(0)),
+        "{:?}",
+        found.1
+    );
     let last = found.1.last().expect("a session line");
     assert!(last["store"]["evictions"].as_u64() > Some(0), "{last}");
 }
@@ -320,7 +457,10 @@ fn a_request_the_session_cannot_serve_is_served_by_its_caller() {
     let stderr = String::from_utf8_lossy(&caller[0].stderr).into_owned();
     assert_eq!(caller[0].status.code(), Some(2), "{stderr}");
     assert_eq!(alone.status.code(), Some(2));
-    assert!(stderr.contains("could not serve it") && stderr.contains("not a module request"), "{stderr}");
+    assert!(
+        stderr.contains("could not serve it") && stderr.contains("not a module request"),
+        "{stderr}"
+    );
     assert!(quiet.contains("session: 1 units"), "{quiet}");
 }
 
@@ -330,13 +470,37 @@ fn stuck(root: &Path, inbox: &Path) -> Child {
     assert!(Command::new("mkfifo").arg(&pipe).status().expect("mkfifo").success());
     let files = root.join("files.txt");
     std::fs::write(&files, text(&pipe)).expect("files");
-    let arguments = json!(["--files", files, "--rules", "_ErrorProne", "--out", root.join("stuck.json")]);
+    let arguments = json!([
+        "--files",
+        files,
+        "--rules",
+        "_ErrorProne",
+        "--out",
+        root.join("stuck.json")
+    ]);
     let family = json!({ "name": "stuck", "command": "java", "arguments": arguments });
-    std::fs::write(&request, json!({ "handBack": root.join("stuck-hand-back.json"), "families": [family] }).to_string()).expect("request");
-    let caller = engine().arg("java-module").arg("--session").arg(inbox).arg(&request).spawn().expect("caller runs");
+    std::fs::write(
+        &request,
+        json!({ "handBack": root.join("stuck-hand-back.json"), "families": [family] }).to_string(),
+    )
+    .expect("request");
+    let caller = engine()
+        .arg("java-module")
+        .arg("--session")
+        .arg(inbox)
+        .arg(&request)
+        .spawn()
+        .expect("caller runs");
     let waited = Instant::now();
-    while !std::fs::read_dir(inbox).expect("inbox").flatten().any(|entry| entry.file_name().to_string_lossy().ends_with(".taken")) {
-        assert!(waited.elapsed() < Duration::from_secs(30), "the session never took the request");
+    while !std::fs::read_dir(inbox)
+        .expect("inbox")
+        .flatten()
+        .any(|entry| entry.file_name().to_string_lossy().ends_with(".taken"))
+    {
+        assert!(
+            waited.elapsed() < Duration::from_secs(30),
+            "the session never took the request"
+        );
         std::thread::sleep(Duration::from_millis(10));
     }
     std::thread::sleep(Duration::from_millis(300));

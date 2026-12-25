@@ -20,23 +20,37 @@ pub(super) fn targets(project: &Project, containing: &Path, source: &str) -> Vec
         let end = without_code_ending(end);
         let fits = |file: &str| {
             let stem = without_code_ending(file);
-            if whole { stem == end || stem.strip_suffix("/index") == Some(end) } else { ends_as(file, end) }
+            if whole {
+                stem == end || stem.strip_suffix("/index") == Some(end)
+            } else {
+                ends_as(file, end)
+            }
         };
-        (0..project.files.len()).filter(|at| fits(&project.files[*at].file)).collect()
+        (0..project.files.len())
+            .filter(|at| fits(&project.files[*at].file))
+            .collect()
     };
     if source.starts_with(['.', '/']) {
-        return project.within(containing, source).map(|path| ending(&path, true)).unwrap_or_default();
+        return project
+            .within(containing, source)
+            .map(|path| ending(&path, true))
+            .unwrap_or_default();
     }
     let name = package_of(source);
     if let Some(folder) = project.own.get(&name) {
         let rest = source[name.len()..].trim_start_matches('/');
         let mut files = subpath(&project.request.project.join(folder), rest);
         files.push(rest.to_string());
-        let named = files.iter().filter_map(|file| file.rsplit('/').next()).filter(|last| !last.is_empty());
+        let named = files
+            .iter()
+            .filter_map(|file| file.rsplit('/').next())
+            .filter(|last| !last.is_empty());
         return named.flat_map(|last| ending(&format!("/{last}"), false)).collect();
     }
     match source.split_once('/') {
-        Some((_, rest)) if !rest.is_empty() && !project.installed.holds(source, containing) => ending(&format!("/{rest}"), false),
+        Some((_, rest)) if !rest.is_empty() && !project.installed.holds(source, containing) => {
+            ending(&format!("/{rest}"), false)
+        }
         _ => Vec::new(),
     }
 }
@@ -69,7 +83,10 @@ fn located(project: &Project, file: &str) -> PathBuf {
 pub(super) fn refuse(project: &Project, scripts: &[Scanned], verdicts: &mut Verdicts) {
     for script in scripts {
         let containing = located(project, &script.file);
-        let imports = script.imports.iter().map(|import| (import.source.as_str(), import.imported.as_deref()));
+        let imports = script
+            .imports
+            .iter()
+            .map(|import| (import.source.as_str(), import.imported.as_deref()));
         let passed = script.exports.iter().filter_map(|export| match export {
             Export::From { imported, source, .. } => Some((source.as_str(), imported.as_deref())),
             Export::Local { .. } => None,

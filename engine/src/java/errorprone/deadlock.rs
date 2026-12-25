@@ -1,8 +1,8 @@
 //! ClassInitializationDeadlock: a static initializer that uses a subclass of its own class.
-use crate::engine::nodes::java_kinds::Tag;
+use super::Context;
 use super::parts::preferred;
 use super::qualify::qualify;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::model::flag;
@@ -10,9 +10,17 @@ use tree_sitter::Node;
 
 fn is_inner_non_static(context: &Context, name: &str) -> bool {
     let index = context.resolver.index;
-    let (Some(info), Some((outer, _))) = (index.get(name), name.rsplit_once('.')) else { return false };
-    let Some(outer_info) = index.get(outer) else { return false };
-    !(info.flags & flag::STATIC != 0 || info.is_interface || info.enum_constants.is_some() || info.flags & (flag::RECORD | flag::ANNOTATION) != 0 || outer_info.is_interface)
+    let (Some(info), Some((outer, _))) = (index.get(name), name.rsplit_once('.')) else {
+        return false;
+    };
+    let Some(outer_info) = index.get(outer) else {
+        return false;
+    };
+    !(info.flags & flag::STATIC != 0
+        || info.is_interface
+        || info.enum_constants.is_some()
+        || info.flags & (flag::RECORD | flag::ANNOTATION) != 0
+        || outer_info.is_interface)
 }
 
 fn effectively_private(context: &Context, name: &str) -> bool {
@@ -37,11 +45,21 @@ fn non_private_instantiator(context: &Context, name: &str) -> bool {
     if effectively_private(context, name) {
         return false;
     }
-    let Some(info) = context.resolver.index.get(name) else { return false };
+    let Some(info) = context.resolver.index.get(name) else {
+        return false;
+    };
     let enumeration = info.enum_constants.is_some();
-    let constructor = !enumeration && info.methods.iter().any(|method| method.name == "<init>" && !method.is_private && method.flags & flag::PRIVATE == 0);
-    let factory = info.methods.iter().any(|method| method.is_static && !method.is_private && method.flags & flag::PRIVATE == 0 && method.name != "<clinit>")
-        || info.fields.iter().any(|field| field.flags & flag::STATIC != 0 && !field.is_private);
+    let constructor = !enumeration
+        && info
+            .methods
+            .iter()
+            .any(|method| method.name == "<init>" && !method.is_private && method.flags & flag::PRIVATE == 0);
+    let factory = info.methods.iter().any(|method| {
+        method.is_static && !method.is_private && method.flags & flag::PRIVATE == 0 && method.name != "<clinit>"
+    }) || info
+        .fields
+        .iter()
+        .any(|field| field.flags & flag::STATIC != 0 && !field.is_private);
     if !constructor && !factory {
         return false;
     }
@@ -50,7 +68,9 @@ fn non_private_instantiator(context: &Context, name: &str) -> bool {
 }
 
 fn direct_supers(context: &Context, name: &str) -> Vec<String> {
-    let Some(info) = context.resolver.index.get(name) else { return Vec::new() };
+    let Some(info) = context.resolver.index.get(name) else {
+        return Vec::new();
+    };
     let mut list: Vec<String> = info.superclass.iter().cloned().collect();
     if info.superclass.is_none() && name != "java.lang.Object" {
         list.push("java.lang.Object".to_string());
@@ -59,7 +79,13 @@ fn direct_supers(context: &Context, name: &str) -> Vec<String> {
     list
 }
 
-fn closure_edges(context: &Context, current: &str, stop: &str, edges: &mut Vec<(String, String)>, seen: &mut Vec<String>) {
+fn closure_edges(
+    context: &Context,
+    current: &str,
+    stop: &str,
+    edges: &mut Vec<(String, String)>,
+    seen: &mut Vec<String>,
+) {
     if current == stop {
         return;
     }
@@ -88,10 +114,17 @@ fn instantiators(context: &Context, from: &str, to: &str) -> Vec<String> {
         }
         visited.push(current.clone());
         order.push(current.clone());
-        let predecessors: Vec<String> = edges.iter().filter(|edge| edge.1 == current).map(|edge| edge.0.clone()).collect();
+        let predecessors: Vec<String> = edges
+            .iter()
+            .filter(|edge| edge.1 == current)
+            .map(|edge| edge.0.clone())
+            .collect();
         stack.extend(predecessors.into_iter().rev());
     }
-    order.into_iter().filter(|name| name != to && non_private_instantiator(context, name)).collect()
+    order
+        .into_iter()
+        .filter(|name| name != to && non_private_instantiator(context, name))
+        .collect()
 }
 
 fn pretty(context: &Context, at: Node, name: &str) -> String {
@@ -101,7 +134,11 @@ fn pretty(context: &Context, at: Node, name: &str) -> String {
     let base = qualify(context, inside, name);
     match info {
         Some(info) if !info.type_parameters.is_empty() => {
-            let names: Vec<&str> = info.type_parameters.iter().map(|(variable, _)| variable.as_str()).collect();
+            let names: Vec<&str> = info
+                .type_parameters
+                .iter()
+                .map(|(variable, _)| variable.as_str())
+                .collect();
             format!("{base}<{}>", names.join(", "))
         }
         _ => base,
@@ -126,7 +163,10 @@ fn handle(context: &Context, class_node: Node, own: &str, at: Node, used: &str, 
     );
     if !found.iter().any(|name| name == used) {
         let names: Vec<String> = found.iter().map(|name| pretty(context, class_node, name)).collect();
-        message.push_str(&format!(" (via {}, which can be initialized from outside the current file)", names.join(", ")));
+        message.push_str(&format!(
+            " (via {}, which can be initialized from outside the current file)",
+            names.join(", ")
+        ));
     }
     context.report_fixed("ClassInitializationDeadlock", at, position, &message, &[]);
 }
@@ -139,14 +179,24 @@ fn class_name_of(context: &Context, node: Node) -> Option<String> {
 
 fn visit(context: &Context, class_node: Node, own: &str, node: Node) {
     match node.kind() {
-        "class_body" | "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration" | "class_literal" => {}
+        "class_body"
+        | "class_declaration"
+        | "interface_declaration"
+        | "enum_declaration"
+        | "record_declaration"
+        | "annotation_type_declaration"
+        | "class_literal" => {}
         "scoped_type_identifier" | "scoped_identifier" | "field_access" => {
             let constant = node.kind() == "field_access" && super::consts::constant(context, node).is_some();
             if constant {
                 return;
             }
             if let Some(found) = class_name_of(context, node) {
-                let dot = children(node).into_iter().rev().find(|part| part.kind() == ".").map_or(node.start_byte(), |dot| dot.start_byte());
+                let dot = children(node)
+                    .into_iter()
+                    .rev()
+                    .find(|part| part.kind() == ".")
+                    .map_or(node.start_byte(), |dot| dot.start_byte());
                 handle(context, class_node, own, node, &found, dot);
             }
             if let Some(prefix) = node.child_by_field_name("object").or_else(|| node.child(0)) {
@@ -155,7 +205,9 @@ fn visit(context: &Context, class_node: Node, own: &str, node: Node) {
         }
         "type_identifier" | "identifier" => {
             let name = context.text(node);
-            if node.kind() == "identifier" && (context.resolver.binding(node, name).is_some() || super::consts::constant(context, node).is_some()) {
+            if node.kind() == "identifier"
+                && (context.resolver.binding(node, name).is_some() || super::consts::constant(context, node).is_some())
+            {
                 return;
             }
             if let Some(found) = class_name_of(context, node) {
@@ -164,7 +216,10 @@ fn visit(context: &Context, class_node: Node, own: &str, node: Node) {
         }
         "method_invocation" => {
             for part in children(node) {
-                if node.child_by_field_name("name").is_some_and(|name| name.id() == part.id()) {
+                if node
+                    .child_by_field_name("name")
+                    .is_some_and(|name| name.id() == part.id())
+                {
                     continue;
                 }
                 visit(context, class_node, own, part);
@@ -184,13 +239,22 @@ fn visit(context: &Context, class_node: Node, own: &str, node: Node) {
 }
 
 pub fn class_initialization_deadlock(context: &Context, node: Node) {
-    if !matches!(node.tag(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
+    if !matches!(
+        node.tag(),
+        "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration"
+    ) {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&node.id()).cloned() else { return };
-    let Some(body) = node.child_by_field_name("body") else { return };
+    let Some(own) = context.resolver.scope.names.get(&node.id()).cloned() else {
+        return;
+    };
+    let Some(body) = node.child_by_field_name("body") else {
+        return;
+    };
     if node.kind() == "interface_declaration" {
-        let has_default = named_children(body).iter().any(|member| member.kind() == "method_declaration" && has_modifier(*member, "default"));
+        let has_default = named_children(body)
+            .iter()
+            .any(|member| member.kind() == "method_declaration" && has_modifier(*member, "default"));
         if !has_default {
             return;
         }

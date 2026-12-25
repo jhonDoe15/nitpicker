@@ -1,9 +1,9 @@
 use super::shapes::{self, Callable};
 use crate::context::{Member, MemberKind, Shape, Type, TypeKind, Visibility};
 use crate::typescript::ParsedFile;
+use oxc_ast::ast::PropertyDefinitionType;
 use oxc_ast::ast::{Class, ClassElement, Expression, Function, MethodDefinition, MethodDefinitionKind};
 use oxc_ast::ast::{MethodDefinitionType, ObjectExpression, ObjectPropertyKind, PropertyDefinition, PropertyKey};
-use oxc_ast::ast::PropertyDefinitionType;
 use oxc_ast::ast::{PropertyKind, Statement, TSAccessibility, TSTypeName};
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
@@ -48,7 +48,10 @@ pub fn statements_in(statement: &Statement) -> u32 {
 fn key_name(key: &PropertyKey) -> String {
     match key {
         PropertyKey::PrivateIdentifier(name) => format!("#{}", name.name),
-        _ => key.static_name().and_then(|name| name.as_str().map(String::from)).unwrap_or_default(),
+        _ => key
+            .static_name()
+            .and_then(|name| name.as_str().map(String::from))
+            .unwrap_or_default(),
     }
 }
 
@@ -107,7 +110,15 @@ pub fn behaves(object: &ObjectExpression) -> bool {
 
 fn holder(name: &str, line: usize, data: bool, supertypes: Vec<String>, members: Vec<Member>) -> Type {
     let name = name.to_string();
-    Type { name, kind: TypeKind::Class, line, visibility: Visibility::Hidden, data, supertypes, members }
+    Type {
+        name,
+        kind: TypeKind::Class,
+        line,
+        visibility: Visibility::Hidden,
+        data,
+        supertypes,
+        members,
+    }
 }
 
 pub fn object(reader: &Reader, name: &str, object: &ObjectExpression) -> Type {
@@ -115,7 +126,9 @@ pub fn object(reader: &Reader, name: &str, object: &ObjectExpression) -> Type {
         .properties
         .iter()
         .filter_map(|property| {
-            let ObjectPropertyKind::ObjectProperty(property) = property else { return None };
+            let ObjectPropertyKind::ObjectProperty(property) = property else {
+                return None;
+            };
             let name = key_name(&property.key);
             let start = property.span.start;
             let mut member = variable(reader, &name, Some(&property.value), false, start);
@@ -159,7 +172,11 @@ fn method(reader: &Reader, method: &MethodDefinition) -> Option<Member> {
     }
     let callable = Callable::function(&method.value);
     let constructor = method.kind == MethodDefinitionKind::Constructor;
-    let kind = if constructor { MemberKind::Constructor } else { MemberKind::Method };
+    let kind = if constructor {
+        MemberKind::Constructor
+    } else {
+        MemberKind::Method
+    };
     let mut member = reader.measured(&name, kind, method.span.start, &callable);
     if constructor {
         member.shape = shapes::constructor(reader, &callable);
@@ -204,6 +221,8 @@ pub fn class(reader: &Reader, name: &str, class: &Class) -> Type {
         .collect();
     let supertypes = supertypes(class);
     let data = class.heritage.is_some()
-        && supertypes.first().is_some_and(|base| THROWABLES.iter().any(|suffix| base.ends_with(suffix)));
+        && supertypes
+            .first()
+            .is_some_and(|base| THROWABLES.iter().any(|suffix| base.ends_with(suffix)));
     holder(name, reader.line(class.span.start), data, supertypes, members)
 }

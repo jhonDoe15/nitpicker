@@ -24,7 +24,11 @@ async function bootstrap() {
 /// What is reported for an application with a pipe, whose order is written as `order`, with `extra` files.
 fn with_order(case: &str, order: &str, extra: &[(&str, &str)]) -> Vec<String> {
     let controller = controller("@Body() order: Order");
-    let mut files = vec![MAIN, ("src/orders.controller.ts", controller.as_str()), ("src/order.ts", order)];
+    let mut files = vec![
+        MAIN,
+        ("src/orders.controller.ts", controller.as_str()),
+        ("src/order.ts", order),
+    ];
     if !extra.iter().any(|(file, _)| *file == LINE.0) {
         files.push(LINE);
     }
@@ -48,18 +52,34 @@ fn a_class_that_takes_fields_from_what_cannot_be_read_is_left_alone() {
             "const KEYS = ['lines'] as const;\nexport class Order extends PickType(Base, KEYS) { lines: Line[]; }",
         ),
         ("mixin", "export class Order extends Mixed(Object) { lines: Line[]; }"),
-        ("package", "import { Page } from '@company/dto';\nexport class Order extends Page { lines: Line[]; }"),
-        ("inner", "export class Order extends OmitType(PartialType(Base), ['total']) { lines: Line[]; }"),
-        ("decorated", "import { Deep } from './deep';\n@Deep() export class Order { lines: Line[]; }"),
+        (
+            "package",
+            "import { Page } from '@company/dto';\nexport class Order extends Page { lines: Line[]; }",
+        ),
+        (
+            "inner",
+            "export class Order extends OmitType(PartialType(Base), ['total']) { lines: Line[]; }",
+        ),
+        (
+            "decorated",
+            "import { Deep } from './deep';\n@Deep() export class Order { lines: Line[]; }",
+        ),
         ("generic", "export class Order<Line> { @IsArray() lines: Line[]; }"),
     ];
     for (case, text) in cases {
         let order = format!("{RULED}{BASE}{text}\n");
-        assert_eq!(with_order(&format!("open-{case}"), &order, &[]), Vec::<String>::new(), "{case}");
+        assert_eq!(
+            with_order(&format!("open-{case}"), &order, &[]),
+            Vec::<String>::new(),
+            "{case}"
+        );
     }
     let picked =
         format!("{RULED}class Bare {{ {LINES} }}\nexport class Order extends PickType(Bare, ['lines']) {{}}\n");
-    assert_eq!(with_order("open-picked", &picked, &[]), ["src/order.ts:5 nested and type"]);
+    assert_eq!(
+        with_order("open-picked", &picked, &[]),
+        ["src/order.ts:5 nested and type"]
+    );
 }
 
 #[test]
@@ -70,13 +90,28 @@ fn a_name_that_stands_for_something_else_is_not_a_class() {
         with_order(case, &order, &[("src/line.ts", line), ("src/other.ts", other)])
     };
     let none = Vec::<String>::new();
-    assert_eq!(shadowed("shadow-interface", "export * from './other';\nexport interface Line { a: string }\n"), none);
-    assert_eq!(shadowed("shadow-enum", "export * from './other';\nexport enum Line { A }\n"), none);
-    assert_eq!(shadowed("shadow-star", "export * from './other';\n"), ["src/order.ts:7 nested and type"]);
+    assert_eq!(
+        shadowed(
+            "shadow-interface",
+            "export * from './other';\nexport interface Line { a: string }\n"
+        ),
+        none
+    );
+    assert_eq!(
+        shadowed("shadow-enum", "export * from './other';\nexport enum Line { A }\n"),
+        none
+    );
+    assert_eq!(
+        shadowed("shadow-star", "export * from './other';\n"),
+        ["src/order.ts:7 nested and type"]
+    );
     let by_default = order.replace("{ Line }", "Line");
     let line =
         "import { IsInt } from 'class-validator';\nclass Line { @IsInt() amount: number; }\nexport default Line;\n";
-    assert_eq!(with_order("default-name", &by_default, &[("src/line.ts", line)]), ["src/order.ts:7 nested and type"]);
+    assert_eq!(
+        with_order("default-name", &by_default, &[("src/line.ts", line)]),
+        ["src/order.ts:7 nested and type"]
+    );
     let starred = [("src/line.ts", "export * from './other';\n"), ("src/other.ts", line)];
     assert_eq!(with_order("default-star", &by_default, &starred), none);
 }
@@ -84,10 +119,16 @@ fn a_name_that_stands_for_something_else_is_not_a_class() {
 #[test]
 fn files_that_pass_names_on_in_circles_are_read_once() {
     let names: Vec<String> = (0..24).map(|index| format!("src/dto/part{index}.ts")).collect();
-    let stars: String = (0..24).map(|index| format!("export * from './part{index}';\n")).collect();
+    let stars: String = (0..24)
+        .map(|index| format!("export * from './part{index}';\n"))
+        .collect();
     let line = "export * from './dto';\nimport { Line } from './dto';\nexport { Line as Other, Line };\n";
     let mut extra = vec![("src/line.ts", line), ("src/dto/index.ts", stars.as_str())];
-    extra.extend(names.iter().map(|name| (name.as_str(), "export * from './index';\nexport * from '../line';\n")));
+    extra.extend(
+        names
+            .iter()
+            .map(|name| (name.as_str(), "export * from './index';\nexport * from '../line';\n")),
+    );
     assert_eq!(with_order("circle", &order(LINES), &extra), Vec::<String>::new());
 }
 
@@ -96,7 +137,10 @@ fn a_class_handed_to_a_check_is_left_alone() {
     let calls = [
         ("call", "check(Line, value);"),
         ("pipe", "new ParseArrayPipe({ items: Line }).transform(value);"),
-        ("package", "import * as rules from 'class-validator';\nrules.validateOrReject(new Line());"),
+        (
+            "package",
+            "import * as rules from 'class-validator';\nrules.validateOrReject(new Line());",
+        ),
     ];
     for (case, call) in calls {
         let text = format!("import {{ Line }} from './line';\n{call}\n");
@@ -105,7 +149,11 @@ fn a_class_handed_to_a_check_is_left_alone() {
     }
     let mapped = "import { Line } from './line';\nexport class Part extends PartialType(Line) {}\n";
     let bound = "class A { all(@Body(new ParseArrayPipe({ items: Line })) lines: Line[]) {} }\n";
-    let found = with_order("handed-mapped", &order(LINES), &[("src/part.ts", mapped), ("src/bound.ts", bound)]);
+    let found = with_order(
+        "handed-mapped",
+        &order(LINES),
+        &[("src/part.ts", mapped), ("src/bound.ts", bound)],
+    );
     assert_eq!(found, ["src/order.ts:7 nested and type"]);
 }
 
@@ -130,7 +178,14 @@ export class Line { @IsArray() deeps: Deep[]; }
     let none = Vec::<String>::new();
     assert_eq!(run("deep-dropped", "{ whitelist: true }", "line: Line;"), none);
     assert_eq!(run("deep-transformed", "", "@Transform(read) line: Line;"), none);
-    assert_eq!(run("deep-refused", "{ forbidUnknownValues: true }", "@ValidateNested() line: Line;"), none);
+    assert_eq!(
+        run(
+            "deep-refused",
+            "{ forbidUnknownValues: true }",
+            "@ValidateNested() line: Line;"
+        ),
+        none
+    );
     let built = "@ValidateNested() @Type(() => Line) line: Line;";
     assert_eq!(run("deep-followed", "", built), ["src/line.ts:3 nested and type"]);
 }
@@ -153,13 +208,25 @@ fn settings_that_drop_fields_or_come_from_elsewhere_count() {
     let exposed = main_with("{ transformOptions: { excludeExtraneousValues: true } }");
     assert_eq!(field("exposed-not", &exposed, LINES), none);
     let answer = format!("{}const answer = {{ excludeExtraneousValues: true }};\n", MAIN.1);
-    assert_eq!(field("exposed-answer", &answer, LINES), ["src/order.ts:7 nested and type"]);
+    assert_eq!(
+        field("exposed-answer", &answer, LINES),
+        ["src/order.ts:7 nested and type"]
+    );
     let package = format!("import {{ options }} from '@company/config';\n{}", main_with("options"));
     assert_eq!(field("options-package", &package, "line: Line;"), none);
-    assert_eq!(field("options-package-type", &package, "@ValidateNested() line: Line;"), none);
-    assert_eq!(field("options-package-ruled", &package, LINES), ["src/order.ts:7 nested and type"]);
+    assert_eq!(
+        field("options-package-type", &package, "@ValidateNested() line: Line;"),
+        none
+    );
+    assert_eq!(
+        field("options-package-ruled", &package, LINES),
+        ["src/order.ts:7 nested and type"]
+    );
     let off = main_with("{ transformOptions: { enableImplicitConversion: false }, forbidUnknownValues: false }");
-    assert_eq!(field("options-off", &off, "@ValidateNested() line: Line;"), ["src/order.ts:7 type"]);
+    assert_eq!(
+        field("options-off", &off, "@ValidateNested() line: Line;"),
+        ["src/order.ts:7 type"]
+    );
 }
 
 #[test]
@@ -189,7 +256,12 @@ fn the_message_says_what_the_settings_do_to_the_value() {
 fn only_a_pipe_that_stands_before_the_handler_counts() {
     let order = order(LINES);
     let run = |case: &str, main: &str, controller: &str| {
-        let files = [("src/main.ts", main), LINE, ("src/orders.controller.ts", controller), ("src/order.ts", &order)];
+        let files = [
+            ("src/main.ts", main),
+            LINE,
+            ("src/orders.controller.ts", controller),
+            ("src/order.ts", &order),
+        ];
         reported(case, &files)
     };
     let plain = controller("@Body() order: Order");
@@ -201,10 +273,38 @@ fn only_a_pipe_that_stands_before_the_handler_counts() {
     assert_eq!(run("pipe-commented", &commented, &plain), none);
     let found = ["src/order.ts:7 nested and type"];
     let own = |from: &str, to: &str| imported.replace(from, to);
-    assert_eq!(run("pipe-method", START, &own("@Post()", "@UsePipes(new ValidationPipe()) @Post()")), found);
-    assert_eq!(run("pipe-class", START, &own("@Controller(", "@UsePipes(ValidationPipe)\n@Controller(")), found);
-    assert_eq!(run("pipe-parameter", START, &own("@Body()", "@Body(new ValidationPipe({ transform: true }))")), found);
-    assert_eq!(run("pipe-other", MAIN.1, &own("@Controller(", "@UsePipes(OrderPipe)\n@Controller(")), none);
+    assert_eq!(
+        run(
+            "pipe-method",
+            START,
+            &own("@Post()", "@UsePipes(new ValidationPipe()) @Post()")
+        ),
+        found
+    );
+    assert_eq!(
+        run(
+            "pipe-class",
+            START,
+            &own("@Controller(", "@UsePipes(ValidationPipe)\n@Controller(")
+        ),
+        found
+    );
+    assert_eq!(
+        run(
+            "pipe-parameter",
+            START,
+            &own("@Body()", "@Body(new ValidationPipe({ transform: true }))")
+        ),
+        found
+    );
+    assert_eq!(
+        run(
+            "pipe-other",
+            MAIN.1,
+            &own("@Controller(", "@UsePipes(OrderPipe)\n@Controller(")
+        ),
+        none
+    );
 }
 
 #[test]
@@ -212,7 +312,10 @@ fn a_decorator_that_puts_a_pipe_on_the_handler_counts_for_lists() {
     let run = |case: &str, decorator: &str| {
         let controller = controller("@Body() lines: Line[]")
             .replace("@Post()", "@Wrapped() @Post()")
-            .replace("import { Line }", "import { Wrapped } from './decorators';\nimport { Line }");
+            .replace(
+                "import { Line }",
+                "import { Wrapped } from './decorators';\nimport { Line }",
+            );
         let files = [
             MAIN,
             LINE,
@@ -248,7 +351,10 @@ fn an_application_that_may_be_set_up_elsewhere_is_left_alone() {
         assert_eq!(found, Vec::<String>::new(), "{file}");
     }
     let known = main("import helmet from 'helmet';\nimport { join } from 'node:path';");
-    assert_eq!(without_pipe("setup-known", &[("src/main.ts", &known)]), ["src/main.ts:5 pipe"]);
+    assert_eq!(
+        without_pipe("setup-known", &[("src/main.ts", &known)]),
+        ["src/main.ts:5 pipe"]
+    );
 }
 
 #[test]

@@ -5,17 +5,52 @@ use oxc_ast::ast::{Expression, IdentifierReference};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 
-const STORES: [&str; 12] =
-    ["db", "database", "prisma", "tx", "trx", "repo", "repository", "model", "collection", "knex", "sequelize", "dao"];
+const STORES: [&str; 12] = [
+    "db",
+    "database",
+    "prisma",
+    "tx",
+    "trx",
+    "repo",
+    "repository",
+    "model",
+    "collection",
+    "knex",
+    "sequelize",
+    "dao",
+];
 const MODEL_SOURCES: [&str; 5] = ["model", "entit", "db", "schema", "database"];
-const QUERIES: [&str; 13] = ["find", "findOne", "findMany", "findUnique", "findAll", "findById", "findByPk",
-    "findByIdAndUpdate", "findOneAndUpdate", "updateOne", "updateMany", "insertMany", "countDocuments"];
-const OWN: [&str; 6] = ["save", "findById", "findByPk", "findByIdAndUpdate", "findOneByOrFail", "findOneBy"];
+const QUERIES: [&str; 13] = [
+    "find",
+    "findOne",
+    "findMany",
+    "findUnique",
+    "findAll",
+    "findById",
+    "findByPk",
+    "findByIdAndUpdate",
+    "findOneAndUpdate",
+    "updateOne",
+    "updateMany",
+    "insertMany",
+    "countDocuments",
+];
+const OWN: [&str; 6] = [
+    "save",
+    "findById",
+    "findByPk",
+    "findByIdAndUpdate",
+    "findOneByOrFail",
+    "findOneBy",
+];
 
 fn names_a_store(name: &str) -> bool {
     matches!(name, "manager" | "entityManager")
         || words(name).iter().any(|word| {
-            STORES.iter().any(|store| word == store || word.strip_suffix('s') == Some(store)) || word == "repositories"
+            STORES
+                .iter()
+                .any(|store| word == store || word.strip_suffix('s') == Some(store))
+                || word == "repositories"
         })
 }
 
@@ -43,11 +78,17 @@ fn is_model(nodes: &Nodes, name: &IdentifierReference) -> bool {
     let declared = nodes.semantic.scoping().symbol_declaration(symbol);
     let around = std::iter::once(declared).chain(nodes.semantic.nodes().ancestor_ids(declared));
     around.map(|id| nodes.semantic.nodes().kind(id)).any(|kind| match kind {
-        AstKind::ImportDeclaration(import) => import.source.value.as_str().is_some_and(|source| {
-            names_a_model(source) || is_of_the_project(source) && is_queried(nodes, symbol)
-        }),
+        AstKind::ImportDeclaration(import) => import
+            .source
+            .value
+            .as_str()
+            .is_some_and(|source| names_a_model(source) || is_of_the_project(source) && is_queried(nodes, symbol)),
         AstKind::VariableDeclarator(declarator) => {
-            let text = declarator.init.as_ref().map(|init| nodes.text(init.span())).unwrap_or_default();
+            let text = declarator
+                .init
+                .as_ref()
+                .map(|init| nodes.text(init.span()))
+                .unwrap_or_default();
             let required = text.split_once("require(").is_some_and(|(_, source)| {
                 let source = source.trim_start_matches(['\'', '"']);
                 let path = source.split(['\'', '"']).next().unwrap_or_default();
@@ -56,7 +97,10 @@ fn is_model(nodes: &Nodes, name: &IdentifierReference) -> bool {
             required || ["model(", "define(", "models."].iter().any(|sign| text.contains(sign))
         }
         AstKind::Class(class) => {
-            let based = class.heritage.as_ref().is_some_and(|base| nodes.text(base.expression.span()) == "Model");
+            let based = class
+                .heritage
+                .as_ref()
+                .is_some_and(|base| nodes.text(base.expression.span()) == "Model");
             based || !class.decorators.is_empty() || is_queried(nodes, symbol)
         }
         _ => false,
@@ -75,20 +119,27 @@ pub fn is_store(nodes: &Nodes, receiver: &Expression) -> bool {
 }
 
 fn outermost(nodes: &Nodes, id: NodeId) -> Option<Span> {
-    let functions = nodes.semantic.nodes().ancestor_ids(id).filter_map(|above| {
-        match nodes.semantic.nodes().kind(above) {
-            AstKind::Function(function) => Some(function.span),
-            AstKind::ArrowFunctionExpression(arrow) => Some(arrow.span),
-            _ => None,
-        }
-    });
+    let functions =
+        nodes
+            .semantic
+            .nodes()
+            .ancestor_ids(id)
+            .filter_map(|above| match nodes.semantic.nodes().kind(above) {
+                AstKind::Function(function) => Some(function.span),
+                AstKind::ArrowFunctionExpression(arrow) => Some(arrow.span),
+                _ => None,
+            });
     functions.last()
 }
 
 pub fn users(nodes: &Nodes) -> Vec<Span> {
     let stores = nodes.semantic.nodes().iter().filter(|node| {
-        let AstKind::CallExpression(call) = node.kind() else { return false };
-        let Expression::StaticMemberExpression(member) = &call.callee else { return false };
+        let AstKind::CallExpression(call) = node.kind() else {
+            return false;
+        };
+        let Expression::StaticMemberExpression(member) = &call.callee else {
+            return false;
+        };
         let name = member.property.name.as_str();
         OWN.contains(&name) || is_store(nodes, &member.object) && !matches!(name, "parse" | "stringify" | "keys")
     });

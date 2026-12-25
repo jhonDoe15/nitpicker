@@ -43,7 +43,9 @@ pub fn non_thread_safe_singleton(ctx: &Ctx, out: &mut Vec<Hit>) {
             if !ctx.is(statement, "IfStatement") {
                 continue;
             }
-            let Some(condition) = ctx.nth(statement, 0) else { continue };
+            let Some(condition) = ctx.nth(statement, 0) else {
+                continue;
+            };
             let inside = ctx.descendants(condition);
             if !inside.iter().any(|at| ctx.is(*at, "NullLiteral")) {
                 continue;
@@ -72,9 +74,10 @@ fn volatile(ctx: &Ctx, found: &Option<Symbol>) -> bool {
     match found {
         Some(Symbol::Declared(variable)) => {
             ctx.flag(*variable, "Field")
-                && ctx.parent(*variable).and_then(|declarator| ctx.parent(declarator)).is_some_and(|declaration| {
-                    ctx.has_modifier(declaration, "volatile")
-                })
+                && ctx
+                    .parent(*variable)
+                    .and_then(|declarator| ctx.parent(declarator))
+                    .is_some_and(|declaration| ctx.has_modifier(declaration, "volatile"))
         }
         Some(Symbol::Field(class, name)) => ctx
             .machine
@@ -95,7 +98,9 @@ fn refers_to(ctx: &Ctx, expression: Option<u32>, target: &Symbol) -> bool {
 }
 
 fn local_only_from_volatile(ctx: &Ctx, method: u32, local: &Symbol) -> bool {
-    let Symbol::Declared(variable) = local else { return false };
+    let Symbol::Declared(variable) = local else {
+        return false;
+    };
     if ctx.flag(*variable, "Field") {
         return false;
     }
@@ -118,10 +123,18 @@ pub fn double_checked_locking(ctx: &Ctx, out: &mut Vec<Hit>) {
             continue;
         }
         let inside = ctx.descendants(method);
-        let returns: Vec<u32> = inside.iter().copied().filter(|at| ctx.is(*at, "ReturnStatement")).collect();
+        let returns: Vec<u32> = inside
+            .iter()
+            .copied()
+            .filter(|at| ctx.is(*at, "ReturnStatement"))
+            .collect();
         let [statement] = returns.as_slice() else { continue };
-        let Some(returned) = ctx.nth(*statement, 0).filter(|at| named(ctx, *at)) else { continue };
-        let Some(variable) = symbol(ctx, returned) else { continue };
+        let Some(returned) = ctx.nth(*statement, 0).filter(|at| named(ctx, *at)) else {
+            continue;
+        };
+        let Some(variable) = symbol(ctx, returned) else {
+            continue;
+        };
         let found = Some(variable.clone());
         if volatile(ctx, &found) || local_only_from_volatile(ctx, method, &variable) {
             continue;
@@ -132,13 +145,19 @@ pub fn double_checked_locking(ctx: &Ctx, out: &mut Vec<Hit>) {
         if !null_check(ctx, ctx.nth(*outer, 0), &path) {
             continue;
         }
-        let locks: Vec<u32> =
-            ctx.descendants(*outer).into_iter().filter(|at| ctx.is(*at, "SynchronizedStatement")).collect();
+        let locks: Vec<u32> = ctx
+            .descendants(*outer)
+            .into_iter()
+            .filter(|at| ctx.is(*at, "SynchronizedStatement"))
+            .collect();
         if locks.len() != 1 || !null_check(ctx, ctx.nth(*inner, 0), &path) {
             continue;
         }
-        let assignments: Vec<u32> =
-            ctx.descendants(*inner).into_iter().filter(|at| ctx.is(*at, "AssignmentExpression")).collect();
+        let assignments: Vec<u32> = ctx
+            .descendants(*inner)
+            .into_iter()
+            .filter(|at| ctx.is(*at, "AssignmentExpression"))
+            .collect();
         if let [assignment] = assignments.as_slice()
             && refers_to(ctx, ctx.nth(*assignment, 0), &variable)
         {

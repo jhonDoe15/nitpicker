@@ -43,7 +43,9 @@ impl Homes {
             return known.clone();
         }
         let manifest = crate::engine::encoding::read_typescript(folder.join("package.json")).ok();
-        let name = manifest.and_then(|text| serde_json::from_str::<Value>(&text).ok()).and_then(|json| json["name"].as_str().map(String::from));
+        let name = manifest
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .and_then(|json| json["name"].as_str().map(String::from));
         let found = name.or_else(|| folder.parent().and_then(|parent| self.of_folder(parent)));
         self.0.insert(folder.to_path_buf(), found.clone());
         found
@@ -58,7 +60,11 @@ static NAMED: LazyLock<Mutex<HashMap<PathBuf, Arc<Vec<String>>>>> = LazyLock::ne
 fn dependencies(folder: &Path, groups: &[&str]) -> Vec<String> {
     let text = crate::engine::encoding::read_typescript(folder.join("package.json")).unwrap_or_default();
     let manifest: Value = serde_json::from_str(&text).unwrap_or_default();
-    groups.iter().filter_map(|group| manifest[*group].as_object()).flat_map(|group| group.keys().cloned()).collect()
+    groups
+        .iter()
+        .filter_map(|group| manifest[*group].as_object())
+        .flat_map(|group| group.keys().cloned())
+        .collect()
 }
 
 fn known_dependencies(folder: &Path) -> Arc<Vec<String>> {
@@ -75,14 +81,22 @@ fn known_dependencies(folder: &Path) -> Arc<Vec<String>> {
 /// The folders a package is installed in, as seen from this one: itself and its types.
 fn installed(from: &Path, name: &str) -> impl Iterator<Item = PathBuf> {
     let names = [name.to_string(), format!("@types/{}", types_folder(name))];
-    names.into_iter().filter_map(|name| from.ancestors().find_map(|parent| parent.join("node_modules").join(&name).canonicalize().ok()))
+    names.into_iter().filter_map(|name| {
+        from.ancestors()
+            .find_map(|parent| parent.join("node_modules").join(&name).canonicalize().ok())
+    })
 }
 
 /// Whether the package is a linked one of the repository that offers no command, so that its sources are loaded from
 /// where it is used, as those of test helpers are.
 fn is_linked_library(place: &Path) -> bool {
-    let read = || crate::engine::encoding::read_typescript(place.join("package.json")).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
-    !place.components().any(|part| part.as_os_str() == "node_modules") && read().is_some_and(|manifest| manifest["bin"].is_null())
+    let read = || {
+        crate::engine::encoding::read_typescript(place.join("package.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    };
+    !place.components().any(|part| part.as_os_str() == "node_modules")
+        && read().is_some_and(|manifest| manifest["bin"].is_null())
 }
 
 /// The packages the manifest in `folder` names, and all that those need in turn: a guess at what the package loads,
@@ -92,7 +106,12 @@ pub(super) fn depended_on(folder: &Path) -> HashSet<String> {
     let plain = |name: &String| unfolded(name.strip_prefix("@types/").unwrap_or(name));
     let mut found: HashSet<String> = dependencies(folder, &["devDependencies"]).iter().map(plain).collect();
     let mut pending = vec![folder.to_path_buf()];
-    pending.extend(found.iter().flat_map(|name| installed(folder, name)).filter(|place| is_linked_library(place)));
+    pending.extend(
+        found
+            .iter()
+            .flat_map(|name| installed(folder, name))
+            .filter(|place| is_linked_library(place)),
+    );
     let mut seen: HashSet<PathBuf> = pending.iter().cloned().collect();
     while let Some(from) = pending.pop() {
         for name in known_dependencies(&from).iter().map(plain) {

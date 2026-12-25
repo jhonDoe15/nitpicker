@@ -26,7 +26,9 @@ pub fn simple(name: &str) -> &str {
 }
 
 pub fn manual_transaction(member: &Member) -> bool {
-    MANUAL.iter().any(|(owner, name)| &*member.name == *name && simple(&member.owner) == *owner)
+    MANUAL
+        .iter()
+        .any(|(owner, name)| &*member.name == *name && simple(&member.owner) == *owner)
 }
 
 pub fn claims(member: &Member) -> bool {
@@ -35,7 +37,9 @@ pub fn claims(member: &Member) -> bool {
         && CLAIMS_OF_A_FLAG.iter().any(|start| name.starts_with(start));
     let of_redis = || {
         let package = owner.to_ascii_lowercase();
-        ["redis", "lettuce", "redisson"].iter().any(|library| package.contains(library))
+        ["redis", "lettuce", "redisson"]
+            .iter()
+            .any(|library| package.contains(library))
     };
     let conditional = name == "set"
         && (CONDITIONS_OF_REDIS.iter().any(|end| desc.contains(end)) || desc.matches("java/lang/String;").count() > 3);

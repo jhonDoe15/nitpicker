@@ -9,7 +9,13 @@ use crate::typescript::unchanged_search::world::calls::Called;
 use std::collections::HashSet;
 
 /// Types of values that run code of their own for each element.
-const LAZY: [&str; 5] = ["Generator", "Iterator", "AsyncGenerator", "AsyncIterator", "AsyncIterable"];
+const LAZY: [&str; 5] = [
+    "Generator",
+    "Iterator",
+    "AsyncGenerator",
+    "AsyncIterator",
+    "AsyncIterable",
+];
 
 impl Judge<'_> {
     /// What the generators do that the list of a loop comes from, or nothing when that cannot be told.

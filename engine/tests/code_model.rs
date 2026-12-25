@@ -49,7 +49,12 @@ fn model() -> Value {
 }
 
 fn row<'v>(model: &'v Value, package: &str) -> &'v Value {
-    model["depth"].as_array().expect("depth").iter().find(|row| row["package"] == package).expect("package row")
+    model["depth"]
+        .as_array()
+        .expect("depth")
+        .iter()
+        .find(|row| row["package"] == package)
+        .expect("package row")
 }
 
 fn member<'v>(model: &'v Value, type_name: &str, name: &str) -> &'v Value {
@@ -132,5 +137,11 @@ fn hands_back_a_file_the_grammar_rejects() {
     let model = model();
     assert_eq!(model["handBacks"][0]["file"], "src/main/java/shop/broken/Broken.java");
     assert_eq!(model["handBacks"][0]["reason"], "unparsed");
-    assert!(model["depth"].as_array().expect("depth").iter().all(|row| row["package"] != "shop.broken"));
+    assert!(
+        model["depth"]
+            .as_array()
+            .expect("depth")
+            .iter()
+            .all(|row| row["package"] != "shop.broken")
+    );
 }

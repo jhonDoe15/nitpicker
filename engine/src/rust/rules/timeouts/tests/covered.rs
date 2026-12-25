@@ -43,9 +43,19 @@ async fn f() { loop { tokio::select! { _ = every.tick() => load().await, _ = sle
 fn a_value_that_another_function_gets_and_gives_back() {
     let endpoint = "fn f() { let mut e = tonic::transport::Endpoint::from_static(U); e = tune(e); e.connect_lazy() }\n";
     quiet("given-endpoint", endpoint);
-    quiet("given-request", "fn f() { let mut r = ureq::get(U); r = tune(r); r.call(); }\n");
-    quiet("given-builder", "fn f() { let mut b = reqwest::Client::builder(); tune(&mut b); b.build() }\n");
-    expect("given-shown", "fn f() { let r = ureq::get(U); show(&r); r.call(); }\n", &[1]);
+    quiet(
+        "given-request",
+        "fn f() { let mut r = ureq::get(U); r = tune(r); r.call(); }\n",
+    );
+    quiet(
+        "given-builder",
+        "fn f() { let mut b = reqwest::Client::builder(); tune(&mut b); b.build() }\n",
+    );
+    expect(
+        "given-shown",
+        "fn f() { let r = ureq::get(U); show(&r); r.call(); }\n",
+        &[1],
+    );
 }
 
 #[test]
@@ -75,7 +85,11 @@ async fn f(us: Vec<String>) {
 }
 ";
     quiet("set-extend", extended);
-    expect("set-free", &spawned.replace("timeout(LIMIT, set.join_next())", "set.join_next()"), &[4]);
+    expect(
+        "set-free",
+        &spawned.replace("timeout(LIMIT, set.join_next())", "set.join_next()"),
+        &[4],
+    );
 }
 
 #[test]
@@ -110,14 +124,23 @@ fn many_limits_are_read_quickly() {
         format!("struct S{at};\nimpl S{at} {{ {made}\n{with} }}\n")
     };
     let builders: String = (0..2_000).map(one).collect();
-    quickly("fast-builders", &format!("{builders}async fn f() {{ timeout(LIMIT, reqwest::get(U)).await }}\n"));
-    quickly("fast-nested", &format!("async fn f() {{ let mut q = Vec::new(); {nested}.await }}\n"));
+    quickly(
+        "fast-builders",
+        &format!("{builders}async fn f() {{ timeout(LIMIT, reqwest::get(U)).await }}\n"),
+    );
+    quickly(
+        "fast-nested",
+        &format!("async fn f() {{ let mut q = Vec::new(); {nested}.await }}\n"),
+    );
     let pushes = "q.push(step()); ".repeat(2000);
     let reads = "q.len(); ".repeat(2000);
     let flat =
         format!("async fn f() {{ let mut q = Vec::new(); {pushes} timeout(LIMIT, async {{ {reads} }}).await }}\n");
     quickly("fast-flat", &flat);
-    let steps: String = (0..2000).rev().map(|at| format!("r{} = r{at}.header(1, 2); ", at + 1)).collect();
+    let steps: String = (0..2000)
+        .rev()
+        .map(|at| format!("r{} = r{at}.header(1, 2); ", at + 1))
+        .collect();
     let names: String = (1..=2000).map(|at| format!("let mut r{at}; ")).collect();
     let back = format!("fn f() {{ let r0 = ureq::get(U); {names} {steps} r2000.timeout(LIMIT).call(); }}\n");
     quickly("fast-backwards", &back);

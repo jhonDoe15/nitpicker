@@ -11,9 +11,9 @@ use crate::typescript::rules::loop_repeats::chains::inputs_so_far;
 use crate::typescript::rules::loop_repeats::names::{
     callee_name, descendants, is_function, name_of, never, pattern_identifiers,
 };
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::type_flags;
 use indexed::held::is_held_part;
@@ -25,7 +25,10 @@ use std::cell::RefCell;
 use values::Values;
 
 fn variables_of(scopes: &Scopes, pattern: Option<Node>) -> Vec<SymbolId> {
-    pattern_identifiers(pattern).into_iter().filter_map(|identifier| scopes.variable_named(identifier)).collect()
+    pattern_identifiers(pattern)
+        .into_iter()
+        .filter_map(|identifier| scopes.variable_named(identifier))
+        .collect()
 }
 
 /// `hasArrayType(node, false) === 'yes'`; `None` when the compiler refused.
@@ -39,7 +42,8 @@ fn has_array_type(types: &RefCell<Types>, node: Node) -> Option<bool> {
 }
 
 fn is_typed_chunk(types: &RefCell<Types>, node: Option<Node>) -> Option<bool> {
-    node.filter(|node| node.is("Identifier")).map_or(Some(false), |node| has_array_type(types, node))
+    node.filter(|node| node.is("Identifier"))
+        .map_or(Some(false), |node| has_array_type(types, node))
 }
 
 /// The second element of `[index, part]` over `parts.entries()`.
@@ -54,27 +58,37 @@ fn entry_part<'v>(scopes: &Scopes<'_, 'v>, lp: Node<'v>, item: Option<Node<'v>>)
 }
 
 fn is_plain_value(types: &RefCell<Types>, node: Node) -> bool {
-    types.borrow_mut().has_only_type_flags(node, type_flags::STRING_LIKE | type_flags::NUMBER_LIKE)
+    types
+        .borrow_mut()
+        .has_only_type_flags(node, type_flags::STRING_LIKE | type_flags::NUMBER_LIKE)
 }
 
 fn for_of_chunks<'v>(types: &RefCell<Types>, scopes: &Scopes<'_, 'v>, lp: Node<'v>) -> Option<Vec<SymbolId>> {
-    let Some(left) = lp.node("left") else { return Some(Vec::new()) };
+    let Some(left) = lp.node("left") else {
+        return Some(Vec::new());
+    };
     let declares = left.is("VariableDeclaration");
-    let item =
-        if declares { left.nodes("declarations").first().and_then(|first| first.node("id")) } else { Some(left) };
+    let item = if declares {
+        left.nodes("declarations").first().and_then(|first| first.node("id"))
+    } else {
+        Some(left)
+    };
     let is_text = |node| Values { types, scopes }.is_text(node);
     if let Some(entry) = entry_part(scopes, lp, item).filter(|entry| declares && !is_plain_value(types, *entry)) {
         return Some(variables_of(scopes, Some(entry)));
     }
     if !(lp.node("right").is_some_and(|right| holds_parts(scopes, right)) && !item.is_some_and(is_text)
-        || is_typed_chunk(types, item)?) {
+        || is_typed_chunk(types, item)?)
+    {
         return Some(Vec::new());
     }
     if declares {
         return Some(variables_of(scopes, item));
     }
-    let outer =
-        left.name().filter(|_| left.is("Identifier")).and_then(|name| scopes.variable_by_name(&name, left.start()));
+    let outer = left
+        .name()
+        .filter(|_| left.is("Identifier"))
+        .and_then(|name| scopes.variable_by_name(&name, left.start()));
     Some(outer.into_iter().collect())
 }
 
@@ -87,19 +101,31 @@ fn iterated_by(callback: Node) -> Option<Node> {
     let owner = name_of(Some(object)).unwrap_or_default();
     let takes_list = (method == "from" && owner == "Array")
         || (matches!(method.as_str(), "map" | "forEach") && matches!(owner.as_str(), "_" | "lodash"));
-    if takes_list { call.nodes("arguments").first().copied() } else { Some(object) }
+    if takes_list {
+        call.nodes("arguments").first().copied()
+    } else {
+        Some(object)
+    }
 }
 
 fn callback_chunks<'v>(types: &RefCell<Types>, scopes: &Scopes<'_, 'v>, callback: Node<'v>) -> Option<Vec<SymbolId>> {
-    let Some(param) = callback.list("params").first().copied().flatten() else { return Some(Vec::new()) };
+    let Some(param) = callback.list("params").first().copied().flatten() else {
+        return Some(Vec::new());
+    };
     let is_chunk = iterated_by(callback).is_some_and(|iterated| holds_parts(scopes, iterated))
         && !Values { types, scopes }.is_text(param)
         || is_typed_chunk(types, Some(param))?;
-    Some(if is_chunk { variables_of(scopes, Some(param)) } else { Vec::new() })
+    Some(if is_chunk {
+        variables_of(scopes, Some(param))
+    } else {
+        Vec::new()
+    })
 }
 
 fn holds_slice<'v>(values: Values<'_, '_, 'v>, declarator: Node<'v>, found: &Site) -> Option<bool> {
-    let Some(init) = declarator.node("init") else { return Some(false) };
+    let Some(init) = declarator.node("init") else {
+        return Some(false);
+    };
     if !declarator.node("id").is_some_and(|id| id.is("Identifier")) {
         return is_part_slice(values.types, init, found);
     }
@@ -120,7 +146,10 @@ fn part_variables<'v>(types: &RefCell<Types>, scopes: &Scopes<'_, 'v>, found: &S
         Site::Loop(lp) if lp.is("ForOfStatement") => for_of_chunks(types, scopes, *lp)?,
         Site::Loop(_) => Vec::new(),
     };
-    for declarator in pass_nodes(found.node()).into_iter().filter(|node| node.is("VariableDeclarator")) {
+    for declarator in pass_nodes(found.node())
+        .into_iter()
+        .filter(|node| node.is("VariableDeclarator"))
+    {
         if holds_slice(Values { types, scopes }, declarator, found)? {
             variables.extend(variables_of(scopes, declarator.node("id")));
         }
@@ -129,7 +158,10 @@ fn part_variables<'v>(types: &RefCell<Types>, scopes: &Scopes<'_, 'v>, found: &S
 }
 
 fn cuts_part<'v>(values: Values<'_, '_, 'v>, node: Node<'v>, found: &Site<'v>) -> Option<bool> {
-    Some(is_part_slice(values.types, node, found)? || is_held_part(values, node, found)? && values.is_whole_part(node)?)
+    Some(
+        is_part_slice(values.types, node, found)?
+            || is_held_part(values, node, found)? && values.is_whole_part(node)?,
+    )
 }
 
 fn takes_variable(values: Values, inputs: &[Node], parts: &[SymbolId]) -> Option<bool> {
@@ -154,12 +186,7 @@ fn makes_part_inline<'v>(values: Values<'_, '_, 'v>, inputs: &[Node<'v>], found:
 }
 
 /// Whether a query takes a part that the pass holds or cuts, so that its rows are a part too.
-fn queries_part<'v>(
-    values: Values<'_, '_, 'v>,
-    query: Node<'v>,
-    parts: &[SymbolId],
-    found: &Site<'v>,
-) -> Option<bool> {
+fn queries_part<'v>(values: Values<'_, '_, 'v>, query: Node<'v>, parts: &[SymbolId], found: &Site<'v>) -> Option<bool> {
     let inputs = inputs_so_far(query);
     if takes_variable(values, &inputs, parts)? {
         return Some(true);

@@ -6,16 +6,17 @@ mod subtests;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::resolve_constant;
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::hosts::file_bindings;
 use loops::{Construct, loops_around};
 use sites::{LoopEnv, Site, facts_of, site_kind};
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 const RULE: &str = "no-assertion-in-loop";
 const ALLOWED_FORMS: &str = "Assert the whole collection at once (`expect(orders).toEqual([...])`, `assert.deepStrictEqual(orders, [...])`), put a table of cases in a parameterized test (`it.each`/`test.each`, or node:test subtests registered from a literal table), or use the loop only to build data before an unconditional assertion.";
-const EXCEPTION_HINT: &str = "An exception fits only when the loop cannot be replaced by one of these, for example cases generated at run time.";
+const EXCEPTION_HINT: &str =
+    "An exception fits only when the loop cannot be replaced by one of these, for example cases generated at run time.";
 
 struct Finding<'v> {
     site: Node<'v>,
@@ -40,9 +41,22 @@ fn loop_findings<'s>(env: &mut LoopEnv<'_, '_, 's>, function: Node<'s>) -> Vec<F
         let Some(outer) = loops.pop() else { continue };
         let key = outer.node.index;
         match groups.iter_mut().find(|(group, _)| *group == key) {
-            Some((_, best)) if node.start() < best.site.start() => *best = Finding { site: node, kind, loop_: outer },
+            Some((_, best)) if node.start() < best.site.start() => {
+                *best = Finding {
+                    site: node,
+                    kind,
+                    loop_: outer,
+                }
+            }
             Some(_) => {}
-            None => groups.push((key, Finding { site: node, kind, loop_: outer })),
+            None => groups.push((
+                key,
+                Finding {
+                    site: node,
+                    kind,
+                    loop_: outer,
+                },
+            )),
         }
     }
     groups.into_iter().map(|(_, finding)| finding).collect()
@@ -71,16 +85,24 @@ fn reachable_findings<'s>(env: &mut LoopEnv<'_, '_, 's>, test: Node<'s>) -> Vec<
 fn message(scopes: &Scopes, finding: &Finding) -> String {
     let construct = &finding.loop_.name;
     if finding.kind == Site::Subtest {
-        return format!("These node:test subtests are registered in a `{construct}` over a collection that can be empty, so no case may run and the test can pass without asserting anything. Register them from a literal, non-empty table (`for (const row of [...]) {{ await t.test(row.name, () => {{ ... }}); }}`, or a same-file const holding that array), or assert the whole collection at once. {EXCEPTION_HINT}");
+        return format!(
+            "These node:test subtests are registered in a `{construct}` over a collection that can be empty, so no case may run and the test can pass without asserting anything. Register them from a literal, non-empty table (`for (const row of [...]) {{ await t.test(row.name, () => {{ ... }}); }}`, or a same-file const holding that array), or assert the whole collection at once. {EXCEPTION_HINT}"
+        );
     }
     if is_literal_table(scopes, finding.loop_.collection) {
-        return format!("This assertion runs once per row of a literal table in a `{construct}`: in Vitest, Jest and Mocha write the table as `it.each([...])('name', (row) => {{ ... }})` (or `test.each`), so each row is its own test and a table that comes up empty cannot pass unnoticed; in node:test register one subtest per row (`for (const row of [...]) {{ await t.test(row.name, () => {{ ... }}); }}`). To check one collection instead, assert it whole (`expect(rows).toEqual([...])`). {EXCEPTION_HINT}");
+        return format!(
+            "This assertion runs once per row of a literal table in a `{construct}`: in Vitest, Jest and Mocha write the table as `it.each([...])('name', (row) => {{ ... }})` (or `test.each`), so each row is its own test and a table that comes up empty cannot pass unnoticed; in node:test register one subtest per row (`for (const row of [...]) {{ await t.test(row.name, () => {{ ... }}); }}`). To check one collection instead, assert it whole (`expect(rows).toEqual([...])`). {EXCEPTION_HINT}"
+        );
     }
-    format!("This assertion sits in a `{construct}` whose body can run zero times (an empty collection, or a condition that is false at the start), so the test can pass without asserting anything. {ALLOWED_FORMS} {EXCEPTION_HINT}")
+    format!(
+        "This assertion sits in a `{construct}` whose body can run zero times (an empty collection, or a condition that is false at the start), so the test can pass without asserting anything. {ALLOWED_FORMS} {EXCEPTION_HINT}"
+    )
 }
 
 fn assertion_names(context: &Context) -> Vec<String> {
-    let names = context.setting(&format!("{RULE}.assertion-function-names")).unwrap_or("[]");
+    let names = context
+        .setting(&format!("{RULE}.assertion-function-names"))
+        .unwrap_or("[]");
     serde_json::from_str(names).unwrap_or_default()
 }
 
@@ -90,7 +112,9 @@ pub fn check(context: &mut Context) {
     let mut env = LoopEnv::new(scopes, &bindings);
     let mut found = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some(test) = subtests::test_body(scopes, call) else { continue };
+        let Some(test) = subtests::test_body(scopes, call) else {
+            continue;
+        };
         for finding in reachable_findings(&mut env, test) {
             found.push((finding.site.start(), finding.site.end(), message(scopes, &finding)));
         }

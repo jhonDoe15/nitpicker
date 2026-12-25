@@ -34,7 +34,10 @@ pub struct Known {
 }
 
 fn exports(nodes: &Nodes) -> Exports {
-    let mut found = Exports { whole: schema::whole(nodes), ..Exports::default() };
+    let mut found = Exports {
+        whole: schema::whole(nodes),
+        ..Exports::default()
+    };
     let imported = client::packages(nodes);
     for node in nodes.semantic.nodes().iter() {
         let AstKind::VariableDeclarator(declarator) = node.kind() else {
@@ -72,23 +75,34 @@ fn exports(nodes: &Nodes) -> Exports {
 }
 
 fn rounds(text: &str) -> bool {
-    ["Math.round(", ".toFixed(", ".toPrecision("].iter().any(|sign| text.contains(sign))
+    ["Math.round(", ".toFixed(", ".toPrecision("]
+        .iter()
+        .any(|sign| text.contains(sign))
 }
 
 impl Known {
     pub fn of(parsed: &ParsedFile, nodes: &Nodes) -> Known {
         let own = exports(nodes);
         let packages = client::packages(nodes);
-        let mut known = Known { whole: own.whole, packages, ..Known::default() };
+        let mut known = Known {
+            whole: own.whole,
+            packages,
+            ..Known::default()
+        };
         known.whole.add(schema::prisma(Path::new(parsed.path)));
         for (source, specifiers) in parsed.program.body.iter().filter_map(import_of) {
-            for (service, local) in
-                specifiers.iter().filter_map(|(local, _)| Some((client::service_of(source)?, local)))
+            for (service, local) in specifiers
+                .iter()
+                .filter_map(|(local, _)| Some((client::service_of(source)?, local)))
             {
                 known.components.insert(local.clone(), service);
             }
-            let Some(file) = Modules::shared().followed(source, Path::new(parsed.path)) else { continue };
-            let Ok(text) = crate::engine::encoding::read_typescript(&file) else { continue };
+            let Some(file) = Modules::shared().followed(source, Path::new(parsed.path)) else {
+                continue;
+            };
+            let Ok(text) = crate::engine::encoding::read_typescript(&file) else {
+                continue;
+            };
             let path = file.to_string_lossy().into_owned();
             let Some(found) = with_side_parsed(&path, &text, |side| exports(&Nodes::of(side.program))) else {
                 continue;
@@ -144,10 +158,16 @@ impl Known {
 type Named = Vec<(String, String)>;
 
 fn required<'b>(statement: &'b oxc_ast::ast::Statement) -> Option<(&'b str, Named)> {
-    let oxc_ast::ast::Statement::VariableDeclaration(declaration) = statement else { return None };
+    let oxc_ast::ast::Statement::VariableDeclaration(declaration) = statement else {
+        return None;
+    };
     let declarator = declaration.declarations.first()?;
-    let BindingPattern::ObjectPattern(pattern) = &declarator.id else { return None };
-    let Some(Expression::CallExpression(call)) = declarator.init.as_ref() else { return None };
+    let BindingPattern::ObjectPattern(pattern) = &declarator.id else {
+        return None;
+    };
+    let Some(Expression::CallExpression(call)) = declarator.init.as_ref() else {
+        return None;
+    };
     if !matches!(&call.callee, Expression::Identifier(called) if called.name == "require") {
         return None;
     }
@@ -162,17 +182,23 @@ fn required<'b>(statement: &'b oxc_ast::ast::Statement) -> Option<(&'b str, Name
 }
 
 fn import_of<'b>(statement: &'b oxc_ast::ast::Statement) -> Option<(&'b str, Named)> {
-    let oxc_ast::ast::Statement::ImportDeclaration(import) = statement else { return required(statement) };
+    let oxc_ast::ast::Statement::ImportDeclaration(import) = statement else {
+        return required(statement);
+    };
     let source = import.source.value.as_str()?;
-    let names = import.specifiers.iter().flatten().filter_map(|specifier| match specifier {
-        ImportDeclarationSpecifier::ImportSpecifier(each) => {
-            let name = crate::typescript::row_fetches::find::export_name(&each.imported)?;
-            Some((each.local.name.to_string(), name.to_string()))
-        }
-        ImportDeclarationSpecifier::ImportDefaultSpecifier(each) => {
-            Some((each.local.name.to_string(), "default".to_string()))
-        }
-        ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => None,
-    });
+    let names = import
+        .specifiers
+        .iter()
+        .flatten()
+        .filter_map(|specifier| match specifier {
+            ImportDeclarationSpecifier::ImportSpecifier(each) => {
+                let name = crate::typescript::row_fetches::find::export_name(&each.imported)?;
+                Some((each.local.name.to_string(), name.to_string()))
+            }
+            ImportDeclarationSpecifier::ImportDefaultSpecifier(each) => {
+                Some((each.local.name.to_string(), "default".to_string()))
+            }
+            ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => None,
+        });
     Some((source, names.collect()))
 }

@@ -17,11 +17,17 @@ fn resolve(scopes: &Scopes, node: Node, depth: usize) -> Option<(String, String)
             let property = static_name(node)?;
             (name == "*" || name == "default").then_some((module, property))
         }
-        "ChainExpression" | "TSNonNullExpression" | "TSAsExpression" | "TSSatisfiesExpression" | "ParenthesizedExpression" => {
-            resolve(scopes, node.node("expression")?, depth)
-        }
+        "ChainExpression"
+        | "TSNonNullExpression"
+        | "TSAsExpression"
+        | "TSSatisfiesExpression"
+        | "ParenthesizedExpression" => resolve(scopes, node.node("expression")?, depth),
         "CallExpression" => required(scopes, node),
-        "JSXOpeningElement" | "JSXElement" => resolve(scopes, node.node("name").or_else(|| node.node("openingElement"))?, depth),
+        "JSXOpeningElement" | "JSXElement" => resolve(
+            scopes,
+            node.node("name").or_else(|| node.node("openingElement"))?,
+            depth,
+        ),
         _ => None,
     }
 }
@@ -35,14 +41,21 @@ fn static_name(member: Node) -> Option<String> {
 }
 
 fn string(node: Node) -> Option<String> {
-    node.is("Literal").then(|| node.text("value")).flatten().map(|text| text.into_owned())
+    node.is("Literal")
+        .then(|| node.text("value"))
+        .flatten()
+        .map(|text| text.into_owned())
 }
 
 /// `require('m')` of the global `require`: the module's `module.exports`, which an ES import of it gets as its
 /// default export.
 fn required(scopes: &Scopes, call: Node) -> Option<(String, String)> {
-    let callee = call.node("callee").filter(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"))?;
-    let [argument] = call.nodes("arguments")[..] else { return None };
+    let callee = call
+        .node("callee")
+        .filter(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"))?;
+    let [argument] = call.nodes("arguments")[..] else {
+        return None;
+    };
     if scopes.referenced(callee).is_some() || call.flag("optional") {
         return None;
     }
@@ -50,7 +63,9 @@ fn required(scopes: &Scopes, call: Node) -> Option<(String, String)> {
 }
 
 fn named(scopes: &Scopes, identifier: Node, depth: usize) -> Option<(String, String)> {
-    let shorthand_key = identifier.parent().is_some_and(|parent| parent.is("Property") && parent.flag("shorthand") && parent.node("key") == Some(identifier));
+    let shorthand_key = identifier.parent().is_some_and(|parent| {
+        parent.is("Property") && parent.flag("shorthand") && parent.node("key") == Some(identifier)
+    });
     if shorthand_key {
         return None;
     }
@@ -69,10 +84,15 @@ fn imported(specifier: Node) -> Option<(String, String)> {
         "ImportNamespaceSpecifier" => "*".to_string(),
         "ImportSpecifier" => {
             let imported = specifier.node("imported")?;
-            imported.name().map(|name| name.to_string()).or_else(|| string(imported))?
+            imported
+                .name()
+                .map(|name| name.to_string())
+                .or_else(|| string(imported))?
         }
         "TSImportEqualsDeclaration" => {
-            let reference = specifier.node("moduleReference").filter(|reference| reference.is("TSExternalModuleReference"))?;
+            let reference = specifier
+                .node("moduleReference")
+                .filter(|reference| reference.is("TSExternalModuleReference"))?;
             return Some((string(reference.node("expression")?)?, "*".to_string()));
         }
         _ => return None,
@@ -84,7 +104,9 @@ fn imported(specifier: Node) -> Option<(String, String)> {
 /// `const name = <something imported>`, or a `let` or `var` never assigned again: the alias stands for what its
 /// value stands for. `const { create } = <namespace or default import>` stands for the export `create`.
 fn aliased(scopes: &Scopes, symbol: SymbolId, declarator: Node, name: Node, depth: usize) -> Option<(String, String)> {
-    let constant = declarator.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
+    let constant = declarator
+        .parent()
+        .is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"));
     if !constant && !assigned_once(scopes, symbol) {
         return None;
     }
@@ -101,14 +123,24 @@ fn aliased(scopes: &Scopes, symbol: SymbolId, declarator: Node, name: Node, dept
         return None;
     }
     let key = property.node("key")?;
-    let key = if property.flag("computed") { string(key)? } else { key.name().map(|name| name.into_owned()).or_else(|| string(key))? };
+    let key = if property.flag("computed") {
+        string(key)?
+    } else {
+        key.name().map(|name| name.into_owned()).or_else(|| string(key))?
+    };
     let (module, exported) = resolve(scopes, init, depth + 1)?;
     (exported == "*" || exported == "default").then_some((module, key))
 }
 
 /// Whether a `let` or `var` is written only where it is declared, and declared once.
 fn assigned_once(scopes: &Scopes, symbol: SymbolId) -> bool {
-    scopes.defs(symbol).len() == 1 && scopes.references(symbol).iter().filter(|reference| reference.write).count() == 1
+    scopes.defs(symbol).len() == 1
+        && scopes
+            .references(symbol)
+            .iter()
+            .filter(|reference| reference.write)
+            .count()
+            == 1
 }
 
 /// The module and exported name the node stands for, if it stands for one; a call, `new` or tagged template
@@ -119,11 +151,16 @@ pub fn stands_for(scopes: &Scopes, node: Node) -> Option<(String, String)> {
         "TaggedTemplateExpression" => node.node("tag"),
         _ => Some(node),
     };
-    let resolved = if node.is("CallExpression") { required(scopes, node) } else { None };
+    let resolved = if node.is("CallExpression") {
+        required(scopes, node)
+    } else {
+        None
+    };
     resolved.or_else(|| resolve(scopes, callee?, 0))
 }
 
 /// Whether the node stands for `name` of `module`, or for anything of it when no name is given.
 pub fn matches(scopes: &Scopes, node: Node, module: &str, name: Option<&str>) -> bool {
-    stands_for(scopes, node).is_some_and(|(found, exported)| found == module && name.is_none_or(|name| name == exported))
+    stands_for(scopes, node)
+        .is_some_and(|(found, exported)| found == module && name.is_none_or(|name| name == exported))
 }

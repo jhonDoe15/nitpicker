@@ -3,8 +3,8 @@
 pub mod clients;
 pub mod crates;
 pub mod dropped;
-pub mod files;
 pub mod failures;
+pub mod files;
 pub mod flags;
 pub mod honesty;
 pub mod http;
@@ -97,7 +97,8 @@ fn found(rule: &dyn FileRule, path: &str, text: &str) -> Vec<crate::engine::find
         tree,
         names: Default::default(),
         lone_returns: Vec::new(),
-        above: Default::default(), patterns: Default::default(),
+        above: Default::default(),
+        patterns: Default::default(),
     };
     let mut out = Vec::new();
     rule.check(&file, &mut out);
@@ -110,18 +111,14 @@ fn found(rule: &dyn FileRule, path: &str, text: &str) -> Vec<crate::engine::find
 #[cfg(test)]
 pub fn found_in(rule: &dyn FileRule, path: &str) -> Vec<crate::engine::finding::Finding> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
-    let text = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     found(rule, &path.to_string_lossy(), &text)
 }
 
 /// The lines a rule reports in a source, with the file named `path`, for tests.
 #[cfg(test)]
 pub fn lines(rule: &dyn FileRule, path: &str, text: &str) -> Vec<usize> {
-    found(rule, path, text)
-        .iter()
-        .map(|found| found.line)
-        .collect()
+    found(rule, path, text).iter().map(|found| found.line).collect()
 }
 
 /// The messages a rule reports in a source, for tests.

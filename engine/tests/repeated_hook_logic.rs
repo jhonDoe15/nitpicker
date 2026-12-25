@@ -29,7 +29,10 @@ fn run(files: &[(&str, &str)]) -> Vec<String> {
     let text = std::fs::read_to_string(&out).expect("out");
     let output: serde_json::Value = serde_json::from_str(&text).expect("json");
     let findings = output["findings"].as_array().expect("findings");
-    findings.iter().map(|found| found["data"]["subject"].as_str().expect("subject").to_string()).collect()
+    findings
+        .iter()
+        .map(|found| found["data"]["subject"].as_str().expect("subject").to_string())
+        .collect()
 }
 
 const HEADER: &str = "import { useState, useEffect } from 'react';\nimport { load } from './load';\n";
@@ -49,7 +52,10 @@ const RENAMED: &str = "  const [items, setItems] = useState([]);
   }, [id]);";
 
 fn pair(first: &str, second: &str) -> Vec<String> {
-    run(&[("a.tsx", &component("First", first)), ("b.tsx", &component("Second", second))])
+    run(&[
+        ("a.tsx", &component("First", first)),
+        ("b.tsx", &component("Second", second)),
+    ])
 }
 
 #[test]
@@ -143,14 +149,22 @@ fn same(body: &str) -> Vec<String> {
 
 #[test]
 fn quiet_when_assignment_shorthands_name_other_properties() {
-    let with = |key: &str| FIRST.replace("setRows(found)", &format!("{{ let v; ({{ {key} }} = found); setRows(v); }}"));
+    let with = |key: &str| {
+        FIRST.replace(
+            "setRows(found)",
+            &format!("{{ let v; ({{ {key} }} = found); setRows(v); }}"),
+        )
+    };
     assert!(pair(&with("a"), &with("b")).is_empty());
 }
 
 #[test]
 fn quiet_when_a_relative_path_resolves_elsewhere() {
     let body = FIRST.replace("load(id)", "import('./config')");
-    let found = run(&[("one/a.tsx", &component("First", &body)), ("two/b.tsx", &component("Second", &body))]);
+    let found = run(&[
+        ("one/a.tsx", &component("First", &body)),
+        ("two/b.tsx", &component("Second", &body)),
+    ]);
     assert!(found.is_empty());
 }
 
@@ -203,7 +217,8 @@ fn quiet_when_a_prop_is_written() {
 
 #[test]
 fn quiet_when_another_hook_runs_between_the_effects() {
-    let body = FIRST.to_string() + "
+    let body = FIRST.to_string()
+        + "
   useTitle(id);
   useEffect(() => {
     load(rows);

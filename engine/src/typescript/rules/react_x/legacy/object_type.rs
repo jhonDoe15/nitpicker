@@ -18,7 +18,14 @@ pub struct Construction<'v> {
     pub node: Node<'v>,
 }
 
-const PLAIN: [&str; 6] = ["JSXElement", "JSXFragment", "ArrayExpression", "ObjectExpression", "ClassExpression", "NewExpression"];
+const PLAIN: [&str; 6] = [
+    "JSXElement",
+    "JSXFragment",
+    "ArrayExpression",
+    "ObjectExpression",
+    "ClassExpression",
+    "NewExpression",
+];
 /// Past this many steps the JS original is in a cycle of names it never leaves, and fails.
 const MAX_DEPTH: usize = 512;
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
@@ -44,14 +51,22 @@ fn local_value<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Option<Node
         return None;
     }
     let definitions = defs_of(scopes, symbol);
-    if here.is("CatchClause") && definitions.iter().any(|definition| definition.kind == DefKind::CatchClause) && in_catch_body(identifier, here) {
+    if here.is("CatchClause")
+        && definitions
+            .iter()
+            .any(|definition| definition.kind == DefKind::CatchClause)
+        && in_catch_body(identifier, here)
+    {
         return None;
     }
     let definition = definitions.into_iter().last()?;
     match definition.kind {
         DefKind::Parameter => None,
         DefKind::FunctionName | DefKind::ClassName => Some(definition.node),
-        DefKind::Variable if definition.node.node("id") == Some(definition.name) => definition.node.node("init").filter(|init| !init.is("VariableDeclaration")),
+        DefKind::Variable if definition.node.node("id") == Some(definition.name) => definition
+            .node
+            .node("init")
+            .filter(|init| !init.is("VariableDeclaration")),
         DefKind::Other if definition.node.is("TSEnumDeclaration") => Some(definition.node),
         DefKind::Other if definition.node.is("TSEnumMember") => definition.node.node("initializer"),
         _ => None,
@@ -66,7 +81,9 @@ fn in_field_initializer(identifier: Node, here: Node) -> bool {
         if ancestor == here {
             return false;
         }
-        if (ancestor.is("PropertyDefinition") || ancestor.is("AccessorProperty")) && ancestor.node("value") == Some(child) {
+        if (ancestor.is("PropertyDefinition") || ancestor.is("AccessorProperty"))
+            && ancestor.node("value") == Some(child)
+        {
             return true;
         }
         child = ancestor;
@@ -81,8 +98,15 @@ fn in_catch_body(identifier: Node, clause: Node) -> bool {
 
 /// An enum member's initializer, by the name the enum's scope declares it under.
 fn enum_member<'v>(declaration: Node<'v>, name: &str) -> Option<Node<'v>> {
-    let members = declaration.node("body").map(|body| body.nodes("members")).unwrap_or_else(|| declaration.nodes("members"));
-    let member = members.into_iter().rev().find(|member| member.node("id").is_some_and(|id| id.is("Identifier") && id.name().as_deref() == Some(name)))?;
+    let members = declaration
+        .node("body")
+        .map(|body| body.nodes("members"))
+        .unwrap_or_else(|| declaration.nodes("members"));
+    let member = members.into_iter().rev().find(|member| {
+        member
+            .node("id")
+            .is_some_and(|id| id.is("Identifier") && id.name().as_deref() == Some(name))
+    })?;
     member.node("initializer")
 }
 
@@ -93,7 +117,10 @@ fn is_identifier(node: Node, name: &str) -> bool {
 /// A call constructs something unknown, unless it converts to a primitive.
 fn call<'v>(node: Node<'v>) -> Option<Construction<'v>> {
     let callee = unwrap(node.node("callee")?);
-    if ["Boolean", "String", "Number"].iter().any(|name| is_identifier(callee, name)) {
+    if ["Boolean", "String", "Number"]
+        .iter()
+        .any(|name| is_identifier(callee, name))
+    {
         return None;
     }
     found(Kind::Other, node)
@@ -114,7 +141,10 @@ pub fn object_type<'v>(scopes: &Scopes<'_, 'v>, node: Option<Node<'v>>, depth: u
     match node.kind() {
         kind if PLAIN.contains(&kind) || kind == "ThisExpression" => found(Kind::Other, node),
         kind if FUNCTIONS.contains(&kind) => found(Kind::Function, node),
-        "Literal" => is_regex(node).then_some(Construction { kind: Kind::Other, node }),
+        "Literal" => is_regex(node).then_some(Construction {
+            kind: Kind::Other,
+            node,
+        }),
         "Identifier" => next(local_value(scopes, node)),
         "MemberExpression" => next(node.node("object")),
         "AssignmentExpression" | "AssignmentPattern" => next(node.node("right")),
@@ -142,7 +172,9 @@ pub fn readable_kind(node: Node) -> String {
     let mut words = String::new();
     for (at, unit) in kind.iter().enumerate() {
         let lower_before = at > 0 && kind[at - 1].is_ascii_lowercase();
-        let upper_run = at > 0 && kind[at - 1].is_ascii_uppercase() && kind.get(at + 1).is_some_and(|next| next.is_ascii_lowercase());
+        let upper_run = at > 0
+            && kind[at - 1].is_ascii_uppercase()
+            && kind.get(at + 1).is_some_and(|next| next.is_ascii_lowercase());
         if unit.is_ascii_uppercase() && (lower_before || upper_run) {
             words.push(' ');
         }

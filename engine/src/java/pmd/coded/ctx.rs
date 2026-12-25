@@ -103,7 +103,16 @@ impl<'m, 'a, 't> Ctx<'m, 'a, 't> {
 
     /// Whether the node is a written type: PMD's `ASTType`.
     pub fn type_node(&self, id: u32) -> bool {
-        matches!(self.name(id), "ClassType" | "PrimitiveType" | "ArrayType" | "IntersectionType" | "UnionType" | "WildcardType" | "VoidType")
+        matches!(
+            self.name(id),
+            "ClassType"
+                | "PrimitiveType"
+                | "ArrayType"
+                | "IntersectionType"
+                | "UnionType"
+                | "WildcardType"
+                | "VoidType"
+        )
     }
 
     pub fn attribute(&self, id: u32, key: &str) -> Option<Value> {
@@ -286,5 +295,4 @@ impl<'m, 'a, 't> Ctx<'m, 'a, 't> {
         };
         self.kids_named(body, name).collect()
     }
-
 }

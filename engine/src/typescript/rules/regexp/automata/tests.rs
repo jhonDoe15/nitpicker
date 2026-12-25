@@ -22,7 +22,10 @@ fn compares_the_languages_of_the_quantifier_and_the_quantifier_then_the_element(
     assert_eq!(absorbs("(?:ab)+(?:ab)*", "", "(?:ab)+", "(?:ab)*"), Some(true));
     assert_eq!(absorbs("(?:ab)+(?:ba)*", "", "(?:ab)+", "(?:ba)*"), Some(false));
     assert_eq!(absorbs("(?:a|b{2})+a{0,3}", "i", "(?:a|b{2})+", "a{0,3}"), Some(true));
-    assert_eq!(absorbs("(?:a|b){333}c+(?:a|b)*", "", "(?:a|b){333}", "(?:a|b)*"), Some(false));
+    assert_eq!(
+        absorbs("(?:a|b){333}c+(?:a|b)*", "", "(?:a|b){333}", "(?:a|b)*"),
+        Some(false)
+    );
 }
 
 #[test]
@@ -32,8 +35,14 @@ fn keeps_refas_walk_that_counts_a_node_met_again_as_equal() {
 
 #[test]
 fn gives_up_past_a_thousand_nodes_as_refa_does() {
-    assert_eq!(absorbs("(?:[a-f]{199}){2,}[a-f]?", "", "(?:[a-f]{199}){2,}", "[a-f]?"), Some(false));
-    assert_eq!(absorbs("(?:[a-f]{499}){2,}[a-f]?", "", "(?:[a-f]{499}){2,}", "[a-f]?"), None);
+    assert_eq!(
+        absorbs("(?:[a-f]{199}){2,}[a-f]?", "", "(?:[a-f]{199}){2,}", "[a-f]?"),
+        Some(false)
+    );
+    assert_eq!(
+        absorbs("(?:[a-f]{499}){2,}[a-f]?", "", "(?:[a-f]{499}){2,}", "[a-f]?"),
+        None
+    );
 }
 
 #[test]

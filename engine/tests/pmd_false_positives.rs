@@ -17,19 +17,33 @@ fn manifest() -> &'static Path {
 /// The `violationSuppressXPath` the preset's main-and-test or test ruleset gives the PMD rule `name`, if it gives
 /// one. A rule the preset runs as PMD ships it has none.
 fn suppression(name: &str) -> Option<String> {
-    let reference = regex::Regex::new(&format!(r#"(?s)<rule ref="category/java/[a-z]+\.xml/{name}"(?:\s[^>]*[^/])?>(.*?)</rule>"#)).expect("pattern");
+    let reference = regex::Regex::new(&format!(
+        r#"(?s)<rule ref="category/java/[a-z]+\.xml/{name}"(?:\s[^>]*[^/])?>(.*?)</rule>"#
+    ))
+    .expect("pattern");
     let body = ["pmd-ruleset.xml", "pmd-test-ruleset.xml"].iter().find_map(|file| {
         let ruleset = std::fs::read_to_string(manifest().join("../languages/java/gradle").join(file)).expect("ruleset");
         reference.captures(&ruleset).map(|found| found[1].to_string())
     })?;
-    let written = regex::Regex::new(r#"(?s)name="violationSuppressXPath"\s*(?:value="([^"]*)"|>\s*<value><!\[CDATA\[(.*?)\]\]></value>)"#).expect("pattern");
+    let written = regex::Regex::new(
+        r#"(?s)name="violationSuppressXPath"\s*(?:value="([^"]*)"|>\s*<value><!\[CDATA\[(.*?)\]\]></value>)"#,
+    )
+    .expect("pattern");
     let found = written.captures(&body)?;
     let query = match (found.get(1), found.get(2)) {
-        (Some(value), _) => value.as_str().replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"),
+        (Some(value), _) => value
+            .as_str()
+            .replace("&quot;", "\"")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&"),
         (_, Some(query)) => query.as_str().to_string(),
         _ => unreachable!(),
     };
-    assert!(!query.trim().is_empty() && !query.contains("<rule"), "suppression of {name} misread: {query}");
+    assert!(
+        !query.trim().is_empty() && !query.contains("<rule"),
+        "suppression of {name} misread: {query}"
+    );
     Some(query)
 }
 
@@ -65,8 +79,13 @@ fn lines(fixture: &str, name: &str) -> Vec<String> {
         .arg(&rules)
         .output()
         .expect("run nitpicker-engine");
-    assert!(output.status.success(), "engine failed: {}", String::from_utf8_lossy(&output.stderr));
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    assert!(
+        output.status.success(),
+        "engine failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<String> = report["findings"]
         .as_array()
@@ -74,7 +93,11 @@ fn lines(fixture: &str, name: &str) -> Vec<String> {
         .iter()
         .map(|finding| {
             assert_eq!(finding["rule"], name, "unexpected row {finding}");
-            let file = Path::new(finding["file"].as_str().expect("file")).file_name().expect("name").to_string_lossy().to_string();
+            let file = Path::new(finding["file"].as_str().expect("file"))
+                .file_name()
+                .expect("name")
+                .to_string_lossy()
+                .to_string();
             format!("{file}:{}", finding["line"])
         })
         .collect();
@@ -84,22 +107,34 @@ fn lines(fixture: &str, name: &str) -> Vec<String> {
 
 #[test]
 fn annotated_containers_in_an_interface_are_not_constants() {
-    assert_eq!(lines("container-constants", "ConstantsInInterface"), ["Containers.java:10", "Containers.java:8"]);
+    assert_eq!(
+        lines("container-constants", "ConstantsInInterface"),
+        ["Containers.java:10", "Containers.java:8"]
+    );
 }
 
 #[test]
 fn an_overriding_test_may_keep_its_visibility() {
-    assert_eq!(lines("overriding-tests", "JUnit5TestShouldBePackagePrivate"), ["SubTests.java:9"]);
+    assert_eq!(
+        lines("overriding-tests", "JUnit5TestShouldBePackagePrivate"),
+        ["SubTests.java:9"]
+    );
 }
 
 #[test]
 fn a_to_array_test_may_pass_a_sized_array() {
-    assert_eq!(lines("to-array-contract", "OptimizableToArrayCall"), ["SetTest.java:14", "SetTest.java:18"]);
+    assert_eq!(
+        lines("to-array-contract", "OptimizableToArrayCall"),
+        ["SetTest.java:14", "SetTest.java:18"]
+    );
 }
 
 #[test]
 fn loose_coupling_reports_jdk_collections_only() {
-    assert_eq!(lines("loose-coupling", "LooseCoupling"), ["Lc.java:15", "Lc.java:16", "Lc.java:17", "Lc.java:18"]);
+    assert_eq!(
+        lines("loose-coupling", "LooseCoupling"),
+        ["Lc.java:15", "Lc.java:16", "Lc.java:17", "Lc.java:18"]
+    );
 }
 
 #[test]
@@ -109,64 +144,115 @@ fn proper_class_loader_only_in_container_code_and_not_in_identity_checks() {
 
 #[test]
 fn unused_formal_parameter_skips_overridable_no_op_hooks() {
-    let expected = ["Hooks.java:20", "Hooks.java:22", "Hooks.java:25", "Hooks.java:27", "Hooks.java:33"];
+    let expected = [
+        "Hooks.java:20",
+        "Hooks.java:22",
+        "Hooks.java:25",
+        "Hooks.java:27",
+        "Hooks.java:33",
+    ];
     assert_eq!(lines("hooks", "UnusedFormalParameter"), expected);
 }
 
 #[test]
 fn unused_formal_parameter_reads_the_constructor_a_container_calls() {
-    assert_eq!(lines("injected", "UnusedFormalParameter"), ["Handlers.java:10", "Handlers.java:26"]);
+    assert_eq!(
+        lines("injected", "UnusedFormalParameter"),
+        ["Handlers.java:10", "Handlers.java:26"]
+    );
 }
 
 #[test]
 fn unused_local_variable_skips_try_with_resources_variables() {
-    assert_eq!(lines("resources", "UnusedLocalVariable"), ["Res.java:11", "Res.java:12"]);
+    assert_eq!(
+        lines("resources", "UnusedLocalVariable"),
+        ["Res.java:11", "Res.java:12"]
+    );
 }
 
 #[test]
 fn string_appends_reported_only_when_repeated_in_a_loop() {
     assert_eq!(
         lines("appends", "UseStringBufferForStringAppends"),
-        ["Once.java:20", "Once.java:25", "Once.java:30", "Sb.java:12", "Sb.java:18"]
+        [
+            "Once.java:20",
+            "Once.java:25",
+            "Once.java:30",
+            "Sb.java:12",
+            "Sb.java:18"
+        ]
     );
 }
 
 #[test]
 fn try_with_resources_only_for_a_local_closed_unconditionally() {
-    let expected = ["Twr.java:27", "Twr.java:31", "Twr.java:35", "Twr.java:38", "Twr.java:42"];
+    let expected = [
+        "Twr.java:27",
+        "Twr.java:31",
+        "Twr.java:35",
+        "Twr.java:38",
+        "Twr.java:42",
+    ];
     assert_eq!(lines("finally-closes", "UseTryWithResources"), expected);
 }
 
 #[test]
 fn literals_in_if_condition_compares_allowed_values_as_numbers() {
-    assert_eq!(lines("literals", "AvoidLiteralsInIfCondition"), ["Lits.java:6", "Lits.java:7", "Lits.java:8"]);
+    assert_eq!(
+        lines("literals", "AvoidLiteralsInIfCondition"),
+        ["Lits.java:6", "Lits.java:7", "Lits.java:8"]
+    );
 }
 
 #[test]
 fn unused_assignment_keeps_field_writes_around_a_call() {
-    assert_eq!(lines("field-writes", "UnusedAssignment"), ["Job.java:17", "Job.java:25", "Job.java:35"]);
+    assert_eq!(
+        lines("field-writes", "UnusedAssignment"),
+        ["Job.java:17", "Job.java:25", "Job.java:35"]
+    );
 }
 
 #[test]
 fn octal_values_allow_permission_modes() {
-    let expected = ["Modes.java:10", "Modes.java:11", "Modes.java:13", "Modes.java:14", "Modes.java:9"];
+    let expected = [
+        "Modes.java:10",
+        "Modes.java:11",
+        "Modes.java:13",
+        "Modes.java:14",
+        "Modes.java:9",
+    ];
     assert_eq!(lines("octal", "AvoidUsingOctalValues"), expected);
 }
 
 #[test]
 fn guard_log_statement_allows_a_java_util_logging_array_of_plain_values() {
-    assert_eq!(lines("jul-arrays", "GuardLogStatement"), ["Jul.java:10", "Jul.java:11", "Jul.java:12"]);
+    assert_eq!(
+        lines("jul-arrays", "GuardLogStatement"),
+        ["Jul.java:10", "Jul.java:11", "Jul.java:12"]
+    );
 }
 
 #[test]
 fn constructor_calls_skip_gradle_managed_getters() {
-    let expected = ["Gradle.java:18", "Gradle.java:24", "Gradle.java:34", "Gradle.java:35", "Gradle.java:42"];
-    assert_eq!(lines("gradle-constructors", "ConstructorCallsOverridableMethod"), expected);
+    let expected = [
+        "Gradle.java:18",
+        "Gradle.java:24",
+        "Gradle.java:34",
+        "Gradle.java:35",
+        "Gradle.java:42",
+    ];
+    assert_eq!(
+        lines("gradle-constructors", "ConstructorCallsOverridableMethod"),
+        expected
+    );
 }
 
 #[test]
 fn empty_collection_not_asked_of_a_nullable_method() {
-    assert_eq!(lines("nullable-returns", "ReturnEmptyCollectionRatherThanNull"), ["Ret.java:10", "Ret.java:11", "Ret.java:9"]);
+    assert_eq!(
+        lines("nullable-returns", "ReturnEmptyCollectionRatherThanNull"),
+        ["Ret.java:10", "Ret.java:11", "Ret.java:9"]
+    );
 }
 
 #[test]
@@ -341,8 +427,8 @@ fn close_resource_skips_only_locals_the_method_provably_does_not_own() {
     let spills = [102, 109, 114, 124, 126, 132, 143, 144, 42, 50, 59, 76, 91, 98];
     let starred = [10];
     let strays = [
-        106, 116, 121, 135, 145, 150, 156, 168, 175, 175, 184, 184, 191, 198, 203, 212, 222, 234, 255, 261, 271, 282, 289,
-        299, 310, 52, 67, 77, 84, 96,
+        106, 116, 121, 135, 145, 150, 156, 168, 175, 175, 184, 184, 191, 198, 203, 212, 222, 234, 255, 261, 271, 282,
+        289, 299, 310, 52, 67, 77, 84, 96,
     ];
     let expected: Vec<String> = leaks
         .iter()
@@ -358,7 +444,14 @@ fn close_resource_skips_only_locals_the_method_provably_does_not_own() {
 
 #[test]
 fn result_set_navigation_must_be_checked_by_the_assertion_itself() {
-    let expected = ["Described.java:10", "Rows.java:13", "Rows.java:14", "Rows.java:15", "Rows.java:16", "Rows.java:17"];
+    let expected = [
+        "Described.java:10",
+        "Rows.java:13",
+        "Rows.java:14",
+        "Rows.java:15",
+        "Rows.java:16",
+        "Rows.java:17",
+    ];
     assert_eq!(lines("result-set", "CheckResultSet"), expected);
 }
 
@@ -367,7 +460,11 @@ fn library_checks_need_a_condition_or_a_throwing_matcher() {
     let expected: Vec<String> = [31, 35, 39, 44, 48]
         .iter()
         .map(|line| format!("HeldTest.java:{line}"))
-        .chain([34, 38, 42, 46, 50, 62, 66, 70, 78].iter().map(|line| format!("LibraryTest.java:{line}")))
+        .chain(
+            [34, 38, 42, 46, 50, 62, 66, 70, 78]
+                .iter()
+                .map(|line| format!("LibraryTest.java:{line}")),
+        )
         .collect();
     assert_eq!(lines("library-checks", "UnitTestShouldIncludeAssert"), expected);
 }
@@ -376,7 +473,10 @@ fn library_checks_need_a_condition_or_a_throwing_matcher() {
 /// reported: a boundary catch-all that drops the exception, a request handler's, and an ordinary method's.
 #[test]
 fn generic_catch_at_a_scheduler_or_listener_boundary_that_logs_is_not_reported() {
-    assert_eq!(lines("boundaries", "AvoidCatchingGenericException"), ["Ticks.java:34", "Ticks.java:43", "Ticks.java:52"]);
+    assert_eq!(
+        lines("boundaries", "AvoidCatchingGenericException"),
+        ["Ticks.java:34", "Ticks.java:43", "Ticks.java:52"]
+    );
 }
 
 /// A `catch (Throwable)` in a health probe that returns the throwable in its status, or hands it to the status
@@ -384,7 +484,10 @@ fn generic_catch_at_a_scheduler_or_listener_boundary_that_logs_is_not_reported()
 /// a catch outside a probe.
 #[test]
 fn throwable_caught_by_a_health_probe_into_its_status_is_not_reported() {
-    assert_eq!(lines("probes", "AvoidCatchingThrowable"), ["Probes.java:27", "Probes.java:48", "Probes.java:63"]);
+    assert_eq!(
+        lines("probes", "AvoidCatchingThrowable"),
+        ["Probes.java:27", "Probes.java:48", "Probes.java:63"]
+    );
 }
 
 /// A support class in test sources is not a test class without tests (#4206): an abstract base, a
@@ -392,25 +495,40 @@ fn throwable_caught_by_a_health_probe_into_its_status_is_not_reported() {
 /// subclass is still reported.
 #[test]
 fn string_appends_that_may_run_again_are_still_reported() {
-    let expected = ["Loops.java:15", "Loops.java:23", "Loops.java:53", "Loops.java:62", "Loops.java:72"];
+    let expected = [
+        "Loops.java:15",
+        "Loops.java:23",
+        "Loops.java:53",
+        "Loops.java:62",
+        "Loops.java:72",
+    ];
     assert_eq!(lines("appends-once", "UseStringBufferForStringAppends"), expected);
 }
 
 #[test]
 fn test_class_without_test_cases_skips_support_classes() {
-    assert_eq!(lines("support-classes", "TestClassWithoutTestCases"), ["EmptiedTest.java:3"]);
+    assert_eq!(
+        lines("support-classes", "TestClassWithoutTestCases"),
+        ["EmptiedTest.java:3"]
+    );
 }
 
 /// Under Lombok's `@Builder.Default` the initializer is the builder's default and is not reported (#4207); the same
 /// initializer without the annotation still is.
 #[test]
 fn redundant_field_initializer_skips_builder_defaults() {
-    assert_eq!(lines("builder-defaults", "RedundantFieldInitializer"), ["Options.java:12", "Options.java:16"]);
+    assert_eq!(
+        lines("builder-defaults", "RedundantFieldInitializer"),
+        ["Options.java:12", "Options.java:16"]
+    );
 }
 
 #[test]
 fn varargs_array_holding_only_null_is_kept() {
-    assert_eq!(lines("varargs-null", "UnnecessaryVarargsArrayCreation"), ["Calls.java:6", "Calls.java:7", "Calls.java:8"]);
+    assert_eq!(
+        lines("varargs-null", "UnnecessaryVarargsArrayCreation"),
+        ["Calls.java:6", "Calls.java:7", "Calls.java:8"]
+    );
 }
 
 #[test]
@@ -423,7 +541,10 @@ fn guard_log_statement_allows_getter_chains_but_not_rendering() {
 
 #[test]
 fn close_resource_accepts_springs_close_helpers_only_in_a_finally() {
-    assert_eq!(lines("close-spring-helper", "CloseResource"), ["Helpers.java:17", "Own.java:8"]);
+    assert_eq!(
+        lines("close-spring-helper", "CloseResource"),
+        ["Helpers.java:17", "Own.java:8"]
+    );
 }
 
 /// A comparison with `this` and the `==` shortcut before a value test of the same two variables are deliberate

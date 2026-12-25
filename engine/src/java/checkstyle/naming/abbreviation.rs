@@ -1,11 +1,9 @@
-use crate::engine::source::Up;
 use super::NAMING;
 use super::names::{pattern_variable, record_components};
+use crate::engine::source::Up;
 use crate::engine::source::{SourceFile, children};
 use crate::java::checkstyle::report::Report;
-use crate::java::helpers::{
-    annotation_names, declarators, has_modifier, in_interface_or_annotation,
-};
+use crate::java::helpers::{annotation_names, declarators, has_modifier, in_interface_or_annotation};
 use tree_sitter::Node;
 
 const TYPES: &[&str] = &[
@@ -56,11 +54,7 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
                 );
             }
         }
-        "inferred_parameters" => names.extend(
-            children(node)
-                .into_iter()
-                .filter(|part| part.kind() == "identifier"),
-        ),
+        "inferred_parameters" => names.extend(children(node).into_iter().filter(|part| part.kind() == "identifier")),
         "field_declaration" => {
             if !in_interface_or_annotation(node) && !has_modifier(node, "static") {
                 names.extend(
@@ -93,21 +87,15 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
             text
         };
         if abbreviated(words) {
-            let message = format!(
-                "Abbreviation in name '{text}' must contain no more than '1' consecutive capital letters."
-            );
-            report.node(
-                name,
-                &format!("{NAMING}AbbreviationAsWordInNameCheck"),
-                message,
-            );
+            let message =
+                format!("Abbreviation in name '{text}' must contain no more than '1' consecutive capital letters.");
+            report.node(name, &format!("{NAMING}AbbreviationAsWordInNameCheck"), message);
         }
     }
 }
 
 fn constant_style(name: &str) -> bool {
-    name.contains('_')
-        && name.chars().all(|c| c.is_uppercase() || c.is_ascii_digit() || c == '_')
+    name.contains('_') && name.chars().all(|c| c.is_uppercase() || c.is_ascii_digit() || c == '_')
 }
 
 fn abbreviated(name: &str) -> bool {

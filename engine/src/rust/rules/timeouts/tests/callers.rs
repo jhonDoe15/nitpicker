@@ -49,7 +49,10 @@ async fn all(a: &A, b: &B) { timeout(LIMIT, a.probe()).await; timeout(LIMIT, b.p
         ("src/lib.rs", "mod a;\nmod b;\nmod c;\n"),
         ("src/a.rs", "pub async fn read() { reqwest::get(U).await; }\n"),
         ("src/b.rs", "\npub async fn read() { reqwest::get(U).await; }\n"),
-        ("src/c.rs", "async fn all() { timeout(LIMIT, crate::a::read()).await; crate::b::read().await }\n"),
+        (
+            "src/c.rs",
+            "async fn all() { timeout(LIMIT, crate::a::read()).await; crate::b::read().await }\n",
+        ),
     ];
     assert_eq!(found("modules", ALL, &sources), vec![2]);
 }
@@ -76,7 +79,10 @@ async fn a() { reqwest::get(U).await; b().await }
 async fn b() { a().await }
 ";
     expect("ring", ring, &[2]);
-    quiet("ring-limited", &format!("{ring}async fn all() {{ timeout(LIMIT, a()).await }}\n"));
+    quiet(
+        "ring-limited",
+        &format!("{ring}async fn all() {{ timeout(LIMIT, a()).await }}\n"),
+    );
 }
 
 #[test]

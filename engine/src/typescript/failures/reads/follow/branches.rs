@@ -13,7 +13,9 @@ impl<'b> Run<'_, 'b> {
         if self.has_thrown {
             return Flow::Returned;
         }
-        let Some(is_taken) = test.truth().filter(|_| test.own) else { return self.either(branch) };
+        let Some(is_taken) = test.truth().filter(|_| test.own) else {
+            return self.either(branch);
+        };
         let (taken, other) = match is_taken {
             true => (Some(&branch.consequent), branch.alternate.as_ref()),
             false => (branch.alternate.as_ref(), Some(&branch.consequent)),
@@ -55,7 +57,11 @@ impl<'b> Run<'_, 'b> {
     fn arm(&mut self, statement: &'b oxc_ast::ast::Statement<'b>) -> Flow {
         let was_past = self.is_past;
         let flow = self.statement(statement);
-        if self.is_past && !was_past || self.has_thrown { Flow::Returned } else { flow }
+        if self.is_past && !was_past || self.has_thrown {
+            Flow::Returned
+        } else {
+            flow
+        }
     }
 
     pub(super) fn choice(&mut self, choice: &'b ConditionalExpression<'b>) -> Value {
@@ -63,9 +69,16 @@ impl<'b> Run<'_, 'b> {
         let at = choice.span.start;
         match test.truth().filter(|_| test.own) {
             Some(is_taken) => {
-                let taken = if is_taken { &choice.consequent } else { &choice.alternate };
+                let taken = if is_taken {
+                    &choice.consequent
+                } else {
+                    &choice.alternate
+                };
                 let value = self.because(|run| run.value(taken));
-                Value { tells: value.kind == Kind::Unknown, ..self.stands_in(value) }
+                Value {
+                    tells: value.kind == Kind::Unknown,
+                    ..self.stands_in(value)
+                }
             }
             None => {
                 let one = self.maybe(at, 0, |run| run.value(&choice.consequent));

@@ -23,13 +23,24 @@ fn taken_by_then(module: &Module, call: NodeId) -> Vec<String> {
     let AstKind::CallExpression(then) = module.semantic.nodes().kind(call) else {
         return Vec::new();
     };
-    match then.arguments.first().and_then(Argument::as_expression).map(Expression::get_inner_expression) {
-        Some(Expression::ArrowFunctionExpression(arrow)) => {
-            arrow.params.items.first().map(|first| bound(module, &first.pattern)).unwrap_or_default()
-        }
-        Some(Expression::FunctionExpression(function)) => {
-            function.params.items.first().map(|first| bound(module, &first.pattern)).unwrap_or_default()
-        }
+    match then
+        .arguments
+        .first()
+        .and_then(Argument::as_expression)
+        .map(Expression::get_inner_expression)
+    {
+        Some(Expression::ArrowFunctionExpression(arrow)) => arrow
+            .params
+            .items
+            .first()
+            .map(|first| bound(module, &first.pattern))
+            .unwrap_or_default(),
+        Some(Expression::FunctionExpression(function)) => function
+            .params
+            .items
+            .first()
+            .map(|first| bound(module, &first.pattern))
+            .unwrap_or_default(),
         _ => Vec::new(),
     }
 }
@@ -48,5 +59,9 @@ pub fn wanted(module: &Module, id: NodeId) -> Vec<String> {
         AstKind::StaticMemberExpression(member) => vec![member.property.name.to_string()],
         _ => Vec::new(),
     };
-    if names.is_empty() { vec!["default".to_string()] } else { names }
+    if names.is_empty() {
+        vec!["default".to_string()]
+    } else {
+        names
+    }
 }

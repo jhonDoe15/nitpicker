@@ -35,18 +35,32 @@ struct StaleRetry<'a> {
 
 /// `StaleRetry.entity`: an object type outside the JDK and the languages' own libraries, or `Object`.
 fn entity(desc: &str) -> bool {
-    let Some(kind) = descriptor::object_name(desc) else { return false };
+    let Some(kind) = descriptor::object_name(desc) else {
+        return false;
+    };
     kind == "java/lang/Object" || !VALUES.iter().any(|prefix| kind.starts_with(prefix))
 }
 
 /// The name of the local the object passed through, without a Kotlin `$`.
 fn name(flow: &MethodFlow, identity: &Identity, at: usize) -> String {
-    let named = identity.slots.items().iter().find_map(|slot| flow.local_name(*slot, at));
-    named.map_or_else(|| "the object".to_string(), |name| name.strip_prefix('$').unwrap_or(name).to_string())
+    let named = identity
+        .slots
+        .items()
+        .iter()
+        .find_map(|slot| flow.local_name(*slot, at));
+    named.map_or_else(
+        || "the object".to_string(),
+        |name| name.strip_prefix('$').unwrap_or(name).to_string(),
+    )
 }
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
-    let mut rule = StaleRetry { program, conflicts: Conflicts::new(program), summaries, report };
+    let mut rule = StaleRetry {
+        program,
+        conflicts: Conflicts::new(program),
+        summaries,
+        report,
+    };
     for flow in program.summarised() {
         if flow.external || !flow.analyzed() {
             continue;
@@ -84,7 +98,10 @@ impl StaleRetry<'_> {
             }
             for lambda in self.program.lambdas(flow).iter() {
                 if lambda.consumer.is_some_and(|consumer| chain.contains(consumer as u32)) {
-                    lambda.bodies.iter().for_each(|body| self.capturing(body, lambda.captured));
+                    lambda
+                        .bodies
+                        .iter()
+                        .for_each(|body| self.capturing(body, lambda.captured));
                 }
             }
         }
@@ -96,7 +113,9 @@ impl StaleRetry<'_> {
         let slots: Vec<u32> = (0..count).map(|parameter| body.parameter_slot(parameter)).collect();
         let origins = Origins::new(body);
         for at in 0..body.len() {
-            let Some(call) = body.call(at).filter(|call| self.write(body, at, call)) else { continue };
+            let Some(call) = body.call(at).filter(|call| self.write(body, at, call)) else {
+                continue;
+            };
             for (position, argument) in descriptor::arguments(&call.desc).iter().enumerate() {
                 let identity = origins.identity(body.argument(at, position));
                 let captured = identity.parameters.items().iter().any(|slot| slots.contains(slot));
@@ -148,7 +167,11 @@ impl StaleRetry<'_> {
         if !WRITE.is_match(&call.name).unwrap_or(false) {
             return false;
         }
-        let site = Call { flow: flow.clone(), index: at, target: call.clone() };
+        let site = Call {
+            flow: flow.clone(),
+            index: at,
+            target: call.clone(),
+        };
         self.summaries.at(self.program, &site).contains(DATABASE)
     }
 
@@ -194,7 +217,11 @@ impl StaleRetry<'_> {
                 continue;
             }
             let identity = origins.identity(flow.argument(at, position));
-            let produced = identity.terminals.items().iter().any(|terminal| fresh(*terminal as usize));
+            let produced = identity
+                .terminals
+                .items()
+                .iter()
+                .any(|terminal| fresh(*terminal as usize));
             if !produced && !refreshed(&identity) {
                 rows.push((identity, call.clone(), at));
             }
@@ -209,7 +236,13 @@ impl StaleRetry<'_> {
             }
             let refreshed = origins.identity(flow.argument(at, 0));
             let slots = refreshed.slots.items().iter().any(|slot| object.slots.contains(*slot));
-            if slots || refreshed.terminals.items().iter().any(|terminal| object.terminals.contains(*terminal)) {
+            if slots
+                || refreshed
+                    .terminals
+                    .items()
+                    .iter()
+                    .any(|terminal| object.terminals.contains(*terminal))
+            {
                 return true;
             }
         }
@@ -229,7 +262,9 @@ impl StaleRetry<'_> {
         let origins = Origins::new(flow);
         let parameters = descriptor::arguments(&flow.def().desc);
         for at in 0..flow.len() {
-            let Some(call) = flow.call(at).filter(|call| self.write(flow, at, call)) else { continue };
+            let Some(call) = flow.call(at).filter(|call| self.write(flow, at, call)) else {
+                continue;
+            };
             for (position, argument) in descriptor::arguments(&call.desc).iter().enumerate() {
                 let identity = origins.identity(flow.argument(at, position));
                 for (parameter, kind) in parameters.iter().enumerate() {

@@ -30,7 +30,10 @@ fn try_statement(ctx: &Ctx, node: u32, allow: bool, out: &mut Vec<Hit>) {
     if !empty(ctx, ctx.kid(node, "Block"), allow) {
         return;
     }
-    let resources: Vec<u32> = ctx.kid(node, "ResourceList").map(|list| ctx.kids_named(list, "Resource").collect()).unwrap_or_default();
+    let resources: Vec<u32> = ctx
+        .kid(node, "ResourceList")
+        .map(|list| ctx.kids_named(list, "Resource").collect())
+        .unwrap_or_default();
     for &resource in &resources {
         let Some(declaration) = ctx.kid(resource, "LocalVariableDeclaration") else {
             let Some(init) = ctx.nth(resource, 0) else { continue };
@@ -45,12 +48,18 @@ fn try_statement(ctx: &Ctx, node: u32, allow: bool, out: &mut Vec<Hit>) {
             }
             continue;
         };
-        let Some(variable) = ctx.below(declaration).find(|at| ctx.is(*at, "VariableId")) else { continue };
+        let Some(variable) = ctx.below(declaration).find(|at| ctx.is(*at, "VariableId")) else {
+            continue;
+        };
         if !ctx.usages().of_variable(variable).is_empty() {
             return;
         }
         if !explicitly_unused(&ctx.text(variable, "Name")) {
-            say(out, node, "Empty try-with-resources statement. Rename the resource to `ignored`, `unused` or `_` (Java 22+).");
+            say(
+                out,
+                node,
+                "Empty try-with-resources statement. Rename the resource to `ignored`, `unused` or `_` (Java 22+).",
+            );
             return;
         }
     }
@@ -62,8 +71,17 @@ fn try_statement(ctx: &Ctx, node: u32, allow: bool, out: &mut Vec<Hit>) {
 pub fn empty_control_statement(ctx: &Ctx, out: &mut Vec<Hit>) {
     let allow = ctx.property_flag("allowCommentedBlocks", false);
     let names = [
-        "FinallyClause", "SynchronizedStatement", "TryStatement", "DoStatement", "Block", "ForStatement", "ForeachStatement",
-        "WhileStatement", "IfStatement", "SwitchStatement", "Initializer",
+        "FinallyClause",
+        "SynchronizedStatement",
+        "TryStatement",
+        "DoStatement",
+        "Block",
+        "ForStatement",
+        "ForeachStatement",
+        "WhileStatement",
+        "IfStatement",
+        "SwitchStatement",
+        "Initializer",
     ];
     let mut nodes: Vec<u32> = names.iter().flat_map(|name| ctx.all(name).iter().copied()).collect();
     nodes.sort_unstable();
@@ -73,7 +91,9 @@ pub fn empty_control_statement(ctx: &Ctx, out: &mut Vec<Hit>) {
             "FinallyClause" if empty(ctx, ctx.kid(node, "Block"), allow) => say(out, node, "Empty finally clause"),
             "SynchronizedStatement" if empty(ctx, last(node), allow) => say(out, node, "Empty synchronized statement"),
             "SwitchStatement" if ctx.kids(node).len() == 1 => say(out, node, "Empty switch statement"),
-            "Block" if empty(ctx, Some(node), allow) && ctx.parent(node).is_some_and(|parent| ctx.is(parent, "Block")) => {
+            "Block"
+                if empty(ctx, Some(node), allow) && ctx.parent(node).is_some_and(|parent| ctx.is(parent, "Block")) =>
+            {
                 say(out, node, "Empty block");
             }
             "IfStatement" => {
@@ -88,7 +108,9 @@ pub fn empty_control_statement(ctx: &Ctx, out: &mut Vec<Hit>) {
             "ForStatement" if empty(ctx, last(node), allow) => say(out, node, "Empty for statement"),
             "ForeachStatement" => {
                 let variable = ctx.below(node).find(|at| ctx.is(*at, "VariableId"));
-                if !variable.is_some_and(|variable| explicitly_unused(&ctx.text(variable, "Name"))) && empty(ctx, last(node), allow) {
+                if !variable.is_some_and(|variable| explicitly_unused(&ctx.text(variable, "Name")))
+                    && empty(ctx, last(node), allow)
+                {
                     say(out, node, "Empty foreach statement");
                 }
             }

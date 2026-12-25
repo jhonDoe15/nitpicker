@@ -22,7 +22,9 @@ fn is_newline<S: Syntax>(syntax: &S, table: &Table, node: S::Node) -> bool {
 }
 
 fn cuts_at_newline<S: Syntax>(syntax: &S, table: &Table, call: &Call<S::Node>) -> bool {
-    let Some(first) = call.arguments.first().copied() else { return false };
+    let Some(first) = call.arguments.first().copied() else {
+        return false;
+    };
     if call.method == "split" {
         let constant = || syntax.constant(first).as_deref() == Some(table.newline);
         return call.arguments.len() == 1 && (constant() || is_newline(syntax, table, first));
@@ -35,7 +37,12 @@ fn cuts_at_newline<S: Syntax>(syntax: &S, table: &Table, call: &Call<S::Node>) -
 fn comes_from_file<S: Syntax>(syntax: &S, table: &Table, node: S::Node) -> bool {
     let mut next = Some(node);
     for _ in 0..table.max_values {
-        let Some(value) = next.and_then(|node| syntax.resolve(node)).map(|value| syntax.unwrap(value)) else { return false };
+        let Some(value) = next
+            .and_then(|node| syntax.resolve(node))
+            .map(|value| syntax.unwrap(value))
+        else {
+            return false;
+        };
         if syntax.reads_file(value) {
             return true;
         }
@@ -45,15 +52,20 @@ fn comes_from_file<S: Syntax>(syntax: &S, table: &Table, node: S::Node) -> bool 
 }
 
 fn is_comment<S: Syntax>(syntax: &S, table: &Table, node: S::Node) -> bool {
-    let Some((member, owner_name)) = table.comment else { return false };
-    syntax.property(syntax.unwrap(node)).is_some_and(|(owner, name)| {
-        name == member && owner_name.is_match(&syntax.variable(owner).unwrap_or_default())
-    })
+    let Some((member, owner_name)) = table.comment else {
+        return false;
+    };
+    syntax
+        .property(syntax.unwrap(node))
+        .is_some_and(|(owner, name)| name == member && owner_name.is_match(&syntax.variable(owner).unwrap_or_default()))
 }
 
 fn holds_outside_text<S: Syntax>(syntax: &S, table: &Table, node: S::Node) -> bool {
     comes_from_file(syntax, table, node)
-        || syntax.bindings(node).into_iter().any(|value| comes_from_file(syntax, table, value))
+        || syntax
+            .bindings(node)
+            .into_iter()
+            .any(|value| comes_from_file(syntax, table, value))
         || is_comment(syntax, table, node)
 }
 

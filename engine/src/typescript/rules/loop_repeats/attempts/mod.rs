@@ -6,7 +6,9 @@ use super::bounded::pass_changes::pass_nodes;
 use super::chains::{chain_arguments, inputs_so_far};
 use super::followed::picked_items::{assigned_bindings, declared_bindings, takes_picked};
 use super::names::{callee_name, descendants, is_consuming_call, is_function, is_tested_loop, name_of, pattern_names};
-use super::paging::{is_arithmetic_self_update, is_counter_step, is_identifier_assignment, is_reference, names_in, result_names};
+use super::paging::{
+    is_arithmetic_self_update, is_counter_step, is_identifier_assignment, is_reference, names_in, result_names,
+};
 use crate::typescript::rules::collections::loops::enclosing_loop;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -29,8 +31,16 @@ fn stepped_name(node: Node) -> Option<String> {
 }
 
 fn inputs_of(call: Node) -> Vec<Node> {
-    let client = if call.is("CallExpression") { call.node("callee") } else { call.node("tag") };
-    client.into_iter().chain(chain_arguments(call)).chain(inputs_so_far(call)).collect()
+    let client = if call.is("CallExpression") {
+        call.node("callee")
+    } else {
+        call.node("tag")
+    };
+    client
+        .into_iter()
+        .chain(chain_arguments(call))
+        .chain(inputs_so_far(call))
+        .collect()
 }
 
 /// `picksNext`: an item read by a changing index, or taken out of a list.
@@ -49,12 +59,27 @@ fn is_replaced(read: Node) -> bool {
 
 impl<'v> Pass<'v> {
     fn limited_counters(&self) -> HashSet<String> {
-        let test = self.lp.node("test").map(|test| descendants(test, is_function)).unwrap_or_default();
-        if test.iter().any(|node| matches!(callee_name(Some(*node)).as_str(), "length" | "size")) {
+        let test = self
+            .lp
+            .node("test")
+            .map(|test| descendants(test, is_function))
+            .unwrap_or_default();
+        if test
+            .iter()
+            .any(|node| matches!(callee_name(Some(*node)).as_str(), "length" | "size"))
+        {
             return HashSet::new();
         }
-        let stepped: HashSet<String> = self.nodes.iter().chain(&test).filter_map(|node| stepped_name(*node)).collect();
-        let tested = test.into_iter().filter(|node| is_reference(*node)).filter_map(|node| name_of(Some(node)));
+        let stepped: HashSet<String> = self
+            .nodes
+            .iter()
+            .chain(&test)
+            .filter_map(|node| stepped_name(*node))
+            .collect();
+        let tested = test
+            .into_iter()
+            .filter(|node| is_reference(*node))
+            .filter_map(|node| name_of(Some(node)));
         tested.filter(|name| stepped.contains(name)).collect()
     }
 
@@ -63,8 +88,7 @@ impl<'v> Pass<'v> {
         let mut bindings = declared_bindings(&self.nodes);
         bindings.extend(assigned_bindings(&self.nodes));
         takes_picked(&inputs_of(call), &bindings, &|node| {
-            picks_next(node)
-                || (is_reference(node) && name_of(Some(node)).is_some_and(|name| counters.contains(&name)))
+            picks_next(node) || (is_reference(node) && name_of(Some(node)).is_some_and(|name| counters.contains(&name)))
         })
     }
 
@@ -75,7 +99,9 @@ impl<'v> Pass<'v> {
             let made = descendants(value, is_function);
             pattern_names(Some(target)).iter().any(|name| read.contains(name))
                 && !made.iter().any(|node| node.is("AwaitExpression"))
-                && made.iter().any(|node| node.is("CallExpression") || node.is("NewExpression"))
+                && made
+                    .iter()
+                    .any(|node| node.is("CallExpression") || node.is("NewExpression"))
         })
     }
 
@@ -84,16 +110,22 @@ impl<'v> Pass<'v> {
     }
 
     fn own(&self, kind: &str) -> Vec<Node<'v>> {
-        self.nodes.iter().copied().filter(|node| node.is(kind) && self.is_own_statement(*node)).collect()
+        self.nodes
+            .iter()
+            .copied()
+            .filter(|node| node.is(kind) && self.is_own_statement(*node))
+            .collect()
     }
 
     fn is_judged(&self, read: Node) -> bool {
         let Some(body) = self.lp.node("body") else { return false };
-        read.ancestors().filter(|ancestor| body.contains(*ancestor)).any(|ancestor| match ancestor.kind() {
-            "ThrowStatement" | "VariableDeclarator" => true,
-            "IfStatement" => ancestor.node("test").is_some_and(|test| test.contains(read)),
-            _ => false,
-        })
+        read.ancestors()
+            .filter(|ancestor| body.contains(*ancestor))
+            .any(|ancestor| match ancestor.kind() {
+                "ThrowStatement" | "VariableDeclarator" => true,
+                "IfStatement" => ancestor.node("test").is_some_and(|test| test.contains(read)),
+                _ => false,
+            })
     }
 
     /// `isOnlyKeptBy`: outside the branch that leaves, the answer is only tested, thrown or taken apart.
@@ -125,10 +157,15 @@ impl<'v> Pass<'v> {
         let (repeats, branches) = (self.own("ContinueStatement"), self.own("IfStatement"));
         let goes_on = |branch: &Node, repeat: Node| {
             let outcome = branch.node("test").and_then(|test| outcome_of(test, attempt));
-            branch.node("consequent").is_some_and(|consequent| consequent.contains(repeat))
+            branch
+                .node("consequent")
+                .is_some_and(|consequent| consequent.contains(repeat))
                 && outcome.is_some_and(|outcome| kept || outcome != Outcome::Success)
         };
-        !repeats.is_empty() && repeats.into_iter().all(|repeat| branches.iter().any(|branch| goes_on(branch, repeat)))
+        !repeats.is_empty()
+            && repeats
+                .into_iter()
+                .all(|repeat| branches.iter().any(|branch| goes_on(branch, repeat)))
     }
 
     /// `endsUnlessFailed`: the pass ends in a statement that leaves the loop, and goes on only for a failed attempt.
@@ -145,13 +182,21 @@ impl<'v> Pass<'v> {
 
 /// `isRepeatedAttempt`; `None` when the compiler refused.
 fn is_repeated_attempt<'v>(types: &RefCell<Types>, call: Node<'v>, lp: Option<Node<'v>>) -> Option<bool> {
-    let Some(lp) = lp.filter(|lp| is_tested_loop(Some(*lp))) else { return Some(false) };
-    let pass = Pass { lp, nodes: pass_nodes(lp) };
+    let Some(lp) = lp.filter(|lp| is_tested_loop(Some(*lp))) else {
+        return Some(false);
+    };
+    let pass = Pass {
+        lp,
+        nodes: pass_nodes(lp),
+    };
     let counters = pass.limited_counters();
     if counters.is_empty() || pass.takes_another(call, &counters) {
         return Some(false);
     }
-    let attempt = Attempt { call, names: result_names(call, &pass.nodes) };
+    let attempt = Attempt {
+        call,
+        names: result_names(call, &pass.nodes),
+    };
     let attempted = pass.ends_unless_failed(&attempt) || pass.leaves_on_success(&attempt);
     Some(attempted && enclosing_loop(lp, types)?.is_none())
 }

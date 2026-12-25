@@ -1,6 +1,6 @@
 //! `logic-decide`: answers `shared/logic` questions with the engine solver, one JSON line in, one out.
 use super::questions::{options_of, term_of};
-use super::{counterexample, decide, Counterexample};
+use super::{Counterexample, counterexample, decide};
 use crate::near::text::{json_text, mapped_surrogates};
 use crate::typescript::rules::logic_terms::Term;
 use rayon::prelude::*;
@@ -32,8 +32,10 @@ fn question(line: &str) -> Result<Value, serde_json::Error> {
 }
 
 fn answer(row: &Value) -> String {
-    let conditions: Vec<Term> =
-        row["conditions"].as_array().map(|all| all.iter().map(term_of).collect()).unwrap_or_default();
+    let conditions: Vec<Term> = row["conditions"]
+        .as_array()
+        .map(|all| all.iter().map(term_of).collect())
+        .unwrap_or_default();
     let (query, options) = (term_of(&row["query"]), options_of(row));
     if row["explain"] != Value::Bool(true) {
         return decide(&conditions, &query, options).name().to_string();

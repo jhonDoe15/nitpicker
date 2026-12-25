@@ -8,7 +8,8 @@ use crate::java::types::index::TypeIndex;
 use std::collections::{HashMap, HashSet};
 
 fn java_hash(text: &str) -> u32 {
-    text.encode_utf16().fold(0u32, |hash, unit| hash.wrapping_mul(31).wrapping_add(u32::from(unit)))
+    text.encode_utf16()
+        .fold(0u32, |hash, unit| hash.wrapping_mul(31).wrapping_add(u32::from(unit)))
 }
 
 fn capacity(classes: usize) -> u32 {
@@ -77,7 +78,13 @@ fn circles(calls: &HashMap<String, HashSet<String>>) -> HashMap<&str, usize> {
 }
 
 fn callees<'c>(calls: &'c HashMap<String, HashSet<String>>, class: &str) -> Vec<&'c str> {
-    calls.get(class).into_iter().flatten().map(String::as_str).filter(|callee| calls.contains_key(*callee)).collect()
+    calls
+        .get(class)
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .filter(|callee| calls.contains_key(*callee))
+        .collect()
 }
 
 /// Where each class of the run comes in SpotBugs' order: whether it is put off, and its place in the hash table.
@@ -95,7 +102,8 @@ impl Visits {
         let mut places: HashMap<String, (bool, u32)> = HashMap::new();
         for (class, place) in classes {
             let waits = callees(calls, class).into_iter().any(|callee| {
-                groups.get(callee) != groups.get(class) && places.get(callee).is_none_or(|(late, at)| *late || *at >= place)
+                groups.get(callee) != groups.get(class)
+                    && places.get(callee).is_none_or(|(late, at)| *late || *at >= place)
             });
             places.insert(class.to_string(), (waits, place));
         }
@@ -106,7 +114,9 @@ impl Visits {
     /// after all others, the highest slot first. Two classes in the same slot come in the order the classes
     /// were handed over, which the sources do not tell: they share a rank and neither is before the other.
     pub fn rank(&self, class: &str) -> Option<Rank> {
-        self.places.get(class).map(|(late, place)| (*late, if *late { u32::MAX - place } else { *place }))
+        self.places
+            .get(class)
+            .map(|(late, place)| (*late, if *late { u32::MAX - place } else { *place }))
     }
 }
 
@@ -127,7 +137,12 @@ mod tests {
     fn hashes_like_java_strings() {
         assert_eq!(java_hash(""), 0);
         assert_eq!(java_hash("ab"), 3105);
-        assert_eq!(java_hash("p/Outer$Inner"), "p/Outer$Inner".bytes().fold(0u32, |hash, byte| hash.wrapping_mul(31).wrapping_add(byte as u32)));
+        assert_eq!(
+            java_hash("p/Outer$Inner"),
+            "p/Outer$Inner"
+                .bytes()
+                .fold(0u32, |hash, byte| hash.wrapping_mul(31).wrapping_add(byte as u32))
+        );
     }
 
     #[test]
@@ -137,7 +152,15 @@ mod tests {
 
     #[test]
     fn groups_classes_that_call_each_other() {
-        let calls = graph(&[("a", "b"), ("b", "c"), ("c", "a"), ("c", "d"), ("d", "e"), ("e", "d"), ("e", "f")]);
+        let calls = graph(&[
+            ("a", "b"),
+            ("b", "c"),
+            ("c", "a"),
+            ("c", "d"),
+            ("d", "e"),
+            ("e", "d"),
+            ("e", "f"),
+        ]);
         let groups = circles(&calls);
         assert_eq!(groups["a"], groups["b"]);
         assert_eq!(groups["b"], groups["c"]);
@@ -150,7 +173,10 @@ mod tests {
     #[test]
     fn walks_a_long_chain_without_recursion() {
         let names: Vec<String> = (0..200_000).map(|number| format!("c{number}")).collect();
-        let edges: Vec<(&str, &str)> = names.windows(2).map(|pair| (pair[0].as_str(), pair[1].as_str())).collect();
+        let edges: Vec<(&str, &str)> = names
+            .windows(2)
+            .map(|pair| (pair[0].as_str(), pair[1].as_str()))
+            .collect();
         let calls = graph(&edges);
         let groups = circles(&calls);
         assert_eq!(groups.values().collect::<HashSet<_>>().len(), names.len());

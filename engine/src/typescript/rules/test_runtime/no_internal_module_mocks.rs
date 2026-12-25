@@ -16,8 +16,14 @@ pub fn check(context: &mut Context) {
     for node in view.nodes() {
         apis.observe(node);
         if node.is("ImportDeclaration") {
-            let Some(source) = string_literal(node.node("source")) else { continue };
-            for specifier in node.nodes("specifiers").into_iter().filter(|specifier| specifier.is("ImportNamespaceSpecifier")) {
+            let Some(source) = string_literal(node.node("source")) else {
+                continue;
+            };
+            for specifier in node
+                .nodes("specifiers")
+                .into_iter()
+                .filter(|specifier| specifier.is("ImportNamespaceSpecifier"))
+            {
                 if let Some(local) = specifier.node("local").and_then(|local| local.name()) {
                     namespaces.insert(local.into_owned(), source.clone());
                 }
@@ -39,7 +45,9 @@ pub fn check(context: &mut Context) {
             continue;
         }
         for name in module_mocks(&apis, node).into_iter().flatten() {
-            let message = format!("Inject the dependency instead of replacing internal production module {name}. {EXCEPTION_ROUTE}");
+            let message = format!(
+                "Inject the dependency instead of replacing internal production module {name}. {EXCEPTION_ROUTE}"
+            );
             context.report_when(RULE, start, end, message, vec![(CONDITION.into(), name)]);
         }
     }

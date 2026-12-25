@@ -11,7 +11,10 @@ impl Customers {
 
 fn stored(name: &str, rest: &str) -> Vec<usize> {
     let lines = STORE.lines().count();
-    io(name, &format!("{STORE}{rest}")).into_iter().map(|line| line - lines).collect()
+    io(name, &format!("{STORE}{rest}"))
+        .into_iter()
+        .map(|line| line - lines)
+        .collect()
 }
 
 #[test]
@@ -52,7 +55,10 @@ impl Names {
         Ok(()) }\n";
     assert_eq!(stored("service", &format!("{service}{shown}")), vec![6]);
     let cached = shown.replace("names.shown", "names.cached");
-    assert_eq!(stored("service-cached", &format!("{service}{cached}")), Vec::<usize>::new());
+    assert_eq!(
+        stored("service-cached", &format!("{service}{cached}")),
+        Vec::<usize>::new()
+    );
 }
 
 #[test]
@@ -124,11 +130,23 @@ fn rows_and_iterators_that_are_pulled_one_by_one() {
         assert_eq!(io(name, &body(before, next)), vec![1], "{name}");
     }
     for (name, before, next) in [
-        ("pulled-events", "let mut left = client.subscribe().await?;", "left.next().await"),
+        (
+            "pulled-events",
+            "let mut left = client.subscribe().await?;",
+            "left.next().await",
+        ),
         ("pulled-queue", "let mut left = ids.to_vec();", "left.pop()"),
         ("pulled-channel", "let mut left = channel(1).1;", "left.recv().await"),
-        ("pulled-chunks", "let mut left = ids.chunks(100).into_iter();", "left.next()"),
-        ("pulled-socket", "let (send, mut left) = socket.split();", "left.next().await"),
+        (
+            "pulled-chunks",
+            "let mut left = ids.chunks(100).into_iter();",
+            "left.next()",
+        ),
+        (
+            "pulled-socket",
+            "let (send, mut left) = socket.split();",
+            "left.next().await",
+        ),
     ] {
         assert_eq!(io(name, &body(before, next)), Vec::<usize>::new(), "{name}");
     }
@@ -147,7 +165,10 @@ fn a_stream_with_a_query_per_item() {
     };
     for (name, body) in [
         ("then", format!("stream::iter(ids).then(|id| async move {{ {query} }})")),
-        ("buffered", "stream::iter(ids).map(|id| status(pool, id)).buffered(8)".to_string()),
+        (
+            "buffered",
+            "stream::iter(ids).map(|id| status(pool, id)).buffered(8)".to_string(),
+        ),
         (
             "rows",
             format!(
@@ -158,7 +179,10 @@ fn a_stream_with_a_query_per_item() {
         assert_eq!(io(&format!("stream-{name}"), &of(&body)), vec![2], "{name}");
     }
     for (name, body) in [
-        ("chunks", "stream::iter(ids.chunks(50)).map(|id| status(pool, id)).buffered(8)"),
+        (
+            "chunks",
+            "stream::iter(ids.chunks(50)).map(|id| status(pool, id)).buffered(8)",
+        ),
         ("known", "stream::iter([1, 2]).map(|id| status(pool, id)).buffered(8)"),
         ("events", "client.events().map(|id| status(pool, id)).buffered(8)"),
         ("pure", "stream::iter(ids).map(|id| label(id))"),
@@ -177,21 +201,36 @@ fn a_sea_orm_query_per_item() {
         )
     };
     for (name, body) in [
-        ("find", "for id in ids { order::Entity::find_by_id(*id).one(db).await?; }"),
-        ("filter", "for id in ids { Order::find().filter(order::Column::Owner.eq(*id)).all(db).await?; }"),
-        ("delete", "for id in ids { order::Entity::delete_by_id(*id).exec(db).await?; }"),
+        (
+            "find",
+            "for id in ids { order::Entity::find_by_id(*id).one(db).await?; }",
+        ),
+        (
+            "filter",
+            "for id in ids { Order::find().filter(order::Column::Owner.eq(*id)).all(db).await?; }",
+        ),
+        (
+            "delete",
+            "for id in ids { order::Entity::delete_by_id(*id).exec(db).await?; }",
+        ),
         ("insert", "for row in rows { row.insert(db).await?; }"),
     ] {
         assert_eq!(io_with(&format!("orm-{name}"), library, &of(body)), vec![1], "{name}");
     }
     for (name, body) in [
-        ("is-in", "order::Entity::find().filter(order::Column::Id.is_in(ids.to_vec())).all(db).await?;"),
+        (
+            "is-in",
+            "order::Entity::find().filter(order::Column::Id.is_in(ids.to_vec())).all(db).await?;",
+        ),
         (
             "newest",
             "for id in ids { \
                 Order::find().filter(order::Column::Owner.eq(*id)).order_by_desc(order::Column::At).one(db).await?; }",
         ),
-        ("range", "for id in ids { Order::find().filter(order::Column::Id.gt(*id)).all(db).await?; }"),
+        (
+            "range",
+            "for id in ids { Order::find().filter(order::Column::Id.gt(*id)).all(db).await?; }",
+        ),
         (
             "last-id",
             "for row in rows { let done = Order::insert(row).exec(db).await?; out.push(done.last_insert_id); }",
@@ -204,7 +243,11 @@ fn a_sea_orm_query_per_item() {
         ("update", "for row in rows { row.update(db).await?; }"),
         ("set", "for id in ids { seen.insert(id); }"),
     ] {
-        assert_eq!(io_with(&format!("orm-{name}"), library, &of(body)), Vec::<usize>::new(), "{name}");
+        assert_eq!(
+            io_with(&format!("orm-{name}"), library, &of(body)),
+            Vec::<usize>::new(),
+            "{name}"
+        );
     }
 }
 
@@ -223,16 +266,28 @@ fn a_redis_command_per_key() {
         ("set", "for key in keys { conn.set(key, 1).await?; }"),
         ("del", "for key in keys { conn.del(key).await?; }"),
     ] {
-        assert_eq!(io_with(&format!("redis-{name}"), library, &of(one, body)), vec![2], "{name}");
+        assert_eq!(
+            io_with(&format!("redis-{name}"), library, &of(one, body)),
+            vec![2],
+            "{name}"
+        );
     }
     let get = "for key in keys { out.push(conn.get(key).await?); }";
     for (name, kind, body) in [
         ("mget", one, "conn.mget(keys).await?;"),
         ("cluster", "redis::cluster_async::ClusterConnection", get),
-        ("map", "std::collections::HashMap<String, u8>", "for key in keys { conn.get(key); }"),
+        (
+            "map",
+            "std::collections::HashMap<String, u8>",
+            "for key in keys { conn.get(key); }",
+        ),
         ("ttl", one, "for key in keys { conn.set_ex(key, 1, 60).await?; }"),
     ] {
-        assert_eq!(io_with(&format!("redis-{name}"), library, &of(kind, body)), Vec::<usize>::new(), "{name}");
+        assert_eq!(
+            io_with(&format!("redis-{name}"), library, &of(kind, body)),
+            Vec::<usize>::new(),
+            "{name}"
+        );
     }
 }
 
@@ -248,7 +303,10 @@ fn a_write_after_a_failure_that_skips_the_item_is_left() {
     };
     let skipped = of("if let Err(e) = files.drop(pool, *id).await { warn(e); continue; } ");
     assert_eq!(io_with("skipped", LIBRARIES, &skipped), Vec::<usize>::new());
-    assert_eq!(io_with("not-skipped", LIBRARIES, &of("files.drop(pool, *id).await?; ")).len(), 2);
+    assert_eq!(
+        io_with("not-skipped", LIBRARIES, &of("files.drop(pool, *id).await?; ")).len(),
+        2
+    );
 }
 
 #[test]

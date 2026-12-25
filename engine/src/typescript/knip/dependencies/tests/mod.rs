@@ -23,7 +23,10 @@ pub(super) fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 pub(super) fn answer(name: &str, config: &Value, files: &[(&str, &str)]) -> Value {
     let dir = workspace(name, files);
     let read = Manifest::read(&dir).and_then(|_| issues_in(&dir, &analysed(&dir, config)?, config));
-    let found = read.map_or_else(|reasons| json!({ "handBack": reasons }), |issues| json!({ "issues": issues }));
+    let found = read.map_or_else(
+        |reasons| json!({ "handBack": reasons }),
+        |issues| json!({ "issues": issues }),
+    );
     std::fs::remove_dir_all(&dir).expect("clean");
     found
 }
@@ -54,7 +57,10 @@ pub(super) fn issues(name: &str, config: &Value, files: &[(&str, &str)]) -> Vec<
 
 pub(super) fn hand_back(name: &str, config: &Value, files: &[(&str, &str)]) -> String {
     let found = answer(name, config, files);
-    found["handBack"][0].as_str().unwrap_or_else(|| panic!("{found}")).to_string()
+    found["handBack"][0]
+        .as_str()
+        .unwrap_or_else(|| panic!("{found}"))
+        .to_string()
 }
 
 pub(super) fn none() -> Value {

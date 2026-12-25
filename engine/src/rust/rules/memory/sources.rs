@@ -38,8 +38,13 @@ pub struct Tainted {
 }
 
 fn read_name(name: &str, prefixes: &[&str]) -> bool {
-    let plain = name.strip_suffix("_le").or_else(|| name.strip_suffix("_be")).unwrap_or(name);
-    prefixes.iter().any(|prefix| plain.strip_prefix(prefix).is_some_and(|width| WIDE.contains(&width)))
+    let plain = name
+        .strip_suffix("_le")
+        .or_else(|| name.strip_suffix("_be"))
+        .unwrap_or(name);
+    prefixes
+        .iter()
+        .any(|prefix| plain.strip_prefix(prefix).is_some_and(|width| WIDE.contains(&width)))
 }
 
 fn source(view: &View, call: u32) -> Option<String> {
@@ -50,8 +55,11 @@ fn source(view: &View, call: u32) -> Option<String> {
         let read = given.is_empty() && (read_name(name, &["read_"]) || read_name(name, &["get_"]));
         return read.then(|| name.to_string());
     }
-    let mut path: Vec<&str> =
-        view.text(function).split("::").map(|part| part.split('<').next().unwrap_or_default()).collect();
+    let mut path: Vec<&str> = view
+        .text(function)
+        .split("::")
+        .map(|part| part.split('<').next().unwrap_or_default())
+        .collect();
     path.retain(|part| !part.is_empty());
     let owner = path.iter().rev().nth(1).map_or("", |owner| owner.trim_end_matches('>'));
     let padded = given.first().is_some_and(|array| {
@@ -70,7 +78,9 @@ pub fn tainted(view: &View, bindings: &Bindings, node: u32, depth: usize) -> Opt
     match view.kind(node) {
         "try_expression" | "await_expression" | "parenthesized_expression" => inner(first?),
         "type_cast_expression" => {
-            let narrow = view.field(node, "type").is_some_and(|kind| NARROW.contains(&view.text(kind)));
+            let narrow = view
+                .field(node, "type")
+                .is_some_and(|kind| NARROW.contains(&view.text(kind)));
             (!narrow).then(|| view.field(node, "value").and_then(inner)).flatten()
         }
         "binary_expression" => {
@@ -87,7 +97,10 @@ pub fn tainted(view: &View, bindings: &Bindings, node: u32, depth: usize) -> Opt
         }
         "call_expression" => {
             if let Some(source) = source(view, node) {
-                return Some(Tainted { source, ..Tainted::default() });
+                return Some(Tainted {
+                    source,
+                    ..Tainted::default()
+                });
             }
             match callee(view, node)? {
                 name if CARRIES.contains(&name) => inner(receiver(view, node)?),
@@ -104,7 +117,11 @@ pub fn tainted(view: &View, bindings: &Bindings, node: u32, depth: usize) -> Opt
         }
         "macro_invocation" => {
             let name = view.field(node, "macro").map_or("", |name| view.text(name));
-            let list = view.children(node).last().copied().filter(|list| view.kind(*list) == "token_tree")?;
+            let list = view
+                .children(node)
+                .last()
+                .copied()
+                .filter(|list| view.kind(*list) == "token_tree")?;
             match view.children(list) {
                 [only] if !BUILDING.contains(&name) && !name.starts_with("assert") => inner(*only),
                 _ => None,
@@ -120,7 +137,10 @@ pub fn tainted(view: &View, bindings: &Bindings, node: u32, depth: usize) -> Opt
             if view.kind(holder) != "let_declaration" || view.field(holder, "pattern") != Some(binding.node) {
                 return None;
             }
-            if view.field(holder, "type").is_some_and(|kind| NARROW.contains(&view.text(kind))) {
+            if view
+                .field(holder, "type")
+                .is_some_and(|kind| NARROW.contains(&view.text(kind)))
+            {
                 return None;
             }
             let mut found = inner(view.field(holder, "value")?)?;
@@ -132,9 +152,13 @@ pub fn tainted(view: &View, bindings: &Bindings, node: u32, depth: usize) -> Opt
 }
 
 fn passes_through(view: &View, node: u32) -> bool {
-    view.below(node).filter(|arm| view.kind(*arm) == "match_arm").any(|arm| {
-        let (Some(pattern), Some(value)) = (view.field(arm, "pattern"), view.field(arm, "value")) else { return false };
-        let bound = crate::rust::rules::support::bound(view, pattern);
-        view.kind(value) == "identifier" && bound.iter().any(|name| name == view.text(value))
-    })
+    view.below(node)
+        .filter(|arm| view.kind(*arm) == "match_arm")
+        .any(|arm| {
+            let (Some(pattern), Some(value)) = (view.field(arm, "pattern"), view.field(arm, "value")) else {
+                return false;
+            };
+            let bound = crate::rust::rules::support::bound(view, pattern);
+            view.kind(value) == "identifier" && bound.iter().any(|name| name == view.text(value))
+        })
 }

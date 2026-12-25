@@ -2,9 +2,9 @@
 //! text, with the parentheses the new precedence needs and a semicolon where the statement before would run on.
 use super::Edit;
 use super::edits::text_of;
-use crate::typescript::rules::value_collections::fixes::{char_before, token_after};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::value_collections::fixes::{char_before, token_after};
 
 const STRONG: &[&str] = &[
     "Literal",
@@ -19,8 +19,14 @@ const STRONG: &[&str] = &[
     "TaggedTemplateExpression",
     "TSInstantiationExpression",
 ];
-const WEAK_PARENTS: &[&str] =
-    &["UpdateExpression", "UnaryExpression", "BinaryExpression", "LogicalExpression", "ConditionalExpression", "AwaitExpression"];
+const WEAK_PARENTS: &[&str] = &[
+    "UpdateExpression",
+    "UnaryExpression",
+    "BinaryExpression",
+    "LogicalExpression",
+    "ConditionalExpression",
+    "AwaitExpression",
+];
 const LEFT_OPERAND_PARENTS: &[&str] = &["BinaryExpression", "LogicalExpression", "AssignmentExpression"];
 const NEEDS_SEMICOLON: &[char] = &['`', '(', '['];
 
@@ -64,7 +70,9 @@ fn is_left_hand_side(node: Node) -> bool {
 
 /// The last character of the statement before `statement` in its block, when there is one.
 fn previous_statement_end(context: &Context, statement: Node) -> Option<char> {
-    let block = statement.parent().filter(|block| block.is("Program") || block.is("BlockStatement"))?;
+    let block = statement
+        .parent()
+        .filter(|block| block.is("Program") || block.is("BlockStatement"))?;
     let body = block.nodes("body");
     let index = body.iter().position(|item| *item == statement)?;
     let previous = body.get(index.checked_sub(1)?)?;
@@ -87,7 +95,9 @@ fn is_missing_semicolon_before(context: &Context, node: Node) -> bool {
 }
 
 fn is_object_in_one_line_return(node: Node, inner: Node) -> bool {
-    let returned = node.parent().is_some_and(|parent| parent.is("ArrowFunctionExpression") && holds(parent, "body", node));
+    let returned = node
+        .parent()
+        .is_some_and(|parent| parent.is("ArrowFunctionExpression") && holds(parent, "body", node));
     returned && inner.is("ObjectExpression")
 }
 

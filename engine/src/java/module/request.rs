@@ -18,7 +18,14 @@ pub enum Command {
 }
 
 impl Command {
-    pub const ALL: [Command; 6] = [Command::Java, Command::Cpd, Command::Structure, Command::Reuse, Command::DesignFacts, Command::SpringArch];
+    pub const ALL: [Command; 6] = [
+        Command::Java,
+        Command::Cpd,
+        Command::Structure,
+        Command::Reuse,
+        Command::DesignFacts,
+        Command::SpringArch,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -84,12 +91,22 @@ pub fn read(text: &str) -> Result<ModuleRequest, String> {
         if families.iter().any(|known: &Family| known.name == family.name) {
             return Err(format!("two families are named {}", family.name));
         }
-        let command = Command::ALL.into_iter().find(|command| command.name() == family.command);
+        let command = Command::ALL
+            .into_iter()
+            .find(|command| command.name() == family.command);
         let command = command.ok_or_else(|| format!("{}: unknown command {}", family.name, family.command))?;
         let (request, arguments) = split(family.arguments).map_err(|problem| format!("{}: {problem}", family.name))?;
-        families.push(Family { name: family.name, command, arguments, request });
+        families.push(Family {
+            name: family.name,
+            command,
+            arguments,
+            request,
+        });
     }
-    Ok(ModuleRequest { hand_back: written.hand_back, families })
+    Ok(ModuleRequest {
+        hand_back: written.hand_back,
+        families,
+    })
 }
 
 /// The request flags and the rest of a family's arguments, after its `--run` files are read.
@@ -116,7 +133,9 @@ fn split(arguments: Vec<String>) -> Result<(Request, Vec<String>), String> {
     }
     for (flag, values) in build_wide {
         if given(flag) != Some(&values) {
-            return Err(format!("{flag} differs from the command line: it is the same for every family"));
+            return Err(format!(
+                "{flag} differs from the command line: it is the same for every family"
+            ));
         }
     }
     Ok((request, rest))
@@ -125,7 +144,9 @@ fn split(arguments: Vec<String>) -> Result<(Request, Vec<String>), String> {
 /// Refuses the flags of a request on the command line: each family carries its own.
 pub fn refuse_request_flags() -> Result<(), String> {
     match PER_REQUEST.iter().find(|flag| given(flag).is_some()) {
-        Some(flag) => Err(format!("{flag} is a setting of one family: put it in the family's arguments")),
+        Some(flag) => Err(format!(
+            "{flag} is a setting of one family: put it in the family's arguments"
+        )),
         None => Ok(()),
     }
 }

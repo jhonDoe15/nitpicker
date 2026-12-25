@@ -19,7 +19,10 @@ thread_local! {
 fn count(bytes: usize) {
     let _ = MADE.try_with(|made| {
         let before = made.get();
-        made.set(Made { count: before.count + 1, bytes: before.bytes + bytes });
+        made.set(Made {
+            count: before.count + 1,
+            bytes: before.bytes + bytes,
+        });
     });
 }
 
@@ -48,5 +51,11 @@ pub fn allocations<T>(work: impl FnOnce() -> T) -> (T, Made) {
     let before = MADE.get();
     let answer = work();
     let after = MADE.get();
-    (answer, Made { count: after.count - before.count, bytes: after.bytes - before.bytes })
+    (
+        answer,
+        Made {
+            count: after.count - before.count,
+            bytes: after.bytes - before.bytes,
+        },
+    )
 }

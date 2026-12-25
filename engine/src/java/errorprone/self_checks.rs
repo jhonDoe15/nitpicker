@@ -1,16 +1,16 @@
 //! SelfComparison and SelfEquals: an object compared to or tested for equality with itself.
-use crate::engine::nodes::java_kinds::Tag;
+use super::Context;
 use super::fixes::Fix;
 use super::lookup::field_of;
-use super::symbol_key::same_symbol;
 use super::parts::{arguments, preferred};
-use super::Context;
+use super::symbol_key::same_symbol;
+use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::nodes::sitter::ancestors;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::declarators;
-use crate::java::types::model::{flag, Type};
+use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
-use crate::engine::nodes::sitter::ancestors;
 
 const STATIC_EQUALS: [&str; 4] = [
     "android.support.v4.util.ObjectsCompat#equals(java.lang.Object,java.lang.Object)",
@@ -34,36 +34,65 @@ fn receiver_same_as_argument(context: &Context, call: Node, args: &[Node]) -> bo
 }
 
 pub fn self_comparison(context: &Context, node: Node) {
-    if node.tag() != "method_invocation" || node.child_by_field_name("name").is_none_or(|name| context.text(name) != "compareTo") {
+    if node.tag() != "method_invocation"
+        || node
+            .child_by_field_name("name")
+            .is_none_or(|name| context.text(name) != "compareTo")
+    {
         return;
     }
     let args = arguments(node);
-    if !receiver_same_as_argument(context, node, &args) || !context.resolver.matches_sig(node, "java.lang.Comparable#compareTo(_*)") {
+    if !receiver_same_as_argument(context, node, &args)
+        || !context.resolver.matches_sig(node, "java.lang.Comparable#compareTo(_*)")
+    {
         return;
     }
-    context.report_fixed("SelfComparison", node, preferred(node), "An object is compared to itself", &[]);
+    context.report_fixed(
+        "SelfComparison",
+        node,
+        preferred(node),
+        "An object is compared to itself",
+        &[],
+    );
 }
 
 fn instance_equals(context: &Context, call: Node) -> bool {
-    let Some(resolved) = context.resolver.resolve_call(call) else { return false };
+    let Some(resolved) = context.resolver.resolve_call(call) else {
+        return false;
+    };
     let method = &resolved.method;
-    !method.is_static && method.name == "equals" && method.parameters.len() == 1 && method.parameters[0].name() == "java.lang.Object" && method.returns == Type::Primitive("boolean")
+    !method.is_static
+        && method.name == "equals"
+        && method.parameters.len() == 1
+        && method.parameters[0].name() == "java.lang.Object"
+        && method.returns == Type::Primitive("boolean")
 }
 
 fn static_equals(context: &Context, call: Node) -> bool {
-    STATIC_EQUALS.iter().any(|signature| context.resolver.matches_sig(call, signature))
+    STATIC_EQUALS
+        .iter()
+        .any(|signature| context.resolver.matches_sig(call, signature))
 }
 
 /// An assertion's argument: the call sits in the arguments of a static `assertTrue` or `assertThat`.
 fn inside_assertion(context: &Context, call: Node) -> bool {
-    let Some(list) = parent(call).filter(|list| list.kind() == "argument_list") else { return false };
-    let Some(outer) = parent(list).filter(|outer| outer.kind() == "method_invocation") else { return false };
-    if outer.child_by_field_name("name").is_none_or(|name| !matches!(context.text(name), "assertTrue" | "assertThat")) {
+    let Some(list) = parent(call).filter(|list| list.kind() == "argument_list") else {
+        return false;
+    };
+    let Some(outer) = parent(list).filter(|outer| outer.kind() == "method_invocation") else {
+        return false;
+    };
+    if outer
+        .child_by_field_name("name")
+        .is_none_or(|name| !matches!(context.text(name), "assertTrue" | "assertThat"))
+    {
         return false;
     }
     match context.resolver.resolve_call(outer) {
         Some(resolved) => resolved.method.is_static,
-        None => outer.child_by_field_name("object").is_none_or(|object| context.text(object).starts_with(|first: char| first.is_uppercase())),
+        None => outer
+            .child_by_field_name("object")
+            .is_none_or(|object| context.text(object).starts_with(|first: char| first.is_uppercase())),
     }
 }
 
@@ -75,7 +104,11 @@ enum Symbol {
 
 fn symbol_of(context: &Context, expression: Node) -> Option<Symbol> {
     match expression.kind() {
-        "this" => Some(Symbol::This(enclosing_type(context.file, context.resolver.scope, expression)?)),
+        "this" => Some(Symbol::This(enclosing_type(
+            context.file,
+            context.resolver.scope,
+            expression,
+        )?)),
         "identifier" | "field_access" => {
             let (declaring, field) = field_of(context, expression)?;
             Some(Symbol::Field(declaring.name.clone(), field.name.clone()))
@@ -106,7 +139,9 @@ fn hidden_in(context: &Context, class: &str, owner: &str, name: &str) -> bool {
 /// Whether every class from `class` up to `owner` is in the package of `owner`, and `class` is not an interface.
 fn package_inherited(context: &Context, class: &str, owner: &str) -> bool {
     let index = context.resolver.index;
-    let Some(package) = index.get(owner).map(|info| info.package.as_str()) else { return false };
+    let Some(package) = index.get(owner).map(|info| info.package.as_str()) else {
+        return false;
+    };
     let mut current = Some(class.to_string());
     let mut steps = 0;
     while let Some(name) = current.filter(|name| name != owner && steps < 64) {
@@ -135,7 +170,14 @@ fn member_of(context: &Context, class: &str, symbol: &Symbol) -> bool {
     match symbol {
         Symbol::This(_) => package_inherited(context, class, owner),
         Symbol::Field(_, name) => {
-            let Some((info, field)) = index.get(owner).and_then(|info| info.fields.iter().find(|field| &field.name == name).map(|field| (info, field))) else { return false };
+            let Some((info, field)) = index.get(owner).and_then(|info| {
+                info.fields
+                    .iter()
+                    .find(|field| &field.name == name)
+                    .map(|field| (info, field))
+            }) else {
+                return false;
+            };
             let inherited = if info.is_interface || field.flags & flag::PUBLIC != 0 {
                 true
             } else if field.is_private {
@@ -154,7 +196,12 @@ fn member_of(context: &Context, class: &str, symbol: &Symbol) -> bool {
 fn container<'t>(call: Node<'t>) -> Option<Node<'t>> {
     ancestors(call).find(|node| match node.kind() {
         "block" | "constructor_body" => true,
-        "class_body" => parent(*node).is_some_and(|owner| matches!(owner.kind(), "class_declaration" | "object_creation_expression" | "enum_constant")),
+        "class_body" => parent(*node).is_some_and(|owner| {
+            matches!(
+                owner.kind(),
+                "class_declaration" | "object_creation_expression" | "enum_constant"
+            )
+        }),
         _ => false,
     })
 }
@@ -162,11 +209,27 @@ fn container<'t>(call: Node<'t>) -> Option<Node<'t>> {
 fn field_fix(context: &Context, call: Node, to_replace: Node) -> Option<Fix> {
     let holder = container(call)?;
     let symbol = symbol_of(context, to_replace)?;
-    let declarations: Vec<Node> = children(holder).into_iter().flat_map(|member| if member.kind() == "enum_body_declarations" { named_children(member) } else { vec![member] }).collect();
-    for declaration in declarations.into_iter().filter(|part| matches!(part.kind(), "field_declaration" | "local_variable_declaration")) {
+    let declarations: Vec<Node> = children(holder)
+        .into_iter()
+        .flat_map(|member| {
+            if member.kind() == "enum_body_declarations" {
+                named_children(member)
+            } else {
+                vec![member]
+            }
+        })
+        .collect();
+    for declaration in declarations
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "field_declaration" | "local_variable_declaration"))
+    {
         for declarator in declarators(declaration) {
-            let Some(Type::Class(class, _)) = context.resolver.declared_type(declaration, Some(declarator)) else { continue };
-            let Some(name) = declarator.child_by_field_name("name") else { continue };
+            let Some(Type::Class(class, _)) = context.resolver.declared_type(declaration, Some(declarator)) else {
+                continue;
+            };
+            let Some(name) = declarator.child_by_field_name("name") else {
+                continue;
+            };
             if !member_of(context, &class, &symbol) {
                 continue;
             }
@@ -184,19 +247,35 @@ pub fn self_equals(context: &Context, node: Node) {
     if node.tag() != "method_invocation" {
         return;
     }
-    let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };
+    let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else {
+        return;
+    };
     if !matches!(name, "equals" | "equal") || inside_assertion(context, node) {
         return;
     }
     let args = arguments(node);
     let is_name = |argument: Node| matches!(argument.kind(), "identifier" | "this");
-    let to_replace = if name == "equals" && args.len() == 1 && receiver_same_as_argument(context, node, &args) && instance_equals(context, node) {
+    let to_replace = if name == "equals"
+        && args.len() == 1
+        && receiver_same_as_argument(context, node, &args)
+        && instance_equals(context, node)
+    {
         args[0]
     } else if args.len() == 2 && same_var(context, args[0], args[1]) && static_equals(context, node) {
-        if is_name(args[0]) && !is_name(args[1]) { args[0] } else { args[1] }
+        if is_name(args[0]) && !is_name(args[1]) {
+            args[0]
+        } else {
+            args[1]
+        }
     } else {
         return;
     };
     let fixes: Vec<Fix> = field_fix(context, node, to_replace).into_iter().collect();
-    context.report_fixed("SelfEquals", node, preferred(node), "Testing an object for equality with itself will always be true.", &fixes);
+    context.report_fixed(
+        "SelfEquals",
+        node,
+        preferred(node),
+        "Testing an object for equality with itself will always be true.",
+        &fixes,
+    );
 }

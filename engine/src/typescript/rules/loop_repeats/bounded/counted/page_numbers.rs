@@ -13,7 +13,8 @@ pub fn identifier_name(node: Option<Node>) -> Option<String> {
 }
 
 pub fn has_operator(node: Node, operators: &[&str]) -> bool {
-    node.text("operator").is_some_and(|operator| operators.contains(&operator.as_ref()))
+    node.text("operator")
+        .is_some_and(|operator| operators.contains(&operator.as_ref()))
 }
 
 pub fn number(node: Option<Node>) -> Option<f64> {
@@ -31,16 +32,24 @@ fn raised_name(node: Node) -> Option<String> {
         return None;
     }
     let right = node.node("right")?;
-    let raises = if right.is("BinaryExpression") { has_operator(right, &["+"]) } else { has_operator(node, &["+="]) };
+    let raises = if right.is("BinaryExpression") {
+        has_operator(right, &["+"])
+    } else {
+        has_operator(node, &["+="])
+    };
     raises.then(|| name_of(node.node("left"))).flatten()
 }
 
 pub fn declared_value<'v>(node: Node<'v>, nodes: &[Node<'v>]) -> Node<'v> {
-    let Some(name) = identifier_name(Some(node)) else { return node };
+    let Some(name) = identifier_name(Some(node)) else {
+        return node;
+    };
     let declarator = nodes
         .iter()
         .find(|each| each.is("VariableDeclarator") && identifier_name(each.node("id")).as_ref() == Some(&name));
-    declarator.and_then(|declarator| declarator.node("init")).unwrap_or(node)
+    declarator
+        .and_then(|declarator| declarator.node("init"))
+        .unwrap_or(node)
 }
 
 pub fn is_page_number(node: Option<Node>, counters: &HashSet<String>) -> bool {

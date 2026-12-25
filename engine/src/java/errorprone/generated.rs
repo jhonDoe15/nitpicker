@@ -10,7 +10,13 @@ use tree_sitter::Node;
 /// The checks at error level when the option is on (`--errorprone-quiet-generated`, comma separated); `None` when it is off.
 pub fn quiet_checks(request: &crate::engine::request::Request) -> Option<Vec<String>> {
     let listed = request.text("--errorprone-quiet-generated")?;
-    Some(listed.split(',').filter(|name| !name.is_empty()).map(String::from).collect())
+    Some(
+        listed
+            .split(',')
+            .filter(|name| !name.is_empty())
+            .map(String::from)
+            .collect(),
+    )
 }
 
 /// What one declaration's annotations say about generated code.
@@ -23,7 +29,12 @@ pub enum Marked {
 }
 
 /// The annotations Error Prone sees on the declarations it scans, all applicable to declarations.
-const DECLARATION_GENERATED: &[&str] = &["javax.annotation.Generated", "javax.annotation.processing.Generated", "jakarta.annotation.Generated", "lombok.Generated"];
+const DECLARATION_GENERATED: &[&str] = &[
+    "javax.annotation.Generated",
+    "javax.annotation.processing.Generated",
+    "jakarta.annotation.Generated",
+    "lombok.Generated",
+];
 
 /// The annotation's name as javac reads it: its identifiers joined by dots, without comments or spaces.
 fn spelled(context: &Context, name: Node) -> String {
@@ -37,27 +48,45 @@ fn spelled(context: &Context, name: Node) -> String {
 }
 
 fn names_generator(context: &Context, annotation: Node) -> bool {
-    let Some(name) = annotation.child_by_field_name("name") else { return false };
+    let Some(name) = annotation.child_by_field_name("name") else {
+        return false;
+    };
     if spelled(context, name).rsplit('.').next() != Some("Generated") {
         return false;
     }
-    let Some(arguments) = annotation.child_by_field_name("arguments") else { return true };
-    let values: Vec<Node> = named_children(arguments).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+    let Some(arguments) = annotation.child_by_field_name("arguments") else {
+        return true;
+    };
+    let values: Vec<Node> = named_children(arguments)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect();
     let value = match values.as_slice() {
         [single] if single.kind() != "element_value_pair" => Some(*single),
         pairs => pairs
             .iter()
-            .find(|pair| pair.child_by_field_name("key").is_some_and(|key| context.text(key) == "value"))
+            .find(|pair| {
+                pair.child_by_field_name("key")
+                    .is_some_and(|key| context.text(key) == "value")
+            })
             .and_then(|pair| pair.child_by_field_name("value")),
     };
     value.is_none_or(|value| {
-        value.kind() != "element_value_array_initializer" || named_children(value).iter().any(|part| !part.kind().ends_with("comment"))
+        value.kind() != "element_value_array_initializer"
+            || named_children(value)
+                .iter()
+                .any(|part| !part.kind().ends_with("comment"))
     })
 }
 
 fn marked(context: &Context, declaration: Node) -> Marked {
-    let Some(modifiers) = crate::java::helpers::modifiers(declaration) else { return Marked::No };
-    let found: Vec<Node> = children(modifiers).into_iter().filter(|part| matches!(part.kind(), "annotation" | "marker_annotation") && names_generator(context, *part)).collect();
+    let Some(modifiers) = crate::java::helpers::modifiers(declaration) else {
+        return Marked::No;
+    };
+    let found: Vec<Node> = children(modifiers)
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation") && names_generator(context, *part))
+        .collect();
     if found.is_empty() {
         return Marked::No;
     }
@@ -65,15 +94,23 @@ fn marked(context: &Context, declaration: Node) -> Marked {
         return Marked::Yes;
     }
     let known = found.iter().any(|annotation| {
-        let written = annotation.child_by_field_name("name").map(|name| spelled(context, name)).unwrap_or_default();
-        context.resolver.class_name(declaration, &written).is_some_and(|full| DECLARATION_GENERATED.contains(&full.as_str()))
+        let written = annotation
+            .child_by_field_name("name")
+            .map(|name| spelled(context, name))
+            .unwrap_or_default();
+        context
+            .resolver
+            .class_name(declaration, &written)
+            .is_some_and(|full| DECLARATION_GENERATED.contains(&full.as_str()))
     });
     if known { Marked::Yes } else { Marked::Unsure }
 }
 
 /// Whether a top-level type of the file is generated: Error Prone then treats the whole file as generated.
 pub fn whole_file(context: &Context) -> bool {
-    children(context.file.tree.root_node()).into_iter().any(|part| CLASS_KINDS.contains(&part.kind()) && marked(context, part) == Marked::Yes)
+    children(context.file.tree.root_node())
+        .into_iter()
+        .any(|part| CLASS_KINDS.contains(&part.kind()) && marked(context, part) == Marked::Yes)
 }
 
 /// Whether the declaration's scope in javac's tree holds the node: a for-each loop's variable is a declaration of its
@@ -82,7 +119,9 @@ fn covers(declaration: Node, node: Node) -> bool {
     if declaration.kind() != "enhanced_for_statement" {
         return true;
     }
-    declaration.child_by_field_name("value").is_none_or(|value| node.end_byte() <= value.start_byte())
+    declaration
+        .child_by_field_name("value")
+        .is_none_or(|value| node.end_byte() <= value.start_byte())
 }
 
 /// Whether Error Prone sees the node as generated code.
@@ -109,5 +148,6 @@ pub fn within(context: &Context, node: Node) -> Marked {
 /// engine cannot tell whether Error Prone's path to that node passes through the declaration.
 pub fn around_offset(context: &Context, offset: usize) -> bool {
     let root = context.file.tree.root_node();
-    root.descendant_for_byte_range(offset, offset).is_some_and(|node| within(context, node) != Marked::No)
+    root.descendant_for_byte_range(offset, offset)
+        .is_some_and(|node| within(context, node) != Marked::No)
 }

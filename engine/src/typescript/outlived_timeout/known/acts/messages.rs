@@ -6,24 +6,41 @@ use crate::typescript::outlived_timeout::world::at::At;
 use crate::typescript::outlived_timeout::world::names::Value;
 use oxc_ast::AstKind;
 
-const COUNTING: [&str; 9] =
-    ["incr", "incrby", "incrBy", "decr", "decrby", "decrBy", "incrbyfloat", "hincrby", "hIncrBy"];
+const COUNTING: [&str; 9] = [
+    "incr",
+    "incrby",
+    "incrBy",
+    "decr",
+    "decrby",
+    "decrBy",
+    "incrbyfloat",
+    "hincrby",
+    "hIncrBy",
+];
 const LISTING: [&str; 6] = ["lpush", "rpush", "lPush", "rPush", "xadd", "xAdd"];
 
 /// Whether the call hands a model tools and lets it take several steps.
 fn has_steps<'w>(world: &World<'w>, options: At<'w>) -> bool {
-    let Some(options) = world.object(options) else { return false };
+    let Some(options) = world.object(options) else {
+        return false;
+    };
     if world.property(options, "tools").is_none() {
         return false;
     }
     let several = |limit: At<'w>| world.number(limit).is_none_or(|steps| steps > 1.0);
-    let stops = world.property(options, "stopWhen").is_some_and(|stop| match world.value(stop) {
-        Value::Code(stop) if matches!(stop.kind(), AstKind::CallExpression(_)) => {
-            matches!(stop.called(), "isStepCount" | "stepCountIs") && stop.argument(0).is_some_and(several)
-        }
-        _ => false,
-    });
-    stops || world.property(options, "maxSteps").and_then(|limit| world.number(limit)).is_some_and(|steps| steps > 1.0)
+    let stops = world
+        .property(options, "stopWhen")
+        .is_some_and(|stop| match world.value(stop) {
+            Value::Code(stop) if matches!(stop.kind(), AstKind::CallExpression(_)) => {
+                matches!(stop.called(), "isStepCount" | "stepCountIs") && stop.argument(0).is_some_and(several)
+            }
+            _ => false,
+        });
+    stops
+        || world
+            .property(options, "maxSteps")
+            .and_then(|limit| world.number(limit))
+            .is_some_and(|steps| steps > 1.0)
 }
 
 pub fn method<'w>(world: &World<'w>, lib: Lib, names: &[&str], call: At<'w>) -> Option<Act> {

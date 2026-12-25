@@ -12,7 +12,9 @@ use std::rc::Rc;
 
 impl Sizes<'_> {
     fn followed(&self, member: &Member) -> bool {
-        let Some(node) = self.program.index.node(&member.owner) else { return false };
+        let Some(node) = self.program.index.node(&member.owner) else {
+            return false;
+        };
         let class = &node.class;
         let plain = class.visible_annotations.is_empty() && self.program.index.implementations(&class.name).is_empty();
         let private = class.fields.iter().any(|field| {
@@ -25,11 +27,16 @@ impl Sizes<'_> {
     }
 
     pub(super) fn read_field(&self, flow: &MethodFlow, at: usize) -> Option<Named> {
-        flow.is(at, GETFIELD).then(|| flow.field(at)).flatten().map(|member| key(member))
+        flow.is(at, GETFIELD)
+            .then(|| flow.field(at))
+            .flatten()
+            .map(|member| key(member))
     }
 
     pub(super) fn field(&self, flow: &MethodFlow, at: usize, depth: usize) -> Size {
-        let Some(member) = flow.field(at) else { return Size::Unknown };
+        let Some(member) = flow.field(at) else {
+            return Size::Unknown;
+        };
         let field = key(member);
         if !self.followed(member) || !self.kept_everywhere(&field) {
             return Size::Unknown;
@@ -65,9 +72,10 @@ impl Sizes<'_> {
     }
 
     pub(super) fn undispatched(&self, class: &ClassFile, def: &Method) -> bool {
-        let rooted = class.super_name.as_deref().is_none_or(|name| {
-            matches!(name, "java/lang/Object" | "java/lang/Record")
-        });
+        let rooted = class
+            .super_name
+            .as_deref()
+            .is_none_or(|name| matches!(name, "java/lang/Object" | "java/lang/Record"));
         def.access & (ACC_PRIVATE | ACC_STATIC) != 0
             || &*def.name == "<init>"
             || rooted && class.interfaces.is_empty() && self.program.index.implementations(&class.name).is_empty()
@@ -76,7 +84,10 @@ impl Sizes<'_> {
     pub(super) fn unreachable_writer(&self, flow: &MethodFlow) -> bool {
         let def = flow.def();
         let class = &flow.owner.class;
-        let creatable = class.methods.iter().any(|method| &*method.name == "<init>" && &*method.desc == "()V");
+        let creatable = class
+            .methods
+            .iter()
+            .any(|method| &*method.name == "<init>" && &*method.desc == "()V");
         let member = (class.name.clone(), def.name.clone(), def.desc.clone());
         let places = self.places();
         !creatable
@@ -88,7 +99,9 @@ impl Sizes<'_> {
     }
 
     pub(super) fn skipped(&self, frame: &Frame<'_>, at: usize) -> bool {
-        let cycle = self.read_field(&frame.flow, at).is_some_and(|field| self.active.borrow().contains(&field));
+        let cycle = self
+            .read_field(&frame.flow, at)
+            .is_some_and(|field| self.active.borrow().contains(&field));
         cycle || self.empty(&frame.flow, at, 0)
     }
 

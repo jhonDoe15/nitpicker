@@ -9,7 +9,9 @@ const RETRY_KEYS: [&str; 2] = ["retry", "retries"];
 
 fn is_off<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     let value = resolve_constant(scopes, Some(node));
-    let literal = value.is_some_and(|value| value.is_null_value() || (value.is("Literal") && value.get("value") == Value::Bool(false)));
+    let literal = value.is_some_and(|value| {
+        value.is_null_value() || (value.is("Literal") && value.get("value") == Value::Bool(false))
+    });
     let undefined = value.is_some_and(|value| value.is("Identifier") && value.name().as_deref() == Some("undefined"));
     constant_number(scopes, Some(node)) == Some(0.0) || literal || undefined
 }
@@ -19,7 +21,13 @@ fn retry_leaves<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<Node<'s>> {
         Some(object) => object
             .nodes("properties")
             .into_iter()
-            .map(|property| if property.is("Property") { property.node("value").unwrap_or(property) } else { property })
+            .map(|property| {
+                if property.is("Property") {
+                    property.node("value").unwrap_or(property)
+                } else {
+                    property
+                }
+            })
             .collect(),
         None => vec![node],
     }
@@ -39,16 +47,27 @@ pub fn retry_values<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Vec<
     while index < pending.len() {
         let current = pending[index];
         index += 1;
-        let Some(resolved) = resolve_constant(scopes, current) else { continue };
+        let Some(resolved) = resolve_constant(scopes, current) else {
+            continue;
+        };
         if seen.contains(&resolved) {
             continue;
         }
         seen.push(resolved);
-        let properties = if resolved.is("ObjectExpression") { resolved.nodes("properties") } else { Vec::new() };
+        let properties = if resolved.is("ObjectExpression") {
+            resolved.nodes("properties")
+        } else {
+            Vec::new()
+        };
         if resolved.is("ConditionalExpression") {
             pending.extend([resolved.node("consequent"), resolved.node("alternate")]);
         }
-        pending.extend(properties.iter().filter(|property| property.is("SpreadElement")).map(|spread| spread.node("argument")));
+        pending.extend(
+            properties
+                .iter()
+                .filter(|property| property.is("SpreadElement"))
+                .map(|spread| spread.node("argument")),
+        );
         for property in properties.iter().filter(|property| property.is("Property")) {
             if property_key_name(*property).is_some_and(|name| RETRY_KEYS.contains(&name.as_str())) {
                 values.extend(property.node("value"));

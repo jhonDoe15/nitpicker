@@ -22,7 +22,11 @@ impl Queries<'_> {
             let held = Held::new(flow);
             let holds = |call: &usize| {
                 let given = held.arguments(*call);
-                let of = if given.is_empty() { flow.receiver(*call).into_iter().collect() } else { given };
+                let of = if given.is_empty() {
+                    flow.receiver(*call).into_iter().collect()
+                } else {
+                    given
+                };
                 of.into_iter().any(|value| held.of(value).contains(&index))
             };
             if turns.iter().any(holds) {
@@ -36,9 +40,13 @@ impl Queries<'_> {
         let gives_back = {
             let held = Held::new(flow);
             let ends = (0..flow.len()).filter(|at| flow.is(*at, ARETURN));
-            ends.filter_map(|at| flow.top(at)).any(|value| held.of(value).contains(&index))
+            ends.filter_map(|at| flow.top(at))
+                .any(|value| held.of(value).contains(&index))
         };
-        let used = callers.iter().filter(|one| gives_back || one.flow.dynamic(one.index).is_some());
-        used.into_iter().any(|one| self.turned(&one.flow, one.index, seen, depth + 1))
+        let used = callers
+            .iter()
+            .filter(|one| gives_back || one.flow.dynamic(one.index).is_some());
+        used.into_iter()
+            .any(|one| self.turned(&one.flow, one.index, seen, depth + 1))
     }
 }

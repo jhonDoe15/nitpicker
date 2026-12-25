@@ -7,11 +7,17 @@ use std::path::PathBuf;
 
 pub fn run(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<(String, usize)> {
     let file = |path: &str| path.rsplit(['/', '\\']).next().unwrap_or_default().to_string();
-    findings(rule, name, manifest, sources).iter().map(|one| (file(&one.file), one.line)).collect()
+    findings(rule, name, manifest, sources)
+        .iter()
+        .map(|one| (file(&one.file), one.line))
+        .collect()
 }
 
 pub fn messages(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<String> {
-    findings(rule, name, manifest, sources).into_iter().map(|one| one.message).collect()
+    findings(rule, name, manifest, sources)
+        .into_iter()
+        .map(|one| one.message)
+        .collect()
 }
 
 fn findings(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<Finding> {
@@ -23,7 +29,10 @@ fn findings(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &
         std::fs::create_dir_all(root.join(path).parent().expect("parent")).expect("folder");
         std::fs::write(root.join(path), text).expect("source");
     }
-    let listed: Vec<Listed> = sources.iter().map(|(path, _)| Listed::new(root.join(path), path.to_string())).collect();
+    let listed: Vec<Listed> = sources
+        .iter()
+        .map(|(path, _)| Listed::new(root.join(path), path.to_string()))
+        .collect();
     let tests = TestModules::of(&listed);
     let mut found: Vec<Finding> = Vec::new();
     for one in listed.iter().filter(|one| !tests.holds(&one.path)) {
@@ -56,7 +65,11 @@ fn count(lines: &[String]) {
 }
 ";
     let rule = RegexPerCall::default();
-    let sources = [("src/lib.rs", "mod a;\nmod b;\n"), ("src/a.rs", caller), ("src/b.rs", helper)];
+    let sources = [
+        ("src/lib.rs", "mod a;\nmod b;\n"),
+        ("src/a.rs", caller),
+        ("src/b.rs", helper),
+    ];
     let found = run(&rule, "regex", "regex = \"1\"\n", &sources);
     assert_eq!(found, vec![("b.rs".to_string(), 3), ("b.rs".to_string(), 4)]);
 }
@@ -78,7 +91,11 @@ fn count(cleaner: &Cleaner, lines: &[String]) {
     cleaner.first(\"x\");
 }
 ";
-    let sources = [("src/lib.rs", "mod a;\nmod b;\n"), ("src/a.rs", caller), ("src/b.rs", cleaner)];
+    let sources = [
+        ("src/lib.rs", "mod a;\nmod b;\n"),
+        ("src/a.rs", caller),
+        ("src/b.rs", cleaner),
+    ];
     let found = run(&RegexPerCall::default(), "regex-method", "regex = \"1\"\n", &sources);
     assert_eq!(found, vec![("b.rs".to_string(), 5)]);
 }

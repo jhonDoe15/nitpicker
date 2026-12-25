@@ -18,7 +18,11 @@ pub struct Env<'a, 'v> {
 
 impl<'a, 'v> Env<'a, 'v> {
     pub fn new(view: &'v View, scopes: &'v Scopes<'a, 'v>) -> Env<'a, 'v> {
-        Env { scopes, program: view.program(), cache: RefCell::new(HashMap::new()) }
+        Env {
+            scopes,
+            program: view.program(),
+            cache: RefCell::new(HashMap::new()),
+        }
     }
 
     pub fn bindings(&self, modules: &'static [&'static str]) -> Rc<Bindings> {

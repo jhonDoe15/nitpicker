@@ -25,10 +25,19 @@ const JDBC: &[&str] = &[
     "org/springframework/jdbc/core/JdbcOperations",
     "org/springframework/jdbc/core/namedparam/NamedParameterJdbcOperations",
 ];
-const CONTEXT: &[&str] = &["Ljakarta/persistence/PersistenceContext;", "Ljavax/persistence/PersistenceContext;"];
+const CONTEXT: &[&str] = &[
+    "Ljakarta/persistence/PersistenceContext;",
+    "Ljavax/persistence/PersistenceContext;",
+];
 const MODIFYING: &str = "Lorg/springframework/data/jpa/repository/Modifying;";
-const FLUSHES: &[&str] =
-    &["saveAndFlush", "saveAllAndFlush", "flush", "deleteAllInBatch", "deleteAllByIdInBatch", "deleteInBatch"];
+const FLUSHES: &[&str] = &[
+    "saveAndFlush",
+    "saveAllAndFlush",
+    "flush",
+    "deleteAllInBatch",
+    "deleteAllByIdInBatch",
+    "deleteInBatch",
+];
 /// Methods that make an `EntityManager` or a session apart from the one of the transaction.
 const OPENS: &[&str] = &["createEntityManager", "openSession"];
 /// How far such an `EntityManager` is followed through helpers and fields.
@@ -52,7 +61,11 @@ fn marked(mut exc: Exc, label: String) -> Exc {
 
 impl<'a> Sources<'a> {
     pub fn new(facts: Rc<Facts<'a>>) -> Sources<'a> {
-        Sources { rows: Rows::new(facts.program, facts.callers.clone()), facts, known: RefCell::default() }
+        Sources {
+            rows: Rows::new(facts.program, facts.callers.clone()),
+            facts,
+            known: RefCell::default(),
+        }
     }
 
     /// The failures of the call itself, or `None` when the call is to be followed into its method.
@@ -77,7 +90,9 @@ impl<'a> Sources<'a> {
     }
 
     fn modifying(&self, repository: &str, name: &str, desc: &str) -> bool {
-        let Some((owner, method)) = self.facts.program.declaration(repository, name, desc) else { return false };
+        let Some((owner, method)) = self.facts.program.declaration(repository, name, desc) else {
+            return false;
+        };
         owner.method(method).annotation(MODIFYING).is_some()
     }
 
@@ -113,9 +128,16 @@ impl<'a> Sources<'a> {
             Some(one) => self.facts.managers.named(&one.manager),
             None => self.facts.managers.of_repository(&kind),
         };
-        let exc = Exc { direct: false, ..Exc::from_library(DATA, DATA) };
+        let exc = Exc {
+            direct: false,
+            ..Exc::from_library(DATA, DATA)
+        };
         let kept = attribute.is_some_and(|one| !one.rolls_back(&program.index, DATA, true));
-        let exc = if kept { exc } else { marked(exc, summaries::label(&call.owner, name, &call.desc)) };
+        let exc = if kept {
+            exc
+        } else {
+            marked(exc, summaries::label(&call.owner, name, &call.desc))
+        };
         Some((vec![exc], manager))
     }
 
@@ -151,19 +173,25 @@ impl<'a> Sources<'a> {
         let given: Vec<usize> = given.filter(|_| depth < OPENED).collect();
         let mut callers = self.rows.callers.of(flow).filter(|_| !given.is_empty());
         callers.any(|(caller, at)| {
-            given.iter().any(|position| self.opened(caller, caller.argument(*at, *position), depth + 1))
+            given
+                .iter()
+                .any(|position| self.opened(caller, caller.argument(*at, *position), depth + 1))
         })
     }
 
     /// Whether the class stores such an `EntityManager` in the field.
     fn opened_field(&self, field: &Member, depth: usize) -> bool {
         let program = self.facts.program;
-        let Some(class) = program.index.node(&field.owner) else { return false };
+        let Some(class) = program.index.node(&field.owner) else {
+            return false;
+        };
         (0..class.class.methods.len()).any(|method| {
             let body = program.flow(class, method);
             let stores =
                 |at: &usize| body.is(*at, PUTFIELD) && body.field(*at).is_some_and(|stored| stored.name == field.name);
-            (0..body.len()).filter(stores).any(|at| self.opened(&body, body.operands(at).last().copied(), depth + 1))
+            (0..body.len())
+                .filter(stores)
+                .any(|at| self.opened(&body, body.operands(at).last().copied(), depth + 1))
         })
     }
 
@@ -185,7 +213,9 @@ impl<'a> Sources<'a> {
                 let declared = node.and_then(|node| node.class.fields.iter().find(|one| one.name == field.name));
                 let named = declared.is_none_or(|one| {
                     let context = one.any_annotation(CONTEXT);
-                    let unit = annotations::strings(context, "unitName").iter().any(|name| !name.is_empty());
+                    let unit = annotations::strings(context, "unitName")
+                        .iter()
+                        .any(|name| !name.is_empty());
                     unit || qualifier(&one.visible_annotations).is_some()
                 });
                 return if named { Manager::Unknown } else { Manager::Usual };
@@ -200,7 +230,11 @@ impl<'a> Sources<'a> {
         let program = self.facts.program;
         let call = flow.call(at)?;
         let owner: &Arc<str> = &call.owner;
-        let space = if owner.starts_with("javax/") { "javax" } else { "jakarta" };
+        let space = if owner.starts_with("javax/") {
+            "javax"
+        } else {
+            "jakarta"
+        };
         let class = |kind: &str| format!("{space}/persistence/{kind}");
         let write = |now: bool| {
             let failure = || {

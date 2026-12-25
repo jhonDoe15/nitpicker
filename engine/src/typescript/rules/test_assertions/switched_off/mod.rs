@@ -4,7 +4,9 @@ mod literal_condition;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::test_quality::test_calls::{callback_of, is_case_call, is_suite_call, is_test_function_chain};
+use crate::typescript::rules::test_quality::test_calls::{
+    callback_of, is_case_call, is_suite_call, is_test_function_chain,
+};
 use literal_condition::is_literal_condition;
 
 const RULE: &str = "no-switched-off-tests";
@@ -35,7 +37,9 @@ fn is_fixed_switch_off(value: Node) -> bool {
         return true;
     }
     if value.get("bigint") != Value::Null {
-        return value.text("bigint").is_some_and(|digits| digits.trim_start_matches('0') != "");
+        return value
+            .text("bigint")
+            .is_some_and(|digits| digits.trim_start_matches('0') != "");
     }
     match value.get("value") {
         Value::Bool(flag) => flag,
@@ -64,7 +68,11 @@ fn is_subtest_call(node: Node) -> bool {
 fn property_key(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if key.is("Literal") {
-        return Some(if matches!(key.get("value"), Value::Text(..)) { key.text("value")?.into_owned() } else { String::new() });
+        return Some(if matches!(key.get("value"), Value::Text(..)) {
+            key.text("value")?.into_owned()
+        } else {
+            String::new()
+        });
     }
     name(Some(key))
 }
@@ -74,34 +82,55 @@ fn is_switch_off_key(property: Node) -> bool {
 }
 
 fn switched_off_option(call: Node) -> Option<Node> {
-    let options = call.nodes("arguments").into_iter().filter(|argument| argument.is("ObjectExpression"));
-    options.flat_map(|options| options.nodes("properties")).filter(|property| property.is("Property")).find(|property| {
-        !property.flag("computed") && is_switch_off_key(*property) && property.node("value").is_some_and(is_fixed_switch_off)
-    })
+    let options = call
+        .nodes("arguments")
+        .into_iter()
+        .filter(|argument| argument.is("ObjectExpression"));
+    options
+        .flat_map(|options| options.nodes("properties"))
+        .filter(|property| property.is("Property"))
+        .find(|property| {
+            !property.flag("computed")
+                && is_switch_off_key(*property)
+                && property.node("value").is_some_and(is_fixed_switch_off)
+        })
 }
 
 fn context_names(callback: Node) -> Names {
     let first = callback.list("params").first().copied().flatten();
     if let Some(first) = first.filter(|first| first.is("Identifier")) {
-        return Names { context: name(Some(first)), destructured: Vec::new() };
+        return Names {
+            context: name(Some(first)),
+            destructured: Vec::new(),
+        };
     }
-    let properties = first.filter(|first| first.is("ObjectPattern")).map(|pattern| pattern.nodes("properties")).unwrap_or_default();
+    let properties = first
+        .filter(|first| first.is("ObjectPattern"))
+        .map(|pattern| pattern.nodes("properties"))
+        .unwrap_or_default();
     let destructured = properties
         .into_iter()
         .filter(|property| property.is("Property") && is_switch_off_key(*property))
         .filter_map(|property| property.node("value").filter(|value| value.is("Identifier")))
         .filter_map(|value| name(Some(value)))
         .collect();
-    Names { context: None, destructured }
+    Names {
+        context: None,
+        destructured,
+    }
 }
 
 fn is_switch_off_call(statement: Node, names: &Names) -> bool {
-    let call = statement.node("expression").filter(|call| statement.is("ExpressionStatement") && call.is("CallExpression"));
+    let call = statement
+        .node("expression")
+        .filter(|call| statement.is("ExpressionStatement") && call.is("CallExpression"));
     let Some(call) = call else { return false };
     if !is_reason(call.list("arguments").first().copied().flatten()) {
         return false;
     }
-    let Some(callee) = call.node("callee") else { return false };
+    let Some(callee) = call.node("callee") else {
+        return false;
+    };
     if callee.is("Identifier") {
         return name(Some(callee)).is_some_and(|called| names.destructured.contains(&called));
     }
@@ -110,7 +139,8 @@ fn is_switch_off_call(statement: Node, names: &Names) -> bool {
         && !callee.flag("computed")
         && name(callee.node("property")).is_some_and(|property| SWITCH_OFFS.contains(&property.as_str()))
         && object.is_some_and(|object| {
-            object.is("ThisExpression") || (object.is("Identifier") && names.context.is_some() && name(Some(object)) == names.context)
+            object.is("ThisExpression")
+                || (object.is("Identifier") && names.context.is_some() && name(Some(object)) == names.context)
         })
 }
 
@@ -118,23 +148,34 @@ fn body_switch_off(call: Node) -> Option<Node> {
     let callback = callback_of(call)?;
     let body = callback.node("body").filter(|body| body.is("BlockStatement"))?;
     let names = context_names(callback);
-    body.nodes("body").into_iter().find(|statement| is_switch_off_call(*statement, &names))
+    body.nodes("body")
+        .into_iter()
+        .find(|statement| is_switch_off_call(*statement, &names))
 }
 
 fn literal_skip(node: Node) -> Option<Node> {
-    let callee = node.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let callee = node
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     let property = callee.node("property")?;
     let conditional = name(Some(property)).is_some_and(|name| CONDITIONAL_SKIPS.contains(&name.as_str()));
     let chained = callee.node("object").is_some_and(is_test_function_chain);
-    (conditional && chained && is_literal_condition(node.list("arguments").first().copied().flatten())).then_some(property)
+    (conditional && chained && is_literal_condition(node.list("arguments").first().copied().flatten()))
+        .then_some(property)
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let mut found: Vec<(Node, &str)> = Vec::new();
     for node in view.nodes() {
-        if node.is("MemberExpression") && !node.flag("computed") && node.node("object").is_some_and(is_test_function_chain) {
-            if let Some(property) = node.node("property").filter(|property| name(Some(*property)).as_deref() == Some("todo")) {
+        if node.is("MemberExpression")
+            && !node.flag("computed")
+            && node.node("object").is_some_and(is_test_function_chain)
+        {
+            if let Some(property) = node
+                .node("property")
+                .filter(|property| name(Some(*property)).as_deref() == Some("todo"))
+            {
                 found.push((property, TODO));
             }
         }

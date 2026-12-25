@@ -9,7 +9,9 @@ const CONDITIONS: &[&str] = &["let_chain", "match_pattern"];
 /// Whether a variable of the function around the node (a parameter, `let`, `for`, `match` arm or closure parameter)
 /// is bound to `name` where the node stands: such a name is a value, not a path, and stays unresolved.
 pub(super) fn bound_locally(file: &SourceFile, node: Node, name: &str) -> bool {
-    let Some(function) = ancestor(node, &["function_item"]) else { return false };
+    let Some(function) = ancestor(node, &["function_item"]) else {
+        return false;
+    };
     let at = node.start_byte();
     let mut bound = false;
     walk(function, |holder| {
@@ -17,7 +19,9 @@ pub(super) fn bound_locally(file: &SourceFile, node: Node, name: &str) -> bool {
             return;
         }
         if let Some(pattern) = pattern_of(holder) {
-            walk(pattern, |leaf| bound |= name != "None" && file.text_of(leaf) == name && binds(leaf, pattern));
+            walk(pattern, |leaf| {
+                bound |= name != "None" && file.text_of(leaf) == name && binds(leaf, pattern)
+            });
         }
     });
     bound
@@ -40,7 +44,11 @@ pub(in crate::rust) fn bindings<'f>(file: &'f SourceFile, function: Node) -> Vec
 }
 
 fn pattern_of(holder: Node) -> Option<Node> {
-    if holder.kind() == "closure_parameters" { Some(holder) } else { holder.child_by_field_name("pattern") }
+    if holder.kind() == "closure_parameters" {
+        Some(holder)
+    } else {
+        holder.child_by_field_name("pattern")
+    }
 }
 
 /// Where the names a node binds can be read, `None` for a node that binds none.
@@ -69,8 +77,12 @@ fn binds(leaf: Node, pattern: Node) -> bool {
     if leaf.kind() == "shorthand_field_identifier" {
         return true;
     }
-    let Some(outer) = parent(leaf).filter(|_| leaf.kind() == "identifier") else { return false };
+    let Some(outer) = parent(leaf).filter(|_| leaf.kind() == "identifier") else {
+        return false;
+    };
     let names = outer.kind().starts_with("scoped_") || outer.child_by_field_name("type") == Some(leaf);
-    let guard = pattern.child_by_field_name("condition").filter(|_| pattern.kind() == "match_pattern");
+    let guard = pattern
+        .child_by_field_name("condition")
+        .filter(|_| pattern.kind() == "match_pattern");
     !names && !guard.is_some_and(|guard| guard.byte_range().contains(&leaf.start_byte()))
 }

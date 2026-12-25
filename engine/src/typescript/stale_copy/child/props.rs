@@ -19,7 +19,9 @@ pub struct Props<'n, 'b> {
 impl<'b> Props<'_, 'b> {
     fn take(&mut self, pattern: &ObjectPattern) {
         for property in &pattern.properties {
-            let PropertyKey::StaticIdentifier(key) = &property.key else { continue };
+            let PropertyKey::StaticIdentifier(key) = &property.key else {
+                continue;
+            };
             let target = match &property.value {
                 BindingPattern::AssignmentPattern(assignment) => &assignment.left,
                 other => other,
@@ -35,7 +37,11 @@ impl<'b> Props<'_, 'b> {
         callable: Callable<'b, 'b>,
         statements: &'b [Statement<'b>],
     ) -> Option<Props<'b, 'b>> {
-        let mut props = Props { nodes, named: Vec::new(), whole: None };
+        let mut props = Props {
+            nodes,
+            named: Vec::new(),
+            whole: None,
+        };
         match &callable.params.items.first()?.pattern {
             BindingPattern::ObjectPattern(pattern) => props.take(pattern),
             BindingPattern::BindingIdentifier(name) => props.whole = name.symbol_id.get(),
@@ -59,7 +65,10 @@ impl<'b> Props<'_, 'b> {
         match expression.get_inner_expression() {
             Expression::Identifier(name) => {
                 let symbol = self.nodes.symbol(name)?;
-                self.named.iter().find(|(known, _)| *known == symbol).map(|(_, prop)| prop.clone())
+                self.named
+                    .iter()
+                    .find(|(known, _)| *known == symbol)
+                    .map(|(_, prop)| prop.clone())
             }
             Expression::StaticMemberExpression(member) => self.member(&member.object, member.property.name.as_str()),
             Expression::ChainExpression(chain) => match &chain.expression {
@@ -84,9 +93,9 @@ impl<'b> Props<'_, 'b> {
                 [ArrayExpressionElement::SpreadElement(spread)] => self.copied(&spread.argument),
                 _ => None,
             },
-            Expression::ConditionalExpression(choice) => {
-                self.copied(&choice.consequent).or_else(|| self.copied(&choice.alternate))
-            }
+            Expression::ConditionalExpression(choice) => self
+                .copied(&choice.consequent)
+                .or_else(|| self.copied(&choice.alternate)),
             Expression::ObjectExpression(object) => object.properties.iter().find_map(|property| match property {
                 ObjectPropertyKind::SpreadProperty(spread) => self.copied(&spread.argument),
                 ObjectPropertyKind::ObjectProperty(property) => self.copied(&property.value),
@@ -98,7 +107,11 @@ impl<'b> Props<'_, 'b> {
     fn member(&self, object: &Expression<'b>, name: &str) -> Option<String> {
         let whole = matches!(object.get_inner_expression(), Expression::Identifier(owner)
             if self.whole.is_some() && self.nodes.symbol(owner) == self.whole);
-        if whole { Some(name.to_string()) } else { self.copied(object) }
+        if whole {
+            Some(name.to_string())
+        } else {
+            self.copied(object)
+        }
     }
 
     /// The code reads the prop.

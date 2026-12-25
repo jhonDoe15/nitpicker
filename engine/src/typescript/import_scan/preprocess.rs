@@ -249,6 +249,11 @@ pub fn imported_files(text: &[u16]) -> Vec<Vec<u16>> {
     pass.run();
     let external = pass.external;
     let mut imported = pass.imported;
-    imported.extend(pass.ambient.into_iter().filter(|(_, depth)| external || *depth != 0).map(|(name, _)| name));
+    imported.extend(
+        pass.ambient
+            .into_iter()
+            .filter(|(_, depth)| external || *depth != 0)
+            .map(|(name, _)| name),
+    );
     imported
 }

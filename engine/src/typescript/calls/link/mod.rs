@@ -59,7 +59,12 @@ fn import(
                 project.settle(from, &mut call);
                 let member = member.clone().or_else(|| found.imported.clone()).unwrap_or_default();
                 let package = package_of(&found.source);
-                library.push(LibraryCall { package, member, constructs: *constructs, call });
+                library.push(LibraryCall {
+                    package,
+                    member,
+                    constructs: *constructs,
+                    call,
+                });
             }
             (Target::Library, _) => {}
             (Target::Unknown, _) => match name.or_else(|| found.imported.clone()) {
@@ -72,7 +77,9 @@ fn import(
                 None => {}
             },
             (Target::Project(targets), used) => {
-                let function = name.as_ref().and_then(|name| targets.iter().find_map(|at| project.function(*at, name)));
+                let function = name
+                    .as_ref()
+                    .and_then(|name| targets.iter().find_map(|at| project.function(*at, name)));
                 match (function, used) {
                     (Some(function), Found::Call(call, false)) => {
                         let mut call = (**call).clone();
@@ -87,16 +94,20 @@ fn import(
                         }
                     }
                     (None, _) => {
-                        let absent = name.as_ref().filter(|name| {
-                            targets.iter().all(|at| project.origin(*at, name).is_none())
-                        });
+                        let absent = name
+                            .as_ref()
+                            .filter(|name| targets.iter().all(|at| project.origin(*at, name).is_none()));
                         if let Some(name) = absent {
-                            let key = if name == "default" { default_of(&found.source) } else { name.clone() };
+                            let key = if name == "default" {
+                                default_of(&found.source)
+                            } else {
+                                name.clone()
+                            };
                             verdicts.names.insert(key);
                         }
-                        let inner = member.as_ref().and_then(|member| {
-                            targets.iter().find_map(|at| project.namespace(*at, member))
-                        });
+                        let inner = member
+                            .as_ref()
+                            .and_then(|member| targets.iter().find_map(|at| project.namespace(*at, member)));
                         for function in inner.into_iter().flatten().flat_map(|at| project.all_shown(*at)) {
                             verdicts.refuse(function, "its module is used as a whole");
                         }
@@ -110,7 +121,12 @@ fn import(
             let mut call = call.clone();
             project.settle(from, &mut call);
             let package = package_of(&found.source);
-            library.push(LibraryCall { package, member: member.clone(), constructs: false, call });
+            library.push(LibraryCall {
+                package,
+                member: member.clone(),
+                constructs: false,
+                call,
+            });
         }
     }
 }
@@ -128,7 +144,11 @@ fn stem(path: &str) -> &str {
     let mut parts = path.rsplit('/');
     let name = parts.next().unwrap_or_default();
     let name = name.split('.').next().unwrap_or_default();
-    if name == "index" { parts.next().unwrap_or(name) } else { name }
+    if name == "index" {
+        parts.next().unwrap_or(name)
+    } else {
+        name
+    }
 }
 
 fn default_of(source: &str) -> String {
@@ -139,8 +159,14 @@ fn unresolved(project: &Project, verdicts: &mut Verdicts) {
     let mut refused = Vec::new();
     for at in 0..project.files.len() {
         for export in &project.files[at].exports {
-            let Export::Local { exported, .. } = export else { continue };
-            let key = if exported == "default" { default_of(&project.files[at].file) } else { exported.clone() };
+            let Export::Local { exported, .. } = export else {
+                continue;
+            };
+            let key = if exported == "default" {
+                default_of(&project.files[at].file)
+            } else {
+                exported.clone()
+            };
             if verdicts.names.contains(&key) {
                 refused.extend(project.function(at, exported));
             }
@@ -165,9 +191,17 @@ fn refusals(project: &Project, request: &Request, verdicts: &mut Verdicts) {
         }
     }
     let published = request.packages.iter().flat_map(|package| &package.entries);
-    let called = request.entries.iter().map(|entry| (entry, "called by a framework or tool"));
+    let called = request
+        .entries
+        .iter()
+        .map(|entry| (entry, "called by a framework or tool"));
     for (entry, reason) in published.map(|entry| (entry, "published")).chain(called) {
-        for function in project.at.get(entry.as_str()).into_iter().flat_map(|at| project.all_shown(*at)) {
+        for function in project
+            .at
+            .get(entry.as_str())
+            .into_iter()
+            .flat_map(|at| project.all_shown(*at))
+        {
             verdicts.refuse(function, reason);
         }
     }
@@ -177,7 +211,10 @@ fn refusals(project: &Project, request: &Request, verdicts: &mut Verdicts) {
 pub fn facts(request: &Request, files: Vec<Scanned>, scripts: &[Scanned], lost: &[(String, String)]) -> Facts {
     let lost = words(lost);
     let project = Project::new(request, &files);
-    let mut verdicts = Verdicts { reasons: HashMap::new(), names: HashSet::new() };
+    let mut verdicts = Verdicts {
+        reasons: HashMap::new(),
+        names: HashSet::new(),
+    };
     let mut calls: HashMap<(usize, usize), Vec<Call>> = HashMap::new();
     let mut library = Vec::new();
     for (from, file) in files.iter().enumerate() {
@@ -195,10 +232,16 @@ pub fn facts(request: &Request, files: Vec<Scanned>, scripts: &[Scanned], lost: 
             let mut function = found.clone();
             function.calls.iter_mut().for_each(|call| project.settle(from, call));
             function.calls.extend(calls.remove(&key).unwrap_or_default());
-            function.calls.sort_by(|left, right| (&left.file, left.line).cmp(&(&right.file, right.line)));
+            function
+                .calls
+                .sort_by(|left, right| (&left.file, left.line).cmp(&(&right.file, right.line)));
             function.exported = exported.contains(&key);
             if function.asynchronous {
-                function.calls.iter_mut().filter(|call| !call.awaited).for_each(|call| call.catch = None);
+                function
+                    .calls
+                    .iter_mut()
+                    .filter(|call| !call.awaited)
+                    .for_each(|call| call.catch = None);
             }
             let top = file.top.get(&function.name) == Some(&position);
             let open = verdicts.reasons.get(&key).copied().or_else(|| {

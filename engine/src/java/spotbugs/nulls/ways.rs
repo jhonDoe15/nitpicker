@@ -99,18 +99,26 @@ fn ends_with_null(unit: &Unit, block: usize) -> bool {
 /// Whether the block is where the two ways of an `&&`, `||` or `!` used as a value meet: each way pushed a
 /// constant of its own before.
 pub fn materialized(unit: &Unit, block: usize) -> bool {
-    unit.cfg.blocks[block].steps.first().is_some_and(|first| match first.kind() {
-        "binary_expression" => first
-            .child_by_field_name("operator")
-            .is_some_and(|operator| matches!(operator.kind(), "&&" | "||")),
-        "unary_expression" => first.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "!"),
-        _ => false,
-    })
+    unit.cfg.blocks[block]
+        .steps
+        .first()
+        .is_some_and(|first| match first.kind() {
+            "binary_expression" => first
+                .child_by_field_name("operator")
+                .is_some_and(|operator| matches!(operator.kind(), "&&" | "||")),
+            "unary_expression" => first
+                .child_by_field_name("operator")
+                .is_some_and(|operator| operator.kind() == "!"),
+            _ => false,
+        })
 }
 
 /// Whether the block holds code of its own: a `case` label is none.
 pub fn own_code(unit: &Unit, block: usize) -> bool {
-    unit.cfg.blocks[block].steps.iter().any(|step| step.kind() != "switch_label")
+    unit.cfg.blocks[block]
+        .steps
+        .iter()
+        .any(|step| step.kind() != "switch_label")
 }
 
 pub fn exception_of(a: State, b: State) -> bool {
@@ -124,13 +132,21 @@ pub fn exception_of(a: State, b: State) -> bool {
 
 /// The position among the ways out of a `switch` of the case with a `default` label.
 pub fn default_case(file: &crate::engine::source::SourceFile, last: Option<&Node>) -> Option<usize> {
-    let switch = last.and_then(|last| parent(*last)).filter(|above| above.kind() == "switch_expression")?;
-    let cases: Vec<Node> = switch.child_by_field_name("body").map(named_children).unwrap_or_default();
+    let switch = last
+        .and_then(|last| parent(*last))
+        .filter(|above| above.kind() == "switch_expression")?;
+    let cases: Vec<Node> = switch
+        .child_by_field_name("body")
+        .map(named_children)
+        .unwrap_or_default();
     cases
         .into_iter()
         .filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule"))
         .position(|case| {
-            children(case).into_iter().filter(|part| part.kind() == "switch_label").any(|label| file.text_of(label).contains("default"))
+            children(case)
+                .into_iter()
+                .filter(|part| part.kind() == "switch_label")
+                .any(|label| file.text_of(label).contains("default"))
         })
 }
 
@@ -140,7 +156,10 @@ pub fn unmatched(store: &[State], quiet: Vec<State>) -> Vec<State> {
     let mut way = quiet;
     for (slot, state) in way.iter_mut().zip(store) {
         if state.tag == NULL {
-            *slot = State { exception: true, ..*state };
+            *slot = State {
+                exception: true,
+                ..*state
+            };
         }
     }
     way

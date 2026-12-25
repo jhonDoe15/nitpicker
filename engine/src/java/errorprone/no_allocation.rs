@@ -3,13 +3,17 @@ use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, simple_name, super_methods};
 use crate::engine::source::{children, parent, walk};
+use crate::java::helpers::enclosing_method;
 use crate::java::types::model::Type;
 use std::collections::HashMap;
 use tree_sitter::Node;
-use crate::java::helpers::enclosing_method;
 
 const ANNOTATION: &str = "com.google.errorprone.annotations.NoAllocation";
-const METHODS: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
+const METHODS: &[&str] = &[
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+];
 const PRIMITIVE_NODES: &[&str] = &["integral_type", "floating_point_type", "boolean_type"];
 const COMPOUND: &[&str] = &["+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", ">>>="];
 
@@ -19,7 +23,13 @@ fn message(start: &str) -> String {
 
 /// Whether the method declaration itself carries `@NoAllocation`, remembered per declaration.
 fn annotated(context: &Context, method: Node, memory: &mut HashMap<usize, bool>) -> bool {
-    *memory.entry(method.id()).or_insert_with(|| context.resolver.annotation_names(method).iter().any(|name| name == ANNOTATION))
+    *memory.entry(method.id()).or_insert_with(|| {
+        context
+            .resolver
+            .annotation_names(method)
+            .iter()
+            .any(|name| name == ANNOTATION)
+    })
 }
 
 /// A throw statement or an annotation comes before any method on the way up.
@@ -48,7 +58,9 @@ fn type_of(context: &Context, node: Node) -> Option<Type> {
 }
 
 fn token<'t>(node: Node<'t>, kinds: &[&str]) -> Option<Node<'t>> {
-    children(node).into_iter().find(|part| !part.is_named() && kinds.contains(&part.kind()))
+    children(node)
+        .into_iter()
+        .find(|part| !part.is_named() && kinds.contains(&part.kind()))
 }
 
 pub fn no_allocation(context: &Context, root: Node) {
@@ -62,9 +74,21 @@ pub fn no_allocation(context: &Context, root: Node) {
         }
         match node.kind() {
             "method_declaration" => override_of_annotated(context, node, &mut memory),
-            "array_creation_expression" => allocation(context, node, node, "Allocating a new array with \"new\" or \"{ ... }\"", &mut memory),
+            "array_creation_expression" => allocation(
+                context,
+                node,
+                node,
+                "Allocating a new array with \"new\" or \"{ ... }\"",
+                &mut memory,
+            ),
             "array_initializer" if parent(node).is_none_or(|up| up.kind() != "array_creation_expression") => {
-                allocation(context, node, node, "Allocating a new array with \"new\" or \"{ ... }\"", &mut memory)
+                allocation(
+                    context,
+                    node,
+                    node,
+                    "Allocating a new array with \"new\" or \"{ ... }\"",
+                    &mut memory,
+                )
             }
             "object_creation_expression" => {
                 let at = token(node, &["new"]).unwrap_or(node);
@@ -98,8 +122,12 @@ fn override_of_annotated(context: &Context, method: Node, memory: &mut HashMap<u
     if annotated(context, method, memory) {
         return;
     }
-    let Some((origin, declared)) = declared_method(context, method) else { return };
-    let found = super_methods(context.resolver.index, origin, declared).into_iter().find(|(_, above)| above.detail.annotations.iter().any(|name| name == ANNOTATION));
+    let Some((origin, declared)) = declared_method(context, method) else {
+        return;
+    };
+    let found = super_methods(context.resolver.index, origin, declared)
+        .into_iter()
+        .find(|(_, above)| above.detail.annotations.iter().any(|name| name == ANNOTATION));
     let Some((owner, above)) = found else { return };
     let text = format!(
         "Method overrides {} in {} which is annotated @NoAllocation, it should also be annotated.",
@@ -121,19 +149,31 @@ fn invocation(context: &Context, call: Node, memory: &mut HashMap<usize, bool>) 
     if !enclosing_method(call).is_some_and(|method| annotated(context, method, memory)) {
         return;
     }
-    let resolved = if call.kind() == "method_invocation" { context.resolver.resolve_call(call) } else { context.resolver.call_formals(call).map(|(found, _)| found) };
+    let resolved = if call.kind() == "method_invocation" {
+        context.resolver.resolve_call(call)
+    } else {
+        context.resolver.call_formals(call).map(|(found, _)| found)
+    };
     let Some(resolved) = resolved else { return };
     let unannotated = !resolved.method.detail.annotations.iter().any(|name| name == ANNOTATION);
     if !((unannotated && !within_throw_or_annotation(call)) || boxes_argument(context, call, &resolved.method)) {
         return;
     }
-    let at = call.child_by_field_name("arguments").map_or(call.start_byte(), |list| list.start_byte());
+    let at = call
+        .child_by_field_name("arguments")
+        .map_or(call.start_byte(), |list| list.start_byte());
     let text = "Calling a method that is not annotated with @NoAllocation, calling a varargs method without exactly matching the signature, or passing a primitive value as non-primitive method argument is disallowed in methods annotated with @NoAllocation";
     context.report_fixed("NoAllocation", call, at, text, &[]);
 }
 
 fn boxes_argument(context: &Context, call: Node, method: &crate::java::types::model::Method) -> bool {
-    let arguments: Vec<Node> = call.child_by_field_name("arguments").map(crate::engine::source::named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+    let arguments: Vec<Node> = call
+        .child_by_field_name("arguments")
+        .map(crate::engine::source::named_children)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect();
     if arguments.len() != method.parameters.len() {
         return true;
     }
@@ -168,7 +208,10 @@ fn element_assignable(context: &Context, have: &Type, want: &Type) -> bool {
         (Type::Variable(a), Type::Variable(b)) => a == b,
         (_, Type::Variable(_)) => false,
         (Type::Array(a), Type::Array(b)) => element_assignable(context, a, b),
-        (Type::Array(_), Type::Class(name, _)) => matches!(name.as_str(), "java.lang.Object" | "java.lang.Cloneable" | "java.io.Serializable"),
+        (Type::Array(_), Type::Class(name, _)) => matches!(
+            name.as_str(),
+            "java.lang.Object" | "java.lang.Cloneable" | "java.io.Serializable"
+        ),
         (Type::Class(a, _), Type::Class(b, _)) => context.resolver.index.is_subtype(a, b),
         (_, Type::Wildcard) | (Type::Wildcard, _) => true,
         _ => false,
@@ -178,14 +221,19 @@ fn element_assignable(context: &Context, have: &Type, want: &Type) -> bool {
 /// The top of a run of `+` on the left spine: javac's parser folds string literals only there.
 fn chain_top(node: Node) -> Node {
     let mut top = node;
-    while let Some(up) = parent(top).filter(|up| up.kind() == "binary_expression" && up.child_by_field_name("left") == Some(top) && plus(*up)) {
+    while let Some(up) = parent(top)
+        .filter(|up| up.kind() == "binary_expression" && up.child_by_field_name("left") == Some(top) && plus(*up))
+    {
         top = up;
     }
     top
 }
 
 fn plus(node: Node) -> bool {
-    node.kind() == "binary_expression" && node.child_by_field_name("operator").is_some_and(|sign| sign.kind() == "+")
+    node.kind() == "binary_expression"
+        && node
+            .child_by_field_name("operator")
+            .is_some_and(|sign| sign.kind() == "+")
 }
 
 /// The operands of a run of `+`, left to right, each with its start and whether it is a string literal.
@@ -193,7 +241,9 @@ fn operands(top: Node) -> Vec<(Node, bool)> {
     let mut found = Vec::new();
     let mut at = top;
     while plus(at) {
-        let (Some(left), Some(right)) = (at.child_by_field_name("left"), at.child_by_field_name("right")) else { break };
+        let (Some(left), Some(right)) = (at.child_by_field_name("left"), at.child_by_field_name("right")) else {
+            break;
+        };
         found.push((right, right.kind() == "string_literal"));
         at = left;
     }
@@ -204,7 +254,8 @@ fn operands(top: Node) -> Vec<(Node, bool)> {
 
 /// The parser folds a run of `+` only when it is the whole expression, not an operand of another operator.
 fn folds(top: Node, pieces: &[(Node, bool)]) -> bool {
-    parent(top).is_none_or(|up| !matches!(up.kind(), "binary_expression" | "instanceof_expression")) && pieces.windows(2).any(|pair| pair[0].1 && pair[1].1)
+    parent(top).is_none_or(|up| !matches!(up.kind(), "binary_expression" | "instanceof_expression"))
+        && pieces.windows(2).any(|pair| pair[0].1 && pair[1].1)
 }
 
 fn concatenation(context: &Context, at: usize, node: Node) {
@@ -213,7 +264,13 @@ fn concatenation(context: &Context, at: usize, node: Node) {
 }
 
 fn binary(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
-    let (Some(operator), Some(left), Some(right)) = (node.child_by_field_name("operator"), node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
+    let (Some(operator), Some(left), Some(right)) = (
+        node.child_by_field_name("operator"),
+        node.child_by_field_name("left"),
+        node.child_by_field_name("right"),
+    ) else {
+        return;
+    };
     if context.text(operator) != "+" || !inside(context, node, memory) {
         return;
     }
@@ -239,7 +296,9 @@ fn folded(context: &Context, top: Node, pieces: &[(Node, bool)]) {
             _ => merged.push((*piece, *literal)),
         }
     }
-    let mut text = merged.first().is_some_and(|(piece, literal)| *literal || is_string(&type_of(context, *piece)));
+    let mut text = merged
+        .first()
+        .is_some_and(|(piece, literal)| *literal || is_string(&type_of(context, *piece)));
     for (piece, literal) in merged.iter().skip(1) {
         text = text || *literal || is_string(&type_of(context, *piece));
         if text {
@@ -249,7 +308,13 @@ fn folded(context: &Context, top: Node, pieces: &[(Node, bool)]) {
 }
 
 fn assignment(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
-    let (Some(operator), Some(left), Some(right)) = (node.child_by_field_name("operator"), node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
+    let (Some(operator), Some(left), Some(right)) = (
+        node.child_by_field_name("operator"),
+        node.child_by_field_name("left"),
+        node.child_by_field_name("right"),
+    ) else {
+        return;
+    };
     let sign = context.text(operator);
     if sign != "=" && !COMPOUND.contains(&sign) {
         return;
@@ -260,7 +325,9 @@ fn assignment(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) 
     let target = type_of(context, left);
     if sign == "=" {
         if target.is_some() && !is_primitive(&target) && is_primitive(&type_of(context, right)) {
-            let text = message("Assigning a primitive value to a non-primitive variable or array element will autobox the value, which");
+            let text = message(
+                "Assigning a primitive value to a non-primitive variable or array element will autobox the value, which",
+            );
             context.report_fixed("NoAllocation", node, operator.start_byte(), &text, &[]);
         }
         return;
@@ -272,7 +339,9 @@ fn assignment(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) 
 }
 
 fn foreach(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
-    let Some(value) = node.child_by_field_name("value") else { return };
+    let Some(value) = node.child_by_field_name("value") else {
+        return;
+    };
     if !inside(context, node, memory) {
         return;
     }
@@ -282,33 +351,50 @@ fn foreach(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
     };
     let hit = match iterated {
         None => true,
-        Some(Type::Primitive(_)) => node.child_by_field_name("type").is_some_and(|kind| !PRIMITIVE_NODES.contains(&kind.kind()) && context.text(kind) != "var"),
+        Some(Type::Primitive(_)) => node
+            .child_by_field_name("type")
+            .is_some_and(|kind| !PRIMITIVE_NODES.contains(&kind.kind()) && context.text(kind) != "var"),
         Some(_) => false,
     };
     if hit {
-        let text = message("Iterating over a Collection or iterating over a primitive array using a non-primitive element type will trigger allocation, which");
+        let text = message(
+            "Iterating over a Collection or iterating over a primitive array using a non-primitive element type will trigger allocation, which",
+        );
         context.report_fixed("NoAllocation", node, node.start_byte(), &text, &[]);
     }
 }
 
 fn update(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
-    let Some(operator) = token(node, &["++", "--"]) else { return };
-    let Some(operand) = children(node).into_iter().find(|part| part.is_named()) else { return };
+    let Some(operator) = token(node, &["++", "--"]) else {
+        return;
+    };
+    let Some(operand) = children(node).into_iter().find(|part| part.is_named()) else {
+        return;
+    };
     if !inside(context, node, memory) {
         return;
     }
     let kind = type_of(context, operand);
     if kind.is_some() && !is_primitive(&kind) {
-        let text = message("Pre- and post- increment/decrement operations on a non-primitive variable or array element will autobox the result, which");
+        let text = message(
+            "Pre- and post- increment/decrement operations on a non-primitive variable or array element will autobox the result, which",
+        );
         context.report_fixed("NoAllocation", node, operator.start_byte(), &text, &[]);
     }
 }
 
 fn variable(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
-    let Some(value) = node.child_by_field_name("value") else { return };
+    let Some(value) = node.child_by_field_name("value") else {
+        return;
+    };
     let Some(declaration) = parent(node) else { return };
-    let Some(declared) = declaration.child_by_field_name("type") else { return };
-    if PRIMITIVE_NODES.contains(&declared.kind()) || context.text(declared) == "var" || node.child_by_field_name("dimensions").is_some() {
+    let Some(declared) = declaration.child_by_field_name("type") else {
+        return;
+    };
+    if PRIMITIVE_NODES.contains(&declared.kind())
+        || context.text(declared) == "var"
+        || node.child_by_field_name("dimensions").is_some()
+    {
         return;
     }
     if !is_primitive(&type_of(context, value)) || !inside(context, node, memory) {
@@ -320,8 +406,13 @@ fn variable(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
 }
 
 fn cast(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
-    let (Some(kind), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value")) else { return };
-    if PRIMITIVE_NODES.contains(&kind.kind()) || !is_primitive(&type_of(context, value)) || !inside(context, node, memory) {
+    let (Some(kind), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value")) else {
+        return;
+    };
+    if PRIMITIVE_NODES.contains(&kind.kind())
+        || !is_primitive(&type_of(context, value))
+        || !inside(context, node, memory)
+    {
         return;
     }
     let text = message("Casting a primitive value to a non-primitive type will autobox the value, which");
@@ -329,17 +420,31 @@ fn cast(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
 }
 
 fn returned(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
-    let Some(value) = children(node).into_iter().find(|part| part.is_named() && !part.kind().ends_with("comment")) else { return };
+    let Some(value) = children(node)
+        .into_iter()
+        .find(|part| part.is_named() && !part.kind().ends_with("comment"))
+    else {
+        return;
+    };
     if within_throw_or_annotation(node) {
         return;
     }
-    let Some(method) = enclosing_method(node).filter(|method| annotated(context, *method, memory)) else { return };
-    let Some(returns) = method.child_by_field_name("type") else { return };
-    if method.kind() != "method_declaration" || PRIMITIVE_NODES.contains(&returns.kind()) || returns.kind() == "void_type" {
+    let Some(method) = enclosing_method(node).filter(|method| annotated(context, *method, memory)) else {
+        return;
+    };
+    let Some(returns) = method.child_by_field_name("type") else {
+        return;
+    };
+    if method.kind() != "method_declaration"
+        || PRIMITIVE_NODES.contains(&returns.kind())
+        || returns.kind() == "void_type"
+    {
         return;
     }
     if is_primitive(&type_of(context, value)) {
-        let text = message("Returning a primitive value from a method with a non-primitive return type will autobox the value, which");
+        let text = message(
+            "Returning a primitive value from a method with a non-primitive return type will autobox the value, which",
+        );
         context.report_fixed("NoAllocation", node, node.start_byte(), &text, &[]);
     }
 }

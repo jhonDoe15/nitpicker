@@ -34,16 +34,29 @@ fn outer(view: &View, node: u32, kinds: &[&str]) -> Option<u32> {
 }
 
 fn bound_of(view: &View, item: u32, name: &str) -> Option<u32> {
-    let listed = view.field(item, "type_parameters").map(|list| view.children(list).to_vec()).unwrap_or_default();
-    let clauses = view.children(item).iter().filter(|part| view.kind(**part) == "where_clause");
+    let listed = view
+        .field(item, "type_parameters")
+        .map(|list| view.children(list).to_vec())
+        .unwrap_or_default();
+    let clauses = view
+        .children(item)
+        .iter()
+        .filter(|part| view.kind(**part) == "where_clause");
     let clauses = clauses.flat_map(|clause| view.children(*clause)).copied();
     let named = |part: &u32| {
         let written = view.field(*part, "name").or_else(|| view.field(*part, "left"));
         written.is_some_and(|written| view.text(written) == name)
     };
-    let bounds = listed.into_iter().chain(clauses).filter(named).find_map(|part| view.field(part, "bounds"))?;
+    let bounds = listed
+        .into_iter()
+        .chain(clauses)
+        .filter(named)
+        .find_map(|part| view.field(part, "bounds"))?;
     let kinds = ["type_identifier", "scoped_type_identifier"];
-    view.children(bounds).iter().copied().find(|bound| kinds.contains(&view.kind(*bound)))
+    view.children(bounds)
+        .iter()
+        .copied()
+        .find(|bound| kinds.contains(&view.kind(*bound)))
 }
 
 fn generic(view: &View, node: u32, name: &str) -> Option<u32> {
@@ -71,11 +84,23 @@ fn shape(view: &View, item: u32, found: &mut Facts) -> Option<()> {
     let named = view.kind(body) == "field_declaration_list";
     let mut at = 0;
     for member in view.children(body) {
-        let kind = if named { view.field(*member, "type") } else { Some(*member) };
+        let kind = if named {
+            view.field(*member, "type")
+        } else {
+            Some(*member)
+        };
         let positional = view.nodes[*member as usize].field == Some("type");
-        let Some(kind) = kind.filter(|_| named || positional) else { continue };
-        let name = view.field(*member, "name").filter(|_| named).map(|name| view.text(name).to_string());
-        found.fields.push(((owner.clone(), name.unwrap_or_else(|| at.to_string())), written(view, kind)));
+        let Some(kind) = kind.filter(|_| named || positional) else {
+            continue;
+        };
+        let name = view
+            .field(*member, "name")
+            .filter(|_| named)
+            .map(|name| view.text(name).to_string());
+        found.fields.push((
+            (owner.clone(), name.unwrap_or_else(|| at.to_string())),
+            written(view, kind),
+        ));
         at += 1;
     }
     Some(())
@@ -84,7 +109,11 @@ fn shape(view: &View, item: u32, found: &mut Facts) -> Option<()> {
 fn implementation(view: &View, item: u32, found: &mut Facts) -> Option<()> {
     let model = model_of(view.file);
     let named = view.field(item, "trait")?;
-    let named = if view.kind(named) == "generic_type" { view.field(named, "type")? } else { named };
+    let named = if view.kind(named) == "generic_type" {
+        view.field(named, "type")?
+    } else {
+        named
+    };
     let owner = view.field(item, "type")?;
     let blanket = generic(view, owner, head(view.text(owner))).is_some();
     let owner = Some(head(&written_path(view, &model, owner)).to_string()).filter(|_| !blanket);
@@ -98,7 +127,11 @@ fn implementation(view: &View, item: u32, found: &mut Facts) -> Option<()> {
 
 fn read(view: &View) -> Facts {
     let mut found = Facts::default();
-    for item in view.all().filter(|node| view.kind(*node).ends_with("_item")).filter(|item| !in_test(view, *item)) {
+    for item in view
+        .all()
+        .filter(|node| view.kind(*node).ends_with("_item"))
+        .filter(|item| !in_test(view, *item))
+    {
         match view.kind(item) {
             "struct_item" => {
                 shape(view, item, &mut found);
@@ -108,7 +141,9 @@ fn read(view: &View) -> Facts {
             }
             "trait_item" => {
                 let name = view.field(item, "name");
-                found.traits.extend(name.and_then(|name| resolved_type_name(view, &model_of(view.file), name)));
+                found
+                    .traits
+                    .extend(name.and_then(|name| resolved_type_name(view, &model_of(view.file), name)));
             }
             "function_item" => {
                 let Some(key) = declared(view, item) else { continue };
@@ -127,11 +162,18 @@ impl Facts {
         let tree = RustTree::shared(file);
         LAST.with(|last| {
             let mut last = last.borrow_mut();
-            if let Some(kept) = last.as_ref().filter(|kept| Rc::ptr_eq(&kept.tree, &tree) && kept.path == file.path) {
+            if let Some(kept) = last
+                .as_ref()
+                .filter(|kept| Rc::ptr_eq(&kept.tree, &tree) && kept.path == file.path)
+            {
                 return kept.facts.clone();
             }
             let facts = Arc::new(read(&View::of(file)));
-            *last = Some(Kept { tree, path: file.path.clone(), facts: facts.clone() });
+            *last = Some(Kept {
+                tree,
+                path: file.path.clone(),
+                facts: facts.clone(),
+            });
             facts
         })
     }

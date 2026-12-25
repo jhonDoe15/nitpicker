@@ -18,7 +18,10 @@ pub struct Told {
 
 impl From<String> for Told {
     fn from(message: String) -> Told {
-        Told { message, data: Map::new() }
+        Told {
+            message,
+            data: Map::new(),
+        }
     }
 }
 
@@ -57,7 +60,9 @@ fn read<M: Into<Told>>(
         return Err(lost("outside the project"));
     }
     let path = project.join(relative).to_string_lossy().into_owned();
-    let Some(text) = read_text(Path::new(&path)) else { return Err(lost("cannot read")) };
+    let Some(text) = read_text(Path::new(&path)) else {
+        return Err(lost("cannot read"));
+    };
     if is_generated(&text) || !(check.concerned)(&text) {
         return Ok(Vec::new());
     }
@@ -79,7 +84,10 @@ fn read<M: Into<Told>>(
 pub fn each_file<M: Into<Told>>(command: &'static str, args: &[String], check: Check<M>) {
     let ListedProject { out, project, names } =
         ListedProject::read(command, args, |name| (check.considered)(name) && !is_test(name));
-    let read: Vec<_> = names.par_iter().map(|name| read(command, &project, name, &check)).collect();
+    let read: Vec<_> = names
+        .par_iter()
+        .map(|name| read(command, &project, name, &check))
+        .collect();
     let (mut findings, mut hand_backs) = (Vec::new(), Vec::new());
     for result in read {
         match result {

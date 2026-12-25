@@ -74,7 +74,8 @@ fn off(view: &View, call: u32) -> bool {
 
 fn on_a_socket(view: &View, call: u32) -> bool {
     let path = view.field(call, "function").map_or("", |function| view.text(function));
-    path.rsplit_once("::").is_some_and(|(owner, _)| SOCKETS.iter().any(|socket| owner.ends_with(socket)))
+    path.rsplit_once("::")
+        .is_some_and(|(owner, _)| SOCKETS.iter().any(|socket| owner.ends_with(socket)))
 }
 
 fn only_waits(view: &View, node: u32) -> bool {
@@ -93,7 +94,9 @@ fn select(view: &View, node: u32) -> bool {
 }
 
 fn futures(view: &View, select: u32) -> Vec<u32> {
-    let branches = view.below(select).filter(|branch| view.kind(*branch) == "select_branch");
+    let branches = view
+        .below(select)
+        .filter(|branch| view.kind(*branch) == "select_branch");
     let future = |branch: u32| view.field(branch, "future").or_else(|| view.field(branch, "pattern"));
     branches.filter_map(future).collect()
 }
@@ -146,8 +149,19 @@ pub struct Limits<'l, 'v, 'f> {
 
 impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
     pub fn of(view: &'v View<'f>, sites: &'l Sites<'v, 'f>, under: &'l Under) -> Self {
-        let Under { bindings, values, covered } = under;
-        Self { view, bindings, sites, values, covered, written: OnceCell::new() }
+        let Under {
+            bindings,
+            values,
+            covered,
+        } = under;
+        Self {
+            view,
+            bindings,
+            sites,
+            values,
+            covered,
+            written: OnceCell::new(),
+        }
     }
 
     fn on_another_client(&self, limit: u32, own: u32) -> bool {
@@ -167,7 +181,9 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
             let owner = view.field(call, "function").map_or("", |function| view.text(function));
             return LAYERS.iter().any(|layer| owner.ends_with(layer));
         }
-        let Some(name) = callee(view, call).filter(|name| named(name) && !OTHER.contains(name)) else { return false };
+        let Some(name) = callee(view, call).filter(|name| named(name) && !OTHER.contains(name)) else {
+            return false;
+        };
         if receiver(view, call).is_some() {
             return !off(view, call);
         }
@@ -193,7 +209,10 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
     }
 
     pub fn somewhere(&self, own: u32) -> bool {
-        self.written.get_or_init(|| self.all_written()).iter().any(|limit| self.reaches(*limit, own))
+        self.written
+            .get_or_init(|| self.all_written())
+            .iter()
+            .any(|limit| self.reaches(*limit, own))
     }
 
     pub fn beside(&self, flow: &Flow) -> bool {
@@ -203,7 +222,9 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
     }
 
     pub fn passed_on(&self, flow: &Flow) -> bool {
-        flow.given_to().into_iter().any(|(call, at)| !self.stays_unlimited_in(call, at))
+        flow.given_to()
+            .into_iter()
+            .any(|(call, at)| !self.stays_unlimited_in(call, at))
     }
 
     fn stays_unlimited_in(&self, call: u32, at: usize) -> bool {
@@ -211,14 +232,24 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
         let Some(name) = callee(view, call) else { return false };
         let functions = view.all().filter(|item| view.kind(*item) == "function_item");
         let mut same = functions.filter(|item| view.field(*item, "name").is_some_and(|own| view.text(own) == name));
-        let (Some(item), None) = (same.next(), same.next()) else { return false };
-        let taken = view.field(item, "parameters").map(|list| view.children(list)).unwrap_or_default();
+        let (Some(item), None) = (same.next(), same.next()) else {
+            return false;
+        };
+        let taken = view
+            .field(item, "parameters")
+            .map(|list| view.children(list))
+            .unwrap_or_default();
         let taken = taken.iter().filter(|one| view.kind(**one) == "parameter").nth(at);
-        let Some(taken) = taken.and_then(|one| view.field(*one, "pattern")).map(|one| view.text(one)) else {
+        let Some(taken) = taken
+            .and_then(|one| view.field(*one, "pattern"))
+            .map(|one| view.text(one))
+        else {
             return false;
         };
         let given = |call: u32| {
-            let named = arguments(view, call).into_iter().map(|given| view.text(given).trim_start_matches("&mut "));
+            let named = arguments(view, call)
+                .into_iter()
+                .map(|given| view.text(given).trim_start_matches("&mut "));
             !holds(view, call) && named.into_iter().any(|name| name == taken)
         };
         !waits_with_a_limit(view.text(item)) && !calls(view, item).into_iter().any(given)
@@ -239,19 +270,32 @@ impl Under {
     pub fn of(view: &View) -> Under {
         let bindings = view.bindings();
         let values = Values::of(view, &bindings);
-        let regions = view.all().flat_map(|node| limited(view, &bindings, &values, node)).collect();
+        let regions = view
+            .all()
+            .flat_map(|node| limited(view, &bindings, &values, node))
+            .collect();
         let covered = Covered::of(view, &bindings, &values, regions);
-        Under { bindings, values, covered }
+        Under {
+            bindings,
+            values,
+            covered,
+        }
     }
 }
 
 fn timer(view: &View, bindings: &Bindings, values: &Values, node: u32) -> bool {
     names_a_timer(view.text(node))
-        || view.below(node).filter_map(|name| bindings.resolve(name)).any(|binding| {
-            let kind = view.field(binding.holder, "type").map_or("", |kind| view.text(kind));
-            TIMERS.iter().any(|word| kind.contains(word))
-                || values.taken(binding.node).iter().any(|value| starts_a_timer(view, *value))
-        })
+        || view
+            .below(node)
+            .filter_map(|name| bindings.resolve(name))
+            .any(|binding| {
+                let kind = view.field(binding.holder, "type").map_or("", |kind| view.text(kind));
+                TIMERS.iter().any(|word| kind.contains(word))
+                    || values
+                        .taken(binding.node)
+                        .iter()
+                        .any(|value| starts_a_timer(view, *value))
+            })
 }
 
 pub fn may_limit(view: &View) -> bool {
@@ -269,11 +313,19 @@ fn limited(view: &View, bindings: &Bindings, values: &Values, node: u32) -> Vec<
     if select(view, node) {
         let futures = futures(view, node);
         let raced = futures.iter().any(timed);
-        return futures.into_iter().filter(|_| raced).map(|future| (future, Reach::Under)).collect();
+        return futures
+            .into_iter()
+            .filter(|_| raced)
+            .map(|future| (future, Reach::Under))
+            .collect();
     }
-    let Some(name) = callee(view, node).filter(|_| view.kind(node) == "call_expression") else { return Vec::new() };
+    let Some(name) = callee(view, node).filter(|_| view.kind(node) == "call_expression") else {
+        return Vec::new();
+    };
     let limit = waits_with_a_limit(name) && !off(view, node);
-    let awaited = view.parent(node).is_some_and(|outer| view.kind(outer) == "await_expression");
+    let awaited = view
+        .parent(node)
+        .is_some_and(|outer| view.kind(outer) == "await_expression");
     match receiver(view, node) {
         Some(on) if limit && !awaited => vec![(on, Reach::Chain)],
         _ if limit || RACES.contains(&name) && timed(&node) => vec![(node, Reach::Under)],

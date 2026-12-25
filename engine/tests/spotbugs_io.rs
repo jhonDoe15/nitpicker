@@ -6,7 +6,14 @@ fn rows(case: &str, patterns: &str, label: &str) -> Vec<(u64, String, String, u6
     let out = std::env::temp_dir().join(format!("nitpicker-{case}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(root)
-        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only", patterns, "--out"])
+        .args([
+            "--rules",
+            "_SpotBugs",
+            "--spotbugs-exact",
+            "--spotbugs-only",
+            patterns,
+            "--out",
+        ])
         .arg(&out)
         .status()
         .expect("engine runs");

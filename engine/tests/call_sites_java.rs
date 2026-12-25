@@ -13,7 +13,11 @@ fn facts_with(files: &[(&str, &str)], options: &[(&str, &str)]) -> Value {
         std::fs::create_dir_all(path.parent().expect("folder")).expect("folder");
         std::fs::write(path, text).expect("source");
     }
-    let names: Vec<&str> = files.iter().map(|(file, _)| *file).filter(|file| file.ends_with(".java")).collect();
+    let names: Vec<&str> = files
+        .iter()
+        .map(|(file, _)| *file)
+        .filter(|file| file.ends_with(".java"))
+        .collect();
     let list = work.join("files.txt");
     std::fs::write(&list, names.join("\n")).expect("file list");
     let out = work.join("calls.json");
@@ -36,12 +40,19 @@ fn facts(files: &[(&str, &str)]) -> Value {
 }
 
 fn function<'v>(facts: &'v Value, name: &str) -> &'v Value {
-    let found = facts["functions"].as_array().expect("functions").iter().find(|found| found["name"] == name);
+    let found = facts["functions"]
+        .as_array()
+        .expect("functions")
+        .iter()
+        .find(|found| found["name"] == name);
     found.unwrap_or_else(|| panic!("no function {name}: {facts:#}"))
 }
 
 fn reason(facts: &Value, name: &str) -> String {
-    function(facts, name)["incomplete"].as_str().unwrap_or("complete").to_string()
+    function(facts, name)["incomplete"]
+        .as_str()
+        .unwrap_or("complete")
+        .to_string()
 }
 
 #[test]
@@ -76,7 +87,10 @@ fn gives_the_constants_and_derived_values_each_call_passes() {
     let calls = offset["calls"].as_array().expect("calls");
     let constant = |value: &str| json!({ "kind": "constant", "value": value });
     let opaque = json!({ "kind": "opaque" });
-    assert_eq!(calls[0]["args"], json!([constant("0"), constant("\"x\""), constant("Mode.FAST")]));
+    assert_eq!(
+        calls[0]["args"],
+        json!([constant("0"), constant("\"x\""), constant("Mode.FAST")])
+    );
     assert_eq!(calls[1]["args"], json!([constant("-5"), opaque, constant("null")]));
     assert_eq!(calls[2]["args"][0], opaque);
     assert_eq!(calls[2]["args"][1], opaque);
@@ -105,10 +119,16 @@ fn says_what_each_caller_does_with_the_result() {
     let uses: Vec<Value> = calls.iter().map(|call| call["uses"].clone()).collect();
     assert_eq!(uses[0], json!([]));
     assert_eq!(uses[1], json!([{ "kind": "check", "against": "null" }]));
-    assert_eq!(uses[2], json!([{ "kind": "method", "name": "length", "constants": [] }]));
+    assert_eq!(
+        uses[2],
+        json!([{ "kind": "method", "name": "length", "constants": [] }])
+    );
     assert_eq!(uses[3][0]["kind"], "passed");
     assert_eq!(uses[3][0]["into"], "add");
-    assert_eq!(uses[4], json!([{ "kind": "method", "name": "isEmpty", "constants": [] }]));
+    assert_eq!(
+        uses[4],
+        json!([{ "kind": "method", "name": "isEmpty", "constants": [] }])
+    );
     assert_eq!(uses[5], json!([{ "kind": "returned" }]));
 }
 
@@ -128,8 +148,14 @@ fn says_what_a_handler_around_the_call_does() {
          }\n",
     )]);
     let calls = function(&facts, "A.load")["calls"].as_array().expect("calls").clone();
-    assert_eq!(calls[0]["catch"], json!({ "only": true, "substitute": null, "rethrows": false, "other": true }));
-    assert_eq!(calls[1]["catch"], json!({ "only": true, "substitute": null, "rethrows": true, "other": false }));
+    assert_eq!(
+        calls[0]["catch"],
+        json!({ "only": true, "substitute": null, "rethrows": false, "other": true })
+    );
+    assert_eq!(
+        calls[1]["catch"],
+        json!({ "only": true, "substitute": null, "rethrows": true, "other": false })
+    );
 }
 
 #[test]
@@ -202,7 +228,10 @@ fn published_and_unread_sources_leave_callers_unknown() {
     assert_eq!(reason(&facts, "A.hidden"), "complete");
     assert_eq!(reason(&facts, "A.xml"), "named in another file");
     let broken = facts_with(
-        &[("a/A.java", "package a;\nclass A { static void f() {} }\n"), ("a/B.java", "class B { void g() { A.f( }")],
+        &[
+            ("a/A.java", "package a;\nclass A { static void f() {} }\n"),
+            ("a/B.java", "class B { void g() { A.f( }"),
+        ],
         &[],
     );
     assert_eq!(reason(&broken, "A.f"), "named by a file that was not read");
@@ -226,11 +255,21 @@ fn lists_library_members_called_and_built() {
         .iter()
         .map(|call| {
             (
-                format!("{}.{}", call["package"].as_str().unwrap_or(""), call["member"].as_str().unwrap_or("")),
+                format!(
+                    "{}.{}",
+                    call["package"].as_str().unwrap_or(""),
+                    call["member"].as_str().unwrap_or("")
+                ),
                 call["constructs"] == true,
             )
         })
         .collect();
-    assert!(listed.contains(&("java.util.ArrayList".to_string(), true)), "{listed:?}");
-    assert!(listed.contains(&("java.lang.String.valueOf".to_string(), false)), "{listed:?}");
+    assert!(
+        listed.contains(&("java.util.ArrayList".to_string(), true)),
+        "{listed:?}"
+    );
+    assert!(
+        listed.contains(&("java.lang.String.valueOf".to_string(), false)),
+        "{listed:?}"
+    );
 }

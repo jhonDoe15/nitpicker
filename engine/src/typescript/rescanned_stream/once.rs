@@ -24,7 +24,9 @@ fn removes(sources: &Sources, call: &CallExpression, handler: NodeId) -> bool {
 /// Whether the handler takes itself off, itself or through a function that it calls.
 fn takes_itself_off(sources: &Sources, handler: NodeId, body: Span, depth: usize) -> bool {
     sources.nodes.within(body).any(|(id, kind)| {
-        let AstKind::CallExpression(call) = kind else { return false };
+        let AstKind::CallExpression(call) = kind else {
+            return false;
+        };
         let takes = removes(sources, call, handler)
             || depth == 0
                 && sources
@@ -47,15 +49,19 @@ fn statements<'b>(sources: &Sources<'b>, handler: NodeId) -> &'b [Statement<'b>]
 /// The names that the handler leaves on, each with the value it has then: `if (done) return;` or `if (!open) return;`.
 fn flags<'b>(sources: &Sources<'b>, handler: NodeId) -> Vec<(&'b str, bool)> {
     let tested = statements(sources, handler).iter().filter_map(|statement| {
-        let Statement::IfStatement(branch) = statement else { return None };
+        let Statement::IfStatement(branch) = statement else {
+            return None;
+        };
         let (test, leaves_on) = match branch.test.get_inner_expression() {
             Expression::UnaryExpression(not) if not.operator == UnaryOperator::LogicalNot => (&not.argument, false),
             test => (test, true),
         };
         let test = test.get_inner_expression();
         let named = matches!(test, Expression::Identifier(_) | Expression::StaticMemberExpression(_));
-        let leaves =
-            sources.nodes.within(branch.consequent.span()).any(|(_, kind)| matches!(kind, AstKind::ReturnStatement(_)));
+        let leaves = sources
+            .nodes
+            .within(branch.consequent.span())
+            .any(|(_, kind)| matches!(kind, AstKind::ReturnStatement(_)));
         (named && leaves).then(|| (sources.nodes.text(test.span()), leaves_on))
     });
     tested.collect()
@@ -71,7 +77,9 @@ fn answers(sources: &Sources, block: Span) -> bool {
     };
     let parsed = |span: Span| {
         sources.nodes.within(span).any(|(_, kind)| {
-            let AstKind::IdentifierReference(name) = kind else { return false };
+            let AstKind::IdentifierReference(name) = kind else {
+                return false;
+            };
             sources.nodes.initializer(name).is_some_and(|made| parses(made.span()))
         })
     };
@@ -84,7 +92,11 @@ fn answers(sources: &Sources, block: Span) -> bool {
 /// Whether a block fails, or closes without an answer, so that setting a flag in it is about an error.
 fn fails(sources: &Sources, id: NodeId, body: Span) -> bool {
     let nodes = sources.nodes.semantic.nodes();
-    let inside = || nodes.ancestor_ids(id).take_while(|above| body.contains_inclusive(nodes.kind(*above).span()));
+    let inside = || {
+        nodes
+            .ancestor_ids(id)
+            .take_while(|above| body.contains_inclusive(nodes.kind(*above).span()))
+    };
     let in_catch = inside().any(|above| matches!(nodes.kind(above), AstKind::CatchClause(_)));
     let block = inside().find(|above| matches!(nodes.kind(*above), AstKind::BlockStatement(_)));
     in_catch
@@ -103,15 +115,25 @@ fn fails(sources: &Sources, id: NodeId, body: Span) -> bool {
 fn settles(sources: &Sources, handler: NodeId) -> bool {
     let (flags, body) = (flags(sources, handler), sources.kind(handler).span());
     sources.nodes.within(body).any(|(id, kind)| {
-        let AstKind::AssignmentExpression(set) = kind else { return false };
-        let Expression::BooleanLiteral(literal) = set.right.get_inner_expression() else { return false };
+        let AstKind::AssignmentExpression(set) = kind else {
+            return false;
+        };
+        let Expression::BooleanLiteral(literal) = set.right.get_inner_expression() else {
+            return false;
+        };
         flags.contains(&(sources.nodes.text(set.left.span()), literal.value)) && !fails(sources, id, body)
     })
 }
 
 pub fn waits_for_one(sources: &Sources, add: &Add) -> bool {
-    let Some(handler) = sources.function_around(add.id) else { return false };
-    let once = sources.index.listeners.get(&handler).is_some_and(|found| found.iter().all(|listener| listener.once));
+    let Some(handler) = sources.function_around(add.id) else {
+        return false;
+    };
+    let once = sources
+        .index
+        .listeners
+        .get(&handler)
+        .is_some_and(|found| found.iter().all(|listener| listener.once));
     once || takes_itself_off(sources, handler, sources.kind(handler).span(), 0) || settles(sources, handler)
 }
 
@@ -119,15 +141,21 @@ const MANY: [&str; 4] = ["split", "forEach", "map", "matchAll"];
 
 /// `child.kill()` or `socket.end()` whenever a line is read.
 fn closes(statement: &Statement) -> bool {
-    let Statement::ExpressionStatement(stated) = statement else { return false };
-    let Expression::CallExpression(call) = stated.expression.get_inner_expression() else { return false };
+    let Statement::ExpressionStatement(stated) = statement else {
+        return false;
+    };
+    let Expression::CallExpression(call) = stated.expression.get_inner_expression() else {
+        return false;
+    };
     method(call).is_some_and(|(name, _)| ENDS.contains(&name))
 }
 
 /// Whether the handler takes one line and no more: it empties the kept text or closes the source, nothing in it goes
 /// round, and no function that it calls reads that text.
 pub fn takes_one_line(sources: &Sources, add: &Add) -> bool {
-    let Some(handler) = sources.function_around(add.id) else { return false };
+    let Some(handler) = sources.function_around(add.id) else {
+        return false;
+    };
     let body = sources.kind(handler).span();
     let empties = sources.index.assignments.iter().any(|set| {
         body.contains_inclusive(set.span)

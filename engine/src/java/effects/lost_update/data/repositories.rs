@@ -43,8 +43,12 @@ const COMPARISONS: &[&str] = &[
     "IsTrue",
     "IsFalse",
 ];
-const CONTAINERS: &[&str] =
-    &["java/util/", "org/springframework/data/domain/", "java/lang/Iterable", "java/lang/Object"];
+const CONTAINERS: &[&str] = &[
+    "java/util/",
+    "org/springframework/data/domain/",
+    "java/lang/Iterable",
+    "java/lang/Object",
+];
 
 pub fn lock_mode(mode: Option<&str>) -> Lock {
     match mode {
@@ -69,21 +73,32 @@ fn split_and(text: &str) -> Vec<&str> {
 }
 
 fn derived(name: &str, arguments: &[Value]) -> Option<Keys> {
-    let known = ["find", "get", "read", "query", "search", "stream"].iter().any(|start| name.starts_with(start));
+    let known = ["find", "get", "read", "query", "search", "stream"]
+        .iter()
+        .any(|start| name.starts_with(start));
     let at = name.find("By").filter(|_| known)?;
     let conditions = name[at + 2..].split("OrderBy").next().unwrap_or_default();
     let (mut keys, mut next) = (Keys::new(), 0);
     if conditions.contains("Or")
-        && conditions.split("Or").nth(1).is_some_and(|rest| rest.starts_with(char::is_uppercase))
+        && conditions
+            .split("Or")
+            .nth(1)
+            .is_some_and(|rest| rest.starts_with(char::is_uppercase))
     {
         return Some(keys);
     }
     for part in split_and(conditions) {
-        if COMPARISONS.iter().any(|end| part.ends_with(end) && part.len() > end.len()) {
+        if COMPARISONS
+            .iter()
+            .any(|end| part.ends_with(end) && part.len() > end.len())
+        {
             return Some(keys);
         }
-        let bare =
-            ENDINGS.iter().find_map(|end| part.strip_suffix(end)).filter(|bare| !bare.is_empty()).unwrap_or(part);
+        let bare = ENDINGS
+            .iter()
+            .find_map(|end| part.strip_suffix(end))
+            .filter(|bare| !bare.is_empty())
+            .unwrap_or(part);
         keys.push((names::plain(bare), arguments.get(next)?.clone()));
         next += 1;
     }
@@ -101,7 +116,9 @@ fn result(member: &Member, method: Option<&Method>, entity: &str) -> Result {
     if entities::number(returned) {
         return Result::Number;
     }
-    let Some(class) = object_name(returned) else { return Result::Other };
+    let Some(class) = object_name(returned) else {
+        return Result::Other;
+    };
     if class == entity {
         return Result::Rows;
     }
@@ -112,7 +129,13 @@ fn result(member: &Member, method: Option<&Method>, entity: &str) -> Result {
     match signature {
         None => Result::Rows,
         Some(text) if text.contains(&format!("L{entity};")) || text.contains("TT;") => Result::Rows,
-        Some(text) if ["Integer;", "Long;", "BigDecimal;"].iter().any(|number| text.contains(number)) => Result::Number,
+        Some(text)
+            if ["Integer;", "Long;", "BigDecimal;"]
+                .iter()
+                .any(|number| text.contains(number)) =>
+        {
+            Result::Number
+        }
         Some(_) => Result::Other,
     }
 }
@@ -121,7 +144,11 @@ impl Walk<'_> {
     pub fn repository_library(&self, repository: &str, entity: &str) -> Option<Library> {
         let ancestors = self.program().index.ancestors(repository);
         let mongo = ancestors.order.iter().any(|name| name.starts_with(MONGO));
-        if mongo { Some(Library::Mongo) } else { self.world.tables.library(entity) }
+        if mongo {
+            Some(Library::Mongo)
+        } else {
+            self.world.tables.library(entity)
+        }
     }
 
     fn declared_query(&self, member: &Member) -> Option<(Arc<crate::java::effects::classes::store::Loaded>, usize)> {
@@ -150,7 +177,10 @@ impl Walk<'_> {
         if let (Some(method), Some(query)) = (method, query.filter(|_| library == Library::Jpa)) {
             let native =
                 native.is_some() || annotations::value(Some(query), "nativeQuery") == Some(&Element::Boolean(true));
-            let text = annotations::strings(Some(query), "value").into_iter().next().unwrap_or_default();
+            let text = annotations::strings(Some(query), "value")
+                .into_iter()
+                .next()
+                .unwrap_or_default();
             let bind = |name: &str| bound(method, arguments, name);
             let kind = result(member, Some(method), &entity);
             let source = Source {
@@ -171,7 +201,9 @@ impl Walk<'_> {
             return Some(self.make(None));
         }
         let rows = matches!(result(member, method, &entity), Result::Rows);
-        let keys = self.derived_keys(member, method.is_some(), arguments, &entity).filter(|_| rows);
+        let keys = self
+            .derived_keys(member, method.is_some(), arguments, &entity)
+            .filter(|_| rows);
         let Some(keys) = keys else { return Some(self.make(None)) };
         let read = self.read(library, Some(&entity), &entity, keys);
         Some(self.add_read(read, lock))
@@ -188,7 +220,11 @@ impl Walk<'_> {
             member.name.starts_with("find").then(Keys::new)
         };
         let unseen = declared && keys.is_none();
-        if unseen && !["count", "exists", "delete", "remove"].iter().any(|start| member.name.starts_with(start)) {
+        if unseen
+            && !["count", "exists", "delete", "remove"]
+                .iter()
+                .any(|start| member.name.starts_with(start))
+        {
             self.locked = true;
         }
         keys
@@ -208,7 +244,10 @@ mod tests {
     fn keys_of_a_derived_query() {
         let of = |names: &[&str]| Some(names.iter().map(ToString::to_string).collect::<Vec<_>>());
         assert_eq!(columns("findByUserId"), of(&["userid"]));
-        assert_eq!(columns("findFirstByUserIdAndKindOrderByCreatedAtDesc"), of(&["userid", "kind"]));
+        assert_eq!(
+            columns("findFirstByUserIdAndKindOrderByCreatedAtDesc"),
+            of(&["userid", "kind"])
+        );
         assert_eq!(columns("findByAndroidId"), of(&["androidid"]));
         assert_eq!(columns("findByUserIdOrKind"), of(&[]));
         assert_eq!(columns("findByUserIdAndPointsGreaterThan"), of(&["userid"]));

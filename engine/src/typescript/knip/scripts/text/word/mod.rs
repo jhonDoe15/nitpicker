@@ -104,7 +104,15 @@ pub(super) fn word(chars: &[char], start: usize) -> Option<(Word, usize)> {
         return None;
     }
     let text: String = chars[start..index].iter().collect();
-    Some((Word { text, value, scripts, assign: scan.operator() }, index))
+    Some((
+        Word {
+            text,
+            value,
+            scripts,
+            assign: scan.operator(),
+        },
+        index,
+    ))
 }
 
 /// The last character of the value unbash notes after the quote, escape or expansion at `chars[start..end]`, which
@@ -196,9 +204,12 @@ fn expansion(chars: &[char], start: usize, quoted: bool, scripts: &mut Vec<Strin
     let rest = &chars[start + 1..];
     match rest.first() {
         None => Some(1),
-        Some(c) if c.is_ascii_alphabetic() || *c == '_' => {
-            Some(1 + rest.iter().take_while(|c| c.is_ascii_alphanumeric() || **c == '_').count())
-        }
+        Some(c) if c.is_ascii_alphabetic() || *c == '_' => Some(
+            1 + rest
+                .iter()
+                .take_while(|c| c.is_ascii_alphanumeric() || **c == '_')
+                .count(),
+        ),
         Some(c) if c.is_ascii_digit() || matches!(c, '@' | '?' | '$' | '#' | '-' | '!' | '*') => Some(2),
         Some(' ' | '\t' | '\n' | ';' | '&' | '|' | ')') if !quoted => Some(1),
         Some('"' | '\'') if quoted => Some(1),

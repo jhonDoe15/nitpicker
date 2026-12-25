@@ -1,9 +1,9 @@
 //! A component or hook read statement by statement: what its names hold, and what makes it fetch for a row.
-use crate::typescript::rules::support::nodes::is_hook_name;
 use super::fetch::{is_query_hook, requested, sent_by_project};
 use super::find::{Body, Callable, Module, resolve};
 use super::render::{few, written};
 use super::value::{Bound, Env, Value, bound, eval, key_name};
+use crate::typescript::rules::support::nodes::is_hook_name;
 use oxc_ast::ast::{Argument, BindingPattern, CallExpression, Expression, Statement, VariableDeclarator};
 use std::collections::HashMap;
 
@@ -57,11 +57,22 @@ pub struct Frame<'m, 'b, 'a> {
 
 impl<'m, 'b, 'a> Frame<'m, 'b, 'a> {
     pub fn new(module: Module<'b, 'a>, owner: &'m str, env: Env, row: bool) -> Self {
-        Frame { module, owner, env, row, guarded: false, hit: None }
+        Frame {
+            module,
+            owner,
+            env,
+            row,
+            guarded: false,
+            hit: None,
+        }
     }
 
     pub fn found(&mut self, hit: Option<Hit>) {
-        if self.hit.as_ref().is_none_or(|known| !known.sent && hit.as_ref().is_some_and(|hit| hit.sent)) {
+        if self
+            .hit
+            .as_ref()
+            .is_none_or(|known| !known.sent && hit.as_ref().is_some_and(|hit| hit.sent))
+        {
             self.hit = hit;
         }
     }
@@ -111,7 +122,10 @@ pub fn bind_parameters(env: &mut Env, callable: Callable, given: &[Bound]) {
 
 impl Walk {
     pub fn of(root: &str) -> Self {
-        Walk { root: root.to_string(), ..Walk::default() }
+        Walk {
+            root: root.to_string(),
+            ..Walk::default()
+        }
     }
 
     pub fn body(&mut self, frame: &mut Frame, body: Body) {
@@ -198,7 +212,9 @@ impl Walk {
 
     /// When the call is a hook other than `useMemo`: whether it fetches. A row's frame keeps the fetch it finds.
     pub fn hook(&mut self, frame: &mut Frame, call: &CallExpression) -> Option<bool> {
-        let Expression::Identifier(callee) = call.callee.get_inner_expression() else { return None };
+        let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
+            return None;
+        };
         let name = callee.name.as_str();
         if !is_hook_name(name) || name == "useMemo" {
             return None;
@@ -206,7 +222,14 @@ impl Walk {
         if is_query_hook(frame.module, name) {
             if let Some((path, sent)) = requested(frame.module, &frame.env, call).filter(|_| frame.row) {
                 let owner = frame.owner.to_string();
-                let hit = Hit { path, sent, hook: name.to_string(), component: owner, row: String::new(), at: 0 };
+                let hit = Hit {
+                    path,
+                    sent,
+                    hook: name.to_string(),
+                    component: owner,
+                    row: String::new(),
+                    at: 0,
+                };
                 frame.found(Some(hit));
             }
             return Some(true);
@@ -223,7 +246,11 @@ impl Walk {
             hit.sent = sent_by_project(frame.module, &written);
         }
         let fetches = data || hit.is_some();
-        frame.found(hit.map(|hit| Hit { component: frame.owner.to_string(), hook: name.to_string(), ..hit }));
+        frame.found(hit.map(|hit| Hit {
+            component: frame.owner.to_string(),
+            hook: name.to_string(),
+            ..hit
+        }));
         Some(fetches)
     }
 
@@ -269,22 +296,28 @@ fn returns(statement: &Statement) -> bool {
     match statement {
         Statement::ReturnStatement(_) | Statement::ThrowStatement(_) => true,
         Statement::BlockStatement(block) => block.body.iter().any(returns),
-        Statement::IfStatement(branch) => {
-            returns(&branch.consequent) || branch.alternate.as_ref().is_some_and(returns)
-        }
+        Statement::IfStatement(branch) => returns(&branch.consequent) || branch.alternate.as_ref().is_some_and(returns),
         _ => false,
     }
 }
 
 /// What a `useMemo` callback that is one expression holds.
 fn memoized(env: &Env, call: &CallExpression) -> Option<Value> {
-    let Expression::Identifier(callee) = call.callee.get_inner_expression() else { return None };
+    let Expression::Identifier(callee) = call.callee.get_inner_expression() else {
+        return None;
+    };
     if callee.name != "useMemo" {
         return None;
     }
-    let Expression::ArrowFunctionExpression(arrow) = call.arguments.first()?.as_expression()? else { return None };
-    Some(arrow.get_expression().map_or_else(Value::other, |expression| match expression.get_inner_expression() {
-        Expression::ArrayExpression(array) if written(array) => Value::default(),
-        other => eval(env, other),
-    }))
+    let Expression::ArrowFunctionExpression(arrow) = call.arguments.first()?.as_expression()? else {
+        return None;
+    };
+    Some(
+        arrow
+            .get_expression()
+            .map_or_else(Value::other, |expression| match expression.get_inner_expression() {
+                Expression::ArrayExpression(array) if written(array) => Value::default(),
+                other => eval(env, other),
+            }),
+    )
 }

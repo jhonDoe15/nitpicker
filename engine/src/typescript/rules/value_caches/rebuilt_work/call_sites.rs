@@ -14,7 +14,9 @@ fn method_calls(method: Node<'_>) -> Vec<Node<'_>> {
         .filter(|node| {
             node.is("CallExpression")
                 && node.node("callee").is_some_and(|callee| {
-                    callee.is("MemberExpression") && callee.node("object").is_some_and(|object| object.is("ThisExpression")) && name_of(callee.node("property")) == name
+                    callee.is("MemberExpression")
+                        && callee.node("object").is_some_and(|object| object.is("ThisExpression"))
+                        && name_of(callee.node("property")) == name
                 })
         })
         .collect()
@@ -25,11 +27,17 @@ fn function_binding(function: Node) -> Option<Node> {
         return function.node("id");
     }
     let parent = function.parent()?;
-    if parent.is("VariableDeclarator") { parent.node("id").filter(|id| id.is("Identifier")) } else { None }
+    if parent.is("VariableDeclarator") {
+        parent.node("id").filter(|id| id.is("Identifier"))
+    } else {
+        None
+    }
 }
 
 fn function_calls<'v>(scopes: &Scopes<'_, 'v>, binding: Node<'v>) -> Vec<Node<'v>> {
-    let Some(symbol) = variable_of(scopes, binding) else { return Vec::new() };
+    let Some(symbol) = variable_of(scopes, binding) else {
+        return Vec::new();
+    };
     scopes
         .references(symbol)
         .into_iter()
@@ -41,10 +49,14 @@ fn function_calls<'v>(scopes: &Scopes<'_, 'v>, binding: Node<'v>) -> Vec<Node<'v
 }
 
 fn calls_of<'v>(scopes: &Scopes<'_, 'v>, function: Node<'v>) -> Vec<Node<'v>> {
-    if let Some(parent) = function.parent().filter(|parent| parent.is("MethodDefinition") && parent.node("value") == Some(function) && !parent.flag("static")) {
+    if let Some(parent) = function.parent().filter(|parent| {
+        parent.is("MethodDefinition") && parent.node("value") == Some(function) && !parent.flag("static")
+    }) {
         return method_calls(parent);
     }
-    function_binding(function).map(|binding| function_calls(scopes, binding)).unwrap_or_default()
+    function_binding(function)
+        .map(|binding| function_calls(scopes, binding))
+        .unwrap_or_default()
 }
 
 /// `calledRepeatedly`.

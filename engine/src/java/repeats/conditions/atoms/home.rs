@@ -18,7 +18,10 @@ impl Reader<'_> {
         (held.kind() == "return_statement").then_some(())?;
         let body = parent(held).filter(|block| block.kind() == "block")?;
         let mut cursor = body.walk();
-        let statements = body.named_children(&mut cursor).filter(|child| !child.is_extra()).count();
+        let statements = body
+            .named_children(&mut cursor)
+            .filter(|child| !child.is_extra())
+            .count();
         let method = parent(body).filter(|held| held.kind() == "method_declaration" && statements == 1)?;
         let parameters = method.child_by_field_name("parameters")?;
         let name = method.child_by_field_name("name")?;
@@ -32,7 +35,9 @@ impl Reader<'_> {
 
     fn reach(&self, method: Node) -> Reach {
         let mut cursor = method.walk();
-        let modifiers = method.named_children(&mut cursor).find(|child| child.kind() == "modifiers");
+        let modifiers = method
+            .named_children(&mut cursor)
+            .find(|child| child.kind() == "modifiers");
         let written = modifiers.map(|held| self.file.text_of(held)).unwrap_or_default();
         let has = |word: &str| written.split_whitespace().any(|part| part == word);
         let in_interface = parent(method).is_some_and(|body| body.kind() == "interface_body");

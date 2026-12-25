@@ -40,7 +40,15 @@ impl std::hash::Hash for Node<'_> {
 impl std::fmt::Debug for Node<'_> {
     fn fmt(&self, out: &mut std::fmt::Formatter) -> std::fmt::Result {
         let (start, end) = (self.start_position(), self.end_position());
-        write!(out, "{{Node {} ({}, {}) - ({}, {})}}", self.kind(), start.row, start.column, end.row, end.column)
+        write!(
+            out,
+            "{{Node {} ({}, {}) - ({}, {})}}",
+            self.kind(),
+            start.row,
+            start.column,
+            end.row,
+            end.column
+        )
     }
 }
 
@@ -132,7 +140,10 @@ impl<'t> Node<'t> {
     }
 
     fn point(&self, row: u32, byte: u32) -> Point {
-        Point { row: row as usize, column: (byte - self.tree.rows[row as usize]) as usize }
+        Point {
+            row: row as usize,
+            column: (byte - self.tree.rows[row as usize]) as usize,
+        }
     }
 
     #[inline]
@@ -147,7 +158,12 @@ impl<'t> Node<'t> {
 
     pub fn range(&self) -> Range {
         let (start_point, end_point) = (self.start_position(), self.end_position());
-        Range { start_byte: self.start_byte(), end_byte: self.end_byte(), start_point, end_point }
+        Range {
+            start_byte: self.start_byte(),
+            end_byte: self.end_byte(),
+            start_point,
+            end_point,
+        }
     }
 
     pub fn utf8_text<'a>(&self, source: &'a [u8]) -> Result<&'a str, std::str::Utf8Error> {
@@ -271,7 +287,11 @@ impl<'t> Node<'t> {
         let mut out = format!("({missing}{}", self.kind());
         for child in self.each().filter(|child| child.is_named() || child.is_missing()) {
             let field = self.tree.grammar.field(child.entry().field);
-            let label = if field.is_empty() { String::new() } else { format!("{field}: ") };
+            let label = if field.is_empty() {
+                String::new()
+            } else {
+                format!("{field}: ")
+            };
             out.push_str(&format!(" {label}{}", child.to_sexp()));
         }
         out.push(')');

@@ -14,10 +14,13 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use table::{DATABASE, REMOTE};
 
-const OBJECT_METHODS: &[&str] =
-    &["toString", "hashCode", "equals", "getClass", "<init>", "<clinit>", "close", "finalize"];
-const CLIENT_TYPES: &[&str] =
-    &["Lorg/springframework/cloud/openfeign/FeignClient;", "Lorg/springframework/web/service/annotation/HttpExchange;"];
+const OBJECT_METHODS: &[&str] = &[
+    "toString", "hashCode", "equals", "getClass", "<init>", "<clinit>", "close", "finalize",
+];
+const CLIENT_TYPES: &[&str] = &[
+    "Lorg/springframework/cloud/openfeign/FeignClient;",
+    "Lorg/springframework/web/service/annotation/HttpExchange;",
+];
 const MAPPER: &str = "Lorg/apache/ibatis/annotations/Mapper;";
 const CLIENT_METHODS: &[&str] = &[
     "Lfeign/RequestLine;",
@@ -60,7 +63,10 @@ pub struct Kinds {
 
 /// The internal name of the first argument of a method descriptor when it is a class type.
 pub fn first_object_argument(desc: &str) -> Option<&str> {
-    descriptor::arguments(desc).first()?.strip_prefix('L')?.strip_suffix(';')
+    descriptor::arguments(desc)
+        .first()?
+        .strip_prefix('L')?
+        .strip_suffix(';')
 }
 
 pub fn annotated(method: &Method, descs: &[&str]) -> bool {
@@ -73,7 +79,10 @@ pub fn annotated(method: &Method, descs: &[&str]) -> bool {
 
 impl Kinds {
     pub fn new(index: Rc<ClassIndex>) -> Kinds {
-        Kinds { index, cache: RefCell::default() }
+        Kinds {
+            index,
+            cache: RefCell::default(),
+        }
     }
 
     /// `Kinds.direct`: database, remote or message when the call itself is I/O.
@@ -98,18 +107,22 @@ impl Kinds {
     /// Whether values of the type are clients: the table lists it, or a framework implements it.
     pub fn is_client(&self, kind: &str) -> bool {
         let header = self.index.header(kind);
-        table::entries().iter().any(|entry| self.index.is_subtype(kind, &entry.owner))
+        table::entries()
+            .iter()
+            .any(|entry| self.index.is_subtype(kind, &entry.owner))
             || header.annotated(MAPPER)
             || CLIENT_TYPES.iter().any(|client| header.annotated(client))
     }
 
     pub fn is_repository(&self, owner: &str) -> bool {
-        self.index.is_subtype(owner, "org/springframework/data/repository/Repository")
+        self.index
+            .is_subtype(owner, "org/springframework/data/repository/Repository")
     }
 
     fn resolve(&self, owner: &str, name: &str, desc: &str) -> Option<&'static str> {
-        let listed =
-            table::entries().iter().find(|entry| entry.matches(name) && self.index.is_subtype(owner, &entry.owner));
+        let listed = table::entries()
+            .iter()
+            .find(|entry| entry.matches(name) && self.index.is_subtype(owner, &entry.owner));
         listed
             .map(|entry| entry.kind)
             .or_else(|| self.declarative_client(owner, name, desc))
@@ -122,8 +135,9 @@ impl Kinds {
             return None;
         }
         let receiver = first_object_argument(desc)?;
-        let listed =
-            table::entries().iter().find(|entry| entry.allows(name) && self.index.is_subtype(receiver, &entry.owner));
+        let listed = table::entries()
+            .iter()
+            .find(|entry| entry.allows(name) && self.index.is_subtype(receiver, &entry.owner));
         listed.map(|entry| entry.kind)
     }
 
@@ -141,7 +155,11 @@ impl Kinds {
             return Some(DATABASE);
         }
         let node = self.index.library(owner)?;
-        let method = node.class()?.methods.iter().find(|method| &*method.name == name && &*method.desc == desc)?;
+        let method = node
+            .class()?
+            .methods
+            .iter()
+            .find(|method| &*method.name == name && &*method.desc == desc)?;
         annotated(method, CLIENT_METHODS).then_some(REMOTE)
     }
 }

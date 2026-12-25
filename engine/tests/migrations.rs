@@ -5,10 +5,7 @@ use support::{ORDERS, POM, added, changed, found, not_null};
 #[test]
 fn a_required_column_without_a_default_fails_on_rows() {
     assert_eq!(
-        added(
-            "plain",
-            "ALTER TABLE orders ADD COLUMN region text NOT NULL;\n"
-        ),
+        added("plain", "ALTER TABLE orders ADD COLUMN region text NOT NULL;\n"),
         not_null(1)
     );
     let several = "-- note\nALTER TABLE ONLY public.orders\n  ADD COLUMN a numeric(10, 2) DEFAULT 0,\n\
@@ -33,19 +30,13 @@ fn a_column_with_a_value_for_every_row_is_silent() {
             "default",
             "ALTER TABLE orders ADD COLUMN region text NOT NULL DEFAULT 'none';",
         ),
-        (
-            "serial",
-            "ALTER TABLE orders ADD COLUMN number bigserial NOT NULL;",
-        ),
+        ("serial", "ALTER TABLE orders ADD COLUMN number bigserial NOT NULL;"),
         (
             "generated",
             "ALTER TABLE orders ADD COLUMN n int GENERATED ALWAYS AS IDENTITY NOT NULL;",
         ),
         ("nullable", "ALTER TABLE orders ADD COLUMN region text;"),
-        (
-            "existing",
-            "ALTER TABLE orders ALTER COLUMN status SET NOT NULL;",
-        ),
+        ("existing", "ALTER TABLE orders ALTER COLUMN status SET NOT NULL;"),
         (
             "filled",
             "ALTER TABLE orders ADD COLUMN r text;\nUPDATE orders SET r = 'a';\n\
@@ -64,10 +55,7 @@ fn a_column_with_a_value_for_every_row_is_silent() {
             "new-table",
             "CREATE TABLE items (id int);\nALTER TABLE items ADD COLUMN r text NOT NULL;",
         ),
-        (
-            "unknown-table",
-            "ALTER TABLE elsewhere ADD COLUMN r text NOT NULL;",
-        ),
+        ("unknown-table", "ALTER TABLE elsewhere ADD COLUMN r text NOT NULL;"),
         (
             "text",
             "SELECT 'ALTER TABLE orders ADD COLUMN r text NOT NULL';\n\
@@ -85,10 +73,7 @@ fn other_databases_and_old_migrations_are_silent() {
         "ALTER TABLE orders ADD COLUMN r text NOT NULL;\n",
     );
     let mysql = ("pom.xml", "<artifactId>mysql-connector-j</artifactId>");
-    assert_eq!(
-        found("mysql", &[mysql, ORDERS], &[mysql, ORDERS, required]),
-        Vec::new()
-    );
+    assert_eq!(found("mysql", &[mysql, ORDERS], &[mysql, ORDERS, required]), Vec::new());
     assert_eq!(found("unknown", &[ORDERS], &[ORDERS, required]), Vec::new());
     assert_eq!(
         found("old", &[POM, ORDERS, required], &[POM, ORDERS, required]),
@@ -106,10 +91,7 @@ fn an_edited_renamed_or_deleted_migration_is_reported() {
     let renamed = ("db/migration/V3__orders.sql", ORDERS.1);
     assert_eq!(found("rename", &[ORDERS], &[renamed]), changed(ORDERS.0, 1));
     let other = ("db/migration/V2__other.sql", "SELECT 1;\n");
-    assert_eq!(
-        found("delete", &[ORDERS, other], &[other]),
-        changed(ORDERS.0, 1)
-    );
+    assert_eq!(found("delete", &[ORDERS, other], &[other]), changed(ORDERS.0, 1));
 }
 
 #[test]
@@ -126,10 +108,7 @@ fn a_change_the_runner_does_not_see_is_silent() {
         ("db/migration/R__view.sql", "SELECT 1;"),
         ("db/migration/R__view.sql", "SELECT 2;"),
     ];
-    assert_eq!(
-        found("repeatable", &repeatable[..1], &repeatable[1..]),
-        Vec::new()
-    );
+    assert_eq!(found("repeatable", &repeatable[..1], &repeatable[1..]), Vec::new());
     let tests = [
         ("src/test/resources/db/migration/V1__a.sql", "SELECT 1;"),
         ("src/test/resources/db/migration/V1__a.sql", "SELECT 2;"),
@@ -156,10 +135,7 @@ fn a_change_the_runner_does_not_see_is_silent() {
         ),
     ];
     assert_eq!(found("layout", &knex[..1], &knex[1..]), Vec::new());
-    let off = (
-        "application.properties",
-        "spring.flyway.validate-on-migrate=false\n",
-    );
+    let off = ("application.properties", "spring.flyway.validate-on-migrate=false\n");
     let edited = (ORDERS.0, "SELECT 2;\n");
     assert_eq!(found("off", &[ORDERS, off], &[edited, off]), Vec::new());
 }

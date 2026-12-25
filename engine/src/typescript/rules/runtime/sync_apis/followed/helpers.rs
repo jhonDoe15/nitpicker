@@ -11,7 +11,10 @@ const KEEPING_OPERATORS: [&str; 2] = ["??=", "||="];
 
 pub fn is_kept_in_place(node: Node) -> bool {
     node.ancestors().any(|ancestor| {
-        ancestor.is("AssignmentExpression") && ancestor.text("operator").is_some_and(|operator| KEEPING_OPERATORS.contains(&operator.as_ref()))
+        ancestor.is("AssignmentExpression")
+            && ancestor
+                .text("operator")
+                .is_some_and(|operator| KEEPING_OPERATORS.contains(&operator.as_ref()))
     })
 }
 
@@ -19,15 +22,21 @@ fn written(node: Node) -> Option<Node> {
     if node.is("AssignmentExpression") {
         return node.node("left");
     }
-    let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
-    let setter = callee.node("property").is_some_and(|property| property.is("Identifier") && name_of(Some(property)).as_deref() == Some("set"));
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
+    let setter = callee
+        .node("property")
+        .is_some_and(|property| property.is("Identifier") && name_of(Some(property)).as_deref() == Some("set"));
     callee.node("object").filter(|_| setter)
 }
 
 fn is_outside<'v>(env: Env<'_, '_, 'v>, target: Node<'v>, function: Node<'v>) -> bool {
     let mut root = target;
     while root.is("MemberExpression") {
-        let Some(object) = root.node("object") else { return false };
+        let Some(object) = root.node("object") else {
+            return false;
+        };
         root = object;
     }
     if root.is("ThisExpression") {
@@ -41,7 +50,10 @@ fn is_outside<'v>(env: Env<'_, '_, 'v>, target: Node<'v>, function: Node<'v>) ->
 }
 
 fn writes_state<'v>(env: Env<'_, '_, 'v>, function: Node<'v>) -> bool {
-    function.descendants().into_iter().any(|node| written(node).is_some_and(|target| is_outside(env, target, function)))
+    function
+        .descendants()
+        .into_iter()
+        .any(|node| written(node).is_some_and(|target| is_outside(env, target, function)))
 }
 
 struct Step<'v> {
@@ -52,24 +64,41 @@ struct Step<'v> {
 fn owner_of<'v>(node: Node<'v>, facts: &HandlerFacts) -> Option<Step<'v>> {
     for function in node.ancestors().filter(|ancestor| is_function(*ancestor)) {
         if is_request_handler(function, facts) {
-            return Some(Step { handled: true, function });
+            return Some(Step {
+                handled: true,
+                function,
+            });
         }
         if !is_callback_of(function) {
-            return Some(Step { handled: false, function });
+            return Some(Step {
+                handled: false,
+                function,
+            });
         }
     }
     None
 }
 
-fn callers_of<'v>(env: Env<'_, '_, 'v>, function: Node<'v>, facts: &HandlerFacts, ignored: &impl Fn(Node<'v>) -> bool) -> Vec<Step<'v>> {
-    let Some(variable) = bound_variable(env, function) else { return Vec::new() };
+fn callers_of<'v>(
+    env: Env<'_, '_, 'v>,
+    function: Node<'v>,
+    facts: &HandlerFacts,
+    ignored: &impl Fn(Node<'v>) -> bool,
+) -> Vec<Step<'v>> {
+    let Some(variable) = bound_variable(env, function) else {
+        return Vec::new();
+    };
     if writes_state(env, function) {
         return Vec::new();
     }
     symbol_references(env, function, variable)
         .into_iter()
         .map(|reference| reference.identifier)
-        .filter_map(|identifier| identifier.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(identifier)))
+        .filter_map(|identifier| {
+            identifier
+                .parent()
+                .filter(|call| call.is("CallExpression") && call.node("callee") == Some(identifier))
+        })
         .filter(|call| !is_kept_in_place(*call) && !ignored(*call))
         .filter_map(|call| owner_of(call, facts))
         .collect()
@@ -89,7 +118,10 @@ pub fn reached_from_handler<'v>(
     while index < pending.len() {
         for caller in callers_of(env, pending[index], facts, &ignored) {
             if caller.handled {
-                return Some(Enclosing { is_async: false, function: start.function });
+                return Some(Enclosing {
+                    is_async: false,
+                    function: start.function,
+                });
             }
             if seen.insert(caller.function.index) {
                 pending.push(caller.function);

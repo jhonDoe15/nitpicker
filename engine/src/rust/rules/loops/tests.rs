@@ -41,7 +41,11 @@ fn sizes(paths: &[PathBuf]) -> Vec<usize> {
 fn expensive_work_before_a_cheap_exit_is_reported() {
     assert_eq!(lines(&WorkBeforeEarlyExit, "src/a.rs", EXITS), [5, 12]);
     let found = messages(&WorkBeforeEarlyExit, EXITS);
-    assert!(found[0].contains("`std::fs::read_to_string(path)` runs for every element"), "{}", found[0]);
+    assert!(
+        found[0].contains("`std::fs::read_to_string(path)` runs for every element"),
+        "{}",
+        found[0]
+    );
 }
 
 const SCANS: &str = r#"
@@ -67,7 +71,9 @@ fn owners(files: &[File], people: &[Person]) -> Vec<String> {
 #[test]
 fn scans_by_a_key_of_the_element_are_reported() {
     assert_eq!(lines(&RepeatedKeyedScan::default(), "src/a.rs", SCANS), [5, 11]);
-    assert!(messages(&RepeatedKeyedScan::default(), SCANS)[0].contains("`people` is scanned for every element of `files`"));
+    assert!(
+        messages(&RepeatedKeyedScan::default(), SCANS)[0].contains("`people` is scanned for every element of `files`")
+    );
 }
 
 const PAIRS: &str = r#"
@@ -188,7 +194,10 @@ fn an_option_picked_from_an_iterator(groups: &[Vec<u32>], totals: Vec<u32>) {
 #[test]
 fn lists_that_keep_one_entry_each_or_were_measured_are_not_reported() {
     assert!(lines(&FilteredPositionalPairing, "src/a.rs", ALIGNED).is_empty());
-    assert_eq!(lines(&FilteredPositionalPairing, "src/a.rs", STILL_MISALIGNED), [4, 8, 15, 24, 31, 38, 46, 50, 54]);
+    assert_eq!(
+        lines(&FilteredPositionalPairing, "src/a.rs", STILL_MISALIGNED),
+        [4, 8, 15, 24, 31, 38, 46, 50, 54]
+    );
 }
 
 const MORE_EXITS: &str = r#"
@@ -288,7 +297,11 @@ impl Queue {
 fn front_removals_and_inserts_in_a_loop_are_reported() {
     assert_eq!(lines(&VecFrontShift, "src/a.rs", FRONT_SHIFTS), [5, 9, 14, 18, 21, 28]);
     let found = messages(&VecFrontShift, FRONT_SHIFTS);
-    assert!(found[0].contains("`worklist.remove(0)` runs on every pass of the loop and shifts every element of `worklist`"), "{}", found[0]);
+    assert!(
+        found[0].contains("`worklist.remove(0)` runs on every pass of the loop and shifts every element of `worklist`"),
+        "{}",
+        found[0]
+    );
     assert!(lines(&VecFrontShift, "src/tests.rs", FRONT_SHIFTS).is_empty());
 }
 

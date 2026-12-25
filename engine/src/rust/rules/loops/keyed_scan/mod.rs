@@ -16,7 +16,16 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 pub const ID: &str = "no-repeated-keyed-scan";
-const SCANS: &[&str] = &["find", "position", "rposition", "any", "all", "filter", "find_map", "filter_map"];
+const SCANS: &[&str] = &[
+    "find",
+    "position",
+    "rposition",
+    "any",
+    "all",
+    "filter",
+    "find_map",
+    "filter_map",
+];
 const WALKS: &[&str] = &["iter", "iter_mut", "into_iter"];
 const ADAPTERS: &[&str] = &[
     "iter",
@@ -58,9 +67,14 @@ fn fixed(view: &View, collection: u32) -> bool {
     }
     let last = view.text(at).rsplit("::").next().unwrap_or_default();
     let constant = matches!(view.kind(at), "identifier" | "scoped_identifier")
-        && last.chars().all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
+        && last
+            .chars()
+            .all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
     constant
-        || matches!(view.kind(at), "array_expression" | "call_expression" | "macro_invocation" | "index_expression")
+        || matches!(
+            view.kind(at),
+            "array_expression" | "call_expression" | "macro_invocation" | "index_expression"
+        )
 }
 
 /// The collection under a chain of iterator calls: `xs` of `xs.iter().filter(..).enumerate()`.
@@ -91,12 +105,20 @@ fn pass(view: &View, node: u32) -> Option<Pass> {
     if view.kind(node) != "closure_expression" {
         return None;
     }
-    let call = view.parent(node).filter(|list| view.kind(*list) == "arguments").and_then(|list| view.parent(list))?;
+    let call = view
+        .parent(node)
+        .filter(|list| view.kind(*list) == "arguments")
+        .and_then(|list| view.parent(list))?;
     callee(view, call).filter(|name| PER_ELEMENT.contains(name))?;
     let element = bound(view, view.field(node, "parameters")?);
     let on = receiver(view, call).filter(|on| !holds_one(view, *on))?;
     let walked = collection(view, on).to_string();
-    Some(Pass { body: view.field(node, "body")?, element, walked, fixed: fixed(view, walked_source(view, on)) })
+    Some(Pass {
+        body: view.field(node, "body")?,
+        element,
+        walked,
+        fixed: fixed(view, walked_source(view, on)),
+    })
 }
 
 /// Whether one side of `==` is a key of the scan's parameter (a field or method of it) and the other reads only the
@@ -110,7 +132,9 @@ fn keyed(view: &View, test: u32, scanned: &[String], element: &[String]) -> bool
         if view.kind(node) != "binary_expression" || view.marks(node) != "==" {
             return false;
         }
-        let (Some(left), Some(right)) = (view.field(node, "left"), view.field(node, "right")) else { return false };
+        let (Some(left), Some(right)) = (view.field(node, "left"), view.field(node, "right")) else {
+            return false;
+        };
         side(left, scanned, element) && key(left) && side(right, element, scanned)
             || side(right, scanned, element) && key(right) && side(left, element, scanned)
     })
@@ -126,7 +150,9 @@ fn check_pass(view: &View, pass: &Pass, out: &mut Vec<Finding>) {
         }) else {
             continue;
         };
-        let Some(source) = receiver(view, walk_call) else { continue };
+        let Some(source) = receiver(view, walk_call) else {
+            continue;
+        };
         let scanned_name = collection(view, source);
         if scanned_name == pass.walked
             || fixed(view, source)
@@ -136,14 +162,21 @@ fn check_pass(view: &View, pass: &Pass, out: &mut Vec<Finding>) {
         {
             continue;
         }
-        let Some(test) =
-            arguments(view, scan).into_iter().next().filter(|test| view.kind(*test) == "closure_expression")
+        let Some(test) = arguments(view, scan)
+            .into_iter()
+            .next()
+            .filter(|test| view.kind(*test) == "closure_expression")
         else {
             continue;
         };
-        let Some(parameters) = view.field(test, "parameters") else { continue };
+        let Some(parameters) = view.field(test, "parameters") else {
+            continue;
+        };
         let scanned = bound(view, parameters);
-        if !view.field(test, "body").is_some_and(|body| keyed(view, body, &scanned, &pass.element)) {
+        if !view
+            .field(test, "body")
+            .is_some_and(|body| keyed(view, body, &scanned, &pass.element))
+        {
             continue;
         }
         let message = format!(
@@ -173,12 +206,19 @@ impl crate::engine::FileRule for RepeatedKeyedScan {
         for found in passes {
             let mut each = Vec::new();
             check_pass(&view, &found, &mut each);
-            out.extend(each.into_iter().filter(|finding| seen.insert((finding.line, finding.column))));
+            out.extend(
+                each.into_iter()
+                    .filter(|finding| seen.insert((finding.line, finding.column))),
+            );
         }
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
+        let files = self
+            .0
+            .lock()
+            .map(|mut files| std::mem::take(&mut *files))
+            .unwrap_or_default();
         searched::finish(&files, ID, out);
     }
 }

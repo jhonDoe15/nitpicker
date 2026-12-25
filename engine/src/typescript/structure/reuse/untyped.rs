@@ -21,13 +21,25 @@ struct Scan<'t> {
 }
 
 fn is_modifier(kind: Kind) -> bool {
-    matches!(kind, Kind::Public | Kind::Private | Kind::Protected | Kind::Readonly | Kind::Abstract | Kind::Override | Kind::Declare)
+    matches!(
+        kind,
+        Kind::Public
+            | Kind::Private
+            | Kind::Protected
+            | Kind::Readonly
+            | Kind::Abstract
+            | Kind::Override
+            | Kind::Declare
+    )
 }
 
 fn is_assertion(expression: &Expression) -> bool {
     matches!(
         expression,
-        Expression::TSAsExpression(_) | Expression::TSSatisfiesExpression(_) | Expression::TSTypeAssertion(_) | Expression::TSNonNullExpression(_)
+        Expression::TSAsExpression(_)
+            | Expression::TSSatisfiesExpression(_)
+            | Expression::TSTypeAssertion(_)
+            | Expression::TSNonNullExpression(_)
     )
 }
 
@@ -64,7 +76,9 @@ impl Scan<'_> {
         self.next(end, &[Kind::Comma, Kind::Semicolon]);
     }
     fn modifiers(&mut self, start: u32, decorators: &[Decorator], until: u32) {
-        let from = decorators.last().map_or(start, |decorator| decorator.span.end.max(start));
+        let from = decorators
+            .last()
+            .map_or(start, |decorator| decorator.span.end.max(start));
         for token in &self.tokens[self.at(from)..] {
             if token.start() >= until {
                 break;
@@ -111,7 +125,10 @@ impl Scan<'_> {
                 if bare {
                     self.next(parameters.span.start, &[Kind::LParen]);
                     let last = self.at(parameters.span.end);
-                    if last > 0 && self.tokens[last - 1].kind() == Kind::RParen && self.tokens[last - 1].start() > parameters.items[0].span.start {
+                    if last > 0
+                        && self.tokens[last - 1].kind() == Kind::RParen
+                        && self.tokens[last - 1].start() > parameters.items[0].span.start
+                    {
                         self.found.tokens.insert(self.tokens[last - 1].start());
                     }
                 }
@@ -134,7 +151,11 @@ impl Scan<'_> {
                 }
             }
             AstKind::MethodDefinition(method) => {
-                let signature = method.value.body.is_none() && matches!(method.kind, MethodDefinitionKind::Method | MethodDefinitionKind::Constructor);
+                let signature = method.value.body.is_none()
+                    && matches!(
+                        method.kind,
+                        MethodDefinitionKind::Method | MethodDefinitionKind::Constructor
+                    );
                 if signature {
                     self.span(start, end);
                     self.separator(end);
@@ -143,16 +164,23 @@ impl Scan<'_> {
                     self.mark(method.key.span().end, method.computed);
                 }
             }
-            AstKind::AccessorProperty(property) => self.modifiers(start, &property.decorators, property.key.span().start),
+            AstKind::AccessorProperty(property) => {
+                self.modifiers(start, &property.decorators, property.key.span().start)
+            }
             AstKind::TSPropertySignature(property) => self.modifiers(start, &[], property.key.span().start),
             AstKind::FormalParameter(parameter) => {
                 self.modifiers(start, &parameter.decorators, parameter.pattern.span().start);
                 self.next(parameter.pattern.span().end, &[Kind::Question, Kind::Bang]);
             }
-            AstKind::VariableDeclarator(declarator) if declarator.definite => self.next(declarator.id.span().end, &[Kind::Bang]),
+            AstKind::VariableDeclarator(declarator) if declarator.definite => {
+                self.next(declarator.id.span().end, &[Kind::Bang])
+            }
             AstKind::VariableDeclaration(declaration) if declaration.declare => self.span(start, end),
             AstKind::Class(class) => {
-                let from = self.at(class.decorators.last().map_or(start, |decorator| decorator.span.end.max(start)));
+                let from = self.at(class
+                    .decorators
+                    .last()
+                    .map_or(start, |decorator| decorator.span.end.max(start)));
                 for token in &self.tokens[from..] {
                     if token.kind() == Kind::Class || token.start() >= end {
                         break;
@@ -175,20 +203,33 @@ impl Scan<'_> {
 
 impl TypeOnly {
     pub fn of(file: &ParsedFile, tree: &Tree) -> TypeOnly {
-        let mut scan = Scan { tokens: file.tokens, found: TypeOnly { spans: Vec::new(), tokens: HashSet::new() } };
+        let mut scan = Scan {
+            tokens: file.tokens,
+            found: TypeOnly {
+                spans: Vec::new(),
+                tokens: HashSet::new(),
+            },
+        };
         for (index, node) in tree.nodes.iter().enumerate() {
             scan.node(node.kind, node.start, node.end);
             let cast = matches!(
                 node.kind,
-                AstKind::TSAsExpression(_) | AstKind::TSSatisfiesExpression(_) | AstKind::TSNonNullExpression(_) | AstKind::TSTypeAssertion(_)
+                AstKind::TSAsExpression(_)
+                    | AstKind::TSSatisfiesExpression(_)
+                    | AstKind::TSNonNullExpression(_)
+                    | AstKind::TSTypeAssertion(_)
             );
             let target = match tree.parent(index as u32).map(|parent| tree.kind(parent)) {
                 Some(AstKind::AssignmentExpression(assignment)) => assignment.left.span().start == node.start,
                 Some(AstKind::AssignmentTargetWithDefault(target)) => target.binding.span().start == node.start,
-                Some(AstKind::AssignmentTargetPropertyProperty(property)) => property.binding.span().start == node.start,
+                Some(AstKind::AssignmentTargetPropertyProperty(property)) => {
+                    property.binding.span().start == node.start
+                }
                 Some(AstKind::ForInStatement(statement)) => statement.left.span().start == node.start,
                 Some(AstKind::ForOfStatement(statement)) => statement.left.span().start == node.start,
-                Some(AstKind::UpdateExpression(_) | AstKind::ArrayAssignmentTarget(_) | AstKind::AssignmentTargetRest(_)) => true,
+                Some(
+                    AstKind::UpdateExpression(_) | AstKind::ArrayAssignmentTarget(_) | AstKind::AssignmentTargetRest(_),
+                ) => true,
                 _ => false,
             };
             if cast && target {

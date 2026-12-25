@@ -27,12 +27,18 @@ pub fn member_path(node: Node) -> Option<String> {
 
 /// `mentions`: a member expression anywhere in the statement, nested functions included, has the path.
 pub fn mentions(statement: Node, path: &str) -> bool {
-    without_nested(statement, &[]).into_iter().any(|node| node.is("MemberExpression") && member_path(node).as_deref() == Some(path))
+    without_nested(statement, &[])
+        .into_iter()
+        .any(|node| node.is("MemberExpression") && member_path(node).as_deref() == Some(path))
 }
 
 fn read_member<'v>(node: Node<'v>, property: &str) -> Option<Node<'v>> {
-    let parent = node.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(node))?;
-    let named = parent.node("property").filter(|named| named.is("Identifier") && !parent.flag("computed"))?;
+    let parent = node
+        .parent()
+        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(node))?;
+    let named = parent
+        .node("property")
+        .filter(|named| named.is("Identifier") && !parent.flag("computed"))?;
     (named.name()?.as_ref() != property).then_some(parent)
 }
 
@@ -53,7 +59,11 @@ fn is_plain_read(node: Node, property: &str) -> bool {
 /// `touchesOwner`: the statement uses the object that holds the handle other than by reading another property.
 pub fn touches_owner(statement: Node, handle: Node) -> bool {
     let owner = handle.node("object").and_then(member_path);
-    let property = handle.node("property").and_then(|property| property.name()).map(|name| name.into_owned()).unwrap_or_default();
+    let property = handle
+        .node("property")
+        .and_then(|property| property.name())
+        .map(|name| name.into_owned())
+        .unwrap_or_default();
     without_nested(statement, &[]).into_iter().any(|node| {
         matches!(node.kind(), "ThisExpression" | "Identifier" | "MemberExpression")
             && member_path(node) == owner

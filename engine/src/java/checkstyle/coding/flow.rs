@@ -24,8 +24,7 @@ fn comment_content<'f>(file: &'f SourceFile, comment: Node) -> &'f str {
     if comment.kind() == "line_comment" {
         &text[2..]
     } else {
-        text.get(2..text.len().saturating_sub(2).max(2))
-            .unwrap_or("")
+        text.get(2..text.len().saturating_sub(2).max(2)).unwrap_or("")
     }
 }
 
@@ -59,9 +58,8 @@ fn empty_catch(file: &SourceFile, node: Node, report: &mut Report) {
 fn is_relief(comment: &str) -> bool {
     static NAMED: OnceLock<Regex> = OnceLock::new();
     static DENIED: OnceLock<Regex> = OnceLock::new();
-    let named = NAMED.get_or_init(|| {
-        Regex::new(r"(?i)(?:^|[^a-z])falls?[ -]?thr(?:u|ough)s?(?:$|[^a-z])").expect("pattern")
-    });
+    let named =
+        NAMED.get_or_init(|| Regex::new(r"(?i)(?:^|[^a-z])falls?[ -]?thr(?:u|ough)s?(?:$|[^a-z])").expect("pattern"));
     let denied = DENIED.get_or_init(|| {
         Regex::new(concat!(
             r"(?i)\b(?:not|never|cannot|no|(?:do|does|did|should|must|ca|wo|is)n['\u{2019}]?t)\s+(?:be\s+)?(?:an?\s+)?falls?[ -]?thr(?:u|ough)\b",
@@ -127,9 +125,7 @@ fn terminated(node: Node, breaks: bool, continues: bool) -> bool {
         "break_statement" => breaks,
         "continue_statement" => continues,
         "block" => last_statement(node).is_some_and(|last| terminated(last, breaks, continues)),
-        "labeled_statement" => {
-            last_statement(node).is_some_and(|last| terminated(last, breaks, continues))
-        }
+        "labeled_statement" => last_statement(node).is_some_and(|last| terminated(last, breaks, continues)),
         "synchronized_statement" => node
             .child_by_field_name("body")
             .is_some_and(|body| terminated(body, breaks, continues)),
@@ -147,11 +143,7 @@ fn terminated(node: Node, breaks: bool, continues: bool) -> bool {
             let parts = children(node);
             let finally = parts.iter().find(|part| part.kind() == "finally_clause");
             if finally
-                .and_then(|clause| {
-                    named_children(*clause)
-                        .into_iter()
-                        .find(|p| p.kind() == "block")
-                })
+                .and_then(|clause| named_children(*clause).into_iter().find(|p| p.kind() == "block"))
                 .is_some_and(|block| terminated(block, breaks, continues))
             {
                 return true;
@@ -159,14 +151,11 @@ fn terminated(node: Node, breaks: bool, continues: bool) -> bool {
             let body = node
                 .child_by_field_name("body")
                 .is_some_and(|body| terminated(body, breaks, continues));
-            body && parts
-                .iter()
-                .filter(|part| part.kind() == "catch_clause")
-                .all(|clause| {
-                    clause
-                        .child_by_field_name("body")
-                        .is_some_and(|body| terminated(body, breaks, continues))
-                })
+            body && parts.iter().filter(|part| part.kind() == "catch_clause").all(|clause| {
+                clause
+                    .child_by_field_name("body")
+                    .is_some_and(|body| terminated(body, breaks, continues))
+            })
         }
         "switch_expression" | "switch_statement" => {
             let Some(body) = node.child_by_field_name("body") else {
@@ -177,18 +166,16 @@ fn terminated(node: Node, breaks: bool, continues: bool) -> bool {
                 .filter(|part| part.kind() == "switch_block_statement_group")
                 .collect();
             !groups.is_empty()
-                && children(body)
-                    .iter()
-                    .all(|part| part.kind() != "switch_rule")
+                && children(body).iter().all(|part| part.kind() != "switch_rule")
                 && groups.iter().all(|group| {
                     group_statements(*group)
                         .last()
                         .is_some_and(|last| terminated(*last, false, continues))
                 })
         }
-        "expression_statement" => node.named_child(0).is_some_and(|inner| {
-            inner.kind() == "switch_expression" && terminated(inner, breaks, continues)
-        }),
+        "expression_statement" => node
+            .named_child(0)
+            .is_some_and(|inner| inner.kind() == "switch_expression" && terminated(inner, breaks, continues)),
         _ => false,
     }
 }

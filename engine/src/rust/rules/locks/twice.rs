@@ -24,10 +24,14 @@ impl FileRule for LockTakenTwice {
         let files = self.0.noted();
         let packages = Methods::by_package(&files);
         for (file, facts) in &files {
-            let Some(methods) = packages.get(facts.package.as_path()) else { continue };
+            let Some(methods) = packages.get(facts.package.as_path()) else {
+                continue;
+            };
             let mut seen = BTreeSet::new();
             for held in &facts.held {
-                let Some(library) = methods.library(&held.holder, &held.take) else { continue };
+                let Some(library) = methods.library(&held.holder, &held.take) else {
+                    continue;
+                };
                 if !held.take.holds(library) {
                     continue;
                 }
@@ -38,7 +42,9 @@ impl FileRule for LockTakenTwice {
                     }
                 }
                 for call in &held.calls {
-                    let Some(through) = methods.locks_again(call, &held.take, library) else { continue };
+                    let Some(through) = methods.locks_again(call, &held.take, library) else {
+                        continue;
+                    };
                     if seen.insert((call.line, call.column)) {
                         let message = message(&held.take.path, held.take.line, Some((&call.name, through)), library);
                         out.push(finding(ID, file, (call.line, call.column), message));

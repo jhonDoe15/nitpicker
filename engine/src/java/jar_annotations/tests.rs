@@ -4,7 +4,12 @@ use super::{is_scanned, scan};
 fn leaves_out_declarations_and_versioned_classes() {
     assert!(is_scanned("com/lib/Queue.class"));
     assert!(is_scanned("com/lib/not-package-info.class"));
-    for name in ["module-info.class", "com/lib/package-info.class", "META-INF/versions/17/com/lib/Queue.class", "com/lib/notes.txt"] {
+    for name in [
+        "module-info.class",
+        "com/lib/package-info.class",
+        "META-INF/versions/17/com/lib/Queue.class",
+        "com/lib/notes.txt",
+    ] {
         assert!(!is_scanned(name), "{name}");
     }
 }

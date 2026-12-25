@@ -29,9 +29,11 @@ fn is_last_index(node: Node) -> bool {
 
 /// `memberRoot`: what the first member of a chain of members is read from.
 pub fn member_root(start: Node) -> Node {
-    std::iter::successors(Some(start), |node| node.node("object").filter(|_| node.is("MemberExpression")))
-        .last()
-        .unwrap_or(start)
+    std::iter::successors(Some(start), |node| {
+        node.node("object").filter(|_| node.is("MemberExpression"))
+    })
+    .last()
+    .unwrap_or(start)
 }
 
 fn reads_rows(node: Node, rows: &[String]) -> bool {
@@ -44,7 +46,9 @@ fn is_last_of_call(call: Node, rows: &[String]) -> bool {
     if name.to_lowercase().starts_with("last") {
         return given.into_iter().any(|argument| reads_rows(argument, rows));
     }
-    let object = callee.filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
+    let object = callee
+        .filter(|callee| callee.is("MemberExpression"))
+        .and_then(|callee| callee.node("object"));
     LAST_METHODS.contains(&name.as_str())
         && given.first().is_some_and(|first| is_minus_one(*first))
         && object.is_some_and(|object| reads_rows(object, rows))

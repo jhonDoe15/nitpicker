@@ -10,14 +10,19 @@ fn annotated(ctx: &Ctx, owner: u32, report_for: &[String]) -> bool {
         .into_iter()
         .filter(|annotation| !ctx.type_is(*annotation, "java.lang.SuppressWarnings"))
         .collect();
-    let reported = report_for.iter().any(|name| declared.iter().any(|annotation| ctx.type_is(*annotation, name)));
+    let reported = report_for
+        .iter()
+        .any(|name| declared.iter().any(|annotation| ctx.type_is(*annotation, name)));
     !reported && !declared.is_empty()
 }
 
 pub fn unused_private_field(ctx: &Ctx, out: &mut Vec<Hit>) {
     let ignored = ctx.property_list("ignoredFieldNames", &["serialVersionUID", "serialPersistentFields"]);
     let report_for = ctx.property_list("reportForAnnotations", &[]);
-    let mut types: Vec<u32> = TYPE_DECLARATIONS.iter().flat_map(|name| ctx.all(name).iter().copied()).collect();
+    let mut types: Vec<u32> = TYPE_DECLARATIONS
+        .iter()
+        .flat_map(|name| ctx.all(name).iter().copied())
+        .collect();
     types.sort_unstable();
     for declaration in types {
         if annotated(ctx, declaration, &report_for) {
@@ -28,8 +33,12 @@ pub fn unused_private_field(ctx: &Ctx, out: &mut Vec<Hit>) {
                 .kids_named(field, "VariableDeclarator")
                 .filter_map(|declarator| ctx.kid(declarator, "VariableId"))
                 .collect();
-            let private = variables.first().is_some_and(|first| ctx.text(*first, "Visibility") == "private");
-            let ok = variables.iter().any(|variable| ignored.contains(&ctx.text(*variable, "Name")));
+            let private = variables
+                .first()
+                .is_some_and(|first| ctx.text(*first, "Visibility") == "private");
+            let ok = variables
+                .iter()
+                .any(|variable| ignored.contains(&ctx.text(*variable, "Name")));
             if !private || ok || annotated(ctx, field, &report_for) {
                 continue;
             }
@@ -53,7 +62,9 @@ fn read_elsewhere(ctx: &Ctx, declaration: u32, variable: u32) -> bool {
             && !ctx.usages().untyped_receiver(access)
             && read_usage(ctx, access)
             && ctx.nth(access, 0).and_then(|on| ctx.type_of(on)).is_some_and(|on| {
-                index.field(&on.erased().name(), &name).is_some_and(|(class, _)| class.name == owner)
+                index
+                    .field(&on.erased().name(), &name)
+                    .is_some_and(|(class, _)| class.name == owner)
             })
     })
 }
@@ -65,8 +76,16 @@ fn read_object(ctx: &Ctx, method: u32) -> bool {
     };
     ctx.text(method, "Visibility") == "private"
         && ctx.text(method, "Name") == "readObject"
-        && exactly(ctx.kid(method, "ThrowsList"), "ClassType", "java.io.InvalidObjectException")
-        && exactly(ctx.kid(method, "FormalParameters"), "FormalParameter", "java.io.ObjectInputStream")
+        && exactly(
+            ctx.kid(method, "ThrowsList"),
+            "ClassType",
+            "java.io.InvalidObjectException",
+        )
+        && exactly(
+            ctx.kid(method, "FormalParameters"),
+            "FormalParameter",
+            "java.io.ObjectInputStream",
+        )
 }
 
 pub fn unused_formal_parameter(ctx: &Ctx, out: &mut Vec<Hit>) {
@@ -88,9 +107,13 @@ pub fn unused_formal_parameter(ctx: &Ctx, out: &mut Vec<Hit>) {
                 continue;
             }
         }
-        let Some(list) = ctx.kid(executable, "FormalParameters") else { continue };
+        let Some(list) = ctx.kid(executable, "FormalParameters") else {
+            continue;
+        };
         for formal in ctx.kids_named(list, "FormalParameter") {
-            let Some(variable) = ctx.kid(formal, "VariableId") else { continue };
+            let Some(variable) = ctx.kid(formal, "VariableId") else {
+                continue;
+            };
             let name = ctx.text(variable, "Name");
             if never_used(ctx, variable) && !explicitly_unused(&name) {
                 let kind = if method { "method" } else { "constructor" };
@@ -118,9 +141,14 @@ fn type_variable(ctx: &Ctx, written: u32) -> bool {
     }
     let name = ctx.text(written, "SimpleName");
     ctx.ancestors(written).any(|at| {
-        ctx.kids(at).iter().filter(|kid| ctx.is(**kid, "TypeParameters")).any(|parameters| {
-            ctx.kids(*parameters).iter().any(|kid| ctx.is(*kid, "TypeParameter") && ctx.text(*kid, "Name") == name)
-        })
+        ctx.kids(at)
+            .iter()
+            .filter(|kid| ctx.is(**kid, "TypeParameters"))
+            .any(|parameters| {
+                ctx.kids(*parameters)
+                    .iter()
+                    .any(|kid| ctx.is(*kid, "TypeParameter") && ctx.text(*kid, "Name") == name)
+            })
     })
 }
 

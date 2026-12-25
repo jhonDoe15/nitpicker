@@ -40,7 +40,8 @@ impl Place {
     /// A file reached by `#[path]` finds its modules in its own folder, which its name does not show. When both folders
     /// hold the module, production code counts as using both.
     fn named(&self, name: &str) -> Vec<PathBuf> {
-        let exists = |folder: &Path| folder.join(format!("{name}.rs")).is_file() || folder.join(name).join("mod.rs").is_file();
+        let exists =
+            |folder: &Path| folder.join(format!("{name}.rs")).is_file() || folder.join(name).join("mod.rs").is_file();
         let (below, beside) = (self.below.join(name), self.beside.join(name));
         if below == beside || !exists(&self.beside) {
             return vec![below];
@@ -62,14 +63,24 @@ impl Place {
 }
 
 pub fn of(listed: &Listed, path: &Path, crate_root: bool) -> Option<Found> {
-    let file = listed.file().filter(|file| crate::engine::guard::within_limit(&file.tree))?;
+    let file = listed
+        .file()
+        .filter(|file| crate::engine::guard::within_limit(&file.tree))?;
     let beside = path.parent()?.to_path_buf();
     let stem = path.file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
     let holds_beside = crate_root || matches!(stem, "mod" | "lib" | "main");
-    let below = if holds_beside { beside.clone() } else { beside.join(stem) };
+    let below = if holds_beside {
+        beside.clone()
+    } else {
+        beside.join(stem)
+    };
     let root = file.tree.root_node();
     let mut found = Found::default();
-    let place = Place { beside, below, test: crate::rust::structure::inner_test(file, root) };
+    let place = Place {
+        beside,
+        below,
+        test: crate::rust::structure::inner_test(file, root),
+    };
     items(file, root, &place, &mut found);
     if !place.test {
         elsewhere(file, root, &place, &mut found);
@@ -80,13 +91,19 @@ pub fn of(listed: &Listed, path: &Path, crate_root: bool) -> Option<Found> {
 fn items(file: &SourceFile, holder: Node, place: &Place, found: &mut Found) {
     for item in named_children(holder) {
         let attributes = crate::rust::attributes(file, item);
-        let place = Place { test: place.test || crate::rust::is_test(&attributes), ..place.clone() };
+        let place = Place {
+            test: place.test || crate::rust::is_test(&attributes),
+            ..place.clone()
+        };
         match item.kind() {
             "mod_item" => module(file, item, &attributes, &place, found),
             "macro_definition" => defined(file, item, &place, found),
             "macro_invocation" => called(file, item, &place, found),
             "expression_statement" => {
-                for call in named_children(item).into_iter().filter(|child| child.kind() == "macro_invocation") {
+                for call in named_children(item)
+                    .into_iter()
+                    .filter(|child| child.kind() == "macro_invocation")
+                {
                     called(file, call, &place, found);
                 }
             }
@@ -96,20 +113,36 @@ fn items(file: &SourceFile, holder: Node, place: &Place, found: &mut Found) {
 }
 
 fn module(file: &SourceFile, item: Node, attributes: &[&str], place: &Place, found: &mut Found) {
-    let Some(name) = item.child_by_field_name("name") else { return };
+    let Some(name) = item.child_by_field_name("name") else {
+        return;
+    };
     let name = file.text_of(name).trim_start_matches("r#");
     let Some(body) = item.child_by_field_name("body") else {
         place.add(name, attributes, found);
         return;
     };
     let (paths, _) = written::paths(attributes);
-    let folder = paths.first().map_or_else(|| place.below.join(name), |path| place.beside.join(path));
+    let folder = paths
+        .first()
+        .map_or_else(|| place.below.join(name), |path| place.beside.join(path));
     let test = place.test || crate::rust::structure::inner_test(file, body);
-    items(file, body, &Place { beside: folder.clone(), below: folder, test }, found);
+    items(
+        file,
+        body,
+        &Place {
+            beside: folder.clone(),
+            below: folder,
+            test,
+        },
+        found,
+    );
 }
 
 fn scanned(text: &str, place: &Place, found: &mut Found) {
-    for Declaration { attributes, name } in written::declarations(text).into_iter().filter(|one| !one.name.starts_with('$')) {
+    for Declaration { attributes, name } in written::declarations(text)
+        .into_iter()
+        .filter(|one| !one.name.starts_with('$'))
+    {
         let test = place.test || crate::rust::is_test(&attributes);
         Place { test, ..place.clone() }.add(name, &attributes, found);
     }
@@ -119,17 +152,25 @@ fn defined(file: &SourceFile, item: Node, place: &Place, found: &mut Found) {
     let text = file.text_of(item);
     scanned(text, place, found);
     let loads = |one: &Declaration| one.is_handed_over() && !crate::rust::is_test(&one.attributes);
-    if let Some(name) = item.child_by_field_name("name").filter(|_| written::declarations(text).iter().any(loads)) {
+    if let Some(name) = item
+        .child_by_field_name("name")
+        .filter(|_| written::declarations(text).iter().any(loads))
+    {
         found.loaders.push(file.text_of(name).to_string());
     }
 }
 
 fn called(file: &SourceFile, call: Node, place: &Place, found: &mut Found) {
     scanned(file.text_of(call), place, found);
-    let Some(name) = call.child_by_field_name("macro").filter(|_| !place.test) else { return };
+    let Some(name) = call.child_by_field_name("macro").filter(|_| !place.test) else {
+        return;
+    };
     let name = file.text_of(name).rsplit("::").next().unwrap_or_default().trim();
     let mut hand = |module: PathBuf| found.handed.push((name.to_string(), module_of(&module)));
-    for part in named_children(call).into_iter().filter(|part| part.kind() == "token_tree") {
+    for part in named_children(call)
+        .into_iter()
+        .filter(|part| part.kind() == "token_tree")
+    {
         walk(part, |token| match token.kind() {
             "identifier" => {
                 let module = file.text_of(token).trim_start_matches("r#");
@@ -158,15 +199,22 @@ fn elsewhere(file: &SourceFile, root: Node, place: &Place, found: &mut Found) {
             _ => return,
         };
         if !read.is_empty() && !in_test(file, node) {
-            found.production.extend(read.iter().map(|path| module_of(&place.beside.join(path))));
+            found
+                .production
+                .extend(read.iter().map(|path| module_of(&place.beside.join(path))));
         }
     });
 }
 
 fn included(file: &SourceFile, name: Node) -> Option<String> {
-    let path = name.parent().filter(|path| path.kind() == "scoped_identifier").unwrap_or(name);
+    let path = name
+        .parent()
+        .filter(|path| path.kind() == "scoped_identifier")
+        .unwrap_or(name);
     let mark = path.next_sibling().filter(|mark| mark.kind() == "!")?;
-    let given = named_children(mark.next_sibling()?).into_iter().find(|given| !given.kind().ends_with("_comment"));
+    let given = named_children(mark.next_sibling()?)
+        .into_iter()
+        .find(|given| !given.kind().ends_with("_comment"));
     let literal = given.filter(|given| matches!(given.kind(), "string_literal" | "raw_string_literal"))?;
     written::string(file.text_of(literal))
 }
@@ -174,6 +222,7 @@ fn included(file: &SourceFile, name: Node) -> Option<String> {
 fn in_test(file: &SourceFile, node: Node) -> bool {
     std::iter::successors(Some(node), |at| at.parent()).any(|at| {
         let holds_items = matches!(at.kind(), "declaration_list" | "block");
-        crate::rust::is_test(&crate::rust::attributes(file, at)) || holds_items && crate::rust::structure::inner_test(file, at)
+        crate::rust::is_test(&crate::rust::attributes(file, at))
+            || holds_items && crate::rust::structure::inner_test(file, at)
     })
 }

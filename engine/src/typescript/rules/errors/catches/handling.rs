@@ -1,17 +1,32 @@
-use super::failure_signals::{is_boolean_failure_return, records_failure_state};
 use super::super::silent::logs::Logs;
-use super::super::silent::names::{last_name, member_name, is_failure_name, says_failure};
-use super::super::silent::recovery::{only_parses_text, is_empty_collection, is_empty_object, keeps_failure, recovers, ends_or_throws, returns_a_second_source, retries_until_the_flag_flips, tells_listener};
+use super::super::silent::names::{is_failure_name, last_name, member_name, says_failure};
+use super::super::silent::recovery::{
+    ends_or_throws, is_empty_collection, is_empty_object, keeps_failure, only_parses_text, recovers,
+    retries_until_the_flag_flips, returns_a_second_source, tells_listener,
+};
+use super::failure_signals::{is_boolean_failure_return, records_failure_state};
 use super::shapes::{in_catch_scope, log_level, property_name, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
 
-const RESPONSE_METHODS: [&str; 8] = ["status", "sendStatus", "setFailed", "setStatus", "setStatusCode", "serverError", "throw", "reject"];
-static FAILURE_RESULT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:err|error|fail\w*|failure|left|reject\w*)$").unwrap());
+const RESPONSE_METHODS: [&str; 8] = [
+    "status",
+    "sendStatus",
+    "setFailed",
+    "setStatus",
+    "setStatusCode",
+    "serverError",
+    "throw",
+    "reject",
+];
+static FAILURE_RESULT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^(?:err|error|fail\w*|failure|left|reject\w*)$").unwrap());
 
 pub fn is_error_response(call: Node) -> bool {
-    let Some(callee) = call.node("callee") else { return false };
+    let Some(callee) = call.node("callee") else {
+        return false;
+    };
     if callee.is("Identifier") {
         return callee.name().as_deref() == Some("reject");
     }
@@ -19,25 +34,41 @@ pub fn is_error_response(call: Node) -> bool {
         return false;
     }
     let name = property_name(callee).unwrap_or_default();
-    let numeric_first = call.nodes("arguments").first().is_some_and(|first| first.is("Literal") && matches!(first.get("value"), Value::Number(_)));
-    RESPONSE_METHODS.contains(&name.as_str()) || (callee.node("object").and_then(last_name).as_deref() == Some("process") && name == "exit") || (name == "code" && numeric_first)
+    let numeric_first = call
+        .nodes("arguments")
+        .first()
+        .is_some_and(|first| first.is("Literal") && matches!(first.get("value"), Value::Number(_)));
+    RESPONSE_METHODS.contains(&name.as_str())
+        || (callee.node("object").and_then(last_name).as_deref() == Some("process") && name == "exit")
+        || (name == "code" && numeric_first)
 }
 
 pub fn passes_new_error(call: Node) -> bool {
     log_level(call).is_none()
         && call.nodes("arguments").into_iter().any(|argument| {
             let value = unwrap(argument);
-            value.is("NewExpression") && value.node("callee").and_then(last_name).is_some_and(|name| name.ends_with("Error"))
+            value.is("NewExpression")
+                && value
+                    .node("callee")
+                    .and_then(last_name)
+                    .is_some_and(|name| name.ends_with("Error"))
         })
 }
 
 pub fn is_failure_return(statement: Node) -> bool {
-    let Some(value) = statement.node("argument").map(unwrap) else { return false };
+    let Some(value) = statement.node("argument").map(unwrap) else {
+        return false;
+    };
     match value.kind() {
-        "CallExpression" => value.node("callee").and_then(last_name).is_some_and(|name| FAILURE_RESULT.is_match(&name)),
+        "CallExpression" => value
+            .node("callee")
+            .and_then(last_name)
+            .is_some_and(|name| FAILURE_RESULT.is_match(&name)),
         "NewExpression" => !is_empty_collection(value),
         "ObjectExpression" => !is_empty_object(value),
-        "Identifier" => value.name().is_some_and(|name| is_constant(&name) && is_failure_name(&name)),
+        "Identifier" => value
+            .name()
+            .is_some_and(|name| is_constant(&name) && is_failure_name(&name)),
         "MemberExpression" => is_failure_member(value),
         "Literal" => value.text("value").is_some_and(|text| says_failure(&text)),
         _ => false,
@@ -61,7 +92,13 @@ pub fn pattern_names(pattern: Option<Node>) -> Vec<String> {
     while let Some(node) = pending.pop() {
         match node.kind() {
             "Identifier" => names.extend(node.name().map(|name| name.to_string())),
-            "ObjectPattern" => pending.extend(node.nodes("properties").into_iter().map(|item| if item.is("Property") { item.node("value").unwrap_or(item) } else { item })),
+            "ObjectPattern" => pending.extend(node.nodes("properties").into_iter().map(|item| {
+                if item.is("Property") {
+                    item.node("value").unwrap_or(item)
+                } else {
+                    item
+                }
+            })),
             "ArrayPattern" => pending.extend(node.list("elements").into_iter().flatten()),
             "AssignmentPattern" => pending.extend(node.node("left")),
             "RestElement" => pending.extend(node.node("argument")),
@@ -72,7 +109,11 @@ pub fn pattern_names(pattern: Option<Node>) -> Vec<String> {
 }
 
 fn assigned_root(assignment: Node) -> Option<Node> {
-    let target = unwrap(assignment.node(if assignment.is("UpdateExpression") { "argument" } else { "left" })?);
+    let target = unwrap(assignment.node(if assignment.is("UpdateExpression") {
+        "argument"
+    } else {
+        "left"
+    })?);
     if !(target.is("Identifier") || target.is("MemberExpression")) {
         return None;
     }
@@ -84,7 +125,12 @@ fn assigned_root(assignment: Node) -> Option<Node> {
 }
 
 fn records_outside(assignment: Node, declared: &[String]) -> bool {
-    assigned_root(assignment).is_some_and(|root| !(root.is("Identifier") && root.name().is_some_and(|name| declared.iter().any(|known| known.as_str() == name))))
+    assigned_root(assignment).is_some_and(|root| {
+        !(root.is("Identifier")
+            && root
+                .name()
+                .is_some_and(|name| declared.iter().any(|known| known.as_str() == name)))
+    })
 }
 
 fn declared_names(handler: Node) -> Vec<String> {
@@ -100,21 +146,31 @@ fn declared_names(handler: Node) -> Vec<String> {
 }
 
 pub fn handles_in_body<'s>(logs: &Logs<'_, '_, 's>, handler: Node<'s>) -> bool {
-    let scoped: Vec<Node> = handler.subtree().filter(|node| in_catch_scope(*node, handler)).collect();
+    let scoped: Vec<Node> = handler
+        .subtree()
+        .filter(|node| in_catch_scope(*node, handler))
+        .collect();
     let declared = declared_names(handler);
-    only_parses_text(handler) || retries_until_the_flag_flips(logs, handler) || scoped.into_iter().any(|node| match node.kind() {
-        "ThrowStatement" => true,
-        "ReturnStatement" => is_failure_return(node) || is_boolean_failure_return(node) || recovers(logs, node) || returns_a_second_source(logs, node, handler),
-        "ExpressionStatement" => recovers(logs, node),
-        "CallExpression" => {
-            is_error_response(node)
-                || passes_new_error(node)
-                || records_failure_state(node)
-                || keeps_failure(node)
-                || tells_listener(node)
-                || ends_or_throws(node)
-        }
-        "AssignmentExpression" | "UpdateExpression" => records_outside(node, &declared),
-        _ => false,
-    })
+    only_parses_text(handler)
+        || retries_until_the_flag_flips(logs, handler)
+        || scoped.into_iter().any(|node| match node.kind() {
+            "ThrowStatement" => true,
+            "ReturnStatement" => {
+                is_failure_return(node)
+                    || is_boolean_failure_return(node)
+                    || recovers(logs, node)
+                    || returns_a_second_source(logs, node, handler)
+            }
+            "ExpressionStatement" => recovers(logs, node),
+            "CallExpression" => {
+                is_error_response(node)
+                    || passes_new_error(node)
+                    || records_failure_state(node)
+                    || keeps_failure(node)
+                    || tells_listener(node)
+                    || ends_or_throws(node)
+            }
+            "AssignmentExpression" | "UpdateExpression" => records_outside(node, &declared),
+            _ => false,
+        })
 }

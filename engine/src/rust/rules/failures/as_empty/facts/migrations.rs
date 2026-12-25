@@ -32,7 +32,10 @@ fn links(text: &str) -> Vec<(&str, &str)> {
         while let Some(comment) = rest.strip_prefix("//") {
             rest = comment.split_once('\n').map_or("", |(_, next)| next).trim_start();
         }
-        let Some((name, given)) = rest.strip_prefix('.').and_then(|link| Some(link.split_at(link.find('(')?))) else {
+        let Some((name, given)) = rest
+            .strip_prefix('.')
+            .and_then(|link| Some(link.split_at(link.find('(')?)))
+        else {
             return found;
         };
         let Some(end) = closing(given) else { return found };
@@ -63,7 +66,11 @@ fn unique_column(text: &str) -> Option<String> {
 }
 
 fn columns_of(links: &[(&str, &str)]) -> Vec<String> {
-    links.iter().filter(|(name, _)| *name == "col").map(|(_, given)| name_in(given)).collect()
+    links
+        .iter()
+        .filter(|(name, _)| *name == "col")
+        .map(|(_, given)| name_in(given))
+        .collect()
 }
 
 fn index_in(given: &str, is_primary: bool) -> Option<Vec<String>> {
@@ -71,7 +78,9 @@ fn index_in(given: &str, is_primary: bool) -> Option<Vec<String>> {
     let links = links(chain);
     let is_unique = is_primary || links.iter().any(|(name, _)| *name == "unique" || *name == "primary");
     let is_partial = links.iter().any(|(name, _)| name.contains("where"));
-    (is_unique && !is_partial).then(|| columns_of(&links)).filter(|columns| !columns.is_empty())
+    (is_unique && !is_partial)
+        .then(|| columns_of(&links))
+        .filter(|columns| !columns.is_empty())
 }
 
 pub fn keys_built_in(source: &str) -> Vec<Built> {
@@ -94,7 +103,10 @@ pub fn keys_built_in(source: &str) -> Vec<Built> {
         Some((table_in(&links)?, index_in(text, false).into_iter().collect::<Vec<_>>()))
     });
     let is_told = |key: &Vec<String>| key.iter().any(|column| column != "id");
-    tables.chain(indexes).map(|(table, keys)| (table, keys.into_iter().filter(is_told).collect())).collect()
+    tables
+        .chain(indexes)
+        .map(|(table, keys)| (table, keys.into_iter().filter(is_told).collect()))
+        .collect()
 }
 
 #[cfg(test)]
@@ -103,7 +115,9 @@ mod tests {
 
     fn keys(source: &str) -> Vec<(String, Vec<String>)> {
         let found = keys_built_in(source).into_iter();
-        found.map(|(table, keys)| (table, keys.iter().map(|key| key.join("+")).collect())).collect()
+        found
+            .map(|(table, keys)| (table, keys.iter().map(|key| key.join("+")).collect()))
+            .collect()
     }
 
     #[test]
@@ -117,7 +131,9 @@ mod tests {
             .index(Index::create().name(\"uq\").col(Alias::new(\"team_id\")).col(Users::Name).unique())
             .primary_key(Index::create().col(Users::Org).col(Users::Seat))
             .to_owned())";
-        let expected = ["email_address", "slug", "team_id+name", "org+seat"].map(String::from).to_vec();
+        let expected = ["email_address", "slug", "team_id+name", "org+seat"]
+            .map(String::from)
+            .to_vec();
         assert_eq!(keys(source), [("users".to_string(), expected)]);
     }
 
@@ -125,9 +141,15 @@ mod tests {
     fn a_unique_index_on_its_own_is_read_and_a_partial_or_plain_one_is_not() {
         let start = "Index::create().name(\"a\").table(user_role::Entity).col(user_role::Column::RoleId)";
         let index = |rest: &str| format!("{start}{rest}");
-        assert_eq!(keys(&index(".unique().to_owned()")), [("user_role".to_string(), vec!["role_id".to_string()])]);
+        assert_eq!(
+            keys(&index(".unique().to_owned()")),
+            [("user_role".to_string(), vec!["role_id".to_string()])]
+        );
         assert_eq!(keys(&index(".to_owned()")), [("user_role".to_string(), Vec::new())]);
-        assert_eq!(keys(&index(".unique().cond_where(live)")), [("user_role".to_string(), Vec::new())]);
+        assert_eq!(
+            keys(&index(".unique().cond_where(live)")),
+            [("user_role".to_string(), Vec::new())]
+        );
         assert!(keys("Index::create(").is_empty());
     }
 }

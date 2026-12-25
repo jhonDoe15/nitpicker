@@ -7,17 +7,43 @@ mod keyed_loop;
 pub mod loop_copy;
 
 use crate::typescript::rules::security_values::is_function_node;
-use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::support::nodes::unwrap;
+use crate::typescript::rules::support::view::{Node, Value};
 
-const WRAPPERS: &[&str] = &["ChainExpression", "TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
+const WRAPPERS: &[&str] = &[
+    "ChainExpression",
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+];
 const ITERATION_METHODS: &[&str] = &[
-    "every", "filter", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "forEach", "map", "reduce", "reduceRight", "some",
-    "sort", "toSorted",
+    "every",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "flatMap",
+    "forEach",
+    "map",
+    "reduce",
+    "reduceRight",
+    "some",
+    "sort",
+    "toSorted",
 ];
 /// What holds one value at most: its `map` and `flatMap` run their function once.
 const SINGLE_VALUES: &[&str] = &["Effect", "Either", "Exit", "Layer", "Option", "Result", "TaskEither"];
-const LISTENER_METHODS: &[&str] = &["addEventListener", "addListener", "on", "once", "prependListener", "prependOnceListener", "subscribe"];
+const LISTENER_METHODS: &[&str] = &[
+    "addEventListener",
+    "addListener",
+    "on",
+    "once",
+    "prependListener",
+    "prependOnceListener",
+    "subscribe",
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Role {
@@ -46,7 +72,10 @@ pub fn member_name(node: Node) -> Option<String> {
     }
     let property = node.node("property")?;
     if !node.flag("computed") {
-        return property.is("Identifier").then(|| property.name().map(|name| name.into_owned())).flatten();
+        return property
+            .is("Identifier")
+            .then(|| property.name().map(|name| name.into_owned()))
+            .flatten();
     }
     match property.get("value") {
         Value::Text(..) if property.is("Literal") => property.text("value").map(|text| text.into_owned()),
@@ -57,7 +86,11 @@ pub fn member_name(node: Node) -> Option<String> {
 /// `memberChain`: the value, then the objects of the member reads under it.
 pub fn member_chain(node: Node) -> Vec<Node> {
     let mut chain = vec![unwrapped(node)];
-    while let Some(object) = chain.last().filter(|last| last.is("MemberExpression")).and_then(|last| last.node("object")) {
+    while let Some(object) = chain
+        .last()
+        .filter(|last| last.is("MemberExpression"))
+        .and_then(|last| last.node("object"))
+    {
         chain.push(unwrapped(object));
     }
     chain
@@ -71,13 +104,19 @@ pub fn called_member(call: Node) -> Option<Node> {
 
 /// `mapsOneValue`: `Effect.map(..)` and the like.
 fn maps_one_value(member: Node, method: &str) -> bool {
-    let object = member.node("object").filter(|object| object.is("Identifier")).and_then(|object| object.name());
+    let object = member
+        .node("object")
+        .filter(|object| object.is("Identifier"))
+        .and_then(|object| object.name());
     matches!(method, "flatMap" | "map") && object.is_some_and(|name| SINGLE_VALUES.contains(&name.as_ref()))
 }
 
 /// `runsOnOneValue`: a function that such a step runs in place.
 pub fn runs_on_one_value(function: Node) -> bool {
-    let member = outer_of(function).parent().filter(|call| call.is("CallExpression")).and_then(called_member);
+    let member = outer_of(function)
+        .parent()
+        .filter(|call| call.is("CallExpression"))
+        .and_then(called_member);
     member.is_some_and(|member| member_name(member).is_some_and(|name| maps_one_value(member, &name)))
 }
 
@@ -109,7 +148,12 @@ pub fn some_node(node: Node, predicate: &mut dyn FnMut(Node) -> bool) -> bool {
         if predicate(current) {
             return true;
         }
-        pending.extend(current.children().into_iter().filter(|child| !is_name_slot(current, *child)));
+        pending.extend(
+            current
+                .children()
+                .into_iter()
+                .filter(|child| !is_name_slot(current, *child)),
+        );
     }
     false
 }

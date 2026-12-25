@@ -62,7 +62,9 @@ impl Zod {
     }
 
     fn built<'e, 'a>(&self, call: &'e CallExpression<'a>) -> Option<(Option<&'e Expression<'a>>, &'e str)> {
-        let Expression::StaticMemberExpression(member) = &call.callee else { return None };
+        let Expression::StaticMemberExpression(member) = &call.callee else {
+            return None;
+        };
         let name = member.property.name.as_str();
         if self.library(&member.object) {
             return Some((None, name));
@@ -95,9 +97,18 @@ impl Zod {
         let bare = arguments.is_empty();
         match name {
             "optional" if bare => Some(Inferred { ty, optional: true }),
-            "nullable" if bare => Some(Inferred { ty: nullable(ty), optional }),
-            "nullish" if bare => Some(Inferred { ty: nullable(ty), optional: true }),
-            "array" if bare && !optional => Some(Inferred { ty: Ty::Array(Box::new(ty)), optional }),
+            "nullable" if bare => Some(Inferred {
+                ty: nullable(ty),
+                optional,
+            }),
+            "nullish" if bare => Some(Inferred {
+                ty: nullable(ty),
+                optional: true,
+            }),
+            "array" if bare && !optional => Some(Inferred {
+                ty: Ty::Array(Box::new(ty)),
+                optional,
+            }),
             "superRefine" => Some(Inferred { ty, optional }),
             "refine" if !narrows(arguments, &ty) => Some(Inferred { ty, optional }),
             name if UNCHANGED.contains(&name) => Some(Inferred { ty, optional }),
@@ -139,7 +150,11 @@ impl Zod {
                 Expression::ArrayExpression(members) => members
                     .elements
                     .iter()
-                    .map(|member| self.of(member.as_expression()?).filter(|held| !held.optional).map(|held| held.ty))
+                    .map(|member| {
+                        self.of(member.as_expression()?)
+                            .filter(|held| !held.optional)
+                            .map(|held| held.ty)
+                    })
                     .collect::<Option<_>>()
                     .map(Ty::Union),
                 _ => None,
@@ -150,15 +165,23 @@ impl Zod {
     }
 
     fn fields(&self, expression: &Expression) -> Option<Vec<Field>> {
-        let Expression::ObjectExpression(object) = expression else { return None };
+        let Expression::ObjectExpression(object) = expression else {
+            return None;
+        };
         object
             .properties
             .iter()
             .map(|property| {
-                let ObjectPropertyKind::ObjectProperty(property) = property else { return None };
+                let ObjectPropertyKind::ObjectProperty(property) = property else {
+                    return None;
+                };
                 let name = written::key(&property.key).filter(|_| !property.computed && !property.method)?;
                 let held = self.of(&property.value)?;
-                Some(Field { name, optional: held.optional, ty: held.ty })
+                Some(Field {
+                    name,
+                    optional: held.optional,
+                    ty: held.ty,
+                })
             })
             .collect()
     }
@@ -176,7 +199,10 @@ impl Zod {
             return None;
         }
         match self.of(declarator.init.as_ref()?)? {
-            Inferred { ty: Ty::Object(fields), optional: false } => Some(fields),
+            Inferred {
+                ty: Ty::Object(fields),
+                optional: false,
+            } => Some(fields),
             _ => None,
         }
     }
@@ -213,7 +239,13 @@ fn zod(file: &ParsedFile) -> Zod {
             Statement::ImportDeclaration(import) => Some(import),
             _ => None,
         })
-        .filter(|import| import.source.value.as_str().is_some_and(|from| from == "zod" || from.starts_with("zod/")))
+        .filter(|import| {
+            import
+                .source
+                .value
+                .as_str()
+                .is_some_and(|from| from == "zod" || from.starts_with("zod/"))
+        })
         .flat_map(|import| import.specifiers.iter().flatten())
         .filter_map(|specifier| match specifier {
             ImportDeclarationSpecifier::ImportSpecifier(named) if named.imported.name() != "z" => None,
@@ -245,17 +277,29 @@ pub fn read(file: &ParsedFile, place: &dyn Fn(u32) -> (usize, usize), shapes: &m
             Statement::ExportDeclaration(export) => (Some(&export.declaration), true),
             other => (other.as_declaration(), false),
         };
-        let Some(Declaration::VariableDeclaration(constants)) = declaration else { continue };
+        let Some(Declaration::VariableDeclaration(constants)) = declaration else {
+            continue;
+        };
         for declarator in constants.declarations.iter().filter(|_| constants.kind.is_const()) {
-            let Some(name) = declarator.id.get_identifier_name() else { continue };
-            let Some(built) = declarator.init.as_ref().filter(|built| zod.rooted(built)) else { continue };
+            let Some(name) = declarator.id.get_identifier_name() else {
+                continue;
+            };
+            let Some(built) = declarator.init.as_ref().filter(|built| zod.rooted(built)) else {
+                continue;
+            };
             if zod.of(built).is_some_and(|held| !held.optional) {
                 shapes.required.push(name.to_string());
             }
             if let Some(fields) = zod.declared(declarator) {
                 let (line, column) = place(declarator.span.start);
                 let exported = exported || listed.iter().any(|held| held == name.as_str());
-                shapes.schemas.push(Declared { name: name.to_string(), fields, line, column, exported });
+                shapes.schemas.push(Declared {
+                    name: name.to_string(),
+                    fields,
+                    line,
+                    column,
+                    exported,
+                });
             }
         }
     }

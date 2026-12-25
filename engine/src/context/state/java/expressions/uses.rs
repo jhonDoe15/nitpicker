@@ -10,7 +10,9 @@ fn text<'f>(file: &'f SourceFile, node: Node) -> &'f str {
 }
 
 fn is_field(node: Node, field: &str) -> bool {
-    parent(node).and_then(|holder| holder.child_by_field_name(field)).is_some_and(|child| child.id() == node.id())
+    parent(node)
+        .and_then(|holder| holder.child_by_field_name(field))
+        .is_some_and(|child| child.id() == node.id())
 }
 
 fn stored(node: Node) -> bool {
@@ -20,7 +22,9 @@ fn stored(node: Node) -> bool {
 
 /// The parameters whose every use in the body is as the value of an assignment.
 pub fn plain_parameters(file: &SourceFile, item: Node, block: Node) -> Vec<String> {
-    let Some(parameters) = item.child_by_field_name("parameters") else { return Vec::new() };
+    let Some(parameters) = item.child_by_field_name("parameters") else {
+        return Vec::new();
+    };
     let mut plain: BTreeSet<&str> = named_children(parameters)
         .into_iter()
         .filter_map(|parameter| parameter.child_by_field_name("name"))
@@ -54,16 +58,22 @@ pub fn tested(file: &SourceFile, block: Node) -> Vec<String> {
     let mut out = BTreeSet::new();
     walk(block, |node| match node.kind() {
         "if_statement" | "while_statement" | "do_statement" | "for_statement" | "ternary_expression" => {
-            node.child_by_field_name("condition").into_iter().for_each(|it| mentioned(file, it, &mut out));
+            node.child_by_field_name("condition")
+                .into_iter()
+                .for_each(|it| mentioned(file, it, &mut out));
         }
         "switch_expression" => {
-            node.child_by_field_name("condition").into_iter().for_each(|it| mentioned(file, it, &mut out));
+            node.child_by_field_name("condition")
+                .into_iter()
+                .for_each(|it| mentioned(file, it, &mut out));
         }
         "assert_statement" => mentioned(file, node, &mut out),
         "method_invocation" => {
             let called = node.child_by_field_name("name").map_or("", |name| text(file, name));
             if CHECKING.iter().any(|start| called.starts_with(start)) {
-                node.child_by_field_name("arguments").into_iter().for_each(|it| mentioned(file, it, &mut out));
+                node.child_by_field_name("arguments")
+                    .into_iter()
+                    .for_each(|it| mentioned(file, it, &mut out));
             }
         }
         _ => {}

@@ -15,14 +15,23 @@ const SLEEPS: &[(&str, &[&str])] = &[
     ("java/lang/Thread", &["sleep", "onSpinWait", "yield"]),
     ("java/util/concurrent/TimeUnit", &["sleep"]),
     ("java/util/concurrent/locks/LockSupport", &["parkNanos", "parkUntil"]),
-    ("com/google/common/util/concurrent/Uninterruptibles", &["sleepUninterruptibly"]),
+    (
+        "com/google/common/util/concurrent/Uninterruptibles",
+        &["sleepUninterruptibly"],
+    ),
 ];
 const WAITS: &[(&str, &[&str])] = &[
     ("java/util/concurrent/Future", &["get", "join"]),
-    ("java/util/concurrent/ExecutorService", &["invokeAll", "invokeAny", "awaitTermination", "close"]),
+    (
+        "java/util/concurrent/ExecutorService",
+        &["invokeAll", "invokeAny", "awaitTermination", "close"],
+    ),
     ("java/util/concurrent/CountDownLatch", &["await"]),
     ("java/util/concurrent/CyclicBarrier", &["await"]),
-    ("java/util/concurrent/Phaser", &["arriveAndAwaitAdvance", "awaitAdvance"]),
+    (
+        "java/util/concurrent/Phaser",
+        &["arriveAndAwaitAdvance", "awaitAdvance"],
+    ),
     ("java/util/concurrent/Semaphore", &["acquire"]),
     ("java/util/concurrent/BlockingQueue", &["take"]),
     ("java/util/concurrent/BlockingDeque", &["takeFirst", "takeLast"]),
@@ -34,13 +43,24 @@ const WAITS: &[(&str, &[&str])] = &[
 ];
 /// Libraries whose calls go to another service and that the table of effects has no kind for.
 const SERVICES: &[&str] = &[
-    "com/amazonaws/", "com/azure/", "com/cloudinary/", "com/google/cloud/", "com/google/firebase/", "com/stripe/",
-    "dev/langchain4j/", "io/minio/", "jakarta/mail/Transport", "javax/mail/Transport", "org/springframework/ai/",
+    "com/amazonaws/",
+    "com/azure/",
+    "com/cloudinary/",
+    "com/google/cloud/",
+    "com/google/firebase/",
+    "com/stripe/",
+    "dev/langchain4j/",
+    "io/minio/",
+    "jakarta/mail/Transport",
+    "javax/mail/Transport",
+    "org/springframework/ai/",
     "org/springframework/mail/",
 ];
 
 fn sleeps(call: &Member) -> bool {
-    SLEEPS.iter().any(|(owner, names)| **owner == *call.owner && names.contains(&&*call.name))
+    SLEEPS
+        .iter()
+        .any(|(owner, names)| **owner == *call.owner && names.contains(&&*call.name))
 }
 
 pub struct Slow<'s, 'a> {
@@ -51,7 +71,11 @@ pub struct Slow<'s, 'a> {
 
 impl<'s, 'a> Slow<'s, 'a> {
     pub fn new(tracer: &'s Tracer<'a>, kinds: &'s Summaries) -> Slow<'s, 'a> {
-        Slow { tracer, kinds, known: RefCell::default() }
+        Slow {
+            tracer,
+            kinds,
+            known: RefCell::default(),
+        }
     }
 
     pub fn call(&self, site: &Call) -> bool {
@@ -88,7 +112,17 @@ impl<'s, 'a> Slow<'s, 'a> {
         self.known.borrow_mut().insert(key, false);
         let slow = (0..flow.len()).any(|index| {
             let target = flow.call(index).cloned();
-            target.is_some_and(|target| self.within(&Call { flow: flow.clone(), index, target }, depth, sleep))
+            target.is_some_and(|target| {
+                self.within(
+                    &Call {
+                        flow: flow.clone(),
+                        index,
+                        target,
+                    },
+                    depth,
+                    sleep,
+                )
+            })
         });
         self.known.borrow_mut().insert(key, slow);
         slow

@@ -36,7 +36,9 @@ fn literal(view: &View, node: u32) -> bool {
 fn keeps(view: &View, function: u32) -> bool {
     let name = view.field(function, "name").map_or("", |name| view.text(name));
     let setup = SETUP.contains(&name) || name.starts_with("init_");
-    let returns = view.field(function, "return_type").map_or("", |written| view.text(written));
+    let returns = view
+        .field(function, "return_type")
+        .map_or("", |written| view.text(written));
     setup || ["Regex", "Selector", "Self"].iter().any(|kept| returns.contains(kept))
 }
 
@@ -65,7 +67,13 @@ impl crate::engine::FileRule for RegexPerCall {
         facts.declare(&view);
         facts.methods = methods::Facts::of(file);
         let compiles = COMPILERS.iter().any(|name| model_of(file).dependency(name).is_some());
-        let called = |call: u32| if compiles { methods::called(&view, call) } else { called(&view, call) };
+        let called = |call: u32| {
+            if compiles {
+                methods::called(&view, call)
+            } else {
+                called(&view, call)
+            }
+        };
         let (mut holders, mut memo) = (Holders::default(), Memo::default());
         for call in view.all().filter(|node| view.kind(*node) == "call_expression") {
             if in_test(&view, call) {
@@ -74,7 +82,9 @@ impl crate::engine::FileRule for RegexPerCall {
             passed_by_name(&view, call, &mut facts);
             let Some(target) = called(call) else { continue };
             if COMPILES.contains(&target.as_str()) {
-                let constant = arguments(&view, call).first().is_some_and(|first| literal(&view, *first));
+                let constant = arguments(&view, call)
+                    .first()
+                    .is_some_and(|first| literal(&view, *first));
                 let kept = outer_function(&view, call).is_none_or(|function| keeps(&view, function));
                 if !constant || kept || once(&view, call) || memo.covers(&view, call) {
                     continue;
@@ -83,7 +93,10 @@ impl crate::engine::FileRule for RegexPerCall {
                     Some(Repeat::Closure) => {
                         let site = Site::of(&view, call);
                         let message = format!("`{}` compiles a constant pattern on every item, {ONCE}", site.text);
-                        out.push(Finding { rule: ID.to_string(), ..finding(&file.path, &site, message) });
+                        out.push(Finding {
+                            rule: ID.to_string(),
+                            ..finding(&file.path, &site, message)
+                        });
                     }
                     Some(Repeat::Loop) => {}
                     None => {
@@ -112,14 +125,19 @@ impl crate::engine::FileRule for RegexPerCall {
         let looped = called_from_loops(&files);
         for (file, facts) in &files {
             for (function, site) in &facts.marked {
-                let Some((from, call)) = looped.get(function) else { continue };
+                let Some((from, call)) = looped.get(function) else {
+                    continue;
+                };
                 let from = std::path::Path::new(from).file_name();
                 let name = from.map_or_else(Default::default, |name| name.to_string_lossy());
                 let message = format!(
                     "`{}` compiles a constant pattern on every call, and `{}` calls it in a loop ({name}:{}): {ONCE}",
                     site.text, call.text, call.line
                 );
-                out.push(Finding { rule: ID.to_string(), ..finding(file, site, message) });
+                out.push(Finding {
+                    rule: ID.to_string(),
+                    ..finding(file, site, message)
+                });
             }
         }
     }

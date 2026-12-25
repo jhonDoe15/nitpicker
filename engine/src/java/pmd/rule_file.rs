@@ -20,7 +20,8 @@ pub fn read(path: &str) -> Result<Arc<Vec<Written>>, String> {
         kept.push(entry);
         return Ok(rules);
     }
-    let rules: Arc<Vec<Written>> = Arc::new(serde_json::from_str(&text).map_err(|problem| format!("{path} is no rule list: {problem}"))?);
+    let rules: Arc<Vec<Written>> =
+        Arc::new(serde_json::from_str(&text).map_err(|problem| format!("{path} is no rule list: {problem}"))?);
     if kept.len() >= KEPT_FILES {
         kept.remove(0);
     }
@@ -50,7 +51,10 @@ mod tests {
     #[test]
     fn two_files_with_the_same_text_are_parsed_once() {
         let text = r#"[{"name":"Twice","xpath":"//X"}]"#;
-        let (first, second) = (read(&file_with("one.json", text)).expect("rules"), read(&file_with("two.json", text)).expect("rules"));
+        let (first, second) = (
+            read(&file_with("one.json", text)).expect("rules"),
+            read(&file_with("two.json", text)).expect("rules"),
+        );
         assert!(std::sync::Arc::ptr_eq(&first, &second));
     }
 
@@ -74,7 +78,12 @@ mod tests {
 
     #[test]
     fn a_missing_or_broken_file_says_what_is_wrong() {
-        assert!(read("/nonexistent/rules.json").err().expect("missing").starts_with("cannot read /nonexistent/rules.json"));
+        assert!(
+            read("/nonexistent/rules.json")
+                .err()
+                .expect("missing")
+                .starts_with("cannot read /nonexistent/rules.json")
+        );
         let path = file_with("broken.json", "{");
         assert!(read(&path).err().expect("broken").contains("is no rule list"));
     }

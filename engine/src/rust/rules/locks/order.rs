@@ -43,23 +43,38 @@ impl FileRule for OppositeLockOrder {
         let callers = Callers::of(files.values().map(|facts| &**facts));
         let mut orders: BTreeMap<Key, Vec<Step>> = BTreeMap::new();
         for (file, facts) in &files {
-            let Some(methods) = packages.get(facts.package.as_path()) else { continue };
-            for held in facts.held.iter().filter(|held| !facts.one_thread && !callers.alone(facts, held)) {
+            let Some(methods) = packages.get(facts.package.as_path()) else {
+                continue;
+            };
+            for held in facts
+                .held
+                .iter()
+                .filter(|held| !facts.one_thread && !callers.alone(facts, held))
+            {
                 for step in steps(file, facts, held, methods, &callers) {
-                    let key = (facts.package.as_path(), held.holder.as_str(), &*held.take.path, &*step.second.path);
+                    let key = (
+                        facts.package.as_path(),
+                        held.holder.as_str(),
+                        &*held.take.path,
+                        &*step.second.path,
+                    );
                     orders.entry(key).or_default().push(step);
                 }
             }
         }
         for ((package, holder, first, second), steps) in &orders {
-            let Some(others) = orders.get(&(*package, *holder, *second, *first)) else { continue };
+            let Some(others) = orders.get(&(*package, *holder, *second, *first)) else {
+                continue;
+            };
             let (here, there) = (methods(steps), methods(others));
             if here > there || here == there && first < second {
                 continue;
             }
             let mut seen = BTreeSet::new();
             for step in steps {
-                let Some(other) = others.iter().find(|other| step.can_block(other)) else { continue };
+                let Some(other) = others.iter().find(|other| step.can_block(other)) else {
+                    continue;
+                };
                 if seen.insert(step.held.method.as_str()) {
                     out.push(finding(ID, step.file, step.place, message(step, other)));
                 }
@@ -70,7 +85,10 @@ impl FileRule for OppositeLockOrder {
 
 impl Step<'_> {
     fn can_block(&self, other: &Step) -> bool {
-        let apart = self.outer.iter().any(|lock| other.outer.iter().any(|same| excludes(lock, same)));
+        let apart = self
+            .outer
+            .iter()
+            .any(|lock| other.outer.iter().any(|same| excludes(lock, same)));
         let (one, two) = (&self.method.cfg, &other.method.cfg);
         let together = one.is_empty() || two.is_empty() || one == two;
         together && excludes(&self.held.take, other.second) && excludes(self.second, &other.held.take) && !apart
@@ -78,7 +96,11 @@ impl Step<'_> {
 }
 
 fn methods(steps: &[Step]) -> usize {
-    steps.iter().map(|step| step.held.method.as_str()).collect::<BTreeSet<_>>().len()
+    steps
+        .iter()
+        .map(|step| step.held.method.as_str())
+        .collect::<BTreeSet<_>>()
+        .len()
 }
 
 fn steps<'f>(
@@ -89,9 +111,16 @@ fn steps<'f>(
     callers: &Callers<'f>,
 ) -> Vec<Step<'f>> {
     let library = |take: &Take| methods.library(&held.holder, take);
-    let Some(own) = library(&held.take).filter(|library| held.take.holds(*library)) else { return Vec::new() };
-    let Some(method) = callers.method(facts, held).filter(|method| !method.starts) else { return Vec::new() };
-    let direct = held.takes.iter().map(|take| (take, None, take.at, (take.line, take.column)));
+    let Some(own) = library(&held.take).filter(|library| held.take.holds(*library)) else {
+        return Vec::new();
+    };
+    let Some(method) = callers.method(facts, held).filter(|method| !method.starts) else {
+        return Vec::new();
+    };
+    let direct = held
+        .takes
+        .iter()
+        .map(|take| (take, None, take.at, (take.line, take.column)));
     let called = held.calls.iter().flat_map(|call| {
         let place = (call.line, call.column);
         let reached = methods.reached(call);
@@ -104,7 +133,16 @@ fn steps<'f>(
         let waits = if library == Library::Tokio { "tasks" } else { "threads" };
         let outer = callers.around(facts, held, at);
         let new = second.path != held.take.path && !outer.iter().any(|lock| excludes(lock, second));
-        new.then_some(Step { file, held, method, outer, second, through, place, waits })
+        new.then_some(Step {
+            file,
+            held,
+            method,
+            outer,
+            second,
+            through,
+            place,
+            waits,
+        })
     };
     direct.chain(called).filter_map(step).collect()
 }
@@ -124,7 +162,11 @@ fn message(step: &Step, other: &Step) -> String {
     };
     let name = other.held.method.rsplit("::").next().unwrap_or_default();
     let same = step.held.method == other.held.method;
-    let method = if same { "the same method".to_string() } else { format!("`{name}`") };
+    let method = if same {
+        "the same method".to_string()
+    } else {
+        format!("`{name}`")
+    };
     let (waits, run) = (step.waits, if same { "it" } else { "both" });
     format!(
         "{does} while `self.{first}` is held, and {method} ({place}) locks them the other way round: \

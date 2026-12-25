@@ -33,7 +33,8 @@ fn is_before_each<'v>(node: Node<'v>, calls: &mut Calls<'_, '_, 'v>) -> bool {
 }
 
 fn is_tagged(node: Node) -> bool {
-    node.node("callee").is_some_and(|callee| callee.is("TaggedTemplateExpression"))
+    node.node("callee")
+        .is_some_and(|callee| callee.is("TaggedTemplateExpression"))
 }
 
 /// `getBlockType`: the body of a declared function or of a function a variable holds, or of a suite's callback.
@@ -59,13 +60,20 @@ impl Standalone {
             && call.kind == Kind::Expect
         {
             let on_member = call.head.parent().is_some_and(|parent| parent.is("MemberExpression"));
-            let counting = matches!(accessor(call.members.first().copied()).as_deref(), Some("assertions" | "hasAssertions"));
+            let counting = matches!(
+                accessor(call.members.first().copied()).as_deref(),
+                Some("assertions" | "hasAssertions")
+            );
             if on_member && call.members.len() == 1 && (self.stack.last() == Some(&Block::Hook) || !counting) {
                 return;
             }
             let parent = self.stack.iter().rev().find(|block| **block != Block::Hook);
             if parent.is_none_or(|block| *block == Block::Describe) {
-                found.push((RULE, Place::Range(node.start(), node.end()), "Expect must be inside of a test block".to_string()));
+                found.push((
+                    RULE,
+                    Place::Range(node.start(), node.end()),
+                    "Expect must be inside of a test block".to_string(),
+                ));
             }
             return;
         }
@@ -100,7 +108,11 @@ impl Standalone {
     }
 
     pub fn exit_block<'v>(&mut self, statement: Node<'v>, calls: &mut Calls<'_, '_, 'v>) {
-        if self.stack.last().is_some_and(|top| Some(*top) == block_type(statement, calls)) {
+        if self
+            .stack
+            .last()
+            .is_some_and(|top| Some(*top) == block_type(statement, calls))
+        {
             self.stack.pop();
         }
     }

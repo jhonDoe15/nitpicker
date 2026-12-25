@@ -59,7 +59,9 @@ pub fn inefficient_empty_string_check(ctx: &Ctx, out: &mut Vec<Hit>) {
             ctx.is(on, "MethodCall")
                 && ctx.method_name(on) == "trim"
                 && ctx.arguments(on).is_empty()
-                && ctx.qualifier(on).is_some_and(|text| ctx.type_is(text, "java.lang.String"))
+                && ctx
+                    .qualifier(on)
+                    .is_some_and(|text| ctx.type_is(text, "java.lang.String"))
         });
         if !trimmed || !ctx.arguments(call).is_empty() {
             continue;

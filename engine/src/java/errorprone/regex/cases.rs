@@ -68,12 +68,29 @@ pub fn differences(cases: &str, jdk: u32) -> (usize, Vec<String>) {
 #[test]
 fn regex_syntax_matches_the_jdk() {
     let root = env!("CARGO_MANIFEST_DIR");
-    let mut files = vec![format!("{root}/tests/expected/regex-cases-21.tsv@21"), format!("{root}/tests/expected/regex-cases-25.tsv@25")];
+    let mut files = vec![
+        format!("{root}/tests/expected/regex-cases-21.tsv@21"),
+        format!("{root}/tests/expected/regex-cases-25.tsv@25"),
+    ];
     files.extend((21..=27).map(|jdk| format!("{root}/tests/expected/regex-canonical-cases.tsv@{jdk}")));
-    files.extend(std::env::var("REGEX_CASES").unwrap_or_default().split(':').filter(|path| !path.is_empty()).map(String::from));
+    files.extend(
+        std::env::var("REGEX_CASES")
+            .unwrap_or_default()
+            .split(':')
+            .filter(|path| !path.is_empty())
+            .map(String::from),
+    );
     for entry in files {
         let (file, jdk) = entry.rsplit_once('@').expect("<file>@<jdk major version>");
-        let (count, wrong) = differences(&std::fs::read_to_string(file).expect("case file"), jdk.parse().expect("jdk"));
-        assert!(wrong.is_empty(), "{file}: {} of {count} differ\n{}", wrong.len(), wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
+        let (count, wrong) = differences(
+            &std::fs::read_to_string(file).expect("case file"),
+            jdk.parse().expect("jdk"),
+        );
+        assert!(
+            wrong.is_empty(),
+            "{file}: {} of {count} differ\n{}",
+            wrong.len(),
+            wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n")
+        );
     }
 }

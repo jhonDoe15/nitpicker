@@ -28,14 +28,18 @@ impl Types {
     /// `getTypeOfSymbolAtLocation` for the node with this extent (byte offsets of the engine's tree).
     pub fn symbol_type_at(&mut self, symbol: &Symbol, start: u32, end: u32) -> Option<Type> {
         let location = self.handle_at(None, start, end)?;
-        let found: Result<Option<Type>, String> = self.session.ask("getTypeOfSymbolAtLocation", json!({ "symbol": symbol.id, "location": location }));
+        let found: Result<Option<Type>, String> = self.session.ask(
+            "getTypeOfSymbolAtLocation",
+            json!({ "symbol": symbol.id, "location": location }),
+        );
         self.answered(found)
     }
 
     /// The name of the type alias a type was written as (`aliasSymbol.getName()`).
     pub fn alias_name(&mut self, kind: &Type) -> Option<String> {
         kind.alias_symbol?;
-        let found: Result<Option<Symbol>, String> = self.session.ask("getAliasSymbolOfType", json!({ "objectId": kind.id }));
+        let found: Result<Option<Symbol>, String> =
+            self.session.ask("getAliasSymbolOfType", json!({ "objectId": kind.id }));
         self.answered(found).map(|symbol| symbol.name)
     }
 }

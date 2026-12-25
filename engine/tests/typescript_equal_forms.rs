@@ -30,14 +30,18 @@ fn compiler() -> Option<PathBuf> {
 }
 
 fn case_name(line: &str) -> Option<&str> {
-    let declared = ["export const ", "export function ", "  "].iter().find_map(|start| line.strip_prefix(start))?;
+    let declared = ["export const ", "export function ", "  "]
+        .iter()
+        .find_map(|start| line.strip_prefix(start))?;
     let name = declared.split(|letter: char| !letter.is_ascii_alphanumeric()).next()?;
     (name.starts_with("reports") || name.starts_with("silent")).then_some(name)
 }
 
 /// The cases of a fixture file with the messages found in each.
 fn findings_by_case(project: &str, file: &str, compiler: &Path) -> BTreeMap<String, Vec<String>> {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/equal-forms/project").join(project);
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/equal-forms/project")
+        .join(project);
     let source = folder.join("src").join(file);
     let scratch = std::env::temp_dir().join(format!(
         "nitpicker-engine-equal-forms-{}-{}",
@@ -59,18 +63,25 @@ fn findings_by_case(project: &str, file: &str, compiler: &Path) -> BTreeMap<Stri
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let rows: Vec<Vec<serde_json::Value>> =
-        lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
+    let rows: Vec<Vec<serde_json::Value>> = lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
     let _ = std::fs::remove_dir_all(&scratch);
     let text = std::fs::read_to_string(&source).expect("source");
-    let starts: Vec<(u64, &str)> =
-        (1..).zip(text.lines()).filter_map(|(line, text)| case_name(text).map(|name| (line, name))).collect();
+    let starts: Vec<(u64, &str)> = (1..)
+        .zip(text.lines())
+        .filter_map(|(line, text)| case_name(text).map(|name| (line, name)))
+        .collect();
     let mut cases: BTreeMap<String, Vec<String>> =
         starts.iter().map(|(_, name)| (name.to_string(), Vec::new())).collect();
     for row in rows {
         let line = row[2].as_u64().expect("line");
-        let (_, case) = starts.iter().rfind(|(start, _)| *start <= line).expect("a finding belongs to a case");
-        cases.get_mut(*case).expect("case").push(row[4].as_str().expect("message").to_string());
+        let (_, case) = starts
+            .iter()
+            .rfind(|(start, _)| *start <= line)
+            .expect("a finding belongs to a case");
+        cases
+            .get_mut(*case)
+            .expect("case")
+            .push(row[4].as_str().expect("message").to_string());
     }
     cases
 }
@@ -81,8 +92,10 @@ fn check(project: &str, file: &str) {
         return;
     };
     let cases = findings_by_case(project, file, &compiler);
-    let wrong: Vec<_> =
-        cases.iter().filter(|(name, found)| found.len() != usize::from(name.starts_with("reports"))).collect();
+    let wrong: Vec<_> = cases
+        .iter()
+        .filter(|(name, found)| found.len() != usize::from(name.starts_with("reports")))
+        .collect();
     assert!(!cases.is_empty() && wrong.is_empty(), "{wrong:#?}");
 }
 
@@ -136,7 +149,10 @@ fn a_message_names_the_list_and_the_key() {
     let Some(compiler) = compiler() else { return };
     let cases = findings_by_case("", "case-keys.ts", &compiler);
     let listed = |part: &str| format!("Every key of `{part}` is listed on each pass to test for one.");
-    let object = format!("{} Ask the object: `Object.hasOwn(this.marks, name)`.", listed("this.marks"));
+    let object = format!(
+        "{} Ask the object: `Object.hasOwn(this.marks, name)`.",
+        listed("this.marks")
+    );
     let map = format!("{} Ask it directly: `byId.has(name)`.", listed("byId"));
     assert_eq!(cases["reportsKeysOfField"], [object]);
     assert_eq!(cases["reportsMapKeys"], [map]);
@@ -147,7 +163,10 @@ fn a_part_with_an_operator_is_put_in_parentheses() {
     let Some(compiler) = compiler() else { return };
     let cases = findings_by_case("", "case-values.ts", &compiler);
     let advice = |case: &str| cases[case][0].rsplit_once(": ").expect("advice").1.to_string();
-    assert_eq!(advice("reportsKeyOrOther"), "`some((item) => value(item) === (name ?? other))`.");
+    assert_eq!(
+        advice("reportsKeyOrOther"),
+        "`some((item) => value(item) === (name ?? other))`."
+    );
     assert!(cases["reportsChosenKey"][0].ends_with("`some((item) => value(item) === (isFirst ? 'a' : 'b'))`."));
     assert_eq!(advice("reportsEitherSet"), "`(some ?? all).has(name)`.");
 }

@@ -48,8 +48,18 @@ pub fn tail<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(PATTERNS) {
         return;
     }
-    let declared = TYPE_DECLARATIONS.contains(&class.kind()) || matches!(class.kind(), "object_creation_expression" | "enum_constant");
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned().filter(|_| declared) else { return };
+    let declared = TYPE_DECLARATIONS.contains(&class.kind())
+        || matches!(class.kind(), "object_creation_expression" | "enum_constant");
+    let Some(own) = context
+        .resolver
+        .scope
+        .names
+        .get(&class.id())
+        .cloned()
+        .filter(|_| declared)
+    else {
+        return;
+    };
     let methods = compiled(context, &own, class);
     io::check(context, &methods);
     casts::check(context, &methods);

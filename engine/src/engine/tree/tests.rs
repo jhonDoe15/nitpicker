@@ -42,9 +42,22 @@ impl<'t> Pair<'t> {
         let mut ours = Vec::new();
         crate::engine::source::walk(own_root, |node| ours.push(node));
         assert_eq!(theirs.len(), ours.len());
-        let places = theirs.iter().enumerate().map(|(place, node)| (node.id(), place)).collect();
-        let own_places = ours.iter().enumerate().map(|(place, node)| (node.id(), place)).collect();
-        Pair { theirs, ours, places, own_places }
+        let places = theirs
+            .iter()
+            .enumerate()
+            .map(|(place, node)| (node.id(), place))
+            .collect();
+        let own_places = ours
+            .iter()
+            .enumerate()
+            .map(|(place, node)| (node.id(), place))
+            .collect();
+        Pair {
+            theirs,
+            ours,
+            places,
+            own_places,
+        }
     }
 
     fn same(&self, their: Option<Theirs>, our: Option<Node>, at: Arguments) {
@@ -58,8 +71,20 @@ impl<'t> Pair<'t> {
         let points = [their.start_position(), their.end_position()].map(|point| (point.row, point.column));
         let own_points = [our.start_position(), our.end_position()].map(|point| (point.row, point.column));
         assert_eq!(points, own_points, "{at}");
-        let flags = [their.is_named(), their.is_extra(), their.is_missing(), their.is_error(), their.has_error()];
-        let own_flags = [our.is_named(), our.is_extra(), our.is_missing(), our.is_error(), our.has_error()];
+        let flags = [
+            their.is_named(),
+            their.is_extra(),
+            their.is_missing(),
+            their.is_error(),
+            their.has_error(),
+        ];
+        let own_flags = [
+            our.is_named(),
+            our.is_extra(),
+            our.is_missing(),
+            our.is_error(),
+            our.has_error(),
+        ];
         assert_eq!(flags, own_flags, "{at}");
         assert_eq!(their.child_count(), our.child_count(), "{at}");
         assert_eq!(their.named_child_count(), our.named_child_count(), "{at}");
@@ -86,7 +111,9 @@ impl<'t> Pair<'t> {
     /// The library's own steps to the siblings, which pass over an empty one (see `missing_token_is_a_sibling`).
     fn same_siblings(&self, their: Theirs, our: Node, at: Arguments) {
         let empty = |child: Node| child.byte_range().is_empty();
-        let beside_empty = our.parent().is_some_and(|above| above.children(&mut above.walk()).any(empty));
+        let beside_empty = our
+            .parent()
+            .is_some_and(|above| above.children(&mut above.walk()).any(empty));
         if beside_empty {
             return;
         }
@@ -103,7 +130,11 @@ impl<'t> Pair<'t> {
             let number = index as u32;
             let own = our.child(number).expect("a child");
             self.same(Some(*child), Some(own), at);
-            assert_eq!(their.field_name_for_child(number), our.field_name_for_child(number), "{at} {index}");
+            assert_eq!(
+                their.field_name_for_child(number),
+                our.field_name_for_child(number),
+                "{at} {index}"
+            );
             assert_eq!(own.parent(), Some(our), "{at}");
             self.same(index.checked_sub(1).map(|before| below[before]), own.prev_sibling(), at);
             self.same(below.get(index + 1).copied(), own.next_sibling(), at);
@@ -112,7 +143,11 @@ impl<'t> Pair<'t> {
         for (index, child) in named.iter().enumerate().take(CHILDREN) {
             let own = our.named_child(index as u32).expect("a named child");
             self.same(Some(*child), Some(own), at);
-            self.same(index.checked_sub(1).map(|before| named[before]), own.prev_named_sibling(), at);
+            self.same(
+                index.checked_sub(1).map(|before| named[before]),
+                own.prev_named_sibling(),
+                at,
+            );
             self.same(named.get(index + 1).copied(), own.next_named_sibling(), at);
         }
     }
@@ -127,7 +162,9 @@ fn compare(name: &str, text: &str, grammar: &library::Language) -> usize {
     own.set_language(grammar).expect("grammar");
     let flat = own.parse(text, None).expect("flat tree");
     let pair = Pair::new(tree.root_node(), flat.root_node());
-    let fields: Vec<&str> = (1..=grammar.field_count() as u16).filter_map(|id| grammar.field_name_for_id(id)).collect();
+    let fields: Vec<&str> = (1..=grammar.field_count() as u16)
+        .filter_map(|id| grammar.field_name_for_id(id))
+        .collect();
     for (their, our) in pair.theirs.iter().zip(&pair.ours) {
         pair.same_itself(*their, *our, format_args!("{name}: {our:?}"));
         for field in &fields {
@@ -148,12 +185,17 @@ fn compare(name: &str, text: &str, grammar: &library::Language) -> usize {
 
 /// Compares every `step`th file of the test folders, and the texts of `more`.
 fn compare_all(folder: &str, step: usize, language: &dyn Language, more: &[&str]) {
-    let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(folder);
+    let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join(folder);
     let paths = crate::engine::runner::collect_files(&[tests], language);
     let named = |path: &std::path::PathBuf| Some((path.display().to_string(), std::fs::read_to_string(path).ok()?));
     let read = paths.iter().step_by(step).filter_map(named);
     let written = more.iter().map(|text| (format!("{text:?}"), text.to_string()));
-    let nodes: usize = read.chain(written).map(|(name, text)| compare(&name, &text, &language.grammar())).sum();
+    let nodes: usize = read
+        .chain(written)
+        .map(|(name, text)| compare(&name, &text, &language.grammar()))
+        .sum();
     assert!(nodes > 10_000, "{nodes} nodes");
 }
 
@@ -194,11 +236,26 @@ fn missing_token_is_a_sibling() {
     own.set_language(&grammar).expect("grammar");
     let flat = own.parse(MISSING_TOKEN, None).expect("flat tree");
     let at = MISSING_TOKEN.find('1').expect("the literal");
-    let their = tree.root_node().descendant_for_byte_range(at, at + 1).expect("their literal");
-    let our = flat.root_node().descendant_for_byte_range(at, at + 1).expect("our literal");
+    let their = tree
+        .root_node()
+        .descendant_for_byte_range(at, at + 1)
+        .expect("their literal");
+    let our = flat
+        .root_node()
+        .descendant_for_byte_range(at, at + 1)
+        .expect("our literal");
     let missing = our.next_sibling().expect("the missing token");
-    assert_eq!((our.kind(), missing.kind(), missing.is_missing()), ("decimal_integer_literal", ";", true));
+    assert_eq!(
+        (our.kind(), missing.kind(), missing.is_missing()),
+        ("decimal_integer_literal", ";", true)
+    );
     assert_eq!(missing.prev_sibling(), Some(our));
-    assert_eq!(their.parent().map(|above| above.child_count()), our.parent().map(|above| above.child_count()));
-    assert!(their.next_sibling().is_none(), "the library now gives the missing token too");
+    assert_eq!(
+        their.parent().map(|above| above.child_count()),
+        our.parent().map(|above| above.child_count())
+    );
+    assert!(
+        their.next_sibling().is_none(),
+        "the library now gives the missing token too"
+    );
 }

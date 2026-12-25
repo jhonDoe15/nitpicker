@@ -17,9 +17,12 @@ fn assertion(ctx: &Ctx, call: u32, name: &str) -> bool {
     if ctx.method_name(call) != name {
         return false;
     }
-    let Some((resolved, _)) = ctx.resolved(call) else { return false };
+    let Some((resolved, _)) = ctx.resolved(call) else {
+        return false;
+    };
     let index = ctx.machine.resolver.index;
-    ASSERT_CONTAINERS.contains(&resolved.declaring.as_str()) || index.is_subtype(&resolved.declaring, "junit.framework.Assert")
+    ASSERT_CONTAINERS.contains(&resolved.declaring.as_str())
+        || index.is_subtype(&resolved.declaring, "junit.framework.Assert")
 }
 
 fn equality(ctx: &Ctx, expression: Option<u32>) -> Option<u32> {
@@ -36,7 +39,9 @@ fn equals_call(ctx: &Ctx, expression: Option<u32>) -> bool {
 }
 
 fn primitive(ctx: &Ctx, expression: Option<u32>) -> bool {
-    expression.and_then(|at| ctx.type_of(at)).is_some_and(|kind| matches!(kind, Type::Primitive(_)))
+    expression
+        .and_then(|at| ctx.type_of(at))
+        .is_some_and(|kind| matches!(kind, Type::Primitive(_)))
 }
 
 fn truth(ctx: &Ctx, call: u32, positive: bool, out: &mut Vec<Hit>) {
@@ -45,7 +50,11 @@ fn truth(ctx: &Ctx, call: u32, positive: bool, out: &mut Vec<Hit>) {
         let positive = (ctx.text(equality, "Operator") == "==") == positive;
         let (left, right) = (ctx.nth(equality, 0), ctx.nth(equality, 1));
         let null = |side: Option<u32>| side.is_some_and(|at| ctx.is(at, "NullLiteral"));
-        let suggestion = match (null(left) || null(right), primitive(ctx, left) || primitive(ctx, right), positive) {
+        let suggestion = match (
+            null(left) || null(right),
+            primitive(ctx, left) || primitive(ctx, right),
+            positive,
+        ) {
             (true, _, true) => "assertNull",
             (true, _, false) => "assertNonNull",
             (false, true, true) => "assertEquals",
@@ -91,8 +100,15 @@ pub fn simplifiable_test_assertion(ctx: &Ctx, out: &mut Vec<Hit>) {
         if literal(second) {
             std::mem::swap(&mut first, &mut second);
         }
-        if ctx.type_of(second).is_some_and(|kind| kind == Type::Primitive("boolean")) {
-            let suggestion = if ctx.flag(first, "True") == equals { "assertTrue" } else { "assertFalse" };
+        if ctx
+            .type_of(second)
+            .is_some_and(|kind| kind == Type::Primitive("boolean"))
+        {
+            let suggestion = if ctx.flag(first, "True") == equals {
+                "assertTrue"
+            } else {
+                "assertFalse"
+            };
             out.push(hit_with(call, &[suggestion]));
         }
     }

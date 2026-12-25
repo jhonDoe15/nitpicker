@@ -23,7 +23,9 @@ fn measured(view: &View, range: u32) -> Option<u32> {
 
 fn traced(view: &View, node: u32, steps: usize) -> bool {
     let links = chain(view, node);
-    let text = links.iter().any(|link| callee(view, *link).is_some_and(|name| TEXT.contains(&name)));
+    let text = links
+        .iter()
+        .any(|link| callee(view, *link).is_some_and(|name| TEXT.contains(&name)));
     if text || few(view, node) {
         return false;
     }
@@ -36,7 +38,10 @@ fn traced(view: &View, node: u32, steps: usize) -> bool {
     if links.len() > 1 && links.last().is_some_and(|base| view.kind(*base) == "self") {
         return saves_itself(view, node);
     }
-    let Some(&base) = links.last().filter(|base| view.kind(**base) == "identifier" && steps > 0) else {
+    let Some(&base) = links
+        .last()
+        .filter(|base| view.kind(**base) == "identifier" && steps > 0)
+    else {
         return false;
     };
     match origin(view, base, view.text(base)) {

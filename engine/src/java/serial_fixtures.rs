@@ -75,7 +75,9 @@ pub fn type_ranges(file: &SourceFile) -> Vec<(usize, usize, bool)> {
         .into_iter()
         .map(|(name, node)| {
             let fixture = used.contains(&name)
-                || variables.iter().any(|(variable, kind)| kind == &name && used.contains(variable));
+                || variables
+                    .iter()
+                    .any(|(variable, kind)| kind == &name && used.contains(variable));
             (file.line(node), node.end_position().row + 1, fixture)
         })
         .collect()
@@ -98,9 +100,13 @@ pub(crate) fn is_test_source(path: &str) -> bool {
 /// and `_`, has the word `it` or a word that starts with `test`.
 pub(crate) fn in_test_source_set(path: &str) -> bool {
     let folders: Vec<&str> = path.split('/').collect();
-    folders.windows(2).any(|pair| pair[0] == "src" && pair[1] != "main" && words(pair[1]).iter().any(|word| {
-        word == "it" || word.starts_with("test")
-    }))
+    folders.windows(2).any(|pair| {
+        pair[0] == "src"
+            && pair[1] != "main"
+            && words(pair[1])
+                .iter()
+                .any(|word| word == "it" || word.starts_with("test"))
+    })
 }
 
 fn words(name: &str) -> Vec<String> {

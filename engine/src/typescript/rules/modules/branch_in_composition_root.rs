@@ -7,8 +7,21 @@ use crate::typescript::rules::support::view::Node;
 
 const RULE: &str = "no-branch-in-composition-root";
 const MESSAGE: &str = "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.";
-const LOOPS: [&str; 5] = ["ForStatement", "ForInStatement", "ForOfStatement", "WhileStatement", "DoWhileStatement"];
-const DEFAULT_VALUES: [&str; 6] = ["Literal", "TemplateLiteral", "ObjectExpression", "ArrayExpression", "CallExpression", "NewExpression"];
+const LOOPS: [&str; 5] = [
+    "ForStatement",
+    "ForInStatement",
+    "ForOfStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+];
+const DEFAULT_VALUES: [&str; 6] = [
+    "Literal",
+    "TemplateLiteral",
+    "ObjectExpression",
+    "ArrayExpression",
+    "CallExpression",
+    "NewExpression",
+];
 
 fn is_main_guard(node: Option<Node>) -> bool {
     node.is_some_and(|node| node.is("IfStatement") && node.node("test").is_some_and(mentions_entry_point))
@@ -25,13 +38,22 @@ fn is_throw_only_guard(node: Node) -> bool {
     if !node.is("IfStatement") || node.node("alternate").is_some() {
         return false;
     }
-    let Some(consequent) = node.node("consequent") else { return false };
-    let body = if consequent.is("BlockStatement") { consequent.nodes("body") } else { vec![consequent] };
+    let Some(consequent) = node.node("consequent") else {
+        return false;
+    };
+    let body = if consequent.is("BlockStatement") {
+        consequent.nodes("body")
+    } else {
+        vec![consequent]
+    };
     body.len() == 1 && body[0].is("ThrowStatement")
 }
 
 fn is_default_value(node: Node) -> bool {
-    node.text("operator").as_deref() == Some("||") && node.node("right").is_some_and(|right| DEFAULT_VALUES.contains(&right.kind()))
+    node.text("operator").as_deref() == Some("||")
+        && node
+            .node("right")
+            .is_some_and(|right| DEFAULT_VALUES.contains(&right.kind()))
 }
 
 fn is_branch(node: Node) -> bool {
@@ -49,7 +71,10 @@ pub fn check(context: &mut Context) {
     }
     let found: Vec<(u32, u32)> = view
         .nodes()
-        .filter(|node| is_branch(*node) && !(is_main_guard(Some(*node)) || is_in_main_guard_test(*node) || is_throw_only_guard(*node)))
+        .filter(|node| {
+            is_branch(*node)
+                && !(is_main_guard(Some(*node)) || is_in_main_guard_test(*node) || is_throw_only_guard(*node))
+        })
         .map(|node| (node.start(), node.end()))
         .collect();
     for (start, end) in found {

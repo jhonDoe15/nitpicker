@@ -56,7 +56,11 @@ impl<'a> Mentioned<'a> {
     }
 
     fn holding(&self, word: &str) -> Option<&HashSet<Symbol>> {
-        self.view.index.names.find(word).and_then(|word| self.classes.get(&word))
+        self.view
+            .index
+            .names
+            .find(word)
+            .and_then(|word| self.classes.get(&word))
     }
 
     fn names_key(&self, Key { text: key, prefix }: &Key) -> bool {
@@ -65,22 +69,39 @@ impl<'a> Mentioned<'a> {
             return true;
         }
         let split = |at: usize| Some((self.holding(whole.get(..at)?)?, self.holding(whole.get(at..)?)?));
-        if (1..whole.len()).filter_map(split).any(|(start, rest)| !start.is_disjoint(rest)) {
+        if (1..whole.len())
+            .filter_map(split)
+            .any(|(start, rest)| !start.is_disjoint(rest))
+        {
             return true;
         }
-        let ends = key.match_indices('.').filter(|(at, _)| at >= prefix).map(|(at, _)| squashed(&key[..at]));
+        let ends = key
+            .match_indices('.')
+            .filter(|(at, _)| at >= prefix)
+            .map(|(at, _)| squashed(&key[..at]));
         ends.into_iter().any(|start| {
-            let begun = self.view.index.names.find(&start).is_some_and(|start| self.starts.contains(&start));
-            begun || self.holding(&start).is_some_and(|classes| !classes.is_disjoint(&self.lookups))
+            let begun = self
+                .view
+                .index
+                .names
+                .find(&start)
+                .is_some_and(|start| self.starts.contains(&start));
+            begun
+                || self
+                    .holding(&start)
+                    .is_some_and(|classes| !classes.is_disjoint(&self.lookups))
         })
     }
 
     fn names_item(&self, key: &str) -> bool {
-        let Some((start, rest)) = key.split_once("[]") else { return false };
+        let Some((start, rest)) = key.split_once("[]") else {
+            return false;
+        };
         let (start, leaf) = (squashed(start), squashed(rest.rsplit('.').next().unwrap_or(rest)));
         let names = &self.view.index.names;
-        self.classes.keys().map(|word| names.text(*word)).any(|word| {
-            word.len() > start.len() + leaf.len() && word.starts_with(&start) && word.ends_with(&leaf)
-        })
+        self.classes
+            .keys()
+            .map(|word| names.text(*word))
+            .any(|word| word.len() > start.len() + leaf.len() && word.starts_with(&start) && word.ends_with(&leaf))
     }
 }

@@ -21,17 +21,32 @@ fn side_text(context: &Context, node: Option<Node>) -> String {
 }
 
 fn condition_text(context: &Context, condition: Option<Node>) -> String {
-    let Some(condition) = condition.filter(|condition| condition.is("BinaryExpression")) else { return side_text(context, condition) };
+    let Some(condition) = condition.filter(|condition| condition.is("BinaryExpression")) else {
+        return side_text(context, condition);
+    };
     let operator = condition.text("operator").unwrap_or_default();
-    format!("{} {operator} {}", side_text(context, condition.node("left")), side_text(context, condition.node("right")))
+    format!(
+        "{} {operator} {}",
+        side_text(context, condition.node("left")),
+        side_text(context, condition.node("right"))
+    )
 }
 
 /// `expectText`.
 pub fn expect_text(context: &Context, expectation: &Expectation) -> String {
     let subject = expectation.subject;
     let shown = non_empty_comparison(subject).is_some() || length_name(subject).is_some();
-    let subject_text = if shown { condition_text(context, subject) } else { "…".to_string() };
-    let args: Vec<&str> = expectation.args.iter().flatten().map(|argument| source(context, *argument)).collect();
+    let subject_text = if shown {
+        condition_text(context, subject)
+    } else {
+        "…".to_string()
+    };
+    let args: Vec<&str> = expectation
+        .args
+        .iter()
+        .flatten()
+        .map(|argument| source(context, *argument))
+        .collect();
     format!("expect({subject_text}).{}({})", expectation.path, args.join(", "))
 }
 
@@ -69,7 +84,11 @@ pub fn narrowed_later(context: &Context, program: Node, asked: &[(Node, Node)]) 
                 let later: Vec<usize> = scoped.filter(|index| tokens[*index].start() >= call.end()).collect();
                 (0..later.len()).any(|index| {
                     let before = index.checked_sub(1).map(|before| text(later[before]));
-                    !matches!(before, Some("." | "?.")) && wanted.iter().enumerate().all(|(offset, value)| later.get(index + offset).is_some_and(|at| text(*at) == *value))
+                    !matches!(before, Some("." | "?."))
+                        && wanted
+                            .iter()
+                            .enumerate()
+                            .all(|(offset, value)| later.get(index + offset).is_some_and(|at| text(*at) == *value))
                 })
             })
             .collect()

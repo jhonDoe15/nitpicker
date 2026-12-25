@@ -2,8 +2,16 @@
 use crate::java::pmd::coded::ctx::{Ctx, Hit, TYPE_DECLARATIONS};
 use crate::java::pmd::coded::{hit, hit_saying};
 
-const INJECTION: &[&str] = &["javax.inject.Inject", "com.google.inject.Inject", "org.springframework.beans.factory.annotation.Autowired"];
-const LOMBOK_CONSTRUCTORS: &[&str] = &["lombok.NoArgsConstructor", "lombok.RequiredArgsConstructor", "lombok.AllArgsConstructor"];
+const INJECTION: &[&str] = &[
+    "javax.inject.Inject",
+    "com.google.inject.Inject",
+    "org.springframework.beans.factory.annotation.Autowired",
+];
+const LOMBOK_CONSTRUCTORS: &[&str] = &[
+    "lombok.NoArgsConstructor",
+    "lombok.RequiredArgsConstructor",
+    "lombok.AllArgsConstructor",
+];
 
 fn visibility(ctx: &Ctx, owner: u32) -> String {
     ctx.text(owner, "Visibility")
@@ -15,10 +23,16 @@ fn constructors(ctx: &Ctx, declaration: u32) -> Vec<u32> {
 
 /// A body that is empty or holds only `super()`.
 fn empty_body(ctx: &Ctx, constructor: u32) -> bool {
-    let Some(body) = ctx.kid(constructor, "Block") else { return false };
+    let Some(body) = ctx.kid(constructor, "Block") else {
+        return false;
+    };
     match ctx.kids(body) {
         [] => true,
-        [only] => ctx.is(*only, "ExplicitConstructorInvocation") && ctx.flag(*only, "Super") && ctx.whole(*only, "ArgumentCount") == Some(0),
+        [only] => {
+            ctx.is(*only, "ExplicitConstructorInvocation")
+                && ctx.flag(*only, "Super")
+                && ctx.whole(*only, "ArgumentCount") == Some(0)
+        }
         _ => false,
     }
 }
@@ -56,25 +70,38 @@ pub fn unnecessary_constructor(ctx: &Ctx, out: &mut Vec<Hit>) {
 /// The value of an annotation member, as the names it refers to.
 fn member_names(ctx: &Ctx, annotation: u32, member: &str) -> Option<Vec<String>> {
     let list = ctx.kid(annotation, "AnnotationMemberList")?;
-    let pair = ctx.kids_named(list, "MemberValuePair").find(|pair| ctx.text(*pair, "Name") == member)?;
+    let pair = ctx
+        .kids_named(list, "MemberValuePair")
+        .find(|pair| ctx.text(*pair, "Name") == member)?;
     let value = ctx.nth(pair, 0)?;
-    let values: Vec<u32> = if ctx.is(value, "MemberValueArrayInitializer") { ctx.kids(value).to_vec() } else { vec![value] };
-    Some(values
-        .into_iter()
-        .filter(|value| matches!(ctx.name(*value), "VariableAccess" | "FieldAccess"))
-        .map(|value| ctx.text(value, "Name"))
-        .collect())
+    let values: Vec<u32> = if ctx.is(value, "MemberValueArrayInitializer") {
+        ctx.kids(value).to_vec()
+    } else {
+        vec![value]
+    };
+    Some(
+        values
+            .into_iter()
+            .filter(|value| matches!(ctx.name(*value), "VariableAccess" | "FieldAccess"))
+            .map(|value| ctx.text(value, "Name"))
+            .collect(),
+    )
 }
 
 fn public_lombok_constructors(ctx: &Ctx, class: u32) -> bool {
     ctx.annotations(class).into_iter().any(|annotation| {
         LOMBOK_CONSTRUCTORS.iter().any(|name| ctx.type_is(annotation, name))
-            && !member_names(ctx, annotation, "access").unwrap_or_default().iter().any(|name| name == "PRIVATE")
+            && !member_names(ctx, annotation, "access")
+                .unwrap_or_default()
+                .iter()
+                .any(|name| name == "PRIVATE")
     })
 }
 
 fn has_subclasses(ctx: &Ctx, class: u32) -> bool {
-    let Some(name) = ctx.class_name(class) else { return false };
+    let Some(name) = ctx.class_name(class) else {
+        return false;
+    };
     TYPE_DECLARATIONS
         .iter()
         .flat_map(|kind| ctx.all(kind).iter().copied())
@@ -105,7 +132,9 @@ pub fn only_private_constructors_should_be_final(ctx: &Ctx, out: &mut Vec<Hit>) 
             continue;
         }
         let found = constructors(ctx, class);
-        let only_private = found.iter().all(|constructor| visibility(ctx, *constructor) == "private")
+        let only_private = found
+            .iter()
+            .all(|constructor| visibility(ctx, *constructor) == "private")
             && (visibility(ctx, class) == "private" || !found.is_empty());
         if only_private && !has_subclasses(ctx, class) {
             out.push(hit(class));
@@ -124,7 +153,9 @@ fn lombok_private_constructor(ctx: &Ctx, class: u32) -> bool {
 
 pub fn use_utility_class(ctx: &Ctx, out: &mut Vec<Hit>) {
     for &class in ctx.all("ClassDeclaration") {
-        if IGNORED_CLASS_ANNOTATIONS.iter().any(|name| ctx.annotation_present(class, name))
+        if IGNORED_CLASS_ANNOTATIONS
+            .iter()
+            .any(|name| ctx.annotation_present(class, name))
             || ctx.type_is(class, "junit.framework.TestSuite")
             || ctx.flag(class, "Interface")
             || ctx.flag(class, "Abstract")
@@ -132,7 +163,9 @@ pub fn use_utility_class(ctx: &Ctx, out: &mut Vec<Hit>) {
         {
             continue;
         }
-        let Some(body) = ctx.kid(class, "ClassBody") else { continue };
+        let Some(body) = ctx.kid(class, "ClassBody") else {
+            continue;
+        };
         let (mut methods, mut open_constructor, mut constructor) = (false, false, false);
         let mut instance = false;
         for &member in ctx.kids(body) {
@@ -155,9 +188,13 @@ pub fn use_utility_class(ctx: &Ctx, out: &mut Vec<Hit>) {
         if instance {
             continue;
         }
-        open_constructor |= !constructor && visibility(ctx, class) != "private" && !lombok_private_constructor(ctx, class);
+        open_constructor |=
+            !constructor && visibility(ctx, class) != "private" && !lombok_private_constructor(ctx, class);
         if methods && open_constructor {
-            out.push(hit_saying(class, "This utility class has a non-private constructor".to_string()));
+            out.push(hit_saying(
+                class,
+                "This utility class has a non-private constructor".to_string(),
+            ));
         }
     }
 }

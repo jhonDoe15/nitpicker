@@ -37,9 +37,7 @@ fn opened(node: &JNode) -> bool {
 }
 
 fn closed(node: &JNode) -> bool {
-    node.children
-        .last()
-        .is_some_and(|end| end.kind == "HTML_TAG_END")
+    node.children.last().is_some_and(|end| end.kind == "HTML_TAG_END")
 }
 
 fn paragraph(node: &JNode) -> bool {

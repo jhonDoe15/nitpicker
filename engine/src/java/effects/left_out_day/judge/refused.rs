@@ -24,13 +24,26 @@ fn when_equal(flow: &MethodFlow, index: usize) -> Option<Test> {
     if name != "compareTo" {
         let (when, otherwise) = ways(flow, index)?;
         let same = name.starts_with("isE") || name == "equals";
-        return Some(if same { Test { equal: when, otherwise } } else { Test { equal: otherwise, otherwise: when } });
+        return Some(if same {
+            Test { equal: when, otherwise }
+        } else {
+            Test {
+                equal: otherwise,
+                otherwise: when,
+            }
+        });
     }
     let jump = next(flow, index)?;
     let (target, on) = (flow.jump(jump)?, jump + 1);
     match flow.insn(jump)?.opcode {
-        IFEQ | IFLE | IFGE => Some(Test { equal: target, otherwise: on }),
-        IFNE | IFLT | IFGT => Some(Test { equal: on, otherwise: target }),
+        IFEQ | IFLE | IFGE => Some(Test {
+            equal: target,
+            otherwise: on,
+        }),
+        IFNE | IFLT | IFGT => Some(Test {
+            equal: on,
+            otherwise: target,
+        }),
         _ => None,
     }
 }
@@ -50,7 +63,12 @@ impl Refusals<'_> {
             one(left, days.0) && one(right, days.1) || one(left, days.1) && one(right, days.0)
         };
         let named = comparisons.filter(both).filter_map(|index| when_equal(flow, index));
-        let counted = SameDay { eval: self.eval, days, outside: &outside }.tests(flow);
+        let counted = SameDay {
+            eval: self.eval,
+            days,
+            outside: &outside,
+        }
+        .tests(flow);
         named.chain(counted).collect()
     }
 
@@ -71,12 +89,18 @@ impl Refusals<'_> {
         }
         (0..flow.len()).any(|index| {
             let Some(member) = flow.call(index) else { return false };
-            let Some(body) = self.eval.body(flow, index, member) else { return false };
+            let Some(body) = self.eval.body(flow, index, member) else {
+                return false;
+            };
             let given = slots(&body, &self.eval.operands(flow, index));
             let throws = |test: Test| {
                 let after = reach::from(&body, test.equal);
-                !(0..body.len())
-                    .any(|at| after[at] && body.insn(at).is_some_and(|insn| (IRETURN..=RETURN).contains(&insn.opcode)))
+                !(0..body.len()).any(|at| {
+                    after[at]
+                        && body
+                            .insn(at)
+                            .is_some_and(|insn| (IRETURN..=RETURN).contains(&insn.opcode))
+                })
             };
             self.tests(&body, Some(&given), (starts, ends)).into_iter().any(throws)
         })

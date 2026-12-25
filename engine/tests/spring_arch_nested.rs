@@ -8,7 +8,10 @@ use std::process::Command;
 fn only_nested_classes_that_hold_tests_are_reported() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures");
     let classes = fixtures.join("spring-arch-classes");
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-spring-arch-nested-{}.json", std::process::id()));
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-spring-arch-nested-{}.json",
+        std::process::id()
+    ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg("spring-arch")
         .arg(&out)
@@ -29,6 +32,13 @@ fn only_nested_classes_that_hold_tests_are_reported() {
         .map(|row| row["className"].as_str().expect("class"))
         .collect();
     reported.sort_unstable();
-    let expected = ["InheritedTestHolder", "InterfaceTestHolder", "NestedGroupHolder", "OuterGroupHolder", "StaticTestHolder"].map(|name| format!("shop.tests.nested.{name}"));
+    let expected = [
+        "InheritedTestHolder",
+        "InterfaceTestHolder",
+        "NestedGroupHolder",
+        "OuterGroupHolder",
+        "StaticTestHolder",
+    ]
+    .map(|name| format!("shop.tests.nested.{name}"));
     assert_eq!(reported, expected);
 }

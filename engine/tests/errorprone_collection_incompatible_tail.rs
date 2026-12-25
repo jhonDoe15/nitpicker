@@ -7,16 +7,27 @@ fn reports(source: &str) -> Vec<(u64, String)> {
     std::fs::create_dir_all(&dir).expect("folder");
     std::fs::write(dir.join("Cases.java"), source).expect("source");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_ErrorProne", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut rows: Vec<(u64, String)> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"] == "CollectionIncompatibleType")
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string()))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["message"].as_str().expect("message").to_string(),
+            )
+        })
         .collect();
     rows.sort();
     rows
@@ -41,6 +52,19 @@ fn qualified_super_method_references_and_anonymous_arguments_are_reported() {
     let rows = reports(SOURCE);
     let lines: Vec<u64> = rows.iter().map(|(line, _)| *line).collect();
     assert_eq!(lines, vec![7, 10], "{rows:?}");
-    assert!(rows[0].1.contains("'Cases.super::contains'") && rows[0].1.contains("its type Long is not compatible with its collection's type argument Integer"), "{}", rows[0].1);
-    assert!(rows[1].1.contains("its type  is not compatible with its collection's type argument String"), "{}", rows[1].1);
+    assert!(
+        rows[0].1.contains("'Cases.super::contains'")
+            && rows[0]
+                .1
+                .contains("its type Long is not compatible with its collection's type argument Integer"),
+        "{}",
+        rows[0].1
+    );
+    assert!(
+        rows[1]
+            .1
+            .contains("its type  is not compatible with its collection's type argument String"),
+        "{}",
+        rows[1].1
+    );
 }

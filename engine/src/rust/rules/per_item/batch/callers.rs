@@ -15,7 +15,9 @@ pub struct Given {
 
 fn written_out(view: &View, argument: u32) -> bool {
     match view.kind(argument) {
-        "reference_expression" => view.field(argument, "value").is_some_and(|value| written_out(view, value)),
+        "reference_expression" => view
+            .field(argument, "value")
+            .is_some_and(|value| written_out(view, value)),
         "array_expression" => true,
         "macro_invocation" => view.text(argument).starts_with("vec!["),
         _ => false,
@@ -25,8 +27,14 @@ fn written_out(view: &View, argument: u32) -> bool {
 pub fn given(view: &View, call: u32) -> Option<Given> {
     let by_path = receiver(view, call).is_none_or(|on| view.text(on) == "self");
     let function = callee(view, call).filter(|_| by_path && called(view, call).is_some())?;
-    let written_out = arguments(view, call).into_iter().map(|argument| written_out(view, argument)).collect();
-    Some(Given { function: function.to_string(), written_out })
+    let written_out = arguments(view, call)
+        .into_iter()
+        .map(|argument| written_out(view, argument))
+        .collect();
+    Some(Given {
+        function: function.to_string(),
+        written_out,
+    })
 }
 
 pub fn walked_parameter(view: &View, around: u32, call: u32) -> Option<Parameter> {

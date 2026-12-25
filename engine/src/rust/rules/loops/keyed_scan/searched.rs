@@ -67,10 +67,14 @@ pub struct Found {
 }
 
 fn parameters(view: &View, function: u32) -> Vec<Option<String>> {
-    let Some(list) = view.field(function, "parameters") else { return Vec::new() };
+    let Some(list) = view.field(function, "parameters") else {
+        return Vec::new();
+    };
     let all = view.children(list).iter().filter(|one| view.kind(**one) == "parameter");
     all.map(|one| {
-        let pattern = view.field(*one, "pattern").filter(|pattern| view.kind(*pattern) == "identifier")?;
+        let pattern = view
+            .field(*one, "pattern")
+            .filter(|pattern| view.kind(*pattern) == "identifier")?;
         Some(view.text(pattern).to_string())
     })
     .collect()
@@ -81,13 +85,18 @@ fn list(view: &View, source: u32, given: &[Option<String>]) -> Option<List> {
         "field_expression" if view.field(source, "value").is_some_and(|on| view.kind(on) == "self") => {
             Some(List::Own(view.text(view.field(source, "field")?).to_string()))
         }
-        "identifier" => given.iter().position(|name| name.as_deref() == Some(view.text(source))).map(List::Given),
+        "identifier" => given
+            .iter()
+            .position(|name| name.as_deref() == Some(view.text(source)))
+            .map(List::Given),
         _ => None,
     }
 }
 
 fn overlaps(view: &View, test: u32) -> bool {
-    let written = arguments(view, test).first().is_some_and(|given| view.kind(*given) == "string_literal");
+    let written = arguments(view, test)
+        .first()
+        .is_some_and(|given| view.kind(*given) == "string_literal");
     !written && matches!(callee(view, test), Some("starts_with" | "ends_with"))
 }
 
@@ -110,15 +119,25 @@ fn required(view: &View, test: u32) -> Vec<u32> {
 
 fn grows(view: &View, function: u32, list: &List) -> bool {
     let List::Given(at) = list else { return false };
-    let parameters = view.field(function, "parameters").map(|list| view.children(list).to_vec()).unwrap_or_default();
+    let parameters = view
+        .field(function, "parameters")
+        .map(|list| view.children(list).to_vec())
+        .unwrap_or_default();
     let mut given = parameters.into_iter().filter(|one| view.kind(*one) == "parameter");
-    given.nth(*at).and_then(|one| view.field(one, "type")).is_some_and(|kind| view.text(kind).starts_with("&mut "))
+    given
+        .nth(*at)
+        .and_then(|one| view.field(one, "type"))
+        .is_some_and(|kind| view.text(kind).starts_with("&mut "))
 }
 
 fn shifts(view: &View, function: u32, list: &List) -> bool {
     let List::Own(field) = list else { return false };
-    let shifting = calls(view, function).into_iter().filter(|call| callee(view, *call).is_some_and(moves));
-    shifting.filter_map(|call| receiver(view, call)).any(|on| view.text(on) == format!("self.{field}"))
+    let shifting = calls(view, function)
+        .into_iter()
+        .filter(|call| callee(view, *call).is_some_and(moves));
+    shifting
+        .filter_map(|call| receiver(view, call))
+        .any(|on| view.text(on) == format!("self.{field}"))
 }
 
 fn moves(name: &str) -> bool {
@@ -129,7 +148,10 @@ fn search(view: &View, scan: u32) -> Option<Search> {
     callee(view, scan).filter(|name| SCANS.contains(name) && !after_a_lookup(view, scan))?;
     let walk = receiver(view, scan).filter(|on| view.kind(*on) == "call_expression")?;
     callee(view, walk).filter(|name| WALKS.contains(name))?;
-    let test = arguments(view, scan).into_iter().next().filter(|test| view.kind(*test) == "closure_expression")?;
+    let test = arguments(view, scan)
+        .into_iter()
+        .next()
+        .filter(|test| view.kind(*test) == "closure_expression")?;
     let function = outer_function(view, scan)?;
     let given = parameters(view, function);
     let list = list(view, receiver(view, walk)?, &given)?;
@@ -144,7 +166,14 @@ fn search(view: &View, scan: u32) -> Option<Search> {
     }
     let (line, column) = view.place(&view.file.text, view.nodes[scan as usize].start);
     let name = collection(view, receiver(view, walk)?).to_string();
-    Some(Search { function: declared(view, function)?, list, key, name, line, column })
+    Some(Search {
+        function: declared(view, function)?,
+        list,
+        key,
+        name,
+        line,
+        column,
+    })
 }
 
 fn root(view: &View, node: u32) -> u32 {
@@ -181,7 +210,9 @@ fn last_name(text: &str) -> &str {
 fn changed(view: &View, pass: &Pass) -> Vec<String> {
     let changes = calls(view, pass.body).into_iter();
     let changes = changes.filter(|call| callee(view, *call).is_some_and(|name| CHANGES.contains(&name)));
-    let assigned = view.below(pass.body).filter(|node| view.kind(*node) == "assignment_expression");
+    let assigned = view
+        .below(pass.body)
+        .filter(|node| view.kind(*node) == "assignment_expression");
     let assigned = assigned.filter_map(|node| view.field(node, "left"));
     let assigned = assigned.filter(|left| view.kind(*left) == "index_expression");
     let assigned = assigned.filter_map(|left| view.children(left).first().copied());
@@ -190,9 +221,13 @@ fn changed(view: &View, pass: &Pass) -> Vec<String> {
 }
 
 fn walks_many(view: &View, pass: &Pass) -> bool {
-    let Some(around) = view.parent(pass.body).filter(|_| !pass.fixed && !given_few(view, pass)) else { return false };
+    let Some(around) = view.parent(pass.body).filter(|_| !pass.fixed && !given_few(view, pass)) else {
+        return false;
+    };
     if view.kind(around) == "for_expression" {
-        return view.field(around, "value").is_some_and(|over| !shape::fixed(view, over));
+        return view
+            .field(around, "value")
+            .is_some_and(|over| !shape::fixed(view, over));
     }
     let call = view.parent(around).and_then(|list| view.parent(list));
     call.is_some_and(|call| per_element(view, call, around))
@@ -204,7 +239,9 @@ fn calls_in(view: &View, pass: &Pass, found: &mut Vec<Call>) {
         let same = |node: u32| {
             let name = collection(view, node);
             let left = changed.iter().any(|one| one == last_name(name));
-            let lent = lent.iter().any(|(to, list)| *list == name && Some(*to) != callee(view, call));
+            let lent = lent
+                .iter()
+                .any(|(to, list)| *list == name && Some(*to) != callee(view, call));
             name != pass.walked && !left && !lent && kept(view, pass, node)
         };
         let given = arguments(view, call);
@@ -212,7 +249,9 @@ fn calls_in(view: &View, pass: &Pass, found: &mut Vec<Call>) {
         if !given.iter().any(varies) {
             continue;
         }
-        let Some(target) = methods::called(view, call) else { continue };
+        let Some(target) = methods::called(view, call) else {
+            continue;
+        };
         let at = |test: &dyn Fn(&u32) -> bool| (0..given.len()).filter(|at| test(&given[*at])).collect();
         let site = Site::called(view, call);
         found.push(Call {
@@ -229,13 +268,20 @@ fn calls_in(view: &View, pass: &Pass, found: &mut Vec<Call>) {
 }
 
 pub fn read(view: &View, file: &SourceFile, passes: &[Pass]) -> Found {
-    let mut found = Found { facts: methods::Facts::of(file), ..Found::default() };
+    let mut found = Found {
+        facts: methods::Facts::of(file),
+        ..Found::default()
+    };
     if skipped_file(file) {
         return found;
     }
-    let functions = view.all().filter(|node| view.kind(*node) == "function_item" && !in_test(view, *node));
+    let functions = view
+        .all()
+        .filter(|node| view.kind(*node) == "function_item" && !in_test(view, *node));
     found.declared = functions.filter_map(|function| declared(view, function)).collect();
-    let scans = view.all().filter(|node| view.kind(*node) == "call_expression" && !in_test(view, *node));
+    let scans = view
+        .all()
+        .filter(|node| view.kind(*node) == "call_expression" && !in_test(view, *node));
     found.searches = scans.filter_map(|scan| search(view, scan)).collect();
     for pass in passes.iter().filter(|pass| walks_many(view, pass)) {
         calls_in(view, pass, &mut found.calls);
@@ -277,7 +323,11 @@ pub fn finish(files: &BTreeMap<String, Found>, id: &str, out: &mut Vec<Finding>)
     let mut seen = HashSet::new();
     for (path, file) in files {
         for search in file.searches.iter().filter(|search| !few(&index, search)) {
-            let called = calls.get(&search.function).into_iter().flatten().find(|(_, call)| fits(search, call));
+            let called = calls
+                .get(&search.function)
+                .into_iter()
+                .flatten()
+                .find(|(_, call)| fits(search, call));
             let Some((from, call)) = called.filter(|_| seen.insert((path, search.line, search.column))) else {
                 continue;
             };

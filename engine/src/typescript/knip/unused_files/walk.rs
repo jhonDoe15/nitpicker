@@ -49,8 +49,20 @@ pub(super) fn walk(tree: &Tree, manifest: &Value, start: &Start) -> Result<Walke
     take_unread();
     let queue: Vec<PathBuf> = start.entries.iter().map(PathBuf::from).collect();
     let reached = queue.iter().cloned().collect();
-    let walked = Walked { reached, added: BTreeSet::new(), facts: BTreeMap::new(), unsettled: Vec::new() };
-    let mut walk = Walk { tree, manifest, start, queue, named: HashSet::new(), walked };
+    let walked = Walked {
+        reached,
+        added: BTreeSet::new(),
+        facts: BTreeMap::new(),
+        unsettled: Vec::new(),
+    };
+    let mut walk = Walk {
+        tree,
+        manifest,
+        start,
+        queue,
+        named: HashSet::new(),
+        walked,
+    };
     let mut index = 0;
     while index < walk.queue.len() {
         let file = walk.queue[index].clone();
@@ -97,7 +109,15 @@ impl Walk<'_> {
     }
 
     fn facts_of(&self, file: &Path, skip_exports: bool) -> Result<Facts, Hand> {
-        facts(file, Reading { skip_exports, knex: self.start.knex }, self.start.resolver).map_err(|reason| vec![reason])
+        facts(
+            file,
+            Reading {
+                skip_exports,
+                knex: self.start.knex,
+            },
+            self.start.resolver,
+        )
+        .map_err(|reason| vec![reason])
     }
 
     fn reach(&mut self, file: PathBuf) {
@@ -108,7 +128,10 @@ impl Walk<'_> {
 
     fn follow_names(&mut self, file: &Path) -> Result<(), Hand> {
         let Some(names) = specifiers(file) else {
-            return hand(format!("modules named by {}, which is outside the project", file.display()));
+            return hand(format!(
+                "modules named by {}, which is outside the project",
+                file.display()
+            ));
         };
         for name in names {
             match self.start.resolver.resolve(&name, file) {
@@ -153,8 +176,11 @@ impl Walk<'_> {
         if is_monorepo && scripts.iter().any(|script| script.contains("cwd")) {
             return Err(unread());
         }
-        let origin =
-            ScriptsOrigin { dir, manifest: self.manifest, containing_file: file.to_string_lossy().into_owned() };
+        let origin = ScriptsOrigin {
+            dir,
+            manifest: self.manifest,
+            containing_file: file.to_string_lossy().into_owned(),
+        };
         let scripts: Vec<Value> = scripts.iter().map(|script| json!(script)).collect();
         let mut entries = Vec::new();
         for mut input in inputs_from_scripts(&scripts, &origin).ok_or_else(unread)? {
@@ -202,7 +228,9 @@ impl Walk<'_> {
                 && plain.export("default").is_none()
                 && !has_exports;
             if !is_same {
-                self.walked.unsettled.push(format!("exports of {entry}, an entry of a call"));
+                self.walked
+                    .unsettled
+                    .push(format!("exports of {entry}, an entry of a call"));
             }
         }
         Ok(())

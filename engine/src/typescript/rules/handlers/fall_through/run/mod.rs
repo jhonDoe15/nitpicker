@@ -55,12 +55,21 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
     }
 
     fn scope(&self) -> u32 {
-        self.file.function_around(self.branch.node).unwrap_or(self.branch.node).index
+        self.file
+            .function_around(self.branch.node)
+            .unwrap_or(self.branch.node)
+            .index
     }
 
     /// The statements followed so far in the function of the branch.
     pub fn steps(&self) -> usize {
-        self.file.memory.steps.borrow().get(&self.scope()).copied().unwrap_or_default()
+        self.file
+            .memory
+            .steps
+            .borrow()
+            .get(&self.scope())
+            .copied()
+            .unwrap_or_default()
     }
 
     /// Counts the work of an expression of this statement for the ways that have answered.
@@ -73,7 +82,11 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
             return;
         }
         for state in states.iter().filter(|state| state.is_answered()) {
-            let looked = work::Look { file: self.file, state, answer: self.answer };
+            let looked = work::Look {
+                file: self.file,
+                state,
+                answer: self.answer,
+            };
             if looked.has_work(expression) {
                 self.met.works.push(statement.index);
             }
@@ -130,7 +143,9 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
     }
 
     fn expression(&mut self, statement: Node<'s>, states: Vec<State>) -> Vec<State> {
-        let Some(expression) = statement.node("expression") else { return states };
+        let Some(expression) = statement.node("expression") else {
+            return states;
+        };
         let mut states = self.evaluate(statement, expression, states);
         if expression.is("AssignmentExpression")
             && expression.text("operator").as_deref() == Some("=")
@@ -168,17 +183,22 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
         let scope = function.and_then(|function| function.node("body")).unwrap_or(statement);
         let of_function = |node: &Node<'s>| self.file.function_around(*node) == function;
         let caught = |node: Node<'s>| {
-            node.ancestors().take_while(|parent| *parent != scope).any(|parent| parent.is("CatchClause"))
+            node.ancestors()
+                .take_while(|parent| *parent != scope)
+                .any(|parent| parent.is("CatchClause"))
         };
-        let answers =
-            scope.subtree().filter(|node| is_any_answer(self.file, *node) && of_function(node) && !caught(*node));
+        let answers = scope
+            .subtree()
+            .filter(|node| is_any_answer(self.file, *node) && of_function(node) && !caught(*node));
         let last = answers.map(|node| node.start()).max().unwrap_or_default();
         self.last_answer = Some(last);
         last >= statement.start()
     }
 
     fn if_statement(&mut self, statement: Node<'s>, states: Vec<State>) -> Flow<'s> {
-        let Some(test) = statement.node("test") else { return Flow::to(states) };
+        let Some(test) = statement.node("test") else {
+            return Flow::to(states);
+        };
         if work::awaits(test) {
             self.count(statement, test, &states);
         }
@@ -195,7 +215,9 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
     }
 
     fn arm(&mut self, arm: Option<Node<'s>>, states: Vec<State>, flow: &mut Flow<'s>) -> Vec<State> {
-        let Some(arm) = arm.filter(|_| !states.is_empty()) else { return states };
+        let Some(arm) = arm.filter(|_| !states.is_empty()) else {
+            return states;
+        };
         let left = self.statement(arm, states);
         flow.leave(left)
     }
@@ -231,14 +253,29 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
             "ReturnStatement" => self.return_statement(statement, states),
             "ThrowStatement" => Flow::default(),
             "BreakStatement" | "ContinueStatement" => {
-                let label = statement.node("label").and_then(|label| label.name()).map(|name| name.into_owned());
+                let label = statement
+                    .node("label")
+                    .and_then(|label| label.name())
+                    .map(|name| name.into_owned());
                 let breaks = statement.is("BreakStatement");
-                let jumps = states.into_iter().map(|state| Jump { breaks, label: label.clone(), state }).collect();
-                Flow { jumps, ..Flow::default() }
+                let jumps = states
+                    .into_iter()
+                    .map(|state| Jump {
+                        breaks,
+                        label: label.clone(),
+                        state,
+                    })
+                    .collect();
+                Flow {
+                    jumps,
+                    ..Flow::default()
+                }
             }
             "SwitchStatement" => self.switch_statement(statement, states),
             "LabeledStatement" => {
-                let body = statement.node("body").map_or_else(Flow::default, |body| self.statement(body, states));
+                let body = statement
+                    .node("body")
+                    .map_or_else(Flow::default, |body| self.statement(body, states));
                 self.after_label(statement, body)
             }
             "WhileStatement" | "DoWhileStatement" | "ForStatement" | "ForInStatement" | "ForOfStatement" => {
@@ -257,7 +294,10 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
             }
             states = self.pass(value, states);
         }
-        Flow { exits: states.into_iter().map(|state| Exit { state, value }).collect(), ..Flow::default() }
+        Flow {
+            exits: states.into_iter().map(|state| Exit { state, value }).collect(),
+            ..Flow::default()
+        }
     }
 }
 

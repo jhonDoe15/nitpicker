@@ -64,7 +64,10 @@ fn escape(chars: &[char], at: usize) -> Option<usize> {
     let next = *chars.get(at + 1)?;
     let ascii = |count: usize| {
         let digits: String = chars.get(at + 2..at + 2 + count)?.iter().collect();
-        u32::from_str_radix(&digits, 16).ok().filter(|code| *code <= 0x7F && digits.chars().all(|digit| digit.is_ascii_hexdigit())).map(|_| count + 2)
+        u32::from_str_radix(&digits, 16)
+            .ok()
+            .filter(|code| *code <= 0x7F && digits.chars().all(|digit| digit.is_ascii_hexdigit()))
+            .map(|_| count + 2)
     };
     match next {
         _ if next.is_ascii_punctuation() || CHARACTER_ESCAPES.contains(next) || CLASS_ESCAPES.contains(next) => Some(2),
@@ -83,7 +86,10 @@ fn group(chars: &[char], at: usize) -> Option<usize> {
         (':' | '=' | '!', _) => Some(3),
         ('<', Some('=' | '!')) => Some(4),
         ('<', Some(first)) if first.is_ascii_alphabetic() => {
-            let name = chars[at + 3..].iter().take_while(|char| char.is_ascii_alphanumeric()).count();
+            let name = chars[at + 3..]
+                .iter()
+                .take_while(|char| char.is_ascii_alphanumeric())
+                .count();
             (chars.get(at + 3 + name) == Some(&'>')).then_some(name + 4)
         }
         _ => None,
@@ -92,7 +98,11 @@ fn group(chars: &[char], at: usize) -> Option<usize> {
 
 /// The length of a `{n}`, `{n,}` or `{n,m}` quantifier at `at`.
 fn braces(chars: &[char], at: usize) -> Option<usize> {
-    let digits = |from: usize| chars.get(from..).map_or(0, |rest| rest.iter().take_while(|char| char.is_ascii_digit()).count());
+    let digits = |from: usize| {
+        chars
+            .get(from..)
+            .map_or(0, |rest| rest.iter().take_while(|char| char.is_ascii_digit()).count())
+    };
     let mut end = at + 1 + digits(at + 1);
     if end == at + 1 {
         return None;
@@ -120,11 +130,40 @@ mod tests {
             assert!(read_alike(text), "{text}");
         }
         let different = [
-            r"(\p{Alpha}+)+", "([a-z[0-9]]+)+", "([a-z&&[^q]]+)+", "(?i)([a-z]+[A-Z]+)+", "(?>[a-z]+)+",
-            r"^([a-z]+\0056?)+$", r"^([a-z]+\x{2E}?)+$", "^([]a-z]+)+$", "[^]a]", r"\s+", r"\bx", r"(a)\1", r"\Qa\E",
-            r"\xg1", r"\u12", r"\x+1", r"\x80", r"\u00e9", r"\uD83C\uDF35", "é", "[é]", "🌵?",
-            r"^([a-z]+\uD83C\uDF35?)*[a-z]+$", "a++", "a{2}+", "a+?+", "a{,2}", "a{2", "a}", "(?<1>x)", "(?<ab", "(?",
-            r"a\", "[a-z",
+            r"(\p{Alpha}+)+",
+            "([a-z[0-9]]+)+",
+            "([a-z&&[^q]]+)+",
+            "(?i)([a-z]+[A-Z]+)+",
+            "(?>[a-z]+)+",
+            r"^([a-z]+\0056?)+$",
+            r"^([a-z]+\x{2E}?)+$",
+            "^([]a-z]+)+$",
+            "[^]a]",
+            r"\s+",
+            r"\bx",
+            r"(a)\1",
+            r"\Qa\E",
+            r"\xg1",
+            r"\u12",
+            r"\x+1",
+            r"\x80",
+            r"\u00e9",
+            r"\uD83C\uDF35",
+            "é",
+            "[é]",
+            "🌵?",
+            r"^([a-z]+\uD83C\uDF35?)*[a-z]+$",
+            "a++",
+            "a{2}+",
+            "a+?+",
+            "a{,2}",
+            "a{2",
+            "a}",
+            "(?<1>x)",
+            "(?<ab",
+            "(?",
+            r"a\",
+            "[a-z",
         ];
         for text in different {
             assert!(!read_alike(text), "{text}");

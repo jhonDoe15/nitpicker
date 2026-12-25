@@ -46,13 +46,17 @@ fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: Stri
 }
 
 fn read(project: &Path, relative: &str, listing: bool) -> Result<Option<Stated>, Value> {
-    let Some(family) = facts::family(relative).filter(|_| !facts::is_test(relative)) else { return Ok(None) };
+    let Some(family) = facts::family(relative).filter(|_| !facts::is_test(relative)) else {
+        return Ok(None);
+    };
     let lost = |detail: &str| report::fact_hand_back(relative, Reason::Unparsed, Some(detail));
     if !crate::context::command::inside(relative) {
         return Err(lost("outside the project"));
     }
     let path = project.join(relative);
-    let Some(text) = crate::engine::source::read_text(&path) else { return Err(lost("cannot read")) };
+    let Some(text) = crate::engine::source::read_text(&path) else {
+        return Err(lost("cannot read"));
+    };
     if facts::is_generated(&text) {
         return Ok(None);
     }
@@ -122,12 +126,18 @@ pub fn run(args: &[String]) {
         usage(&format!("unknown rule {unknown}; --rules takes {}", RULES.join(", ")));
     }
     let listed = crate::cli::args::read(&list);
-    let mut names: Vec<String> =
-        listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
+    let mut names: Vec<String> = listed
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.replace('\\', "/"))
+        .collect();
     names.sort();
     names.dedup();
     let listing = rules.iter().any(|rule| rule == blocks::RULE);
-    let read: Vec<_> = names.par_iter().map(|name| read(Path::new(&project), name, listing)).collect();
+    let read: Vec<_> = names
+        .par_iter()
+        .map(|name| read(Path::new(&project), name, listing))
+        .collect();
     let (mut stated, mut hand_backs) = (Vec::new(), Vec::new());
     for result in read {
         match result {
@@ -137,7 +147,11 @@ pub fn run(args: &[String]) {
     }
     let mut found = Vec::new();
     if listing {
-        found.extend(blocks::findings(Path::new(&project), &stated, &hooks::reported(&stated)));
+        found.extend(blocks::findings(
+            Path::new(&project),
+            &stated,
+            &hooks::reported(&stated),
+        ));
     }
     if rules.iter().any(|rule| rule == formats::RULE) {
         found.extend(formats::findings(&stated));

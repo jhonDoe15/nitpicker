@@ -37,7 +37,11 @@ pub fn user(users: &[User], id: u64) -> Option<&User> {
 
 fn found(name: &str, text: &str) -> Vec<(String, usize)> {
     let text = format!("use crate::users::{{User, Users, at, covers, linked, seen, under, user}};\n{text}");
-    let sources = [("src/lib.rs", LIB), ("src/users.rs", USERS), ("src/report.rs", text.as_str())];
+    let sources = [
+        ("src/lib.rs", LIB),
+        ("src/users.rs", USERS),
+        ("src/report.rs", text.as_str()),
+    ];
     run(&RepeatedKeyedScan::default(), name, "", &sources)
 }
 
@@ -70,39 +74,78 @@ fn a_function_that_searches_a_list_it_is_given_is_reported() {
 fn a_search_that_is_not_repeated_over_the_same_list_is_left() {
     let left = [
         ("once", "pub fn mail(users: &Users, id: u64) { send(users.by_id(id)); }"),
-        ("same", "pub fn mails(users: &Users, id: u64, all: &[u64]) { for _ in all { send(users.by_id(id)); } }"),
-        ("maybe", "pub fn mail(users: &Users, id: Option<u64>) { id.map(|id| send(users.by_id(id))); }"),
-        ("few", "pub fn mails(users: &Users) { for id in [1, 2] { send(users.by_id(id)); } }"),
+        (
+            "same",
+            "pub fn mails(users: &Users, id: u64, all: &[u64]) { for _ in all { send(users.by_id(id)); } }",
+        ),
+        (
+            "maybe",
+            "pub fn mail(users: &Users, id: Option<u64>) { id.map(|id| send(users.by_id(id))); }",
+        ),
+        (
+            "few",
+            "pub fn mails(users: &Users) { for id in [1, 2] { send(users.by_id(id)); } }",
+        ),
         (
             "named",
             "pub fn mails(users: &Users) { let any = |ids: &[u64]| ids.iter().find_map(|id| users.by_id(*id));
             any(&[1, 2]); any(&[3]); }",
         ),
-        ("under", "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(under(all, *id, \"a\")); } }"),
-        ("at", "pub fn mails(all: &[User], ids: &[usize]) { for id in ids { send(at(all, *id)); } }"),
+        (
+            "under",
+            "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(under(all, *id, \"a\")); } }",
+        ),
+        (
+            "at",
+            "pub fn mails(all: &[User], ids: &[usize]) { for id in ids { send(at(all, *id)); } }",
+        ),
         (
             "lent",
             "pub fn mails(all: &mut Vec<User>, ids: &[u64]) {
             for id in ids { if user(all, *id).is_none() { put(all, *id); } } }",
         ),
-        ("removed", "pub fn mails(users: &mut Users, ids: &[u64]) { for id in ids { users.drop(*id); } }"),
-        ("array", "pub fn mails(users: &Users, ids: &[u64]) { for id in ids { send(users.role(*id)); } }"),
-        ("each", "pub fn mails(teams: &[Team]) { for team in teams { send(user(&team.users, team.lead)); } }"),
-        ("fresh", "pub fn mails(ids: &[u64]) { for id in ids { let all: Users = load(id); send(all.by_id(*id)); } }"),
-        ("grown", "pub fn mails(ids: &[u64]) { let mut all = vec![]; for id in ids { seen(&mut all, *id); } }"),
-        ("covers", "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(covers(all, *id)); } }"),
+        (
+            "removed",
+            "pub fn mails(users: &mut Users, ids: &[u64]) { for id in ids { users.drop(*id); } }",
+        ),
+        (
+            "array",
+            "pub fn mails(users: &Users, ids: &[u64]) { for id in ids { send(users.role(*id)); } }",
+        ),
+        (
+            "each",
+            "pub fn mails(teams: &[Team]) { for team in teams { send(user(&team.users, team.lead)); } }",
+        ),
+        (
+            "fresh",
+            "pub fn mails(ids: &[u64]) { for id in ids { let all: Users = load(id); send(all.by_id(*id)); } }",
+        ),
+        (
+            "grown",
+            "pub fn mails(ids: &[u64]) { let mut all = vec![]; for id in ids { seen(&mut all, *id); } }",
+        ),
+        (
+            "covers",
+            "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(covers(all, *id)); } }",
+        ),
         (
             "placed",
             "pub fn mails(all: &mut Vec<User>, ids: &[u64]) {
             for id in ids { user(all, *id); all[0] = next(); } }",
         ),
-        ("either", "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(linked(all, *id)); } }"),
+        (
+            "either",
+            "pub fn mails(all: &[User], ids: &[u64]) { for id in ids { send(linked(all, *id)); } }",
+        ),
         (
             "changed",
             "pub fn mails(all: &mut Vec<User>, ids: &[u64]) {
             for id in ids { user(all, *id); all.swap(0, 1); } }",
         ),
-        ("unknown", "pub fn mails(ids: &[u64]) { let users = load(); for id in ids { send(users.by_id(*id)); } }"),
+        (
+            "unknown",
+            "pub fn mails(ids: &[u64]) { let users = load(); for id in ids { send(users.by_id(*id)); } }",
+        ),
     ];
     for (name, text) in left {
         assert!(found(&format!("scan-{name}"), text).is_empty(), "{name}");
@@ -118,7 +161,15 @@ fn the_message_names_the_list_and_the_call() {
     let start = "`self.all` is scanned by a key on every call, and `users.by_id` calls it for every element of `ids` (";
     assert!(found[0].starts_with(start), "{}", found[0]);
     let chained = text.replace("users.by_id(*id)", "users.clone().by_id(*id)");
-    let sources = [("src/lib.rs", LIB), ("src/users.rs", USERS), ("src/report.rs", chained.as_str())];
+    let sources = [
+        ("src/lib.rs", LIB),
+        ("src/users.rs", USERS),
+        ("src/report.rs", chained.as_str()),
+    ];
     let found = messages(&RepeatedKeyedScan::default(), "scan-chained", "", &sources);
-    assert!(found[0].contains("and `by_id` calls it for every element of `ids`"), "{}", found[0]);
+    assert!(
+        found[0].contains("and `by_id` calls it for every element of `ids`"),
+        "{}",
+        found[0]
+    );
 }

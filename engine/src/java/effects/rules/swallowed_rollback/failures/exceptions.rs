@@ -21,7 +21,10 @@ const OF_A_READ: &[&str] = &[
     "/EmptyResultDataAccessException",
 ];
 /// The failures of JPA that leave the transaction as it is.
-const HARMLESS: &[&str] = &["/persistence/LockTimeoutException", "/persistence/QueryTimeoutException"];
+const HARMLESS: &[&str] = &[
+    "/persistence/LockTimeoutException",
+    "/persistence/QueryTimeoutException",
+];
 
 /// Packages that many libraries share.
 const GROUPS: &[&str] = &["org/springframework/", "org/apache/"];
@@ -50,14 +53,27 @@ pub struct Exc {
 
 /// The package that tells a library from others: a group with many libraries needs one name more.
 fn library(class: &str) -> Arc<str> {
-    let names = if GROUPS.iter().any(|group| class.starts_with(group)) { 2 } else { 1 };
-    let end = class.match_indices('/').nth(names).map_or(class.len(), |(at, _)| at + 1);
+    let names = if GROUPS.iter().any(|group| class.starts_with(group)) {
+        2
+    } else {
+        1
+    };
+    let end = class
+        .match_indices('/')
+        .nth(names)
+        .map_or(class.len(), |(at, _)| at + 1);
     Arc::from(&class[..end])
 }
 
 impl Exc {
     fn new(kind: &str, known: Known) -> Exc {
-        Exc { kind: Arc::from(kind), known, direct: true, marked: None, at: None }
+        Exc {
+            kind: Arc::from(kind),
+            known,
+            direct: true,
+            marked: None,
+            at: None,
+        }
     }
 
     pub fn exactly(kind: &str) -> Exc {
@@ -80,7 +96,9 @@ impl Exc {
     /// Whether the exception can be of the `caught` class, which is below its kind. A class of the project is not
     /// something a library throws, and what a method only declares does not show what really arrives.
     pub fn may_be(&self, index: &ClassIndex, caught: &str) -> bool {
-        let Known::AnyOf(library) = &self.known else { return false };
+        let Known::AnyOf(library) = &self.known else {
+            return false;
+        };
         let listed = |names: &[&str]| names.iter().any(|end| caught.ends_with(end));
         !index.is_project(caught)
             && index.is_subtype(caught, &self.kind)
@@ -116,7 +134,9 @@ fn declared(program: &Program, flow: &MethodFlow, value: Option<Sources<'_>>) ->
     let kind = match (identity.terminals.items(), identity.parameters.items()) {
         ([source], []) => {
             let source = *source as usize;
-            let made = flow.call(source).and_then(|call| object_name(descriptor::returns(&call.desc)));
+            let made = flow
+                .call(source)
+                .and_then(|call| object_name(descriptor::returns(&call.desc)));
             made.or_else(|| flow.field(source).and_then(|field| object_name(&field.desc)))
         }
         ([], [slot]) => {
@@ -126,7 +146,8 @@ fn declared(program: &Program, flow: &MethodFlow, value: Option<Sources<'_>>) ->
         }
         _ => None,
     };
-    kind.filter(|kind| program.index.is_subtype(kind, ANY)).map(String::from)
+    kind.filter(|kind| program.index.is_subtype(kind, ANY))
+        .map(String::from)
 }
 
 /// Whether the value is an exception: one the method caught, one it makes or one it was given.
@@ -151,7 +172,11 @@ pub fn thrown(program: &Program, flow: &MethodFlow, at: usize, caught: Option<&E
     if let Some(found) = identity.terminals.items().iter().find_map(made) {
         return Some(found);
     }
-    let only_null = identity.terminals.items().iter().all(|source| flow.is(*source as usize, ACONST_NULL));
+    let only_null = identity
+        .terminals
+        .items()
+        .iter()
+        .all(|source| flow.is(*source as usize, ACONST_NULL));
     if only_null && identity.parameters.is_empty() {
         return caught.cloned();
     }

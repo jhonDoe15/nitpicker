@@ -31,9 +31,10 @@ impl<'b> Reader<'b> {
         };
         let source = self.nodes.symbol(identifier).and_then(|symbol| self.source(symbol));
         let shows_names = |argument: &'b Expression<'b>| match self.resolved(argument).get_inner_expression() {
-            Expression::ObjectExpression(object) => {
-                object.properties.iter().all(|property| matches!(property, ObjectPropertyKind::ObjectProperty(_)))
-            }
+            Expression::ObjectExpression(object) => object
+                .properties
+                .iter()
+                .all(|property| matches!(property, ObjectPropertyKind::ObjectProperty(_))),
             _ => false,
         };
         source.is_some_and(|source| source.contains("replace"))
@@ -55,7 +56,12 @@ impl<'b> Reader<'b> {
             }
             "EnvironmentPlugin" => self.listed(arguments),
             "nodePolyfills" => self.settings.provides_process = true,
-            "mergeConfig" if arguments.iter().filter_map(Argument::as_expression).any(|each| self.is_taken(each)) => {
+            "mergeConfig"
+                if arguments
+                    .iter()
+                    .filter_map(Argument::as_expression)
+                    .any(|each| self.is_taken(each)) =>
+            {
                 self.settings.is_unreadable = true;
             }
             _ => {}

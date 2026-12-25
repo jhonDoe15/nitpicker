@@ -11,7 +11,16 @@ pub enum Meta<'p> {
 pub type Env<'p> = Vec<(&'p str, Vec<u32>)>;
 
 /// Fields a pattern leaves out when it does not write them: type annotations and decorators.
-const UNWRITTEN: &[&str] = &["typeAnnotation", "typeArguments", "typeParameters", "returnType", "decorators", "superTypeArguments", "implements", "accessibility"];
+const UNWRITTEN: &[&str] = &[
+    "typeAnnotation",
+    "typeArguments",
+    "typeParameters",
+    "returnType",
+    "decorators",
+    "superTypeArguments",
+    "implements",
+    "accessibility",
+];
 
 fn named(name: &str) -> Option<Meta<'_>> {
     let (rest, many) = match name.strip_prefix("$$$") {
@@ -19,7 +28,9 @@ fn named(name: &str) -> Option<Meta<'_>> {
         None => (name.strip_prefix('$')?, false),
     };
     let valid = rest.starts_with(|first: char| first.is_ascii_uppercase() || first == '_')
-        && rest.chars().all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
+        && rest
+            .chars()
+            .all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
     valid.then_some(if many { Meta::Many(rest) } else { Meta::One(rest) })
 }
 
@@ -69,7 +80,11 @@ impl Compare {
             return true;
         }
         if let Some((_, earlier)) = env.iter().find(|(seen, _)| *seen == name) {
-            return earlier.len() == taken.len() && earlier.iter().zip(&taken).all(|(left, right)| same(view.at(*left), view.at(*right)));
+            return earlier.len() == taken.len()
+                && earlier
+                    .iter()
+                    .zip(&taken)
+                    .all(|(left, right)| same(view.at(*left), view.at(*right)));
         }
         env.push((name, taken));
         true
@@ -83,27 +98,37 @@ impl Compare {
         if pattern.kind() != node.kind() {
             return false;
         }
-        if pattern.is("Identifier") && let Some(Meta::One(name) | Meta::Many(name)) = name_meta(pattern) {
+        if pattern.is("Identifier")
+            && let Some(Meta::One(name) | Meta::Many(name)) = name_meta(pattern)
+        {
             let rest = pattern.fields().filter(|(key, _)| *key != "name").collect::<Vec<_>>();
-            return self.bind(node.view, name, vec![node.index], env) && rest.into_iter().all(|(key, value)| self.field(pattern, key, value, node, env));
+            return self.bind(node.view, name, vec![node.index], env)
+                && rest
+                    .into_iter()
+                    .all(|(key, value)| self.field(pattern, key, value, node, env));
         }
         let literal = pattern.is("Literal") || pattern.is("TemplateElement");
-        pattern.fields().all(|(key, value)| (literal && key == "raw") || self.field(pattern, key, value, node, env))
+        pattern
+            .fields()
+            .all(|(key, value)| (literal && key == "raw") || self.field(pattern, key, value, node, env))
     }
 
     fn field<'p>(&self, pattern: Node<'p>, key: &str, value: Value, node: Node, env: &mut Env<'p>) -> bool {
-        let unwritten = UNWRITTEN.contains(&key) && match value {
-            Value::Null => true,
-            Value::List(start, end) => start == end,
-            _ => false,
-        };
+        let unwritten = UNWRITTEN.contains(&key)
+            && match value {
+                Value::Null => true,
+                Value::List(start, end) => start == end,
+                _ => false,
+            };
         unwritten || self.value(pattern, value, node, node.get(key), env)
     }
 
     fn value<'p>(&self, pattern: Node<'p>, written: Value, node: Node, found: Value, env: &mut Env<'p>) -> bool {
         match (written, found) {
             (Value::Node(left), Value::Node(right)) => self.node(pattern.view.at(left), node.view.at(right), env),
-            (Value::List(..), Value::List(..)) => self.list(pattern, pattern.view.items(written), node, node.view.items(found), env),
+            (Value::List(..), Value::List(..)) => {
+                self.list(pattern, pattern.view.items(written), node, node.view.items(found), env)
+            }
             (Value::Text(..), Value::Text(..)) => pattern.view.text(written) == node.view.text(found),
             (Value::Number(left), Value::Number(right)) => left == right || (left.is_nan() && right.is_nan()),
             (left, right) => left == right,
@@ -111,28 +136,39 @@ impl Compare {
     }
 
     fn list<'p>(&self, pattern: Node<'p>, written: &[Value], node: Node, found: &[Value], env: &mut Env<'p>) -> bool {
-        let Some((first, rest)) = written.split_first() else { return found.is_empty() };
+        let Some((first, rest)) = written.split_first() else {
+            return found.is_empty();
+        };
         if let Value::Node(index) = first
             && let Some(Meta::Many(name)) = meta(pattern.view.at(*index))
         {
-            let nodes = |taken: &[Value]| taken.iter().filter_map(|item| match item {
-                Value::Node(index) => Some(*index),
-                _ => None,
-            }).collect::<Vec<_>>();
+            let nodes = |taken: &[Value]| {
+                taken
+                    .iter()
+                    .filter_map(|item| match item {
+                        Value::Node(index) => Some(*index),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+            };
             if rest.is_empty() {
                 return self.bind(node.view, name, nodes(found), env);
             }
             let fixed = rest.iter().filter(|item| !matches!(item, Value::Node(index) if matches!(meta(pattern.view.at(*index)), Some(Meta::Many(_))))).count();
             for split in 0..=found.len().saturating_sub(fixed) {
                 let mark = env.len();
-                if self.bind(node.view, name, nodes(&found[..split]), env) && self.list(pattern, rest, node, &found[split..], env) {
+                if self.bind(node.view, name, nodes(&found[..split]), env)
+                    && self.list(pattern, rest, node, &found[split..], env)
+                {
                     return true;
                 }
                 env.truncate(mark);
             }
             return false;
         }
-        let Some((head, tail)) = found.split_first() else { return false };
+        let Some((head, tail)) = found.split_first() else {
+            return false;
+        };
         let mark = env.len();
         if self.value(pattern, *first, node, *head, env) && self.list(pattern, rest, node, tail, env) {
             return true;
@@ -153,13 +189,15 @@ pub fn same(left: Node, right: Node) -> bool {
         (Value::Node(one), Value::Node(other)) => same(left.view.at(one), right.view.at(other)),
         (Value::List(..), Value::List(..)) => {
             let (one, other) = (left.view.items(one), right.view.items(other));
-            one.len() == other.len() && one.iter().zip(other).all(|(one, other)| match (one, other) {
-                (Value::Node(one), Value::Node(other)) => same(left.view.at(*one), right.view.at(*other)),
-                (one, other) => one == other,
-            })
+            one.len() == other.len()
+                && one.iter().zip(other).all(|(one, other)| match (one, other) {
+                    (Value::Node(one), Value::Node(other)) => same(left.view.at(*one), right.view.at(*other)),
+                    (one, other) => one == other,
+                })
         }
         (Value::Text(..), Value::Text(..)) => left.view.text(one) == right.view.text(other),
         (one, other) => one == other,
     };
-    left.fields().all(|(key, value)| (literal && key == "raw") || equal(value, right.get(key)))
+    left.fields()
+        .all(|(key, value)| (literal && key == "raw") || equal(value, right.get(key)))
 }

@@ -24,20 +24,39 @@ use std::sync::Arc;
 pub const COMPLETED: &str = "AsyncMethodDoesBlockingWork";
 pub const TWIN: &str = "WaitOnAsyncTwin";
 const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
-const FUTURES: &[&str] =
-    &["java/util/concurrent/Future", "java/util/concurrent/CompletionStage", "kotlinx/coroutines/Deferred"];
+const FUTURES: &[&str] = &[
+    "java/util/concurrent/Future",
+    "java/util/concurrent/CompletionStage",
+    "kotlinx/coroutines/Deferred",
+];
 const COMPLETED_CALLS: &[(&str, &[&str])] = &[
     ("com/google/common/util/concurrent/Futures", &["immediateFuture"]),
-    ("java/util/concurrent/CompletableFuture", &["completedFuture", "completedStage"]),
+    (
+        "java/util/concurrent/CompletableFuture",
+        &["completedFuture", "completedStage"],
+    ),
     ("kotlinx/coroutines/CompletableDeferredKt", &["CompletableDeferred"]),
 ];
 const WAITS: &[&str] = &["get", "join"];
 /// The calls that join several futures into one, and the stream steps that make one future per element.
-const JOINS: &[&str] = &["allOf", "anyOf", "allAsList", "successfulAsList", "whenAllComplete", "whenAllSucceed"];
+const JOINS: &[&str] = &[
+    "allOf",
+    "anyOf",
+    "allAsList",
+    "successfulAsList",
+    "whenAllComplete",
+    "whenAllSucceed",
+];
 const MAPS: &[&str] = &["map", "flatMap", "mapToObj"];
 const STATIC_WAITS: &[(&str, &[&str])] = &[
-    ("com/google/common/util/concurrent/Futures", &["getUnchecked", "getDone"]),
-    ("com/google/common/util/concurrent/Uninterruptibles", &["getUninterruptibly"]),
+    (
+        "com/google/common/util/concurrent/Futures",
+        &["getUnchecked", "getDone"],
+    ),
+    (
+        "com/google/common/util/concurrent/Uninterruptibles",
+        &["getUninterruptibly"],
+    ),
 ];
 const ASYNC_RESULTS: &[&str] = &[
     "reactor/core/publisher/Mono",
@@ -55,11 +74,17 @@ struct AsyncBlocking<'a> {
 }
 
 fn listed(table: &[(&str, &[&str])], call: &Member) -> bool {
-    table.iter().any(|(owner, names)| **owner == *call.owner && names.contains(&&*call.name))
+    table
+        .iter()
+        .any(|(owner, names)| **owner == *call.owner && names.contains(&&*call.name))
 }
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
-    let mut rule = AsyncBlocking { program, summaries, report };
+    let mut rule = AsyncBlocking {
+        program,
+        summaries,
+        report,
+    };
     for flow in program.entries() {
         if !flow.analyzed() {
             continue;
@@ -86,11 +111,18 @@ impl AsyncBlocking<'_> {
             return true;
         }
         for kind in &self.program.index.ancestors(flow.owner_name()).order {
-            let Some(header) = self.program.index.library(kind) else { continue };
+            let Some(header) = self.program.index.library(kind) else {
+                continue;
+            };
             let Some(node) = header.class() else { continue };
             let same =
                 |other: &&crate::java::bytecode::class::Method| other.name == method.name && other.desc == method.desc;
-            if node.methods.iter().filter(same).any(|other| self.marked(other.visible(), other.invisible(), 0)) {
+            if node
+                .methods
+                .iter()
+                .filter(same)
+                .any(|other| self.marked(other.visible(), other.invisible(), 0))
+            {
                 return true;
             }
         }
@@ -107,7 +139,9 @@ impl AsyncBlocking<'_> {
                 continue;
             }
             let kind = object_name(&annotation.desc).unwrap_or(&annotation.desc);
-            let Some(header) = self.program.index.library(kind) else { continue };
+            let Some(header) = self.program.index.library(kind) else {
+                continue;
+            };
             let Some(class) = header.class() else { continue };
             if self.marked(&class.visible_annotations, &class.invisible_annotations, depth + 1) {
                 return true;
@@ -125,8 +159,12 @@ impl AsyncBlocking<'_> {
             let returned = flow.operands(index).first().copied();
             for source in origins.identity(returned).terminals.items() {
                 let source = *source as usize;
-                let Some(call) = flow.call(source).filter(|call| self.completed_call(call)) else { continue };
-                let Some(blocking) = self.blocking(flow, &origins, source) else { continue };
+                let Some(call) = flow.call(source).filter(|call| self.completed_call(call)) else {
+                    continue;
+                };
+                let Some(blocking) = self.blocking(flow, &origins, source) else {
+                    continue;
+                };
                 let path = self.path(&blocking);
                 let detail = format!("{}|{}", flow.name, path.join(">"));
                 let extra = vec![
@@ -148,7 +186,11 @@ impl AsyncBlocking<'_> {
         origins.depends_on(flow.argument(wrapper, 0), |at| {
             if found.is_none() {
                 if let Some(call) = flow.call(at).filter(|call| self.blocking_kind(flow, at, call)) {
-                    found = Some(Call { flow: flow.clone(), index: at, target: call.clone() });
+                    found = Some(Call {
+                        flow: flow.clone(),
+                        index: at,
+                        target: call.clone(),
+                    });
                 }
             }
             false
@@ -162,7 +204,14 @@ impl AsyncBlocking<'_> {
         if waits || (*call.owner == *flow.owner_name() && self.program.anonymous(&call.owner)) {
             return false;
         }
-        let kinds = self.summaries.at(self.program, &Call { flow: flow.clone(), index: at, target: call.clone() });
+        let kinds = self.summaries.at(
+            self.program,
+            &Call {
+                flow: flow.clone(),
+                index: at,
+                target: call.clone(),
+            },
+        );
         kinds.contains(DATABASE) || kinds.contains(REMOTE)
     }
 
@@ -174,21 +223,28 @@ impl AsyncBlocking<'_> {
 
     fn twin(&mut self, flow: &MethodFlow) {
         for index in 0..flow.len() {
-            let Some(wait) = flow.call(index).filter(|call| self.waits(call)) else { continue };
+            let Some(wait) = flow.call(index).filter(|call| self.waits(call)) else {
+                continue;
+            };
             let waited = if ["getUnchecked", "getDone", "getUninterruptibly"].contains(&&*wait.name) {
                 flow.argument(index, 0)
             } else {
                 flow.receiver(index)
             };
             let Some(at) = direct_at(flow, waited) else { continue };
-            let Some(call) = flow.call(at).filter(|call| call.name.ends_with("Async")) else { continue };
+            let Some(call) = flow.call(at).filter(|call| call.name.ends_with("Async")) else {
+                continue;
+            };
             let Some(sync) = self.synchronous(call) else { continue };
             if self.own_twin(flow, at, call) || self.fans_out(call) {
                 continue;
             }
             let simple = &call.owner[call.owner.rfind('/').map_or(0, |slash| slash + 1)..];
             let detail = format!("{}|{}.{}", flow.name, call.owner, call.name);
-            let extra = vec![("async", format!("{simple}.{}()", call.name).into()), ("sync", sync.into())];
+            let extra = vec![
+                ("async", format!("{simple}.{}()", call.name).into()),
+                ("sync", sync.into()),
+            ];
             self.report.add(TWIN, flow, index, detail, extra);
         }
     }
@@ -214,8 +270,12 @@ impl AsyncBlocking<'_> {
     fn fans_out(&self, call: &Member) -> bool {
         let declared = self.program.declaration(&call.owner, &call.name, &call.desc);
         let sealed = self.program.sealed(&call.owner, &call.name, &call.desc);
-        let Some((declaring, method)) = declared.filter(|_| sealed) else { return false };
-        let Some(body) = self.program.body(&declaring, method) else { return false };
+        let Some((declaring, method)) = declared.filter(|_| sealed) else {
+            return false;
+        };
+        let Some(body) = self.program.body(&declaring, method) else {
+            return false;
+        };
         let origins = Origins::new(&body);
         let mapped = |at: usize| {
             let step = body.call(at);
@@ -223,10 +283,16 @@ impl AsyncBlocking<'_> {
         };
         let joined = |at: usize| {
             body.call(at).is_some_and(|join| JOINS.contains(&&*join.name))
-                && body.operands(at).iter().any(|operand| origins.depends_on(Some(operand), mapped))
+                && body
+                    .operands(at)
+                    .iter()
+                    .any(|operand| origins.depends_on(Some(operand), mapped))
         };
-        let returned =
-            |at: usize| body.operands(at).first().is_some_and(|value| origins.depends_on(Some(value), joined));
+        let returned = |at: usize| {
+            body.operands(at)
+                .first()
+                .is_some_and(|value| origins.depends_on(Some(value), joined))
+        };
         (0..body.len()).any(|at| body.is(at, ARETURN) && returned(at))
     }
 
@@ -245,16 +311,24 @@ impl AsyncBlocking<'_> {
     }
 
     fn declares(&self, kind: &str, name: &str, parameters: &str, depth: usize) -> bool {
-        let Some(header) = self.program.index.library(kind) else { return false };
+        let Some(header) = self.program.index.library(kind) else {
+            return false;
+        };
         let Some(node) = header.class() else { return false };
         if depth > 8 {
             return false;
         }
-        if node.methods.iter().any(|method| &*method.name == name && method.desc.starts_with(parameters)) {
+        if node
+            .methods
+            .iter()
+            .any(|method| &*method.name == name && method.desc.starts_with(parameters))
+        {
             return true;
         }
         let parents = node.super_name.iter().chain(&node.interfaces);
-        parents.into_iter().any(|parent| self.declares(parent, name, parameters, depth + 1))
+        parents
+            .into_iter()
+            .any(|parent| self.declares(parent, name, parameters, depth + 1))
     }
 }
 
@@ -263,7 +337,11 @@ fn direct_at(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<usize> {
     let [insn] = value? else { return None };
     let at = *insn as usize;
     if flow.is(at, CHECKCAST) {
-        let operand = if flow.reached(at) { flow.operands(at).first().copied() } else { None };
+        let operand = if flow.reached(at) {
+            flow.operands(at).first().copied()
+        } else {
+            None
+        };
         return direct_at(flow, operand);
     }
     Some(at)

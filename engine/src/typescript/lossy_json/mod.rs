@@ -5,9 +5,9 @@ mod reads;
 mod types;
 
 use crate::typescript::ParsedFile;
+use crate::typescript::row_fetches::find::Module;
 use crate::typescript::support::each_file::{Check, each_file, has_extension};
 use crate::typescript::support::nodes::Nodes;
-use crate::typescript::row_fetches::find::Module;
 use oxc_span::GetSpan;
 use reads::Reads;
 use std::collections::{BTreeMap, HashMap};
@@ -26,19 +26,37 @@ fn considered(relative: &str) -> bool {
 
 fn shown(text: &str) -> String {
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let inner = flat.strip_prefix("Promise<").and_then(|rest| rest.strip_suffix('>')).unwrap_or(&flat);
-    if inner.chars().count() > 60 { "The type of this value".to_string() } else { format!("`{inner}`") }
+    let inner = flat
+        .strip_prefix("Promise<")
+        .and_then(|rest| rest.strip_suffix('>'))
+        .unwrap_or(&flat);
+    if inner.chars().count() > 60 {
+        "The type of this value".to_string()
+    } else {
+        format!("`{inner}`")
+    }
 }
 
 /// Where the values that JSON cannot hold are, for each kind.
 fn places(lost: &[Lost], kinds: &[&str]) -> String {
     let told = kinds.iter().map(|kind| {
-        let paths: Vec<&Lost> = lost.iter().filter(|each| each.kind == *kind && !each.path.is_empty()).collect();
+        let paths: Vec<&Lost> = lost
+            .iter()
+            .filter(|each| each.kind == *kind && !each.path.is_empty())
+            .collect();
         if paths.is_empty() {
             return format!("to hold a `{kind}`");
         }
-        let named: Vec<String> = paths.iter().take(NAMED).map(|each| format!("`{}`", each.path.join("."))).collect();
-        let more = if paths.len() > NAMED { format!(" and {} more", paths.len() - NAMED) } else { String::new() };
+        let named: Vec<String> = paths
+            .iter()
+            .take(NAMED)
+            .map(|each| format!("`{}`", each.path.join(".")))
+            .collect();
+        let more = if paths.len() > NAMED {
+            format!(" and {} more", paths.len() - NAMED)
+        } else {
+            String::new()
+        };
         format!("with a `{kind}` in {}{more}", named.join(", "))
     });
     told.collect::<Vec<_>>().join(" and ")
@@ -83,9 +101,16 @@ fn rows(parsed: &ParsedFile) -> Rows {
             (Some(taken), Some(first)) => taken.contains(&first.as_str()),
             _ => true,
         };
-        let left = all.iter().filter(goes_on).filter(|lost| !reads.is_converted(read.region, lost));
+        let left = all
+            .iter()
+            .filter(goes_on)
+            .filter(|lost| !reads.is_converted(read.region, lost));
         let left: Vec<Lost> = left.cloned().collect();
-        let mut is_revived = || *revived.entry(read.region.start).or_insert_with(|| reads.is_revived(read.region));
+        let mut is_revived = || {
+            *revived
+                .entry(read.region.start)
+                .or_insert_with(|| reads.is_revived(read.region))
+        };
         if !left.is_empty() && !is_revived() {
             rows.entry(read.at.start).or_insert_with(|| message(written, &left));
         }
@@ -95,5 +120,13 @@ fn rows(parsed: &ParsedFile) -> Rows {
 
 pub fn run(args: &[String]) {
     let concerned = |text: &str| text.contains(".json()") || text.contains("JSON.parse(");
-    each_file(COMMAND, args, Check { considered, concerned, found: |parsed| Some(rows(parsed)) });
+    each_file(
+        COMMAND,
+        args,
+        Check {
+            considered,
+            concerned,
+            found: |parsed| Some(rows(parsed)),
+        },
+    );
 }
