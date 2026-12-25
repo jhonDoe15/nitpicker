@@ -8,6 +8,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   lossyJsonType: 'lossy-json-type',
   rescannedStreamText: 'rescanned-stream-text',
   skippedRequestValidation: 'skipped-request-validation',
+  importedStateChange: 'no-imported-state-change',
 };
 
 const SCRIPTS = {
@@ -61,6 +62,12 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       ...IN_SCRIPTS,
       limit:
         'report-only: a message that arrives in chunks is searched, copied or parsed again from its start for every chunk, where its length comes from the data (`Content-Length` or a field of 32 bits or more), whole JSON lines come from a child process, standard input, a socket or a file, or all of it is parsed until it is complete; messages held to a mebibyte or less, server-sent events, web responses, plain lines and parsers that do not show their source are left alone',
+    },
+    {
+      id: ids.importedStateChange,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a function that assigns, counts, deletes, merges or calls an array, `Map` or `Set` method on an object or array literal, an instance of a class of the project or such a class that another module of the same package exports; libraries, other workspace packages, factory results, setters, own methods, watched stores, own copies, holders whose only property is `current` or `value`, decorated and `$state` fields, elements reached through a loop, start-up files (by their default names), stories, tests, test helpers and mocks are left alone',
     },
     {
       id: ids.skippedRequestValidation,

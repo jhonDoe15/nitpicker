@@ -58,7 +58,7 @@ tester.run('no-uncleared-shared-mock', rule, {
       "it('a', () => { notify(send); assert.equal(send.mock.callCount(), 1); });",
       "it('b', () => { notify(send); });",
     ),
-    lines(IMPORTS, 'const send = vi.fn();', 'afterEach(vi.restoreAllMocks);', ...SEND_TESTS),
+    lines(IMPORTS, 'const send = vi.fn();', 'afterEach(vi.clearAllMocks);', ...SEND_TESTS),
     lines(
       IMPORTS,
       'const send = vi.fn();',

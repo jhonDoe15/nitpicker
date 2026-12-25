@@ -89,13 +89,15 @@ describe('keeping cleaned areas clean', () => {
     const skipped = 'structure (head): Metrics did not run: no engine.';
     const crash = { ...finding('eslint-lint', '.', 'descriptive'), rule: 'rule-crashed' };
 
-    const { code, write } = checked([{ ...crash, message: 'x crashed' }], {
+    const refused = { ...crash, tool: 'pmd', rule: 'rule-not-run', message: 'y was refused' };
+
+    const { code, write } = checked([{ ...crash, message: 'x crashed' }, refused], {
       report: `scripts/a: did not run: kept\n\nNotes:\n${skipped}\ntests (head): fine\n`,
     });
 
     expect(code).toBe(1);
     expect(write).toHaveBeenCalledExactlyOnceWith(
-      `Areas that were clean have findings again:\n${skipped}\nx crashed\n`,
+      `Areas that were clean have findings again:\n${skipped}\nx crashed\ny was refused\n`,
     );
   });
 

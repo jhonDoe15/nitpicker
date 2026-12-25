@@ -158,6 +158,17 @@ function holdsPart({ value }: Holder, parts: ReadonlySet<Variable>, context: Con
   );
 }
 
+function filledVariable(
+  node: TSESTree.Node,
+  parts: ReadonlySet<Variable>,
+  context: Context,
+): Variable | undefined {
+  const holder = holderOf(node);
+  return holder?.target.type === AST_NODE_TYPES.Identifier && holdsPart(holder, parts, context)
+    ? findVariable(context, node, holder.target.name)
+    : undefined;
+}
+
 export function withMadeValues(
   parts: readonly Variable[],
   found: EnclosingLoop,
@@ -169,12 +180,9 @@ export function withMadeValues(
   }
   const { body } = found.callback ?? found.loop;
   for (const node of descendants(body, context.sourceCode.visitorKeys, intoFunctions)) {
-    const holder = holderOf(node);
-    if (holder?.target.type === AST_NODE_TYPES.Identifier && holdsPart(holder, known, context)) {
-      const variable = findVariable(context, node, holder.target.name);
-      if (variable !== undefined) {
-        known.add(variable);
-      }
+    const variable = filledVariable(node, known, context);
+    if (variable !== undefined) {
+      known.add(variable);
     }
   }
   return [...known];

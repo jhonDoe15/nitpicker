@@ -1,5 +1,6 @@
 import type { CallView } from '../call-views.mts';
 import { isExpressionHelper } from '../names/query-fragments.mts';
+import { isClientSetup } from '../names/client-setup.mts';
 
 export type IoKind = 'database' | 'remote' | 'message';
 export type AsyncCheck = (builder: boolean) => boolean;
@@ -12,6 +13,8 @@ const DATABASE = 'database';
 const REMOTE = 'remote';
 const MESSAGE = 'message';
 
+const SUPABASE = '@supabase/supabase-js';
+const POSTGREST = '@supabase/postgrest-js';
 const DATABASE_PACKAGES = new Set([
   'pg',
   'pg-pool',
@@ -45,9 +48,19 @@ const DATABASE_PACKAGES = new Set([
   '@google-cloud/datastore',
   '@google-cloud/spanner',
   '@elastic/elasticsearch',
+  SUPABASE,
+  POSTGREST,
 ]);
 const DATABASE_SCOPES = ['@mikro-orm/', 'drizzle-orm/'];
-const BUILDER_PACKAGES = new Set(['knex', 'mongoose', 'kysely', 'objection', 'drizzle-orm']);
+const BUILDER_PACKAGES = new Set([
+  'knex',
+  'mongoose',
+  'kysely',
+  'objection',
+  'drizzle-orm',
+  SUPABASE,
+  POSTGREST,
+]);
 const CACHE_PACKAGES = new Set([
   'redis',
   '@redis/client',
@@ -72,6 +85,13 @@ const REMOTE_PACKAGES = new Set([
   '@grpc/grpc-js',
   'stripe',
   'googleapis',
+  'graphql-request',
+  'octokit',
+  '@octokit/core',
+  '@octokit/graphql',
+  '@octokit/plugin-rest-endpoint-methods',
+  '@octokit/request',
+  '@octokit/rest',
 ]);
 const REMOTE_SCOPES = ['@aws-sdk/', '@google-cloud/', '@azure/'];
 const REQUESTS = new Set(['request', 'get']);
@@ -152,7 +172,7 @@ function brokerClientKind(client: BrokerClient, view: CallView): IoKind {
   return publishes ? MESSAGE : REMOTE;
 }
 
-function isBuilderPackage(name: string): boolean {
+export function isBuilderPackage(name: string): boolean {
   return BUILDER_PACKAGES.has(name) || name.startsWith('drizzle-orm/');
 }
 
@@ -195,7 +215,7 @@ export function libraryKind(
   isAsync: AsyncCheck,
 ): IoKind | undefined {
   const name = moduleName(specifier);
-  if (isExpressionHelper(name, view)) {
+  if (isExpressionHelper(name, view) || isClientSetup(name, view)) {
     return undefined;
   }
   const builtIn = BUILT_IN_CALLS.get(name);

@@ -40,6 +40,7 @@ const NON_EMITTING_FILES: readonly RegExp[] = [
   /^shared\/reference\/build\/checks-catalog\.mts$/u,
   /^shared\/project-rules\//u,
   /^shared\/config\.mts$/u,
+  /^shared\/library-behaviours\/behaviours\.json$/u,
   /^shared\/messages\//u,
   /^shared\/exceptions\//u,
   /^shared\/unused-api\/unused-api-policy\.mts$/u,

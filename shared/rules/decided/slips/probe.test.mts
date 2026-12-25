@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { solverBudget } from '../../../logic/sync/budget.mts';
-import { binary, local, node, NONE, num } from '../test-support/flow-nodes.mts';
+import { binary, call, local, node, NONE, num } from '../test-support/flow-nodes.mts';
 import { flowOf } from '../test-support/flow-scope.mts';
 import { memo } from '../typed/memo.mts';
 import type { FlowNode, Scan } from '../typed/decided-types.mts';
@@ -45,6 +45,15 @@ describe('a slip probe', () => {
 
     expect(subjects(root)).toEqual([
       '`-2147483648 - 1 < 0` does not compare the operands: the subtraction overflows',
+    ]);
+  });
+
+  it('names no input when the operand is the answer of a call', () => {
+    const answer = typed(call(local('a')));
+    const root = binary('<', difference(answer, typed(num('1'))), num('0'));
+
+    expect(subjects(root)).toEqual([
+      '`a() - 1 < 0` does not compare the operands: the subtraction overflows for some inputs',
     ]);
   });
 

@@ -43,6 +43,8 @@ export function methods(value: { kind(): string }) { if (value.kind === 'a') ret
 export function refuses(color: Color) { switch (color) { case Color.Red: throw new Error(); case Color.Green: } }
 export function stops(color: Color) { switch (color) { case Color.Red: return; case Color.Green: } }
 export function works(color: Color) { switch (color) { case Color.Red: make(); return true; case Color.Green: } }
+export function acts(color: Color) { switch (color) { case Color.Red: make(); case Color.Green: } }
+export function rejects(color: Color) { switch (color) { case Color.Red: unreachable(color); case Color.Green: } }
 `,
   'src/expando.js': `
 export class Expando {
@@ -100,6 +102,14 @@ describe('decisions on unusual subjects and constants', () => {
     [
       'src/decide.ts#stops',
       [{ subject: 'src/decide.ts#Color', groups: [['Red'], ['Green']], line: 40, selects: true }],
+    ],
+    [
+      'src/decide.ts#acts',
+      [{ subject: 'src/decide.ts#Color', groups: [['Red'], ['Green']], line: 42, selects: true }],
+    ],
+    [
+      'src/decide.ts#rejects',
+      [{ subject: 'src/decide.ts#Color', groups: [['Red'], ['Green']], line: 43 }],
     ],
     [
       'src/expando.js#Expando.decide',

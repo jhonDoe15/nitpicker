@@ -14,7 +14,8 @@ fn is_loop_body(parent: Node, child: Node) -> bool {
     ["body", "test", "update"].iter().any(|key| parent.node(key) == Some(child))
 }
 
-fn is_iteration_callback(types: &RefCell<Types>, function: Node) -> Option<bool> {
+/// `isIterationCallback`: whether an argument is what an iteration method runs for each item.
+pub fn is_iteration_callback(types: &RefCell<Types>, function: Node) -> Option<bool> {
     let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return Some(false) };
     let arguments = call.nodes("arguments");
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
