@@ -14,6 +14,7 @@ const MERGE_MANIFESTS = 'merge-manifests';
 const ENGINE_HOOKS = '../engine-extract/engine-hooks';
 const ENGINE_MODULES = '../engine-modules/module-walk';
 const ENGINE_RULES = '../engine-rules/analyze-modules';
+const KEPT_VALIDATION = '../graph-entry/kept-validation';
 const ORIGINAL_NAMESPACE = '* as original';
 const DEFAULT_ORIGINAL = 'original';
 
@@ -120,6 +121,15 @@ const SHIMS: ReadonlyMap<string, Shim> = new Map([
     },
   ],
   [
+    'assert-validity',
+    {
+      module: KEPT_VALIDATION,
+      original: DEFAULT_ORIGINAL,
+      imports: 'withKeptValidation',
+      body: 'export default withKeptValidation(original, { validator: ORIGINAL_URL });',
+    },
+  ],
+  [
     'analyze-modules',
     {
       module: ENGINE_RULES,
@@ -159,7 +169,7 @@ export function shimUrl(name: string, originalUrl: string): string | undefined {
     `import ${shim.original} from ${JSON.stringify(originalUrl)};`,
     `import { ${shim.imports} } from ${JSON.stringify(replacementModule(shim.module))};`,
     ...siblingImports(shim, originalUrl),
-    shim.body,
+    shim.body.replace('ORIGINAL_URL', JSON.stringify(originalUrl)),
     '',
   ].join('\n');
 

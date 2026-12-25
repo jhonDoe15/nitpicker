@@ -1,4 +1,7 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { trackTemporaryPath } from '../../tooling/temporary-files.mts';
 import { outputRootFor } from '../../diff/reporting/reporters.mts';
 import { inspectRepository } from '../plan/inspect.mts';
 import { isGitWorkTree, memberProjectOf } from '../plan/member-root.mts';
@@ -30,7 +33,10 @@ import { enclosingPlan, requestsProjects, singleMode } from './single-mode.mts';
 import { clearReports, extrasOf, type RunContext } from './execution/project-rows.mts';
 import { runRowsWithSharedBase } from './execution/shared-base.mts';
 import type { ExitCode } from '../../cli-context.mts';
-import { runProjectsEnvironment } from '../../../shared/processes/run-projects/run-projects.mts';
+import {
+  RUN_SCRATCH_ENVIRONMENT,
+  runProjectsEnvironment,
+} from '../../../shared/processes/run-projects/run-projects.mts';
 import { withRunLanguages } from '../../languages/language-table.mts';
 import { withRunWorkingTree } from '../../diff/reporting/run-stamp/run-digest.mts';
 import type {
@@ -125,7 +131,9 @@ function withRunProjects(cli: MonorepoCli, rows: readonly ProjectRow[]): Monorep
   const folders = rows
     .filter(({ selection }) => selection.selected)
     .map(({ project }) => project.absolute);
-  return { ...cli, environment: { ...cli.environment, ...runProjectsEnvironment(folders) } };
+  const scratch = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-run-')));
+  const run = { ...runProjectsEnvironment(folders), [RUN_SCRATCH_ENVIRONMENT]: scratch };
+  return { ...cli, environment: { ...cli.environment, ...run } };
 }
 
 function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProject): ExitCode {

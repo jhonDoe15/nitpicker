@@ -21,9 +21,15 @@ function sourceUrl(root: string, relative: string): string {
   return pathToFileURL(path.join(root, 'src', relative)).href;
 }
 
+const HOOKED: ReadonlyMap<string, string> = new Map([
+  ['extract/index.mjs', 'extract-index'],
+  ['main/rule-set/assert-validity.mjs', 'assert-validity'],
+]);
+
 function hookedUrl(root: string, relative: string): string {
   const url = sourceUrl(root, relative);
-  return relative === 'extract/index.mjs' ? textOf(shimUrl('extract-index', url)) : url;
+  const shim = HOOKED.get(relative);
+  return shim === undefined ? url : textOf(shimUrl(shim, url));
 }
 
 export function cruiserAt(root: string): Cruiser {

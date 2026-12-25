@@ -3,6 +3,7 @@ import { valueOr } from '../../values/attempt/attempt.mts';
 import { fieldOf, parseJson, textOf, textsOf } from '../../values/readers.mts';
 
 const RUN_PROJECTS_ENV = 'NITPICKER_RUN_PROJECTS';
+export const RUN_SCRATCH_ENVIRONMENT = 'NITPICKER_RUN_SCRATCH';
 
 export type RunProjects = { readonly id: string; readonly folders: readonly string[] };
 

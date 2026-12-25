@@ -16,6 +16,7 @@ const IN_THE_PARENT = [
   'core/diff/git/repository/git.mts',
   'core/projects/policy/base-tree.mts',
   'core/projects/run/execution/parallel-rows.mts',
+  'core/projects/run/monorepo.mts',
   'core/diff/git/repository/worktree.mts',
   'core/tooling/build-once/build-once.mts',
   'core/tooling/output-file/output-file.mts',
