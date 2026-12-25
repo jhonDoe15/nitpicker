@@ -1,0 +1,99 @@
+=== a_variable_the_config_reads_for_itself_stays_out_of_the_browser
+--- next.config.js
+const API_URL = process.env.API_URL;
+module.exports = {
+  async rewrites() { return [{ source: '/api/:path*', destination: `${API_URL}/:path*` }]; },
+};
+--- app/view.tsx
+'use client';
+export const api = process.env.API_URL; //~ API_URL
+=== the_runtime_settings_of_the_config_are_no_environment
+--- next.config.js
+module.exports = {
+  publicRuntimeConfig: { API_URL: process.env.API_URL },
+  serverRuntimeConfig: { API_KEY: process.env.API_KEY },
+};
+--- app/view.tsx
+'use client';
+export const all = [process.env.API_URL, process.env.API_KEY]; //~ API_URL API_KEY
+=== a_comment_in_the_config_sets_nothing
+--- next.config.js
+module.exports = {
+  // env: { API_URL: process.env.API_URL },
+  /* API_KEY used to be here */
+  reactStrictMode: true,
+};
+--- app/view.tsx
+'use client';
+export const all = [process.env.API_URL, process.env.API_KEY]; //~ API_URL API_KEY
+=== a_plugin_that_names_its_variables_leaves_the_others_out
+--- next.config.js
+module.exports = {
+  webpack(config, { webpack }) {
+    config.plugins.push(new webpack.DefinePlugin({ 'process.env.BUILD_ID': JSON.stringify('1') }));
+    config.plugins.push(new webpack.EnvironmentPlugin(['REGION_NAME']));
+    return config;
+  },
+};
+--- app/view.tsx
+'use client';
+export const known = [process.env.BUILD_ID, process.env.REGION_NAME];
+export const api = process.env.API_URL; //~ API_URL
+=== a_plugin_that_takes_its_names_from_elsewhere_may_set_any
+--- next.config.js
+const names = require('./env-names');
+module.exports = {
+  webpack(config, { webpack }) {
+    config.plugins.push(new webpack.EnvironmentPlugin(names));
+    return config;
+  },
+};
+--- app/view.tsx
+'use client';
+export const api = process.env.API_URL;
+=== a_config_that_only_loads_an_env_file_puts_nothing_into_the_browser
+--- next.config.js
+require('dotenv').config({ path: '../../.env' });
+module.exports = { reactStrictMode: true };
+--- app/view.tsx
+'use client';
+export const api = process.env.API_URL; //~ API_URL
+=== the_dotenv_plugin_of_webpack_may_set_any
+--- next.config.js
+const Dotenv = require('dotenv-webpack');
+module.exports = { webpack(config) { config.plugins.push(new Dotenv()); return config; } };
+--- app/view.tsx
+'use client';
+export const api = process.env.API_URL;
+=== names_of_the_env_setting_reach_the_browser
+--- next.config.ts
+import type { NextConfig } from 'next';
+const API_URL = process.env.API_URL ?? 'https://api.example.com';
+const nextConfig: NextConfig = { env: { API_URL, APP_NAME: 'Shop', 'APP_KIND': 'web' } };
+export default nextConfig;
+--- app/view.tsx
+'use client';
+export const known = [process.env.API_URL, process.env.APP_NAME, process.env.APP_KIND];
+export const other = process.env.APP_MODE; //~ APP_MODE
+=== an_env_setting_from_a_variable_may_set_any
+--- next.config.mjs
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith('APP_')));
+export default { env };
+--- app/view.tsx
+'use client';
+export const name = process.env.APP_NAME;
+=== a_config_wrapped_by_a_package_is_read_as_written
+--- next.config.mjs
+import bundleAnalyzer from '@next/bundle-analyzer';
+import './env.mjs';
+export default bundleAnalyzer({ enabled: process.env.ANALYZE === 'true' })({ output: 'standalone' });
+--- app/view.tsx
+'use client';
+export const api = process.env.API_URL; //~ API_URL
+=== a_config_wrapped_by_the_project_itself_may_set_any
+--- next.config.mjs
+import { withDefaults } from '../../config/next.mjs';
+export default withDefaults({ output: 'standalone' });
+--- app/view.tsx
+'use client';
+export const api = process.env.API_URL;

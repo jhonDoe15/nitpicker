@@ -1,0 +1,20 @@
+diff --git a/apps/frontend/src/shared/auth.service.ts b/apps/frontend/src/shared/auth.service.ts
+index d8b6341..667c8cd 100644
+--- a/apps/frontend/src/shared/auth.service.ts
++++ b/apps/frontend/src/shared/auth.service.ts
+@@ -65,13 +65,14 @@ export const setTokensAsCookies = (accessToken: string, refreshToken: string, co
+   });
+ };
+ 
+-export const serverSideFetch = async (url: string, cookies: Cookie, options = {}) => {
++export const serverSideFetch = async (url: string, cookies: Cookie, options: RequestInit = {}) => {
+   const accessToken = cookies.get(ACCESS_COOKIE_NAME)?.value;
+ 
+   return authorizedFetch(url, {
+     headers: {
+       contentType: 'application/json',
+       Authorization: `Bearer ${accessToken}`,
++      ...options.headers,
+     },
+     ...options,
+   });

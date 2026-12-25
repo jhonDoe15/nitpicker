@@ -800,6 +800,9 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   the key never references (directly or through a local variable). Parameters named or typed as a logger, abort
   signal or context, tokens and credentials, parameters that are only called, and parameters only passed to
   logging are left out, and so is a module-level cache that the same file clears with `.clear()`.
+  With `cache.get(namespace, key)` and `cache.set(namespace, key, value)` both arguments are the key. A value that is
+  built from the entry that was read (`{ ...known, data }`) is an item that changes, not a cached result, and is not
+  reported, unless a newly computed value stands beside the old part; `known ?? compute(data)` still is.
   Allowed form: every input of the computation is part of the key
   (`` `${base}:${variant}:${table ?? ''}` ``, `['preview', environmentId, slug]`).
 - `nitpicker/no-listen-on-all-interfaces`: a local callback or companion server that calls `listen` without a host, which
@@ -2057,7 +2060,8 @@ ListObjectsV2Command(input)`, `ListObjectsCommand` and `ListObjectVersionsComman
   `graceful-fs` (also `realpathSync.native` and `fs["readFileSync"]`), `execSync`, `execFileSync`
   and `spawnSync` of `child_process`, `pbkdf2Sync`, `scryptSync`, `hkdfSync`, `generateKeySync`,
   `generateKeyPairSync`, `generatePrimeSync` and `checkPrimeSync` of `crypto`, every `*Sync`
-  function of `zlib`, and `execaSync`/`execaCommandSync` of `execa`, found through the imports
+  function of `zlib`, `hashSync`, `compareSync` and `genSaltSync` of `bcrypt` and `bcryptjs`, and
+  `execaSync`/`execaCommandSync` of `execa`, found through the imports
   (named, default, namespace, renamed, `require` and destructured `require`, and
   `const { x } = fs`). A parameter or local that shadows the imported name is not the import. The
   module lists are shared with `nitpicker/report-module-load-effects`, which reports the same
@@ -2070,7 +2074,16 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   `@Post`, `@Put`, `@Patch`, `@Delete`, `@All`, `@Head` or `@Options`. A route method on any other
   receiver (a `Map`, an untyped parameter) is not a handler. Synchronous array callbacks (`map`,
   `forEach`, `filter`, ...) are looked through; any other nested function (a stored callback, an
-  event listener, a returned closure) is not inspected. Not reported: module top level, an `async`
+  event listener, a returned closure) is not inspected. A handler registered in another file is
+  known by its types: it has both a request and a response parameter typed with imports from
+  `express`, `fastify` or `next` (`Request` and `Response`, `FastifyRequest` and `FastifyReply`,
+  `NextApiRequest` and `NextApiResponse`), or it is typed, or returned by a function typed to
+  return, `RequestHandler`, `ErrorRequestHandler` or `NextApiHandler`. A function of the same file
+  that makes the call is reported when a request handler reaches it, directly or through other
+  functions of the file, async or not, unless a call on the way is the right side of `??=` or `||=`
+  or a function on the way writes state outside itself (it keeps what it read). A call that a handler
+  itself makes on the right side of `??=` or `||=` is not reported either. A function that only
+  an `async` function other than a handler calls is not reported. Not reported: module top level, an `async`
   function invoked in place at module top level (`(async () => { ... })()`), a file that has a
   shebang, a worker script (a file that reads `parentPort` or `workerData` from
   `node:worker_threads`), the worker branch of an `isMainThread` test
@@ -3102,6 +3115,23 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `nitpicker/no-shared-stateful-regex` wants a `g` or `y` regex created where it is used. The Java,
   Kotlin and Python presets report the same mistake as `pmd/ReusableObjectPerCall` and
   `reusable-object-per-call`.
+  The same rule reports two more kinds of work. First, a schema or template built from fixed parts
+  and used at once. `z.object`, `strictObject` and `looseObject` of `zod` that are only parsed with
+  are reported where the file shows that they are built again: in a request handler or a function of
+  the file that one reaches, in a loop or list callback, or in a component or hook. In any other
+  function they are not reported, and neither is a schema that reads a parameter, a local, a `let`
+  of the file or a global that changes, that calls anything outside `zod` while it is built (a
+  translated message, `new Date()`), that is returned, stored or handed to another function, that
+  sits below `useMemo` or another once-only callback or in a `useEffect` with an empty dependency
+  list. `Handlebars.compile`, `ejs.compile`, lodash `_.template`
+  (also imported by name or from `lodash/template`) and `MarkdownIt`, with or without `new`, are
+  reported with constant arguments in any function that runs on every call; a parser that gets a
+  plugin is not. Second, `toLocaleString`, `toLocaleDateString`, `toLocaleTimeString` or
+  `localeCompare` with constant `Intl` options in a loop, a list callback or a comparator, when the
+  locale is the same for every element: build one `Intl` formatter or collator and use it for every
+  element. A list or counted loop of up to 20 elements written in the file, a call in a `return` or
+  `throw` that ends the loop, a call without options and code that runs once when the file loads are
+  not reported.
 - `nitpicker/no-undefined-only-env-check` (production code): an environment variable tested only
   for being missing counts an empty value as set. `API_URL=` gives `''`, which passes
   `process.env.API_URL !== undefined`, so the feature turns on with nothing to use. Reported: an

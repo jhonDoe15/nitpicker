@@ -1,5 +1,7 @@
 //! `memo-key-inputs.mts`: the parameters a cached value depends on that its cache key leaves out.
-use super::memo_calls::{cache_calls, is_cleared_in_file, member_root, outlives_call, receiver_text, returns_cached};
+use super::entries::changed::{Inputs, is_changed_entry, is_computed};
+use super::entries::stores::{receiver_text, stores_under, Store};
+use super::memo_calls::{is_cleared_in_file, member_root, outlives_call, returns_cached};
 use super::scope_names::{enclosing_function, is_auth_name, is_callee_use, reached_variables};
 use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::scope::Scopes;
@@ -95,26 +97,35 @@ struct Cache<'c, 'a, 'v> {
     text: &'c str,
     function: Node<'v>,
     parameters: Vec<SymbolId>,
-    key_inputs: Vec<SymbolId>,
 }
 
 impl<'v> Cache<'_, '_, 'v> {
-    fn missing_for(&self, setter: Node<'v>, readers: &[Node<'v>]) -> Option<Missing<'v>> {
-        let receiver = receiver_text(self.text, setter);
-        let value = setter.list("arguments").get(1).copied().flatten()?;
-        let same: Vec<Node> = readers.iter().copied().filter(|read| receiver_text(self.text, *read) == receiver).collect();
-        if same.is_empty() || !outlives_call(self.scopes, self.function, setter) || !returns_cached(self.scopes, self.function, &same) {
+    /// `isItemOfEntry`: the store changes the entry, or makes the first one with the item that another store adds.
+    fn is_item_of_entry(&self, store: &Store<'v>, stores: &[Store<'v>], inputs: Inputs) -> bool {
+        let changes = |store: &Store<'v>| is_changed_entry(self.scopes, self.function, store, inputs);
+        let receiver = receiver_text(self.text, store.setter);
+        let mut others = stores.iter().filter(|other| other.setter != store.setter && receiver_text(self.text, other.setter) == receiver);
+        changes(store) || (!is_computed(self.scopes, self.function, inputs, store.value) && others.any(changes))
+    }
+
+    fn missing_for(&self, store: &Store<'v>, stores: &[Store<'v>]) -> Option<Missing<'v>> {
+        if !outlives_call(self.scopes, self.function, store.setter) || !returns_cached(self.scopes, self.function, &store.readers) {
             return None;
         }
-        let names: Vec<String> = reached_variables(self.scopes, value, self.function)
+        let reached = |node: &Node<'v>| reached_variables(self.scopes, *node, self.function);
+        let key_inputs: Vec<SymbolId> = store.keys.iter().flat_map(reached).map(|(input, _)| input).collect();
+        let missing: Vec<SymbolId> = reached(&store.value)
             .into_iter()
-            .filter(|(input, _)| self.parameters.contains(input) && !self.key_inputs.contains(input))
+            .filter(|(input, _)| self.parameters.contains(input) && !key_inputs.contains(input))
             .filter(|(input, _)| !ignored_parameter(self.scopes, self.text, *input))
             .filter(|(_, uses)| uses.iter().any(|use_| !(is_callee_use(*use_) || is_logged(*use_))))
-            .map(|(input, _)| self.scopes.name(input).to_string())
+            .map(|(input, _)| input)
             .collect();
-        let cleared = receiver.is_some_and(|receiver| is_cleared_in_file(self.view, self.text, receiver));
-        (!names.is_empty() && !cleared).then_some(Missing { call: setter, names })
+        let silent = missing.is_empty()
+            || receiver_text(self.text, store.setter).is_some_and(|receiver| is_cleared_in_file(self.view, self.text, receiver))
+            || self.is_item_of_entry(store, stores, Inputs { missing: &missing, in_key: &key_inputs });
+        let names = missing.iter().map(|input| self.scopes.name(*input).to_string()).collect();
+        (!silent).then_some(Missing { call: store.setter, names })
     }
 }
 
@@ -135,8 +146,7 @@ pub fn missing_inputs<'v>(scopes: &Scopes<'_, 'v>, view: &View, text: &str, decl
         text,
         function,
         parameters: parameter_symbols(scopes, function),
-        key_inputs: reached_variables(scopes, init, function).into_iter().map(|(input, _)| input).collect(),
     };
-    let readers = cache_calls(scopes, symbol, &["get", "has"]);
-    cache_calls(scopes, symbol, &["set"]).into_iter().filter_map(|setter| cache.missing_for(setter, &readers)).collect()
+    let stores = stores_under(scopes, text, symbol);
+    stores.iter().filter_map(|store| cache.missing_for(store, &stores)).collect()
 }

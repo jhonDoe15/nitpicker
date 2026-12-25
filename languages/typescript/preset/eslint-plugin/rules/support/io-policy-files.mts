@@ -31,6 +31,7 @@ export const IO_POLICY_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/loops/parts/part-lists.mjs',
   'languages/typescript/preset/eslint-plugin/rules/loops/parts/part-slices.mjs',
   'languages/typescript/preset/eslint-plugin/rules/loops/parts/part-values.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/loops/parts/slice-bounds.mjs',
   'languages/typescript/preset/eslint-plugin/rules/loops/bounded/pass-changes.mjs',
   'languages/typescript/preset/eslint-plugin/rules/loops/bounded/steady-names.mjs',
   'languages/typescript/preset/eslint-plugin/rules/loops/bounded/worker-loops.mjs',
