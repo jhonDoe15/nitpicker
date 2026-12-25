@@ -4,6 +4,7 @@ import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.LambdaExpressionTree;
+import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.ParenthesizedTree;
 import com.sun.source.tree.Tree;
@@ -14,10 +15,13 @@ import com.sun.source.util.TreeScanner;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import javax.lang.model.element.Modifier;
+import nitpicker.structure.measure.ListCallbacks;
 import nitpicker.structure.measure.Measure;
 import nitpicker.structure.signature.DerivedQuery;
 
@@ -29,6 +33,7 @@ final class UnitCollector extends TreeScanner<Void, String> {
   private final List<String> entries;
   private final Deque<List<? extends TypeParameterTree>> typeScopes = new ArrayDeque<>();
   private final Deque<ClassTree> owners = new ArrayDeque<>();
+  private final Set<LambdaExpressionTree> listCallbacks = new HashSet<>();
 
   UnitCollector(SourceFile file, List<String> entries) {
     this.file = file;
@@ -109,12 +114,19 @@ final class UnitCollector extends TreeScanner<Void, String> {
     Tree body = lambda.getBody();
     Measure measure =
         body instanceof BlockTree ? Measure.ofBlock(body) : Measure.ofExpression(body);
-    add(lambda, new Unit(scope, scope, measure, lambda.getParameters().size(), "\"lambda\":true"));
+    Measure judged = listCallbacks.contains(lambda) ? measure.judgedInItsMethod() : measure;
+    add(lambda, new Unit(scope, scope, judged, lambda.getParameters().size(), "\"lambda\":true"));
     nested(body, owner, scope);
   }
 
   private void nested(Tree root, String owner, String scope) {
     new TreeScanner<Void, String>() {
+      @Override
+      public Void visitMethodInvocation(MethodInvocationTree call, String parent) {
+        listCallbacks.addAll(ListCallbacks.of(call));
+        return super.visitMethodInvocation(call, parent);
+      }
+
       @Override
       public Void visitClass(ClassTree inner, String parent) {
         return UnitCollector.this.visitClass(inner, owner);

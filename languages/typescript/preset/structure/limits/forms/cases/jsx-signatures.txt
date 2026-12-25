@@ -1,0 +1,22 @@
+## callback-given-to-a-prop.tsx
+import { Table } from 'table-kit';
+
+export const Sizes = () => <Table renderCell={(row, column, value, isLast) => `${row}${column}${value}${isLast}`} />;
+## callback-given-as-the-children.tsx
+import { List } from 'list-kit';
+
+export const Names = () => <List>{(item, index, all, isLast) => `${item}${index}${all.length}${isLast}`}</List>;
+## prop-callback-with-its-own-types.tsx
+import { Table } from 'table-kit';
+
+export const Sizes = () => (
+  <Table renderCell={(row: number, column: number, value: string, isLast: boolean) => `${row}${column}${value}${isLast}`} /> // reported 4
+);
+## function-passed-to-a-prop-by-name.tsx
+import { Table } from 'table-kit';
+
+function renderCell(row, column, value, isLast) { // reported 4
+  return `${row}${column}${value}${isLast}`;
+}
+
+export const Sizes = () => <Table renderCell={renderCell} />;

@@ -1,0 +1,30 @@
+  <rule name="ElseAfterJump" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This else follows a branch that always leaves. Remove the else and put its code after the if, one level less deep.">
+    <priority>4</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $jumps := function($s) {
+      exists($s[self::ReturnStatement or self::ThrowStatement or self::ContinueStatement
+                or self::BreakStatement or self::YieldStatement])
+    }
+return
+//IfStatement[@Else = true()]
+  [not(parent::IfStatement and count(preceding-sibling::*) = 2)]
+  [not(*[1][self::UnaryExpression[@Operator = '!']
+             or self::InfixExpression[@Operator = '!='][not(NullLiteral)]])]
+  [$jumps(*[2]) or $jumps(*[2][self::Block]/*[last()])]
+  [not(*[2][self::Block]) or count(*[2]/*) <= 2]
+  [*[3][self::Block][count(*) >= 3]
+    /descendant::*[self::IfStatement or self::ForStatement or self::ForeachStatement or self::WhileStatement
+                   or self::DoStatement or self::SwitchStatement or self::TryStatement]]
+  [let $declared := *[3]/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name,
+       $classes := *[3]/LocalClassStatement/*/@SimpleName,
+       $later := ancestor-or-self::*[ancestor::Block]/following-sibling::*/descendant-or-self::*
+   return not($later[self::VariableId or self::VariableAccess][@Name = $declared])
+          and not($later[@SimpleName = $classes])]
+  /*[3]
+]]></value>
+      </property>
+    </properties>
+  </rule>

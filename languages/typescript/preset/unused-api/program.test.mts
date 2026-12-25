@@ -1,6 +1,6 @@
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   nestedCheckout,
   useGitCheckouts,
@@ -146,5 +146,20 @@ describe('the compiler program of a project', () => {
     });
 
     expect(program.getRootFileNames()).toHaveLength(1);
+  });
+});
+
+describe('the excluded globs of the walk', () => {
+  it('compiles a glob only for a directory that has its plain text', () => {
+    root = createProject({ 'src/a.ts': '', 'vendor/b.ts': '' });
+    const layout = { excludedGlobs: ['**/vendor/**'] };
+    const rules = walkRules({ projectRoot: root, layout });
+    const compiled = vi.spyOn(path.posix, 'matchesGlob');
+
+    const reached = ['src', 'vendor'].map((folder) => rules.isDirectory(path.join(root, folder)));
+
+    expect(reached).toEqual([true, false]);
+    expect(compiled.mock.calls).toEqual([['vendor/x', '**/vendor/**']]);
+    compiled.mockRestore();
   });
 });

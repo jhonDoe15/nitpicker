@@ -93,6 +93,10 @@ export const ENGINE_CORE_RULES: ReadonlySet<string> = new Set([
   'preserve-caught-error',
 ]);
 
+export const ENGINE_TYPESCRIPT_ESLINT_RULES: ReadonlySet<string> = new Set([
+  '@typescript-eslint/no-unused-private-class-members',
+]);
+
 const CORE_RULE_PREFIX = 'eslint/';
 
 export function fixesOnEngine(ruleId: string): boolean {
@@ -101,6 +105,10 @@ export function fixesOnEngine(ruleId: string): boolean {
 
 export function isTestingLibraryRuleOnEngine(ruleId: string): boolean {
   return ENGINE_TESTING_LIBRARY_RULES.has(ruleId);
+}
+
+export function isTypescriptEslintRuleOnEngine([ruleId]: readonly [string, unknown]): boolean {
+  return ENGINE_TYPESCRIPT_ESLINT_RULES.has(ruleId);
 }
 
 function pluginRuleName(ruleId: string): string | undefined {

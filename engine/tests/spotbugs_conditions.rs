@@ -61,3 +61,49 @@ fn boolean_assignments_in_conditions() {
     expected.push(row(38, "Flags.nested(boolean, boolean)"));
     assert_eq!(rows("Flags", "QBA_QUESTIONABLE_BOOLEAN_ASSIGNMENT"), expected);
 }
+
+const CIRCLE_A: &str = "package p;
+public class A {
+    int left;
+    final B b = new B();
+    int walk(int depth) {
+        if (left == 1) {
+            b.step(depth);
+            if (left == 1) {
+                return 2;
+            }
+        }
+        return depth;
+    }
+    int back(int depth) {
+        return depth == 0 ? 0 : b.step(depth - 1);
+    }
+}
+";
+
+fn ends(case: &str, files: &[(&str, &str)]) {
+    let root = std::env::temp_dir().join(format!("nitpicker-circle-{case}-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("p")).unwrap();
+    for (name, source) in files {
+        std::fs::write(root.join("p").join(name), source).unwrap();
+    }
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&root)
+        .args(["--rules", "_SpotBugs", "--out"])
+        .arg(root.join("out.json"))
+        .status()
+        .expect("engine runs");
+    std::fs::remove_dir_all(&root).unwrap();
+    assert!(status.success(), "{case}");
+}
+
+#[test]
+fn a_circle_of_calls_through_other_files_ends() {
+    let back = "package p;\npublic class B {\n    A a;\n    int step(int depth) {\n        return depth == 0 ? 0 : a.back(depth - 1);\n    }\n}\n";
+    let storing = back.replace("int step(int depth) {\n", "int step(int depth) {\n        a.left = depth;\n");
+    let on = back.replace("A a;", "C c;").replace("a.back(", "c.on(");
+    let third = "package p;\npublic class C {\n    A a;\n    int on(int depth) {\n        return depth == 0 ? 0 : a.back(depth - 1);\n    }\n}\n";
+    ends("two", &[("A.java", CIRCLE_A), ("B.java", back)]);
+    ends("storing", &[("A.java", CIRCLE_A), ("B.java", &storing)]);
+    ends("three", &[("A.java", CIRCLE_A), ("B.java", &on), ("C.java", third)]);
+}

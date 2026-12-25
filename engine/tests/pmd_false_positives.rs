@@ -114,6 +114,11 @@ fn unused_formal_parameter_skips_overridable_no_op_hooks() {
 }
 
 #[test]
+fn unused_formal_parameter_reads_the_constructor_a_container_calls() {
+    assert_eq!(lines("injected", "UnusedFormalParameter"), ["Handlers.java:10", "Handlers.java:26"]);
+}
+
+#[test]
 fn unused_local_variable_skips_try_with_resources_variables() {
     assert_eq!(lines("resources", "UnusedLocalVariable"), ["Res.java:11", "Res.java:12"]);
 }

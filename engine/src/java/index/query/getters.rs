@@ -22,6 +22,11 @@ impl<'a> View<'a> {
         self.type_of(self.owner_of(symbol)?)
     }
 
+    pub fn files_naming(&self, word: &str) -> Vec<&'a str> {
+        let files = self.index.names.find(word).and_then(|word| self.mentions.get(&word));
+        files.into_iter().flatten().map(|(file, _)| self.index.names.text(*file)).collect()
+    }
+
     pub fn whole(&self) -> bool {
         self.blind.is_empty()
     }
