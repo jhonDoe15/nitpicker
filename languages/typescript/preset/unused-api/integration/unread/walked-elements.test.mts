@@ -209,6 +209,10 @@ export const Low = () => <p title={config.icon.props.tone}>{plugins.${SHOWN}}</p
     ['a member of an object', `config.icon = ${PART_MADE};`],
     ['an entry of a list', `plugins.push(${PART_MADE});`],
     ['an object that is filled', `Object.assign(config, { icon: ${PART_MADE} });`],
+    [
+      'an object that a function fills',
+      `const fill = (one: any) => { one.icon = ${PART_MADE}; };\nfill(config);`,
+    ],
     ['a member through the whole module', `store.config.icon = ${PART_MADE};`],
   ])('has the element: %s', (_name, change) => {
     const code = `import * as store from './store';

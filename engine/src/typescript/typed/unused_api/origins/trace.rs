@@ -235,13 +235,13 @@ impl<'a, 'b> Trace<'a, 'b> {
         let Some(declaration) = declaration else { return Ok(None) };
         let table = self.analysis.table(&declaration.path)?;
         Ok(function_at(&table, declaration.node)
-            .and_then(|function| returned_by(&table, function))
+            .and_then(|function| given_by(&table, function))
             .map(|nodes| nodes.into_iter().map(|node| Item::new(declaration.at(node), names)).collect()))
     }
 }
 
-/// The function that a declaration stands for; none for one that gives back a promise or a list of steps.
-fn function_at(table: &NodeTable, declaration: u32) -> Option<u32> {
+/// The function that a declaration stands for.
+pub(super) fn function_at(table: &NodeTable, declaration: u32) -> Option<u32> {
     let function = match table.kind(declaration) {
         K::VARIABLE_DECLARATION => {
             let is_fixed = table.parent(declaration).is_some_and(|list| table.node_text(list).starts_with("const"));
@@ -249,8 +249,11 @@ fn function_at(table: &NodeTable, declaration: u32) -> Option<u32> {
         }
         _ => declaration,
     };
-    let is_plain = is_function(table.kind(function))
-        && table.child(function, "asteriskToken").is_none()
-        && !table.has_modifier(function, K::ASYNC_KEYWORD);
-    is_plain.then_some(function)
+    is_function(table.kind(function)).then_some(function)
+}
+
+/// What a function gives back; none for one that gives back a promise or a list of steps.
+fn given_by(table: &NodeTable, function: u32) -> Option<Vec<u32>> {
+    let is_plain = table.child(function, "asteriskToken").is_none() && !table.has_modifier(function, K::ASYNC_KEYWORD);
+    returned_by(table, function).filter(|_| is_plain)
 }

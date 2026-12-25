@@ -1,6 +1,6 @@
 //! What a variable, a list or an object gets after its declaration, also through another name for it.
 use super::names::Place;
-use super::trace::{ANY, BELOW, Followed, Item, Trace, before};
+use super::trace::{ANY, BELOW, Followed, Item, Trace, before, function_at};
 use super::values::list_given_to;
 use crate::typescript::typed::unused_api::syntax::{callee_name, literal_key_name, text, unwrap_expression};
 use crate::typescript::typed::unused_api::uses::{ASSIGNING, contains, function_around};
@@ -20,6 +20,8 @@ enum Change {
     Renamed(u32, Vec<String>),
     /// This variable, by a use of it, gets what the names lead to.
     Kept(u32, Vec<String>),
+    /// This call gets what the names lead to, as its argument at this position.
+    Argument(u32, usize, Vec<String>),
     Unknown,
 }
 
@@ -72,14 +74,21 @@ fn is_gone_through(table: &NodeTable, list: u32) -> bool {
     })
 }
 
+fn is_returned(table: &NodeTable, node: u32) -> bool {
+    table.parent(node).is_some_and(|parent| {
+        table.kind(parent) == K::RETURN_STATEMENT
+            || (table.kind(parent) == K::ARROW_FUNCTION && table.child(parent, "body") == Some(node))
+    })
+}
+
 /// What a call does with the value at `node`, one of its arguments.
-fn change_by_call(table: &NodeTable, call: u32, node: u32, path: Vec<String>, is_list: bool) -> Change {
+fn change_by_call(table: &NodeTable, call: u32, node: u32, path: Vec<String>) -> Change {
     let arguments = table.listed(call, "arguments");
     let name = table.child(call, "expression").and_then(|callee| callee_name(table, callee));
+    let Some(index) = arguments.iter().position(|argument| *argument == node) else { return Change::Unknown };
     match name.as_deref() {
-        Some("assign") if arguments.first() == Some(&node) => Change::Given(arguments[1..].to_vec(), path),
-        _ if is_list => Change::Unknown,
-        _ => Change::Nothing,
+        Some("assign") if index == 0 => Change::Given(arguments[1..].to_vec(), path),
+        _ => Change::Argument(call, index, path),
     }
 }
 
@@ -143,7 +152,7 @@ fn change_at(table: &NodeTable, used: u32, is_list: bool) -> Change {
                 }
             }
             K::BINARY_EXPRESSION => {}
-            K::CALL_EXPRESSION if !holds("expression") => return change_by_call(table, parent, node, path, is_list),
+            K::CALL_EXPRESSION if !holds("expression") => return change_by_call(table, parent, node, path),
             K::ARRAY_LITERAL_EXPRESSION if is_gone_through(table, parent) => return Change::Unknown,
             _ if is_target(table, node) || is_target(table, parent) => return Change::Unknown,
             _ if unwrap_expression(table, parent) != parent => {}
@@ -175,6 +184,21 @@ impl Trace<'_, '_> {
         }
         let first = table.child(declaration.node, "initializer");
         Ok(Some(first.map(|first| Item::new(declaration.at(first), names)).into_iter().collect()))
+    }
+
+    /// The parameter that a function of the project gets the argument at `index` of a call by.
+    fn parameter_of(&mut self, call: &Place, index: usize) -> Followed<Place> {
+        let table = self.analysis.table(&call.path)?;
+        let callee = table
+            .child(call.node, "expression")
+            .filter(|callee| matches!(table.kind(*callee), K::IDENTIFIER | K::PROPERTY_ACCESS_EXPRESSION));
+        let Some(callee) = callee else { return Ok(None) };
+        let Some(declaration) = self.declaration_of(&call.at(callee))? else { return Ok(None) };
+        let table = self.analysis.table(&declaration.path)?;
+        let function = function_at(&table, declaration.node);
+        let found = function.and_then(|function| table.listed(function, "parameters").get(index).copied());
+        let is_plain = |parameter: &u32| table.child(*parameter, "dotDotDotToken").is_none();
+        Ok(found.filter(is_plain).map(|parameter| declaration.at(parameter)))
     }
 
     /// The uses of the variable that `declaration` declares by the name at `name`.
@@ -212,8 +236,22 @@ impl Trace<'_, '_> {
             for place in places {
                 let table = self.analysis.table(&place.path)?;
                 match change_at(&table, place.node, is_list) {
+                    Change::Nothing if is_list && is_returned(&table, place.node) => {
+                        // A list of the whole file that a function gives back can be filled by its callers.
+                        if function_around(&*self.analysis.table(&declaration.path)?, name) == ROOT {
+                            return Ok(None);
+                        }
+                    }
                     Change::Nothing => {}
                     Change::Unknown => return Ok(None),
+                    Change::Argument(call, index, path) => {
+                        let Some(left) = left_of(&names, &path) else { continue };
+                        match self.parameter_of(&place.at(call), index)? {
+                            Some(parameter) => pending.push((parameter, left)),
+                            None if is_list => return Ok(None),
+                            None => {}
+                        }
+                    }
                     Change::Given(values, path) => {
                         let Some(left) = left_of(&names, &path) else { continue };
                         found.extend(values.into_iter().map(|value| Item::new(place.at(value), &left)));
