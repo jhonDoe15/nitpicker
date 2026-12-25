@@ -3,7 +3,7 @@ import { chainEnd } from '../../../../../../../shared/traversal.mts';
 import { ancestorsOf, isIdentifierNamed, nameOf } from '../../typed/node-views.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import type { Answer } from './answers/answers.mts';
-import { isAnsweredFlag, isOpenCheck } from './answers/flags.mts';
+import { isAnsweredFlag, isOpenCheck, neededParts } from './answers/flags.mts';
 import {
   bare,
   enclosingStatement,
@@ -29,6 +29,7 @@ export type Branch = {
   readonly node: TSESTree.Node;
   readonly arm: TSESTree.Node;
 };
+type Test = { readonly test: TSESTree.Node; readonly holds: boolean };
 type Asked = 'nothing' | 'whether-open' | 'something';
 const NOTHING: Asked = 'nothing';
 const WHETHER_OPEN: Asked = 'whether-open';
@@ -45,16 +46,21 @@ function isOrdinary({ parent }: TSESTree.Node): boolean {
   return parent?.type === AST_NODE_TYPES.MemberExpression && ORDINARY.has(namedMember(parent));
 }
 
-function askedOf(file: File, test: TSESTree.Node, { name, channel }: Answer): Asked {
+function isOnlyCheck({ test, holds }: Test, mentioned: readonly TSESTree.Node[]): boolean {
+  const parts = holds ? neededParts(test).map(({ flag }) => flag) : [test];
+  return parts.every((part) => subtree(part).some((node) => mentioned.includes(node)));
+}
+
+function askedOf(file: File, { test, holds }: Test, { name, channel }: Answer): Asked {
   const nodes = subtree(test);
-  const mentioned = nodes.filter(
+  const mentioned: readonly TSESTree.Node[] = nodes.filter(
     (node) => isIdentifierNamed(node, name) && parameterOf(file, node) !== undefined,
   );
   if (nodes.some((node) => isAnsweredFlag(file, node, name))) {
     return WHETHER_OPEN;
   }
   if (channel !== 'response') {
-    return mentioned.length > 0 ? WHETHER_OPEN : NOTHING;
+    return isOnlyCheck({ test, holds }, mentioned) ? WHETHER_OPEN : NOTHING;
   }
   if (nodes.some((node) => isOpenCheck(file, node))) {
     return WHETHER_OPEN;
@@ -102,7 +108,7 @@ function branchAt(file: File, link: TSESTree.Node, answer: Answer): Branch | 'no
   if (parent?.type !== AST_NODE_TYPES.IfStatement || parent.test === link) {
     return undefined;
   }
-  const asked = askedOf(file, parent.test, answer);
+  const asked = askedOf(file, { test: parent.test, holds: parent.consequent === link }, answer);
   if (asked === WHETHER_OPEN) {
     return undefined;
   }
