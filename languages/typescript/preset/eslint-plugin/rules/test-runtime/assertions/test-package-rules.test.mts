@@ -57,12 +57,16 @@ describe('production code seen from a package that is a test folder', () => {
   });
 });
 
+const lintedProject = process.cwd();
+
 typescriptRuleTester().run('approved harness in a test package', approvedHarness, {
-  valid: [{ code: "import { x } from './x';", filename: path.join(testPackage, 'unit/a.test.ts') }],
+  valid: [
+    { code: "import { x } from './x';", filename: path.join(lintedProject, 'unit/a.test.ts') },
+  ],
   invalid: [
     {
       code: "import { x } from './x';",
-      filename: path.join(testPackage, 'integration/a.test.ts'),
+      filename: path.join(lintedProject, 'integration/a.test.ts'),
       errors: [{ messageId: 'missingHarness' }],
     },
   ],
