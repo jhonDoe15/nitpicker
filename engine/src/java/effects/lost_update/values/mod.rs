@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 const MOST_WAYS: usize = 8;
 const MOST_STEPS: usize = 64;
+const MOST_PARTS: usize = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Value {
@@ -15,6 +16,7 @@ pub enum Value {
     Text(Arc<str>),
     Class(Arc<str>),
     Constant(Arc<str>),
+    Place(usize, usize),
     Parameter(u32),
     Made(usize),
     Row(usize),
@@ -66,13 +68,28 @@ impl Value {
     }
 
     pub fn field(&self, name: &str) -> Value {
-        Value::Field(Rc::new(self.clone()), Arc::from(name))
+        Value::Field(Rc::new(self.clone()), Arc::from(name)).unless_too_large()
+    }
+
+    fn unless_too_large(self) -> Value {
+        if self.parts_left(MOST_PARTS).is_some() { self } else { Value::Unknown }
+    }
+
+    fn parts_left(&self, most: usize) -> Option<usize> {
+        let most = most.checked_sub(1)?;
+        match self {
+            Value::Field(inner, _) => inner.parts_left(most),
+            Value::Item(inner, place) => place.parts_left(inner.parts_left(most)?),
+            Value::Math(math) => math.right.parts_left(math.left.parts_left(most)?),
+            Value::Any(ways) => ways.iter().try_fold(most, |most, way| way.parts_left(most)),
+            _ => Some(most),
+        }
     }
 
     pub fn item(&self, place: Value) -> Value {
         let one = |way: &Value| match way {
             Value::Unknown | Value::Nothing => way.clone(),
-            other => Value::Item(Rc::new(other.clone()), Rc::new(place.clone())),
+            other => Value::Item(Rc::new(other.clone()), Rc::new(place.clone())).unless_too_large(),
         };
         Value::any(self.ways().iter().map(one))
     }

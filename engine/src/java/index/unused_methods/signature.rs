@@ -16,7 +16,7 @@ impl<'a> Signature<'a> {
     }
 }
 
-fn simple_types(descriptor: &str) -> Vec<String> {
+pub fn simple_types(descriptor: &str) -> Vec<String> {
     let (mut found, mut rest) = (Vec::new(), descriptor);
     while !rest.is_empty() {
         let element = rest.trim_start_matches('[');

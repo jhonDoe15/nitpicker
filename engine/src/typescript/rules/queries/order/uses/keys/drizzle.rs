@@ -1,4 +1,5 @@
 //! `keys/drizzle-keys.mts`: the columns that name one row of a Drizzle table, as its declaration states them.
+use super::super::tables::{Listed, listed_answer};
 use super::{Fact, Tables, column_key, condition_facts};
 use crate::typescript::rules::queries::in_memory::rows::returned_expression;
 use crate::typescript::rules::security_values::{call_name, is_function_node, member_name, static_key, string_value, unwrapped};
@@ -20,11 +21,13 @@ pub struct UniqueKey {
     pub columns: Vec<String>,
     pub only: Vec<Fact>,
     pub primary: bool,
+    /// `hasOneNull`: whether two rows with NULL in the same column count as equal, as after `nullsNotDistinct()`.
+    pub one_null: bool,
 }
 
 /// `ID_KEY`: the key that a table has unless its declaration states another primary key.
 pub fn id_key() -> UniqueKey {
-    UniqueKey { columns: vec!["id".to_string()], only: Vec::new(), primary: false }
+    UniqueKey { columns: vec!["id".to_string()], only: Vec::new(), primary: false, one_null: false }
 }
 
 type FileKeys = Arc<HashMap<String, Vec<UniqueKey>>>;
@@ -34,6 +37,9 @@ static FILES: LazyLock<Answers<PathBuf, FileKeys>> = LazyLock::new(Answers::defa
 
 /// The keys of the tables that a file exports in another way, by the file and the name of the export.
 static KEYS: LazyLock<Answers<(PathBuf, String), Vec<UniqueKey>>> = LazyLock::new(Answers::default);
+
+/// The keys of the tables in an object that a file exports.
+static LISTED: LazyLock<Listed<Vec<UniqueKey>>> = LazyLock::new(Listed::default);
 
 fn called_on<'s>(node: &Node<'s>) -> Option<Node<'s>> {
     let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
@@ -61,7 +67,7 @@ fn column_name(node: Node) -> Option<String> {
 
 fn key_of(nodes: &[Node], only: Vec<Fact>) -> Option<UniqueKey> {
     let columns: Vec<String> = nodes.iter().map(|node| column_name(*node)).collect::<Option<_>>()?;
-    if columns.is_empty() { None } else { Some(UniqueKey { columns, only, primary: false }) }
+    if columns.is_empty() { None } else { Some(UniqueKey { columns, only, primary: false, one_null: false }) }
 }
 
 /// The nodes in a literal, or in the literal that a callback returns.
@@ -83,7 +89,7 @@ fn column_key_of(property: Node) -> Option<UniqueKey> {
     let calls = calls_of(property.node("value")?);
     let has = |names: &[&str]| calls.iter().any(|(name, _)| is_named(name.as_deref(), names));
     let name = static_key(property).filter(|_| has(&UNIQUE_COLUMN))?;
-    Some(UniqueKey { columns: vec![column_key(&name)], only: Vec::new(), primary: has(&[PRIMARY_KEY]) })
+    Some(UniqueKey { columns: vec![column_key(&name)], only: Vec::new(), primary: has(&[PRIMARY_KEY]), one_null: false })
 }
 
 fn primary_key(call: Node) -> Option<UniqueKey> {
@@ -102,7 +108,8 @@ fn unique_key(calls: &[(Option<String>, Node)]) -> Option<UniqueKey> {
     let conditions = condition_facts(&DECLARED, arguments_of("where").first().copied());
     let on = arguments_of("on");
     let columns = if on.is_empty() { arguments_of("using").into_iter().skip(1).collect() } else { on };
-    if conditions.whole { key_of(&columns, conditions.facts) } else { None }
+    let one_null = calls.iter().any(|(name, _)| name.as_deref() == Some("nullsNotDistinct"));
+    key_of(&columns, conditions.facts).filter(|_| conditions.whole).map(|key| UniqueKey { one_null, ..key })
 }
 
 fn entry_key(entry: Node) -> Option<UniqueKey> {
@@ -140,7 +147,7 @@ fn read_keys(module: Module, table: Node, follow_alias: bool) -> Vec<UniqueKey> 
 
 fn file_keys(file: &Path) -> FileKeys {
     let mut tables = HashMap::new();
-    exported_constants(file, &mut |name, value| {
+    exported_constants(file, &mut |_, name, value| {
         if let Some(made) = Some(unwrapped(value)).filter(|made| made.is("CallExpression")) {
             tables.insert(name, declared_keys(made));
         }
@@ -148,7 +155,13 @@ fn file_keys(file: &Path) -> FileKeys {
     Arc::new(tables)
 }
 
+/// The keys of a table by its name, or by its place in an object that lists tables.
 fn table_keys(module: Module, table: Node, follow_alias: bool) -> Vec<UniqueKey> {
+    let listed = listed_answer(&LISTED, module, table, |place, listed| named_keys(place, listed, true));
+    listed.unwrap_or_else(|| named_keys(module, table, follow_alias))
+}
+
+fn named_keys(module: Module, table: Node, follow_alias: bool) -> Vec<UniqueKey> {
     let Some((file, name)) = imported_from(module, table) else { return read_keys(module, table, follow_alias) };
     let tables = FILES.answer(file.clone(), || file_keys(&file));
     tables.get(&name).cloned().unwrap_or_else(|| KEYS.answer((file, name), || read_keys(module, table, false)))

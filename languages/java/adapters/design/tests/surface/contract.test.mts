@@ -52,6 +52,7 @@ const CALLABLES_1 = [
     member: 'twice',
     line: 15,
     exported: false,
+    packaged: true,
     returns: 'String',
     calls: [
       { target: ref('zoo/Animal.java', 'Animal.sound'), line: 16, receiver: 'this' },
@@ -64,6 +65,7 @@ const CALLABLES_1 = [
     member: 'quiet',
     line: 19,
     exported: false,
+    packaged: true,
     returns: 'String',
   }),
   callable({
@@ -72,6 +74,7 @@ const CALLABLES_1 = [
     member: 'feed',
     line: 21,
     exported: false,
+    packaged: true,
     returns: 'void',
   }),
 ];

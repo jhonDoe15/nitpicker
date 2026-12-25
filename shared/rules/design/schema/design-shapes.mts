@@ -98,6 +98,7 @@ export const DESIGN_SHAPES: Readonly<Record<DesignList, Shape>> = {
     line: isLine,
     kind: oneOf(CALLABLE_KINDS),
     exported: isBoolean,
+    packaged: optional(isBoolean),
     owner: optional(isNonEmpty),
     entry: optional(isBoolean),
     published: optional(isBoolean),
