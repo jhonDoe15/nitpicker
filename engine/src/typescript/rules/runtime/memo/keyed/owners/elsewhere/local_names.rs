@@ -18,6 +18,13 @@ const KEYED: [u32; 4] = [
     k::PROPERTY_SIGNATURE,
     k::METHOD_SIGNATURE,
 ];
+const LOOPS: [u32; 5] = [
+    k::DO_STATEMENT,
+    k::FOR_IN_STATEMENT,
+    k::FOR_OF_STATEMENT,
+    k::FOR_STATEMENT,
+    k::WHILE_STATEMENT,
+];
 const MADE: [u32; 3] = [
     k::NEW_EXPRESSION,
     k::ARRAY_LITERAL_EXPRESSION,
@@ -30,7 +37,37 @@ fn functions_between(node: &At, outer: &At) -> Vec<At> {
         .collect()
 }
 
+fn is_breakable(node: &At) -> bool {
+    LOOPS.contains(&node.kind()) || node.is(k::SWITCH_STATEMENT)
+}
+
+fn leaves_loop(node: &At, around: &At) -> bool {
+    let leaves = match node.kind() {
+        k::RETURN_STATEMENT => true,
+        k::BREAK_STATEMENT => {
+            node.child("label").is_some()
+                || node
+                    .chain()
+                    .find(is_breakable)
+                    .is_some_and(|broken| broken.same(around))
+        }
+        _ => false,
+    };
+    leaves && same_function(node, around)
+}
+
+fn same_function(node: &At, other: &At) -> bool {
+    match (function_around(node), function_around(other)) {
+        (Some(one), Some(two)) => one.same(&two),
+        (one, two) => one.is_none() && two.is_none(),
+    }
+}
+
 fn is_endless_loop(node: &At) -> bool {
+    is_endless(node) && !descendants(node).iter().any(|each| leaves_loop(each, node))
+}
+
+fn is_endless(node: &At) -> bool {
     match node.kind() {
         k::WHILE_STATEMENT | k::DO_STATEMENT => node
             .child("expression")
@@ -139,6 +176,14 @@ impl LocalNames {
         variable
             .and_then(|found| found.child("initializer"))
             .is_some_and(is_new)
+    }
+
+    /// `isOuter`: a chain that starts at a name no function around it declares.
+    pub fn is_outer(&mut self, value: &At) -> bool {
+        let start = start_of(value.clone());
+        start
+            .identifier()
+            .is_some_and(|name| self.declaration_for(&start, &name).is_none())
     }
 
     /// `isClosure`: a function written in place, or the name of a local one.

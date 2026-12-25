@@ -27,13 +27,32 @@ function functionsBetween(node: Node, outer: Node): Node[] {
   return functions.slice(0, functions.indexOf(outer));
 }
 
-function isEndlessLoop(node: Node): boolean {
+function leavesLoop(node: Node, loop: Node): boolean {
+  if (functionAround(node) !== functionAround(loop)) {
+    return false;
+  }
+  return (
+    ts.isReturnStatement(node) ||
+    (ts.isBreakStatement(node) &&
+      (node.label !== undefined || ts.findAncestor(node.parent, isBreakable) === loop))
+  );
+}
+
+function isBreakable(node: Node): boolean {
+  return ts.isIterationStatement(node, false) || ts.isSwitchStatement(node);
+}
+
+function isEndless(node: Node): boolean {
   return (
     ((ts.isWhileStatement(node) || ts.isDoStatement(node)) &&
       node.expression.kind === ts.SyntaxKind.TrueKeyword) ||
     (ts.isForStatement(node) && node.condition === undefined) ||
     (ts.isForOfStatement(node) && node.awaitModifier !== undefined)
   );
+}
+
+function isEndlessLoop(node: Node): boolean {
+  return isEndless(node) && !descendantsOf(node).some((each) => leavesLoop(each, node));
 }
 
 function isInEndlessLoop(node: Node, scope: Node): boolean {
@@ -136,6 +155,13 @@ function startOf(value: Node): Node | undefined {
     }
   }
   return starts.at(-1);
+}
+
+export function isOuter(value: Node): boolean {
+  const start = startOf(value);
+  return (
+    start !== undefined && ts.isIdentifier(start) && declarationFor(start, start.text) === undefined
+  );
 }
 
 export function isNew(value: Node | undefined): boolean {

@@ -151,8 +151,12 @@ file alone: a module variable that is not exported, a `private`or`#` field, or a
     project that uses it, or in a callback that runs at once. It counts as lasting when one place stores it in a
     module variable or a static field, gives it to an object that keeps it (`push`, `set`, `attach`), a listener, a
     worker or something that is started, or creates it only for what its constructor does. A subclass, a field of
-    another class, a returned value and the method that makes it are asked the same. A result that holds only plain
-    data by its type does not keep the owner. Where the program does not show who creates it, it is reported.
+    another class, a returned value and the method that makes it are asked the same. A function of the project is
+    read, whatever its name says: what it stores, gives to a listener or uses in a loop without an end counts, and a
+    step in it that nobody can tell does not while its result is awaited or used. A loop with a `break` or `return`
+    has an end. A callback whose result a method such as `singleton`, `memoize` or `share` hands out makes a lasting
+    owner. A result that holds only plain data by its type does not keep the owner. Where the program does not show
+    who creates it, it is reported.
     A public field, a `static` field, a `WeakMap` and a plain object are not read. Allowed:
     `users.set(id, attempt); try { return await attempt; } catch (error) { users.delete(id); throw error; }`
 - `nitpicker/no-add-only-collection`: a long-lived collection must not only grow. For a `Map`, `Set` or array held

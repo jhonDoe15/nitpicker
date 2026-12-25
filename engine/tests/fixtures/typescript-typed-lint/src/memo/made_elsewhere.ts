@@ -154,3 +154,115 @@ export class AssignedReads {
     return page;
   }
 }
+
+export class MountedReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class PagedReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class FilledReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class HostedReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class WiredReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class ConfiguredReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class PolledReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}
+
+export class SingleReads {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string) {
+    const cached = this.pages.get(id);
+    if (cached) {
+      return cached;
+    }
+    const page = fetchPage(id);
+    this.pages.set(id, page);
+    return page;
+  }
+}

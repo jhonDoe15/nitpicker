@@ -1,5 +1,11 @@
 import {
   AssignedReads,
+  ConfiguredReads,
+  FilledReads,
+  HostedReads,
+  MountedReads,
+  PagedReads,
+  PolledReads,
   ReadsForRows,
   ReadsGivenBack,
   ReadsOfAKeptSource,
@@ -10,6 +16,8 @@ import {
   ReadsOfAVisit,
   ReadsOfOneExport,
   SharedReads,
+  SingleReads,
+  WiredReads,
 } from './made_elsewhere';
 
 declare function rowsOf(reads: ReadsForRows): Promise<{ id: string; at: Date }[]>;
@@ -110,4 +118,86 @@ export const openedPage = openPage();
 export function beginAssigned() {
   const assigned = Object.assign(app, { reads: new AssignedReads() });
   return Object.keys(assigned).length;
+}
+
+async function mountPages(reads: MountedReads) {
+  const page = await reads.load('1');
+  return Object.keys(page).length;
+}
+
+export async function countMounted() {
+  return mountPages(new MountedReads());
+}
+
+export async function readPages(ids: string[]) {
+  const reads = new PagedReads();
+  for (;;) {
+    const id = ids.shift();
+    if (id === undefined) {
+      break;
+    }
+    await reads.load(id);
+  }
+}
+
+type Settings = { reads(): FilledReads };
+
+function settingsOf(): Settings {
+  let filled: FilledReads | undefined;
+  return {
+    reads: () => {
+      filled ??= new FilledReads();
+      return filled;
+    },
+  };
+}
+
+export function readSetting(id: string) {
+  return settingsOf().reads().load(id);
+}
+
+class Facet {
+  static openHosted(this: unknown) {
+    return new HostedReads();
+  }
+}
+
+export function readHosted(id: string) {
+  return Facet.openHosted.call(app).load(id);
+}
+
+declare const web: { get(path: string, handler: () => unknown): void };
+
+async function wireReads(reads: WiredReads) {
+  web.get('/', () => reads.load('1'));
+}
+
+export async function beginWired() {
+  await wireReads(new WiredReads());
+}
+
+function configureReads(reads: ConfiguredReads) {
+  app.reads = reads;
+  return true;
+}
+
+export function beginConfigured() {
+  return configureReads(new ConfiguredReads()) ? 'on' : 'off';
+}
+
+async function pollReads(reads: PolledReads) {
+  while (true) {
+    await reads.load('1');
+  }
+}
+
+export function beginPolling() {
+  void pollReads(new PolledReads());
+}
+
+declare const container: { singleton<T>(make: () => T): T };
+
+export async function readSingle(id: string) {
+  const reads = container.singleton(() => new SingleReads());
+  return Object.keys(await reads.load(id)).length;
 }

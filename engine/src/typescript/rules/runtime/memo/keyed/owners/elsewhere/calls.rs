@@ -33,6 +33,19 @@ const KEEPS: [&str; 15] = [
     "set", "track", "unshift",
 ];
 const GETS_OR_KEEPS: [&str; 1] = ["getOr"];
+const KEEPS_RESULT: [&str; 11] = [
+    "cache",
+    "get",
+    "memo",
+    "memoize",
+    "once",
+    "remember",
+    "scoped",
+    "share",
+    "shared",
+    "singleton",
+    "wrap",
+];
 const RUNS_AT_ONCE: [&str; 12] = [
     "every",
     "filter",
@@ -75,8 +88,17 @@ pub fn is_inline(node: &At) -> bool {
     node.is(k::ARROW_FUNCTION) || node.is(k::FUNCTION_EXPRESSION)
 }
 
-/// The call or `new` expression whose callee is the node.
-pub fn called_by(node: &At) -> Option<At> {
+fn called_with_host(node: &At) -> Option<At> {
+    let access = node
+        .parent()
+        .filter(|parent| parent.is(k::PROPERTY_ACCESS_EXPRESSION) && is_child(parent, "expression", node))?;
+    let name = access.child("name").and_then(|name| name.identifier())?;
+    (name == "apply" || name == "call").then_some(access)
+}
+
+/// The call or `new` expression whose callee is the node, also through its `call` or `apply`.
+pub fn called_by(reference: &At) -> Option<At> {
+    let node = &called_with_host(reference).unwrap_or_else(|| reference.clone());
     node.parent()
         .filter(|parent| is_call(parent) && is_child(parent, "expression", node))
 }
@@ -111,6 +133,14 @@ pub fn keeps(call: &At) -> bool {
         return begins_with(name.strip_prefix('_').unwrap_or(&name), &KEEPS);
     }
     begins_with(&name, &GETS_OR_KEEPS)
+}
+
+/// Whether the object of the call holds on to what a function gives that is written in the call.
+pub fn keeps_result(call: &At) -> bool {
+    let method = call
+        .child("expression")
+        .is_some_and(|callee| callee.is(k::PROPERTY_ACCESS_EXPRESSION));
+    method && begins_with(&called_name(call), &KEEPS_RESULT)
 }
 
 /// A `new` whose result nobody takes: its constructor is all that can hand the object on.
