@@ -1,0 +1,84 @@
+=== the next button of a calendar that starts today
+--- src/Calendar.tsx
+import { useState } from 'react';
+export function Calendar() {
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const goToNextMonth = () => {
+    setCurrentDate((prev) => {
+      const next = new Date(prev);
+      «next.setMonth(prev.getMonth() + 1)»;
+      return next;
+    });
+  };
+  const goToPreviousMonth = () => {
+    const date = new Date(currentDate);
+    «date.setMonth(date.getMonth() - 1)»;
+    setCurrentDate(date);
+  };
+  return (
+    <header>
+      <button onClick={goToPreviousMonth}>Back</button>
+      {currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+      <button onClick={goToNextMonth}>Next</button>
+    </header>
+  );
+}
+=== the state is made by a function and both directions share one line
+--- src/Budget.tsx
+import { useState } from 'react';
+export function Budget() {
+  const [month, setMonth] = useState<Date>(() => new Date());
+  const move = (step: number) => setMonth(«new Date(month.getFullYear(), month.getMonth() + step, month.getDate())»);
+  return (
+    <nav>
+      <button onClick={() => move(-1)}>Back</button>
+      {month.toLocaleDateString('en-US', { month: 'long' })}
+      <button onClick={() => move(1)}>Next</button>
+    </nav>
+  );
+}
+=== a signal of Angular
+--- src/calendar.component.ts
+import { Component, computed, signal } from '@angular/core';
+@Component({ selector: 'app-calendar', template: '{{ title() }}' })
+export class CalendarComponent {
+  currentDate = signal(new Date());
+  title = computed(() => this.currentDate().toLocaleDateString('en-US', { month: 'long' }));
+  nextMonth() {
+    this.currentDate.update((date) => {
+      const next = new Date(date);
+      «next.setMonth(next.getMonth() + 1)»;
+      return next;
+    });
+  }
+}
+=== a field of a class and a variable of a page are changed in place
+--- src/agenda.ts
+export class Agenda {
+  private shown = new Date();
+  next() {
+    «this.shown.setMonth(this.shown.getMonth() + 1)»;
+    this.draw();
+  }
+  private draw() {
+    document.title = this.shown.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  }
+}
+--- src/page.js
+let current = new Date();
+const draw = () => {
+  document.querySelector('h1').textContent = current.toLocaleString('en-US', { month: 'long' });
+};
+document.querySelector('#next').addEventListener('click', () => {
+  «current.setMonth(current.getMonth() + 1)»;
+  draw();
+});
+=== the state itself is changed on the way
+--- src/InPlace.tsx
+import { useState } from 'react';
+const today = new Date();
+export function InPlace() {
+  const [currentDate, setCurrentDate] = useState(today);
+  const next = () => setCurrentDate(new Date(«currentDate.setMonth(currentDate.getMonth() + 1)»));
+  return <button onClick={next}>{currentDate.toLocaleDateString('en-US', { month: 'long' })}</button>;
+}

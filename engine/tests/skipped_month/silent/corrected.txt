@@ -1,0 +1,70 @@
+=== the day is compared afterwards
+--- src/next.ts
+export function nextBillingDate(last: Date) {
+  const next = new Date(last);
+  const day = next.getDate();
+  next.setMonth(next.getMonth() + 1);
+  if (next.getDate() !== day) {
+    next.setDate(0);
+  }
+  return next;
+}
+export function addMonths(date: Date, months: number) {
+  const result = new Date(date);
+  result.setUTCMonth(result.getUTCMonth() + months);
+  if (result.getUTCDate() < date.getUTCDate()) result.setUTCDate(0);
+  return result;
+}
+=== the month is compared afterwards
+--- src/month.ts
+export function nextCredit(from: Date) {
+  const next = new Date(from);
+  const target = (next.getMonth() + 1) % 12;
+  next.setMonth(next.getMonth() + 1);
+  if (next.getMonth() !== target) next.setDate(0);
+  return next;
+}
+export function nextGrant(from: Date) {
+  const next = new Date(from);
+  const target = (next.getMonth() + 1) % 12;
+  next.setMonth(next.getMonth() + 1);
+  while (next.getMonth() !== target) next.setDate(next.getDate() - 1);
+  return next;
+}
+=== the day is put back after the month moved from the first
+--- src/clamp.js
+export function addMonths(date, months) {
+  const result = new Date(date);
+  const day = result.getDate();
+  result.setDate(1);
+  result.setMonth(result.getMonth() + months);
+  const last = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+  result.setDate(Math.min(day, last));
+  return result;
+}
+=== the day is lowered before the month moves
+--- src/lowered.js
+export function addMonths(date, offset) {
+  const last = 32 - new Date(date.getFullYear(), date.getMonth() + offset, 32).getDate();
+  date.setDate(Math.min(date.getDate(), last));
+  date.setMonth(date.getMonth() + offset);
+  return date;
+}
+=== a day that does not exist is refused
+--- src/refused.ts
+export function nextDueDate(from: Date) {
+  const day = from.getDate();
+  const next = new Date(from.getFullYear(), from.getMonth() + 1, day);
+  return next.getDate() === day ? next : null;
+}
+=== a helper corrects the date
+--- src/helper.ts
+const keepMonth = (date: Date, day: number) => {
+  if (date.getDate() !== day) date.setDate(0);
+  return date;
+};
+export function nextRenewal(from: Date) {
+  const next = new Date(from);
+  next.setMonth(next.getMonth() + 1);
+  return keepMonth(next, from.getDate());
+}
