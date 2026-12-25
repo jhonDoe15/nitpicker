@@ -1,3 +1,5 @@
+mod followed;
+
 use super::super::byte_slice::UncheckedByteSlice;
 use crate::rust::rules::{lines, messages};
 
@@ -155,6 +157,12 @@ fn untested(class: &str, package: &str) -> String {
 fn later(class: &str, package: &str) -> String {
     if class.starts_with(&format!("{package}.")) && !class.is_empty() { return class[package.len() + 1..].to_string(); }
     class[package.len() + 1..].to_string() + "later"
+}
+fn passed_over(classes: &[&str], package: &str) {
+    for class in classes {
+        if !class.starts_with(&format!("{package}.")) { continue; }
+        drop(&class[package.len() + 1..]);
+    }
 }
 fn text_before(class: &str, package: &str) -> String {
     if class.starts_with(&format!("--{package}.")) { class[package.len() + 1..].to_string() } else { String::new() }

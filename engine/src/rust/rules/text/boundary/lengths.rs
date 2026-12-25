@@ -1,21 +1,13 @@
 //! Counts that lead from one char boundary of a string to another: the width of the character there, the length of a
 //! prefix that the string was tested for, or what was trimmed off its end.
-use super::guard::{element_of, guarded_step};
-use super::{ascii, assigned, assignments, bound_value};
-use crate::rust::rules::loops::passes::leaving::leaves;
+use super::anchors::endings::{LAST, after_last};
+use super::guard::{element_of, ends_here, guarded_step};
+use super::{assignments, bound_value};
 use crate::rust::rules::support::{
     Origin, View, arguments, callee, calls, declaration, origin, outer_function, receiver,
 };
 
-const LAST: &[&str] = &[
-    "chars().last()",
-    "chars().next_back()",
-    "bytes().last()",
-    "bytes().next_back()",
-    "as_bytes().last()",
-];
-
-fn compact(text: &str) -> String {
+pub fn compact(text: &str) -> String {
     text.split_whitespace().collect()
 }
 
@@ -154,7 +146,7 @@ fn decides(view: &View, test: u32, at: u32) -> bool {
                             .is_some_and(|condition| fails_with(view, condition, test))
                         && view
                             .field(*check, "consequence")
-                            .is_some_and(|block| leaves(view, block).is_some())
+                            .is_some_and(|block| ends_here(view, block))
                 })
             }
             "function_item" => return false,
@@ -209,67 +201,27 @@ pub fn moves_on(view: &View, node: u32, left: u32, right: u32, base: &str) -> bo
         || step.is_some_and(|step| guarded_step(view, node, left, (view.text(left), step), base))
 }
 
-fn reads_last(value: &str, base: &str) -> bool {
-    let value = compact(value);
-    let value = value
-        .trim_start_matches(['&', '*'])
-        .trim_end_matches('?')
-        .trim_end_matches(".unwrap()");
-    let read = value.strip_prefix(base).and_then(|rest| rest.strip_prefix('.'));
-    read.is_some_and(|read| LAST.contains(&read.trim_end_matches(".copied()")))
-}
-
-fn is_ascii(pattern: &str) -> bool {
-    let inner = pattern
-        .trim()
-        .strip_prefix("Some(")
-        .and_then(|rest| rest.strip_suffix(')'));
-    ascii::alternatives(inner.unwrap_or(pattern).trim().trim_start_matches('&'))
-}
-
-fn tests_last(view: &View, condition: u32, base: &str) -> bool {
-    let pair = |left: &str, right: &str| view.field(condition, left).zip(view.field(condition, right));
-    let is_last = |(read, pattern): (u32, u32)| reads_last(view.text(read), base) && is_ascii(view.text(pattern));
-    match (view.kind(condition), view.marks(condition)) {
-        ("binary_expression", "&&") => pair("left", "right")
-            .is_some_and(|(left, right)| tests_last(view, left, base) || tests_last(view, right, base)),
-        ("binary_expression", "==") => pair("left", "right").is_some_and(is_last),
-        ("let_condition", _) => pair("value", "pattern").is_some_and(is_last),
-        ("let_chain", _) => view
-            .children(condition)
-            .iter()
-            .any(|part| tests_last(view, *part, base)),
-        _ => false,
-    }
-}
-
-/// Whether the code around `at` only runs when the last character of `base` is an ASCII one that it names.
-fn after_last(view: &View, slice: u32, base: &str) -> bool {
-    let mut at = slice;
-    while let Some(outer) = view.parent(at) {
-        let held = match view.kind(outer) {
-            "if_expression" if view.field(outer, "consequence") == Some(at) => view
-                .field(outer, "condition")
-                .is_some_and(|condition| tests_last(view, condition, base)),
-            "match_arm" => {
-                let matched = view.parent(outer).and_then(|block| view.parent(block));
-                matched
-                    .and_then(|matched| view.field(matched, "value"))
-                    .is_some_and(|value| reads_last(view.text(value), base))
-                    && view
-                        .field(outer, "pattern")
-                        .is_some_and(|pattern| is_ascii(ascii::unguarded(view, pattern)))
-            }
-            "function_item" => return false,
-            _ => false,
-        };
-        if held {
-            let anew = declaration(view, slice, base).is_some_and(|holder| view.below(at).contains(&holder));
-            return !anew && !assigned(view, outer, base, view.nodes[slice as usize].start);
-        }
-        at = outer;
-    }
-    false
+/// Whether `left - right` is where the line of a syntax node starts: its byte offset less its column, which counts
+/// bytes too.
+pub fn is_line_start(view: &View, left: u32, right: u32) -> bool {
+    let read = |node: u32| match view.kind(node) {
+        "identifier" => value_text(view, node).unwrap_or_default(),
+        _ => compact(view.text(node)),
+    };
+    let column = view.field(right, "field").filter(|field| view.text(*field) == "column");
+    let point = column
+        .and_then(|_| view.field(right, "value"))
+        .map(read)
+        .unwrap_or_default();
+    let byte = read(left);
+    let pairs = [
+        (".start_byte()", ".start_position()"),
+        (".end_byte()", ".end_position()"),
+    ];
+    pairs.into_iter().any(|(byte_of, point_of)| {
+        let node = byte.strip_suffix(byte_of);
+        node.is_some() && node == point.strip_suffix(point_of)
+    })
 }
 
 /// Whether `base.len() - count` is a boundary of `base`.

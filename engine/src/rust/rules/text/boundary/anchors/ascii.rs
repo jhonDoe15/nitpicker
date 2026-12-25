@@ -28,13 +28,26 @@ fn split(text: &str, separator: char) -> Vec<&str> {
     parts
 }
 
+/// How many ASCII characters the inside of a string literal stands for.
+fn letters(inner: &str) -> Option<usize> {
+    let (mut count, mut rest) = (0, inner.chars());
+    while let Some(letter) = rest.next() {
+        let known = letter != '\\' || matches!(rest.next(), Some('n' | 'r' | 't' | '0' | '\\' | '\'' | '"'));
+        if !known || !letter.is_ascii() {
+            return None;
+        }
+        count += 1;
+    }
+    (count > 0).then_some(count)
+}
+
 pub fn width(text: &str) -> Option<usize> {
     let text = text.trim().trim_start_matches('&');
     if character(text) {
         return Some(1);
     }
-    if let Some(inner) = quoted(text, '"') {
-        return (inner.is_ascii() && !inner.contains('\\') && !inner.is_empty()).then_some(inner.len());
+    if let Some(inner) = quoted(text.strip_prefix('b').unwrap_or(text), '"') {
+        return letters(inner);
     }
     let listed = text.strip_prefix('[')?.strip_suffix(']')?;
     let items: Vec<&str> = split(listed, ',').into_iter().filter(|item| !item.is_empty()).collect();
