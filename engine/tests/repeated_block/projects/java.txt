@@ -1,0 +1,139 @@
+=== one_import_and_one_type_in_every_package
+--- src/main/java/shop/orders/Orders.java
+package shop.orders;
+
+import shop.limits.Limits;
+import shop.web.Request;
+
+class Orders {
+  boolean open(Request request, OrderStore store) {
+    store.orders();
+    boolean open = request.total() > Limits.HIGH || request.total() < Limits.LOW && !request.user().closed(); //~
+    return store.keep(open);
+  }
+}
+--- src/main/java/shop/people/People.java
+package shop.people;
+
+import shop.limits.Limits;
+import shop.web.Request;
+
+class People {
+  int open(final Request request) {
+    boolean open = request.total() > Limits.HIGH || request.total() < Limits.LOW && !request.user().closed(); //~
+    return open ? 1 : 2;
+  }
+}
+--- src/main/java/shop/rooms/Rooms.java
+package shop.rooms;
+
+import shop.limits.Limits;
+import shop.web.Request;
+
+class Rooms {
+  private Request request;
+
+  void open(RoomStore store) {
+    store.rooms();
+    boolean open = request.total() > Limits.HIGH || request.total() < Limits.LOW && !request.user().closed(); //~
+    if (open) store.close();
+  }
+}
+=== two_files_with_another_type_do_not_hide_three_with_the_same
+--- src/main/java/shop/Orders.java
+package shop;
+
+class Orders {
+  void read(Request request, OrderStore orders) {
+    int limit = request.size() == null || request.size().isBlank() ? 50 : Integer.parseInt(request.size().trim()); //~
+    orders.limit(limit);
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+class People {
+  int people(Request request) {
+    int limit = request.size() == null || request.size().isBlank() ? 50 : Integer.parseInt(request.size().trim()); //~
+    return limit + 1;
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+class Rooms {
+  void rooms(Request request, RoomStore rooms) {
+    int limit = request.size() == null || request.size().isBlank() ? 50 : Integer.parseInt(request.size().trim()); //~
+    rooms.first(limit);
+  }
+}
+--- src/main/java/shop/Mails.java
+package shop;
+
+class Mails {
+  void mails(MailRequest request, MailStore mails) {
+    int limit = request.size() == null || request.size().isBlank() ? 50 : Integer.parseInt(request.size().trim());
+    mails.send(limit);
+  }
+}
+=== real_classes_report_only_the_repeated_step
+--- src/main/java/shop/Orders.java
+package shop;
+
+import java.util.List;
+import java.util.Map;
+
+class Orders {
+  private final OrderStore store;
+
+  Orders(OrderStore store) {
+    this.store = store;
+  }
+
+  int count(List<Row> rows, Map<String, Integer> totals) {
+    int late = 0;
+    for (Row row : rows) { //~
+      if (!totals.containsKey(row.name())) {
+        totals.put(row.name(), row.total());
+      }
+    }
+    return store.count(late);
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+import java.util.List;
+import java.util.Map;
+
+class People {
+  void add(PeopleStore store, List<Row> rows, Map<String, Integer> totals) {
+    if (rows == null || rows.isEmpty()) {
+      store.nobody();
+    } else {
+      for (Row row : rows) { //~
+        if (!totals.containsKey(row.name())) {
+          totals.put(row.name(), row.total());
+        }
+      }
+      store.people(totals);
+    }
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+import java.util.List;
+import java.util.Map;
+
+class Rooms {
+  Map<String, Integer> beds(List<Row> rows, Map<String, Integer> totals) {
+    totals.clear();
+    for (Row row : rows) { //~
+      if (!totals.containsKey(row.name())) {
+        totals.put(row.name(), row.total());
+      }
+    }
+    return totals;
+  }
+}

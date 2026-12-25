@@ -11,6 +11,7 @@ use serde::de::DeserializeOwned;
 use std::collections::{BTreeMap, HashSet};
 
 pub const TYPESCRIPT: &str = include_str!("typescript.json");
+pub const RUST: &str = include_str!("rust.json");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, bound = "C: DeserializeOwned")]
@@ -72,6 +73,8 @@ enum Reads {
     One,
     UntilAnswer,
     All,
+    /// Again for both sides of every comparison of a sort.
+    EveryComparison,
 }
 
 impl Costs {

@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
@@ -28,8 +29,10 @@ public class Sessions {
     handlers.put(name, handler);
   }
 
-  public void open(String id, Object session) {
+  public String open(Object session) {
+    String id = UUID.randomUUID().toString();
     sessions.put(id, session);
+    return id;
   }
 
   public void see(String token) {
@@ -58,7 +61,8 @@ public class Sessions {
     }
   }
 
-  public void park(String id, Object value) {
+  public void park(Object value) {
+    String id = UUID.randomUUID().toString();
     idle.put(id, value);
     jobs.add(id);
     peeked.put(id, value);

@@ -30,6 +30,13 @@ public class Guarded {
         busy.set(false);
     }
 
+    public void beforeAFlag(Long id) {
+        Meter meter = meters.findById(id).orElseThrow();
+        meter.coins += 1; // reported
+        meters.save(meter);
+        busy.compareAndSet(false, true);
+    }
+
     public void byAKeyInRedis(Long id) {
         if (jedis.set("meter" + id, "1", new SetParams().nx()) != null) {
             add(id);

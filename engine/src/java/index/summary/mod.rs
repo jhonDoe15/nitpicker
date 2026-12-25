@@ -106,7 +106,7 @@ mod codeless;
 mod settings;
 mod text;
 pub use settings::{Settings, squashed};
-pub(in crate::java::index) use text::class_names;
+pub(in crate::java::index) use text::{class_names, declaring};
 
 fn files(folder: &Path, problems: &mut Vec<String>) -> Vec<PathBuf> {
     let mut found = Vec::new();
