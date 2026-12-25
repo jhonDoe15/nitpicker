@@ -1099,6 +1099,9 @@ check. When the note names `The parts of decided-condition, shorter-condition, i
 a solver`, those rules still report what a truth table settles, such as `a && !a`, but not what follows from comparing
 numbers, such as `n > 5` after `n > 10`.
 
+When there is no engine at all, the console and the GitHub step summary name all of these checks in one line that starts
+with `Not checked:`. The report files hold the full notes.
+
 **Cause.** These checks run on nitpicker's Rust engine, and nitpicker no longer starts the
 original tool when the engine cannot answer. `NITPICKER_ENGINE=off` is set (or, on TypeScript, a step's own switch:
 `NITPICKER_TYPED_ENGINE`, `NITPICKER_STRUCTURE_ENGINE` or `NITPICKER_NEAR_DUPLICATE_ENGINE` is `off`), the package has no engine

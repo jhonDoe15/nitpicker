@@ -12,6 +12,7 @@ import {
   toolErrorList,
 } from './markdown.mts';
 import { scopeLine } from '../../../scope/scope-findings.mts';
+import { withoutEngineLines } from '../format/notes.mts';
 import { partialRunLines as partialLinesOf } from '../partial-run/partial-run.mts';
 import { failingHeadTests as failingTests } from '../failing-tests/failing-tests.mts';
 import type { ReportData } from '../../../../shared/values/findings.mts';
@@ -79,8 +80,8 @@ function comparisonLine(report: ReportData): string[] {
   return [`${base}, head ${code(shortSha(summary['headSha']))}.`, `${counts.join(', ')}.`];
 }
 
-function noticeSection(summary: Summary): string[] {
-  const notices = listOf(summary['notices']);
+function noticeSection({ summary, notes }: ReportData): string[] {
+  const notices = [...listOf(summary['notices']), ...withoutEngineLines(notes)];
   if (notices.length === 0) {
     return [];
   }
@@ -121,7 +122,7 @@ export function renderDiffSummary(report: ReportData, context: LinkContext): str
       : ['### New findings by tool and rule', '', ...ruleTable(report.newFindings)]),
     ...findingList(enforceable, context, `New enforceable findings`),
     ...toolErrorList(report.toolErrors),
-    ...noticeSection(report.summary),
+    ...noticeSection(report),
     ...heldLine(report),
     ...exceptionRoute({
       hasFindings: enforceable.length > 0,
