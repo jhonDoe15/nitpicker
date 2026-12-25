@@ -24,10 +24,7 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
     'LazyRelationInLoop',
     { method: METHOD, entity: ENTITY, relation: '<relation>', origin: '<query>' },
   ],
-  [
-    'RemoteCallInTransaction',
-    { method: METHOD, scope: TRANSACTIONAL, holder: HOLDER, path: PATH },
-  ],
+  ['RemoteCallInTransaction', { method: METHOD, scope: TRANSACTIONAL, holder: HOLDER, path: PATH }],
   ['RemoteCallUnderLock', { method: METHOD, scope: 'synchronized', holder: HOLDER, path: PATH }],
   [
     'RetryWithoutIdempotency',
