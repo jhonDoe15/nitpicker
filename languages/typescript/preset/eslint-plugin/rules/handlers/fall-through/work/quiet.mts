@@ -22,7 +22,7 @@ const LOGGERS = new Set<string | undefined>([
   'debug',
   'logging',
 ]);
-const METRICS = new Set(['inc', 'dec', 'observe']);
+const RECORDERS = new Set(['inc', 'dec', 'observe', 'log']);
 const METRIC_OBJECTS = new Set(['metrics', 'statsd', 'telemetry']);
 const CLEAN_UPS = new Set([
   'release',
@@ -111,8 +111,7 @@ function isQuietMethod(
   { method, objects }: { readonly method: string; readonly objects: readonly string[] },
 ): boolean {
   return (
-    METRICS.has(method) ||
-    method === 'log' ||
+    RECORDERS.has(method) ||
     CLEAN_UPS.has(method) ||
     CLEAN_UP.test(method) ||
     objects.some((name) => METRIC_OBJECTS.has(name)) ||

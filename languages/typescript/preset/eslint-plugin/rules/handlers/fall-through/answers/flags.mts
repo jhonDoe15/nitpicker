@@ -22,7 +22,7 @@ const OPEN_CHECKS = new Set<string | undefined>([
 const SWITCHED = new Set(['true', 'false']);
 
 function holdsResponse(file: File, object: TSESTree.Node): boolean {
-  return isResponse(file, object) || RESPONSES.has(namedMember(object) ?? '');
+  return isResponse(file, object) || RESPONSES.has(String(namedMember(object)));
 }
 
 export function isOpenCheck(file: File, node: TSESTree.Node): boolean {

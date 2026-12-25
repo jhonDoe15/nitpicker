@@ -142,6 +142,12 @@ function isCalledOften(file: File, fn: FunctionNode, name: string): boolean {
   });
 }
 
+function isPlainAnswer(file: File, name: string, fn: FunctionNode, first?: TSESTree.Node): boolean {
+  return (
+    STEPS.has(name) || ((first === undefined || isPlain(first)) && !isCalledOften(file, fn, name))
+  );
+}
+
 export function continuationWeight(
   file: File,
   call: TSESTree.CallExpression,
@@ -155,10 +161,6 @@ export function continuationWeight(
   if (first !== undefined && isError(file, first)) {
     return 'refusal';
   }
-  const isStep = STEPS.has(callee.name);
-  if (!isStep && isCalledOften(file, fn, callee.name)) {
-    return undefined;
-  }
-  const isPlainStep = isStep || first === undefined || isPlain(first);
-  return isPlainStep && !goesOnLater(call, callee.name, fn) ? 'plain' : undefined;
+  const { name } = callee;
+  return isPlainAnswer(file, name, fn, first) && !goesOnLater(call, name, fn) ? 'plain' : undefined;
 }
