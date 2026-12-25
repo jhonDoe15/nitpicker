@@ -1,4 +1,4 @@
-import { missingProjectConfig } from '../typed/kotlin-tool-views.mts';
+import { missingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
 import { type Workspace, projectEditorconfigs } from './editorconfig-mirror.mts';
 
 export function ktlintWorkspace(configRoot: string): Workspace & { files: string[] } {

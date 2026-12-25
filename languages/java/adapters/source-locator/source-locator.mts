@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import { isDirectory, isFile } from '../../../../shared/filesystem.mts';
 import { declaredPackage } from '../../../../core/diff/comparison/moved-names/declared/declared-package.mts';
 import { underRoot } from '../../builds/paths/module-path.mts';
@@ -10,7 +10,6 @@ type SourceFile = { readonly path: string; readonly full: string };
 type DeclaredLookup = (packageName: string, fileName: string) => string | undefined;
 
 const SOURCE_FILE = /\.(?:java|kt)$/u;
-const resolveInside: (root: string, relative: string) => string | undefined = untypedResolveInside;
 
 export function sourceLocator(projectRoot: string, sourceRoots: readonly string[]): Locate {
   const declared = declaredLookup(projectRoot, sourceRoots);

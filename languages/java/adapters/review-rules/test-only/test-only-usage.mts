@@ -1,5 +1,5 @@
 import { reachableFrom } from '../../../../../shared/lists/lists.mts';
-import { outerClass as untypedOuterClass } from '../../../ingest/class-names.mts';
+import { outerClass } from '../../../ingest/class-names.mts';
 import type { CouplingEdge } from '../../metrics/java-coupling-types.mts';
 
 export type UsageProject = {
@@ -16,8 +16,6 @@ export type Usages = {
   readonly wired: Set<string>;
   readonly applications: Set<string>;
 };
-
-const outerClass: (className: string) => string = untypedOuterClass;
 
 const ANNOTATION_TYPE = 'java.lang.annotation.Annotation';
 const APPLICATION = 'org.springframework.boot.autoconfigure.SpringBootApplication';

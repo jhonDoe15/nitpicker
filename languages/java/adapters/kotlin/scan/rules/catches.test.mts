@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, type Subjected, scanKotlinSource } from '../typed/typed-scan.mts';
+import { scanKotlinSource } from '../kotlin-source.mts';
 import { foundRuleLines as found } from '../typed/test-support/scan-found.mts';
-import {
-  booleanFlags as untypedBooleanFlags,
-  catchOnlyLogs as untypedCatchOnlyLogs,
-  swallowedCatchBlocks as untypedSwallowedCatchBlocks,
-} from './catches.mts';
-
-const booleanFlags: Check<Subjected> = untypedBooleanFlags;
-const catchOnlyLogs: Check<Ruled> = untypedCatchOnlyLogs;
-const swallowedCatchBlocks: (code: string) => Set<number> = untypedSwallowedCatchBlocks;
+import { booleanFlags, catchOnlyLogs, swallowedCatchBlocks } from './catches.mts';
 
 function guarded(handler: string[], { type = 'IOException', name = 'e' } = {}) {
   return `fun load(): String? {\n    try {\n        return read()\n    } catch (${name}: ${type}) {\n${handler.map((line: string) => `        ${line}`).join('\n')}\n    }\n    return null\n}\n`;

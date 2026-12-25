@@ -1,16 +1,11 @@
 import { repeatFindings } from '../../../../shared/engine-checks/stated-values/stated-values.mts';
-import { sharedFactFindings as untypedSharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
+import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { DESIGN_RULE_IDS } from '../../../../shared/project-rules/design/design-rules.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import type { FindingRow, RustPolicy, RustSource } from '../rust-types.mts';
 
 const STRUCTURE_TOOL = 'structure';
 const LANGUAGE = 'rust';
-
-const sharedFactFindings: (
-  facts: unknown,
-  options: Readonly<Record<string, unknown>>,
-) => FindingRow[] = untypedSharedFactFindings;
 
 function designFindings(
   report: unknown,

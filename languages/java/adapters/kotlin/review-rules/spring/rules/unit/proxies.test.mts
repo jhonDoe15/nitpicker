@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fn, klass, parameter, type Loose } from '../../test-support/spring-test-facts.mts';
+import { fn, klass, parameter, type Loose } from '../../../test-support/loose-facts.mts';
 import { annotation, invocation, memberScopes, reported } from './test-support/rule-facts.mts';
 
 const TRANSACTIONAL = 'org.springframework.transaction.annotation.Transactional';

@@ -5,8 +5,8 @@ import { file, fn, klass, parameter, property } from '../../test-support/loose-f
 import {
   MEMBER_CYCLE_RULE,
   SKIPPED_SUPER_RULE,
-  generatedMemberFindings,
-} from './generated-members.mts';
+} from '../../../../../catalog/rules/review-rule-names.mts';
+import { generatedMemberFindings } from './generated-members.mts';
 
 const val = (name: string, type: string, line = 1, overrides = {}) =>
   parameter(name, type, { property: 'val', line, ...overrides });

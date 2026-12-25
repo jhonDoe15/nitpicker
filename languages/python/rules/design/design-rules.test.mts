@@ -6,15 +6,6 @@ import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
 import { designRulesOf } from '../../../../shared/project-rules/design/design-rules.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { designFacts, designFactsIn } from './test-support/design-harness.mts';
-import type { DesignFacts } from './test-support/design-fact-types.mts';
-
-type FindingRow = {
-  readonly rule: string;
-  readonly path: string;
-  readonly identity: string;
-  readonly classification: string;
-};
-const factFindings: (facts: DesignFacts, options: object) => FindingRow[] = sharedFactFindings;
 
 const DESCRIPTIVE = 'descriptive';
 const PROTOCOL = {
@@ -25,7 +16,7 @@ const PROTOCOL = {
 };
 
 function findingRows(fixture: string, policy: Readonly<Record<string, unknown>> = {}) {
-  const findings = factFindings(designFacts(fixture), {
+  const findings = sharedFactFindings(designFacts(fixture), {
     language: 'python',
     analyzerName: 'python',
     policy,
@@ -110,7 +101,7 @@ describe.skipIf(!pythonUsable())('the shared design rules over Python facts', ()
         "    return 4 if account.tier == 'gold' and account.overdrawn else 0",
       ].join('\n'),
     );
-    const found = factFindings(designFactsIn(root), {
+    const found = sharedFactFindings(designFactsIn(root), {
       language: 'python',
       analyzerName: 'python',
       policy: {},

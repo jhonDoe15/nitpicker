@@ -1,8 +1,5 @@
-import { swallowedCatchBlocks as untypedSwallowedCatchBlocks } from '../../../../adapters/kotlin/scan/rules/catches.mts';
-import {
-  catchLogCalls as untypedCatchLogCalls,
-  endOfText,
-} from '../../../../source/catch-logging.mts';
+import { swallowedCatchBlocks } from '../../../../adapters/kotlin/scan/rules/catches.mts';
+import { catchLogCalls, endOfText } from '../../../../source/catch-logging.mts';
 import { isKotlinTestPath, kotlinRecipe } from '../shared/kotlin-recipe.mts';
 
 type LoggerCall = {
@@ -12,16 +9,6 @@ type LoggerCall = {
   readonly args: readonly string[];
   readonly lambda: { readonly open: number; readonly close: number } | undefined;
 };
-
-type CaughtLog = { readonly caught: string; readonly call: LoggerCall };
-
-const swallowedCatchBlocks: (code: string) => Set<number> = untypedSwallowedCatchBlocks;
-
-const catchLogCalls: (
-  code: string,
-  language: string,
-  options: { readonly reportedElsewhere: Set<number> },
-) => readonly CaughtLog[] = untypedCatchLogCalls;
 
 const RULE = { tool: 'detekt', rule: 'catch-log-without-exception' };
 

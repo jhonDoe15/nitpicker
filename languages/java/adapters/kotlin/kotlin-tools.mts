@@ -38,13 +38,15 @@ import type {
   ToolPrecedence,
 } from './typed/kotlin-tool-types.mts';
 import { writeDetektLists } from './detekt/detekt-lists.mts';
-import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
 import {
-  existingInside,
+  TROUBLESHOOTING_ANCHORS,
+  troubleshootingError,
+} from '../../../../shared/messages/troubleshooting.mts';
+import { existingInside } from './typed/kotlin-tool-views.mts';
+import {
   missingProjectConfig,
   precedenceLayers,
-  troubleshootingError,
-} from './typed/kotlin-tool-views.mts';
+} from '../../../../shared/conventions/tool-precedence.mts';
 
 const KTLINT = 'ktlint';
 const KTFMT = 'ktfmt';

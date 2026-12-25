@@ -3,7 +3,8 @@ import path from 'node:path';
 import type { RecordedCall } from './typed/fake-call.mts';
 import type { ContextExtras, Files } from './typed/project-types.mts';
 import { parseCall } from './typed/json-views.mts';
-import { createToolContext, type ToolContext } from './typed/tool-context.mts';
+import { createToolContext } from '../python-tools.mts';
+import type { ToolContext } from '../typed/context/tool-context-types.mts';
 import { spawnFakeToolsAsText } from './fake-toolchain.mts';
 import {
   project as toolsProject,

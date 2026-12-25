@@ -2,12 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { ENUM_PREDICATE_RULE } from '../../catalog/rules/review-rule-names.mts';
-import { readEnums as untypedReadEnums, withProjectEnumPredicates } from './enum-predicates.mts';
+import { readEnums, withProjectEnumPredicates } from './enum-predicates.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 
-type Enums = ReadonlyMap<string, readonly { constants: string[] }[]>;
-
-const readEnums: (projectRoot: string) => Enums = untypedReadEnums;
 const { temporaryRoot } = useGitFixtures();
 const MESSAGE = 'These comparisons list only some constants of an enum of the project.';
 const ORDERS = 'src/main/java/shop/Orders.java';

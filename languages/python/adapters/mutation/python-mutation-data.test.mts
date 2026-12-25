@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
 import type { JsonNull } from '../analysis/typed/python-graph-types.mts';
 import {
-  collectRunData as untypedCollect,
-  metaFiles as untypedMetaFiles,
+  collectRunData as readRunData,
+  metaFiles,
   MUTANTS_DIRECTORY,
   NO_COVERAGE_EXIT_CODE,
 } from './python-mutation-data.mts';
@@ -19,11 +19,6 @@ type RunFile = {
   readonly mutated: string;
   readonly original?: string | undefined;
 };
-
-const metaFiles: (directory: string) => string[] = untypedMetaFiles;
-const readRunData: (request: { projectRoot: string; uncheckedExitCode: number | undefined }) => {
-  files: RunFile[];
-} = untypedCollect;
 
 function collectRunData({
   projectRoot,

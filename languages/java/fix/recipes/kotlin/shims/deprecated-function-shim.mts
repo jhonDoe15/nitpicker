@@ -1,4 +1,4 @@
-import { braceDepths, closingIndex } from '../shared/kotlin-scan.mts';
+import { braceDepths, closingIndex } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 import { renamePlan, shapeOf, squashed } from './function-rename.mts';
 import type { Forwarded, Shape } from './function-rename.mts';
 import type { PathEdit, Source } from './source-index.mts';

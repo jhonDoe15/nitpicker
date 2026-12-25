@@ -1,11 +1,9 @@
 import path from 'node:path';
 import { folderDepthFindings } from '../../../../shared/rules/size/folder-depth.mts';
 import { FOLDER_DEPTH_DEFAULTS } from '../../../../shared/project-rules/size-rules.mts';
-import {
-  classLimitFindings,
-  collectFileLimitFindings,
-  structureFindings,
-} from '../typed/shared-readers.mts';
+import { classLimitFindings } from '../../../../shared/rules/size/class-limits.mts';
+import { collectFileLimitFindings } from '../../../../shared/rules/file-limits.mts';
+import { structureFindings } from '../typed/shared-readers.mts';
 import type { FindingRow, GoFile, GoPolicy, GoType } from '../go-types.mts';
 
 const STRUCTURE_TOOL = 'structure';

@@ -1,5 +1,5 @@
 import type { RepositoryTypes } from '../../project/repository-types.mts';
-import { escapeRegExp } from '../../shared/kotlin-scan.mts';
+import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { memoized } from '../../../../../../../shared/values/caching/memoized.mts';
 import { captured } from '../../shared/captured.mts';
 

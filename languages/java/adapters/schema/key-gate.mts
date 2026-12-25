@@ -1,9 +1,7 @@
-import { foreignKeyGate as sharedGate } from '../../../../shared/hygiene/schema/foreign-key-gate.mts';
+import { foreignKeyGate as gateOf } from '../../../../shared/hygiene/schema/foreign-key-gate.mts';
 import { yamlDocuments } from '../../../../core/tooling/yaml/yaml-documents.mts';
 
 export const FOREIGN_KEY_RULE = 'JpaUnindexedForeignKey';
-
-const gateOf: (root: string, documents: unknown) => (file: string) => boolean = sharedGate;
 
 export function foreignKeyGate(projectRoot: string): (file: string) => boolean {
   return gateOf(projectRoot, yamlDocuments);

@@ -1,6 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import type { AlignHole } from '../../extract-types.mts';
-import { nameHoles as sharedNameHoles } from '../../jvm-views.mts';
+import { nameHoles as sharedNameHoles } from '../../../../../../shared/fix/recipes/extract/names.mts';
 import { parentOf, present, required } from '../syntax.mts';
 
 function flowName(node: Node): string | undefined {

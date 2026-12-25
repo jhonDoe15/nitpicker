@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ShapeNode, Unit } from '../jvm-types.mts';
-import { findNearDuplicates } from '../test-support/engine-views.mts';
+import { findNearDuplicates } from '../../../../../shared/near-duplicates/engine.mts';
 import type { NearFinding } from '../test-support/engine-views.mts';
 import { jvmGrammars, kotlinParser, type JvmParser } from '../test-support/parse-jvm.mts';
 import { holes, shapeNodesOf } from '../test-support/shape-views.mts';

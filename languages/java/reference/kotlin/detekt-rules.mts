@@ -3,20 +3,19 @@ import { createRequire } from 'node:module';
 import { fieldOf, fieldsOf, isPlainObject } from '../../../../shared/values/readers.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { JVM_BUILDS } from '../catalog-rules.mts';
-import { flatText, ruleEntry, splitFirstSentence } from '../typed/entry-views.mts';
-import type { RuleEntry } from '../typed/entry-views.mts';
+import { flatText, splitFirstSentence } from '../../../../shared/reference/build/text.mts';
+import { ruleEntry } from '../../../../shared/reference/entry.mts';
+import type { RuleEntry } from '../../../../shared/reference/typed/entry-types.mts';
 import type { DetektText, ToolText } from '../typed/tool-text-types.mts';
 import { readToolText } from '../tool-text/tool-text.mts';
 import { ONE_WAY_RULES } from '../../adapters/kotlin/scan/one-way/one-way-rules.mts';
 import { required } from '../../../../shared/logic/typed/term-parts.mts';
 
 type DetektRule = { ruleset: string; rule: string };
-type OneWayRule = { id: string; allowed?: string };
 type Defaults = { version: string; active: Record<string, string[]> };
 
 const parseDefaults: (text: string) => Defaults = JSON.parse;
-const oneWayRules: readonly OneWayRule[] = ONE_WAY_RULES;
-const ONE_WAY_BY_ID = new Map(oneWayRules.map((oneWay) => [oneWay.id, oneWay]));
+const ONE_WAY_BY_ID = new Map(ONE_WAY_RULES.map((oneWay) => [oneWay.id, oneWay]));
 
 const DEFAULTS_FILE = new URL('./detekt-default-rules.json', import.meta.url);
 const NITPICKER_CONFIG = new URL('../../detekt/nitpicker-detekt.yml', import.meta.url);

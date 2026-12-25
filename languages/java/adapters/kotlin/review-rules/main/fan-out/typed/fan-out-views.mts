@@ -5,8 +5,6 @@ import {
 import type { SpringView } from '../../../spring/typed/spring-shapes.mts';
 import type { FanOutReport } from './fan-out-types.mts';
 
-const hashOf: (text: string) => string = hash;
-
 type ReportInput = {
   rule: string;
   subject: string;
@@ -27,7 +25,7 @@ export function fanOutReport(
       tool: 'kotlin-source',
       rule,
       path: view.file.file,
-      identity: `${rule}:${hashOf(subject)}${suffix}`,
+      identity: `${rule}:${hash(subject)}${suffix}`,
       message,
       classification: 'enforceable',
       location: { line },

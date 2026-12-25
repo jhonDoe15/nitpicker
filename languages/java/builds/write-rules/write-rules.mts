@@ -4,8 +4,8 @@ import {
   formattingOf,
   nitpickerCheckstyleConfig,
   reportingCheckstyleConfig,
-  unformattedCheckstyle,
-} from '../rulesets/rules-plan.mts';
+} from '../checkstyle/checkstyle-config.mts';
+import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 import {
   planText,
   readPlan,

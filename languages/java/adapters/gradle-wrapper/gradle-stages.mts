@@ -7,7 +7,7 @@ import { writeSpringRuleset } from '../spring/proxies/proxy-ruleset.mts';
 import { effectsProperties } from '../effects/effects-options.mts';
 import { pitHistoryProperties } from '../../builds/pit-history/pit-history.mts';
 import { gradlePitDeadlineMs } from '../../builds/pit-failure/pit-failure.mts';
-import { REPORT_OVERHEAD_MS as untypedReportOverheadMs } from './gradle-budget.mts';
+import { REPORT_OVERHEAD_MS } from './gradle-budget.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { type JavaPolicy, callUntyped } from '../typed/java-values.mts';
 import type { JavaBudget } from '../typed/java-run-options.mts';
@@ -37,7 +37,6 @@ const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 const CHECKSTYLE_EXPORT = 'checkstyle-nitpicker.xml';
 const MUTATION_SCOPE_FILE = 'mutation-scope.json';
 const CHANGED_FILES_FILE = 'changed-files.json';
-const REPORT_OVERHEAD_MS: number = untypedReportOverheadMs;
 
 function styleProperties(policy: JavaPolicy): string[] {
   return textsOf(callUntyped(javaStyleProperties, policy));

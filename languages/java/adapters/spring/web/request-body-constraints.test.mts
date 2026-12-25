@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { project, removeProjects } from '../__tests__/spring-config-projects.mts';
-import { sourceTextReader as readerUntyped } from '../../reporting/function-locator.mts';
+import { sourceTextReader } from '../../reporting/function-locator.mts';
 import { withoutUnconstrainedBodies } from './request-body-constraints.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
-
-const sourceTextReader: (projectRoot: string) => (file: string) => string | undefined =
-  readerUntyped;
 
 const CONTROLLER = 'src/main/java/shop/Api.java';
 const CONSTRAINTS = 'import jakarta.validation.constraints.*;\nimport jakarta.validation.Valid;\n';

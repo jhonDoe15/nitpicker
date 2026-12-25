@@ -1,5 +1,5 @@
 import type { Node } from 'web-tree-sitter';
-import { depthFirst } from '../jvm-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
 import type { ClassScope, Names, ShapeNode, Unstable } from '../jvm-types.mts';
 import {
   annotatedRest,

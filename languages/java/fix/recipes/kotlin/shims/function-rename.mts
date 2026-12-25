@@ -1,4 +1,8 @@
-import { braceDepths, closingIndex, splitArguments } from '../shared/kotlin-scan.mts';
+import {
+  braceDepths,
+  closingIndex,
+  splitArguments,
+} from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 import {
   declarationSpan,
   declaresName,

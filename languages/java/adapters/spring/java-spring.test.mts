@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseAnalyzerReport as parseUntyped } from '../../../../core/diff/comparison/finding-schema.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import { withoutRouteFields } from '../../../../core/exceptions/test-support/route-check.mts';
 import { configurationFiles, createJavaAnalyzer } from '../java-analyzer.mts';
 import { applyFindingPolicy } from '../../../../shared/findings/finding-policy.mts';
@@ -26,11 +26,6 @@ import {
   readSpringConfigFindings,
 } from './__tests__/spring-config-projects.mts';
 import { read } from './__tests__/read-config.mts';
-
-const parseAnalyzerReport: (
-  report: object,
-  language: string,
-) => { findings: Record<string, unknown>[] } = parseUntyped;
 
 afterEach(removeProjects);
 

@@ -1,5 +1,5 @@
 import { UNHANDLED_ROOT_COROUTINE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import { skipSpace } from './future-completions.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';

@@ -1,9 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathInside as untypedPathInside } from '../../review-rules/java-sources.mts';
-
-const pathInside: (root: string, file: string) => string = untypedPathInside;
+import { pathInside } from '../../review-rules/java-sources.mts';
 
 export const JUNIT_TEST = 'org.junit.jupiter.api.Test';
 

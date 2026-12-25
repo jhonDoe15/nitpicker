@@ -3,7 +3,7 @@ import { kotlinDocCommentEntries } from '../../adapters/doc-comments/kotlin-doc-
 import {
   DOC_COMMENT_RULE,
   deletionFix,
-  isCovered as untypedIsCovered,
+  isCovered,
   restatesItsName,
 } from '../../../../shared/fix/recipes/doc-comments/restating-comment.mts';
 import type { FixRecipe, RuleRef } from '../../../../core/fix/typed/fix-types.mts';
@@ -17,7 +17,6 @@ type Restating = {
 
 const JAVA_EXTENSION = '.java';
 const RULE: RuleRef = { tool: 'facts', rule: DOC_COMMENT_RULE };
-const isCovered: (inputs: unknown, name: string) => boolean = untypedIsCovered;
 const NON_MAIN_SET = /(?:^|\/)src\/(?!main\/)[^/]+\/(?:java|kotlin)\/|(?:^|\/)tests?\//u;
 
 function extensionOf(name: string): string {

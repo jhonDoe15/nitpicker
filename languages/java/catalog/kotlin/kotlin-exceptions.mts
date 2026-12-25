@@ -7,15 +7,13 @@ import { isJavaFindingRule, validateJavaFindingRule } from '../java-finding-rule
 import { KOTLIN_FORMATTERS, KOTLIN_KEYS } from './kotlin-settings.mts';
 import { KOTLIN_EXCEPTION_RULES } from './rules/kotlin-rule-list.mts';
 
-const canonical: (rule: string) => string = canonicalRule;
-
 const EXCEPTIONS = 'exceptions';
 const PRESET = 'preset';
 const KOTLIN_PRESET = 'kotlin';
 export const DETEKT_RULE = /^detekt\.[a-z-]+\.[A-Z][A-Za-z0-9]*$/;
 
 function isKotlinExceptionRule(printed: string): boolean {
-  const rule = canonical(printed);
+  const rule = canonicalRule(printed);
   return DETEKT_RULE.test(rule) || KOTLIN_EXCEPTION_RULES.includes(rule);
 }
 

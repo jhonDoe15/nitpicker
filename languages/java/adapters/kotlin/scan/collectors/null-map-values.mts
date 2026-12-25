@@ -1,6 +1,6 @@
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { NULL_MAP_VALUE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { closingIndex, splitArguments } from '../kotlin-brackets.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 

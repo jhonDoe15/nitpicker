@@ -1,13 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  kotlinCovers as untypedCovers,
-  kotlinPairs as untypedPairs,
-} from './load-effect-types.mts';
-
-const kotlinPairs: () => string[] = untypedPairs;
-const kotlinCovers: (type: string, method: string) => boolean = untypedCovers;
+import { kotlinCovers, kotlinPairs } from './load-effect-types.mts';
 
 const RULESET = path.resolve(import.meta.dirname, '../../../../gradle/pmd-main-ruleset.xml');
 const ARGUMENT_TYPES = new Set(['java.lang.String', 'java.io.File', 'java.nio.file.Path']);

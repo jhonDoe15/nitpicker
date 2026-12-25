@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Located, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import {
-  reactorBlocksWithoutTimeout as untypedReactorBlocksWithoutTimeout,
-  unboundedWaits as untypedUnboundedWaits,
-} from './unbounded-waits.mts';
-
-const reactorBlocksWithoutTimeout: Check<Located> = untypedReactorBlocksWithoutTimeout;
-const unboundedWaits: Check<Located> = untypedUnboundedWaits;
+import type { Check, Located } from '../typed/scan-shapes.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { reactorBlocksWithoutTimeout, unboundedWaits } from './unbounded-waits.mts';
 
 function lines(rule: Check<Located>, source: string) {
   const scanned = scanKotlinSource(source);

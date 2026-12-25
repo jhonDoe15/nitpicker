@@ -1,19 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type Check,
-  type Scanned,
-  type Subjected,
-  scanKotlinSource,
-} from '../typed/typed-scan.mts';
+import { scanKotlinSource } from '../kotlin-source.mts';
 import { foundRuleSubjectLines as found } from '../typed/test-support/scan-found.mts';
-import {
-  genericNames as untypedGenericNames,
-  mutableModuleState as untypedMutableModuleState,
-} from './declarations.mts';
-
-const genericNames: (scanned: Scanned, context?: { file: string }) => Subjected[] =
-  untypedGenericNames;
-const mutableModuleState: Check<Subjected> = untypedMutableModuleState;
+import { genericNames, mutableModuleState } from './declarations.mts';
 
 describe('mutableModuleState', () => {
   it.each([

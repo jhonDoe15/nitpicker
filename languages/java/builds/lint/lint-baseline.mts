@@ -4,21 +4,15 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { probeJava } from '../../maven/programs/probe/java-probe-cache.mts';
 import { classSummaries } from '../classes/class-summary.mts';
-import {
-  languageLevelOf,
-  lintCompatibleOf,
-  lintCompilerOf,
-  posixOf as posix,
-} from '../typed/compiled/javac-views.mts';
+import { languageLevel, lintCompatible, lintCompiler } from '../javac/javac-options.mts';
+import { posix, inheritedLombokConfigs, lombokConfigs } from '../javac/lint-staging.mts';
 import { lombokPath } from './lint-arguments.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { type LintPlan } from '../typed/lint-plan.mts';
-import { inheritedLombokConfigs, lombokConfigs } from '../javac/lint-staging.mts';
 import { jarFacts } from '../jar-facts/jar-facts.mts';
 
 const DIGEST = 'sha256';
-const lombokJars: (plan: LintPlan) => string[] = lombokPath;
 
 export const LINT_CACHE = 'javac-lint.txt';
 export const LINT_FINGERPRINT = 'javac-lint-fingerprint.txt';
@@ -39,7 +33,6 @@ type ReuseRequest = {
   readonly fingerprint: string;
   readonly reportPath: (file: string) => string;
 };
-const readSummaries: (directories: readonly string[]) => Summary[] = classSummaries;
 
 function javacVersion(javac: string, spawn: unknown = spawnSync): string {
   const result =
@@ -89,13 +82,11 @@ export function lintFingerprint(plan: LintPlan): string {
   const sources = plan.sources.filter((source) => insideRoot(plan.root, source));
   const inputs = {
     javac: javacVersion(plan.javac, plan.spawn),
-    level: languageLevelOf(lintCompilerOf(plan)),
+    level: languageLevel(lintCompiler(plan)),
     encoding: plan.compiler.encoding ?? 'UTF-8',
-    args: lintCompatibleOf(lintCompilerOf(plan).args).map((arg) =>
-      arg.replaceAll(plan.root, '<root>'),
-    ),
+    args: lintCompatible(lintCompiler(plan).args).map((arg) => arg.replaceAll(plan.root, '<root>')),
     classpath: digests(plan.root, plan.classpath),
-    lombok: digests(plan.root, lombokJars(plan)),
+    lombok: digests(plan.root, lombokPath(plan)),
     lombokConfigs: digests(plan.root, lombokConfigs({ root: plan.root, sources })),
     inheritedLombokConfigs: inheritedLombokConfigs(plan.root).map((config) => fileDigest(config)),
   };
@@ -142,7 +133,7 @@ function dependentSources(
   if (changed.length === 0 || unchanged.length === 0) {
     return new Set();
   }
-  const summaries = readSummaries([classDirectory]);
+  const summaries = classSummaries([classDirectory]);
   const changedNames = withSubtypes(
     summaries,
     new Set(

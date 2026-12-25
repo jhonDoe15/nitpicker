@@ -20,12 +20,3 @@ export type CycleGraph = {
   readonly fileOf: (name: string) => string;
   readonly hasFile?: ((name: string) => boolean) | undefined;
 };
-
-export type ExplainedCycleCheck = (
-  members: readonly string[],
-  context: {
-    readonly packaged: readonly FileEdge[];
-    readonly anchor: ReadonlyMap<string, string>;
-    readonly features: CycleFeatures;
-  },
-) => boolean;
