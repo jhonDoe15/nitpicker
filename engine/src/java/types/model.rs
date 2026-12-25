@@ -313,6 +313,8 @@ pub struct Detail {
     /// From a class file: a nullness type annotation on a type parameter of the method, a bound of one, the result
     /// or a parameter type. javac reads those only from JDK 22 on.
     pub nullness_marks: bool,
+    /// A type annotation in a parameter type: any from a class file, one inside the written type from a source file.
+    pub parameter_marks: bool,
     /// Lombok wrote the method: re-derived from its annotations (`types/lombok.rs`) or read from a class file as
     /// `@lombok.Generated` (`types/compiled_members.rs`), where the class file replaces what was re-derived.
     pub generated: bool,
@@ -455,4 +457,14 @@ const SETTER_STARTS: &[&str] =
 
 pub fn setter_name(name: &str) -> bool {
     SETTER_STARTS.iter().any(|start| name.starts_with(start))
+}
+
+/// Whether a type variable of that name occurs in the type.
+pub fn mentions(kind: &Type, variable: &str) -> bool {
+    match kind {
+        Type::Variable(name) => name == variable,
+        Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, variable)),
+        Type::Array(element) | Type::Bounded(_, element) => mentions(element, variable),
+        _ => false,
+    }
 }

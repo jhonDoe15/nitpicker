@@ -1,20 +1,11 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import {
-  memberCall as untypedMemberCall,
-  roundTripMessage as untypedRoundTripMessage,
-  shownMember as untypedShownMember,
+  memberCall,
+  roundTripMessage,
+  shownMember,
 } from '../../../../../../shared/rules/round-trips/round-trips.mts';
-import { exportedPairs, type Member, type OwnedPair } from './exported-pairs.mts';
+import { exportedPairs, type OwnedPair } from './exported-pairs.mts';
 import { untestedPairs } from './tested-names.mts';
-
-const memberCall: (owner: string | undefined, member: Member, argument: string) => string =
-  untypedMemberCall;
-const roundTripMessage: (parts: {
-  readonly first: string;
-  readonly second: string;
-  readonly example: string;
-}) => string = untypedRoundTripMessage;
-const shownMember: (owner: string | undefined, member: Member) => string = untypedShownMember;
 
 function example({ owner, inner, outer }: OwnedPair): string {
   return `expect(${memberCall(owner, outer, memberCall(owner, inner, 'value'))}).toEqual(value)`;

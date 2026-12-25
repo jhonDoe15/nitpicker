@@ -1,12 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { changeRepositories, lines, pick } from './test-support/projects/changes-between.mts';
-import {
-  type ChangedFile,
-  changedFile,
-  lineMapOf,
-  parseChangedLines,
-} from './test-support/projects/changed-lines-views.mts';
-import { alignHunks } from './unchanged-lines.mts';
+import { changedFile } from './test-support/projects/changed-lines-views.mts';
+import { alignHunks, lineMapOf } from './unchanged-lines.mts';
+import type { ChangedFile } from './line-types.mts';
+import { parseChangedLines } from './patches/changed-lines.mts';
 
 const repositories = changeRepositories();
 

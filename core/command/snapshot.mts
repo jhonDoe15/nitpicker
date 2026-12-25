@@ -11,10 +11,7 @@ import { prepareShared } from '../diff/comparison/snapshots/dependencies.mts';
 import type { SharedWorktree } from '../diff/comparison/snapshots/run-types.mts';
 import { PACKAGE_ROOT } from '../tooling/tool-resolution.mts';
 import { type QualitySnapshot, runQualitySnapshot } from '../snapshot/run-snapshot.mts';
-import {
-  colorEnabled as untypedColorEnabled,
-  displayPath as untypedDisplayPath,
-} from '../../shared/messages/terminal/terminal-text.mts';
+import { colorEnabled, displayPath } from '../../shared/messages/terminal/terminal-text.mts';
 import { realpathSync } from 'node:fs';
 import { runGit } from '../diff/git/repository/command.mts';
 import { writeGithubOutput } from '../diff/reporting/github/emit.mts';
@@ -22,7 +19,7 @@ import { captureWorkingTree } from '../diff/git/repository/git.mts';
 import { runProfileSummary } from '../quick/summary.mts';
 import { outputRootFor } from '../diff/reporting/reporters.mts';
 import { assertHasCommit } from '../diff/git/repository/base-ref.mts';
-import { runStamp as untypedRunStamp } from '../diff/reporting/run-stamp/run-stamp.mts';
+import { runStamp } from '../diff/reporting/run-stamp/run-stamp.mts';
 import { partialRunField, partialRunOf } from '../diff/reporting/partial-run/partial-run.mts';
 import { failingHeadTests as failingTestsOf } from '../diff/reporting/failing-tests/failing-tests.mts';
 import { snapshotJson } from '../diff/reporting/json-output/json-output.mts';
@@ -34,12 +31,8 @@ import { projectHeader } from './comparison/outcome.mts';
 import { finishSnapshotResume, snapshotResume } from '../diff/cache/resume/snapshot-resume.mts';
 import type { Scope } from '../scope/scope-findings.mts';
 import type { LabelFilter } from '../labels/taxonomy.mts';
-import { type HeadBuild } from '../languages/descriptors.mts';
+import type { HeadBuild } from '../languages/descriptors.mts';
 import { typescriptRuntime } from '../languages/typescript-runtime.mts';
-
-const displayPath: (absolutePath: string) => string = untypedDisplayPath;
-const colorEnabled: (stream: unknown, environment: NodeJS.ProcessEnv) => boolean =
-  untypedColorEnabled;
 
 type SnapshotCli = {
   readonly options: {
@@ -83,12 +76,6 @@ type WorktreeRun = {
   readonly sharedHead?: SharedWorktree | undefined;
 };
 
-const runStampOf: (request: {
-  readonly projectRoot: string;
-  readonly outputRoot: string;
-}) => object = untypedRunStamp;
-const capturedTree: Capture = captureWorkingTree;
-
 function isCapture(value: unknown): value is Capture {
   return typeof value === 'function';
 }
@@ -107,7 +94,7 @@ export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
     throw new Error('No quality analyzers are configured.');
   }
   clearSnapshotReports(outputRoot);
-  const stamp = runStampOf({ projectRoot: currentProjectRoot, outputRoot });
+  const stamp = runStamp({ projectRoot: currentProjectRoot, outputRoot });
 
   const { repositoryRoot, relativeProjectPath, capturedSha, snapshot, resume } = capturedRun(
     cli,
@@ -152,7 +139,7 @@ export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
 function capturedRun(cli: SnapshotCli, selectedAnalyzers: readonly unknown[]) {
   const captured = captureSnapshot(
     cli.currentProjectRoot,
-    isCapture(cli.captureHead) ? cli.captureHead : capturedTree,
+    isCapture(cli.captureHead) ? cli.captureHead : captureWorkingTree,
   );
   const { repositoryRoot, relativeProjectPath, capturedSha } = captured;
   return {

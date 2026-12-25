@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findingFor } from './test-support/finding-for.mts';
-import {
-  compareFindings,
-  firstOf,
-  isTypescriptStrictRule,
-} from './test-support/finding-comparison.mts';
+import { compareFindings, firstOf } from './test-support/finding-comparison.mts';
+import { isTypescriptStrictRule } from '../../preset/strict-rules.mts';
 import type { EslintFinding } from './typed/engine.mts';
 
 const COUNT_ANCHOR: unknown = expect.stringMatching(/^count:Reported text\.:text:/u);

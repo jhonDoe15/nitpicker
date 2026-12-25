@@ -18,9 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { checkoutModuleUrl as untypedCheckoutModuleUrl } from '../../shared/paths/checkout-module.mts';
-
-const checkoutModuleUrl: (url: URL) => URL = untypedCheckoutModuleUrl;
+import { checkoutModuleUrl } from '../../shared/paths/checkout-module.mts';
 
 const moduleUrl = checkoutModuleUrl(new URL('./temporary-files.mjs', import.meta.url)).href;
 const temporaryRoots: string[] = [];

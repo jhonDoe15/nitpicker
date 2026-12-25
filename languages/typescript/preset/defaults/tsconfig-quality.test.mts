@@ -4,12 +4,8 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import { resolveLayout } from '../layout.mts';
-import { layoutTransformFor as untypedLayoutTransformFor } from '../tool-configs.mts';
+import { layoutTransformFor } from '../tool-configs.mts';
 
-const layoutTransformFor: (
-  name: string,
-  layout: ReturnType<typeof resolveLayout>,
-) => ((text: string, configPath: string) => string) | undefined = untypedLayoutTransformFor;
 const ts = typescriptApi();
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-tsconfig-quality-'));
 

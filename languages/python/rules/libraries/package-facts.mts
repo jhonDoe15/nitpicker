@@ -6,7 +6,7 @@ import {
 } from '../../adapters/configuration/project-files.mts';
 import type { IniSections } from '../../adapters/configuration/ini-parser.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
-import { parseIni } from './typed/ini-views.mts';
+import { parseIni } from '../../adapters/configuration/pytest/ini-file.mts';
 
 const PRIVATE_CLASSIFIER = 'Private :: Do Not Upload';
 const PROJECT = 'project';

@@ -1,16 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isStrictlyInside } from '../../../../../../shared/filesystem.mts';
-import { readStamped as untypedReadStamped } from '../../../modules/stamped-file-cache.mts';
+import { readStamped } from '../../../modules/stamped-file-cache.mts';
 import type { StampedCache } from '../../../modules/stamped-file-cache.mts';
 
 export type { StampedCache } from '../../../modules/stamped-file-cache.mts';
-
-export const readStamped: <Value>(
-  cache: StampedCache<Value>,
-  file: string,
-  read: (file: string) => Value,
-) => Value | undefined = untypedReadStamped;
 
 const PRISMA_FOLDER = 'prisma';
 const SCHEMA_ENDING = '.prisma';

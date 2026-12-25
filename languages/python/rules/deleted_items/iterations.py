@@ -1,10 +1,10 @@
 import ast
-from collections import namedtuple
 
 from checks.common import walk_statements, words_of
+from collections import namedtuple
 from deleted_items.types import item_types, self_attributes, typed_names
 from kinds.index import functions_of
-from security.resolve.scopes import enclosing_class
+from nodes.enclosing import enclosing_class
 from soft_delete.fields import helper_names, mentions
 
 Iteration = namedtuple("Iteration", "item field guarded via node function")

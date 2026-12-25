@@ -5,6 +5,7 @@
 use super::Lint;
 use crate::engine::source::{children, named_children};
 use crate::java::errorprone::nodes::class_position;
+use crate::java::fields::Fields;
 use crate::java::types::deprecation::{annotated, tagged};
 use crate::java::types::model::Type;
 use crate::java::types::project::jdk_major;
@@ -36,10 +37,29 @@ pub fn check(lint: &Lint) {
         if node.kind() == "synchronized_statement" {
             synchronization(lint, node);
         }
-        if node.kind() == "package_declaration" && children(node).iter().any(|part| matches!(part.kind(), "marker_annotation" | "annotation")) {
-            lint.hand_back(&[super::DEPRECATION], node, "an annotated package declaration, where javac checks @Deprecated");
+        if node.kind() == "package_declaration" {
+            package_annotations(lint, node);
         }
     }
+}
+
+/// javac checks the annotations of a package for `@Deprecated`, which has no effect there, and for deprecated types,
+/// elements and constants, all at the line of the first annotation. An annotation without arguments whose type is known
+/// and, with the classes around it, not deprecated gives none of these; any other leaves the file to javac.
+fn package_annotations(lint: &Lint, package: Node) {
+    for annotation in children(package).into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation")) {
+        if !quiet_annotation(lint, annotation) {
+            lint.hand_back(super::uses::BOTH, annotation, "an annotation of a package that javac may warn about");
+        }
+    }
+}
+
+fn quiet_annotation(lint: &Lint, annotation: Node) -> bool {
+    let Some(name) = annotation.field("name").filter(|_| annotation.field("arguments").is_none()) else { return false };
+    let written: String = lint.file.text_of(name).split_whitespace().collect();
+    let class = lint.resolver.class_name(name, &written).and_then(|class| lint.index.get(&class));
+    let quiet = |name: &str| lint.index.get(name).is_none_or(|info| super::status(info.flags, &info.class_annotations).is_none());
+    class.is_some_and(|info| super::outward(&info.name).all(quiet) && info.name != "java.lang.Deprecated")
 }
 
 /// The line javac gives a declaration: the keyword of a type, the name of a member.

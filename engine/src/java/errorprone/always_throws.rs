@@ -1,6 +1,7 @@
 //! AlwaysThrows and NewFileSystem: calls that fail at runtime whatever happens before them. AlwaysThrows asks the
 //! engine's models of the JDK parsers (`jdk_parse`) what the call with a constant argument throws.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::already_pure::Constants;
 use super::consts::{Const, constant};
@@ -22,17 +23,13 @@ const PARSED: [&str; 12] = [
 const MAP: &str = "com.google.common.collect.ImmutableMap";
 const BI_MAP: &str = "com.google.common.collect.ImmutableBiMap";
 
-fn name<'c>(context: &'c Context, call: Node) -> &'c str {
-    call.child_by_field_name("name").map_or("", |name| context.text(name))
-}
-
 fn parameters(method: &Method) -> Vec<String> {
     method.parameters.iter().map(|parameter| parameter.erased().name()).collect()
 }
 
 /// The method of the call when its name is one of the names and its receiver class passes the test.
 fn matched(context: &Context, call: Node, is_static: bool, names: &[&str], class: impl Fn(&str) -> bool) -> Option<Method> {
-    if call.tag() != "method_invocation" || !names.contains(&name(context, call)) {
+    if call.tag() != "method_invocation" || !names.contains(&name_text(context, call)) {
         return None;
     }
     let owner = receiver_name(context, call, is_static)?;

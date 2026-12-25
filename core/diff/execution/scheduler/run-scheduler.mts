@@ -7,8 +7,6 @@ import { scheduleTasks } from './schedule.mts';
 import { untilShutdown, withinDeadline } from './stopping.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 
-const inSharedBuild: <T>(operation: (environment: NodeJS.ProcessEnv) => Promise<T>) => Promise<T> =
-  withSharedBuildDirectory;
 const solverAnswers = solverAnswersOnce();
 
 const SCHEDULER_GRACE_MS = 60 * 1000;
@@ -44,7 +42,7 @@ export function runScheduler(
   headPolicyFile: unknown,
   { progress }: Partial<RunTaskOptions> = {},
 ): Promise<GraphResult> {
-  return inSharedBuild((sharedEnvironment) => {
+  return withSharedBuildDirectory((sharedEnvironment) => {
     const environment: NodeJS.ProcessEnv = {
       ...process.env,
       ...(headPolicyFile === undefined ? {} : headPolicyEnvironment(textOf(headPolicyFile))),

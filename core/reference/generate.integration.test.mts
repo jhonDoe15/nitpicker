@@ -10,14 +10,9 @@ import {
   referenceFiles,
   staleReferenceFiles,
 } from './generate.mts';
-import { defineRecipes as untypedDefineRecipes } from '../fix/engine/recipes.mts';
-import { DEFAULT_FIX_SOURCES, EVERY_RECIPE as UNTYPED_RECIPES } from '../fix/status/fix-status.mts';
-import { PAGES as UNTYPED_PAGES } from '../../shared/reference/pages.mts';
-
-const ALL_RECIPES: readonly unknown[] = UNTYPED_RECIPES;
-const PAGES: readonly { id: string }[] = UNTYPED_PAGES;
-const defineRecipes: (recipes: readonly unknown[]) => (typeof DEFAULT_FIX_SOURCES)['recipes'] =
-  untypedDefineRecipes;
+import { defineRecipes } from '../fix/engine/recipes.mts';
+import { DEFAULT_FIX_SOURCES, EVERY_RECIPE } from '../fix/status/fix-status.mts';
+import { PAGES } from '../../shared/reference/pages.mts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
 const PAGE_LIMIT = 512 * 1024;
@@ -83,7 +78,7 @@ describe('the fix status of the reference', () => {
     );
     const sources = {
       ...DEFAULT_FIX_SOURCES,
-      recipes: defineRecipes([...ALL_RECIPES, recipe]),
+      recipes: defineRecipes([...EVERY_RECIPE, recipe]),
     };
 
     expect(staleReferenceFiles(committed, files)).toEqual([]);

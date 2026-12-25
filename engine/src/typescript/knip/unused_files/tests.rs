@@ -1,6 +1,6 @@
-use super::unused_files;
+use super::{analysed, unused};
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("knip-unused-files-{name}-{}", std::process::id()));
@@ -14,9 +14,14 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
     dir
 }
 
+fn unused_files(dir: &Path, config: &Value) -> Value {
+    let read = analysed(dir, config).and_then(|known| unused(&known, config));
+    read.map_or_else(|reasons| json!({ "handBack": reasons }), |files| json!({ "files": files }))
+}
+
 fn answer(name: &str, files: &[(&str, &str)], config: Value) -> Value {
     let dir = workspace(name, files);
-    let answer = unused_files(&dir, &config, false);
+    let answer = unused_files(&dir, &config);
     std::fs::remove_dir_all(&dir).expect("clean");
     answer
 }
@@ -39,7 +44,7 @@ fn an_unimported_project_file_is_unused() {
         ("src/c.ts", "export const c = 2;\n"),
     ];
     let found = answer("chain", &files, json!({}));
-    assert_eq!(found, json!({ "files": ["src/c.ts"], "handBack": null }));
+    assert_eq!(found, json!({ "files": ["src/c.ts"] }));
 }
 
 // walkAndAnalyze counts `export * from` and `import()` as imports: b.ts and d.ts are reached, c.ts is not.
@@ -143,14 +148,10 @@ fn a_plugin_config_file_is_handed_back() {
 }
 
 #[test]
-fn workspaces_and_production_are_handed_back() {
+fn workspaces_are_handed_back() {
     let files = [("package.json", MANIFEST), ("src/index.ts", "")];
     let found = answer("workspaces", &files, json!({ "workspaces": { "packages/*": {} } }));
     assert_eq!(found["handBack"], json!(["workspaces"]));
-    let dir = workspace("production", &files);
-    let production = unused_files(&dir, &json!({}), true);
-    std::fs::remove_dir_all(&dir).expect("clean");
-    assert_eq!(production["handBack"], json!(["production"]));
 }
 
 // Declaration files are entries or ambient in knip's analysis, which this port does not follow.
@@ -184,7 +185,7 @@ fn only_a_file_that_imports_module_registers_hooks() {
         ("package.json", MANIFEST),
         ("src/index.ts", "export const module = { register(env) { env.register(1); } };\n"),
     ];
-    assert_eq!(answer("register-plain", &plain, json!({})), json!({ "files": [], "handBack": null }));
+    assert_eq!(answer("register-plain", &plain, json!({})), json!({ "files": [] }));
     let hooks = [
         ("package.json", MANIFEST),
         ("src/index.ts", "import { register } from 'node:module';\nregister('./hooks.mjs', import.meta.url);\n"),

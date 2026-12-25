@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../../rules/security/security-values.mts';
 import { descendants, enclosingLoop } from '../../../rules/loops/shapes/loop-shapes.mts';
-import { ancestorsOf, contains, type SourceCode } from '../../../rules/typed/node-views.mts';
+import type { SourceCode } from '../../../rules/typed/node-views.mts';
+import { ancestorsOf, contains } from '../../../rules/analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../../rules/typed/syntax-views.mts';
 import { callbackCall } from './call/callback-call.mts';
 import { isSafeUse } from './call/safe-use.mts';

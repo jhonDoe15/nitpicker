@@ -1,10 +1,5 @@
-import {
-  REVIEW as untypedReview,
-  SAFE as untypedSafe,
-} from '../../../../../core/fix/engine/safety.mts';
+import { REVIEW, SAFE } from '../../../../../core/fix/engine/safety.mts';
 
-const SAFE: string = untypedSafe;
-const REVIEW: string = untypedReview;
 const BOTH_PRESETS = ['typescript', 'javascript'];
 
 type File = { readonly path: string; readonly text: string };

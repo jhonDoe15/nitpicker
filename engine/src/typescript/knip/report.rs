@@ -60,7 +60,7 @@ pub fn reports(dir: &Path, configs: &[Value]) -> Value {
 fn report(dir: &Path, config: &Value) -> Result<Value, Hand> {
     readable(config)?;
     other_issues(dir)?;
-    let analysed = analysed(dir, config, false)?;
+    let analysed = analysed(dir, config)?;
     let mut rows: BTreeMap<String, Map<String, Value>> = BTreeMap::new();
     for file in unused(&analysed, config)? {
         let name = json!([{ "name": file }]);

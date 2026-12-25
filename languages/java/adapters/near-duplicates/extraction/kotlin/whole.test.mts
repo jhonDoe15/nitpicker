@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Edit } from '../../extract-types.mts';
 import { wholeExtraction } from '../../extract/kotlin/whole.mts';
 import { pairOf } from '../../extract/syntax.mts';
-import { withReplacements } from '../../jvm-views.mts';
+import { withReplacements } from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { present } from '../../tree/nodes.mts';
 import { functionsIn, kotlinTree, type KotlinTree } from './test-support/kotlin-tree.mts';
 

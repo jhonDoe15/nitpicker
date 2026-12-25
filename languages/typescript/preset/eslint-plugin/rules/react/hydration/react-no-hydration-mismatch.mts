@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { calleeNameOf } from '../../typed/syntax-views.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { nodesOutsideNestedFunctions } from '../react-effects.mts';
 import { packageDependsOn } from '../support/package-facts.mts';
 import { testsBrowser } from './browser-tests.mts';

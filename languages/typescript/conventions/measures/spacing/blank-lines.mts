@@ -1,5 +1,6 @@
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { checkoutModuleUrl, lazyMeasure } from '../parsing/lazy-measure.mts';
+import { lazyMeasure } from '../parsing/lazy-measure.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import type { blankLineVotes as BlankLineVotes } from './blank-line-votes.mts';
 
 const PADDED = 'padded';

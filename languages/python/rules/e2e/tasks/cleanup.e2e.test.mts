@@ -3,10 +3,8 @@ import { useScripts, type OutcomeRow } from '../../test-support/python-rule-scri
 import { createRuleChecker } from '../../test-support/python-rule-harness.mts';
 import { ingestRulesReport } from '../../../ingest/rules-report.mts';
 import { applyPythonExceptions } from '../../../adapters/configuration/python-exceptions.mts';
-import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';
 import { applyRuleHints } from '../../rule-hints.mts';
 
-const applyHints: (findings: readonly IngestedFinding[]) => IngestedFinding[] = applyRuleHints;
 const { outcomes, describeRules, itOutcomes } = useScripts({
   enabled: process.env['NITPICKER_PYTHON_E2E'] === '1',
 });
@@ -262,8 +260,8 @@ describeRules('unshielded-cleanup-await reporting', () => {
       subject: 'await resource.aclose() in finally',
       line: 7,
     };
-    const before = applyHints(ingestRulesReport(JSON.stringify([raw])));
-    const after = applyHints(ingestRulesReport(JSON.stringify([{ ...raw, line: 12 }])));
+    const before = applyRuleHints(ingestRulesReport(JSON.stringify([raw])));
+    const after = applyRuleHints(ingestRulesReport(JSON.stringify([{ ...raw, line: 12 }])));
 
     expect(after).toEqual([{ ...before[0], location: { line: 12 } }]);
     expect(applyPythonExceptions(after, [{ rule: RULE, paths: ['src/worker.py'] }])).toEqual([]);

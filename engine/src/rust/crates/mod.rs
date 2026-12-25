@@ -23,7 +23,6 @@ mod scope;
 #[cfg(test)]
 mod tests;
 
-pub use scope::plain as plain_name;
 pub use lock::stated;
 pub use manifest::Package;
 pub use resolve::{Import, Model};

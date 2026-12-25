@@ -1,8 +1,8 @@
 //! `no-cache-per-inner-unit`: a cache created on every pass of a loop although nothing it is built from depends on the
 //! pass.
-use super::fixed_sources::name_of;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::invariance::{Repeat, innermost_repeat};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;

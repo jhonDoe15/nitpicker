@@ -8,8 +8,8 @@ import {
   createWorkspace,
   gate,
   removeWorkspace,
-  rustRepository,
-} from './test-support/rust-e2e-support.mts';
+  committedRepository,
+} from '../../../../core/test-support/gate-repository.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 import { CRATE_FILES, PANICKING_LOOKUP, TESTED_LOOKUP } from './test-support/rust-fixtures.mts';
 
@@ -79,7 +79,7 @@ describe.skipIf(!rustE2eEnabled)('two comparison runs of one project', () => {
   it('build in the same folders', async () => {
     const workspace = createWorkspace();
     try {
-      const crate = rustRepository(workspace, CRATE_FILES);
+      const crate = committedRepository(workspace, CRATE_FILES);
       commitBranch(crate, 'looked-up', { 'src/lookup.rs': TESTED_LOOKUP });
       const cache = path.join(workspace, 'cache');
       vi.stubEnv('XDG_CACHE_HOME', cache);

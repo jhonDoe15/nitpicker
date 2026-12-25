@@ -8,7 +8,6 @@ from honesty.fake_names import (
     MARK_KINDS,
     MODULE_KINDS,
     NETWORK,
-    NETWORK_FAKES,
     NETWORK_NAMES,
     PATCH_CALLS,
     PATCH_OWNERS,
@@ -18,7 +17,6 @@ from honesty.fake_names import (
     SETUP_METHODS,
     SLEEP,
     SLEEP_NAMES,
-    TIME_FAKES,
 )
 
 

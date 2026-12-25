@@ -1,12 +1,9 @@
-import { partsOf as untypedPartsOf } from '../../../../../shared/rules/stability/test-support/library-project.mts';
+import { partsOf } from '../../../../../shared/rules/stability/test-support/library-project.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
 
 import type { CouplingGraph } from './analyze-view.mts';
 
 export const LIBRARY_ROOT = 'src';
-
-const partsOf: (reference: string) => { readonly feature?: string; readonly part: string } =
-  untypedPartsOf;
 
 const PART_FILES: Readonly<Record<string, string>> = {
   face: 'index',

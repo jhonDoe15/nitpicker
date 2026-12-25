@@ -10,19 +10,12 @@ type JunitProfile = {
   readonly propertyLines: readonly string[];
 };
 
-const oneLine: (value: unknown) => string = singleLine;
-const profileOf: (
-  summary: unknown,
-  classname: string,
-  escape: (value: unknown) => string,
-) => JunitProfile = junitRunProfile;
-
 function findingCase(finding: ReportEntry): string {
   const location =
     finding['location'] === undefined ? '' : `:${String(fieldOf(finding['location'], 'line'))}`;
   const name = `${textOf(finding.tool)}/${textOf(finding.rule)} ${textOf(finding.path)}${location}`;
   const type = escapeXml(`${textOf(finding.tool)}/${textOf(finding.rule)}`);
-  const message = escapeXml(oneLine(finding.message));
+  const message = escapeXml(singleLine(finding.message));
   return `  <testcase classname="quality.diff.new-findings" name="${escapeXml(name)}" time="0"><failure message="${message}" type="${type}">${escapeXml(finding.message)}</failure></testcase>`;
 }
 
@@ -55,7 +48,7 @@ export function renderJunitReport(report: ReportData): string {
   const violations = report.newFindings.filter(
     ({ classification }) => classification === 'enforceable',
   );
-  const profile = profileOf(report.summary, 'quality.diff', escapeXml);
+  const profile = junitRunProfile(report.summary, 'quality.diff', escapeXml);
   const testCases = testCasesOf(report, violations, profile);
   const failures = violations.length + report.toolErrors.length;
   const counts = `tests="${String(testCases.length)}" failures="${String(failures)}" errors="0"${profile.skippedAttribute}`;

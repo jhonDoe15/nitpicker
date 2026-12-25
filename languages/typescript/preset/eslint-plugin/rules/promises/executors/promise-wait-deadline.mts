@@ -5,7 +5,8 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { ancestorsOf, type Ranged, type SourceCode } from '../../typed/node-views.mts';
+import type { Ranged, SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { isFunctionNode } from '../../analysis/constant-resolution.mts';
 import { partsOf } from '../../analysis/narrowing/type-parts.mts';

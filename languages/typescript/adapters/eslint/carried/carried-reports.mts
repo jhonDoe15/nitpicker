@@ -1,4 +1,4 @@
-import { globMatcher as untypedGlobMatcher } from '../../../../../shared/paths/glob.mts';
+import { globMatcher } from '../../../../../shared/paths/glob.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import {
   INLINE_CONFIG_DISABLED,
@@ -16,8 +16,6 @@ export type ProductionScope = {
   readonly sourceGlobs: readonly string[];
   readonly ignores: readonly string[];
 };
-
-const globMatcher: (glob: string) => { test(file: string): boolean } = untypedGlobMatcher;
 const PASS_NOTES = new Set([INLINE_CONFIG_DISABLED, UNPARSED_FILE, RULE_CRASHED]);
 
 function isPassNote(finding: Finding): boolean {

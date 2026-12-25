@@ -2,13 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../shared/filesystem.mts';
+import { ancestorDirectories } from '../../../../../shared/filesystem.mts';
 import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
 
 type Exported = { readonly file: string; readonly name: string };
 
 const ts = typescriptApi();
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 
 const ENTRY_FIELDS = ['exports', 'main', 'module', 'types', 'typings', 'bin'];
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.d.ts', '.d.mts'];

@@ -28,13 +28,6 @@ type LayerSettings = {
   readonly projectConfigMissing?: true | undefined;
 };
 
-const missingConfigMessage: (tool: string, expected: string) => string = missingProjectConfig;
-
-const precedenceOf: (precedence?: string[]) => {
-  usesProject: boolean;
-  nitpickerFirst: boolean;
-} = precedenceLayers;
-
 function precedenceList(settings: LayerSettings | undefined): string[] | undefined {
   return settings?.precedence === undefined ? undefined : [...settings.precedence];
 }
@@ -43,10 +36,10 @@ export function projectLayerValue(
   settings: LayerSettings | undefined,
   { liveProjectRoot, addsRules }: { readonly liveProjectRoot: string; readonly addsRules: boolean },
 ): string {
-  const layers = precedenceOf(precedenceList(settings));
+  const layers = precedenceLayers(precedenceList(settings));
   if (layers.usesProject && settings?.projectConfigMissing === true) {
     throw new Error(
-      missingConfigMessage(
+      missingProjectConfig(
         'eslint',
         `an ESLint flat config at the project root (${ESLINT_PROJECT_FILES.join(', ')})`,
       ),

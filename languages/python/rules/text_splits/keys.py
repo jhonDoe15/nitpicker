@@ -2,6 +2,7 @@ import ast
 import re
 
 from checks.common import finding, shown, string_value
+from nodes.values import sum_operands
 from text_splits.pairs import last_name, scope_of
 
 RULE = "delimited-lookup-key"
@@ -61,12 +62,6 @@ def string_names(scope):
         if isinstance(node, ast.AnnAssign) and is_string_annotation(node.annotation):
             names.add(ast.unparse(node.target))
     return names
-
-
-def sum_operands(node):
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        return sum_operands(node.left) + sum_operands(node.right)
-    return [node]
 
 
 def key_parts(node):

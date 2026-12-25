@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 
 const fieldElements = new Set<string | undefined>(['input', 'textarea', 'select']);
 const buttonLikeInputTypes = new Set<unknown>(['button', 'hidden', 'image', 'reset', 'submit']);

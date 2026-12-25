@@ -9,6 +9,7 @@ import {
   policyFiles,
   sourceWithDebugger,
 } from './test-support/eslint-fixtures.mts';
+import type { ReportEntry } from '../../../../../shared/values/findings.mts';
 import { runQualityDiff } from '../../../comparison/run-diff.mts';
 import { renameFile, writeFiles } from '../../../git/test-support/fixture-files.mts';
 import { commit } from '../../../git/test-support/git-repository.mts';
@@ -16,6 +17,10 @@ import { commit } from '../../../git/test-support/git-repository.mts';
 const { createRepository } = useEslintFixtures();
 
 const countAnchor: unknown = expect.stringMatching(/^count:/u);
+
+function withoutPlaces(findings: readonly ReportEntry[]): ReportEntry[] {
+  return findings.map(({ enclosingFunction: _place, ...finding }) => finding);
+}
 
 async function reportAfterEdit({
   policy,
@@ -147,7 +152,7 @@ describe('ESLint finding comparison', () => {
     expect(report.toolErrors).toEqual([]);
     expect(fieldAt(report.summary, 'overallStatus')).toBe('completed');
     expect(fieldAt(report.summary, 'renamedPaths')).toBe(1);
-    expect(report.newFindings).toEqual([
+    expect(withoutPlaces(report.newFindings)).toEqual([
       {
         tool: 'eslint-lint',
         rule: 'no-debugger',
@@ -262,7 +267,9 @@ describe('ESLint finding comparison', () => {
 
       expect(report.toolErrors).toEqual([]);
       expect(fieldAt(report.summary, 'overallStatus')).toBe('completed');
-      expect(report.newFindings).toEqual(POLICY_FINDINGS.filter(({ tool }) => tool === name));
+      expect(withoutPlaces(report.newFindings)).toEqual(
+        POLICY_FINDINGS.filter(({ tool }) => tool === name),
+      );
     },
   );
   it('uses semantic occurrence order for repeated identical findings', async () => {
@@ -285,7 +292,7 @@ describe('ESLint finding comparison', () => {
     });
 
     expect(report.unchangedFindings).toHaveLength(2);
-    expect(report.newFindings).toEqual([
+    expect(withoutPlaces(report.newFindings)).toEqual([
       {
         tool: 'eslint-lint',
         rule: 'no-debugger',

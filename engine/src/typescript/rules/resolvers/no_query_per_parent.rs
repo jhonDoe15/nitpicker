@@ -1,6 +1,7 @@
 //! `no-query-per-parent`: a GraphQL field resolver whose parent type is returned as a list runs a database
 //! query or a remote call of its own, so N parents cost N queries. Calls through a DataLoader or a cache, Prisma's
 //! batched `findUnique`, and calls in a loop (another rule's finding) are left alone.
+use crate::typescript::rules::support::nodes::chained_call;
 use super::sites::{Bindings, Site, resolver_site};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::loops::enclosing_loop;
@@ -67,12 +68,6 @@ fn is_batched(call: Node) -> bool {
     LOADER_METHODS.contains(&method) || names.iter().skip(1).any(|name| LOADER_WORDS.is_match(name))
 }
 
-/// `chainOuterCall`: the call made on a member of this call's result.
-fn chain_outer_call(call: Node) -> Option<Node> {
-    let member = call.parent().filter(|member| member.is("MemberExpression") && member.node("object") == Some(call))?;
-    member.parent().filter(|outer| outer.is("CallExpression") && outer.node("callee") == Some(member))
-}
-
 impl<'v> Check<'_, 'v> {
     /// `ioEffect`; `None` when the compiler refused.
     fn io_effect(&mut self, call: Node<'v>) -> Option<Option<IoEffect>> {
@@ -94,7 +89,7 @@ impl<'v> Check<'_, 'v> {
         if effect.kind == "message" || is_batched(call) || self.is_prisma_batched(call) || enclosing_loop(call, self.types)?.is_some() {
             return Some(None);
         }
-        let direct = chain_outer_call(call);
+        let direct = chained_call(call);
         for outer in outer_calls(call).into_iter().filter(|outer| direct == Some(*outer) || !is_batched(*outer)) {
             if self.io_effect(outer)?.is_some_and(|outer| outer.kind == effect.kind) {
                 return Some(None);

@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-/// PMD's `--suppress-marker` of a request: `NP_SUPPRESS_MARKER` when set, else PMD's own default.
+/// The comment text that silences a line: the request's `--suppress-marker`, else PMD's own default.
 pub fn marker_of(request: &crate::engine::request::Request) -> String {
     request.text("--suppress-marker").filter(|marker| !marker.is_empty()).unwrap_or("NOPMD").to_string()
 }

@@ -1,20 +1,13 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { gitCheckout, nestedCheckout } from '../test-support/git-checkout-views.mts';
+import { gitCheckout } from '../test-support/git-checkout-views.mts';
+import { nestedCheckout } from '../../../../../core/diff/git/test-support/git-checkout.mts';
 import { kotlinProjects } from '../test-support/kotlin-project.mts';
 import {
-  isolatedWorkspace as untypedIsolatedWorkspace,
-  mirroredWorkspace as untypedMirroredWorkspace,
-  projectEditorconfigs as untypedProjectEditorconfigs,
+  isolatedWorkspace,
+  mirroredWorkspace,
+  projectEditorconfigs,
 } from './editorconfig-mirror.mts';
-
-type Editorconfig = { path: string; text: string };
-type Workspace = { offset: string; editorconfigs: Editorconfig[] };
-
-const projectEditorconfigs: (policyRoot: string) => Workspace & { files: string[] } =
-  untypedProjectEditorconfigs;
-const isolatedWorkspace: () => Workspace = untypedIsolatedWorkspace;
-const mirroredWorkspace: (found: Workspace) => Workspace = untypedMirroredWorkspace;
 
 const { project, remove } = kotlinProjects();
 

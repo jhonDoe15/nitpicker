@@ -2,10 +2,11 @@
 //! `0..=length`, `substring(begin, end)` and `subSequence(begin, end)` `0..=length` for the begin and
 //! `begin..=length` for the end (`0..=length` when the begin is unknown), on a receiver written as `String`. The
 //! message names the called method, or the file and line when the range is empty; placed on the called method.
+use crate::java::helpers::arguments;
 use super::super::super::Context;
 use super::super::super::idioms::called;
 use super::super::super::idioms::encoding::written_owner;
-use super::super::calls::randoms::{arguments, call_line};
+use super::super::calls::randoms::call_line;
 use super::super::found::Findings;
 use super::super::numbers::source::called_place;
 use super::known::{Known, units};

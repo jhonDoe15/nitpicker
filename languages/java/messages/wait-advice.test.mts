@@ -6,8 +6,6 @@ import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { defined } from '../builds/test-support/defined.mts';
 import { temporaryProjectMaker } from '../../../core/test-support/temporary-roots.mts';
 
-const hintFor: (rule: string, path: string) => string = exceptionHint;
-
 const sleep = {
   tool: 'pmd',
   rule: FIXED_SLEEP_RULE,
@@ -47,7 +45,7 @@ describe('withWaitAdvice', () => {
     );
     expect(advised?.message).toBe(AWAITILITY_ADVICE);
     expect(applyRuleMessages([defined(advised)])[0]?.message).toBe(
-      `${defined(advised).message} ${hintFor('pmd/FixedSleepInTest', sleep.path)}`,
+      `${defined(advised).message} ${exceptionHint('pmd/FixedSleepInTest', sleep.path)}`,
     );
     expect(untouched).toBe(other);
   });

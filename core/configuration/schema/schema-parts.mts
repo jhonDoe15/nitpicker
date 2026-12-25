@@ -1,6 +1,7 @@
 import { DRIVE_LETTER, GLOB_CHARACTER, PARENT_SEGMENT } from '../../../shared/config.mts';
 import { GLOB_PROBLEMS } from '../../../shared/globs/glob-problems.mts';
-import { toolsOf, type SchemaTable } from '../views/schema-views.mts';
+import type { SchemaTable } from '../views/schema-views.mts';
+import { toolsOf } from '../../../shared/exceptions/rule-tools.mts';
 
 export type JsonSchema = { readonly [keyword: string]: unknown };
 

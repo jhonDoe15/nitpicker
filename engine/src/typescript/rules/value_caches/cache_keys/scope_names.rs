@@ -37,16 +37,6 @@ pub fn identifiers_in(node: Node) -> Vec<Node> {
         .collect()
 }
 
-/// `isFunctionNode`.
-pub fn is_function_node(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
-
-/// `enclosingFunction`.
-pub fn enclosing_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function_node(*ancestor))
-}
-
 /// `scopeContains(getScope(function), variable.scope)`: the variable lives in the function's scope or one inside it.
 pub fn within_function(scopes: &Scopes, function: Node, symbol: SymbolId) -> bool {
     let defs = scopes.defs(symbol);
@@ -57,11 +47,6 @@ pub fn within_function(scopes: &Scopes, function: Node, symbol: SymbolId) -> boo
         }
         None => defs.first().is_some_and(|definition| function.contains(definition.name)),
     }
-}
-
-/// `isBareCallee`.
-pub fn is_bare_callee(identifier: Node) -> bool {
-    identifier.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(identifier))
 }
 
 /// `isCalleeUse`.

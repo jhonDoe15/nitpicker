@@ -1,15 +1,10 @@
 import ast
 
 from checks.common import finding
-from forwarding.resolve import (
-    enclosing_class,
-    find_method,
-    parameter_names,
-    resolve,
-    resolve_class,
-)
+from forwarding.resolve import find_method, parameter_names, resolve, resolve_class
+from nodes.enclosing import enclosing_class
+from nodes.names import mentions
 from reach.flow import walk_scope
-from signatures.copies import mentions
 from signatures.annotations import FUNCTION_TYPES, qualified_name
 
 RULE = "parameter-not-forwarded"

@@ -1,9 +1,11 @@
 import ast
 
 from checks.common import dotted_name, finding
+from nodes.enclosing import enclosing_class
+from nodes.values import unwrap_await
 from security.resolve.booleans import is_none
 from security.resolve.calls import PARTIALS, argument, effective_calls
-from security.resolve.scopes import enclosing_class, values_of, where_of
+from security.resolve.scopes import values_of, where_of
 from security.support import exempt
 from security.timeouts.check import MISSING, NONE, timeout_state
 
@@ -42,12 +44,8 @@ WAIT_FOR = {"asyncio.wait_for": 1, "asyncio.wait": None}
 DELAY_KEYWORDS = {"delay", "when", "seconds", "deadline"}
 
 
-def unwrapped(node):
-    return node.value if isinstance(node, ast.Await) else node
-
-
 def factory_name(node, where):
-    node = unwrapped(node)
+    node = unwrap_await(node)
     if isinstance(node, ast.Call):
         return dotted_name(node.func, where.context.aliases)
     return None

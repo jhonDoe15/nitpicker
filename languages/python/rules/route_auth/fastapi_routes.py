@@ -3,14 +3,8 @@ import ast
 from boundary.type_aliases import alias_statements
 from checks.common import dotted_name, walk_statements
 from contracts.web import annotated_injection, is_injector, parameters_with_defaults
-from route_auth.common import (
-    Handler,
-    is_auth_name,
-    is_public,
-    keyword_value,
-    last_name,
-    string_value,
-)
+from nodes.values import keyword_value
+from route_auth.common import Handler, is_auth_name, is_public, last_name, string_value
 
 ROUTE_METHODS = {"get", "post", "put", "patch", "delete", "api_route", "websocket"}
 ROUTERS = {"fastapi.FastAPI", "fastapi.APIRouter"}

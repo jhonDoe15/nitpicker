@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { importLinterCompleted, ingestImportLinter } from './typed/ingest-views.mts';
+import { importLinterCompleted, ingestImportLinter } from './import-linter.mts';
 
 const fixture = (name: string): string =>
   readFileSync(path.join(import.meta.dirname, 'fixtures', name), 'utf8');

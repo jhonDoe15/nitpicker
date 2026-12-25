@@ -1,13 +1,9 @@
 import ast
 
 from checks.common import dotted_name, finding, own_nodes
-from security.resolve.scopes import (
-    definition,
-    enclosing_class,
-    imported_where,
-    module_where,
-    where_of,
-)
+from nodes.enclosing import enclosing_class
+from nodes.functions import is_generator
+from security.resolve.scopes import definition, imported_where, module_where, where_of
 from security.support import exempt
 from waits.sinks.labels import direct_label, reached_label
 
@@ -26,10 +22,6 @@ def plain(function):
         isinstance(item, ast.Name) and item.id in PLAIN_DECORATORS
         for item in function.decorator_list
     )
-
-
-def is_generator(function):
-    return any(isinstance(node, (ast.Yield, ast.YieldFrom)) for node in own_nodes(function))
 
 
 def local_names(function):

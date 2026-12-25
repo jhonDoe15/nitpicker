@@ -4,10 +4,8 @@ import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { readDefault, temporaryProject } from '../layout/test-support/layout-config-loading.mts';
-import {
-  resolveLayoutFor,
-  tsconfigTransform as layoutTransformFor,
-} from '../layout/test-support/layout-views.mts';
+import { tsconfigTransform as layoutTransformFor } from '../layout/test-support/layout-views.mts';
+import { resolveLayoutFor } from '../layout.mts';
 
 describe('explicit TypeScript project config', () => {
   it.each(['tsconfig.quality.json', 'tsconfig.stryker.json'])(

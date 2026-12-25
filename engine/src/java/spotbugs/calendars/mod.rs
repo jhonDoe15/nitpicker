@@ -14,12 +14,12 @@
 //!   block are left out. Once per method, field and called method with its parameter types (named by the class it
 //!   is called on when that is a class of the run, else by the class declaring it). The place is the field's name
 //!   after the class of the calling method, shown after the class that declares it.
+use crate::java::helpers::{class_body, declarators, has_modifier};
 use super::idioms::{Compiled, compiled};
 use super::dumb::numbers::stores::{local, stores};
 use super::taint::lines;
 use super::{Context, fields, names};
 use crate::engine::source::{ancestor, children, named_children, walk};
-use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -51,14 +51,10 @@ fn unsafe_type(context: &Context, kind: &Type) -> Option<&'static str> {
     index.is_subtype_seen(&name, CALENDAR).then_some(CALENDAR)
 }
 
-fn body_of(class: Node) -> Option<Node> {
-    class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
-}
-
 /// Whether SpotBugs takes the class for code run by many threads: it has a `synchronized` method or block, or a
 /// `volatile` field. Classes declared inside count on their own.
 fn threaded(context: &Context, class: Node) -> bool {
-    let Some(body) = body_of(class) else { return false };
+    let Some(body) = class_body(class) else { return false };
     let mut found = false;
     let mut pending = vec![body];
     while let Some(node) = pending.pop() {
@@ -83,7 +79,7 @@ fn threaded(context: &Context, class: Node) -> bool {
 }
 
 fn static_fields(context: &Context, own: &str, class: Node, threaded: bool) {
-    let Some(body) = body_of(class) else { return };
+    let Some(body) = class_body(class) else { return };
     let interface = matches!(class.kind(), "interface_declaration" | "annotation_type_declaration");
     let binary = names::binary(context, own);
     for member in super::place::members(body).into_iter().filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration")) {

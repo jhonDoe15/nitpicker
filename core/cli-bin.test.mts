@@ -4,14 +4,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { projectUsageText } from './command/information/printed-information.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../shared/paths/checkout-module.mts';
 import { fieldAt } from '../scripts/json/fields.mts';
 import { parseJson, textOf } from '../shared/values/readers.mts';
 import { loadLanguages, DEFAULT_PRESET } from './languages/language-table.mts';
 
 await loadLanguages([DEFAULT_PRESET]);
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 const temporaryRoots: string[] = [];
 const binEntry = checkoutModulePath(path.join(import.meta.dirname, 'bin.mjs'));
 const manifest = parseJson(readFileSync(path.join(import.meta.dirname, '../package.json'), 'utf8'));

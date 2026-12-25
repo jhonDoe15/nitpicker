@@ -1,24 +1,20 @@
 //! VariableNameSameAsType, TypeParameterShadowing and ClassNamedLikeTypeParameter.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::helpers::{has_modifier, in_interface_or_annotation, simple_name};
 use super::fixes::Fix;
 use super::nodes::{class_position, name_position, token};
 use super::typevars::{rename, valid_name};
 use super::Context;
 use crate::engine::source::{children, named_children, parent};
-use crate::java::helpers::{has_modifier, in_interface_or_annotation};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
-fn simple(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
-}
-
 /// The type as `SuggestedFixes.prettyType` prints it without a state: simple names, `, ` between type arguments.
 fn pretty(kind: &Type) -> String {
     match kind {
-        Type::Class(name, arguments) if arguments.is_empty() => simple(name).to_string(),
-        Type::Class(name, arguments) => format!("{}<{}>", simple(name), arguments.iter().map(pretty).collect::<Vec<_>>().join(", ")),
+        Type::Class(name, arguments) if arguments.is_empty() => simple_name(name).to_string(),
+        Type::Class(name, arguments) => format!("{}<{}>", simple_name(name), arguments.iter().map(pretty).collect::<Vec<_>>().join(", ")),
         Type::Array(element) => format!("{}[]", pretty(element)),
         Type::Variable(name) => name.clone(),
         Type::Primitive(name) => (*name).to_string(),
@@ -93,7 +89,7 @@ fn inferred(context: &Context, name: Node) -> Option<(String, String)> {
         Binding::Field(kind, _, _) => Some(kind),
     })?;
     match &kind {
-        Type::Class(class, _) => Some((simple(class).to_string(), pretty(&kind))),
+        Type::Class(class, _) => Some((simple_name(class).to_string(), pretty(&kind))),
         Type::Array(_) => Some(("Array".to_string(), pretty(&kind))),
         _ => None,
     }
@@ -107,7 +103,7 @@ fn initializer_type(context: &Context, name: Node) -> Option<(String, String)> {
     }
     let kind = context.resolver.type_of(holder.child_by_field_name("value")?)?;
     match &kind {
-        Type::Class(class, _) => Some((simple(class).to_string(), pretty(&kind))),
+        Type::Class(class, _) => Some((simple_name(class).to_string(), pretty(&kind))),
         Type::Array(_) => Some(("Array".to_string(), pretty(&kind))),
         _ => None,
     }

@@ -2,6 +2,7 @@ import ast
 
 from checks.common import walk_statements
 from kinds.receivers import located_callee
+from nodes.names import is_name
 from orm.origins import EVERYTHING, FORWARD
 
 MAX_DEPTH = 3
@@ -61,10 +62,6 @@ def lazy_accesses(variable, body, origin, parents):
     return found
 
 
-def is_variable(node, variable):
-    return isinstance(node, ast.Name) and node.id == variable
-
-
 def is_static(function):
     return any(
         isinstance(d, ast.Name) and d.id == "staticmethod"
@@ -87,11 +84,11 @@ def bound_parameter(call, function, variable):
     for index, argument in enumerate(call.args):
         if isinstance(argument, ast.Starred):
             return None
-        if is_variable(argument, variable):
+        if is_name(argument, variable):
             return positional[index] if index < len(positional) else None
     names = set(positional) | {a.arg for a in function.args.kwonlyargs}
     for keyword in call.keywords:
-        if keyword.arg in names and is_variable(keyword.value, variable):
+        if keyword.arg in names and is_name(keyword.value, variable):
             return keyword.arg
     return None
 
@@ -114,7 +111,7 @@ def passed_calls(variable, body, origin, context, depth, seen):
     calls = [n for n in walk_statements(body) if isinstance(n, ast.Call)]
     for call in sorted(calls, key=lambda n: (n.lineno, n.col_offset)):
         if not any(
-            is_variable(a, variable)
+            is_name(a, variable)
             for a in [*call.args, *(k.value for k in call.keywords)]
         ):
             continue

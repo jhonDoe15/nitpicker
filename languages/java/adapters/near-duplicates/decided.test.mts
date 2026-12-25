@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decidedConditionFindings } from './test-support/engine-views.mts';
+import { decidedConditionFindings } from '../../../../shared/rules/decided/decided-conditions.mts';
 import { inClass, useRuleViews } from './test-support/rule-views.mts';
 
 const { decided, unitsOf } = useRuleViews();

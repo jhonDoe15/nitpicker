@@ -1,12 +1,10 @@
 import type { FixFile, FixSettings, FixStep } from '../../../../core/fix/typed/fix-types.mts';
-import {
-  fixerError,
-  formatNotes,
-  readBytes,
-  withFixedLineEndingsOf,
-  writeTexts,
-  type Bytes,
-} from '../../../../core/fix/typed/views/fix-views.mts';
+import type { Bytes } from '../../../../core/fix/typed/command-types.mts';
+import { fixerError } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
+import { formatNotes } from '../../../../core/fix/tool-steps/fix-notes.mts';
+import { readBytes } from '../../../../core/fix/tool-steps/fix-files.mts';
+import { withFixedLineEndingsOf } from '../../../../core/fix/tool-steps/rewrite/line-endings.mts';
+import { writeTexts } from '../../../../core/fix/engine/write-texts.mts';
 import type { Layout } from '../typed/fix-views.mts';
 import { planCodeFixes } from './plan-code-fixes.mts';
 

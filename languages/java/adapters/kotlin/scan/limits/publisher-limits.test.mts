@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
 import { reactorBlocksWithoutTimeout } from '../futures/unbounded-waits.mts';
 
 const HEAD = ['import reactor.core.publisher.Mono', '', 'class Prices(val client: WebClient) {'];

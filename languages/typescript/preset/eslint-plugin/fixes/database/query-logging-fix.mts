@@ -9,7 +9,8 @@ import {
 } from '../../rules/database/orm/orm-modules.mts';
 import { factoryCall, isEnvRead } from '../../rules/database/orm/orm-options.mts';
 import { unwrapped } from '../../rules/security/security-values.mts';
-import { depthFirst, nodeChildren } from '../../rules/typed/node-views.mts';
+import { nodeChildren } from '../../rules/typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { appendingArgument } from '../support/calls.mts';
 import { addingProperty, isPlainObject, keyName } from '../support/objects.mts';
 import { hasCommentIn, replacing, type FixPlan } from '../support/ranges.mts';

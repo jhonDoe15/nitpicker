@@ -11,18 +11,18 @@ import type {
 import { aliases } from '../imports/import-aliases.mts';
 import { entryOf } from '../imports/typed/import-rule-types.mts';
 import { classesReportOf } from './typed/classes-report-reader.mts';
-import {
-  classLimitFindings,
-  folderDepthFindings,
-  type ClassLimitOptions,
-  type DepthEntry,
-  type DepthOptions,
-  type Depths,
-  type Hierarchy,
-  type InheritanceDepth,
-  type Resolve,
-  type SettleContext,
-  type SizeFinding,
+import { classLimitFindings } from '../../../../shared/rules/size/class-limits.mts';
+import { folderDepthFindings } from '../../../../shared/rules/size/folder-depth.mts';
+import type {
+  ClassLimitOptions,
+  DepthEntry,
+  DepthOptions,
+  Depths,
+  Hierarchy,
+  InheritanceDepth,
+  Resolve,
+  SettleContext,
+  SizeFinding,
 } from './typed/size-types.mts';
 import { largest, addToGroup } from '../../../../shared/lists/lists.mts';
 

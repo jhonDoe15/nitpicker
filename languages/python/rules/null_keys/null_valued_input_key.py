@@ -1,9 +1,9 @@
 import ast
 
 from checks.common import finding, functions_of, own_nodes, shown
+from nodes.values import is_none
 from null_keys.guards import assigned_name, is_number, membership_reads, name_handled
 from null_keys.inputs import input_names, is_source
-from review.common import is_none
 
 RULE = "null-valued-input-key"
 GUARDED = True

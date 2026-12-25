@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failureMessagesFor } from '../failure-messages/test-support/typed/lint-fixture.mts';
+import { failureMessagesFor } from '../failure-messages/test-support/harness.mts';
 import { defaultResolvedLayout } from '../layout.mts';
 import { restrictedSyntaxFor, strictSyntaxConfig, strictSyntaxConfigFor } from './strict.mts';
 

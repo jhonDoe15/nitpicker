@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  file,
-  fn,
-  importOf,
-  property,
-  type Loose,
-} from '../../../spring/test-support/spring-test-facts.mts';
+import { file, fn, importOf, property, type Loose } from '../../../test-support/loose-facts.mts';
 import { fanOutFindings, fanOutMessage } from '../fan-out.mts';
 import { fixtureProject } from '../test-support/fan-out-support.mts';
 import { isFixed } from '../sites.mts';

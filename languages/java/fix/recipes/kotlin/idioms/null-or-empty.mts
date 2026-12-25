@@ -1,6 +1,6 @@
 import { leftIsolated, rightIsolated } from '../shared/boundaries.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { escapeRegExp } from '../shared/kotlin-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type { KotlinFound, ScannedKotlin } from '../shared/kotlin-scan.mts';
 
 const CHAIN = String.raw`[A-Za-z_]\w*(?:(?:\?\.|\.)[A-Za-z_]\w*)*`;

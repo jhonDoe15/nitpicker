@@ -1,10 +1,6 @@
-import {
-  findingFactory,
-  scope,
-  sourceFile,
-  springFindings,
-  type Loose,
-} from '../../../test-support/spring-test-facts.mts';
+import { findingFactory } from '../../../../finding/review-finding.mts';
+import { scope, sourceFile, springFindings } from '../../../test-support/spring-test-facts.mts';
+import type { Loose } from '../../../../test-support/loose-facts.mts';
 
 export function annotation(type: string, ...texts: string[]): Loose {
   return { name: type, type, arguments: texts.map((text) => ({ text })) };

@@ -4,14 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
 import {
   MUTATION_SCOPE_OPTION,
-  mutationScopeArguments as untypedMutationScopeArguments,
-  parseMutationScope as untypedParseMutationScope,
+  mutationScopeArguments,
+  parseMutationScope,
 } from '../tooling/runner-arguments.mts';
 import { isInMutationScope, outsideScopePatterns, scopedProjectFiles } from './mutation-scope.mts';
-
-const parseMutationScope: (text: string | undefined) => unknown = untypedParseMutationScope;
-const mutationScopeArguments: (scope: string[] | undefined) => string[] =
-  untypedMutationScopeArguments;
 
 const { createGitRepository } = useGitFixtures();
 

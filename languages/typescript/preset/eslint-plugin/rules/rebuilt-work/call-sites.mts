@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { referencesOf, type SourceContext } from '../analysis/constant-resolution.mts';
 import { innermostRepeat } from '../repeated-work/support/loop-invariance.mts';
-import { depthFirst, functionBinding, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { functionBinding, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import type { FunctionNode } from '../typed/syntax-views.mts';
 
 const MANY_CALLS = 3;

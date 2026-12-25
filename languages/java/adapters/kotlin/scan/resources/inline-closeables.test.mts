@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { unclosedInlineResources as untypedUnclosedInlineResources } from './inline-closeables.mts';
-
-const unclosedInlineResources: Check<Subjected> = untypedUnclosedInlineResources;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { unclosedInlineResources } from './inline-closeables.mts';
 
 function found(source: string) {
   const scanned = scanKotlinSource(source);

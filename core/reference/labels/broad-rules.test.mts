@@ -6,10 +6,8 @@ import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers
 
 type Entry = { readonly id: string; readonly labels: readonly string[]; readonly tier: string };
 
-const links: () => { index(): unknown } = referenceLinks;
-
 function entriesOf(): Entry[] {
-  return listOf(fieldOf(links().index(), 'entries')).map((entry) => ({
+  return listOf(fieldOf(referenceLinks().index(), 'entries')).map((entry) => ({
     id: textOf(fieldOf(entry, 'id')),
     labels: textsOf(fieldOf(entry, 'labels')),
     tier: textOf(fieldOf(entry, 'tier') ?? ''),

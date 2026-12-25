@@ -1,5 +1,5 @@
 import type { TSESLint } from '@typescript-eslint/utils';
-import { resolveTestTimeouts as untypedResolveTestTimeouts } from '../../../../../../../../shared/test-timeouts/resolve.mts';
+import { resolveTestTimeouts } from '../../../../../../../../shared/test-timeouts/resolve.mts';
 import { fieldsOf } from '../../../../../../../../shared/values/readers.mts';
 
 export type TimeoutLimits = {
@@ -8,11 +8,6 @@ export type TimeoutLimits = {
 };
 
 type Policy = Readonly<Record<string, unknown>>;
-
-const resolveTestTimeouts: (
-  policy: Policy,
-  subject: { readonly file: string; readonly language: string; readonly integration: boolean },
-) => TimeoutLimits = untypedResolveTestTimeouts;
 
 export function timeoutPolicy(settings: TSESLint.SharedConfigurationSettings): Policy {
   const configured = settings['nitpickerTestTimeoutPolicy'];

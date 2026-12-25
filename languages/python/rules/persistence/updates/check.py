@@ -1,32 +1,23 @@
 import ast
 
 from checks.common import finding
-from persistence.memory.check import enclosing, is_known, is_skipped
+from nodes.enclosing import enclosing, following
+from nodes.names import name_loads
+from persistence.memory.check import is_known, is_skipped
 from persistence.updates.hooks import has_hooks
-from persistence.updates.rows import DJANGO, rows_of
 from persistence.updates.loops import (
     assignment_of,
     calls_after,
     commits,
     fixed_assignments,
-    reads,
     saves_back,
 )
+from persistence.updates.rows import DJANGO, rows_of
 
 RULE = "in-memory-update"
 GUARDED = True
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 DJANGO_READS = 2
-BLOCKS = ("body", "orelse", "finalbody")
-
-
-def following(loop, context):
-    parent = context.parents.get(id(loop))
-    for name in BLOCKS:
-        block = getattr(parent, name, None)
-        if isinstance(block, list) and loop in block:
-            return block[block.index(loop) + 1 :]
-    return []
 
 
 def source_of(loop, function):
@@ -39,9 +30,9 @@ def written_back(shape, name, tail, function):
     calls = calls_after(tail)
     if shape == DJANGO:
         saved = saves_back(calls, name)
-        return saved is not None and len(reads(function, name)) == DJANGO_READS
+        return saved is not None and len(name_loads(function, name)) == DJANGO_READS
     return commits(calls) is not None and (
-        name is None or len(reads(function, name)) == 1
+        name is None or len(name_loads(function, name)) == 1
     )
 
 
@@ -54,7 +45,7 @@ def loop_finding(loop, function, context):
     result, shape = found
     if shape == DJANGO and name is None:
         return None
-    if not written_back(shape, name, following(loop, context), function):
+    if not written_back(shape, name, following(loop, context.parents), function):
         return None
     if not is_known(context, result.model, set(fields)) or has_hooks(
         context, result.model

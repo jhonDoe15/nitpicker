@@ -12,7 +12,7 @@ import {
   runOnRunHost,
 } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
-import { resolveHeadPolicy } from '../typed/head-policy-views.mts';
+import { resolveHeadPolicy } from '../../../preset/head-policy.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
 import { realDirectoryMaker } from '../../test-support/temporary-roots.mts';
 import { type CruiseReport, loadDependencyGraph } from '../project-dependency-graph.mts';

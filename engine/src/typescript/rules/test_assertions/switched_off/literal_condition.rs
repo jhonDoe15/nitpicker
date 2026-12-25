@@ -1,6 +1,8 @@
 //! `literal-condition.mts`: whether a condition folds to a value without running the code, with JavaScript's
 //! own conversions, so that `skipIf(1 + 1 === 2)` counts as fixed.
+use crate::typescript::rules::support::static_value::coerce::radix_number;
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::strings::is_space;
 use oxc_syntax::number::ToJsString;
 
 const MAX_DEPTH: usize = 40;
@@ -21,17 +23,6 @@ fn truthy(value: &Js) -> bool {
         Js::Number(number) => *number != 0.0 && !number.is_nan(),
         Js::Text(text) => !text.is_empty(),
     }
-}
-
-fn is_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
-fn radix_number(digits: &str, radix: u32) -> f64 {
-    if digits.is_empty() || !digits.chars().all(|digit| digit.is_digit(radix)) {
-        return f64::NAN;
-    }
-    digits.chars().fold(0.0, |value, digit| value * f64::from(radix) + f64::from(digit.to_digit(radix).unwrap_or(0)))
 }
 
 fn is_decimal(text: &str) -> bool {

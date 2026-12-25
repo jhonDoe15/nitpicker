@@ -1,5 +1,6 @@
 //! `shared/rules/queries/sql-order.mts`: the pages (`limit`, `offset`, `fetch first`) and `array_agg`/`json_agg`
 //! lists of an SQL text that no `order by` fixes the order of, scope by parenthesised scope.
+use crate::typescript::strings::is_space;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -63,10 +64,6 @@ static VALUE_BEFORE: LazyLock<Regex> =
 static FUNCTION_NAME: LazyLock<Regex> = LazyLock::new(|| pattern(r"([0-9A-Za-z_$]+){s}*$"));
 static SPACES: LazyLock<Regex> = LazyLock::new(|| pattern("{s}+"));
 
-fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 fn masked(text: &str) -> String {
     MASKED.replace_all(text, |found: &regex::Captures| match &found[0] {
         "\"id\"" | "`id`" => "id",
@@ -117,7 +114,7 @@ fn selection_of(text: &str) -> Option<&str> {
 }
 
 fn is_constant_selection(text: &str) -> bool {
-    let items: Vec<&str> = selection_of(text).map(|selection| selection.split(',').map(|item| item.trim_matches(is_js_space)).collect()).unwrap_or_default();
+    let items: Vec<&str> = selection_of(text).map(|selection| selection.split(',').map(|item| item.trim_matches(is_space)).collect()).unwrap_or_default();
     !items.is_empty() && items.iter().all(|item| CONSTANT_ITEM.is_match(item))
 }
 
@@ -160,7 +157,7 @@ fn top(stack: &mut [Scope]) -> &mut Scope {
 }
 
 fn add_dynamic(scope: &mut Scope, nested: bool) {
-    let value = VALUE_BEFORE.is_match(&scope.text) || (nested && scope.text.trim_matches(is_js_space).is_empty());
+    let value = VALUE_BEFORE.is_match(&scope.text) || (nested && scope.text.trim_matches(is_space).is_empty());
     scope.opaque = scope.opaque || !value;
     scope.text.push(DYNAMIC);
 }

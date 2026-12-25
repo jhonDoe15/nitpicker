@@ -1,9 +1,5 @@
 import type { ExplainedCycle } from '../../../../../shared/graph/explained-cycles.mts';
-import type {
-  ImportEdge,
-  ImportStatement,
-  PythonModule,
-} from '../../analysis/typed/python-graph-types.mts';
+import type { PythonModule } from '../../analysis/typed/python-graph-types.mts';
 
 export type ModuleIndex = ReadonlyMap<string, PythonModule>;
 
@@ -25,13 +21,3 @@ export function entryOf(byName: ModuleIndex, name: string): PythonModule {
   }
   return entry;
 }
-
-export type ImportEdges = (
-  modules: readonly PythonModule[],
-  imports: Readonly<Record<string, readonly ImportStatement[]>>,
-) => ImportEdge[];
-
-export type StronglyConnected = (
-  nodes: readonly string[],
-  edges: readonly { readonly source: string; readonly target: string }[],
-) => string[][];

@@ -1,5 +1,5 @@
 import type { RecordedCall } from './fake-call.mts';
-import type { ToolContext, ToolContextOptions } from './tool-context.mts';
+import type { ToolContext, ToolContextOptions } from '../../typed/context/tool-context-types.mts';
 
 export type Files = Readonly<Record<string, string>>;
 export type ContextExtras = Omit<

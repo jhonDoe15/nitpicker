@@ -1,12 +1,13 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { stylesheetSpecifier as untypedStylesheetSpecifier } from '../../../layout.mts';
+import { stylesheetSpecifier } from '../../../layout.mts';
 import { SYNC_API_MODULES } from '../analysis/node/node-sync-modules.mts';
 import {
   importedCalleeName,
   moduleBindings,
   type ModuleBindings,
 } from '../analysis/subprocess-calls.mts';
-import { ancestorsOf, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
 import { isConstantExport, isMemberDefinition } from './definitions/member-definitions.mts';
 import { guardedByMain, isMainGuard } from './entry/main-guard.mts';
@@ -21,8 +22,6 @@ type MessageIds =
   | 'importTimeEffect';
 type Options = readonly [Readonly<Record<string, unknown>>?];
 type CallLike = TSESTree.NewExpression | TSESTree.CallExpression;
-
-const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
 const SYNC_MODULES = new Set(SYNC_API_MODULES);
 

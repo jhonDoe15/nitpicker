@@ -1,9 +1,5 @@
-import {
-  escapeRegExp as untypedEscapeRegExp,
-  globToRegExpSource,
-} from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp, globToRegExpSource } from '../../../../../shared/paths/glob.mts';
 
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 const PATH = '[^*?{}[\\]\\\\]+';
 const SEGMENT = '[^*?{}[\\]\\\\/]+';
 const SHAPES: readonly (readonly [RegExp, (alternatives: string) => string])[] = [

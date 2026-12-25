@@ -1,15 +1,15 @@
 import ast
 
+from nodes.values import unwrap_await
 from persistence.memory.results import (
     MAPPING,
-    QueryResult,
     ROWS,
+    QueryResult,
     django_result,
     executed_model,
     is_session_like,
     query_result,
     statement_model,
-    unawaited,
 )
 
 DJANGO, SQLALCHEMY = "django", "sqlalchemy"
@@ -28,7 +28,7 @@ def selects_columns(node):
 
 
 def rows_of(node, context):
-    node = unawaited(node)
+    node = unwrap_await(node)
     if selects_columns(node):
         return None
     if (
@@ -36,7 +36,7 @@ def rows_of(node, context):
         and getattr(node.func, "id", None) == "list"
         and len(node.args) == 1
     ):
-        node = unawaited(node.args[0])
+        node = unwrap_await(node.args[0])
     found = django_result(node)
     if found is not None:
         return (found, DJANGO) if found.kind != MAPPING else None

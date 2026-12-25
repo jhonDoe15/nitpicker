@@ -7,7 +7,6 @@ import {
   inventoryFields,
   keyParts,
   sitesOf,
-  writeTexts,
   type Change,
   type Counts,
   type Current,
@@ -19,6 +18,7 @@ import {
   type Site,
   type Untouched,
 } from './baseline-types.mts';
+import { writeTexts } from '../engine/write-texts.mts';
 
 const FIXED_LINE = /^(.+):\d+ (\S+) \([^)]*\)$/u;
 const INDENT = /^\{\r?\n([ \t]+)"/u;

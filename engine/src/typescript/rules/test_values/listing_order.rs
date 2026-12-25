@@ -1,5 +1,6 @@
 //! `no-listing-order-in-assertions`: a directory listing or glob result compared with an ordered list.
-use super::listing_calls::{ListingBindings, MOCKING_MODULES, is_listing_call, listing_bindings, mocks_listing, name_of};
+use crate::typescript::rules::support::nodes::name_of;
+use super::listing_calls::{ListingBindings, MOCKING_MODULES, is_listing_call, listing_bindings, mocks_listing};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;

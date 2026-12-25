@@ -1,4 +1,4 @@
-import { wordIn } from '../../../adapters/near-duplicates/jvm-views.mts';
+import { wordIn } from '../../../adapters/near-duplicates/word-in.mts';
 import { changedLines, hunkLines } from './hunk-edits.mts';
 import type { Hunk, HunkLine } from './unified-diff.mts';
 

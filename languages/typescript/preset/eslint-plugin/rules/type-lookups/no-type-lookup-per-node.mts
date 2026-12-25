@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { declaredName, isInnerLoopExit } from './lookup-sites.mts';
 import { filtersByOuterCollection } from './name-filters.mts';
 import { isSyntaxOnly, type TestScope } from './syntax-tests.mts';

@@ -1,5 +1,6 @@
-import { escapeRegExp } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { CallBefore, HelperInfo, HelperTarget, LookupItem } from './request-types.mts';
+
 const CONTROL_WORDS = new Set([
   'if',
   'for',

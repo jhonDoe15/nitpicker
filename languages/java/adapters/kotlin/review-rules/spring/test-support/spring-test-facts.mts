@@ -6,7 +6,7 @@ import {
   fieldsOf,
   parseJson,
 } from '../../../../../../../shared/values/readers.mts';
-import { findingFactory as untypedFindingFactory } from '../../finding/review-finding.mts';
+import { findingFactory } from '../../finding/review-finding.mts';
 import { springFindings as untypedSpringFindings } from '../spring-findings.mts';
 import { springViews as untypedSpringViews } from '../view/spring-view.mts';
 import { testMethod as baseTestMethod, type RuleFinding } from '../../test-support/facts.mts';
@@ -14,17 +14,6 @@ import { testMethod as baseTestMethod, type RuleFinding } from '../../test-suppo
 import { file as looseFile, type Loose } from '../../test-support/loose-facts.mts';
 import type { SpringFile } from '../typed/spring-facts.mts';
 import type { SpringView as TypedSpringView } from '../typed/spring-shapes.mts';
-
-export {
-  file,
-  fn,
-  importOf,
-  klass,
-  parameter,
-  property,
-  testFile,
-} from '../../test-support/loose-facts.mts';
-export type { Loose };
 
 export type SpringView = {
   file: { file: string; invocations: { line: number; scope: number }[] };
@@ -37,8 +26,6 @@ type ViewInput = {
   projectRoot: string;
   javaRoots: string[];
 };
-
-export const findingFactory: () => unknown = untypedFindingFactory;
 
 function isFinding(value: unknown): value is RuleFinding {
   return typeof value === 'object' && value !== null && 'rule' in value && 'symbol' in value;

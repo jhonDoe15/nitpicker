@@ -1,5 +1,5 @@
 import { structureFindings } from '../../../../../shared/function-reports/structure-report.mts';
-import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
+import { sharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
 import {
   hasGeneratorHeader,
   hasGeneratorMarker,
@@ -21,11 +21,6 @@ const STRUCTURE_HINTS = {
   parameters:
     'Group related parameters into a struct, or pass an options struct; `self` does not count.',
 };
-
-const sharedFactFindings: (
-  facts: unknown,
-  options: Readonly<Record<string, unknown>>,
-) => FindingRow[] = untypedSharedFactFindings;
 
 /**
  * The function limits of the Rust production sources (`function-lines-limit`,

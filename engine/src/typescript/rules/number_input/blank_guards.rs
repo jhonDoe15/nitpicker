@@ -3,6 +3,7 @@
 use crate::typescript::rules::signatures::{Scope, is_function, name_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::strings::is_space;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -23,12 +24,8 @@ static SHAPES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     .collect()
 });
 
-pub fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 pub fn is_blank_text(text: &str) -> bool {
-    text.chars().all(is_js_space)
+    text.chars().all(is_space)
 }
 
 pub fn has_input_shape(text: &str) -> bool {

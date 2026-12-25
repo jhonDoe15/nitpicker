@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resultSlipFindings } from '../../test-support/engine-views.mts';
+import { resultSlipFindings } from '../../../../../../shared/rules/slips/slip-findings.mts';
 import { useUnits } from '../../test-support/rule-views.mts';
 import { present } from '../../tree/nodes.mts';
 

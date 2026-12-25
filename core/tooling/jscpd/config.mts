@@ -4,7 +4,7 @@ import path from 'node:path';
 import { isRealPathInside } from '../../../shared/conventions/read-inside.mts';
 import {
   JSCPD_PROJECT_FILE,
-  missingProjectConfig as untypedMissingProjectConfig,
+  missingProjectConfig,
 } from '../../../shared/conventions/tool-precedence.mts';
 import { readHeadPolicyFile } from '../../../shared/head-policy.mts';
 import {
@@ -16,8 +16,6 @@ import {
   parseJson,
   messageOf,
 } from '../../../shared/values/readers.mts';
-
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
 
 type ProjectKey =
   | 'minTokens'

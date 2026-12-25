@@ -1,6 +1,6 @@
 import {
-  createGitTemplate as untypedCreateGitTemplate,
-  copyGitTemplate as untypedCopyGitTemplate,
+  createGitTemplate,
+  copyGitTemplate,
 } from '../../../core/diff/git/test-support/git-repository.mts';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -9,28 +9,16 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runCli } from '../../../core/cli.mts';
 import { maskedDiagnostics } from '../../../core/diff/reporting/test-support/output-expectations.mts';
-import { withDefaultAnalyzerParallelism as untypedParallelism } from '../../../core/diff/execution/test-support/analyzer-parallelism.mts';
+import { withDefaultAnalyzerParallelism } from '../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import { type AnalyzerRun, runAnalyzers } from '../../../core/diff/execution/run-analyzers.mts';
 import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
 import { applyLayout, configuredAnalyzers } from '../preset/diff/configured-analyzers.mts';
 import type { PackageAnalyzer } from '../preset/diff/typed/analyzer-types.mts';
-import {
-  type ResolvedHeadPolicy,
-  resolveHeadPolicy,
-} from './dependency-graph/typed/head-policy-views.mts';
-import { withHeadPolicyFileAsync as untypedWithHeadPolicyFileAsync } from '../preset/head-policy.mts';
+import type { ResolvedHeadPolicy } from './dependency-graph/typed/head-policy-views.mts';
+import { withHeadPolicyFileAsync, resolveHeadPolicy } from '../preset/head-policy.mts';
 import { environmentWithoutGit } from '../../../shared/test-support/environment/git-free-environment.mts';
 
 type PresetAnalyzer = PackageAnalyzer;
-
-const withHeadPolicyFileAsync: <T>(
-  policy: ResolvedHeadPolicy,
-  operation: (policyFile: string) => Promise<T>,
-) => Promise<T> = untypedWithHeadPolicyFileAsync;
-
-const createGitTemplate: () => string = untypedCreateGitTemplate;
-const copyGitTemplate: (template: string, root: string) => void = untypedCopyGitTemplate;
-const withDefaultAnalyzerParallelism: <T>(run: () => Promise<T>) => Promise<T> = untypedParallelism;
 
 const packageAnalyzers = configuredAnalyzers({});
 // Every runner and tool is pointed at a project whose sources live in `lib/` and whose tests live

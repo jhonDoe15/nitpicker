@@ -1,7 +1,8 @@
 //! AutoValueFinalMethods and AutoValueImmutableFields: checks on the methods of `@AutoValue` classes.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
-use super::equals_methods::{equals_declaration, formals, hash_code_declaration, is_public, name_of};
+use super::equals_methods::{equals_declaration, formals, hash_code_declaration, is_public};
 use super::fix_helpers::add_modifiers;
 use super::fixes::Fix;
 use super::members::members;
@@ -30,7 +31,7 @@ fn is_abstract(method: Node) -> bool {
 }
 
 fn to_string_declaration(context: &Context, method: Node) -> bool {
-    name_of(context, method) == "toString"
+    name_text(context, method) == "toString"
         && is_public(method)
         && formals(method).is_empty()
         && method.child_by_field_name("type").and_then(|kind| context.resolver.written(kind, true)).is_some_and(|kind| kind.erased() == Type::class("java.lang.String"))
@@ -56,7 +57,7 @@ pub fn auto_value_final_methods(context: &Context, class: Node) {
     for method in &candidates {
         fix = add_modifiers(fix, *method, &["final"]);
     }
-    let names: Vec<&str> = candidates.iter().map(|method| name_of(context, *method)).collect();
+    let names: Vec<&str> = candidates.iter().map(|method| name_text(context, *method)).collect();
     let message = format!("Make {} final in AutoValue classes, so it is clear to readers that AutoValue is not overriding them", names.join(", "));
     context.report_fixed("AutoValueFinalMethods", *first, name_position(*first), &message, &[fix]);
 }

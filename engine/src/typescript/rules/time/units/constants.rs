@@ -1,10 +1,11 @@
 //! `analysis/constant-resolution.mts`: constants, constant numbers and local functions, resolved through scopes.
+use crate::typescript::rules::fan_out::resolve::numeric_value;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 
 const MAX_RESOLVE_DEPTH: usize = 8;
 const TYPE_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
-const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 
 pub struct Env<'a, 's> {
     pub scopes: &'s Scopes<'a, 's>,
@@ -62,10 +63,6 @@ pub fn resolve_constant<'a, 's>(env: Env<'a, 's>, node: Option<Node<'s>>, depth:
     chain.last().copied().flatten()
 }
 
-pub fn is_function_node(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
-
 /// The function an identifier names: a function declaration, or a `const` holding a function.
 pub fn resolve_function<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> Option<Node<'s>> {
     if !node.is("Identifier") {
@@ -76,7 +73,7 @@ pub fn resolve_function<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> Option<Node
         return Some(definition.node);
     }
     if is_const(&definition) {
-        return definition.node.node("init").filter(|init| is_function_node(*init));
+        return definition.node.node("init").filter(|init| is_function(*init));
     }
     None
 }
@@ -97,34 +94,6 @@ fn operand_nodes<'s>(node: Option<Node<'s>>) -> Vec<Node<'s>> {
         return node.node("left").into_iter().chain(node.node("right")).collect();
     }
     Vec::new()
-}
-
-fn numeric_value(node: Option<Node>, operands: &[Option<f64>]) -> Option<f64> {
-    let node = node?;
-    if node.is("Literal")
-        && let Value::Number(value) = node.get("value")
-    {
-        return Some(value);
-    }
-    let numbers: Vec<f64> = operands.iter().flatten().copied().collect();
-    let left = *numbers.first()?;
-    if numbers.len() < operands.len() {
-        return None;
-    }
-    if node.is("UnaryExpression") {
-        return Some(if node.text("operator").as_deref() == Some("-") { -left } else { left });
-    }
-    let right = *numbers.get(1)?;
-    if !node.is("BinaryExpression") {
-        return None;
-    }
-    match node.text("operator").as_deref() {
-        Some("*") => Some(left * right),
-        Some("+") => Some(left + right),
-        Some("-") => Some(left - right),
-        Some("/") => Some(left / right),
-        _ => None,
-    }
 }
 
 pub fn constant_number<'a, 's>(env: Env<'a, 's>, node: Option<Node<'s>>) -> Option<f64> {

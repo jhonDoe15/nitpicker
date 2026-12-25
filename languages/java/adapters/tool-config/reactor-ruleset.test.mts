@@ -3,24 +3,18 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { configurationFiles } from '../java-analyzer.mts';
 import {
-  BLOCKING_REPOSITORIES as untypedBlockingRepositories,
+  BLOCKING_REPOSITORIES,
   EVERY as untypedEvery,
   MEMBER_CALLS as untypedMemberCalls,
   STATIC_CALLS as untypedStaticCalls,
 } from '../kotlin/review-rules/blocking/blocking-catalog.mts';
-import { EVIDENCE_CALLS as untypedEvidenceCalls } from '../kotlin/scan/futures/evidence-calls.mts';
-import {
-  guidePages as untypedGuidePages,
-  guideText as untypedGuideText,
-} from '../../../../shared/reference/build/guide-pages.mts';
+import { EVIDENCE_CALLS } from '../kotlin/scan/futures/evidence-calls.mts';
+import { guidePages, guideText } from '../../../../shared/reference/build/guide-pages.mts';
 import { textsOf } from '../../../../shared/values/readers.mts';
 import { ALLOWED_FORM_FIRST } from '../spring/test-support/allowed-form.mts';
-import { byText as untypedByText } from '../../../../shared/text-order/by-text.mts';
+import { byText } from '../../../../shared/text-order/by-text.mts';
 
-const BLOCKING_REPOSITORIES: ReadonlySet<string> = untypedBlockingRepositories;
 const EVERY: '*' = untypedEvery;
-const EVIDENCE_CALLS: readonly { readonly names: string[]; readonly imports: string[] }[] =
-  untypedEvidenceCalls;
 const MEMBER_CALLS = untypedMemberCalls.map(({ types, names, requires }) => ({
   types: textsOf(types),
   names: names === EVERY ? EVERY : textsOf(names),
@@ -30,9 +24,6 @@ const STATIC_CALLS = untypedStaticCalls.map(({ owners, names }) => ({
   owners: textsOf(owners),
   names: names === EVERY ? EVERY : textsOf(names),
 }));
-const guidePages: (guide: string) => string[] = untypedGuidePages;
-const guideText: (page: string) => string = untypedGuideText;
-const byText: (left: string, right: string) => number = untypedByText;
 
 const root = path.resolve(import.meta.dirname, '../../../..');
 const ruleset = readFileSync(path.join(root, 'languages/java/gradle/reactor-ruleset.xml'), 'utf8');

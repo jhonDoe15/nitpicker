@@ -9,12 +9,9 @@ const tester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
 });
 
-const forms: Readonly<Record<keyof typeof SCHEMA_FORMS, { allowed?: string; example: string }>> =
-  SCHEMA_FORMS;
-
 const fieldError = (id: keyof typeof SCHEMA_FORMS, factory: string) => ({
   messageId: 'unvalidatedField',
-  data: { factory, example: forms[id].example },
+  data: { factory, example: SCHEMA_FORMS[id].example },
 });
 const loose = { messageId: 'looseObject' };
 

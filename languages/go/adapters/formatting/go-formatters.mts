@@ -1,7 +1,7 @@
 import { GOFMT, FORMATTERS } from '../../catalog/go-formatter-names.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { firstFileIn as untypedFirstFileIn } from '../../../../shared/filesystem.mts';
+import { firstFileIn } from '../../../../shared/filesystem.mts';
 import { GO_TOOLS } from '../execution/go-tools.mts';
 import { GO_MOD, readGoModule } from '../execution/go-module.mts';
 import {
@@ -17,9 +17,6 @@ import type { GoFormatting } from '../go-types.mts';
 
 type Golangci = { name: string; config: Fields };
 type OptionReader = (settings: Fields) => string[];
-
-const firstFileIn: (root: string, names: readonly string[]) => string | undefined =
-  untypedFirstFileIn;
 const GOLANGCI_FILES = ['.golangci.yml', '.golangci.yaml', '.golangci.toml', '.golangci.json'];
 const PARSERS: Readonly<Record<string, (text: string) => unknown>> = {
   '.toml': (text) => parseWithModule('smol-toml', text),

@@ -4,9 +4,10 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { foldTerm, term, withRange, type Term } from '../../analysis/logic/term-views.mts';
+import type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
 import { ts } from '../../typed/typescript-views.mts';
-import { inside, rangeKey } from '../syntax.mts';
+import { inside } from '../syntax.mts';
+import { foldTerm, term, withRange, rangeKey } from '../../../../../../../shared/logic/terms.mts';
 
 function isCallee(node: TSESTree.Node): boolean {
   return node.parent?.type === AST_NODE_TYPES.CallExpression && node.parent.callee === node;

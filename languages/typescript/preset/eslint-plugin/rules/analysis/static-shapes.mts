@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { resolveConstant, soleDefinition, type SourceContext } from './constant-resolution.mts';
-import { chainOf } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
+
 type KeyOwner = { readonly computed: boolean } & (
   { readonly key: TSESTree.Node } | { readonly property: TSESTree.Node }
 );

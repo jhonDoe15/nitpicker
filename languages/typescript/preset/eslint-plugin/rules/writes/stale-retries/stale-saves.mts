@@ -4,7 +4,8 @@ import { callsWithin } from '../../effects/held-scopes.mts';
 import { isRepositoryLike, receiverNames } from '../../queries/query-calls.mts';
 import { unwrapped, type Context } from '../../security/security-values.mts';
 import { calleeOrigin, callEffects } from '../../support/io-effects.mts';
-import { ancestorsOf, contains, nameOf, variableNamed } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf, contains, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import { writtenInside } from '../../repeated-work/support/loop-invariance.mts';
 

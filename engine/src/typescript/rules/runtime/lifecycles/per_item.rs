@@ -1,4 +1,5 @@
 //! Ported from `shared/per-item.mts`: the method around a node when it runs once per event or item.
+use crate::typescript::rules::support::nodes::is_called;
 use super::close::function_name;
 use super::scopes::{
     all_nodes, callee_property, enclosing_method, inside_loop, is_constructor_function, is_function, nearest_class,
@@ -54,10 +55,6 @@ fn this_references<'v>(class_body: Node<'v>, name: &str) -> Vec<Node<'v>> {
                 && name_of(node.node("property")).as_deref() == Some(name)
         })
         .collect()
-}
-
-fn is_called(reference: Node) -> bool {
-    reference.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(reference))
 }
 
 fn given_to_subscriber(node: Node) -> bool {

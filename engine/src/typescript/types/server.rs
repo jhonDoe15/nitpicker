@@ -182,6 +182,7 @@ impl Server {
     }
 
     /// Symbols of the tokens that start at these offsets of one file: no node table needed.
+    #[cfg(test)]
     pub fn symbols_at_positions(&mut self, project: &Project, file: &str, positions: &[u32]) -> Result<Vec<Option<Symbol>>, String> {
         if positions.is_empty() {
             return Ok(Vec::new());
@@ -221,10 +222,6 @@ impl Server {
         let found: Option<Vec<Signature>> =
             self.read("getSignaturesOfType", json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "kind": u8::from(construct) }))?;
         Ok(found.unwrap_or_default())
-    }
-
-    pub fn type_text(&mut self, project: &Project, kind: u64) -> Result<String, String> {
-        self.read("typeToString", json!({ "snapshot": self.snapshot, "project": project.id, "type": kind }))
     }
 
     /// Any other question, decoded: `parameters` without the snapshot and the project.

@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, resolveConstant } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf, chainOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { assignedTarget } from '../../typed/syntax-views.mts';
 import {
   isTypeWrapper,

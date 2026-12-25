@@ -1,12 +1,12 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
+import type { ShownValues } from '../typed/reporting.mts';
 import {
-  type ShownValues,
   formattedValue,
-  stripAnsi,
   valuesInMessage,
-} from '../typed/reporting.mts';
+} from '../../../../../shared/rules/failing-tests/failing-tests.mts';
+import { stripAnsi } from '../../../../../shared/rules/console/ansi.mts';
 import { RUNNER_NAMES } from '../../../preset/test-runner/runners.mts';
 
 export type ReportedAssertion = {

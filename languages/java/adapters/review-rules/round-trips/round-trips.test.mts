@@ -1,17 +1,11 @@
 import { ROUND_TRIP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { roundTripFindings } from './round-trips.mts';
-import { roundTripMessage as untypedRoundTripMessage } from '../../../../../shared/rules/round-trips/round-trips.mts';
+import { roundTripMessage } from '../../../../../shared/rules/round-trips/round-trips.mts';
 import type { TripSource } from './trip-types.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { findingFactory as untypedFindingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-
-const roundTripMessage: (parts: {
-  readonly first: string;
-  readonly second: string;
-  readonly example: string;
-}) => string = untypedRoundTripMessage;
 
 const JAVA_MAIN = {
   file: 'src/main/java/shop/Codec.java',

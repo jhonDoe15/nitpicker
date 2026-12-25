@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable, stringValue } from '../../analysis/constant-resolution.mts';
 import { loadedModule } from '../../security/imported-names.mts';
 import { memberName, staticKey, unwrapped, type Context } from '../../security/security-values.mts';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 
 export type OrmBinding = { readonly source: string; readonly imported: string | undefined };
 export type ModuleScope = {

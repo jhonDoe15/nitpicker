@@ -1,5 +1,6 @@
 //! Checks about threads and the locks around them.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::fixes::Fix;
 use super::inference::created_arguments;
 use super::nodes::{name_position, position, token};
@@ -18,10 +19,6 @@ fn owner_type(call: Node, resolved: &Call) -> String {
         Some(object) if object.kind() != "super" => resolved.receiver.name(),
         _ => resolved.declaring.clone(),
     }
-}
-
-fn call_name<'a>(context: &'a Context, call: Node) -> &'a str {
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
 }
 
 const WELL_KNOWN: &[&str] =
@@ -75,7 +72,7 @@ pub fn thread_priority_check(context: &Context, node: Node) {
     if node.tag() != "method_invocation" {
         return;
     }
-    let name = call_name(context, node);
+    let name = name_text(context, node);
     if !matches!(name, "yield" | "setPriority" | "priority") {
         return;
     }
@@ -147,7 +144,7 @@ pub fn wait_not_in_loop(context: &Context, node: Node) {
     if node.tag() != "method_invocation" {
         return;
     }
-    let name = call_name(context, node);
+    let name = name_text(context, node);
     if name != "wait" && !name.starts_with("await") {
         return;
     }

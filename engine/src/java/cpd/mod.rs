@@ -199,7 +199,7 @@ pub fn run(args: &[String]) {
     eprintln!("{} files, {} tokens, {} duplications; {:.0} ms", files.len(), code.ids.len(), found.len(), started.elapsed().as_secs_f64() * 1e3);
 }
 
-/// `NP_CPD_TOKENS=<file>`: every token as `image, line, column, end line, end column`, a block per file.
+/// `--debug cpd-tokens=<file>`: every token as `image, line, column, end line, end column`, a block per file.
 fn dump_tokens(path: &str, files: &[String], tokenized: &[tokens::FileTokens]) {
     let mut out = String::new();
     for (file, tokens) in files.iter().zip(tokenized) {

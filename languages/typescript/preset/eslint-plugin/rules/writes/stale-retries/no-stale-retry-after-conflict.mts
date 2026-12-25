@@ -3,7 +3,8 @@ import { moduleScope, type ModuleScope } from '../../database/orm/orm-modules.mt
 import { callsWithin } from '../../effects/held-scopes.mts';
 import { enclosingLoop, isRetryAttempt } from '../../loops/shapes/loop-shapes.mts';
 import type { Context } from '../../security/security-values.mts';
-import { constantInitializer, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { constantInitializer } from '../../analysis/ancestry/ancestry.mts';
 import { isCallback } from '../../typed/syntax-views.mts';
 import { retryScope, type RetryScope } from '../retry-scopes.mts';
 import { CONFLICT, isSave, staleEntity, unchangedEntity } from './stale-saves.mts';

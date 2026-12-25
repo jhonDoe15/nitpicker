@@ -1,7 +1,8 @@
 import ast
 
 from checks.common import last_name
-from overrides.hierarchy import FUNCTIONS
+from nodes.functions import body_without_docstring
+from nodes.names import decorator_names, is_super_call
 
 SKIPPED_DECORATORS = {
     "staticmethod",
@@ -11,23 +12,6 @@ SKIPPED_DECORATORS = {
     "deleter",
     "getter",
 }
-
-
-def decorator_names(method):
-    return {
-        last_name(item.func if isinstance(item, ast.Call) else item)
-        for item in method.decorator_list
-    }
-
-
-def without_docstring(body):
-    first = body[0] if body else None
-    is_text = (
-        isinstance(first, ast.Expr)
-        and isinstance(first.value, ast.Constant)
-        and isinstance(first.value.value, str)
-    )
-    return body[1:] if is_text else body
 
 
 def is_inert(statement):
@@ -41,20 +25,12 @@ def is_inert(statement):
 
 
 def is_trivial(method):
-    body = without_docstring(method.body)
+    body = body_without_docstring(method.body)
     return all(is_inert(statement) for statement in body)
 
 
 def is_overridable(method):
     return not (decorator_names(method) & SKIPPED_DECORATORS)
-
-
-def is_super_call(node):
-    return (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "super"
-    )
 
 
 def receiver_names(cls, ancestors, libraries):

@@ -1,12 +1,8 @@
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  ancestorsOf,
-  chainOf,
-  nameOf,
-  variableNamed,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { projectSourceMatches } from '../support/package-facts.mts';
 import { projectHookLacksFailureHandler } from './hook-definitions.mts';
 import { mutationBinding, type Mutation } from './mutation-bindings.mts';

@@ -10,7 +10,8 @@ import { addGrowthAdvice, holdRatchetedFindings } from './ratchet/ratchet.mts';
 import { isHeldOnTouchedLine } from './ratchet/touched-code.mts';
 import { pairedKeys } from './positions/occurrences.mts';
 import { withEditedLineReason } from './positions/touched-lines.mts';
-import { withCauseExplained, withoutCausesIn, worseMessageOf } from './model/advice-views.mts';
+import { withoutCausesIn, worseMessageOf } from './model/advice-views.mts';
+import { withUntouchedCause } from '../../../shared/rules/stability/untouched-cause.mts';
 import type { Metric, TrackedFinding } from './model/finding-types.mts';
 import type {
   AnchorRequest,
@@ -66,7 +67,7 @@ export function compareFindings({
     ...addGrowthAdvice({ findings: ratcheted.newFindings, baseFindings, moves }),
     ...anchored.grown,
   ];
-  const explained = withCauseExplained(advised, touchedCode);
+  const explained = withUntouchedCause(advised, touchedCode);
   present.newFindings = againstMissingReports(explained, baseFindings, moves);
   present.unchangedFindings = present.unchangedFindings.concat(ratcheted.heldFindings);
   const resolvedFindings = unmatchedBase.filter((finding) => !ratcheted.matchedBase.has(finding));

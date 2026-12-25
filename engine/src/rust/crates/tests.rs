@@ -59,7 +59,7 @@ fn each_package_is_read_once_and_shared_by_its_files() {
     assert!(manifest::at(&fixture("")).is_none());
     let file = parse(&fixture("crates/app/src/main.rs"));
     let model = Model::of(&file);
-    assert_eq!((model.edition(), model.dependency("core-lib").map(|found| found.package.as_str())), (Some("2021"), Some("core-lib")));
+    assert_eq!(model.dependency("core-lib").map(|found| found.package.as_str()), Some("core-lib"));
     assert_eq!(model.dependency("futures").and_then(|found| found.version.as_deref()), Some("0.3.31"));
     assert!(model.dependency("serde").is_none());
 }
@@ -114,7 +114,7 @@ fn without_a_manifest_use_paths_name_crates_and_other_paths_stay_unknown() {
     let text = "use tokio::sync::Mutex as M;\nfn f<T: Default>(x: u8) { M::new(); Vec::new(); x::y(); <T as Default>::default(); Self::new(); x.clone(); ::rand::random(); x; }\n";
     let file = source(&path, text);
     let model = Model::of(&file);
-    assert_eq!((model.edition(), model.dependency("tokio").is_none()), (None, true));
+    assert!(model.dependency("tokio").is_none());
     let cases = ["M::new", "Vec::new", "x::y", "<T as Default>::default", "Self::new", "x.clone()", "::rand::random", "x; }"];
     let found: Vec<Option<String>> = cases.iter().map(|written| model.resolve(node(&file, written, written.trim_end_matches("; }")))).collect();
     let expected = [Some("tokio::sync::Mutex::new"), Some("std::vec::Vec::new"), None, None, None, None, Some("rand::random"), None];

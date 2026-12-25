@@ -4,6 +4,7 @@ use crate::typescript::rules::react::module_values::{
 };
 use crate::typescript::rules::react::name_of;
 use crate::typescript::rules::security_values::defs;
+use crate::typescript::rules::support::nodes::is_hook_name;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use std::sync::Arc;
@@ -17,10 +18,6 @@ pub enum StoreHook {
 }
 
 const ZUSTAND_SOURCES: [&str; 2] = ["zustand", "zustand/react"];
-
-fn is_hook_name(name: &str) -> bool {
-    name.strip_prefix("use").and_then(|rest| rest.chars().next()).is_some_and(|first| first.is_ascii_uppercase())
-}
 
 fn package_hook(binding: &ImportedName) -> Option<StoreHook> {
     if binding.source == "react-redux" && binding.name == "useSelector" {

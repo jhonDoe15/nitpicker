@@ -1,5 +1,6 @@
 import { COMMON_EXCEPTION_RULES } from '../../../shared/policy.mts';
-import { definedField, exceptionRoute } from './typed/route-views.mts';
+import { definedField } from '../../../shared/messages/messages.mts';
+import { exceptionRoute } from '../../../shared/exceptions/rule-names.mts';
 import type { HintData, RuleHint } from './hints/hint-types.mts';
 import type { IngestedFinding } from '../ingest/typed/ingest-types.mts';
 import type { Libraries } from './libraries/typed/library-types.mts';

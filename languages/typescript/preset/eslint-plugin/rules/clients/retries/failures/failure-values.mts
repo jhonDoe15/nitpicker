@@ -3,7 +3,7 @@ import { resolveConstant } from '../../../analysis/constant-resolution.mts';
 import { lastOf } from '../../../../../../../../shared/lists/lists.mts';
 import { importedBindings } from '../../../security/imported-names.mts';
 import { unwrapped, type Context } from '../../../security/security-values.mts';
-import { chainOf } from '../../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../../shared/traversal.mts';
 import { calledName, isClientModule } from '../built-clients.mts';
 import { everyNode } from './read-names.mts';
 

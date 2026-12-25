@@ -4,7 +4,7 @@ import {
   isFunctionNode,
   type SourceContext,
 } from '../../rules/analysis/constant-resolution.mts';
-import { ancestorsOf } from '../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../rules/analysis/ancestry/ancestry.mts';
 import { enclosingFunction } from '../../test-quality/test-calls.mts';
 import { propertyName, type FunctionNode } from './nodes.mts';
 

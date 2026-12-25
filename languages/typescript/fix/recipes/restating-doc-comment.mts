@@ -4,11 +4,13 @@ import type { TSESTree } from '@typescript-eslint/utils';
 import type { DeletionFix, PlanContext } from './typed/doc-comment-types.mts';
 import type { CommentSource } from '../../preset/eslint-plugin/rules/modules/doc-comment-content.mts';
 import {
-  deletionFix,
   docCommentContentReports,
-  isCovered,
   publicApiNode,
-} from './typed/doc-comment-views.mts';
+} from '../../preset/eslint-plugin/rules/modules/doc-comment-content.mts';
+import {
+  deletionFix,
+  isCovered,
+} from '../../../../shared/fix/recipes/doc-comments/restating-comment.mts';
 
 const require = createRequire(import.meta.url);
 

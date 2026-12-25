@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { DYNAMIC } from '../../../../../../shared/rules/security/sql-text.mts';
-import { sqlOrderGaps as untypedSqlOrderGaps } from '../../../../../../shared/rules/queries/sql-order.mts';
+import { sqlOrderGaps } from '../../../../../../shared/rules/queries/sql-order.mts';
 import { stringValue } from '../analysis/constant-resolution.mts';
 import {
   memberName,
@@ -15,8 +15,6 @@ type Pending = { readonly depth: number } & (
   { readonly template: TSESTree.TemplateLiteral } | { readonly value: TSESTree.Node }
 );
 type Piece = string | Pending;
-
-const sqlOrderGaps: (text: string) => SqlGap[] = untypedSqlOrderGaps;
 
 const STATEMENT_START = /^\s*(?:\(\s*)?(?:select|with)\b/iu;
 const SQL_TAGS = new Set<string | undefined>(['sql', 'SQL']);

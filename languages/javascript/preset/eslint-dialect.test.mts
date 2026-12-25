@@ -1,7 +1,7 @@
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
-import { strictPresetConfig as untypedStrictPresetConfig } from '../../typescript/preset/eslint-config/strict.mts';
+import { strictPresetConfig } from '../../typescript/preset/eslint-config/strict.mts';
 import { defaultResolvedLayout } from '../../typescript/preset/layout.mts';
 import {
   JAVASCRIPT_ONLY_RULES,
@@ -11,9 +11,6 @@ import {
 } from './eslint-dialect.mts';
 
 type ConfigEntry = Linter.Config;
-
-const strictPresetConfig: (layout: typeof defaultResolvedLayout, options: object) => ConfigEntry[] =
-  untypedStrictPresetConfig;
 
 function isLinterConfig(value: unknown): value is Linter.Config {
   return typeof value === 'object' && value !== null;

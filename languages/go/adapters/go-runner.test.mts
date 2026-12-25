@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeGoSnapshot, runGoCli } from './go-runner.mts';
-import { linkSentence as untypedLinkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import type { Spawn } from './go-types.mts';
-
-const linkSentence: (anchor: string) => string | undefined = untypedLinkSentence;
 
 function messagesOf(spawn: Spawn) {
   return analyzeGoSnapshot({ projectRoot: process.cwd(), spawn, environment: {} }).findings.map(

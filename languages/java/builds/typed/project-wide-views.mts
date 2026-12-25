@@ -1,8 +1,5 @@
 import type { CouplingFeatures } from '../../adapters/metrics/java-coupling-types.mts';
-import { readCouplingFindings, parseJdeps } from '../../adapters/metrics/java-coupling.mts';
-import { readFeatureGraph } from '../../adapters/features/feature-findings.mts';
-import { kotlinModules, readKotlinMetrics } from '../../adapters/kotlin/kotlin-metrics.mts';
-import { readJavaFileLimitFindings } from '../../adapters/metrics/java-structure.mts';
+import { parseJdeps } from '../../adapters/metrics/java-coupling.mts';
 import { readCopiedConstantFindings } from '../../adapters/review-rules/copied-constants/copied-constants.mts';
 import { readCopyPastedTestFindings } from '../../adapters/review-rules/copy-pasted-tests/copy-pasted-tests.mts';
 import { readSpringContextFindings } from '../../adapters/review-rules/spring-contexts/spring-contexts.mts';
@@ -27,9 +24,6 @@ import {
   readCompleteProjects,
   readTestOnlyClassFindings,
 } from '../../adapters/review-rules/test-only/test-only-classes.mts';
-import { readTestRuntimeFindings } from '../../adapters/test-runtime/test-runtime-findings.mts';
-import { outerClass } from '../../ingest/class-names.mts';
-import { inModule } from '../paths/module-path.mts';
 import {
   callUntyped,
   findingsOf,
@@ -60,29 +54,10 @@ export type Cycles = Readonly<Record<string, unknown>> & {
   readonly classes?: readonly { qualifier: string; name: string; file: string }[];
 };
 export type JdeEdge = { readonly source: string; readonly target: string };
-export type CouplingOptions = {
-  readonly projectRoot: string;
-  readonly sourceRoots: readonly string[];
-  readonly kotlin: KotlinNodes | undefined;
-  readonly files: ReadonlyMap<string, string | undefined> | undefined;
-  readonly otherLanguages: ReadonlyMap<string, string | undefined>;
-  readonly layout: unknown;
-  readonly features: CouplingFeatures | undefined;
-};
 type WideOptions = {
   readonly projects: readonly ReportProject[];
   readonly kotlin: boolean;
   readonly policy: JavaPolicy;
-};
-type FeatureGraph = {
-  readonly layout: unknown;
-  readonly findings: JavaFinding[];
-  readonly cycles: Cycles;
-};
-type FileLimits = {
-  readonly manifest: Manifest;
-  readonly kotlin: boolean;
-  readonly policy: Readonly<Record<string, unknown>>;
 };
 
 export type ProjectClasses = ReportProject & { readonly classes: string[] };
@@ -107,25 +82,11 @@ export type WideRun = {
   readonly manifest: Manifest;
   readonly kotlin: boolean;
   readonly policy: JavaPolicy;
+  readonly classUses?: (() => unknown) | undefined;
 };
-
-export const inModuleOf: (modulePath: string | undefined, relativePath: string) => string =
-  inModule;
-export const outerClassOf: (className: string) => string = outerClass;
 export function jdepsEdges(text: string): JdeEdge[] {
   return parseJdeps(text).map(({ source, target }) => ({ source, target }));
 }
-export const couplingFindingsOf: (reportRoot: string, options: CouplingOptions) => JavaFinding[] =
-  readCouplingFindings;
-type KotlinMetrics = Parameters<typeof kotlinModules>[0];
-export const kotlinMetricsOf: (reportRoot: string) => KotlinMetrics = readKotlinMetrics;
-export const kotlinNodesOf: (metrics: KotlinMetrics) => KotlinNodes = kotlinModules;
-export const fileLimitFindings: (projectRoot: string, options: FileLimits) => JavaFinding[] =
-  readJavaFileLimitFindings;
-export const featureGraphOf: (
-  projectRoot: string,
-  options: Omit<WideOptions, 'policy'> & { readonly policy: Readonly<Record<string, unknown>> },
-) => FeatureGraph = readFeatureGraph;
 export function classUseFindings(
   projectRoot: string,
   options: { readonly projects: readonly ReportProject[]; readonly unseenModules: boolean },
@@ -139,10 +100,15 @@ export function classUseFindings(
     ...readDuplicateClassFindings(projectRoot, read),
   ];
 }
-export const testRuntimeFindings: (
+export function classUsesOf(
   projectRoot: string,
-  options: { readonly projects: readonly ReportProject[] },
-) => JavaFinding[] = readTestRuntimeFindings;
+  { projects, policy, classUses }: Pick<WideRun, 'projects' | 'policy' | 'classUses'>,
+): JavaFinding[] {
+  const unseenModules = policy['unseenModules'] === true;
+  return classUses === undefined
+    ? classUseFindings(projectRoot, { projects, unseenModules })
+    : findingsOf(classUses());
+}
 export function roundTripFindings(projectRoot: string, options: WideOptions): JavaFinding[] {
   return findingsOf(callUntyped(readRoundTripFindings, projectRoot, options));
 }

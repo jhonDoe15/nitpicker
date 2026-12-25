@@ -49,10 +49,6 @@ pub fn named_member(node: Node) -> Option<String> {
     (node.is("MemberExpression") && !node.flag("computed")).then(|| property.name().map(|name| name.into_owned())).flatten()
 }
 
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
 /// `findVariable(getScope(identifier), identifier)?.defs[0]`.
 pub fn first_def<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<Def<'s>> {
     defs(scopes, identifier).into_iter().next()

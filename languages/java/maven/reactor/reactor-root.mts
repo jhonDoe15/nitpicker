@@ -2,9 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { realPath } from '../../../../shared/paths/contained-path.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../shared/filesystem.mts';
-
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
+import { ancestorDirectories } from '../../../../shared/filesystem.mts';
 
 const MODULE_ENTRY = /<module>([^<]*)<\/module>/gu;
 const COMMENT = /<!--[\s\S]*?-->/gu;

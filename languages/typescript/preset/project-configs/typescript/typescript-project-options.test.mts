@@ -4,13 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { loadTypeScript, preEmitResult } from '../../../adapters/typecheck/typescript-program.mts';
-import {
-  layoutTransformFor,
-  resolveHeadPolicy,
-  resolveLayoutFor,
-  validateConfig,
-  withHeadCheckoutFacts,
-} from '../test-support/policy-views.mts';
+import { layoutTransformFor } from '../test-support/policy-views.mts';
+import { resolveHeadPolicy, withHeadCheckoutFacts } from '../../head-policy.mts';
+import { resolveLayoutFor } from '../../layout.mts';
+import { validateConfig } from '../../../../../core/configuration/validate.mts';
 import type { Policy } from '../test-support/policy-views.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import { typescriptIgnoredNotices } from '../ignored-notices.mts';

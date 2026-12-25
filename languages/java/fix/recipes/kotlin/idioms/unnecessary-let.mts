@@ -1,6 +1,6 @@
 import { withoutGroups } from '../shared/boundaries.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { closingIndex } from '../shared/kotlin-scan.mts';
+import { closingIndex } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 import { captured } from '../shared/captured.mts';
 
 const LET = /(?<![\w.)\]!])((?:[A-Za-z_]\w*\??\.)*[A-Za-z_]\w*)(\??)\.let\s*\{/gu;

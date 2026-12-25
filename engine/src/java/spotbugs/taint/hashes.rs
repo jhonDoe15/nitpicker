@@ -15,6 +15,7 @@
 //!   `MessageDigest.isEqual` never report.
 //! - Unless `--spotbugs-exact`, a comparison with a published value is not reported (`public`).
 //! - Report: priority 2 on the method, at the line of the call's `(`; findings of one line and operand collapse.
+use crate::java::helpers::arguments;
 use super::calls::declaration;
 mod public;
 use super::lines;
@@ -68,10 +69,6 @@ struct Scan<'c, 'a> {
     tainted: HashSet<String>,
     caught: HashSet<String>,
     depth: usize,
-}
-
-fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 /// The nodes of a body outside its lambdas and classes.

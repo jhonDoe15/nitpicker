@@ -12,11 +12,9 @@ import {
 } from './maven-tests.mts';
 import { javaArgumentFile, runPit } from './pit/maven-pit.mts';
 import { textOf } from '../../../shared/values/readers.mts';
-import { readPitMutators as untypedPitMutators } from '../catalog/java-build.mts';
+import { readPitMutators } from '../catalog/java-build.mts';
 import { pitTargets } from './pit/pit-scope.mts';
 import { temporaryProjectMaker } from '../../../core/test-support/temporary-roots.mts';
-
-const readPitMutators: () => string[] = untypedPitMutators;
 
 const tree = temporaryProjectMaker('nitpicker-maven-tests-');
 

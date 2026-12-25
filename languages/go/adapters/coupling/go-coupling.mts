@@ -1,7 +1,10 @@
 import path from 'node:path';
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import { directoryOf, goPackages } from '../facts/go-packages.mts';
-import { buildCouplingReport, evaluateCoupling } from '../typed/shared-readers.mts';
+import {
+  buildCouplingReport,
+  evaluateCoupling,
+} from '../../../../shared/rules/coupling/coupling.mts';
 import type { FindingRow, GoFile, InspectReport } from '../go-types.mts';
 
 type CouplingReport = Pick<InspectReport, 'files' | 'usages'>;

@@ -46,7 +46,7 @@ function runGradle() {
   const policy = { logRoot, logLabel: 'logs' };
   const message = analyzeJavaSnapshot(root, { gradle: 'gradle', policy }).findings[0]?.message;
   expect(message).toBe(
-    `${error.message}\nFull Gradle log: logs/java-head-gradle.log\n${String(linkSentence('gradleFails'))}`,
+    `${error.message}\nFull Gradle log: logs/java-head-gradle.log\n${linkSentence('gradleFails')}`,
   );
   expect(readFileSync(path.join(logRoot, 'java-head-gradle.log'), 'utf8')).toBe(
     '=== stdout ===\n\n=== stderr ===\n',
