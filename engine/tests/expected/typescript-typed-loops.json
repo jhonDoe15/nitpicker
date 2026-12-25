@@ -6857,28 +6857,19 @@
  [
   "l23/src/case-0002.ts",
   "nitpicker/no-io-in-loop",
-  11,
+  19,
   11,
   "This runs `db().where().update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
-  11,
+  19,
   60
  ],
  [
   "l23/src/case-0002.ts",
   "nitpicker/no-io-in-loop",
-  20,
+  28,
   11,
   "This runs `db().where().update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
-  20,
-  60
- ],
- [
-  "l23/src/case-0002.ts",
-  "nitpicker/no-io-in-loop",
-  27,
-  11,
-  "This runs `db().where().update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
-  27,
+  28,
   60
  ],
  [
@@ -6893,37 +6884,73 @@
  [
   "l23/src/case-0002.ts",
   "nitpicker/no-io-in-loop",
-  42,
+  43,
   11,
   "This runs `db().where().update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
-  42,
+  43,
   60
  ],
  [
   "l23/src/case-0002.ts",
   "nitpicker/no-io-in-loop",
   50,
+  11,
+  "This runs `db().where().update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  50,
+  60
+ ],
+ [
+  "l23/src/case-0002.ts",
+  "nitpicker/no-io-in-loop",
+  58,
   13,
   "This runs `db().where().update()` once per item inside a concurrent `Promise.all`: running them concurrently still sends one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. An exception fits only when a call per item is intended (a store with no batch form).",
-  50,
+  58,
   62
  ],
  [
   "l23/src/case-0002.ts",
   "nitpicker/no-io-in-loop",
-  59,
+  67,
   11,
   "This runs `db().where().update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
-  59,
+  67,
   60
  ],
  [
   "l23/src/case-0002.ts",
   "nitpicker/no-io-in-loop",
-  68,
+  75,
   11,
   "This runs `db().where().update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
-  68,
+  75,
+  60
+ ],
+ [
+  "l23/src/case-0002.ts",
+  "nitpicker/no-io-in-loop",
+  83,
+  11,
+  "This runs `db().where().update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  83,
+  60
+ ],
+ [
+  "l23/src/case-0002.ts",
+  "nitpicker/no-io-in-loop",
+  90,
+  11,
+  "This runs `db().where().update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  90,
+  60
+ ],
+ [
+  "l23/src/case-0002.ts",
+  "nitpicker/no-io-in-loop",
+  99,
+  11,
+  "This runs `db().where().update()` once per item of a loop, one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+  99,
   60
  ]
 ]

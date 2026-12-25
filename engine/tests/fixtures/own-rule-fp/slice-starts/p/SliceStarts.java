@@ -3,6 +3,9 @@ package p;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 
+record Range(int from, int to) {
+}
+
 class SliceStarts {
     private static final String REST = "select r from Row r where r.owner = :owner and r.id in (:ids)";
     private static final String PART = "select r from Row r where r.id in (:ids)";
@@ -26,6 +29,27 @@ class SliceStarts {
         for (int at = 0; at < starts.size(); at++) {
             entityManager.createQuery(PART)
                 .setParameter("ids", ids.subList(starts.get(at), Math.min(ends[at], ids.size()))).getResultList();
+        }
+    }
+
+    void rangeOfTheItem(List<String> ids, List<Range> ranges) {
+        for (int at = 0; at < ranges.size(); at++) {
+            entityManager.createQuery(PART)
+                .setParameter("ids", ids.subList(ranges.get(at).from(), ranges.get(at).to())).getResultList();
+        }
+    }
+
+    void rangeOfAnArray(List<String> ids, Range[] ranges) {
+        for (int at = 0; at < ranges.length; at++) {
+            entityManager.createQuery(PART)
+                .setParameter("ids", ids.subList(ranges[at].from(), ranges[at].to())).getResultList();
+        }
+    }
+
+    void convertedStart(List<String> ids, List<Long> starts) {
+        for (int at = 0; at < starts.size(); at++) {
+            entityManager.createQuery(PART)
+                .setParameter("ids", ids.subList(Math.toIntExact(starts.get(at)), ids.size())).getResultList();
         }
     }
 

@@ -5,13 +5,16 @@ import { typedIoProject } from '../../../test-support/projects/typed-io-project.
 const HEADER = [
   "import knex from 'knex';",
   "const db = knex({ client: 'pg' });",
-  'declare const rows: { id: string; from: number; to: number }[];',
+  'declare const rows: { id: string; from: number; to: number; first(): number; last(): number; size(): number }[];',
   'declare const ids: string[];',
   'declare const pages: number[];',
   'declare const ranges: Map<string, [number, number]>;',
   'declare const total: number;',
   'declare function planOf(row: unknown): string[];',
   'declare function startOf(page: number): number;',
+  'declare function rangeOf(row: unknown): [number, number];',
+  'declare function boundsOf(row: unknown): { from: number; to: number };',
+  'declare function spanOf(row: unknown): { start: number; length: number };',
   'declare function use(...values: unknown[]): any;',
 ].join('\n');
 const SAVE = "await db('runs').where({ id: row.id }).update({ left });";
@@ -55,6 +58,26 @@ const SILENT: readonly Row[] = [
     `for (const id of ranges.keys()) { const [from, to] = ranges.get(id)!; const part = ids.slice(from, to); ${FIND} }`,
   ],
   [
+    'a range that a function gives for the item',
+    `for (const row of rows) { const [from, to] = rangeOf(row); const part = ids.slice(from, to); ${FIND} }`,
+  ],
+  [
+    'a range with names that a function gives for the item',
+    `for (const row of rows) { const { from, to } = boundsOf(row); const part = ids.slice(from, Math.min(to, total)); ${FIND} }`,
+  ],
+  [
+    'a range that a function gives for the item in one value',
+    `for (const row of rows) { const range = boundsOf(row); const part = ids.slice(range.from, range.to); ${FIND} }`,
+  ],
+  [
+    'a range that a function gives as a start and a length',
+    `for (const row of rows) { const range = spanOf(row); const part = ids.slice(range.start, range.start + range.length); ${FIND} }`,
+  ],
+  [
+    'a start and an end that methods of the item give',
+    `for (const row of rows) { const part = ids.slice(row.first(), row.last()); ${FIND} }`,
+  ],
+  [
     'a start after what is already done',
     `const done: string[] = []; for (const row of rows) { const part = ids.slice(done.length, done.length + 500); ${FIND} done.push(...part); }`,
   ],
@@ -93,6 +116,18 @@ const REPORTED: readonly (readonly [...Row, string?])[] = [
   [
     'a start computed from an item that is taken by its number',
     `for (let i = 0; i < rows.length; i += 1) { const row = rows[i]!; const left = ids.slice(planOf(rows[i]).length); ${SAVE} }`,
+  ],
+  [
+    'one number of a result as the start and the end',
+    `for (const row of rows) { const { from } = boundsOf(row); const left = ids.slice(from, from + 5); ${SAVE} }`,
+  ],
+  [
+    'two lengths of one result',
+    `for (const row of rows) { const plan = planOf(row); const left = ids.slice(plan.length, plan.length + 5); ${SAVE} }`,
+  ],
+  [
+    'a size of the item as the start',
+    `for (const row of rows) { const left = ids.slice(row.size()); ${SAVE} }`,
   ],
   [
     'a start that is set anew for each item',

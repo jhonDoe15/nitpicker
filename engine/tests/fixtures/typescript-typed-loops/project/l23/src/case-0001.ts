@@ -1,11 +1,21 @@
 const db = knex({ client: 'pg' });
-declare const rows: { id: string; from: number; to: number }[];
+declare const rows: {
+  id: string;
+  from: number;
+  to: number;
+  first(): number;
+  last(): number;
+  size(): number;
+}[];
 declare const ids: string[];
 declare const pages: number[];
 declare const ranges: Map<string, [number, number]>;
 declare const total: number;
 declare function planOf(row: unknown): string[];
 declare function startOf(page: number): number;
+declare function rangeOf(row: unknown): [number, number];
+declare function boundsOf(row: unknown): { from: number; to: number };
+declare function spanOf(row: unknown): { start: number; length: number };
 
 export async function aStartThatTheForLoopCountsUp() {
   for (let i = 0; i < total; i += 500) {
@@ -68,6 +78,45 @@ export async function aRangeThatIsLookedUpForTheItem() {
   for (const id of ranges.keys()) {
     const [from, to] = ranges.get(id)!;
     const part = ids.slice(from, to);
+    await db('users').whereIn('id', part).del();
+  }
+}
+
+export async function aRangeThatAFunctionGivesForTheItem() {
+  for (const row of rows) {
+    const [from, to] = rangeOf(row);
+    const part = ids.slice(from, to);
+    await db('users').whereIn('id', part).del();
+  }
+}
+
+export async function aRangeWithNamesThatAFunctionGivesForTheItem() {
+  for (const row of rows) {
+    const { from, to } = boundsOf(row);
+    const part = ids.slice(from, Math.min(to, total));
+    await db('users').whereIn('id', part).del();
+  }
+}
+
+export async function aRangeThatAFunctionGivesForTheItemInOneValue() {
+  for (const row of rows) {
+    const range = boundsOf(row);
+    const part = ids.slice(range.from, range.to);
+    await db('users').whereIn('id', part).del();
+  }
+}
+
+export async function aRangeThatAFunctionGivesAsAStartAndALength() {
+  for (const row of rows) {
+    const range = spanOf(row);
+    const part = ids.slice(range.start, range.start + range.length);
+    await db('users').whereIn('id', part).del();
+  }
+}
+
+export async function aStartAndAnEndThatMethodsOfTheItemGive() {
+  for (const row of rows) {
+    const part = ids.slice(row.first(), row.last());
     await db('users').whereIn('id', part).del();
   }
 }

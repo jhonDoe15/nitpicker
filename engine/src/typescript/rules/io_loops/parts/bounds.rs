@@ -5,7 +5,7 @@ use crate::typescript::rules::loop_repeats::bounded::pass_changes::{pass_nodes, 
 use crate::typescript::rules::loop_repeats::followed::picked_items::{
     assigned_bindings, declared_bindings, picks_item, takes_picked, Binding,
 };
-use crate::typescript::rules::loop_repeats::names::{callee_name, name_of, pattern_names};
+use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, is_function, name_of, pattern_names};
 use crate::typescript::rules::loop_repeats::paging::is_reference;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::types::tables::type_flags;
@@ -15,6 +15,8 @@ use std::collections::HashSet;
 
 const CONVERSIONS: [&str; 4] = ["Number", "parseInt", "parseFloat", "get"];
 const ARITHMETIC: &str = "Math";
+const LENGTH: &str = "length";
+const SIZES: [&str; 3] = [LENGTH, "size", "count"];
 
 fn declared<'v>(declaration: Option<Node<'v>>) -> Vec<Node<'v>> {
     let declaration = declaration.filter(|declaration| declaration.is("VariableDeclaration"));
@@ -42,9 +44,12 @@ fn counter_names(found: &Site) -> HashSet<String> {
 
 fn is_measure(node: Node) -> bool {
     if node.is("MemberExpression") {
-        return callee_name(Some(node)) == "length";
+        return callee_name(Some(node)) == LENGTH;
     }
     let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return false };
+    if node.nodes("arguments").is_empty() {
+        return SIZES.contains(&callee_name(Some(callee)).as_str());
+    }
     let computes = callee.is("MemberExpression") && callee_name(callee.node("object")) == ARITHMETIC;
     !computes && !CONVERSIONS.contains(&callee_name(Some(callee)).as_str())
 }
@@ -71,6 +76,28 @@ fn is_index(node: Node) -> bool {
         parent.is("MemberExpression")
             && parent.flag("computed")
             && parent.node("property").is_some_and(|property| property == node)
+    })
+}
+
+fn fields_read(bound: Node, target: Node) -> Vec<String> {
+    let names = pattern_names(Some(target));
+    let read = |node: Node| {
+        if !target.is("Identifier") {
+            return name_of(Some(node)).filter(|name| is_reference(node) && names.contains(name));
+        }
+        let object = node.node("object").filter(|object| node.is("MemberExpression") && is_reference(*object))?;
+        name_of(Some(object)).filter(|name| names.contains(name))?;
+        Some(callee_name(Some(node))).filter(|name| !name.is_empty())
+    };
+    descendants(bound, is_function).into_iter().filter_map(read).collect()
+}
+
+/// `isRange`: the start and the end are two fields of one value that the pass works out.
+pub fn is_range(bounds: &[Node], found: &Site) -> bool {
+    let [start, end, ..] = bounds else { return false };
+    declared_bindings(&pass_nodes(found.node())).into_iter().any(|(target, _)| {
+        let ends = fields_read(*end, target);
+        fields_read(*start, target).iter().any(|from| ends.iter().any(|to| to != from))
     })
 }
 

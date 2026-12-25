@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import ts from 'typescript';
 import type { Context } from '../../security/security-values.mts';
 import { hasOnlyTypeFlags } from '../../support/checked-types.mts';
-import { calleeName } from '../../typed/syntax-views.mts';
+import { calleeName, isFunction } from '../../typed/syntax-views.mts';
 import { passNodes, targetNames, writtenTarget } from '../bounded/pass-changes.mts';
 import { isReference, patternNames } from '../repeats/loop-names.mts';
 import {
@@ -12,12 +12,14 @@ import {
   picksItem,
   takesPicked,
 } from '../repeats/picked-items.mts';
-import type { EnclosingLoop } from '../shapes/loop-shapes.mts';
+import { descendants, type EnclosingLoop, type VisitorKeys } from '../shapes/loop-shapes.mts';
 
 type Found = (node: TSESTree.Node) => boolean;
 
 const CONVERSIONS = new Set(['Number', 'parseInt', 'parseFloat', 'get']);
 const ARITHMETIC = 'Math';
+const LENGTH = 'length';
+const SIZES = new Set([LENGTH, 'size', 'count']);
 
 function itemPatterns({ callback, loop }: EnclosingLoop): readonly TSESTree.Node[] {
   if (callback !== undefined) {
@@ -42,12 +44,15 @@ function counterPatterns({ callback, loop }: EnclosingLoop): readonly TSESTree.N
 
 function isMeasure(node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.MemberExpression) {
-    return calleeName(node) === 'length';
+    return calleeName(node) === LENGTH;
   }
   if (node.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
   const { callee } = node;
+  if (node.arguments.length === 0) {
+    return SIZES.has(calleeName(callee));
+  }
   const computes =
     callee.type === AST_NODE_TYPES.MemberExpression && calleeName(callee.object) === ARITHMETIC;
   return !computes && !CONVERSIONS.has(calleeName(callee));
@@ -88,6 +93,36 @@ function isIndex(node: TSESTree.Node): boolean {
   return (
     parent?.type === AST_NODE_TYPES.MemberExpression && parent.computed && parent.property === node
   );
+}
+
+function fieldsRead(bound: TSESTree.Node, target: TSESTree.Node, keys: VisitorKeys): string[] {
+  const names = new Set(patternNames(target));
+  const reads = descendants(bound, keys, isFunction);
+  if (target.type !== AST_NODE_TYPES.Identifier) {
+    return reads
+      .filter(isReference)
+      .map(({ name }) => name)
+      .filter((name) => names.has(name));
+  }
+  return reads
+    .filter((node) => node.type === AST_NODE_TYPES.MemberExpression)
+    .filter(({ object }) => isReference(object) && names.has(object.name))
+    .map(calleeName)
+    .filter((name) => name !== '');
+}
+
+export function isRange(
+  [start, end]: readonly TSESTree.Node[],
+  found: EnclosingLoop,
+  { sourceCode: { visitorKeys } }: Context,
+): boolean {
+  if (start === undefined || end === undefined) {
+    return false;
+  }
+  return declaredBindings(passNodes(found, visitorKeys)).some(({ target }) => {
+    const ends = fieldsRead(end, target, visitorKeys);
+    return fieldsRead(start, target, visitorKeys).some((from) => ends.some((to) => to !== from));
+  });
 }
 
 export function measuresItem(
