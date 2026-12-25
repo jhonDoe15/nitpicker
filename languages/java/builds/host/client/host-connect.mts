@@ -24,7 +24,7 @@ type Launch = {
   readonly classpath: string;
   readonly owner: number;
   readonly maxHosts: number;
-  readonly cwd?: string | undefined;
+  readonly cwd: string;
 };
 export type Job = {
   readonly dir: string;
@@ -64,7 +64,7 @@ async function awaitReady(job: Job, exited: () => boolean): Promise<boolean> {
 
 async function startHost(job: Job): Promise<boolean> {
   evictIdle(job);
-  const { java, jvmArgs, classpath, owner, cwd = job.dir } = job.launch;
+  const { java, jvmArgs, classpath, owner, cwd } = job.launch;
   const child = spawn(
     java,
     [...jvmArgs, ...HOST_FLAGS, '-cp', classpath, HOST_MAIN_CLASS, job.dir, job.key, String(owner)],

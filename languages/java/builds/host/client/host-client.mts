@@ -220,7 +220,7 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
     classpath: config.classpath,
     owner: config.owner,
     maxHosts: config.maxHosts,
-    cwd: job.launchIn,
+    cwd: job.launchIn ?? dir,
   };
   const slots = job.pooled ? pooledSlots(config.maxHosts) : 1;
   const reply = inFreeSlot(slots, (slot, waits) =>
@@ -240,6 +240,12 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
   return reply;
 }
 
+function launchPlace(tool: HostedTool, cwd: string) {
+  return tool.launchedInCwd
+    ? { identity: [cwd], launchIn: cwd }
+    : { identity: [], launchIn: undefined };
+}
+
 export function hostedRun(
   run: HostedRun,
   timeout?: number,
@@ -250,10 +256,11 @@ export function hostedRun(
     return undefined;
   }
   const classpath = run.classpath ?? [];
+  const place = launchPlace(tool, run.cwd);
   return dispatchToHost({
     java: run.java,
     jvmArgs: run.jvmArgs ?? [],
-    identity: [classpath, tool.loader === 'fresh', ...(tool.launchedInCwd ? [run.cwd] : [])],
+    identity: [classpath, tool.loader === 'fresh', ...place.identity],
     cwd: run.cwd,
     request: [
       'run',
@@ -268,7 +275,7 @@ export function hostedRun(
     label: run.mainClass,
     waitWhenBusy: false,
     pooled: tool.pooled,
-    ...(tool.launchedInCwd ? { launchIn: run.cwd } : {}),
+    launchIn: place.launchIn,
   });
 }
 
