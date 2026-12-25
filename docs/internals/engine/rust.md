@@ -65,7 +65,8 @@ It stays silent for:
 indexes that SeaORM migrations build in Rust (`facts/migrations.rs`). It reads below the outermost folder with a
 `Cargo.toml`, and for a table not found there below the folder with `.git`, or without one in folders beside the
 Cargo folder such as `database` and `migrations`. A SeaORM model stands for the table in its `table_name`, or for the
-table of the same name, singular or plural. Partial indexes don't count.
+table of the same name, singular or plural. Partial indexes don't count. A key also refuses
+a row that `ON CONFLICT (id)` would only put in place of one with the same new id.
 
 A walk stops after 40,000 steps and a file after 400,000, where copying what is known also costs steps, and both then
 report nothing more. A function of more than 50,000 syntax nodes (about 5,000 lines) is not read.

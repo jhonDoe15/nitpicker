@@ -57,9 +57,15 @@ impl<'a> Known<'a> {
     }
 
     fn is_refused(&self, file: &str, drop: &Drop, wrong: &Wrong) -> bool {
-        let made = wrong.target.iter().flat_map(|key| self.targets(key)).flat_map(|one| one.makes.iter().cloned());
+        let targets: Vec<&Declared> = wrong.target.iter().flat_map(|key| self.targets(key)).collect();
+        let made = targets.iter().flat_map(|one| one.makes.iter().cloned());
         let tables: Vec<String> = wrong.table.iter().cloned().chain(made).collect();
-        matches!(wrong.harm, Harm::Again) && self.unique.borrow_mut().refuse(file, &tables, &drop.asked)
+        let may_be_refused = match wrong.harm {
+            Harm::Again => true,
+            Harm::Replaced => !targets.is_empty() && targets.iter().all(|one| one.keeps_other_rows),
+            Harm::Skipped { .. } => false,
+        };
+        may_be_refused && self.unique.borrow_mut().refuse(file, &tables, &drop.asked)
     }
 
     fn is_harmful(&self, wrong: &Wrong) -> bool {

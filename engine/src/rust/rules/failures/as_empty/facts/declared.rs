@@ -41,6 +41,11 @@ fn is_of_a_trait(view: &View, function: u32) -> bool {
     holder.is_some_and(|holder| view.kind(holder) == "trait_item" || view.field(holder, "trait").is_some())
 }
 
+fn keeps_other_rows(text: &str) -> bool {
+    let bare: String = text.split(|letter: char| letter.is_whitespace() || letter == '"').collect();
+    bare.contains("onconflict(id)") || !is_harmless(text) && !text.contains("update ")
+}
+
 pub fn declaration_of(view: &View, function: u32) -> Option<Declared> {
     let gives = view.field(function, "return_type").map_or("", |ty| view.text(ty));
     let body = view.field(function, "body");
@@ -53,6 +58,7 @@ pub fn declaration_of(view: &View, function: u32) -> Option<Declared> {
         is_of_a_trait: is_of_a_trait(view, function),
         cannot_fail: body.is_some_and(|body| on_files || !may_fail(view, body)),
         makes: made_tables(text),
+        keeps_other_rows: keeps_other_rows(&lower),
         allows_duplicates: is_harmless(text) || REFUSED.iter().any(|sign| lower.contains(sign)),
     })
 }

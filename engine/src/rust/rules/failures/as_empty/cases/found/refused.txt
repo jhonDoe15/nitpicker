@@ -110,3 +110,24 @@ pub async fn up(manager: &SchemaManager) -> Result<(), DbErr> {
     let key = Index::create().name("one").table(Albums::Table).col(Albums::Owner).col(Albums::Title).unique();
     manager.create_index(key.to_owned()).await
 }
+== the new row replaces one with its own new id only, and the name is unique
+pub async fn get_member_by_login(pool: &PgPool, login: &str) -> Result<Option<Member>, Error> {
+    Ok(sqlx::query_as("SELECT * FROM members WHERE login = $1").bind(login).fetch_optional(pool).await?)
+}
+pub async fn store_member(pool: &PgPool, member: &Member) -> Result<(), Error> {
+    sqlx::query("INSERT INTO members (id, login) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET login = EXCLUDED.login")
+        .bind(member.id)
+        .bind(&member.login)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+pub async fn sign_up(pool: &PgPool, login: &str) -> Result<(), Error> {
+    if get_member_by_login(pool, login).await.ok().flatten().is_some() {
+        return Err(Error::Known);
+    }
+    let member = Member { id: Uuid::new_v4(), login: login.to_string() };
+    store_member(pool, &member).await
+}
+@@ 1.sql
+CREATE TABLE members (id UUID PRIMARY KEY, login TEXT NOT NULL UNIQUE);
