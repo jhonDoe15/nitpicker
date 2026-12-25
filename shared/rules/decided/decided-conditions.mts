@@ -7,6 +7,7 @@ import { declaredTypes } from './models/types.mts';
 import { goTypedTree } from './widths/go-typed-tree.mts';
 import { typedTree } from './widths/typed-tree.mts';
 import { RULE_IDS } from '../../policy.mts';
+import { perFunction } from '../crashes/rule-crashes.mts';
 import { reuseFinding } from '../reuse/reuse-finding.mts';
 import { settledAhead } from '../../logic/sync/decide-sync.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
@@ -109,8 +110,10 @@ export function decidedConditionFindings(
   { analyzerName, isExcepted }: RuleContext,
 ): Finding[] {
   const shared = sharedTables(units);
-  return units
+  const checked = units
     .filter((unit) => unit.tree.kind === 'function')
-    .filter((unit) => !isExcepted(RULE_IDS.decidedCondition, unit.file))
-    .flatMap((unit) => settledAhead(unit, () => unitFindings(unit, analyzerName, shared)));
+    .filter((unit) => !isExcepted(RULE_IDS.decidedCondition, unit.file));
+  return perFunction(checked, { rule: RULE_IDS.decidedCondition, analyzerName }, (unit) =>
+    settledAhead(unit, () => unitFindings(unit, analyzerName, shared)),
+  );
 }

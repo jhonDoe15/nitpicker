@@ -2,6 +2,7 @@ import { MESSAGES, RULE_IDS } from '../../policy.mts';
 import type { Finding } from '../../values/findings.mts';
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { listedUpTo } from '../../text-order/listed-up-to.mts';
+import { perFunction } from '../crashes/rule-crashes.mts';
 import { exceptionText } from '../exceptions.mts';
 import { messageParts } from '../facts/typed/message-parts.mts';
 import type { CopyFindingContext, ReuseFindingDetails } from './typed/reuse-types.mts';
@@ -53,16 +54,22 @@ export function uniqueFindings(findings: readonly Finding[]): Finding[] {
   );
 }
 
-type TreeUnit = { readonly file: string; readonly tree?: TreeNode | undefined };
+type TreeUnit = {
+  readonly file: string;
+  readonly name: string;
+  readonly tree?: TreeNode | undefined;
+};
 
 export function functionUnitRule<Unit extends TreeUnit>(
   rule: string,
   findingsOf: (unit: Unit, analyzerName: string) => Finding[],
 ): (units: readonly Unit[], context: CopyFindingContext) => Finding[] {
   return (units, { analyzerName, isExcepted }) =>
-    units
-      .filter((unit) => unit.tree?.kind === 'function' && !isExcepted(rule, unit.file))
-      .flatMap((unit) => findingsOf(unit, analyzerName));
+    perFunction(
+      units.filter((unit) => unit.tree?.kind === 'function' && !isExcepted(rule, unit.file)),
+      { rule, analyzerName },
+      (unit) => findingsOf(unit, analyzerName),
+    );
 }
 
 export function identityCounter(): (base: string) => string {

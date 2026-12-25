@@ -1624,6 +1624,11 @@ the fact that equal operands give equal results, then without it; products of pl
 search (`formula/products.rs`), from its second round on and only for two products for which the numbers just found
 break it, because more facts than needed use up its budget.
 
+When some comparison in the question has a decimal in it (`ratio < 1` beside `n % k == 0`), the bits cannot say it, and
+an unknown without limits is only tried within 32 bits. If that reading gives no answer, the bits are read once more with
+every such comparison free to hold or not (`ruled_out` in `solver/bits/mod.rs`). That allows more than the question does,
+so only "cannot hold" is taken from it.
+
 These definitions hold for every operand, so their facts hold globally. When the search finds numbers whose
 products are wrong, each added unknown is worked out again from the values it comes from (`vectors/derived.rs`)
 before any further rules are added. A product of two bounded factors also gets the planes through the corners
