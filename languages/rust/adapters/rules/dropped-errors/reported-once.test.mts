@@ -24,7 +24,11 @@ describe('a dropped error that clippy and the engine both see', () => {
   it('is reported once, and not at all where nothing is lost', () => {
     const built = [lint(2), lint(3), lint(4), unplaced];
 
-    expect(droppedErrorsOnce(built, [reported, quiet, other])).toEqual([
+    const certain = ['_CertainResult', '_CertainResult-in-tests'].map((rule) =>
+      row('rust-rules', rule, 4),
+    );
+
+    expect(droppedErrorsOnce(built, [reported, quiet, ...certain, other])).toEqual([
       lint(4),
       unplaced,
       reported,

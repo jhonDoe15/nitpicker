@@ -51,7 +51,7 @@ pub fn path_of(view: &View, call: u32) -> Option<String> {
 }
 
 /// The first argument of `write!` or `writeln!`.
-fn writer(view: &View, call: u32) -> Option<u32> {
+pub fn writer(view: &View, call: u32) -> Option<u32> {
     let name = view
         .field(call, "macro")
         .filter(|_| view.kind(call) == "macro_invocation")?;
@@ -202,12 +202,38 @@ pub fn terminal(view: &View, types: &Types, node: u32, depth: usize) -> bool {
     }
 }
 
+/// Whether a value is a `String` or a reference to one.
+pub fn is_string(view: &View, types: &Types, target: u32) -> bool {
+    let mut value = target;
+    while matches!(
+        view.kind(value),
+        "reference_expression" | "unary_expression" | "parenthesized_expression"
+    ) {
+        let Some(inner) = view.children(value).last() else {
+            return false;
+        };
+        value = *inner;
+    }
+    let made = types.given(value).filter(|_| view.kind(value) == "identifier");
+    let written = made.and_then(|made| callee(view, made).zip(receiver(view, made)));
+    let as_string = written.is_some_and(|(name, on)| match name {
+        "to_string" => true,
+        "to_owned" => matches!(view.kind(on), "string_literal" | "raw_string_literal"),
+        _ => false,
+    });
+    types.of_value(value).map_or(as_string, |ty| {
+        matches!(ty.as_str(), "String" | "std::string::String" | "alloc::string::String")
+    })
+}
+
+/// Whether a node is a `let _ =` statement.
+pub fn is_wildcard(view: &View, node: u32) -> bool {
+    view.kind(node) == "let_declaration" && view.field(node, "pattern").is_none()
+}
+
 fn loses_nothing(view: &View, types: &Types, value: u32) -> bool {
     if let Some(target) = writer(view, value) {
-        return terminal(view, types, target, 0)
-            || types
-                .of_value(target)
-                .is_some_and(|ty| ty.rsplit("::").next() == Some("String"));
+        return terminal(view, types, target, 0) || is_string(view, types, target);
     }
     match view.kind(value) {
         "await_expression" => view
@@ -240,10 +266,9 @@ fn loses_nothing(view: &View, types: &Types, value: u32) -> bool {
 
 /// The `let _ =` statements of the file that lose nothing.
 pub fn quiet(view: &View, types: &Types) -> Vec<u32> {
-    let wildcard = |node: u32| view.kind(node) == "let_declaration" && view.field(node, "pattern").is_none();
     let value = |node: u32| view.field(node, "value");
     view.all()
-        .filter(|node| wildcard(*node))
+        .filter(|node| is_wildcard(view, *node))
         .filter(|node| {
             value(*node).is_some_and(|value| loses_nothing(view, types, value) || nowhere_to_go(view, *node))
         })
