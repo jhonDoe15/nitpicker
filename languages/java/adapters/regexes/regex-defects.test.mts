@@ -230,4 +230,10 @@ describe('Java regex pattern defects', () => {
       ].map((finding) => withRegexDefects([finding], root).length),
     ).toEqual([0, 0, 0, 0, 0, 1]);
   });
+
+  it('reads a pattern that no call surrounds', () => {
+    expect(reported('  String P = "a|b|a";')).toEqual([
+      ['RegexPartDefect', 'Unexpected duplicate alternative'],
+    ]);
+  });
 });
