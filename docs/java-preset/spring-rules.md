@@ -373,10 +373,17 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   `setRollbackOnly()` on a Spring, JTA, JPA or EJB transaction, or a `private`, `final` or `static`
   helper of the class that always throws, directly, with no `return`, `break` or `continue` before
   it (for the helper, none in an enclosing `finally` either); or the `try` calls only JDK file,
-  number, text and time types, Jackson, Gson or SLF4J, with no lambda, method reference, project
+  number, text and time types, `Optional.of`, `ofNullable` and `empty`, `Class.getName` and
+  `getSimpleName`, Jackson, Gson or SLF4J, with no lambda, method reference, project
   constructor or for-each loop, and every resource is created by such a call. A `catch` of only
-  `NoResultException` or `NonUniqueResultException` also allows `EntityManager` and query calls.
-  Every other call keeps the finding, also a read, or a `REQUIRES_NEW` method of another class.
+  `NoResultException` or `NonUniqueResultException` also allows `EntityManager` and query calls, and
+  a `catch` of only `EmptyResultDataAccessException` or `IncorrectResultSizeDataAccessException`
+  allows the `query` methods of a JDBC template that are given no row mapper or extractor object.
+  Every other call keeps the finding, also a `REQUIRES_NEW` method of another class. With compiled
+  classes, the effects engine also reads across files: it leaves alone such a JDBC catch when the
+  row mappers are lambdas of the method, and everything the `try` runs, in this class or another,
+  is a JDBC query or JDK, logging, commons-lang or Guava code, with no proxy on the way. A class
+  from a library that is not on that list keeps the finding.
   Not looked at: code those allowed calls run on an argument, such as a getter Jackson reads or a
   `toString` that a log message calls. `effects/SwallowedRollback` follows those across files.
 - `SpringAnnotationBeforeProxy` reports `@Transactional` (Spring, jakarta or javax), `@Async`,
