@@ -21,8 +21,8 @@ import {
   parseSarif,
   anyString,
   enforceable,
-  pythonExceptionRoute,
-  reportedGroups,
+  EXCEPTION_HINT,
+  reportedLines,
   withoutMutants,
 } from '../test-support/python-gate-support.mts';
 import { helpUriProblems } from '../../../../../shared/reference/test-support/help-uris.mts';
@@ -107,24 +107,16 @@ describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end
       'ruff/F401 src/demo/bad.py:1',
       'ruff-format/format src/demo/bad.py',
     ]);
-    expect(reportedGroups(violation.text)).toEqual([
-      [
-        'mypy/no-untyped-def: Function is missing a type annotation. ' +
-          'Fix the type; inline ignores are banned.',
-        'src/demo/bad.py:4:1',
-        pythonExceptionRoute('no-untyped-def', 'src/demo/bad.py'),
-      ],
-      [
-        'ruff/F401: `sys` imported but unused.',
-        'src/demo/bad.py:1:8',
-        pythonExceptionRoute('F401', 'src/demo/bad.py'),
-      ],
-      [
-        'ruff-format/format: ' +
-          'File is not formatted with ruff (detected; set "python.formatter" if wrong). ' +
-          RUFF_FORMAT_ADVICE,
-        'src/demo/bad.py',
-      ],
+    expect(reportedLines(violation.text)).toEqual([
+      'src/demo/bad.py',
+      'line 1: `sys` imported but unused. [ruff/F401]',
+      'Style:',
+      'File is not formatted with ruff (detected; set "python.formatter" if wrong). ' +
+        `${RUFF_FORMAT_ADVICE} [ruff-format/format]`,
+      'f (lines 4-5)',
+      'line 4: Function is missing a type annotation. Fix the type; inline ignores are banned. ' +
+        '[mypy/no-untyped-def]',
+      EXCEPTION_HINT,
     ]);
   });
   it('fails a new type error found by mypy, strict by default, and keeps the legacy ones baselined', async () => {
@@ -132,13 +124,12 @@ describe.skipIf(!pythonE2eEnabled)('Python preset lint and type gates end to end
 
     expect(result.exitCode, result.text).toBe(1);
     expect(withoutMutants(enforceable(result))).toEqual(['mypy return-value typed.py']);
-    expect(reportedGroups(result.text)).toEqual([
-      [
-        'mypy/return-value: Incompatible return value type (got "int", expected "str"). ' +
-          'Fix the type; inline ignores are banned.',
-        'src/demo/typed.py:2:12',
-        pythonExceptionRoute('return-value', 'src/demo/typed.py'),
-      ],
+    expect(reportedLines(result.text)).toEqual([
+      'src/demo/typed.py',
+      'double (lines 1-2)',
+      'line 2: Incompatible return value type (got "int", expected "str"). ' +
+        'Fix the type; inline ignores are banned. [mypy/return-value]',
+      EXCEPTION_HINT,
     ]);
   });
   it('reports line coverage as a descriptive finding', () => {

@@ -18,28 +18,23 @@ function isCountLine(row: string): boolean {
   return row.startsWith('  by area: ') || row.startsWith('  by label: ');
 }
 
-export function reportedGroups(text: string): string[][] {
+function isMutantRow(row: string): boolean {
+  return row.trim() === 'Tests:' || row.includes('[mutmut/');
+}
+
+export function reportedLines(text: string): string[] {
   const lines = text.split('\n');
   const start = lines.findIndex((line) => line.startsWith('✖ '));
   const section = lines.slice(start + 1);
   const end = section.findIndex((line) => !line.startsWith('  '));
-  const groups: string[][] = [];
-  for (const line of section.slice(0, end).filter((row) => !isCountLine(row))) {
-    if (line.startsWith('    ')) {
-      groups.at(-1)?.push(line.trim());
-    } else {
-      groups.push([line.trim()]);
-    }
-  }
-  return groups.filter(([label]) => !label?.startsWith('mutmut/'));
+  return section
+    .slice(0, end)
+    .filter((row) => !(isCountLine(row) || isMutantRow(row)))
+    .map((row) => row.trim());
 }
 
-export function pythonExceptionRoute(rule: string, file: string): string {
-  return (
-    `If this is intended, add {"rule":"${rule}","paths":["${file}"],"reason":"..."} ` +
-    'to "python.exceptions" in nitpicker.config.json.'
-  );
-}
+export const EXCEPTION_HINT =
+  'If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".';
 
 export const GATE_PACKAGES = ['coverage', 'mutmut', 'pytest', 'mypy'];
 

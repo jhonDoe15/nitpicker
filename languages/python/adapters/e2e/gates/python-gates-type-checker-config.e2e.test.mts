@@ -9,8 +9,8 @@ import { commitBranch, gate, useRepositories } from '../test-support/python-e2e-
 import {
   GATE_PACKAGES,
   enforceable,
-  pythonExceptionRoute,
-  reportedGroups,
+  EXCEPTION_HINT,
+  reportedLines,
   withoutMutants,
 } from '../test-support/python-gate-support.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
@@ -66,14 +66,13 @@ describe.skipIf(!pythonE2eEnabled)('Python preset type checker configuration end
 
     expect(result.exitCode, result.text).toBe(1);
     expect(withoutMutants(enforceable(result))).toEqual(['python-rules no-type-check hidden.py']);
-    expect(reportedGroups(result.text)).toEqual([
-      [
-        'python-rules/no-type-check: ' +
-          '`hidden` is excluded from type checking by `@no_type_check`. ' +
-          'Remove the decorator and annotate the code so the checker can verify it.',
-        'src/demo/hidden.py:5',
-        pythonExceptionRoute('no-type-check', 'src/demo/hidden.py'),
-      ],
+    expect(reportedLines(result.text)).toEqual([
+      'src/demo/hidden.py',
+      'hidden (lines 4-6)',
+      'line 5: `hidden` is excluded from type checking by `@no_type_check`. ' +
+        'Remove the decorator and annotate the code so the checker can verify it. ' +
+        '[python-rules/no-type-check]',
+      EXCEPTION_HINT,
     ]);
   });
 });
