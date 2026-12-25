@@ -102,6 +102,11 @@ function resolverFor(directory: string): ModuleResolver {
   return cachedValue(resolvers, key, () => createResolver(configFile, directory));
 }
 
+/** The compiler options, `paths` and base URL included, that a module name in a file of `directory` resolves with. */
+export function pathOptionsOf(directory: string): TypeScript.CompilerOptions {
+  return resolverFor(directory).options;
+}
+
 function pathPatternMatcher(pattern: string): (specifier: string) => boolean {
   const star = pattern.indexOf('*');
   if (star === -1) {
