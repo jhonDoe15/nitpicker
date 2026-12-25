@@ -55,3 +55,83 @@ export function run(items, ready) { // reported 4
     }
   }
 }
+## tangle-in-a-method.ts
+export class A {
+  f(l) { // reported 4
+    return l.map((x) => {
+      if (x.a) {
+        return x.b.map((y) => {
+          if (y) {
+            return 1;
+          }
+          return 2;
+        });
+      }
+      return [];
+    });
+  }
+}
+## tangle-in-an-object-method.ts
+export const a = {
+  f(l) { // reported 4
+    return l.map((x) => {
+      if (x.a) {
+        return x.b.map((y) => {
+          if (y) {
+            return 1;
+          }
+          return 2;
+        });
+      }
+      return [];
+    });
+  },
+};
+## tangle-in-a-getter.ts
+export class A {
+  get f() { // reported 4
+    return l.map((x) => {
+      if (x.a) {
+        return x.b.map((y) => {
+          if (y) {
+            return 1;
+          }
+          return 2;
+        });
+      }
+      return [];
+    });
+  }
+}
+## tangle-in-a-constructor.ts
+export class A {
+  constructor(l) { // reported 4
+    return l.map((x) => {
+      if (x.a) {
+        return x.b.map((y) => {
+          if (y) {
+            return 1;
+          }
+          return 2;
+        });
+      }
+      return [];
+    });
+  }
+}
+## tangle-in-a-method-parameter-default.ts
+export class A {
+  f(l, m = l.map((x) => { // reported 3
+    if (x.a) {
+      return x.b.map((y) => {
+        if (y) {
+          return 1;
+        }
+        return 2;
+      });
+    }
+    return [];
+  })) {
+    return m;
+  }
+}

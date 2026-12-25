@@ -140,14 +140,11 @@ fn judged_nesting(shape: &Shape, unit: u32, body: &Body) -> u32 {
 
 /// Whether the nearest function around the unit reads it with its body. One in a parameter default is read by none.
 fn in_a_body(shape: &Shape, unit: u32) -> bool {
-    let mut below = unit;
-    while let Some(above) = shape.tree.parent(below) {
-        if shape.function_like(above) {
-            return shape.body(above) == Some(below);
-        }
-        below = above;
-    }
-    false
+    let inner = shape.kind(unit).span();
+    std::iter::successors(shape.tree.parent(unit), |at| shape.tree.parent(*at))
+        .find(|at| shape.function_like(*at))
+        .and_then(|around| shape.body(around))
+        .is_some_and(|body| shape.kind(body).span().contains_inclusive(inner))
 }
 
 fn body_metrics(shape: &Shape, unit: u32) -> Body {
