@@ -1,29 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { useTempProjects } from '../../../../../../shared/test-support/temp-projects.mts';
+import { SHOP, useShopClasses } from '../../test-support/shop-classes.mts';
 import { module, type Pair } from '../../test-support/test-only-modules.mts';
 import { readCompleteProjects } from '../../test-only/test-only-classes.mts';
 import { wholeBuild } from '../../whole-build/whole-build.mts';
 import { ownText, unnamedGroups } from '../named-anywhere.mts';
-import { readUnusedClassFindings } from '../unused-classes.mts';
 
-const projectWith = useTempProjects('nitpicker-group-findings-');
-const MAIN = 'src/main/java/shop';
-const APP = 'class App {\n  public static void main(String[] args) {}\n}\n';
-
-function findingsOf(files: Readonly<Record<string, string>>, main: readonly Pair[]) {
-  const sources = Object.entries({ App: APP, ...files }).map(([name, body]): [string, string] => [
-    `${MAIN}/${name}.java`,
-    `package shop;\n${body}`,
-  ]);
-  const root = projectWith(Object.fromEntries(sources));
-  const declared = ['App', ...Object.keys(files)].map((name) => `shop.${name}`);
-  const classes = [...new Set([...declared, ...main.flat()])];
-  const projects = [module(root, '', { classes, main, tests: [] })];
-  return readUnusedClassFindings(wholeBuild(root, readCompleteProjects(projects)), {
-    projects,
-    unseenModules: false,
-  });
-}
+const { projectWith, findingsOf } = useShopClasses('nitpicker-group-findings-');
 
 it('only reports groups, and fails the run for a single class', () => {
   const ring = {
@@ -49,7 +31,7 @@ function unusedMessage(name: string, users: string, others: string) {
   return (
     `Class shop.${name} is not used: ${users}, and ${others}. ⟦Delete these classes together.⟧ ` +
     'Code outside this build is not seen. If this is intended, add ' +
-    `{"rule":"coupling/unused-class","paths":["${MAIN}/${name}.java"],"reason":"..."} ` +
+    `{"rule":"coupling/unused-class","paths":["${SHOP}/${name}.java"],"reason":"..."} ` +
     'to "exceptions" in nitpicker.config.json.'
   );
 }
@@ -135,7 +117,7 @@ describe('classes of a group in one file', () => {
 });
 
 it('judges a class whose file is not among the project texts', () => {
-  const root = projectWith({ [`${MAIN}/Report.java`]: 'package shop;\nclass Report {}\n' });
+  const root = projectWith({ [`${SHOP}/Report.java`]: 'package shop;\nclass Report {}\n' });
   const projects = [module(root, '', { classes: ['shop.Report'], main: [], tests: [] })];
   const build = { ...wholeBuild(root, readCompleteProjects(projects)), texts: () => [] };
   const declarations = build.declarations();

@@ -9,7 +9,7 @@ import {
 } from '../test-support/project.mts';
 
 const COMPONENT = `type BadgeProps = { tone?: string; size?: number; icon?: string };
-export function Badge(props: BadgeProps) { return <i>{props.tone}</i>; }
+export function Badge(props: BadgeProps) { return <i>{props.tone}{props.size}</i>; }
 `;
 const CALLERS = {
   'src/badge.tsx': COMPONENT,

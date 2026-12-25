@@ -9,9 +9,13 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-pub(super) fn corpus_files() -> Vec<PathBuf> {
+pub(super) fn recorded_files() -> Vec<PathBuf> {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/solver");
-    let mut files: Vec<PathBuf> = std::fs::read_dir(fixtures).map(|entries| entries.flatten().map(|entry| entry.path()).collect()).unwrap_or_default();
+    std::fs::read_dir(fixtures).map(|entries| entries.flatten().map(|entry| entry.path()).collect()).unwrap_or_default()
+}
+
+pub(super) fn corpus_files() -> Vec<PathBuf> {
+    let mut files = recorded_files();
     if let Ok(extra) = std::env::var("NITPICKER_SOLVER_CORPUS") {
         files.extend(extra.split(':').map(PathBuf::from));
     }

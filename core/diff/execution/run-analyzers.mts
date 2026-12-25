@@ -1,7 +1,7 @@
 import { analyzerName as nameOf } from '../reporting/report-model.mts';
 import { type PreparedTask, type TaskContext, prepareTask } from './preparation/prepare-task.mts';
 import { memoizedFileCounter } from './preparation/project-size.mts';
-import { withFrozenListings } from '../../../shared/project-files/listing-cache.mts';
+import { withFrozenListings } from '../../../shared/project-files/scope/frozen-checks.mts';
 import {
   type CarryPlan,
   carriedNames,

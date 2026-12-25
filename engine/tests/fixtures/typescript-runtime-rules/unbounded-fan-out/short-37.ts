@@ -1,7 +1,5 @@
-let pending = [];
-for (const url of urls) {
-pending.push(fetch(url));
-if (pending.length < 8) continue;
-await Promise.all(pending);
+export async function upload(parts: string[], options: Options) {
+  if (options.items.length > 16) return;
+  options = await load();
+  await Promise.all(options.items.map((part) => fetch(part)));
 }
-await Promise.all(pending);

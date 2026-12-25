@@ -50,6 +50,9 @@ const SILENT = [
   upload('if (!parts || parts.length >= MOST) { return; }'),
   upload('if (16 < parts.length) return;', 'parts.filter(Boolean)'),
   upload('if (parts.length > options.most) return;\n  log(parts);'),
+  upload('if (parts.length > 100) return;'),
+  upload('if (parts.length > 10 * 10) return;'),
+  upload('if (parts.length >= 101) return;'),
   batched('options.size'),
   batched('this.settings.size'),
   collected([PUSH, 'if (pending.length < 8) continue;', WAIT, EMPTY]),
@@ -65,6 +68,10 @@ const REPORTED_ONCE = [
   parameter('[string, ...string[]]'),
   parameter('string[]'),
   upload('if (parts.length > 16) log(parts);'),
+  upload('if (parts.length > 101) return;'),
+  upload('if (parts.length >= 10 * 1000) return;'),
+  upload('if (102 <= parts.length) return;'),
+  upload('const most = 500;\n  if (parts.length > most) return;'),
   upload('if (parts.length === 0) return;'),
   upload('if (parts.length < 2) return;'),
   upload('if (parts.length > others.length) return;'),
@@ -108,11 +115,26 @@ const REGIONS = [
   'export const keys = Object.keys(registry);',
   'let extra: string[] = [];',
   "export const spread = ['a', ...extra];",
+  'export const FEW = 4 * 4;',
+  'export const MANY = 100 * 100;',
+  'const base = 100;',
+  'export const SCALED = base * 100;',
+  'export const FIXED = 500 as const;',
 ].join('\n');
 
 const ROOT = mkdtempSync(path.join(tmpdir(), 'nitpicker-short-lists-'));
 writeFileSync(path.join(ROOT, 'regions.ts'), REGIONS);
 const IMPORTING = path.join(ROOT, 'main.ts');
+
+function capped(most: string): string {
+  return [
+    `import { ${most} } from './regions';`,
+    'export async function upload(parts: string[]) {',
+    `  if (parts.length > ${most}) return;`,
+    '  await Promise.all(parts.map((part) => fetch(part)));',
+    '}',
+  ].join('\n');
+}
 
 function imported(statement: string, list: string): string {
   return `${statement}\nawait Promise.all(${list}.map((region) => fetch(region)));`;
@@ -138,11 +160,17 @@ tester.run('unbounded-fan-out imported lists', rule, {
     imported("import * as all from './regions';", 'all.REGIONS'),
     imported("import { BY_NAME } from './regions';", 'Object.values(BY_NAME)'),
     imported("import { Region } from './regions';", 'Object.values(Region)'),
+    capped('FEW'),
+    capped('SCALED'),
   ].map((code) => ({ code, filename: IMPORTING })),
   invalid: [
-    imported("import { found } from './regions';", 'found'),
-    imported("import { grown } from './regions';", 'grown'),
-    imported("import { keys } from './regions';", 'keys'),
-    imported("import { spread } from './regions';", 'spread'),
-  ].map((code) => ({ code, filename: IMPORTING, errors: [unbounded] })),
+    { code: capped('MANY'), filename: IMPORTING, errors: [unbounded] },
+    { code: capped('FIXED'), filename: IMPORTING, errors: [unbounded] },
+    ...[
+      imported("import { found } from './regions';", 'found'),
+      imported("import { grown } from './regions';", 'grown'),
+      imported("import { keys } from './regions';", 'keys'),
+      imported("import { spread } from './regions';", 'spread'),
+    ].map((code) => ({ code, filename: IMPORTING, errors: [unbounded] })),
+  ],
 });
