@@ -1,0 +1,14 @@
+{
+  "6aa53fa671ff": {
+    "verdict": "true",
+    "reason": "A ternary inside a ternary; the reader has to pair the colons."
+  },
+  "f3c1a84b3fe2": {
+    "verdict": "true",
+    "reason": "A ternary inside a ternary; the reader has to pair the colons."
+  },
+  "6f28b38139d3": {
+    "verdict": "true",
+    "reason": "A ternary inside a ternary; the reader has to pair the colons."
+  }
+}

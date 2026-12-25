@@ -1,0 +1,170 @@
+== an underscore assignment
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await; //~
+    tx.commit().await
+}
+== the failure is dropped with drop
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    drop(sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await); //~
+    tx.commit().await
+}
+== the transaction is opened in an if let
+pub async fn place(pool: &PgPool, id: i64) {
+    if let Ok(mut tx) = pool.begin().await {
+        sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await.unwrap();
+        sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await.ok(); //~
+        tx.commit().await.unwrap();
+    }
+}
+== the transaction is opened in a let else
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let Ok(mut tx) = pool.begin().await else { return Ok(()) };
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await; //~
+    tx.commit().await
+}
+== the connection of the transaction has a name of its own
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    let conn = &mut *tx;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *conn).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *conn).await; //~
+    tx.commit().await
+}
+== let else goes on with the next item
+pub async fn import(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    for id in ids {
+        let Ok(row) = sqlx::query("INSERT INTO items VALUES ($1) RETURNING id").bind(id).fetch_one(&mut *tx).await else { //~
+            continue;
+        };
+        tracing::info!("{}", row.len());
+    }
+    tx.commit().await
+}
+== a later statement is skipped by continue
+pub async fn import(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    for id in ids {
+        if let Err(error) = sqlx::query("INSERT INTO items VALUES ($1)").bind(id).execute(&mut *tx).await { //~
+            tracing::warn!(%error, "skipped");
+            continue;
+        }
+        sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    }
+    tx.commit().await
+}
+== a savepoint that was released protects only its own statement
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("SAVEPOINT first").execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    sqlx::query("RELEASE SAVEPOINT first").execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await; //~
+    tx.commit().await
+}
+== a count of failures that is only logged
+pub async fn import(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    let mut failed = 0;
+    for id in ids {
+        if sqlx::query("INSERT INTO items VALUES ($1)").bind(id).execute(&mut *tx).await.is_err() { //~
+            failed += 1;
+        }
+    }
+    if failed > 0 {
+        tracing::warn!(failed, "some items were not saved");
+    }
+    tx.commit().await
+}
+== the answer of a helper is ignored
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    reserve(&mut tx, id).await;
+    tx.commit().await
+}
+async fn reserve(tx: &mut Transaction<'_, Postgres>, id: i64) -> bool {
+    sqlx::query("INSERT INTO stock VALUES ($1)").bind(id).execute(&mut **tx).await.is_ok() //~
+}
+== two helpers deep
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    outer(&mut tx, id).await?;
+    tx.commit().await
+}
+async fn outer(tx: &mut Transaction<'_, Postgres>, id: i64) -> sqlx::Result<()> {
+    inner(tx, id).await;
+    Ok(())
+}
+async fn inner(tx: &mut Transaction<'_, Postgres>, id: i64) {
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut **tx).await; //~
+}
+== the write that is lost is in the helper that drops the failure
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    save(&mut tx, id).await?;
+    tx.commit().await
+}
+async fn save(tx: &mut Transaction<'_, Postgres>, id: i64) -> sqlx::Result<()> {
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut **tx).await?;
+    if let Err(error) = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut **tx).await { //~
+        tracing::warn!(%error, "no note");
+    }
+    Ok(())
+}
+== SeaORM saves in a loop
+## sea-orm = { version = "0.12", features = ["sqlx-postgres"] }
+pub async fn import(db: &DatabaseConnection, rows: Vec<item::ActiveModel>) -> Result<(), DbErr> {
+    let txn = db.begin().await?;
+    for row in rows {
+        if let Err(error) = item::Entity::insert(row).exec(&txn).await { //~
+            tracing::warn!(%error, "skipped");
+        }
+    }
+    txn.commit().await
+}
+== tokio-postgres comes with the pool, and the lock file names its version
+## deadpool-postgres = "0.14"
+pub async fn place(pool: &Pool, id: i64) -> anyhow::Result<()> {
+    let mut client = pool.get().await?;
+    let tx = client.transaction().await?;
+    tx.execute("INSERT INTO orders VALUES ($1)", &[&id]).await?;
+    let _ = tx.execute("INSERT INTO notes VALUES ($1)", &[&id]).await; //~
+    tx.commit().await?;
+    Ok(())
+}
+@@ Cargo.lock
+[[package]]
+name = "tokio-postgres"
+version = "0.7.13"
+== the statement is tried a few times and then given up
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let mut tries = 0;
+    loop {
+        if sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await.is_ok() { //~
+            break;
+        }
+        tries += 1;
+        if tries > 3 {
+            break;
+        }
+    }
+    tx.commit().await
+}
+== the failure that is only logged has a name that says it is not read
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query(&format!("INSERT INTO orders VALUES ({id})")).execute(&mut *tx).await?;
+    if let Err(_error) = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await { //~
+        tracing::warn!("no note");
+    }
+    tx.commit().await
+}

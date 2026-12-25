@@ -1,0 +1,378 @@
+{
+  "id": "no-ignored-failure-in-transaction",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 24,
+    "false": 0,
+    "debatable": 2,
+    "same": 0,
+    "unrelated": 0,
+    "other": 1,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "batch-create-parts",
+      "kind": "fix",
+      "total": 6,
+      "findings": [
+        {
+          "key": "1c5536bdbed4",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/modules/delivery_note/service/group.rs",
+          "line": 150,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` in `p1_create_delivery_group` (line 691 of `src/modules/delivery_note/handler.rs`) still answers `Ok`: the writes in `tx` are lost, the one on line 133 of `src/modules/delivery_note/service/group.rs` included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "6f4896d7d1c1",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/modules/delivery_note/service/group.rs",
+          "line": 250,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` in `p1_update_delivery_group` (line 703 of `src/modules/delivery_note/handler.rs`) still answers `Ok`: the writes in `tx` are lost, the one on line 211 of `src/modules/delivery_note/service/group.rs` included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "08c9e803a29e",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/modules/part/service/crud.rs",
+          "line": 138,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` in `batch_create_parts` (line 389 of `src/modules/part/handler.rs`) still answers `Ok`: the writes in `tx` are lost, those of the other passes included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "b15d10101bfc",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/modules/part/service/crud.rs",
+          "line": 139,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` in `batch_create_parts` (line 389 of `src/modules/part/handler.rs`) still answers `Ok`: the writes in `tx` are lost, the one on line 138 of `src/modules/part/service/crud.rs` included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "e20bfb74ca79",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/modules/part/service/inspection.rs",
+          "line": 303,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` in `batch_pass_inspection` (line 120 of `src/modules/part/handler.rs`) still answers `Ok`: the writes in `tx` are lost, those of the other passes included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "aee791afc00f",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/modules/part/service/inspection.rs",
+          "line": 876,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` in `batch_scan_inspect` (line 165 of `src/modules/part/handler.rs`) still answers `Ok`: the writes in `tx` are lost, those of the other passes included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [
+        {
+          "key": "93442767ef1c",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/modules/part/service/crud.rs",
+          "line": 159,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` in `batch_create_parts` (line 389 of `src/modules/part/handler.rs`) still answers `Ok`: the writes in `tx` are lost, the one on line 154 of `src/modules/part/service/crud.rs` included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "other"
+        }
+      ],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "event-tags",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "fa69d4b8267c",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/postgres.rs",
+          "line": 80,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 88 still answers `Ok`: the writes in `tx` are lost, the one on line 62 included. Pass the failure on, or run this in a savepoint (`tx.transaction()`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "import-notes",
+      "kind": "sample",
+      "total": 8,
+      "findings": [
+        {
+          "key": "55736fc66e05",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/api.rs",
+          "line": 722,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 755 still answers `Ok`: the writes in `tx` are lost, the one on line 715 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "0acfb07bc398",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/api.rs",
+          "line": 752,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 755 still answers `Ok`: the writes in `tx` are lost, the one on line 715 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "fb40e7aae441",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/imports.rs",
+          "line": 1269,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 1273 still answers `Ok`: the writes in `tx` are lost, the one on line 1192 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "9669f45a6fd7",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/imports.rs",
+          "line": 1457,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 1461 still answers `Ok`: the writes in `tx` are lost, the one on line 1400 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "4fcd4ecea923",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/imports.rs",
+          "line": 1647,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 1651 still answers `Ok`: the writes in `tx` are lost, the one on line 1524 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "286ab4189e79",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/imports.rs",
+          "line": 1868,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 1933 still answers `Ok`: the writes in `tx` are lost, the one on line 1883 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "4c04cb0b4cb4",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/imports.rs",
+          "line": 1883,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 1933 still answers `Ok`: the writes in `tx` are lost, the one on line 1868 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "7e9c15ed1465",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/imports.rs",
+          "line": 1904,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 1933 still answers `Ok`: the writes in `tx` are lost, the one on line 1868 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mention-replies",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8178605de29c",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "apps/cloud-api/src/interaction.rs",
+          "line": 324,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 331 still answers `Ok`: the writes in `tx` are lost, the one on line 287 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "endpoint-cleanup",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "4df99f3fa0a4",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "webhooksmith/src/storage.rs",
+          "line": 685,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 702 still answers `Ok`: the writes in `tx` are lost, the one on line 693 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "debatable"
+        },
+        {
+          "key": "8c624a8da408",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "webhooksmith/src/storage.rs",
+          "line": 693,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 702 still answers `Ok`: the writes in `tx` are lost, the one on line 685 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "backup-restore",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b65f69e18cd4",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "server/src/backup/portable.rs",
+          "line": 453,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 461 still answers `Ok`: the writes in `tx` are lost, the one on line 408 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "release-covers",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "911a9d40ad74",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "backend/src/music/mod.rs",
+          "line": 2173,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 2189 still answers `Ok`: the writes in `tx` are lost, the one on line 2167 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "9d4cf0dba57b",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "backend/src/music/mod.rs",
+          "line": 2185,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 2189 still answers `Ok`: the writes in `tx` are lost, the one on line 2167 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "token-cleanup",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e0a7b5e58e3e",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "src/adapters/postgres.rs",
+          "line": 228,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `transaction.commit()` on line 237 still answers `Ok`: the writes in `transaction` are lost, the one on line 190 included. Pass the failure on, or run this in a savepoint (`transaction.begin()`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "linked-projects",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "3e8433ca83c0",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "crates/remote/src/routes/swarm_projects.rs",
+          "line": 530,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 548 still answers `Ok`: the writes in `tx` are lost, the one on line 507 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        },
+        {
+          "key": "7654c4352a54",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "crates/remote/src/routes/swarm_projects.rs",
+          "line": 608,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 619 still answers `Ok`: the writes in `tx` are lost, the one on line 594 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "event-log",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "79b23c6339a4",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "crates/epigraph-db/src/repos/event.rs",
+          "line": 320,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` in `create_claim` (line 713 of `src/routes/claims.rs`) still answers `Ok`: the writes in `tx` are lost, the one on line 3914 of `src/repos/claim.rs` included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "notebook-order",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "76490c4c36b2",
+          "rule": "no-ignored-failure-in-transaction",
+          "file": "virtues-core/src/api/notebooks.rs",
+          "line": 384,
+          "message": "When this fails, PostgreSQL cancels the whole transaction, but the failure is dropped here and `tx.commit()` on line 390 still answers `Ok`: the writes in `tx` are lost, the one on line 373 included. Pass the failure on, or run this in a savepoint (`tx.begin()`).",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

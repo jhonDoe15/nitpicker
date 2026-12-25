@@ -125,6 +125,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A message that arrives in chunks is searched only in the new chunk: keep the parts in a list and join them once when
   it is complete, and keep arriving bytes in a list until there are enough (`structure/rescanned-stream-text`,
   report-only).
+- A search of a graph or tree, such as all folders below one, whose inputs a loop does not change runs once before the
+  loop: `const below = foldersBelow(tree, root)`, then `below.has(id)` in it (`structure/unchanged-search-in-loop`,
+  report-only).
 - A function never changes what another module exports (`settings.verbose = true`, `languages.sort()` on an
   imported list): export a function from the owning module that makes the change, or work on a copy
   (`structure/no-imported-state-change`, report-only).

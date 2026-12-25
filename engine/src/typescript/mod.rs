@@ -30,6 +30,7 @@ pub mod structure;
 pub mod tree;
 pub mod typed;
 pub mod types;
+pub mod unchanged_search;
 pub mod value_flow;
 pub mod unicode;
 pub mod unrounded_cents;

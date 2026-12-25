@@ -2928,7 +2928,7 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
 - Classes only for `Error` subclasses.
 - Named exports only; config files and `declare module` blocks (`declare module '*.svg'`) are
   exempt.
-- Early returns; no `else` after a `return`; no nested ternaries.
+- Early returns; no `else` after a branch that always leaves (report-only after `throw`, `continue` and `break`); no nested ternaries.
 - A `switch` over a discriminated union must handle every case.
 - `nitpicker/no-decided-condition` (type-aware, production code and tests of both presets): a
   condition that the guards before it in the same function already decide. Reported: an `if`,

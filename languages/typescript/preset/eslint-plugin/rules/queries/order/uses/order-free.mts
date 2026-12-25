@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { staticKey, unwrapped, type Context } from '../../../security/security-values.mts';
 import { chainSteps, type QueryChain, type Step } from '../../query-chains.mts';
 import { onlyCounted } from './counted-rows.mts';
-import { chainFixesRow, optionsFixId } from './one-row.mts';
+import { chainFixesRow, optionsFixRow } from './one-row.mts';
+import { relationKeys } from '../relations/prisma-relations.mts';
 import { queriedTable, tableName } from './table-names.mts';
 import { isUsedUpBatch } from './used-up-batch.mts';
 
@@ -65,8 +66,33 @@ export function isOrderFreeFind(
   const filtered = { steps, names: new Set(steps.map(({ name }) => name)) };
   const table = tableName(steps[0]?.object);
   return (
-    (isSingle && optionsFixId(context, where)) ||
+    (isSingle && optionsFixRow(context, where)) ||
     onlyCounted(context, call) ||
     isUsedUpBatch(context, { query: call, filtered, table, isSingle })
+  );
+}
+
+export type Relation = {
+  readonly path: readonly string[];
+  readonly options: TSESTree.ObjectExpression;
+};
+
+export function isOneRelatedRow(
+  context: Context,
+  call: TSESTree.CallExpression,
+  { path, options }: Relation,
+): boolean {
+  if (
+    optionNamed(options, (key) => POSITIONS.has(key)) !== undefined ||
+    !isOne(optionNamed(options, (key) => SIZES.has(key)))
+  ) {
+    return false;
+  }
+  const model = tableName(chainSteps(call).steps.at(-1)?.object);
+  const keys = model === undefined ? undefined : relationKeys(context.filename, model, path);
+  return optionsFixRow(
+    context,
+    optionNamed(options, (key) => key === 'where'),
+    keys,
   );
 }
