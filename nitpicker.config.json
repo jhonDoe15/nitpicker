@@ -1126,7 +1126,6 @@
       "paths": ["languages/java/maven/maven-command.mts"],
       "reason": "javaCommand locates the toolchain from JAVA_HOME, which is how every Java tool is found."
     },
-
     {
       "rule": "nitpicker/no-production-console",
       "paths": ["languages/java/maven/security/spotbugs-engine-plan.mts"],
@@ -1336,6 +1335,13 @@
       "rule": "nitpicker/no-weak-assertion",
       "paths": ["core/configuration/schema/config-schema.test.mts", "core/skills/skills.test.mts"],
       "reason": "Each assertion states a property over every documented example or every listed reason, so the value differs per case and cannot be pinned: some preset accepts the example, and the reason is not empty."
+    },
+    {
+      "rule": "duplicate-clone",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/queries/arrays/array-sources.test.mts"
+      ],
+      "reason": "Only the shape of this table of named cases equals the one in page-uses.test.mts; no case is in both. Remove this when duplicate-clone reads the contents of table rows (#6323)."
     }
   ],
   "analyzerTimeoutMinutes": {
@@ -1345,7 +1351,9 @@
     "structure": 5
   },
   "tools": {
-    "dependency-cruiser": { "precedence": ["nitpicker", "project"] },
+    "dependency-cruiser": {
+      "precedence": ["nitpicker", "project"]
+    },
     "tests": {
       "timeouts": {
         "defaults": {
