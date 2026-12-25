@@ -57,13 +57,37 @@ impl<'w> Case<'_, 'w> {
     /// `await client.query('rollback')`: a connection does one thing after the other, so this waits for the one query
     /// that the work is.
     fn is_waited_for(&self, site: At<'w>) -> bool {
+        !self.later_on_same(site).is_empty()
+    }
+
+    /// The late row goes with the rollback that comes before the next try.
+    pub fn is_undone(&self, site: At<'w>) -> bool {
+        let Some(again) = self.after.again else { return false };
+        let is_before = |call: At<'w>| {
+            let is_later = again.function() == call.function() && again.span().start < call.span().start;
+            again.holds(call) || !again.holds(site) && call.function() == site.function() && !is_later
+        };
+        self.later_on_same(site).into_iter().any(|call| self.is_rollback(call) && is_before(call))
+    }
+
+    fn is_rollback(&self, call: At<'w>) -> bool {
+        let text = call.argument(0).and_then(|text| self.world.string(text));
+        call.called().starts_with("rollback")
+            || text.is_some_and(|text| text.trim().to_ascii_lowercase().starts_with("rollback"))
+    }
+
+    /// What the code after the timeout does on the same connection as the one query that the work is.
+    fn later_on_same(&self, site: At<'w>) -> Vec<At<'w>> {
         let object = |call: At<'w>| call.callee().and_then(At::member).and_then(|(object, _)| object.name());
-        let Some(name) = object(site).filter(|_| self.is_only_call(site)) else { return false };
-        self.after.regions.iter().flat_map(|region| region.own()).any(|at| {
-            matches!(at.kind(), AstKind::AwaitExpression(_))
-                && object(at.awaited()) == Some(name)
-                && matches!(at.awaited().called(), "query" | "execute" | "rollback" | "rollbackTransaction")
-        })
+        let Some(name) = object(site).filter(|_| self.is_only_call(site)) else { return Vec::new() };
+        let own = self.after.regions.iter().flat_map(|region| region.own());
+        let waits = own.filter(|at| matches!(at.kind(), AstKind::AwaitExpression(_))).map(At::awaited);
+        waits
+            .filter(|call| {
+                object(*call) == Some(name)
+                    && matches!(call.called(), "query" | "execute" | "rollback" | "rollbackTransaction")
+            })
+            .collect()
     }
 
     fn is_only_call(&self, site: At<'w>) -> bool {

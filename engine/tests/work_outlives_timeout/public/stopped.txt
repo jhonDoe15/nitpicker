@@ -270,3 +270,87 @@ async function complete(models: string[], content: string) {
   throw new Error('nobody answered');
 }
 export const answer = (models: string[], content: string) => withTimeout(complete(models, content), 30_000);
+=== a_late_row_that_is_rolled_back_before_the_next_try
+--- src/app.ts
+import { pool } from './db';
+import { withTimeout } from './timeout';
+const again = async <T>(work: () => Promise<T>, tries = 3): Promise<T> => {
+  try {
+    return await work();
+  } catch (error) {
+    if (tries > 0) return again(work, tries - 1);
+    throw error;
+  }
+};
+const insert = 'insert into orders (item) values ($1)';
+export async function undone(item: string) {
+  const client = await pool.connect();
+  try {
+    await again(async () => {
+      try {
+        await client.query('BEGIN');
+        await withTimeout(client.query(insert, [item]), 5_000);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    });
+  } finally {
+    client.release();
+  }
+}
+export async function undoneInALoop(item: string) {
+  const client = await pool.connect();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await client.query('BEGIN');
+      await withTimeout(client.query(insert, [item]), 5_000);
+      await client.query('COMMIT');
+      break;
+    } catch (error) {
+      await client.query('ROLLBACK');
+    }
+  }
+}
+export async function undoneTooLate(item: string) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await again(() => withTimeout(client.query(insert, [item]), 5_000)); //~ done-twice client.query
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+export async function undoneElsewhere(item: string) {
+  const client = await pool.connect();
+  await again(async () => {
+    try {
+      await client.query('BEGIN');
+      await withTimeout(pool.query(insert, [item]), 5_000); //~ done-twice pool.query
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  });
+}
+export async function neverUndone(item: string) {
+  const client = await pool.connect();
+  await again(async () => {
+    await client.query('BEGIN');
+    await withTimeout(client.query(insert, [item]), 5_000); //~ done-twice client.query
+    await client.query('COMMIT');
+  });
+}
+export async function undoneAfterAll(item: string, tries = 3): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await withTimeout(client.query(insert, [item]), 5_000); //~ done-twice client.query
+  } catch (error) {
+    if (tries > 0) return await undoneAfterAll(item, tries - 1);
+    await client.query('ROLLBACK');
+  }
+}

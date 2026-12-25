@@ -22,6 +22,9 @@ impl<'w> Case<'_, 'w> {
             Some(_) => adding.next()?,
             None => adding.find(|deed| self.is_sent_elsewhere(deed))?,
         };
+        if self.is_undone(found.site) {
+            return None;
+        }
         let harm = Harm::DoneTwice { has_fresh_key: found.act.power == Power::FreshKey };
         Some(Found { harm, site: found.site, names: self.world.called(found.call) })
     }

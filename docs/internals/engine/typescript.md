@@ -349,7 +349,7 @@ It also stays silent where going on does no harm:
   index or key of its Drizzle table or of its model in the project's Prisma schema, or is an account with an email
   address;
 - a chain of answers that only goes on when the model was cut off (`pause_turn`);
-- a query that a `rollback` on the same connection waits for;
+- a query that a `rollback` on the same connection waits for, also when that comes before the next try;
 - work that nobody waits for in the first place, single model calls, and loops over models or providers that stop at the
   first good answer;
 - Prisma transactions whose own limit ends before the wait does or is not shown, and other limits that matter and are
