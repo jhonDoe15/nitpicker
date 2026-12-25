@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { isFinding } from '../typed/views/finding-guards.mts';
 import type { ToolContext } from '../typed/context/tool-context-types.mts';
+import type { AllowedEntry } from '../../rules/filters/typed/allowed-form-types.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 import { collectionOptions } from '../configuration/pytest/collection-options.mts';
 import { readPytestConfig } from '../configuration/pytest/pytest-config.mts';
@@ -54,16 +55,20 @@ export function readRegexSites(reportRoot: string): string {
   return existsSync(file) ? readFileSync(file, 'utf8') : '[]';
 }
 
+const parseAllowances: (text: string) => {
+  readonly supportFiles?: string[];
+  readonly allowed?: readonly AllowedEntry[];
+} = JSON.parse;
+
 export function readAllowances(reportRoot: string): {
   supportFiles: string[];
-  allowed: readonly unknown[];
+  allowed: readonly AllowedEntry[];
 } {
   const file = path.join(reportRoot, ALLOWANCES_REPORT);
-  const read = existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : {};
-  return {
-    supportFiles: textsOf(fieldOf(read, 'supportFiles')),
-    allowed: listOf(fieldOf(read, 'allowed')),
-  };
+  const { supportFiles = [], allowed = [] } = existsSync(file)
+    ? parseAllowances(readFileSync(file, 'utf8'))
+    : {};
+  return { supportFiles, allowed };
 }
 
 export function pythonSources(context: ToolContext): string[] {

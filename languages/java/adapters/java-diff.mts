@@ -184,7 +184,7 @@ function collectBothSnapshots({
 }
 
 function skippedToolsLeftOut(snapshots: ComparedSnapshots): ComparedSnapshots {
-  const kept = callUntyped(withoutSkippedTools, snapshots);
+  const kept = withoutSkippedTools(snapshots);
   return {
     notes: snapshots.notes,
     baseFindings: trackedFindingsOf(fieldOf(kept, 'baseFindings')),

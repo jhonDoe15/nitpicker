@@ -3,8 +3,6 @@ import path from 'node:path';
 import { insideProject } from '../../libraries/project-files.mts';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
 import { diffFromBase } from '../../../../core/tooling/git/base-diff.mts';
-import { callUntyped as call } from '../../../../shared/values/boundaries/untyped-call.mts';
-import { textOf } from '../../../../shared/values/readers.mts';
 import { collectImports, importEdges } from '../analysis/python-coupling.mts';
 import { testFileMatcher } from '../analysis/python-sources.mts';
 import { META_SUFFIX, MUTANTS_DIRECTORY, metaFiles } from './python-mutation-data.mts';
@@ -33,15 +31,13 @@ function parseNameStatus(listing: string): { status: string; file: string }[] {
 function gitListing({ baselineRoot, projectRoot }: GitRoots): GitListing {
   try {
     return {
-      listing: textOf(
-        call(diffFromBase, {
-          runGit,
-          baselineRoot,
-          projectRoot,
-          args: ['--name-status', '--no-renames', '-z'],
-          pathspec: ['--', ':/'],
-        }),
-      ),
+      listing: diffFromBase({
+        runGit,
+        baselineRoot,
+        projectRoot,
+        args: ['--name-status', '--no-renames', '-z'],
+        pathspec: ['--', ':/'],
+      }),
       prefix: runGit(projectRoot, ['rev-parse', '--show-prefix']).trim(),
     };
   } catch (error) {

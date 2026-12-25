@@ -2,11 +2,11 @@ import { precedenceLayers } from '../../../shared/conventions/tool-precedence.mt
 import type { ConventionSource } from '../../../core/conventions/typed/convention-types.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { fieldOf, messageOf, optionalText } from '../../../shared/values/readers.mts';
+import { projectEditorconfig } from '../adapters/kotlin/style/kotlin-style-files.mts';
 import {
   declaredStyleOf,
   detectedFormatter,
   detektConfigFile,
-  editorconfigOf,
   filesOfProject,
   filesOfSource,
   isMaven,
@@ -21,7 +21,7 @@ import {
   detektMaxLineLength,
   detektWildcardActive,
   kotlinEditorconfigValues,
-} from './editorconfig-values.mts';
+} from '../catalog/conventions/editorconfig-values.mts';
 import {
   KOTLIN_INDENTATION,
   KOTLIN_LINE_LENGTH,
@@ -73,7 +73,7 @@ function choicesFrom(from: string, candidates: Record<string, string | undefined
 }
 
 function editorconfigValues(root: string): Record<string, string> | undefined {
-  const text = editorconfigOf(root);
+  const text = projectEditorconfig(root);
   return text === undefined ? undefined : kotlinEditorconfigValues(text);
 }
 
@@ -118,10 +118,7 @@ function detektChoices(
   const text = file === undefined ? undefined : readInsideRoot(root, file);
   const active = text === undefined ? undefined : detektWildcardActive(text);
   return choicesFrom('your detekt config', {
-    [KOTLIN_WILDCARD_IMPORTS]: choiceOf(
-      DETEKT_WILDCARD_CHOICES,
-      active === undefined ? undefined : String(active),
-    ),
+    [KOTLIN_WILDCARD_IMPORTS]: choiceOf(DETEKT_WILDCARD_CHOICES, active),
     [KOTLIN_LINE_LENGTH]: text === undefined ? undefined : detektMaxLineLength(text),
   });
 }

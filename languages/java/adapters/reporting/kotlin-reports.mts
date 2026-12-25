@@ -142,7 +142,7 @@ function kotlinRuleFindings(
         ...contained('fan-out', () =>
           fieldOf(callUntyped(readKotlinFanOutFindings, views), 'findings'),
         ),
-        ...listOf(callUntyped(readCompilerFindings, reportRoot, sourceRoots, testRoots)),
+        ...readCompilerFindings(reportRoot, sourceRoots, testRoots),
       ]),
     ),
     fieldOf(metrics, 'detektCounts'),
@@ -154,7 +154,7 @@ export function readKotlinFindings(context: KotlinContext, crapLimit: unknown): 
   const manifest = context['manifest'];
   const jacoco = context['jacoco'];
   const formatAdvice = context['formatAdvice'] ?? DEFAULT_ADVICE;
-  const metrics = callUntyped(readKotlinMetrics, reportRoot);
+  const metrics = readKotlinMetrics(reportRoot);
   const views = reviewViews(context);
   const { testRoots, sourceRoots } = kotlinRoots(manifest);
   const ruleFindings = kotlinRuleFindings(context, { metrics, views, advice: formatAdvice });
@@ -164,19 +164,17 @@ export function readKotlinFindings(context: KotlinContext, crapLimit: unknown): 
       ...listOf(ruleFindings),
       ...readKotlinNotes(reportRoot),
       ...contained('suppression', () =>
-        callUntyped(readSuppressionFindings, projectRoot, { sourceRoots, testRoots }),
+        readSuppressionFindings(projectRoot, { sourceRoots, testRoots }),
       ),
       ...contained('catch logging', () =>
-        callUntyped(readCatchLogFindings, projectRoot, { sourceRoots, testRoots }),
+        readCatchLogFindings(projectRoot, { sourceRoots, testRoots }),
       ),
       ...contained('test assertion', () =>
         callUntyped(readTestAssertionFindings, projectRoot, testRoots, views['assertionHelpers']),
       ),
       ...formatterFindings(reportRoot, fieldOf(manifest, 'kotlinFormatter'), formatAdvice),
       ...listOf(callUntyped(readKotlinReviewFindings, views)),
-      ...contained('structure', () =>
-        callUntyped(readKotlinStructureFindings, metrics, projectRoot),
-      ),
+      ...contained('structure', () => readKotlinStructureFindings(metrics, projectRoot)),
       ...contained('class limit', () =>
         callUntyped(readKotlinClassLimitFindings, metrics, context['classLimits']),
       ),

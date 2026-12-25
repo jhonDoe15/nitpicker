@@ -207,13 +207,8 @@ function analyzeSources(options: ModuleOptions): unknown {
 }
 
 function moduleManifestOf({ module, classpaths, pinned, ...options }: ModuleRequest): unknown {
-  return callUntyped(
-    withFeatureFolders,
-    callUntyped(
-      withDeclaredSpring,
-      callUntyped(moduleManifest, { module, classpaths, pinned }),
-      options['spring'],
-    ),
+  return withFeatureFolders(
+    withDeclaredSpring(moduleManifest({ module, classpaths, pinned }), options['spring']),
     options['featureFolders'],
   );
 }
@@ -221,7 +216,7 @@ function moduleManifestOf({ module, classpaths, pinned, ...options }: ModuleRequ
 export function staleOutputs(module: MavenModule): string[] {
   return [
     path.join(module.basedir, MAVEN_REPORT_DIRECTORY),
-    ...textsOf(callUntyped(jacocoExecFiles, module)).filter((file) =>
+    ...jacocoExecFiles(module).filter((file) =>
       file.startsWith(`${module.buildDirectory}${path.sep}`),
     ),
   ];
@@ -232,7 +227,7 @@ export function analyzeModule(options: ModuleRequest): unknown {
   const reportDir = path.join(module.basedir, MAVEN_REPORT_DIRECTORY);
   const isArchunit = callUntyped(archunitMatcher, module['archunitIncludes']);
   const manifest = moduleManifestOf(options);
-  const runs = callUntyped(readTestRuns, {
+  const runs = readTestRuns({
     ...options,
     reportDir,
     isArchunit,
@@ -252,11 +247,11 @@ export function analyzeModule(options: ModuleRequest): unknown {
         : undefined,
   });
   const sourceJava = callUntyped(parserJava, {
-    level: callUntyped(sourceLevel, module['compiler']),
+    level: sourceLevel(module['compiler']),
     environment: options['environment'],
   });
   const written = { ...fieldsOf(manifest), ...fieldsOf(fieldOf(kotlin, 'manifest')), sourceJava };
-  callUntyped(writeManifest, {
+  writeManifest({
     reportDir,
     manifest: written,
     testsFailed: failure !== undefined || testsSkipped,

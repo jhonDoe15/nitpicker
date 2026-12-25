@@ -67,7 +67,7 @@ export function buildGoals({ quick, pinned, modules }: GoalRequest): string[] {
     ];
   }
   return [
-    `${textOf(callUntyped(jacocoPlugin, pinned, modules))}:prepare-agent`,
+    `${jacocoPlugin(pinned, modules)}:prepare-agent`,
     `-Djacoco.destFile=\${project.build.directory}/${OWN_JACOCO_EXEC}`,
     ...textsOf(callUntyped(lifecycleArgs, modules)),
   ];
@@ -132,7 +132,7 @@ export function buildAndTest({
   selection = [],
   reruns = textsOf(TEST_RERUNS_OFF),
 }: BuildRequest): void {
-  const goals = textsOf(callUntyped(buildGoals, { quick, pinned, modules }));
+  const goals = buildGoals({ quick, pinned, modules });
   callUntyped(runMaven, {
     projectRoot,
     maven,
@@ -143,13 +143,13 @@ export function buildAndTest({
       '--fail-at-end',
       ...selection,
       ...goals,
-      ...textsOf(callUntyped(dependencyListArguments, work)),
+      ...dependencyListArguments(work),
       '-Dmaven.test.failure.ignore=true',
       ...(goals.includes(SKIP_TESTS) ? [] : ['-DskipTests=false']),
       '-Dmaven.test.skip=false',
       ...reruns,
       ...PROJECT_CHECKS_OFF,
-      ...textsOf(callUntyped(springAotSkip, modules)),
+      ...springAotSkip(modules),
     ],
   });
 }

@@ -5,7 +5,6 @@ import { RULE_IDS } from '../../../../shared/policy.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { javaDocComments } from './java-doc-comments.mts';
 import { kotlinDocComments } from './kotlin-doc-comments.mts';
-import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textsOf } from '../../../../shared/values/readers.mts';
 
 type DocCommentRequest = {
@@ -49,8 +48,7 @@ export function readDocCommentFindings(request: DocCommentRequest): unknown {
     const file = path.relative(projectRoot, absolute).replaceAll('\\', '/');
     return listOf(docCommentsIn(absolute)).map((comment) => ({ file, ...fieldsOf(comment) }));
   });
-  return callUntyped(
-    sharedFactFindings,
+  return sharedFactFindings(
     { docComments },
     {
       language: kotlin ? 'kotlin' : 'java',

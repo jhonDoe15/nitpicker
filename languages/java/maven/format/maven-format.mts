@@ -30,17 +30,13 @@ export function runFormat(options: FormatOptions): void {
     return;
   }
   const placeholders = { 'format.txt': '' };
-  callUntyped(
-    skipWithoutJdk,
-    { reportDir: options.reportDir, file: FORMAT_SKIPPED, placeholders },
-    () => {
-      const result = runFormatter(options, { formatter, files });
-      writeFileSync(report, textOf(fieldOf(result, 'stdout')));
-      writeFileSync(path.join(options.reportDir, FORMAT_FILES), String(files.length));
-      const unread = unreadFormatLines(textOf(fieldOf(result, 'stderr')), files);
-      writeFileSync(path.join(options.reportDir, FORMAT_ERRORS), (unread ?? []).join('\n'));
-    },
-  );
+  skipWithoutJdk({ reportDir: options.reportDir, file: FORMAT_SKIPPED, placeholders }, () => {
+    const result = runFormatter(options, { formatter, files });
+    writeFileSync(report, textOf(fieldOf(result, 'stdout')));
+    writeFileSync(path.join(options.reportDir, FORMAT_FILES), String(files.length));
+    const unread = unreadFormatLines(textOf(fieldOf(result, 'stderr')), files);
+    writeFileSync(path.join(options.reportDir, FORMAT_ERRORS), (unread ?? []).join('\n'));
+  });
 }
 
 function runFormatter(
@@ -53,7 +49,7 @@ function runFormatter(
   return callUntyped(runJava, {
     java: callUntyped(toolJava, {
       tool,
-      level: callUntyped(sourceLevel, module['compiler']),
+      level: sourceLevel(module['compiler']),
       environment: options['environment'],
     }),
     tool,

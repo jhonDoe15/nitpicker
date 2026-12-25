@@ -38,13 +38,11 @@ export function readKotlinDuplicateFindings(
   projectRoot: string,
 ): readonly unknown[] {
   return existsSync(path.join(reportRoot, KOTLIN_DUPLICATES.reportFile))
-    ? listOf(
-        callUntyped(readDuplicateFindings, reportRoot, {
-          reportFile: KOTLIN_DUPLICATES.reportFile,
-          format: KOTLIN_DUPLICATES.format,
-          projectRoot,
-        }),
-      )
+    ? readDuplicateFindings(reportRoot, {
+        reportFile: KOTLIN_DUPLICATES.reportFile,
+        format: KOTLIN_DUPLICATES.format,
+        projectRoot,
+      })
     : [];
 }
 

@@ -12,6 +12,7 @@ mod after;
 mod constants;
 mod facts;
 mod failures;
+mod quiet;
 mod tx;
 mod walk;
 
@@ -22,4 +23,5 @@ pub const RULE: &str = "SwallowedRollback";
 
 pub fn run(program: &Program, report: &mut Report) {
     walk::Walk::new(program, report).run();
+    quiet::run(program, report);
 }

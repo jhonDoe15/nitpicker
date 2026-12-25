@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RuleFinding, SegmentFact } from '../test-support/facts.mts';
-import { routeOf, routed, run } from '../test-support/facts.mts';
+import { segment, routeOf, routed, run } from '../test-support/facts.mts';
 import type { Loose } from '../test-support/loose-facts.mts';
 import {
   argument,
@@ -9,7 +9,6 @@ import {
   fn,
   klass,
   loaded,
-  segment,
   testFile,
 } from '../test-support/loose-facts.mts';
 import { loadEffectFindings } from './load-effects.mts';
