@@ -37,10 +37,11 @@ from a real caller) and the `exceptions` entry that lifts it.
   - the source of such a reader is not known, and the element may get there. The element is followed to the places
     where it is shown: through variables, lists, the objects of a variable, local functions, and the methods of its
     class wherever a class of the project calls them. One that goes further may end up under any such reader: into
-    an exported name, an argument of a call (a call of `render` too, when the code is given that function), a
-    context, a class of a library, or after 20 names in total. One that
-    stays below a component counts for the readers in that component, and for those that read the prop by name in a
-    file that the component loads;
+    an exported name, an argument of a call (a call of `render` too, when the code is given that function), a loop,
+    a pattern that takes it apart, a list that has another name, a context, a class of a library, or after 20 names
+    in total. One that stays below a component counts for the readers in that component, and, in a file that the
+    component loads, for those that read the prop by name or are part of no component. Those that read it by name
+    count below any library component too;
   - a library component may read it as a marker: a literal, a constant (`EXIT_DELAY`) or an enum member is given
     to a component inside a library component (`<Presence><Backdrop position="absolute" /></Presence>`), to one
     that a variable, a function or a list gives to any other component (`<Wrap all={filters} />`), or to an

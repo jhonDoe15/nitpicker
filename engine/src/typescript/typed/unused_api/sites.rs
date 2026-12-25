@@ -52,7 +52,8 @@ pub struct OpenRead {
     pub nearby: HashSet<String>,
 }
 
-/// An element that a class method gives back, by the file and the declaration of the method.
+/// An element that a class method, a function of an object or an exported function gives back, by the file and the
+/// declaration of that function.
 #[derive(Clone)]
 pub struct Given {
     pub target: usize,

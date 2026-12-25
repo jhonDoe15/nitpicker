@@ -38,17 +38,17 @@ impl Origins {
         &mut self,
         analysis: &mut Analysis,
         (path, declaration): &(String, u32),
-    ) -> Result<Vec<(String, u32)>, String> {
+    ) -> Result<Option<Vec<(String, u32)>>, String> {
         let place = Place {
             path: path.as_str().into(),
             node: *declaration,
         };
         let name = analysis.table(path)?.child(*declaration, "name");
-        let found = self.names.places_of(analysis, &place, name)?.unwrap_or_default();
-        Ok(found
-            .into_iter()
-            .map(|place| (place.path.to_string(), place.node))
-            .collect())
+        let found = self.names.places_of(analysis, &place, name)?;
+        Ok(found.map(|found| {
+            let places = found.into_iter();
+            places.map(|place| (place.path.to_string(), place.node)).collect()
+        }))
     }
 
     /// The components whose elements `node`, an expression or a pattern, can be.

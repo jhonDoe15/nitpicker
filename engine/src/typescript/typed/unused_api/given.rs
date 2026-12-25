@@ -2,11 +2,12 @@
 use super::Analysis;
 use super::methods::Methods;
 use super::origins::Origins;
-use super::placement::{Placement, Start, placements_from};
+use super::placement::{Placement, Spot, Start, placements_from};
 use super::references::walked;
 use super::sites::{Given, Site, tags_around};
 use super::uses::Uses;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// Follows the elements that class methods give back to the places where other code calls the methods.
 pub fn settle_given(analysis: &mut Analysis) -> Result<(), String> {
@@ -37,9 +38,23 @@ pub fn settle_exported(analysis: &mut Analysis, origins: &mut Origins) -> Result
         let mut by_file: HashMap<String, Vec<(u32, Given)>> = HashMap::new();
         for given in pending
             .drain(..)
-            .filter(|given| seen.insert((given.target, given.method.clone())))
+            .filter(|given| seen.insert((given.target, given.method.clone(), Rc::as_ptr(&given.fixed))))
         {
-            for (path, node) in origins.places_of(analysis, &given.method)? {
+            let Some(places) = origins.places_of(analysis, &given.method)? else {
+                // Code that loads the module as a whole may give the element to any parent.
+                let (path, node) = &given.method;
+                let spot = Spot {
+                    node: *node,
+                    placement: Placement::Held,
+                    by_function: false,
+                };
+                let sites = analysis.registry.outside.elements.sites.entry(given.target);
+                sites
+                    .or_default()
+                    .push(Site::new(path, Vec::new(), &spot, &given.fixed));
+                continue;
+            };
+            for (path, node) in places {
                 by_file.entry(path).or_default().push((node, given.clone()));
             }
         }

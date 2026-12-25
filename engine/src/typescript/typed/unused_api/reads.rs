@@ -1,5 +1,4 @@
-//! Which props a component may read, judged from its own tree, and which props other code reads from a rendered
-//! element (`child.props.title`). A prop that neither reads is dropped by the component.
+//! Which props a component may read, judged from its own tree.
 use super::syntax::{callee_name, is_wrapper_call, literal_key_name, text, unwrap_expression};
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as K;

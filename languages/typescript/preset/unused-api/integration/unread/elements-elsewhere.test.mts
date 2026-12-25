@@ -288,6 +288,30 @@ const App = ({ id }: { id: string }) => <main id={id}><Frame all={kit.make()} />
     expect(unread(code, { ...library('exports.Frame = null;'), ...made })).toEqual(REPORTED);
   });
 
+  it('is left alone when only the second element that a function makes has it', () => {
+    const either = {
+      'src/either.tsx': `import { Part } from './part';
+export const either = (id: string) => (id ? ${PART_MADE} : ${FIXED});
+`,
+    };
+    const code = `import { either } from './either';
+const App = ({ id }: { id: string }) => <main id={id}><Frame>{either(id)}</Frame></main>;`;
+
+    expect(unread(code, { ...library('read(child.props.tone);'), ...either })).toEqual([]);
+  });
+
+  it('is left alone when a module that is loaded as a whole makes it', () => {
+    const code = `import * as all from './all';
+const App = ({ id }: { id: string }) => <main id={id}><Frame>{all.kit.parts()}</Frame></main>;`;
+    const files = { ...parts, 'src/all.ts': "export * as kit from './parts';\n" };
+
+    expect(unread(code, { ...library('read(child.props.tone);'), ...files })).toEqual([]);
+  });
+
+  it('is left alone when the library subtracts from the prop in code without spaces', () => {
+    expect(unread(inside('Frame'), library('read(e.props.tone-1);'))).toEqual([]);
+  });
+
   it('is left alone when a function of another file hands it on to such a parent', () => {
     const code = `import { useParts } from './parts';
 const App = ({ id }: { id: string }) => { const all = useParts(); return <Frame key={id}>{all}</Frame>; };`;

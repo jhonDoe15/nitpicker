@@ -78,9 +78,12 @@ fn is_code(path: &Path) -> bool {
             .is_some_and(|found| CODE.iter().any(|known| found == *known))
 }
 
+/// Adds every name, also each part of `props.index-1`, which code without spaces has for a difference.
 fn add_names(code: &str, names: &mut HashSet<String>) {
     let is_part = |found: char| found.is_alphanumeric() || found == '_' || found == '$' || found == '-';
-    for name in code.split(|found| !is_part(found)).filter(|name| !name.is_empty()) {
+    let whole = code.split(|found| !is_part(found));
+    let parts = whole.flat_map(|name| name.split('-').chain(name.contains('-').then_some(name)));
+    for name in parts.filter(|name| !name.is_empty()) {
         if !names.contains(name) {
             names.insert(name.to_string());
         }

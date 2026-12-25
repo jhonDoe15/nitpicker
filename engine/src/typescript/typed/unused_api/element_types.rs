@@ -77,7 +77,7 @@ fn fits(analysis: &mut Analysis, kind: Option<Type>, element: &Type) -> Result<b
     Ok(false)
 }
 
-/// The outermost function around a value that does not declare the name it starts with again further in.
+/// The nearest function around a value that declares the name it starts with, or the whole file.
 fn declaring_function(table: &NodeTable, node: u32) -> u32 {
     let root = std::iter::successors(Some(node), |node| table.child(*node, "expression"))
         .last()
