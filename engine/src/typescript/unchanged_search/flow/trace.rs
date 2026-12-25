@@ -96,7 +96,7 @@ impl Flow {
         let code = self.world.module(module);
         let named = &code.symbols[symbol];
         match named.role {
-            Role::Function(_) | Role::Class(_) | Role::Enum | Role::Other => return Trails::new(),
+            Role::Function(_) | Role::Class(_) | Role::Enum => return Trails::new(),
             Role::Import(..) => return one(Origin::Variable(module, symbol)),
             Role::Variable if named.is_top => return one(Origin::Variable(module, symbol)),
             Role::Variable => {}
@@ -159,7 +159,10 @@ impl Flow {
         };
         let answer = self.answer_trails(home, function);
         let foreign = |trail: &Trail| matches!(trail.origin, Origin::Parameter(_, of, _) if of == function);
-        answer.into_iter().flat_map(|trail| if foreign(&trail) { after(element.clone(), trail.steps) } else { Trails::from([trail]) }).collect()
+        answer
+            .into_iter()
+            .flat_map(|trail| if foreign(&trail) { after(element.clone(), trail.steps) } else { Trails::from([trail]) })
+            .collect()
     }
 
     /// Whether a callback compares with something from outside itself, so that a filter looks something up.
@@ -231,7 +234,9 @@ impl Flow {
             Origin::Parameter(home, function, index) if (home, function) == to => {
                 match given.get(index).filter(|_| given.iter().take(index + 1).all(|item| !item.spread)) {
                     Some(item) => self.trails(module, item.value),
-                    None => self.item_trails(module, &given.iter().filter(|item| item.spread).copied().collect::<Vec<_>>()),
+                    None => {
+                        self.item_trails(module, &given.iter().filter(|item| item.spread).copied().collect::<Vec<_>>())
+                    }
                 }
             }
             Origin::This => receiver.map_or_else(Trails::new, |object| self.trails(module, object)),

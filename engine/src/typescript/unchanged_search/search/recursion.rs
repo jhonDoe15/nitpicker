@@ -67,15 +67,15 @@ impl Searches<'_> {
         }
         let mut over = self.branches(target, calls);
         let parameters = self.flow.world.module(target.0).function(target.1).parameters.len();
-        let start = (0..parameters).map(|index| {
-            (target, index, Trail { origin: Origin::Parameter(target.0, target.1, index), steps: 0 })
-        });
+        let start = (0..parameters)
+            .map(|index| (target, index, Trail { origin: Origin::Parameter(target.0, target.1, index), steps: 0 }));
         let mut left: Vec<State> = start.collect();
         for (from, calls) in &reached {
             let given = calls.iter().flat_map(|passed| passed.given.iter().map(|given| (passed.to, given)));
             for (to, (index, _, trails)) in given {
-                let own = |trail: &&Trail| {
-                    !matches!(trail.origin, Origin::Parameter(home, function, _) if (home, function) == *from)
+                let own = |trail: &&Trail| match trail.origin {
+                    Origin::Parameter(home, function, _) => (home, function) != *from,
+                    _ => true,
                 };
                 left.extend(trails.iter().filter(own).map(|trail| (to, *index, *trail)));
             }

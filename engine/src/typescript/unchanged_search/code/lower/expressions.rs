@@ -3,8 +3,8 @@ use super::super::{From, How, Id, Item, Joint, Key, Kind, Literal, Operator};
 use super::Builder;
 use oxc_ast::ast::{
     Argument, ArrayExpressionElement, AssignmentExpression, AssignmentOperator, BinaryOperator, ChainElement,
-    Expression, JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXChild, JSXElement, JSXElementName,
-    LogicalOperator, MemberExpression, ObjectExpression, ObjectPropertyKind, PropertyKind, RegExpFlags, UnaryOperator,
+    Expression, JSXAttributeItem, JSXAttributeName, JSXAttributeValue, JSXChild, JSXElement, LogicalOperator,
+    MemberExpression, ObjectExpression, ObjectPropertyKind, PropertyKind, RegExpFlags, UnaryOperator,
 };
 use oxc_span::{GetSpan, Span};
 
@@ -51,13 +51,19 @@ impl Builder<'_> {
             Expression::TemplateLiteral(template) => {
                 Kind::Template(template.expressions.iter().map(|part| self.expression(part)).collect())
             }
-            Expression::ArrayExpression(array) => Kind::Array(array.elements.iter().filter_map(|element| {
-                let (value, spread) = match element {
-                    ArrayExpressionElement::SpreadElement(spread) => (&spread.argument, true),
-                    other => (other.as_expression()?, false),
-                };
-                Some(Item { value: self.expression(value), spread })
-            }).collect()),
+            Expression::ArrayExpression(array) => Kind::Array(
+                array
+                    .elements
+                    .iter()
+                    .filter_map(|element| {
+                        let (value, spread) = match element {
+                            ArrayExpressionElement::SpreadElement(spread) => (&spread.argument, true),
+                            other => (other.as_expression()?, false),
+                        };
+                        Some(Item { value: self.expression(value), spread })
+                    })
+                    .collect(),
+            ),
             Expression::ObjectExpression(object) => self.object(object),
             Expression::ArrowFunctionExpression(arrow) => return self.arrow(arrow, None),
             Expression::FunctionExpression(function) => return self.function(function, None),
@@ -111,7 +117,7 @@ impl Builder<'_> {
             Expression::JSXElement(element) => return self.element(element),
             Expression::JSXFragment(fragment) => {
                 let children = self.shown(&fragment.children);
-                Kind::Element { component: false, attributes: Vec::new(), children }
+                Kind::Element { attributes: Vec::new(), children }
             }
             Expression::ParenthesizedExpression(inner) => return self.expression(&inner.expression),
             Expression::TSAsExpression(inner) => return self.expression(&inner.expression),
@@ -219,7 +225,7 @@ impl Builder<'_> {
             JSXChild::Element(element) => Some(self.element(element)),
             JSXChild::Fragment(fragment) => {
                 let children = self.shown(&fragment.children);
-                let kind = Kind::Element { component: false, attributes: Vec::new(), children };
+                let kind = Kind::Element { attributes: Vec::new(), children };
                 Some(self.add(kind, fragment.span))
             }
             JSXChild::ExpressionContainer(container) => {
@@ -244,7 +250,6 @@ impl Builder<'_> {
 
     fn element(&mut self, element: &JSXElement) -> Id {
         let opening = &element.opening_element;
-        let component = !matches!(opening.name, JSXElementName::Identifier(_) | JSXElementName::NamespacedName(_));
         let attributes = opening.attributes.iter().map(|item| match item {
             JSXAttributeItem::SpreadAttribute(spread) => ("...".to_string(), self.expression(&spread.argument)),
             JSXAttributeItem::Attribute(attribute) => {
@@ -257,6 +262,6 @@ impl Builder<'_> {
         });
         let attributes = attributes.collect();
         let children = self.shown(&element.children);
-        self.add(Kind::Element { component, attributes, children }, element.span)
+        self.add(Kind::Element { attributes, children }, element.span)
     }
 }

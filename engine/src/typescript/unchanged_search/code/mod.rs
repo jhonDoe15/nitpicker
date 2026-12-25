@@ -27,7 +27,9 @@ pub enum Literal {
     Flag(bool),
     Null,
     /// A regular expression. With the flag `g` or `y` it remembers where it stopped.
-    Pattern { remembers: bool },
+    Pattern {
+        remembers: bool,
+    },
     Other,
 }
 
@@ -78,32 +80,81 @@ pub enum Turns {
 #[derive(Debug)]
 pub enum Kind {
     List(Vec<Id>),
-    Declare { init: Option<Id>, defaults: Vec<Id> },
+    Declare {
+        init: Option<Id>,
+        defaults: Vec<Id>,
+    },
     Return(Option<Id>),
     Throw(Id),
-    If { test: Id, yes: Id, no: Option<Id> },
-    Loop { turns: Turns, body: Id },
-    Switch { on: Id, cases: Vec<(Option<Id>, Id)> },
-    Try { body: Id, catch: Option<Id>, last: Option<Id> },
-    Leave { again: bool, label: Option<String> },
-    Labeled { label: String, body: Id },
+    If {
+        test: Id,
+        yes: Id,
+        no: Option<Id>,
+    },
+    Loop {
+        turns: Turns,
+        body: Id,
+    },
+    Switch {
+        on: Id,
+        cases: Vec<(Option<Id>, Id)>,
+    },
+    Try {
+        body: Id,
+        catch: Option<Id>,
+        last: Option<Id>,
+    },
+    Leave {
+        again: bool,
+        label: Option<String>,
+    },
+    Labeled {
+        label: String,
+        body: Id,
+    },
     Nothing,
     Literal(Literal),
     Name(Symbol),
     Global(String),
     This,
-    Member { object: Id, name: String },
-    Index { object: Id, key: Id },
-    Call { callee: Id, given: Vec<Item>, makes: bool },
+    Member {
+        object: Id,
+        name: String,
+    },
+    Index {
+        object: Id,
+        key: Id,
+    },
+    Call {
+        callee: Id,
+        given: Vec<Item>,
+        makes: bool,
+    },
     Object(Vec<(Key, Id)>),
     Array(Vec<Item>),
     Template(Vec<Id>),
-    Binary { operator: Operator, left: Id, right: Id },
-    Logic { joint: Joint, left: Id, right: Id },
+    Binary {
+        operator: Operator,
+        left: Id,
+        right: Id,
+    },
+    Logic {
+        joint: Joint,
+        left: Id,
+        right: Id,
+    },
     Not(Id),
     Unary(Id),
-    Choice { test: Id, yes: Id, no: Id },
-    Assign { target: Id, value: Id, how: How },
+    Choice {
+        test: Id,
+        yes: Id,
+        no: Id,
+    },
+    Assign {
+        target: Id,
+        value: Id,
+        how: How,
+    },
     /// The targets that a destructuring assignment writes to.
     Targets(Vec<Id>),
     Step(Id),
@@ -113,14 +164,16 @@ pub enum Kind {
     Await(Id),
     Yield(Option<Id>),
     Sequence(Vec<Id>),
-    Element { component: bool, attributes: Vec<(String, Id)>, children: Vec<Id> },
+    Element {
+        attributes: Vec<(String, Id)>,
+        children: Vec<Id>,
+    },
     /// Code that is not followed, such as a tagged template.
     Unread(Vec<Id>),
 }
 
 #[derive(Debug)]
 pub struct Parameter {
-    pub symbol: Option<Symbol>,
     pub default: Option<Id>,
     pub written: Option<Type>,
     pub rest: bool,
@@ -189,7 +242,6 @@ pub enum Role {
     Class(usize),
     Import(String, Option<String>),
     Enum,
-    Other,
 }
 
 #[derive(Debug)]

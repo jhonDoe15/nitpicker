@@ -2,7 +2,9 @@
 use super::super::types::key_name;
 use super::super::{Class, Field, From, Function, FunctionId, Id, Kind, Parameter};
 use super::{Builder, annotation};
-use oxc_ast::ast::{self, ArrowFunctionExpression, ClassElement, FormalParameters, MethodDefinitionKind, TSAccessibility};
+use oxc_ast::ast::{
+    self, ArrowFunctionExpression, ClassElement, FormalParameters, MethodDefinitionKind, TSAccessibility,
+};
 use oxc_span::GetSpan;
 
 impl Builder<'_> {
@@ -37,7 +39,7 @@ impl Builder<'_> {
             let default = default.or_else(|| bound.defaults.first().copied().filter(|_| symbol.is_some()));
             let others = bound.defaults.into_iter().filter(|id| Some(*id) != default);
             self.module.functions[function].defaults.extend(others);
-            found.push(Parameter { symbol, default, written, rest: false });
+            found.push(Parameter { default, written, rest: false });
         }
         if let Some(rest) = &parameters.rest {
             let bound = self.pattern(&rest.rest.argument, Some(From::Parameter(function, found.len())));
@@ -47,7 +49,7 @@ impl Builder<'_> {
             if let Some(symbol) = symbol {
                 self.module.symbols[symbol].written.clone_from(&written);
             }
-            found.push(Parameter { symbol, default: None, written, rest: true });
+            found.push(Parameter { default: None, written, rest: true });
         }
         found
     }

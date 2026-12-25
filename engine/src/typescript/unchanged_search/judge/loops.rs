@@ -50,7 +50,13 @@ impl Judge<'_> {
                         Called::Global { name, .. } if name == "Array.from" && place == 1 => (given[0].value, name),
                         _ => break,
                     };
-                    let turn = Turn { node: above, parts: vec![above], list: Some(list), named: Some(list), method: Some(method) };
+                    let turn = Turn {
+                        node: above,
+                        parts: vec![above],
+                        list: Some(list),
+                        named: Some(list),
+                        method: Some(method),
+                    };
                     found.push(turn);
                 }
                 Kind::Class(_) => break,

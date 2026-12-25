@@ -5,11 +5,12 @@ mod gates;
 mod loops;
 mod steady;
 
-use super::code::{Id, Kind, Module};
+use super::code::{FunctionId, Id, Kind, Module};
 use super::flow::Flow;
 use super::search::{Search, Searches, Target};
 use super::world::World;
 use loops::Turn;
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -25,6 +26,8 @@ pub struct Repeated {
 pub struct Judge<'f> {
     flow: &'f Flow,
     code: Arc<Module>,
+    /// The parameters that are being followed right now, so that a function which calls itself ends.
+    followed: RefCell<Vec<(usize, FunctionId, usize)>>,
 }
 
 /// The function that does the search, named by the outermost one that the called function is not a part of.
@@ -58,7 +61,7 @@ impl Judge<'_> {
 }
 
 pub fn repeated(flow: &Flow) -> Vec<Repeated> {
-    let judge = Judge { flow, code: flow.world.module(0) };
+    let judge = Judge { flow, code: flow.world.module(0), followed: RefCell::default() };
     let searches = Searches::new(flow);
     let mut found = BTreeMap::new();
     for id in 0..judge.code.nodes.len() {
@@ -78,5 +81,9 @@ pub fn repeated(flow: &Flow) -> Vec<Repeated> {
             found.insert(id, Repeated { call: id, callee: *callee, list: turn.named, inner });
         }
     }
+    // Whoever makes the outer call once also makes the calls in its arguments once.
+    let inside = |id: Id| judge.code.above(id).any(|above| found.contains_key(&above));
+    let covered: Vec<Id> = found.keys().copied().filter(|id| inside(*id)).collect();
+    covered.iter().for_each(|id| drop(found.remove(id)));
     found.into_values().collect()
 }

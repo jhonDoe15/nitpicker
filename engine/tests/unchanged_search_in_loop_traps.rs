@@ -30,4 +30,6 @@ cases! {
     only_the_first_turn_gets_there
     a_function_that_follows_one_of_two_links
     a_function_that_may_follow_both_links
+    a_function_that_calls_itself_gets_the_answer
+    a_part_of_an_argument_is_changed
 }

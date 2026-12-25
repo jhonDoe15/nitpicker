@@ -4,12 +4,18 @@ use crate::typescript::unchanged_search::code::types::{Declared, Type};
 
 const MAX_DEPTH: usize = 12;
 const LISTS: [&str; 9] = [
-    "Array", "ReadonlyArray", "Set", "ReadonlySet", "Iterable", "IterableIterator", "ArrayLike", "NodeListOf",
+    "Array",
+    "ReadonlyArray",
+    "Set",
+    "ReadonlySet",
+    "Iterable",
+    "IterableIterator",
+    "ArrayLike",
+    "NodeListOf",
     "MapIterator",
 ];
-const SAME: [&str; 10] = [
-    "Partial", "Required", "Readonly", "NonNullable", "Pick", "Omit", "Exclude", "Extract", "DeepReadonly", "Awaited",
-];
+const SAME: [&str; 10] =
+    ["Partial", "Required", "Readonly", "NonNullable", "Pick", "Omit", "Exclude", "Extract", "DeepReadonly", "Awaited"];
 const PLAIN: [&str; 4] = ["Uppercase", "Lowercase", "Capitalize", "PropertyKey"];
 
 impl World {

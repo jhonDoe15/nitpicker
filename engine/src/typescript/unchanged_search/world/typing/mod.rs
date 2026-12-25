@@ -45,7 +45,9 @@ impl World {
             Kind::Index { object, .. } => {
                 let object = self.type_of(module, *object);
                 match &object.written {
-                    Type::Record(_, value) | Type::Shape { index: Some(value), .. } => self.settled(object.module, value),
+                    Type::Record(_, value) | Type::Shape { index: Some(value), .. } => {
+                        self.settled(object.module, value)
+                    }
                     _ => self.element(&object),
                 }
             }
@@ -56,7 +58,9 @@ impl World {
                     if item.spread { self.element(&first) } else { first }
                 });
                 match first {
-                    Some(first) => Typed { module: first.module, written: Type::List(Box::new(widened(first.written))) },
+                    Some(first) => {
+                        Typed { module: first.module, written: Type::List(Box::new(widened(first.written))) }
+                    }
                     None => own(Type::List(Box::new(Type::Unknown))),
                 }
             }
@@ -127,9 +131,7 @@ impl World {
         let whole = source.path.iter().fold(whole, |whole, part| match part {
             Part::Named(name) => self.member_type(&whole, name),
             Part::Item(index) => match &whole.written {
-                Type::Tuple(parts) => {
-                    self.settled(whole.module, &parts.get(*index).cloned().unwrap_or(Type::Unknown))
-                }
+                Type::Tuple(parts) => self.settled(whole.module, &parts.get(*index).cloned().unwrap_or(Type::Unknown)),
                 _ => self.element(&whole),
             },
             Part::Rest => self.unknown(),
@@ -163,7 +165,10 @@ impl World {
                     (_, 1) => return Typed { module, written: Type::Plain },
                     _ => return list,
                 };
-                if element && name == "forEach" && matches!(&list.written, Type::Named(kind, _) if kind.ends_with("Map")) {
+                if element
+                    && name == "forEach"
+                    && matches!(&list.written, Type::Named(kind, _) if kind.ends_with("Map"))
+                {
                     return self.unknown();
                 }
                 self.element(&list)

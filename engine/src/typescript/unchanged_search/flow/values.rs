@@ -1,14 +1,16 @@
 //! Which existing objects a value may be, or may be a part of.
 use super::{Flow, Grows};
-use crate::typescript::unchanged_search::code::{From, FunctionId, Id, Item, Key, Kind, Literal, Part, Role, Source, Symbol};
+use crate::typescript::unchanged_search::code::{
+    From, FunctionId, Id, Item, Key, Kind, Literal, Part, Role, Source, Symbol,
+};
 use crate::typescript::unchanged_search::world::calls::{Called, runs_for_each};
 use std::collections::BTreeSet;
 
 const PLAIN: &str = " has includes indexOf lastIndexOf findIndex findLastIndex some every join trim trimStart trimEnd \
 toFixed toPrecision toString toLowerCase toUpperCase toLocaleLowerCase toLocaleUpperCase toLocaleString \
-toLocaleDateString toLocaleTimeString toISOString padStart padEnd repeat replace replaceAll startsWith endsWith substr \
-substring charAt charCodeAt codePointAt localeCompare search test normalize getTime valueOf forEach push unshift delete \
-clear hasOwnProperty isSubsetOf isSupersetOf isDisjointFrom ";
+toLocaleDateString toLocaleTimeString toISOString padStart padEnd repeat replace replaceAll startsWith endsWith \
+substr substring charAt charCodeAt codePointAt localeCompare search test normalize getTime valueOf forEach push unshift \
+delete clear hasOwnProperty isSubsetOf isSupersetOf isDisjointFrom ";
 const PARTS: [&str; 7] = ["get", "find", "findLast", "at", "pop", "shift", "exec"];
 const ITSELF: [&str; 6] = ["sort", "reverse", "fill", "copyWithin", "set", "add"];
 
@@ -17,6 +19,8 @@ pub enum Root {
     /// An object made by the code at a place: a written object or list, or a call that gives back a new one.
     Made(usize, Id),
     Parameter(usize, FunctionId, usize),
+    /// A member or element of a parameter, however deep.
+    Within(usize, FunctionId, usize),
     This,
     /// A private field of the class itself, by its place, that starts as a new object and is never replaced.
     Field(usize, usize, usize),
@@ -28,6 +32,18 @@ pub enum Root {
 pub struct Value {
     pub top: BTreeSet<Root>,
     pub inner: BTreeSet<Root>,
+}
+
+impl Root {
+    /// The parameter that this is, or is a part of.
+    pub fn parameter(&self) -> Option<(usize, FunctionId, usize)> {
+        match *self {
+            Root::Parameter(module, function, index) | Root::Within(module, function, index) => {
+                Some((module, function, index))
+            }
+            _ => None,
+        }
+    }
 }
 
 impl Value {
@@ -50,8 +66,13 @@ impl Value {
 
     /// A member or element of the value.
     pub fn part(self) -> Value {
-        let mut top: BTreeSet<Root> = self.top.iter().copied().filter(|root| !matches!(root, Root::Made(..))).collect();
-        if top.len() < self.top.len() {
+        let deeper = |root: &Root| match *root {
+            Root::Made(..) => None,
+            Root::Parameter(module, function, index) => Some(Root::Within(module, function, index)),
+            other => Some(other),
+        };
+        let mut top: BTreeSet<Root> = self.top.iter().filter_map(deeper).collect();
+        if self.top.iter().any(|root| matches!(root, Root::Made(..))) {
             top.extend(self.inner.iter().copied());
         }
         if self.top.iter().any(|root| matches!(root, Root::Field(..))) {
@@ -129,14 +150,13 @@ impl Flow {
         let named = &code.symbols[symbol];
         match named.role {
             Role::Function(_) | Role::Class(_) => return Value::default(),
-            Role::Import(..) | Role::Enum | Role::Other => return Value::outside(),
+            Role::Import(..) | Role::Enum => return Value::outside(),
             Role::Variable if named.is_top => return Value::outside(),
             Role::Variable => {}
         }
         self.values.answer(self, (module, symbol), || {
-            let from = named.sources.iter().fold(Value::default(), |all, source| {
-                all.joined(self.sourced(module, source))
-            });
+            let from =
+                named.sources.iter().fold(Value::default(), |all, source| all.joined(self.sourced(module, source)));
             let is_new = from.top.iter().any(|root| matches!(root, Root::Made(..)));
             if is_new { self.with_stored(module, symbol, from) } else { from }
         })
@@ -166,7 +186,8 @@ impl Flow {
                 let list = self.value_at(module, object);
                 match (name.as_str(), index) {
                     ("reduce" | "reduceRight", 0) => {
-                        let start = given.get(1).map_or_else(|| list.part(), |start| self.value_at(module, start.value));
+                        let start =
+                            given.get(1).map_or_else(|| list.part(), |start| self.value_at(module, start.value));
                         start.joined(self.answer(module, function))
                     }
                     ("reduce" | "reduceRight", 1) | ("sort" | "toSorted", 0 | 1) | (_, 0) => list.part(),
@@ -175,7 +196,11 @@ impl Flow {
                 }
             }
             Called::Global { name, .. } if name == "Array.from" && place == 1 => {
-                if index == 0 { self.value_at(module, given[0].value).part() } else { Value::default() }
+                if index == 0 {
+                    self.value_at(module, given[0].value).part()
+                } else {
+                    Value::default()
+                }
             }
             _ => own,
         }
@@ -197,7 +222,7 @@ impl Flow {
         match callback.map(|callback| self.callback(module, callback.value)) {
             Some(Some((home, function))) => {
                 let answer = self.answer(home, function);
-                let foreign = |root: &Root| matches!(root, Root::Parameter(_, of, _) if *of == function);
+                let foreign = |root: &Root| root.parameter().is_some_and(|(_, of, _)| of == function);
                 if answer.all().iter().any(foreign) { answer.joined(element) } else { answer }
             }
             _ => element.joined(Value::outside()),
@@ -219,7 +244,8 @@ impl Flow {
                     name if ITSELF.contains(&name) => list,
                     "map" | "flatMap" => self.callback_answer(module, given.first(), list.part()).held_by(made),
                     "reduce" | "reduceRight" => {
-                        let start = given.get(1).map_or_else(Value::default, |start| self.value_at(module, start.value));
+                        let start =
+                            given.get(1).map_or_else(Value::default, |start| self.value_at(module, start.value));
                         start.joined(self.callback_answer(module, given.first(), list.part()))
                     }
                     "concat" | "union" | "splice" | "with" | "symmetricDifference" => {

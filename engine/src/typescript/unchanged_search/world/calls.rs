@@ -5,37 +5,102 @@ use crate::typescript::unchanged_search::code::{From, FunctionId, Id, Kind, Role
 
 /// List, `Map` and `Set` methods that change what they are called on.
 const CHANGES: [&str; 13] = [
-    "push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear",
+    "push",
+    "pop",
+    "shift",
+    "unshift",
+    "splice",
+    "sort",
+    "reverse",
+    "fill",
+    "copyWithin",
+    "set",
+    "add",
+    "delete",
+    "clear",
 ];
 /// Methods that put their arguments into what they are called on.
 const FILLS: [&str; 6] = ["push", "unshift", "splice", "fill", "set", "add"];
 /// List methods that run their callback for each element.
 const EACH: [&str; 14] = [
-    "forEach", "map", "filter", "some", "every", "find", "findIndex", "findLast", "findLastIndex", "flatMap", "reduce",
-    "reduceRight", "sort", "toSorted",
+    "forEach",
+    "map",
+    "filter",
+    "some",
+    "every",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "flatMap",
+    "reduce",
+    "reduceRight",
+    "sort",
+    "toSorted",
 ];
 const READS: &str = " at charAt charCodeAt codePointAt concat endsWith entries every filter find findIndex findLast \
 findLastIndex flat flatMap forEach get has includes indexOf join keys lastIndexOf localeCompare map match matchAll \
 normalize padEnd padStart reduce reduceRight repeat replace replaceAll search slice some split startsWith substr \
 substring test exec toFixed toPrecision toISOString toString toLocaleString toLocaleDateString toLocaleTimeString \
-toLowerCase toUpperCase toLocaleLowerCase toLocaleUpperCase toSorted toReversed toSpliced trim trimEnd trimStart values \
-valueOf with hasOwnProperty union intersection difference symmetricDifference isSubsetOf isSupersetOf isDisjointFrom \
+toLowerCase toUpperCase toLocaleLowerCase toLocaleUpperCase toSorted toReversed toSpliced trim trimEnd trimStart \
+values valueOf with hasOwnProperty union intersection difference symmetricDifference isSubsetOf isSupersetOf isDisjointFrom \
 getTime getFullYear getMonth getDate getDay getHours getMinutes getSeconds getMilliseconds getTimezoneOffset \
 getUTCFullYear getUTCMonth getUTCDate getUTCDay getUTCHours getUTCMinutes getUTCSeconds ";
 /// Types whose methods are the ones above.
 const HOLDERS: [&str; 10] =
     ["Map", "WeakMap", "ReadonlyMap", "WeakSet", "Date", "RegExp", "String", "Number", "Object", "Function"];
 const SPACES: [&str; 15] = [
-    "Object", "Math", "JSON", "Number", "String", "Array", "Date", "Boolean", "BigInt", "Symbol", "Intl", "console",
-    "performance", "crypto", "Reflect",
+    "Object",
+    "Math",
+    "JSON",
+    "Number",
+    "String",
+    "Array",
+    "Date",
+    "Boolean",
+    "BigInt",
+    "Symbol",
+    "Intl",
+    "console",
+    "performance",
+    "crypto",
+    "Reflect",
 ];
 const PLAIN: [&str; 15] = [
-    "String", "Number", "Boolean", "BigInt", "Symbol", "parseInt", "parseFloat", "isNaN", "isFinite", "Array", "Object",
-    "encodeURIComponent", "decodeURIComponent", "structuredClone", "Date",
+    "String",
+    "Number",
+    "Boolean",
+    "BigInt",
+    "Symbol",
+    "parseInt",
+    "parseFloat",
+    "isNaN",
+    "isFinite",
+    "Array",
+    "Object",
+    "encodeURIComponent",
+    "decodeURIComponent",
+    "structuredClone",
+    "Date",
 ];
 const MADE: [&str; 17] = [
-    "Map", "Set", "WeakMap", "WeakSet", "Array", "Date", "Error", "TypeError", "RangeError", "SyntaxError", "RegExp",
-    "URL", "URLSearchParams", "Object", "Uint8Array", "Float32Array", "Float64Array",
+    "Map",
+    "Set",
+    "WeakMap",
+    "WeakSet",
+    "Array",
+    "Date",
+    "Error",
+    "TypeError",
+    "RangeError",
+    "SyntaxError",
+    "RegExp",
+    "URL",
+    "URLSearchParams",
+    "Object",
+    "Uint8Array",
+    "Float32Array",
+    "Float64Array",
 ];
 
 /// Functions of Node.js's `path` that only read the text they get.
@@ -71,11 +136,24 @@ pub enum Does {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Called {
-    Project { module: usize, function: FunctionId, receiver: Option<Id> },
-    Class { module: usize, class: usize },
+    Project {
+        module: usize,
+        function: FunctionId,
+        receiver: Option<Id>,
+    },
+    Class {
+        module: usize,
+        class: usize,
+    },
     /// A method of a list, `Map`, `Set`, text or date.
-    Method { object: Id, name: String },
-    Global { name: String, does: Does },
+    Method {
+        object: Id,
+        name: String,
+    },
+    Global {
+        name: String,
+        does: Does,
+    },
     /// A function that the function around it is handed.
     Parameter(FunctionId, usize),
     Unread,
@@ -88,7 +166,9 @@ fn global(space: Option<&str>, name: &str, arguments: usize) -> Called {
         (Some("console"), _) => Does::Logs,
         (Some("Math"), "random") | (Some("Date"), "now") => Does::Varies,
         (Some("performance" | "crypto"), _) => Does::Varies,
-        (Some("Object" | "Reflect"), "assign" | "defineProperty" | "defineProperties" | "setPrototypeOf") => Does::Writes,
+        (Some("Object" | "Reflect"), "assign" | "defineProperty" | "defineProperties" | "setPrototypeOf") => {
+            Does::Writes
+        }
         (Some("Reflect"), _) => return Called::Unread,
         _ => Does::Nothing,
     };
@@ -137,7 +217,8 @@ impl World {
         };
         let name = match code.kind(id) {
             Kind::Member { object, name } => {
-                let whole = |name: Option<String>| name.is_none_or(|name| ["default", "posix", "win32"].contains(&&*name));
+                let whole =
+                    |name: Option<String>| name.is_none_or(|name| ["default", "posix", "win32"].contains(&&*name));
                 let space = match code.kind(*object) {
                     Kind::Member { object, name } if name == "posix" || name == "win32" => imported(*object),
                     _ => imported(*object),

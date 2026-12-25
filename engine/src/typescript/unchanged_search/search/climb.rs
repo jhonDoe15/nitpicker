@@ -5,10 +5,14 @@ use crate::typescript::unchanged_search::flow::trace::Origin;
 use std::collections::{BTreeSet, HashSet};
 
 fn names(code: &Module, region: Id) -> impl Iterator<Item = Symbol> {
-    let named: Vec<Symbol> = code.within(region).into_iter().filter_map(|id| match code.kind(id) {
-        Kind::Name(symbol) => Some(*symbol),
-        _ => None,
-    }).collect();
+    let named: Vec<Symbol> = code
+        .within(region)
+        .into_iter()
+        .filter_map(|id| match code.kind(id) {
+            Kind::Name(symbol) => Some(*symbol),
+            _ => None,
+        })
+        .collect();
     named.into_iter()
 }
 
@@ -38,13 +42,16 @@ impl Searches<'_> {
         for id in self.running(module, code.function(function).node) {
             let Kind::Loop { turns: Turns::Test { .. }, body } = code.kind(id) else { continue };
             let nodes = code.run_in(id);
-            let current: Vec<(Symbol, Id)> = nodes.iter().filter_map(|node| match code.kind(*node) {
-                Kind::Assign { target, value, .. } => match code.kind(*target) {
-                    Kind::Name(symbol) if !code.declares(*body, *symbol) => Some((*symbol, *value)),
+            let current: Vec<(Symbol, Id)> = nodes
+                .iter()
+                .filter_map(|node| match code.kind(*node) {
+                    Kind::Assign { target, value, .. } => match code.kind(*target) {
+                        Kind::Name(symbol) if !code.declares(*body, *symbol) => Some((*symbol, *value)),
+                        _ => None,
+                    },
                     _ => None,
-                },
-                _ => None,
-            }).collect();
+                })
+                .collect();
             for node in &nodes {
                 let Kind::Call { callee, given, .. } = code.kind(*node) else { continue };
                 let Kind::Member { object, name } = code.kind(*callee) else { continue };
@@ -55,8 +62,8 @@ impl Searches<'_> {
                 let moves = |symbol: &Symbol| {
                     code.declares(*body, *symbol) || current.iter().any(|(moving, _)| moving == symbol)
                 };
-                let asks = names(&code, callback.value)
-                    .any(|symbol| !code.declares(callback.value, symbol) && moves(&symbol));
+                let asks =
+                    names(&code, callback.value).any(|symbol| !code.declares(callback.value, symbol) && moves(&symbol));
                 let stays = names(&code, *object).all(|symbol| !moves(&symbol));
                 if asks && stays && current.iter().any(|(_, value)| comes_from(&code, *value, *node, *body)) {
                     over.extend(self.flow.trails(module, *object).into_iter().map(|trail| trail.origin));

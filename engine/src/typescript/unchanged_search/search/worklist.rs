@@ -62,10 +62,14 @@ impl Searches<'_> {
                     }
                 }
                 Kind::Loop { turns: Turns::Test { .. }, .. } => {
-                    let named: BTreeSet<Symbol> = code.run_in(*id).into_iter().filter_map(|used| match code.kind(used) {
-                        Kind::Name(symbol) if takes_from(&code, used) => Some(*symbol),
-                        _ => None,
-                    }).collect();
+                    let named: BTreeSet<Symbol> = code
+                        .run_in(*id)
+                        .into_iter()
+                        .filter_map(|used| match code.kind(used) {
+                            Kind::Name(symbol) if takes_from(&code, used) => Some(*symbol),
+                            _ => None,
+                        })
+                        .collect();
                     let outside = named.into_iter().filter(|symbol| !code.declares(*id, *symbol));
                     found.extend(outside.map(|list| Visit { list, region: *id }));
                 }
@@ -87,12 +91,14 @@ impl Searches<'_> {
     /// Whether the node runs several times on one turn of the loop around it.
     fn is_repeated(&self, module: usize, id: Id, region: Id) -> bool {
         let code = self.flow.world.module(module);
-        code.above(id).take_while(|above| *above != region).any(|above| match code.kind(above) {
+        code.above(id).take_while(|above| *above != region).any(|above| {
+            match code.kind(above) {
             Kind::Loop { .. } => true,
             Kind::Function(function) => self.flow.world.handed_to(module, *function).is_some_and(|(call, _)| {
                 matches!(self.flow.world.called(module, call), Called::Method { name, .. } if runs_for_each(&name))
             }),
             _ => false,
+        }
         })
     }
 

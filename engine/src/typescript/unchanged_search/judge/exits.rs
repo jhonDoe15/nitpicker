@@ -51,7 +51,13 @@ impl Judge<'_> {
             _ => target,
         });
         match target {
-            Some(target) if target == turn.node => if again { Exit::Turn } else { Exit::Loop },
+            Some(target) if target == turn.node => {
+                if again {
+                    Exit::Turn
+                } else {
+                    Exit::Loop
+                }
+            }
             Some(target) if self.code.holds(turn.node, target) => Exit::Inner,
             _ => Exit::Loop,
         }

@@ -36,8 +36,8 @@ fn told(parsed: &ParsedFile, code: &code::Module, found: &Repeated) -> Told {
     let turning = list.map_or_else(|| "this loop".to_string(), |list| format!("the loop over `{list}`"));
     let inner = found.inner.as_ref().map_or_else(String::new, |name| format!(", in `{name}`,"));
     let message = format!(
-        "`{call}` searches a graph or tree again{inner} on every turn of {turning}, although nothing it reads changes in \
-         that loop, so it finds the same each time. Call it once before the loop and use that answer in it."
+        "`{call}` searches a graph or tree again{inner} on every turn of {turning}, although nothing it reads \
+         changes in that loop, so it finds the same each time. Call it once before the loop and use that answer in it."
     );
     Told { message, data: Map::from_iter([("subject".to_string(), json!(callee))]) }
 }

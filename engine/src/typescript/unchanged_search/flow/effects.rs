@@ -1,9 +1,9 @@
 //! What running a piece of code writes, reads and calls, also through the functions of the project that it calls.
-use super::{Flow, Grows};
 use super::values::{Root, Value};
+use super::{Flow, Grows};
 use crate::typescript::unchanged_search::code::{FunctionId, Id, Item, Kind, Literal, Role, Symbol, Turns};
-use crate::typescript::unchanged_search::world::calls::{Called, Does, changes, runs_for_each};
 use crate::typescript::unchanged_search::world::Meaning;
+use crate::typescript::unchanged_search::world::calls::{Called, Does, changes, runs_for_each};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -124,7 +124,7 @@ impl Flow {
         }
         if let Some((home, function)) = self.callback(module, item.value) {
             let mut summary = self.summary(home, function);
-            let foreign = |root: &Root| matches!(root, Root::Parameter(of, by, _) if (*of, *by) == (home, function));
+            let foreign = |root: &Root| root.parameter().is_some_and(|(of, by, _)| (of, by) == (home, function));
             if summary.writes.iter().any(foreign) {
                 summary.writes.insert(Root::Outside);
             }
@@ -223,7 +223,7 @@ impl Flow {
         let mut summary = self.summary(to.0, to.1);
         let own_this = receiver.is_some_and(|object| matches!(self.world.module(module).kind(object), Kind::This));
         for root in std::mem::take(&mut summary.writes) {
-            found.writes.extend(self.from_callee(module, id, to, receiver, root).top);
+            found.writes.extend(self.seen_by_caller(module, id, to, receiver, root).top);
         }
         if !own_this {
             summary.fields.clear();
@@ -249,7 +249,9 @@ impl Flow {
             let node = function_code.node;
             let mut found = self.region(module, node);
             found.waits |= function_code.waits || function_code.yields;
-            found.writes.retain(|root| !matches!(root, Root::Made(home, made) if *home == module && code.holds(node, *made)));
+            found
+                .writes
+                .retain(|root| !matches!(root, Root::Made(home, made) if *home == module && code.holds(node, *made)));
             let own = |(home, symbol): &(usize, Symbol)| *home == module && code.declares(node, *symbol);
             found.assigns.retain(|symbol| !own(symbol));
             found.reads.retain(|symbol| !own(symbol));

@@ -6,7 +6,7 @@ mod worklist;
 
 use super::code::{FunctionId, Id, Item, Kind};
 use super::flow::Flow;
-use super::flow::trace::{EACH, FOUND, LOOKED_UP, NAMED, Origin, Trail, Trails, after};
+use super::flow::trace::{EACH, LOOKED_UP, NAMED, Origin, Trail, Trails, after};
 use super::world::calls::{Called, runs_for_each};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};

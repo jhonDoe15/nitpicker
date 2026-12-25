@@ -65,7 +65,7 @@ impl Builder<'_> {
                 bound.defaults.push(default);
                 let before = bound.symbols.len();
                 self.bind(&assignment.left, from, path, bound);
-                for symbol in bound.symbols[before..].to_vec() {
+                for symbol in bound.symbols[before..].iter().copied() {
                     self.source(symbol, Source { from: From::Value(default), path: Vec::new() });
                 }
             }

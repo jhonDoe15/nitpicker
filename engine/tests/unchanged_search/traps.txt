@@ -261,3 +261,37 @@ function deepest(node?: Node): number {
 export const counts = (names: string[], node: Node) => names.map((name) => name + «count(node)); //~ count
 export const known = (names: string[], node: Node) => names.filter((name) => «has(node, 'a') && name !== ''); //~ has
 export const depths = (names: string[], node: Node) => names.map((name) => name + «deepest(node)); //~ deepest
+=== a_function_that_calls_itself_gets_the_answer
+--- use.ts
+type Folder = { id: string; folders: Folder[] };
+const inside = (folder: Folder): Folder[] => folder.folders.flatMap((inner) => [inner, ...inside(inner)]);
+const sizeOf = (folders: Folder[]): number => folders.reduce((sum, inner) => sum + sizeOf(inner.folders) + 1, 0);
+const seal = (folders: Folder[]): number => {
+  folders.forEach((inner) => { inner.id = ''; seal(inner.folders); });
+  return folders.length;
+};
+export const sizes = (ids: string[], root: Folder) => ids.map((id) => id + «sizeOf(inside(root))); //~ sizeOf
+export const sealed = (ids: string[], root: Folder) => ids.map((id) => id + seal(inside(root)));
+=== a_part_of_an_argument_is_changed
+--- use.ts
+import { below } from './shared';
+type Links = Map<string, string[]>;
+const fill = (holder: { links: Links }, id: string) => { holder.links.set(id, [id]); };
+const fillAll = (all: Links[], id: string) => all.forEach((links) => links.set(id, [id]));
+const note = (seen: { ids: Set<string> }, id: string) => { seen.ids.add(id); };
+export function wrapped(links: Links, ids: string[], root: string) {
+  return ids.filter((id) => { fill({ links }, id); return below(links, root).has(id); });
+}
+export function listed(links: Links, ids: string[], root: string) {
+  return ids.filter((id) => { fillAll([links], id); return below(links, root).has(id); });
+}
+export function noted(links: Links, ids: string[], root: string) {
+  const seen = { ids: new Set<string>() };
+  return ids.filter((id) => { note(seen, id); return «below(links, root).has(id); }); //~ below
+}
+--- shared.ts
+export const below = (links: Map<string, string[]>, start: string) => {
+  const found = new Set([start]);
+  for (const id of found) for (const next of links.get(id) ?? []) found.add(next);
+  return found;
+};

@@ -140,9 +140,9 @@ impl World {
 
     fn linked(&self, module: usize, symbol: Symbol, links: usize) -> Target {
         match &self.module(module).symbols[symbol].role {
-            Role::Import(source, name) => self
-                .imported(module, source, name.as_deref(), links + 1)
-                .unwrap_or(Target::Symbol(module, symbol)),
+            Role::Import(source, name) => {
+                self.imported(module, source, name.as_deref(), links + 1).unwrap_or(Target::Symbol(module, symbol))
+            }
             _ => Target::Symbol(module, symbol),
         }
     }

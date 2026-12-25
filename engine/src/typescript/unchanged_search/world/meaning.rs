@@ -53,7 +53,7 @@ impl World {
                 },
                 _ => Meaning::Unknown,
             },
-            Role::Enum | Role::Other => Meaning::Unknown,
+            Role::Enum => Meaning::Unknown,
         }
     }
 
@@ -97,7 +97,7 @@ impl World {
         };
         let mut found = class.methods.iter().filter(|(known, _)| known == name);
         match (found.next(), found.next()) {
-            (Some((_, function)), None) => Some(*function).filter(|_| !replaced()),
+            (Some((_, function)), None) => (!replaced()).then_some(*function),
             _ => None,
         }
     }

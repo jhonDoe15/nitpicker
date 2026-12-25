@@ -9,7 +9,10 @@ pub enum Type {
     Literal,
     List(Box<Type>),
     Tuple(Vec<Type>),
-    Shape { members: Vec<(String, Type)>, index: Option<Box<Type>> },
+    Shape {
+        members: Vec<(String, Type)>,
+        index: Option<Box<Type>>,
+    },
     /// `Record<keys, value>` and mapped types.
     Record(Box<Type>, Box<Type>),
     Named(String, Vec<Type>),
@@ -123,7 +126,9 @@ pub fn read(written: &TSType) -> Type {
             Type::Record(Box::new(read(&mapped.constraint)), Box::new(value))
         }
         TSType::TSFunctionType(function) => Type::Function(Box::new(read(&function.return_type.type_annotation))),
-        TSType::TSTypeQuery(query) => query.expr_name.as_ts_type_name().map_or(Type::Unknown, |name| Type::Of(name_of(name))),
+        TSType::TSTypeQuery(query) => {
+            query.expr_name.as_ts_type_name().map_or(Type::Unknown, |name| Type::Of(name_of(name)))
+        }
         TSType::TSTypeReference(reference) => {
             let given = reference.type_arguments.iter().flat_map(|given| given.params.iter().map(read)).collect();
             Type::Named(name_of(&reference.type_name), given)

@@ -140,11 +140,21 @@ impl Builder<'_> {
             }
             Statement::WhileStatement(each) => {
                 let test = Some(self.expression(&each.test));
-                return self.turning(Turns::Test { start: None, test, step: None }, &each.body, Default::default(), span);
+                return self.turning(
+                    Turns::Test { start: None, test, step: None },
+                    &each.body,
+                    Default::default(),
+                    span,
+                );
             }
             Statement::DoWhileStatement(each) => {
                 let test = Some(self.expression(&each.test));
-                return self.turning(Turns::Test { start: None, test, step: None }, &each.body, Default::default(), span);
+                return self.turning(
+                    Turns::Test { start: None, test, step: None },
+                    &each.body,
+                    Default::default(),
+                    span,
+                );
             }
             Statement::SwitchStatement(choice) => {
                 let on = self.expression(&choice.discriminant);

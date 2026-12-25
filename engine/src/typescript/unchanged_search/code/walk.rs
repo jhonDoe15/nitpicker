@@ -24,9 +24,7 @@ fn given(kind: &Kind) -> Vec<Id> {
         Kind::Labeled { body, .. } => vec![*body],
         Kind::Member { object, .. } => vec![*object],
         Kind::Index { object, key } => vec![*object, *key],
-        Kind::Call { callee, given, .. } => {
-            [*callee].into_iter().chain(given.iter().map(|item| item.value)).collect()
-        }
+        Kind::Call { callee, given, .. } => [*callee].into_iter().chain(given.iter().map(|item| item.value)).collect(),
         Kind::Binary { left, right, .. } | Kind::Logic { left, right, .. } => vec![*left, *right],
         Kind::Assign { target, value, .. } => vec![*target, *value],
         _ => Vec::new(),

@@ -57,7 +57,10 @@ fn a_long_chain_of_functions_that_call_the_next_one() {
 fn functions_that_call_the_next_one_twice() {
     let steps = lines(200, |i| {
         let inner = i - 1;
-        format!("function f{i}(m: Map<string, string[]>, s: string): Set<string> {{ return s ? f{inner}(m, s) : f{inner}(m, s); }}\n")
+        format!(
+            "function f{i}(m: Map<string, string[]>, s: string): Set<string> {{\n  \
+             return s ? f{inner}(m, s) : f{inner}(m, s);\n}}\n"
+        )
     });
     let code = in_a_loop("", "a0").replace("below(links", "f200(links");
     assert_eq!(found_in_time("twice", &format!("const f0 = below;\n{steps}{code}")), 1);
@@ -86,8 +89,8 @@ fn variables_that_are_all_set_from_each_other() {
 fn many_loops_in_loops() {
     let head = lines(30, |i| format!("  for (const n{i} of z.l{i} as string[])\n"));
     let code = format!(
-        "export function run(links: Map<string, string[]>, a0: string, z: any) {{\n  const kept: string[] = [];\n{head}    \
-         if (below(links, a0).has(n30)) kept.push(n30);\n  return kept;\n}}\n"
+        "export function run(links: Map<string, string[]>, a0: string, z: any) {{\n  const kept: string[] = [];\n\
+         {head}    if (below(links, a0).has(n30)) kept.push(n30);\n  return kept;\n}}\n"
     );
     assert_eq!(found_in_time("loops", &code), 1);
 }

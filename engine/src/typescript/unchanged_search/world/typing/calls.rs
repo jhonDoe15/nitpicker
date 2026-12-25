@@ -74,13 +74,13 @@ impl World {
                         Type::Record(_, value) | Type::Shape { index: Some(value), .. } => *value,
                         _ => Type::Unknown,
                     };
-                    let element =
-                        if name == "Object.values" { value } else { Type::Tuple(vec![Type::Plain, value]) };
+                    let element = if name == "Object.values" { value } else { Type::Tuple(vec![Type::Plain, value]) };
                     Typed { module: object.module, written: Type::List(Box::new(element)) }
                 }
                 "Array.from" => match given.get(1) {
                     Some(callback) => list_of(self.callback_type(module, Some(callback.value))),
-                    None => first.map_or_else(|| self.unknown(), |first| list_of(self.element(&self.type_of(module, first)))),
+                    None => first
+                        .map_or_else(|| self.unknown(), |first| list_of(self.element(&self.type_of(module, first)))),
                 },
                 "Object.assign" | "Object.freeze" => {
                     first.map_or_else(|| self.unknown(), |first| self.type_of(module, first))
@@ -96,7 +96,9 @@ impl World {
                         self.unknown()
                     }
                 }
-                name if name.starts_with("Math.") || ["String", "Number", "Boolean", "parseInt", "parseFloat"].contains(&name) => {
+                name if name.starts_with("Math.")
+                    || ["String", "Number", "Boolean", "parseInt", "parseFloat"].contains(&name) =>
+                {
                     plain()
                 }
                 "path.parse" => self.unknown(),

@@ -3,14 +3,26 @@ use super::Judge;
 use super::loops::Turn;
 use crate::typescript::unchanged_search::code::types::Type;
 use crate::typescript::unchanged_search::code::{From, FunctionId, Id, Item, Kind, Symbol, Turns};
-use crate::typescript::unchanged_search::flow::values::Root;
 use crate::typescript::unchanged_search::world::calls::{Called, changes, fills, runs_for_each};
 use std::collections::HashSet;
 
 /// Methods whose callback only says yes or no, or which comes first.
 const TESTS: [&str; 11] = [
-    "filter", "some", "every", "find", "findIndex", "findLast", "findLastIndex", "sort", "toSorted", "forEach", "Boolean",
+    "filter",
+    "some",
+    "every",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "sort",
+    "toSorted",
+    "forEach",
+    "Boolean",
 ];
+
+/// How many functions an answer is followed into.
+const MAX_DEPTH: usize = 6;
 
 /// Follows an answer through one function of a module.
 struct Uses<'j, 'f> {
@@ -32,10 +44,24 @@ impl Judge<'_> {
     }
 
     /// Whether a function only reads a parameter, and whether it may give it back.
-    fn only_reads(&self, module: usize, function: FunctionId, index: usize, depth: usize) -> Option<bool> {
+    fn only_reads(&self, module: usize, function: FunctionId, index: usize) -> Option<bool> {
+        let parameter = (module, function, index);
+        if self.followed.borrow().contains(&parameter) {
+            return Some(false);
+        }
+        if self.followed.borrow().len() >= MAX_DEPTH {
+            return None;
+        }
+        self.followed.borrow_mut().push(parameter);
+        let found = self.followed_in(module, function, index);
+        self.followed.borrow_mut().pop();
+        found
+    }
+
+    fn followed_in(&self, module: usize, function: FunctionId, index: usize) -> Option<bool> {
         let code = self.world().module(module);
         let written = code.function(function);
-        if depth > 6 || written.waits || written.yields {
+        if written.waits || written.yields {
             return None;
         }
         let from = |source: &From| matches!(source, From::Parameter(of, at) if (*of, *at) == (function, index));
@@ -59,9 +85,10 @@ impl Uses<'_, '_> {
             return true;
         }
         let code = self.judge.world().module(self.module);
-        let mut uses = code.symbols[symbol].uses.iter().filter(|used| {
-            !matches!(code.kind(code.parent(**used)), Kind::Assign { target, .. } if target == *used)
-        });
+        let mut uses = code.symbols[symbol]
+            .uses
+            .iter()
+            .filter(|used| !matches!(code.kind(code.parent(**used)), Kind::Assign { target, .. } if target == *used));
         uses.all(|used| self.is_read(*used))
     }
 
@@ -142,12 +169,12 @@ impl Uses<'_, '_> {
                 if let Some(callback) = callback.filter(|_| !self.has_plain_elements(id)) {
                     let place = usize::from(name.starts_with("reduce"));
                     let read = match code.kind(callback.value) {
-                        Kind::Function(function) => self.variables(|from| {
-                            matches!(from, From::Parameter(of, _) if of == function)
-                        }),
+                        Kind::Function(function) => {
+                            self.variables(|from| matches!(from, From::Parameter(of, _) if of == function))
+                        }
                         Kind::Global(_) => true,
                         _ => match self.judge.flow.callback(self.module, callback.value) {
-                            Some((home, function)) => self.judge.only_reads(home, function, place, 0).is_some(),
+                            Some((home, function)) => self.judge.only_reads(home, function, place).is_some(),
                             None => false,
                         },
                     };
@@ -191,12 +218,11 @@ impl Uses<'_, '_> {
                 if given.iter().take(place + 1).any(|item| item.spread) {
                     return false;
                 }
-                let own = Root::Parameter(module, function, place);
-                if self.judge.flow.effects_of(module, function).writes.contains(&own) {
+                let own = Some((module, function, place));
+                if self.judge.flow.effects_of(module, function).writes.iter().any(|root| root.parameter() == own) {
                     return false;
                 }
-                let depth = usize::from(self.giver.is_some()) + self.seen.len();
-                match self.judge.only_reads(module, function, place, depth) {
+                match self.judge.only_reads(module, function, place) {
                     Some(given_back) => !given_back || self.is_read(call),
                     None => false,
                 }

@@ -3,7 +3,6 @@ use super::Flow;
 use super::values::{Root, Value};
 use crate::typescript::unchanged_search::code::{FunctionId, Id, Item, Kind, Symbol};
 use crate::typescript::unchanged_search::world::calls::{Called, fills};
-use std::collections::BTreeSet;
 
 /// What a use of a variable does to the object it holds.
 pub enum Stored {
@@ -40,7 +39,7 @@ impl Flow {
     }
 
     /// Says what a root of a called function is for its caller. Objects it made itself are new ones of the call.
-    pub(super) fn from_callee(
+    pub(super) fn seen_by_caller(
         &self,
         module: usize,
         call: Id,
@@ -51,6 +50,9 @@ impl Flow {
         let code = self.world.module(module);
         match root {
             Root::Parameter(home, function, index) if (home, function) == to => self.argument(module, call, to, index),
+            Root::Within(home, function, index) if (home, function) == to => {
+                self.argument(module, call, to, index).part()
+            }
             Root::This | Root::Field(..) => match receiver {
                 Some(object) if matches!(code.kind(object), Kind::This) => Value::one(root),
                 Some(object) => {
@@ -78,10 +80,10 @@ impl Flow {
     ) -> Value {
         let mut found = Value::default();
         for root in &answer.top {
-            found = found.joined(self.from_callee(module, call, to, receiver, *root));
+            found = found.joined(self.seen_by_caller(module, call, to, receiver, *root));
         }
         for root in &answer.inner {
-            found.inner.extend(self.from_callee(module, call, to, receiver, *root).all());
+            found.inner.extend(self.seen_by_caller(module, call, to, receiver, *root).all());
         }
         found
     }
@@ -108,8 +110,13 @@ impl Flow {
     fn may_store(&self, module: usize, call: Id, place: usize) -> bool {
         match self.world.called(module, call) {
             Called::Project { module: home, function, .. } => {
-                let mine = Root::Parameter(home, function, place);
-                self.summary(home, function).writes.contains(&mine)
+                let mine = Some((home, function, place));
+                let summary = self.summary(home, function);
+                let code = self.world.module(module);
+                let Kind::Call { given, .. } = code.kind(call) else { return true };
+                let is_plain = |(at, item): (usize, &Item)| at == place || self.world.is_plain(module, item.value);
+                let only_plain = summary.reads.is_empty() && given.iter().enumerate().all(is_plain);
+                !only_plain && summary.writes.iter().any(|root| root.parameter() == mine)
             }
             Called::Parameter(..) | Called::Unread | Called::Class { .. } => true,
             _ => false,
