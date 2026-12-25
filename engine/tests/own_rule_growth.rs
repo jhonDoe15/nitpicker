@@ -16,7 +16,8 @@ fn locations(rule: &str, fixture: &str) -> Vec<String> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let text = std::fs::read_to_string(&out).expect("report");
+    let report: serde_json::Value = serde_json::from_str(&text).expect("json");
     let _ = std::fs::remove_file(&out);
     let mut found: Vec<String> = report["findings"]
         .as_array()
