@@ -208,7 +208,7 @@ fn entity(text: &str) -> Option<(usize, String)> {
             .ok()
             .filter(|code| *code <= MAX_CODE_POINT)
         {
-            Some(code) => char::from_u32(code).map(String::from).unwrap_or_default(),
+            Some(code) => char::from_u32(code).map_or_default(String::from),
             None => text[..length].to_string(),
         }
     } else {
@@ -230,15 +230,12 @@ pub fn decode_entities(text: &str) -> String {
     while let Some(at) = rest.find('&') {
         decoded.push_str(&rest[..at]);
         rest = &rest[at..];
-        match entity(rest) {
-            Some((length, text)) => {
-                decoded.push_str(&text);
-                rest = &rest[length..];
-            }
-            None => {
-                decoded.push('&');
-                rest = &rest[1..];
-            }
+        if let Some((length, text)) = entity(rest) {
+            decoded.push_str(&text);
+            rest = &rest[length..];
+        } else {
+            decoded.push('&');
+            rest = &rest[1..];
         }
     }
     decoded.push_str(rest);

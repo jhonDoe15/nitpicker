@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::json;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -72,7 +73,7 @@ fn class_path(module: &Module) -> impl Iterator<Item = &String> {
 
 impl EffectsModules {
     fn state(&self) -> MutexGuard<'_, State> {
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn stamps(&self) -> Arc<Stamps> {

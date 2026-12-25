@@ -318,16 +318,16 @@ impl<'c, 'a: 't, 't> Constants<'c, 'a, 't> {
             return None;
         }
         let mut arguments = Vec::new();
-        for argument in node
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default()
-        {
+        for argument in node.child_by_field_name("arguments").map_or_default(named_children) {
             if !argument.kind().ends_with("comment") {
                 arguments.push(self.expression(argument)?);
             }
         }
-        let parameters: Vec<String> = method.parameters.iter().map(|kind| kind.name()).collect();
+        let parameters: Vec<String> = method
+            .parameters
+            .iter()
+            .map(super::super::types::model::Type::name)
+            .collect();
         let keys: Vec<&str> = arguments.iter().map(|argument| argument.key.as_str()).collect();
         let key = format!(
             "m:{}.{}({})@{}[{}]",
@@ -400,10 +400,12 @@ impl<'c, 'a: 't, 't> Constants<'c, 'a, 't> {
             let equality = is_object_pair(method, 2)
                 && matches!(
                     (declaring, name),
-                    ("java.util.Objects", "equals")
-                        | ("com.google.common.base.Objects", "equal")
-                        | ("androidx.v4.util.ObjectsCompat", "equals")
-                        | ("android.support.v4.util.ObjectsCompat", "equals")
+                    (
+                        "java.util.Objects"
+                            | "androidx.v4.util.ObjectsCompat"
+                            | "android.support.v4.util.ObjectsCompat",
+                        "equals"
+                    ) | ("com.google.common.base.Objects", "equal")
                 )
                 && method.returns == Type::Primitive("boolean")
                 && node

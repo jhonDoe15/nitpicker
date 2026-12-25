@@ -4,6 +4,7 @@ use super::sources::{Kind, PromiseExecutor, Settler, member_name, parameter_refe
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const PROMISE_METHODS: [&str; 3] = ["then", "catch", "finally"];
@@ -21,7 +22,7 @@ pub struct Finding<'v> {
 
 pub const IGNORED_ERROR: &str = "This callback resolves the promise without checking its error argument `{{name}}`, so a failed `{{callee}}` resolves with missing data instead of rejecting. Branch on it first: `if ({{name}}) { reject({{name}}); return; }`, or use `util.promisify`, which rejects on the error by itself.";
 
-fn error_parameter<'v>(function: Node<'v>) -> Option<Node<'v>> {
+fn error_parameter(function: Node<'_>) -> Option<Node<'_>> {
     let parameter = function.nodes("params").first().copied()?;
     let named = parameter.is("Identifier") && parameter.name().is_some_and(|name| ERROR_NAME.is_match(&name));
     named.then_some(parameter)
@@ -52,7 +53,7 @@ pub fn ignored_errors<'v>(
         if source.kind != Kind::Callback || promise_method {
             continue;
         }
-        let callee = callee.map(|callee| short_text(env.source, callee)).unwrap_or_default();
+        let callee = callee.map_or_default(|callee| short_text(env.source, callee));
         for argument in source.call.nodes("arguments") {
             if !is_function_expression(Some(argument))
                 || !resolve.references.iter().any(|reference| argument.contains(*reference))
@@ -63,7 +64,7 @@ pub fn ignored_errors<'v>(
             else {
                 continue;
             };
-            let name = parameter.name().map(|name| name.into_owned()).unwrap_or_default();
+            let name = parameter.name().map_or_default(Cow::into_owned);
             findings.push(Finding {
                 node: parameter,
                 message: IGNORED_ERROR,

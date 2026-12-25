@@ -59,8 +59,7 @@ pub fn period_get_temporal_unit(context: &Context, node: Node) {
         "identifier" => context.text(*unit),
         "field_access" => unit
             .child_by_field_name("field")
-            .map(|field| context.text(field))
-            .unwrap_or_default(),
+            .map_or_default(|field| context.text(field)),
         _ => return,
     };
     if INVALID_UNITS.contains(&constant) {

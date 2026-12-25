@@ -55,7 +55,7 @@ pub fn tested<'f>(file: &'f SourceFile, body: Node) -> HashSet<&'f str> {
                     .is_some_and(|name| PRESENCE_CALLS.contains(&file.text_of(name))) =>
             {
                 node.child_by_field_name("arguments")
-                    .and_then(|list| children(list).into_iter().find(|part| part.is_named()))
+                    .and_then(|list| children(list).into_iter().find(Node::is_named))
                     .into_iter()
                     .collect()
             }

@@ -115,20 +115,20 @@ impl<'a> Source<'_, 'a> {
             .collect::<Vec<_>>()
             .join(" ");
         let nodes = self.semantic.nodes();
-        let around = nodes.ancestors(id).map(|above| above.kind()).find(|above| {
+        let around = nodes.ancestors(id).map(oxc_semantic::AstNode::kind).find(|above| {
             matches!(
                 above,
                 AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) | AstKind::Program(_)
             )
         });
-        found.around = around.map(|above| self.text(above.span())).unwrap_or_default();
+        found.around = around.map_or_default(|above| self.text(above.span()));
         let siblings: &[Statement] = match nodes.parent_kind(id) {
             AstKind::FunctionBody(body) => &body.statements,
             AstKind::BlockStatement(block) => &block.body,
             _ => &[],
         };
         let after = siblings.iter().find(|next| next.span().start >= switch.span.end);
-        found.after = after.map(|next| self.text(next.span())).unwrap_or_default();
+        found.after = after.map_or_default(|next| self.text(next.span()));
         Some(found)
     }
 }
@@ -158,8 +158,8 @@ pub fn read(path: &str, file: &str, text: &str) -> Option<Read> {
         let mut sets = source.sets();
         sets.extend(tagged::sets(&semantic, file));
         Some(Read {
-            switches,
             sets,
+            switches,
             fields,
             names,
         })

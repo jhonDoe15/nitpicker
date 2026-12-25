@@ -5,8 +5,10 @@ mod text;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::secrets::nodes::string_key;
+use crate::typescript::rules::support::nodes::is_concatenation;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::quasi_text;
+use std::borrow::Cow;
 use text::{OPAQUE, Problem, is_full_query, message, query_text_problem, run_together};
 
 const RULE: &str = "no-malformed-query-text";
@@ -37,10 +39,6 @@ const QUERY_CALLS: [&str; 18] = [
     "none",
 ];
 
-fn is_concatenation(node: Option<Node>) -> bool {
-    node.is_some_and(|node| node.is("BinaryExpression") && node.text("operator").as_deref() == Some("+"))
-}
-
 fn text_of(node: Node) -> String {
     if let Some(plain) = string_key(node) {
         return plain;
@@ -66,7 +64,7 @@ fn target(node: Node) -> Option<(String, Node)> {
     let parent = node.parent()?;
     let named = |id: Option<Node>| {
         id.filter(|id| id.is("Identifier"))
-            .and_then(|id| id.name().map(|name| name.into_owned()))
+            .and_then(|id| id.name().map(Cow::into_owned))
     };
     if parent.is("VariableDeclarator") {
         return Some((named(parent.node("id"))?, parent.parent()?));
@@ -99,9 +97,9 @@ fn is_query_call(parent: Node) -> bool {
         callee
             .node("property")
             .filter(|property| property.is("Identifier"))
-            .and_then(|property| property.name().map(|name| name.into_owned()))
+            .and_then(|property| property.name().map(Cow::into_owned))
     } else if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         None
     };
@@ -151,7 +149,7 @@ pub fn check(context: &mut Context) {
         match node.kind() {
             "BinaryExpression" if is_concatenation(Some(node)) && !parent_joins => {
                 let mut operands = operands_of(node, "+");
-                operands.sort_by_key(|operand| operand.start());
+                operands.sort_by_key(Node::start);
                 let text = operands.iter().map(|operand| text_of(*operand)).collect();
                 found.push((node, operands, text));
             }

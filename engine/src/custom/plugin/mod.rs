@@ -88,10 +88,9 @@ fn checked(module: &Module) -> Result<String, String> {
     if let Some((_, major, minor)) = check
         .as_deref()
         .and_then(|name| version(name.trim_end_matches("#check")))
+        && major != VERSION.0
     {
-        if major != VERSION.0 {
-            return Err(other_major(major, minor));
-        }
+        return Err(other_major(major, minor));
     }
     let exported = |name: &str| module.exports().any(|export| export.name() == name);
     let mut missing: Vec<String> = ["memory", "cabi_realloc"]
@@ -207,13 +206,16 @@ impl Plugin {
         );
         store.limiter(|host| &mut host.limits);
         store.set_fuel(FUEL_PER_CALL).map_err(|error| error.to_string())?;
-        let instance =
-            self.linker
-                .instantiate_and_start(&mut store, &self.module)
-                .map_err(|error| match out_of_fuel(&error) {
-                    true => format!("its start function ran out of fuel ({FUEL_PER_CALL} units)"),
-                    false => linking(error),
-                })?;
+        let instance = self
+            .linker
+            .instantiate_and_start(&mut store, &self.module)
+            .map_err(|error| {
+                if out_of_fuel(&error) {
+                    format!("its start function ran out of fuel ({FUEL_PER_CALL} units)")
+                } else {
+                    linking(error)
+                }
+            })?;
         let check = instance
             .get_typed_func::<i32, i32>(&store, &self.check)
             .map_err(|error| error.to_string())?;
@@ -231,22 +233,21 @@ impl Plugin {
             let initialize = initialize
                 .typed::<(), ()>(&store)
                 .map_err(|_| "its `_initialize` export takes or returns values; it must take none".to_string())?;
-            initialize
-                .call(&mut store, ())
-                .map_err(|error| match out_of_fuel(&error) {
-                    true => {
-                        format!("its `_initialize` ran out of fuel ({FUEL_PER_CALL} units, with the start function)")
-                    }
-                    false => format!("its `_initialize` stopped: {error}"),
-                })?;
+            initialize.call(&mut store, ()).map_err(|error| {
+                if out_of_fuel(&error) {
+                    format!("its `_initialize` ran out of fuel ({FUEL_PER_CALL} units, with the start function)")
+                } else {
+                    format!("its `_initialize` stopped: {error}")
+                }
+            })?;
         }
         let started = FUEL_PER_CALL - store.get_fuel().unwrap_or(0).min(FUEL_PER_CALL);
         Ok(Instance {
+            started,
             store,
             check,
             post,
             memory,
-            started,
         })
     }
 }

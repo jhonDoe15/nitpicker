@@ -228,7 +228,7 @@ pub fn directory(path: &str) -> String {
         return path;
     }
     let path = without_trailing_separator(&path);
-    let cut = path.rfind('/').map_or(0, |found| found).max(root);
+    let cut = path.rfind('/').unwrap_or(0).max(root);
     path[..cut].to_string()
 }
 

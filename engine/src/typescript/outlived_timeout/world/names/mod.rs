@@ -182,7 +182,12 @@ impl<'w> World<'w> {
             _ => None,
         });
         let first = set.next()??;
-        (set.next().is_none() && it.init.as_ref().is_none_or(|init| init.is_null_or_undefined())).then_some(first)
+        (set.next().is_none()
+            && it
+                .init
+                .as_ref()
+                .is_none_or(oxc_ast::ast::Expression::is_null_or_undefined))
+        .then_some(first)
     }
     pub fn package(&self, at: At<'w>) -> Option<(String, String)> {
         match self.value(at) {

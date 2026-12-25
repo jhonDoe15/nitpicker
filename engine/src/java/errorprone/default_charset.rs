@@ -42,7 +42,7 @@ fn append_charsets(tree: Node, select_end: usize) -> Vec<Fix> {
             None => Fix::replace(select_end, tree.end_byte(), format!("({charset})")),
             Some(last) => Fix::new().insert(last.end_byte(), format!(", {charset}")),
         })
-        .map(|fix| fix.with_imports())
+        .map(super::fixes::Fix::with_imports)
         .collect()
 }
 
@@ -75,22 +75,20 @@ pub fn is_ascii_constant_bytes(context: &Context, node: Node) -> bool {
 }
 
 fn to_path(context: &Context, arg: Node) -> Option<String> {
+    let text = context.text(arg);
     if is_string(context, arg) {
-        Some(format!("Paths.get({})", context.text(arg)))
-    } else if is_file(context, arg) {
-        Some(format!("{}.toPath()", context.text(arg)))
+        Some(format!("Paths.get({text})"))
     } else {
-        None
+        is_file(context, arg).then(|| format!("{text}.toPath()"))
     }
 }
 
 fn to_file(context: &Context, arg: Node) -> Option<String> {
+    let text = context.text(arg);
     if is_string(context, arg) {
-        Some(format!("new File({})", context.text(arg)))
-    } else if is_file(context, arg) {
-        Some(context.text(arg).to_string())
+        Some(format!("new File({text})"))
     } else {
-        None
+        is_file(context, arg).then(|| text.to_string())
     }
 }
 
@@ -150,10 +148,10 @@ fn variable_type_fix(
             return;
         };
         if context.text(written) == "var"
-            || !context
+            || context
                 .resolver
                 .type_node(written)
-                .is_some_and(|kind| kind.name() == class)
+                .is_none_or(|kind| kind.name() != class)
         {
             return;
         }

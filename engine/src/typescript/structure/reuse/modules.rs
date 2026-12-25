@@ -93,10 +93,10 @@ pub fn imports(file: &ParsedFile) -> Vec<Import> {
         for specifier in specifiers {
             match specifier {
                 ImportDeclarationSpecifier::ImportDefaultSpecifier(default) => {
-                    import.default_name = Some(default.local.name.to_string())
+                    import.default_name = Some(default.local.name.to_string());
                 }
                 ImportDeclarationSpecifier::ImportNamespaceSpecifier(namespace) => {
-                    import.namespace_name = Some(namespace.local.name.to_string())
+                    import.namespace_name = Some(namespace.local.name.to_string());
                 }
                 ImportDeclarationSpecifier::ImportSpecifier(named) => import.named.push(NamedImport {
                     imported: export_name(halves, &named.imported),
@@ -113,13 +113,9 @@ pub fn imports(file: &ParsedFile) -> Vec<Import> {
 fn string_like(halves: Halves, expression: &Expression) -> Option<String> {
     match expression {
         Expression::StringLiteral(literal) => Some(halves.string(literal.value)),
-        Expression::TemplateLiteral(template) if template.expressions.is_empty() => Some(
-            template
-                .quasis
-                .first()
-                .map(|quasi| halves.template(quasi))
-                .unwrap_or_default(),
-        ),
+        Expression::TemplateLiteral(template) if template.expressions.is_empty() => {
+            Some(template.quasis.first().map_or_default(|quasi| halves.template(quasi)))
+        }
         _ => None,
     }
 }
@@ -173,7 +169,7 @@ pub fn exports(file: &ParsedFile) -> Exports {
                     .extend(export.specifiers.iter().map(|specifier| LocalExport {
                         local: export_name(halves, &specifier.local),
                         exported: export_name(halves, &specifier.exported),
-                    }))
+                    }));
             }
             Statement::ExportFromDeclaration(export) => exports.reexports.push(Reexport {
                 specifier: halves.string(export.source.value),

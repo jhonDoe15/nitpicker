@@ -234,7 +234,10 @@ fn normalize_entry(entry: &Js) -> Vec<Js> {
         _ if !entry.truthy() => Vec::new(),
         Js::Text(_) => vec![entry.clone()],
         Js::List(items) => items.iter().flat_map(normalize_entry).collect(),
-        Js::Object(fields) => js_values(fields).into_iter().flat_map(|value| value.flat()).collect(),
+        Js::Object(fields) => js_values(fields)
+            .into_iter()
+            .flat_map(super::super::text::js::Js::flat)
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -278,10 +281,10 @@ fn vitest(parsed: &Js) -> Option<Inputs> {
             } else {
                 reporter
             };
-            if let Js::Text(reporter) = reporter {
-                if !BUILT_IN.contains(&reporter.as_str()) {
-                    inputs.push(text_input("dependency", &reporter));
-                }
+            if let Js::Text(reporter) = reporter
+                && !BUILT_IN.contains(&reporter.as_str())
+            {
+                inputs.push(text_input("dependency", &reporter));
             }
         }
     }

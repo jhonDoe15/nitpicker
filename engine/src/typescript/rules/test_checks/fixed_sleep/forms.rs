@@ -1,10 +1,10 @@
 //! The blind waits written without `await new Promise`: a helper that returns the timer, a timer joined, kept or
 //! returned, a timer that asserts, and the sleep of a library.
-use super::flow::{chained, declared_id, handed_over, polled, references_of, waited};
+use super::flow::{chained, handed_over, polled, references_of, waited};
 use super::numbers::constant_number;
 use super::waits::{is_promise_executor_sleep, is_set_timeout, is_tick_flush};
 use crate::typescript::rules::security_values::{defs, is_function_node};
-use crate::typescript::rules::support::nodes::is_identifier_in;
+use crate::typescript::rules::support::nodes::{declared_function_name, is_identifier_in};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, property_name};
@@ -12,6 +12,7 @@ use crate::typescript::rules::test_quality::test_calls::{
     enclosing_function, is_test_function_chain, resolve_function,
 };
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static LIBRARY_SLEEP: LazyLock<Regex> = LazyLock::new(|| {
@@ -42,7 +43,7 @@ pub fn is_library_sleep(scopes: &Scopes, call: Node) -> bool {
     let name = if method {
         property_name(Some(callee))
     } else {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     };
     name.is_some_and(|name| LIBRARY_SLEEP.is_match(&name) && !(method && name.starts_with("pause")))
         && (!method || of_library(scopes, callee))
@@ -61,7 +62,7 @@ fn helper_of(timer: Node) -> Option<Node> {
         return None;
     }
     let function = if body { parent } else { enclosing_function(value)? };
-    declared_id(function).map(|_| function)
+    declared_function_name(function).map(|_| function)
 }
 
 /// The index of the parameter the helper takes its delay from.
@@ -79,7 +80,9 @@ fn delay_parameter(helper: Node, timer: Node) -> Option<usize> {
 }
 
 fn helper_awaited<'s>(scopes: &Scopes<'_, 's>, helper: Node<'s>, timer: Node<'s>) -> bool {
-    let Some(id) = declared_id(helper) else { return false };
+    let Some(id) = declared_function_name(helper) else {
+        return false;
+    };
     let delay = delay_parameter(helper, timer);
     references_of(scopes, id).into_iter().any(|reference| {
         let call = reference
@@ -121,7 +124,7 @@ fn done_parameter(node: Node) -> Option<String> {
         .copied()
         .flatten()?
         .name()
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn in_test(node: Node) -> bool {
@@ -151,7 +154,7 @@ fn checks_in_a_timer(call: Node) -> bool {
     callback.descendants().into_iter().any(|node| {
         let callee = node.node("callee").filter(|_| node.is("CallExpression"));
         let root = std::iter::successors(callee, |link| link.node("object").or_else(|| link.node("callee"))).last();
-        let name = root.and_then(|root| root.name()).map(|name| name.into_owned());
+        let name = root.and_then(|root| root.name()).map(Cow::into_owned);
         let failed = || !node.list("arguments").is_empty();
         if callee.is_some_and(|callee| property_name(Some(callee)).as_deref() == Some("fail")) {
             return false;

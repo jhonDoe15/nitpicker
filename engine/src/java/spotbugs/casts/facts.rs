@@ -212,8 +212,7 @@ pub fn caught(context: &Context, parameter: Node) -> Option<Fact> {
         let types =
             parameter.and_then(|parameter| children(parameter).into_iter().find(|part| part.kind() == "catch_type"));
         types
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter()
             .filter_map(|written| context.resolver.type_node(written))
             .map(|kind| kind.erased())
@@ -270,13 +269,11 @@ fn thrown(context: &Context, body: Node) -> Vec<Type> {
             "object_creation_expression" => context
                 .resolver
                 .resolve_constructor(node)
-                .map(|call| call.method.throws.iter().map(Type::erased).collect())
-                .unwrap_or_default(),
+                .map_or_default(|call| call.method.throws.iter().map(Type::erased).collect()),
             "throw_statement" => node
                 .named_child(0)
                 .and_then(|thrown| context.resolver.type_of(thrown))
-                .map(|kind| vec![kind.erased()])
-                .unwrap_or_default(),
+                .map_or_default(|kind| vec![kind.erased()]),
             _ => Vec::new(),
         };
         for kind in listed {

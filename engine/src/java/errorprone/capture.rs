@@ -26,7 +26,7 @@ pub(super) struct Captures<'c, 't> {
     pub captured: std::cell::RefCell<Vec<(Type, Type)>>,
 }
 
-impl<'t> Captures<'_, 't> {
+impl Captures<'_, '_> {
     pub(super) fn fresh(&self, shown: Type, upper: Type) -> Type {
         let mut captured = self.captured.borrow_mut();
         captured.push((shown, upper));
@@ -101,10 +101,10 @@ impl<'t> Captures<'_, 't> {
                             let index = self.context.resolver.index;
                             let interface = |name: &str| index.get(name).is_some_and(|info| info.is_interface);
                             match () {
-                                _ if index.is_subtype(&own, &written) => declared.clone(),
-                                _ if interface(&written) && !interface(&own) => Type::class(&own),
-                                _ if !interface(&written) => Type::class(&written),
-                                _ => Type::class(&format!("{written}&{own}")),
+                                () if index.is_subtype(&own, &written) => declared.clone(),
+                                () if interface(&written) && !interface(&own) => Type::class(&own),
+                                () if !interface(&written) => Type::class(&written),
+                                () => Type::class(&format!("{written}&{own}")),
                             }
                         }
                         _ => (**bound).clone(),
@@ -169,8 +169,7 @@ impl<'t> Captures<'_, 't> {
             .resolver
             .index
             .get(class)
-            .map(|info| info.type_parameters.clone())
-            .unwrap_or_default();
+            .map_or_default(|info| info.type_parameters.clone());
         Type::Class(
             class.to_string(),
             parameters

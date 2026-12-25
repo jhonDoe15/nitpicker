@@ -6,6 +6,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, nodes_in};
 use crate::typescript::rules::test_quality::test_calls::resolve_function;
+use std::borrow::Cow;
 
 /// `WrapperCall`: the command the wrapped process runs and its argument words, with the process call inside the
 /// wrapper they come from.
@@ -20,7 +21,7 @@ fn parameter_names(function: Node) -> Vec<String> {
     let named = |node: Option<Node>| {
         node.filter(|node| node.is("Identifier"))
             .and_then(|node| node.name())
-            .map(|name| name.into_owned())
+            .map(Cow::into_owned)
     };
     function
         .nodes("params")

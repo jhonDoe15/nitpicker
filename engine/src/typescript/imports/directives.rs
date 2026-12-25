@@ -48,8 +48,7 @@ fn argument(comment: &str, name: &str) -> Option<String> {
     let value = found
         .get(2)
         .or_else(|| found.get(3))
-        .map(|value| value.as_str())
-        .unwrap_or_default();
+        .map_or_default(|value| value.as_str());
     Some(value.to_string())
 }
 

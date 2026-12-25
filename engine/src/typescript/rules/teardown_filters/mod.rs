@@ -7,6 +7,7 @@ mod guards;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use filters::filtered_names;
+use std::borrow::Cow;
 
 const RULE: &str = "no-undefined-orm-filter";
 const BULK_WRITES: [&str; 2] = ["deleteMany", "updateMany"];
@@ -36,7 +37,7 @@ fn called_name(call: Node) -> Option<String> {
         }
         callee = callee.node("object")?;
     }
-    callee.name().map(|name| name.into_owned())
+    callee.name().map(Cow::into_owned)
 }
 
 fn passed_to(function: Node, names: &[&str]) -> bool {

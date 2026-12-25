@@ -171,10 +171,11 @@ fn spelled(
 ) {
     walk(file.tree.root_node(), |node| {
         let kind = node.kind();
-        if TYPE_DECLARATIONS.contains(&kind) && mentions(file, node, dirty) {
-            if let Some(name) = scope.names.get(&node.id()) {
-                classes.insert(name.clone());
-            }
+        if TYPE_DECLARATIONS.contains(&kind)
+            && mentions(file, node, dirty)
+            && let Some(name) = scope.names.get(&node.id())
+        {
+            classes.insert(name.clone());
         }
         let member = matches!(
             kind,

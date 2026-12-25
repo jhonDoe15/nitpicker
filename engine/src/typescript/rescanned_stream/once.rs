@@ -160,7 +160,7 @@ pub fn takes_one_line(sources: &Sources, add: &Add) -> bool {
     let empties = sources.index.assignments.iter().any(|set| {
         body.contains_inclusive(set.span)
             && sources.nodes.text(set.left.span()) == add.name
-            && matches!(set.right.get_inner_expression(), Expression::StringLiteral(text) if text.value == "")
+            && matches!(set.right.get_inner_expression(), Expression::StringLiteral(text) if text.value.is_empty())
     });
     let closed = statements(sources, handler).iter().any(closes);
     (empties || closed)

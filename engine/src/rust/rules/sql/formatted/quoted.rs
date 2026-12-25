@@ -82,7 +82,7 @@ pub fn opens(pieces: &[Piece]) -> bool {
     let word: String = text
         .trim_start()
         .chars()
-        .take_while(|letter| letter.is_ascii_alphabetic())
+        .take_while(char::is_ascii_alphabetic)
         .collect();
     OPENS.contains(&word.to_ascii_lowercase().as_str())
 }

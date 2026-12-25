@@ -1,3 +1,4 @@
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{SourceFile, children, named_children, parent, walk};
 use std::collections::BTreeSet;
 use tree_sitter::Node;
@@ -99,8 +100,7 @@ fn late_arguments<'t>(file: &SourceFile, call: Node<'t>) -> Vec<Node<'t>> {
     let list = call
         .child_by_field_name("arguments")
         .or_else(|| children(call).into_iter().find(|part| part.kind() == "argument_list"));
-    list.map(super::arguments_of)
-        .unwrap_or_default()
+    list.map_or_default(code_children)
         .into_iter()
         .filter(|argument| super::decided_late(file, *argument))
         .collect()
@@ -135,8 +135,7 @@ fn passes_untyped_lambda(argument: Node) -> bool {
     let list = children(call).into_iter().find(|part| part.kind() == "argument_list");
     matches!(call.kind(), "method_invocation" | "object_creation_expression")
         && list
-            .map(super::arguments_of)
-            .unwrap_or_default()
+            .map_or_default(code_children)
             .into_iter()
             .any(|inner| has_untyped_lambda(inner) || passes_untyped_lambda(inner))
 }
@@ -185,7 +184,7 @@ fn declared(file: &SourceFile, call: Node) -> Option<Callee> {
         return None;
     }
     let name = file.text_of(call.child_by_field_name("name")?);
-    let count = super::arguments_of(call.child_by_field_name("arguments")?).len();
+    let count = code_children(call.child_by_field_name("arguments")?).len();
     let is_named = |member: Node| {
         member.kind() == "method_declaration"
             && member
@@ -221,10 +220,7 @@ fn declared(file: &SourceFile, call: Node) -> Option<Callee> {
 }
 
 fn parameters_of(method: Node) -> Vec<Node> {
-    let list = method
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let list = method.child_by_field_name("parameters").map_or_default(named_children);
     list.into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .collect()
@@ -241,8 +237,7 @@ fn signature(file: &SourceFile, method: Node) -> Callee {
         .into_iter()
         .find(|part| part.kind() == "type_parameters");
     let variables: Variables = list
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter_map(|variable| {
             children(variable)
@@ -270,8 +265,7 @@ fn parameter_of(file: &SourceFile, parameter: Node, variables: &Variables) -> Pa
     Parameter {
         mentions: mentioned(file, parameter, variables),
         lambda_needs: written
-            .map(|written| lambda_parameter_types(file, written))
-            .unwrap_or_default()
+            .map_or_default(|written| lambda_parameter_types(file, written))
             .into_iter()
             .flat_map(|part| mentioned(file, part, variables))
             .collect(),

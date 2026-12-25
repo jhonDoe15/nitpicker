@@ -8,6 +8,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use filters::{declared_name, filters_by_outer_collection, is_inner_loop_exit};
+use std::borrow::Cow;
 use syntax_tests::{TestScope, is_syntax_only};
 use walks::enclosing_walk;
 
@@ -17,7 +18,7 @@ const LOOKUPS: [&str; 3] = ["getSymbolAtLocation", "getTypeAtLocation", "getType
 const BEFORE_TEST: &str = "`{method}` runs in this {walk} before a syntax-only test that can skip the node without using the answer, so every node the test skips is type-checked for nothing. Type lookups are lazy, so asking about every node type-checks most of the program. Move the test before the lookup. An exception fits only when nearly every visited node passes the test.";
 const BEFORE_NAME_FILTER: &str = "`{method}` runs for every node this {walk} reaches, and its answer is only looked up in a collection built before the walk, so the wanted names are known up front. Type lookups are lazy, so asking about every node type-checks most of the program. Keep a set of the wanted names and test the node's name against it before the lookup. An exception fits only when nearly every visited node has a wanted name.";
 
-fn lookup_method<'v>(call: Node<'v>) -> Option<String> {
+fn lookup_method(call: Node<'_>) -> Option<String> {
     let callee = call
         .node("callee")
         .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
@@ -110,7 +111,7 @@ fn finding<'v>(scopes: &Scopes<'_, 'v>, walk: &walks::Walk<'v>, call: Node<'v>, 
         .and_then(|declarator| declarator.node("id"))
         .filter(|id| id.is("Identifier"))
         .and_then(|id| id.name())
-        .map(|name| name.into_owned());
+        .map(Cow::into_owned);
     let scope = TestScope {
         scopes,
         walk,

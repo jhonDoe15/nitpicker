@@ -3,6 +3,7 @@ use super::guard::{escape_text, fill, node_text, regex_test, sole_initializer, t
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const RULE: &str = "no-nan-only-check";
 const MESSAGE: &str = "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite({{name}})` instead.";
@@ -59,7 +60,7 @@ fn probed_name(node: Node) -> Option<String> {
     };
     inner
         .filter(|inner| inner.is("Identifier"))
-        .and_then(|inner| inner.name().map(|name| name.into_owned()))
+        .and_then(|inner| inner.name().map(Cow::into_owned))
 }
 
 fn enclosing_function(node: Node) -> Node {

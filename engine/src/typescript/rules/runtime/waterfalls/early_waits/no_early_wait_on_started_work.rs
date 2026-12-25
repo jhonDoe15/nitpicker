@@ -5,6 +5,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::effects::tags::words_of;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::resolve::forget_references;
+use crate::typescript::rules::support::nodes::fills;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::{kind, type_flags};
@@ -44,9 +45,7 @@ const SYNCHRONIZING: [&str; 30] = [
 ];
 
 fn guarded_by_try(block: Node) -> bool {
-    block
-        .parent()
-        .is_some_and(|parent| parent.is("TryStatement") && parent.node("block") == Some(block))
+    fills(block, "TryStatement", "block")
 }
 
 fn is_promise(types: &mut Types, handle: Node) -> bool {

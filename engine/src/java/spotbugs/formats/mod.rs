@@ -86,7 +86,7 @@ fn parts<'a>(context: &Context, node: Node<'a>, count: usize) -> Option<(Node<'a
         let at = count - 2;
         (
             *arguments.get(at)?,
-            arguments.get(at + 1..).map(<[Node]>::to_vec).unwrap_or_default(),
+            arguments.get(at + 1..).map_or_default(<[Node]>::to_vec),
         )
     };
     if let [single] = rest.as_slice()

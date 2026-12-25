@@ -332,7 +332,7 @@ fn decimal(digits: &str, radix: u32) -> String {
             chunks.push(carry);
         }
     }
-    let mut out = chunks.last().map(u64::to_string).unwrap_or_default();
+    let mut out = chunks.last().map_or_default(u64::to_string);
     for chunk in chunks.iter().rev().skip(1) {
         out.push_str(&format!("{chunk:09}"));
     }

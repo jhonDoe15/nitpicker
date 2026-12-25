@@ -29,7 +29,7 @@ pub struct Site<'s, 'n, 'b> {
     pub covers: bool,
 }
 
-impl<'b> Site<'_, '_, 'b> {
+impl Site<'_, '_, '_> {
     /// The function goes no further while the state holds something.
     fn is_guarded(&self, function: NodeId, at: u32) -> bool {
         let statements = match self.states.nodes.semantic.nodes().kind(function) {

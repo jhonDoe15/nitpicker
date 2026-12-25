@@ -43,7 +43,7 @@ impl Scan<'_, '_> {
                 "parenthesized_expression" => {
                     tree = named_children(tree)
                         .into_iter()
-                        .find(|inner| !inner.kind().ends_with("comment"))?
+                        .find(|inner| !inner.kind().ends_with("comment"))?;
                 }
                 "identifier" => return self.variable(tree),
                 _ => return None,
@@ -139,8 +139,7 @@ pub fn equals_broken_for_null(context: &Context, node: Node) {
         (true, _) => {
             let name = parameter
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let first = node
                 .child_by_field_name("body")
                 .and_then(|body| code_children(body).into_iter().next());

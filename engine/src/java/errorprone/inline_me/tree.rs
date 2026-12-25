@@ -118,10 +118,10 @@ impl<'t> Walk<'_, 't> {
                 (self.visit)(Event::Ident(node));
             }
             "field_access" | "scoped_type_identifier" | "class_literal" | "scoped_identifier" => {
-                if (self.visit)(Event::Select(node)) {
-                    if let Some(object) = selected(node) {
-                        self.scan(object);
-                    }
+                if (self.visit)(Event::Select(node))
+                    && let Some(object) = selected(node)
+                {
+                    self.scan(object);
                 }
             }
             "method_invocation" => {
@@ -173,14 +173,13 @@ impl<'t> Walk<'_, 't> {
                 self.all(kept);
             }
             "lambda_expression" => {
-                if self.lambda_parameters {
-                    if let Some(parameters) = node
+                if self.lambda_parameters
+                    && let Some(parameters) = node
                         .child_by_field_name("parameters")
                         .filter(|list| list.kind() == "formal_parameters")
-                    {
-                        for parameter in parts(parameters) {
-                            self.field(parameter, "type");
-                        }
+                {
+                    for parameter in parts(parameters) {
+                        self.field(parameter, "type");
                     }
                 }
                 self.field(node, "body");

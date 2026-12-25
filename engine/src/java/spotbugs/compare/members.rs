@@ -22,7 +22,7 @@ fn visible(member: Node) -> bool {
         || (interface && !has_modifier(member, "private"))
 }
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     /// The members of a class declared in code: each method on its own, locals around read from `val$` fields.
     pub fn class_body(&mut self, body: Node<'a>) {
         let saved = (std::mem::take(&mut self.env), self.frame, self.public);

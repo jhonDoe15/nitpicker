@@ -55,10 +55,7 @@ fn constrained<'t>(file: &SourceFile, scope: &FileScope, class: Node<'t>) -> Opt
         member.kind() == "method_declaration" && callable && !annotation_names(file, *member).contains(&"Override")
     });
     for method in methods {
-        let parameters = method
-            .child_by_field_name("parameters")
-            .map(named_children)
-            .unwrap_or_default();
+        let parameters = method.child_by_field_name("parameters").map_or_default(named_children);
         for parameter in parameters {
             let written = annotation_names(file, parameter);
             let cascaded = written

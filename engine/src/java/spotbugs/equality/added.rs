@@ -45,8 +45,7 @@ fn back_reference(context: &Context, own: &str, field: Node) -> bool {
     declarators(field).into_iter().all(|declarator| {
         let name = declarator
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         context.resolver.index.field(own, name).is_some_and(|(_, found)| {
             let marked = |simple: &str| annotated(&found.annotations, simple);
             marked("ManyToOne") || marked("Transient") || marked("OneToOne") && mapped_by()

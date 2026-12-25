@@ -150,7 +150,7 @@ fn only_between_digits(name: &str) -> bool {
         }
         any = true;
         let before = at > 0 && chars[at - 1].is_ascii_digit();
-        let after = chars.get(at + 1).is_some_and(|next| next.is_ascii_digit());
+        let after = chars.get(at + 1).is_some_and(char::is_ascii_digit);
         if !before || !after {
             return false;
         }

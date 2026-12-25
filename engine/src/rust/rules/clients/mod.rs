@@ -242,11 +242,7 @@ impl FileRule for HttpClientPerCall {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let mut files = self
-            .0
-            .lock()
-            .map(|mut files| std::mem::take(&mut *files))
-            .unwrap_or_default();
+        let mut files = self.0.lock().map_or_default(|mut files| std::mem::take(&mut *files));
         follow_methods(&mut files);
         let functions: HashSet<(&String, &String)> = files
             .iter()

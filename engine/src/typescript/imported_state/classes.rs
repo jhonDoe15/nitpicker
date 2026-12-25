@@ -40,7 +40,7 @@ fn observes(expression: &Expression) -> bool {
                     .get_identifier_reference()
                     .map(|owner| owner.name.as_str());
             }
-            member.static_property_name().and_then(|name| name.as_str())
+            member.static_property_name().and_then(oxc_str::JSStr::as_str)
         }),
     };
     named.is_some_and(|name| OBSERVING.contains(&name))
@@ -85,9 +85,10 @@ fn is_rune(value: &Expression) -> bool {
 }
 
 fn field<'v, 'a>(value: Option<&'v Expression<'a>>) -> Member<'v, 'a> {
-    match value.is_some_and(is_rune) {
-        true => Member::Guarded,
-        false => Member::Field(value),
+    if value.is_some_and(is_rune) {
+        Member::Guarded
+    } else {
+        Member::Field(value)
     }
 }
 
@@ -150,9 +151,10 @@ fn declared<'v, 'a>(module: Module, class: &'v Class<'a>, side: Side, name: &str
                     .decorators
                     .iter()
                     .all(|each| is_harmless(module, &each.expression));
-                found = Some(match harmless {
-                    true => field(property.value.as_ref()),
-                    false => Member::Guarded,
+                found = Some(if harmless {
+                    field(property.value.as_ref())
+                } else {
+                    Member::Guarded
                 });
             }
             ClassElement::MethodDefinition(method)
@@ -178,9 +180,10 @@ fn declared<'v, 'a>(module: Module, class: &'v Class<'a>, side: Side, name: &str
                     .find(|(field, _)| *field == name)
                     .map(|f| f.1);
                 if parameter || assigned.is_some() {
-                    found = match assigned.is_some_and(is_rune) {
-                        true => Some(Member::Guarded),
-                        false => found.or(Some(Member::Field(assigned))),
+                    found = if assigned.is_some_and(is_rune) {
+                        Some(Member::Guarded)
+                    } else {
+                        found.or(Some(Member::Field(assigned)))
                     };
                 }
             }

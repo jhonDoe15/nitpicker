@@ -1,6 +1,7 @@
 //! Where a truthiness test sits and what its branch does with the value, read from the syntax alone.
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const REFERENCES: [&str; 3] = ["Identifier", "MemberExpression", "ChainExpression"];
 const EXITS: [&str; 4] = [
@@ -52,9 +53,9 @@ pub fn negated_operand(test: Node) -> Option<Node> {
 
 /// `followingStatements`: the statements after this one in the list that holds it.
 pub fn following_statements(node: Node) -> Vec<Node> {
-    let siblings = node.parent().map(|parent| parent.nodes("body")).unwrap_or_default();
+    let siblings = node.parent().map_or_default(|parent| parent.nodes("body"));
     let at = siblings.iter().position(|sibling| *sibling == node);
-    at.map(|at| siblings[at + 1..].to_vec()).unwrap_or_default()
+    at.map_or_default(|at| siblings[at + 1..].to_vec())
 }
 
 /// `isInCondition`: whether the node, through `&&`, `||`, `??` and `!`, is the test of what holds it.
@@ -79,7 +80,7 @@ fn pattern_names(pattern: Node) -> Vec<String> {
     let mut pending = vec![pattern];
     while let Some(node) = pending.pop() {
         if node.is("Identifier") {
-            names.extend(node.name().map(|name| name.into_owned()));
+            names.extend(node.name().map(Cow::into_owned));
         }
         if node == pattern || !FUNCTIONS.contains(&node.kind()) {
             pending.extend(node.children());

@@ -8,6 +8,7 @@ use crate::typescript::rules::time_zones::bindings::{
 };
 use regex::Regex;
 use serde::Deserialize;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static SCHEMA_NAME: LazyLock<Regex> =
@@ -150,10 +151,10 @@ pub fn method_name_of(member: Node) -> Option<String> {
                         crate::typescript::rules::support::view::Value::Text(..)
                     )
             })
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
     }
     property
         .name()
         .filter(|_| property.is("Identifier"))
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }

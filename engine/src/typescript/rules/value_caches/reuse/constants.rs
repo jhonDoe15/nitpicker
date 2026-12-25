@@ -6,7 +6,7 @@ use crate::typescript::rules::support::view::Node;
 
 const MAX_PARTS: usize = 50;
 
-fn parts<'v>(node: Node<'v>) -> Vec<Option<Node<'v>>> {
+fn parts(node: Node<'_>) -> Vec<Option<Node<'_>>> {
     match node.kind() {
         "ArrayExpression" => node.list("elements"),
         "ObjectExpression" => node

@@ -42,7 +42,7 @@ impl Files {
     }
 
     fn noted(&self) -> BTreeMap<String, Arc<Facts>> {
-        self.0.lock().map(|files| files.clone()).unwrap_or_default()
+        self.0.lock().map_or_default(|files| files.clone())
     }
 }
 

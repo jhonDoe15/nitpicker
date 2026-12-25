@@ -1,7 +1,7 @@
 //! Performance rules about appending to strings and string builders.
 use super::builders::operands;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
-use crate::java::pmd::coded::hit;
+use crate::java::pmd::coded::{hit, next_sibling};
 
 const LOOPS: &[&str] = &["ForStatement", "ForeachStatement", "WhileStatement", "DoStatement"];
 
@@ -101,12 +101,6 @@ fn appended(ctx: &Ctx, statement: u32) -> Option<u32> {
         }
         _ => None,
     }
-}
-
-fn next_sibling(ctx: &Ctx, id: u32) -> Option<u32> {
-    let siblings = ctx.kids(ctx.parent(id)?);
-    let at = siblings.iter().position(|kid| *kid == id)?;
-    siblings.get(at + 1).copied()
 }
 
 pub fn consecutive_appends_should_reuse(ctx: &Ctx, out: &mut Vec<Hit>) {

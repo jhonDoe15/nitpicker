@@ -108,9 +108,7 @@ fn is_only_searched<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
         .node("id")
         .filter(|id| id.is("Identifier") && is_const_declarator(holder))
         .and_then(|id| variable_of(scopes, id));
-    let references = symbol
-        .map(|symbol| eslint_references(scopes, symbol))
-        .unwrap_or_default();
+    let references = symbol.map_or_default(|symbol| eslint_references(scopes, symbol));
     let mut reads = references
         .into_iter()
         .filter(|reference| Some(reference.identifier) != holder.node("id"))

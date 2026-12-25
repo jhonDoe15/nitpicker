@@ -96,13 +96,8 @@ fn steps<'a>(node: Node<'a>, initializers: &[Node<'a>], out: &mut Vec<Step<'a>>)
 
 /// An instance field: stores into static fields count for nothing here.
 fn instance(context: &Context, (declaring, name): &(String, String)) -> bool {
-    let field = context.resolver.index.get(declaring).and_then(|info| {
-        info.fields
-            .iter()
-            .find(|field| &field.name == name)
-            .map(|field| field.flags)
-    });
-    field.is_some_and(|flags| flags & flag::STATIC == 0)
+    let flags = context.resolver.index.declared_flags(declaring, name);
+    flags.is_some_and(|flags| flags & flag::STATIC == 0)
 }
 
 /// What FindSelfComparison knows about a stored value.
@@ -252,7 +247,7 @@ fn reads(context: &Context, node: Node, field: &(String, String)) -> bool {
     let mut found = false;
     walk(node, |part| {
         found |= matches!(part.kind(), "identifier" | "field_access")
-            && super::super::super::fields::field_key(context, part).as_ref() == Some(field)
+            && super::super::super::fields::field_key(context, part).as_ref() == Some(field);
     });
     found
 }
@@ -306,7 +301,7 @@ fn pairs<'a>(
                     other.at.kind() == "assignment_expression"
                         && other.field == put.field
                         && other.receiver == put.receiver
-                })
+                });
             });
         }
         let bumped = inner
@@ -316,16 +311,14 @@ fn pairs<'a>(
                 let key = super::super::super::fields::field_key(context, target);
                 let object = |node: Node| {
                     node.child_by_field_name("object")
-                        .map(|object| context.text(object).to_string())
-                        .unwrap_or_default()
+                        .map_or_default(|object| context.text(object).to_string())
                 };
                 key.as_ref() == Some(&put.field)
                     && object(unwrap(target))
                         == put
                             .at
                             .child_by_field_name("left")
-                            .map(|left| object(unwrap(left)))
-                            .unwrap_or_default()
+                            .map_or_default(|left| object(unwrap(left)))
             });
         if chained || bumped {
             out.push((put.at, false, put.field.clone(), put.qualifying.clone()));

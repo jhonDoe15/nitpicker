@@ -5,10 +5,12 @@ use crate::typescript::rules::html_text::parts::js_trim;
 use crate::typescript::rules::orm_sites::table_names::table_key;
 use crate::typescript::rules::orm_sites::{ChainStep, FoundSite, OrmKind, first_string, orm_site};
 use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::raw_text;
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use crate::typescript::strings::is_space;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const JOINS: [&str; 6] = [
@@ -79,7 +81,7 @@ fn joined_table(step: &ChainStep) -> Option<TableEntry> {
     let named = first
         .filter(|first| first.is("Identifier"))
         .and_then(|first| first.name())
-        .map(|name| name.into_owned())?;
+        .map(Cow::into_owned)?;
     Some(entry(table_key(Some(&named)), Some(named)))
 }
 
@@ -115,13 +117,13 @@ fn tables_of(found: &FoundSite) -> Vec<TableEntry> {
 
 fn name_of(node: Node) -> Option<String> {
     if node.is("Identifier") {
-        return node.name().map(|name| name.into_owned());
+        return node.name().map(Cow::into_owned);
     }
     if node.is("MemberExpression") && !node.flag("computed") {
         return node
             .node("property")
             .and_then(|property| property.name())
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
     }
     if node.is("Literal") {
         string_value(Some(node))
@@ -138,20 +140,10 @@ fn is_lone_column_argument(node: Node, text: &str) -> bool {
 }
 
 fn template_raw(node: Node) -> String {
-    let raws: Vec<String> = node
-        .nodes("quasis")
-        .into_iter()
-        .map(|quasi| match quasi.get("value") {
-            Value::Node(index) => quasi
-                .view
-                .at(index)
-                .text("raw")
-                .map(|raw| raw.into_owned())
-                .unwrap_or_default(),
-            _ => String::new(),
-        })
-        .collect();
-    raws.join("?")
+    let raws = node.nodes("quasis").into_iter();
+    raws.map(|quasi| raw_text(quasi).unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join("?")
 }
 
 fn text_mentions(node: Node) -> Vec<Mention> {
@@ -193,7 +185,7 @@ fn column_mentions(node: Node) -> Vec<Mention> {
         let column = node
             .node("property")
             .and_then(|property| property.name())
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
         let prefix = node.node("object").and_then(name_of);
         return column
             .filter(|column| is_column(Some(column)))

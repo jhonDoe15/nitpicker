@@ -143,18 +143,17 @@ fn parameters(context: &Context, class: Node, method: &Compiled, fixed: bool) ->
         };
         let Some(name) = name else { continue };
         let text = context.text(name).to_string();
-        let kind = match context.resolver.binding(name, &text) {
-            Some(Binding::Local(Some(kind))) => Some(kind.erased()),
-            _ => {
-                let written = parameter
-                    .child_by_field_name("type")
-                    .and_then(|written| context.resolver.type_node(written))
-                    .map(|kind| kind.erased());
-                if parameter.kind() == "spread_parameter" {
-                    written.map(|kind| Type::Array(Box::new(kind)))
-                } else {
-                    written
-                }
+        let kind = if let Some(Binding::Local(Some(kind))) = context.resolver.binding(name, &text) {
+            Some(kind.erased())
+        } else {
+            let written = parameter
+                .child_by_field_name("type")
+                .and_then(|written| context.resolver.type_node(written))
+                .map(|kind| kind.erased());
+            if parameter.kind() == "spread_parameter" {
+                written.map(|kind| Type::Array(Box::new(kind)))
+            } else {
+                written
             }
         };
         found.push((Some(text.clone()), kind, reads(context, body, &text)));
@@ -163,7 +162,7 @@ fn parameters(context: &Context, class: Node, method: &Compiled, fixed: bool) ->
     found
         .into_iter()
         .map(|(name, kind, read)| {
-            let parameter = Parameter { slot, read, name, kind };
+            let parameter = Parameter { name, kind, slot, read };
             slot += width(&parameter.kind);
             parameter
         })

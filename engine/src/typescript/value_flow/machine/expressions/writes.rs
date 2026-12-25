@@ -20,7 +20,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                             let base = self.evaluate(member.object());
                             member
                                 .static_property_name()
-                                .and_then(|name| name.as_str())
+                                .and_then(oxc_str::JSStr::as_str)
                                 .map_or_else(Value::plain, |key| self.member(&base, key))
                         }),
                     },
@@ -40,7 +40,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             }
             other => {
                 if let Some(member) = other.as_member_expression()
-                    && let Some(key) = member.static_property_name().and_then(|name| name.as_str())
+                    && let Some(key) = member.static_property_name().and_then(oxc_str::JSStr::as_str)
                 {
                     let written = self.written(assignment.right.span());
                     self.store(

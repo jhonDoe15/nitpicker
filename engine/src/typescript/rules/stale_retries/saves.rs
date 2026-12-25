@@ -8,6 +8,7 @@ use crate::typescript::rules::held_scopes::estree_calls::{calls_within, is_funct
 use crate::typescript::rules::held_scopes::owners::compiler_call;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{name_of, unwrapped};
+use std::borrow::Cow;
 
 const TRANSACTION_OPENERS: [&str; 3] = ["transaction", "transactional", "runInTransaction"];
 const REFRESHES: [&str; 2] = ["reload", "refresh"];
@@ -154,7 +155,7 @@ impl Check<'_, '_, '_> {
         if fresh {
             None
         } else {
-            entity.name().map(|name| name.into_owned())
+            entity.name().map(Cow::into_owned)
         }
     }
 
@@ -179,7 +180,7 @@ impl Check<'_, '_, '_> {
             .filter(|reference| reference.identifier != first && Some(reference.identifier) != id)
             .count();
         if others == 0 {
-            first.name().map(|name| name.into_owned())
+            first.name().map(Cow::into_owned)
         } else {
             None
         }

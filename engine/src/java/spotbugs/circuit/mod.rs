@@ -25,6 +25,7 @@ use super::idioms::{compiled, delegates, initializes};
 use super::taint::lines;
 use super::{Context, fields};
 use crate::engine::source::{children, named_children, parent, walk};
+use crate::java::helpers::used_by;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -34,17 +35,6 @@ use tree_sitter::Node;
 pub const QUESTIONABLE: &str = "NS_NON_SHORT_CIRCUIT";
 pub const DANGEROUS: &str = "NS_DANGEROUS_NON_SHORT_CIRCUIT";
 pub const PATTERNS: &[&str] = &[QUESTIONABLE, DANGEROUS];
-
-/// The node an `&` or `|` hands its value to, past parentheses.
-fn user(node: Node) -> Option<(Node, Node)> {
-    let mut child = node;
-    let mut above = parent(node)?;
-    while above.kind() == "parenthesized_expression" {
-        child = above;
-        above = parent(above)?;
-    }
-    Some((above, child))
-}
 
 const CONDITIONS: &[&str] = &[
     "if_statement",
@@ -65,11 +55,12 @@ fn boolean_field(context: &Context, target: Node) -> bool {
 /// Whether javac tests the value of an expression next: a condition, the operand of `!`, `&&` or `||`, or a branch of
 /// a conditional or a switch whose value is tested.
 fn tested(context: &Context, node: Node) -> bool {
-    let Some((above, child)) = user(node) else { return false };
+    let Some((above, child)) = used_by(node) else {
+        return false;
+    };
     let operator = above
         .child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default();
+        .map_or_default(|operator| context.text(operator));
     match above.kind() {
         kind if CONDITIONS.contains(&kind) => above.child_by_field_name("condition").is_none_or(|test| test == child),
         "ternary_expression" if above.child_by_field_name("condition") == Some(child) => true,
@@ -98,11 +89,12 @@ fn judged(context: &Context, op: Node) -> bool {
     if context.text(op.child_by_field_name("operator").unwrap_or(op)) != "&" {
         return false;
     }
-    let Some((above, child)) = user(op) else { return false };
+    let Some((above, child)) = used_by(op) else {
+        return false;
+    };
     let operator = above
         .child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default();
+        .map_or_default(|operator| context.text(operator));
     match above.kind() {
         "return_statement" | "lambda_expression" => {
             matches!(context.resolver.returned_type(op), Some(Type::Primitive("boolean")))
@@ -151,8 +143,7 @@ fn silent(context: &Context, right: Node) -> bool {
 fn strong(context: &Context, right: Node) -> bool {
     let operator = right
         .child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default();
+        .map_or_default(|operator| context.text(operator));
     match right.kind() {
         "binary_expression" => !logical(context, right),
         "unary_expression" => operator == "!",
@@ -170,7 +161,7 @@ fn strong(context: &Context, right: Node) -> bool {
 
 /// The line of the instruction after the operator: javac starts the line of a `return` again before returning.
 fn line(context: &Context, op: Node) -> usize {
-    match user(op) {
+    match used_by(op) {
         Some((above, _)) if above.kind() == "return_statement" => context.line(above),
         _ => lines::after(context, op),
     }
@@ -210,8 +201,7 @@ fn code<'t>(class: Node<'t>, member: Node<'t>, statics: bool) -> Vec<Node<'t>> {
         let body = class
             .child_by_field_name("body")
             .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-        body.map(super::place::members)
-            .unwrap_or_default()
+        body.map_or_default(super::place::members)
             .into_iter()
             .filter(|part| initializes(*part, interface, statics))
             .collect::<Vec<_>>()
@@ -263,7 +253,7 @@ pub fn circuits<'a>(context: &Context<'a>, class: Node<'a>) {
                 node.child_by_field_name("operator")
                     .map(|operator| context.text(operator)),
                 Some("&" | "|" | "&=")
-            )
+            );
     });
     if !any {
         return;

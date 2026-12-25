@@ -37,14 +37,14 @@ impl Statement<'_> {
 }
 
 /// The children of a block that javac sees as statements: empty statements count, comments and braces do not.
-pub(super) fn block_statements<'t>(block: Node<'t>) -> Vec<Node<'t>> {
+pub(super) fn block_statements(block: Node<'_>) -> Vec<Node<'_>> {
     crate::engine::source::children(block)
         .into_iter()
         .filter(|part| !matches!(part.kind(), "{" | "}") && !part.kind().ends_with("comment"))
         .collect()
 }
 
-pub(super) fn javac_statements<'t>(block: Node<'t>) -> Vec<Statement<'t>> {
+pub(super) fn javac_statements(block: Node<'_>) -> Vec<Statement<'_>> {
     let mut found = Vec::new();
     for node in block_statements(block) {
         if node.kind() == "local_variable_declaration" {

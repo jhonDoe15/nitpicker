@@ -1,7 +1,8 @@
 //! `decoded-sources.mts` of the ESLint plugin: where bytes become text with silent replacement, a lenient UTF-8
 //! `TextDecoder` or a file read as `utf8`.
-use crate::typescript::rules::patterns::syntax::callee_name_of;
+
 use crate::typescript::rules::security_values::{defs, member_name, property_named, resolve_constant, unwrapped};
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::{source, string_value};
@@ -26,7 +27,7 @@ pub enum Source {
 
 /// `plainName`: the called name of an unwrapped callee.
 pub fn plain_name(node: Option<Node>) -> String {
-    node.map(unwrapped).and_then(callee_name_of).unwrap_or_default()
+    node.map(unwrapped).and_then(callee_name).unwrap_or_default()
 }
 
 fn is_text_decoder(node: Option<Node>) -> bool {

@@ -125,7 +125,7 @@ fn call(env: &Env, callee: &Expression, list: &[Argument]) -> Value {
         Expression::Identifier(name) if is_hook_name(&name.name) => Value::other(),
         Expression::Identifier(name) if name.name == "Boolean" => arguments(env, list).verdict(),
         Expression::Identifier(name) => {
-            let called = env.get(name.name.as_str()).map(Bound::value).unwrap_or_default();
+            let called = env.get(name.name.as_str()).map_or_default(Bound::value);
             called.with(arguments(env, list))
         }
         Expression::StaticMemberExpression(member) => {
@@ -157,7 +157,7 @@ fn array<'b, 'a>(element: &'b ArrayExpressionElement<'a>) -> Option<&'b Expressi
 }
 
 fn identifier(env: &Env, name: &str) -> Value {
-    env.get(name).map(Bound::value).unwrap_or_default()
+    env.get(name).map_or_default(Bound::value)
 }
 
 /// The value with the fields of an object literal kept apart, so that each keeps its own path.
@@ -241,11 +241,7 @@ pub fn eval(env: &Env, expression: &Expression) -> Value {
         }
         Expression::ObjectExpression(found) => object(env, &found.properties),
         Expression::ArrayExpression(found) => all(env, found.elements.iter().filter_map(array)),
-        Expression::SequenceExpression(sequence) => sequence
-            .expressions
-            .last()
-            .map(|last| eval(env, last))
-            .unwrap_or_default(),
+        Expression::SequenceExpression(sequence) => sequence.expressions.last().map_or_default(|last| eval(env, last)),
         Expression::AwaitExpression(awaited) => eval(env, &awaited.argument),
         _ => Value::default(),
     }

@@ -6,6 +6,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::{SPACE, quasi_text, string_value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-unescaped-css-selector";
@@ -89,7 +90,8 @@ fn parts_of(node: Node) -> Option<Vec<Part>> {
         let plain = unwrapped(operand);
         if is_concatenation(plain) {
             let children: Vec<Node> = plain.node("left").into_iter().chain(plain.node("right")).collect();
-            operands.splice(index + 1..index + 1, children);
+            let next = index + 1;
+            operands.splice(next..next, children);
         } else {
             leaves.push(operand);
         }
@@ -108,7 +110,7 @@ fn callee_name(callee: Node) -> Option<String> {
         return member_name(callee);
     }
     if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         None
     }
@@ -134,7 +136,7 @@ fn is_safe_value<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
 
 fn last_name(node: Node) -> String {
     if node.is("Identifier") {
-        return node.name().map(|name| name.into_owned()).unwrap_or_default();
+        return node.name().map_or_default(Cow::into_owned);
     }
     if node.is("MemberExpression") {
         member_name(node).unwrap_or_default()
@@ -212,7 +214,7 @@ pub fn check(context: &mut Context) {
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         let selector = node.list("arguments").first().copied().flatten();
         let parts = selector.filter(|_| is_selector_call(node)).and_then(parts_of);
-        found.extend(parts.map(|parts| findings(scopes, &parts)).unwrap_or_default());
+        found.extend(parts.map_or_default(|parts| findings(scopes, &parts)));
     }
     for (node, hand) in found {
         let message = if hand { HAND_ESCAPED } else { ESCAPE_VALUE };

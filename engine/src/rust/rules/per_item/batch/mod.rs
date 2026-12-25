@@ -86,9 +86,7 @@ pub fn text_differs_in(view: &View, scope: u32, call: u32, library: Library) -> 
 }
 
 pub fn inputs(view: &View, call: u32, library: Library) -> Vec<u32> {
-    let mut nodes = receiver(view, call)
-        .map(|on| behind_locals(view, on))
-        .unwrap_or_default();
+    let mut nodes = receiver(view, call).map_or_default(|on| behind_locals(view, on));
     if library == Library::Postgres {
         nodes = arguments(view, call).split_off(1);
     } else if library == Library::Redis {

@@ -179,10 +179,8 @@ pub fn module_names(program: Node, modules: &[&str]) -> (HashMap<String, String>
     (named, namespaces)
 }
 
-fn unaliased<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> Node<'v> {
-    resolve_constant(env, Some(unwrapped(node)))
-        .map(unwrapped)
-        .unwrap_or(node)
+fn unaliased<'v>(env: &Env<'_, 'v>, node: Node<'v>) -> Node<'v> {
+    resolve_constant(env, Some(unwrapped(node))).map_or(node, unwrapped)
 }
 
 /// `isBindCall`: `<callee>.bind(...)`.
@@ -193,7 +191,7 @@ fn is_bind_call(node: Node) -> bool {
             .is_some_and(|callee| callee.is("MemberExpression") && member_name(callee).as_deref() == Some("bind"))
 }
 
-fn alias_target<'a, 'v>(env: &Env<'a, 'v>, callee: Node<'v>) -> Node<'v> {
+fn alias_target<'v>(env: &Env<'_, 'v>, callee: Node<'v>) -> Node<'v> {
     let mut current = unaliased(env, callee);
     for _ in 0..DEPTHS {
         match current
@@ -209,7 +207,7 @@ fn alias_target<'a, 'v>(env: &Env<'a, 'v>, callee: Node<'v>) -> Node<'v> {
 }
 
 /// `isModuleValue`: whether an expression is the module itself.
-pub fn is_module_value<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>, bindings: &Bindings) -> bool {
+pub fn is_module_value<'v>(env: &Env<'_, 'v>, node: Option<Node<'v>>, bindings: &Bindings) -> bool {
     let target = node.map(|node| unaliased(env, node));
     match target {
         Some(target) if target.is("Identifier") => {
@@ -235,7 +233,7 @@ fn imported_callee_name(callee: Node, bindings: &Bindings) -> Option<String> {
         .flatten()
 }
 
-fn destructured_name<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>, bindings: &Bindings) -> Option<String> {
+fn destructured_name<'v>(env: &Env<'_, 'v>, node: Node<'v>, bindings: &Bindings) -> Option<String> {
     if !node.is("Identifier") {
         return None;
     }
@@ -261,7 +259,7 @@ fn destructured_name<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>, bindings: &Bindi
     static_key(property)
 }
 
-fn module_member_name<'a, 'v>(env: &Env<'a, 'v>, target: Node<'v>, bindings: &Bindings) -> Option<String> {
+fn module_member_name<'v>(env: &Env<'_, 'v>, target: Node<'v>, bindings: &Bindings) -> Option<String> {
     let is_member = target.is("MemberExpression") && !target.flag("computed");
     if is_member && is_module_value(env, target.node("object"), bindings) {
         member_name(target)
@@ -271,7 +269,7 @@ fn module_member_name<'a, 'v>(env: &Env<'a, 'v>, target: Node<'v>, bindings: &Bi
 }
 
 /// `importedFunction`: the exported name of the module member a callee stands for.
-pub fn imported_function<'a, 'v>(env: &Env<'a, 'v>, callee: Node<'v>, bindings: &Bindings) -> Option<String> {
+pub fn imported_function<'v>(env: &Env<'_, 'v>, callee: Node<'v>, bindings: &Bindings) -> Option<String> {
     let target = unwrapped(alias_target(env, callee));
     imported_callee_name(target, bindings)
         .or_else(|| destructured_name(env, target, bindings))

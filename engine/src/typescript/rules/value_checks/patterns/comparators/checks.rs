@@ -76,7 +76,7 @@ fn logical_arms<'v>(node: Node<'v>, operator: &str) -> Vec<Node<'v>> {
 fn covers_both_sides(nodes: &[Node], operand_of: fn(Node) -> Option<Node>, comparator: &Comparator) -> bool {
     let mut sides = HashSet::new();
     for node in nodes {
-        let names = operand_of(*node).map(names_in).unwrap_or_default();
+        let names = operand_of(*node).map_or_default(names_in);
         let (left, right) = (names.contains(&comparator.left), names.contains(&comparator.right));
         if left != right {
             sides.insert(if left { &comparator.left } else { &comparator.right });

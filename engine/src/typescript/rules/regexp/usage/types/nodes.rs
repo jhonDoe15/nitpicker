@@ -7,6 +7,7 @@ use super::tables::Builtin;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::static_value::{Js, coerce::string_of, static_string};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 use std::rc::Rc;
 
 impl<'v> Tracker<'_, '_, 'v> {
@@ -84,7 +85,7 @@ pub(super) fn unknown_function<'v>() -> Ty<'v> {
     function(Return::Builtin(Builtin::Unknown))
 }
 
-pub(super) fn literal<'v>(node: Node<'v>) -> Option<Ty<'v>> {
+pub(super) fn literal(node: Node<'_>) -> Option<Ty<'_>> {
     if matches!(node.get("regex"), Value::Node(_)) {
         return Some(Ty::RegExp);
     }
@@ -100,7 +101,7 @@ pub(super) fn literal<'v>(node: Node<'v>) -> Option<Ty<'v>> {
     }
 }
 
-pub(super) fn array_of<'v>(node: Node<'v>) -> Ty<'v> {
+pub(super) fn array_of(node: Node<'_>) -> Ty<'_> {
     let elements = node.list("elements");
     let tuple = elements
         .iter()
@@ -174,7 +175,7 @@ pub(super) fn property_key(scopes: &Scopes, property: Node) -> Option<String> {
     if key.is("PrivateIdentifier") {
         return None;
     }
-    key.name().map(|name| name.into_owned())
+    key.name().map(Cow::into_owned)
 }
 
 /// `getStringIfConstant` of eslint-utils.

@@ -52,14 +52,14 @@ fn scan(context: &Context, node: Node, target: Node, mark: &mut usize, test: boo
                 node.child_by_field_name("alternative"),
             ];
             let chosen = super::super::folds::fixed(context, condition);
-            if chosen.is_none() {
-                if let Some(condition) = condition {
-                    if !test {
-                        *mark = position(context, condition);
-                    }
-                    if scan(context, condition, target, mark, true) {
-                        return true;
-                    }
+            if chosen.is_none()
+                && let Some(condition) = condition
+            {
+                if !test {
+                    *mark = position(context, condition);
+                }
+                if scan(context, condition, target, mark, true) {
+                    return true;
                 }
             }
             for (index, side) in sides.into_iter().enumerate() {

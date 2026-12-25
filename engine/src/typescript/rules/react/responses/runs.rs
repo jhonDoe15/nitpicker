@@ -159,7 +159,7 @@ pub fn runs_of<'s>(scopes: &Scopes<'_, 's>, handler: Node<'s>) -> Vec<Vec<Run<'s
         paths = paths
             .iter()
             .flat_map(|path| {
-                let next = path.last().map(|last| runs_from(scopes, last)).unwrap_or_default();
+                let next = path.last().map_or_default(|last| runs_from(scopes, last));
                 next.into_iter()
                     .map(|run| path.iter().cloned().chain([run]).collect::<Vec<_>>())
             })

@@ -17,14 +17,13 @@ struct Tree {
 fn at_path(trees: &mut Vec<Tree>, path: &str) -> usize {
     let mut node = 0;
     for key in path.split('.') {
-        node = match trees[node].children.iter().find(|(name, _)| name == key) {
-            Some((_, child)) => *child,
-            None => {
-                trees.push(Tree::default());
-                let child = trees.len() - 1;
-                trees[node].children.push((key.to_string(), child));
-                child
-            }
+        node = if let Some((_, child)) = trees[node].children.iter().find(|(name, _)| name == key) {
+            *child
+        } else {
+            trees.push(Tree::default());
+            let child = trees.len() - 1;
+            trees[node].children.push((key.to_string(), child));
+            child
         };
     }
     node

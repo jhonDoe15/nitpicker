@@ -148,7 +148,7 @@ pub fn run(args: &[String]) {
         }
     }
     if let Some(dump) = crate::engine::settings::debug_value("cpd-tokens") {
-        dump_tokens(&dump, &files, &tokenized);
+        dump_tokens(dump, &files, &tokenized);
     }
     let mut ids: HashMap<String, i32> = HashMap::new();
     let mut code = matches::Code { ids: Vec::new() };

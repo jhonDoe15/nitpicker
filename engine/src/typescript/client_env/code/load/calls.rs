@@ -5,7 +5,7 @@ use super::eval::lists::as_boolean;
 use super::values::{Evaluated, State, Thrown, Val};
 use oxc_ast::ast::{Argument, CallExpression, Expression};
 
-impl<'m, 'b> Eval<'m, 'b> {
+impl<'b> Eval<'_, 'b> {
     pub fn call(&mut self, call: &'b CallExpression<'b>) -> Evaluated {
         let first = call.arguments.first().and_then(Argument::as_expression);
         if let Some((object, name)) = member(&call.callee)

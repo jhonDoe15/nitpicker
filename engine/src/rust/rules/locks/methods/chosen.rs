@@ -134,11 +134,7 @@ fn parameters<'f>(view: &View<'f>, function: u32) -> Vec<Parameter<'f>> {
     };
     let typed = view.children(list).iter().filter(|one| view.kind(**one) == "parameter");
     let parameter = |one: &u32| {
-        let text = |field: &str| {
-            view.field(*one, field)
-                .map(|inner| view.text(inner))
-                .unwrap_or_default()
-        };
+        let text = |field: &str| view.field(*one, field).map_or_default(|inner| view.text(inner));
         let ty = text("type").trim_start_matches('&').trim_start_matches("mut ");
         Parameter {
             name: text("pattern"),

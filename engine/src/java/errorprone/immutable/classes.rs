@@ -87,8 +87,7 @@ struct SourceField<'t> {
 
 fn marked_lazy(context: &Context, declaration: Node) -> bool {
     modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
         .any(|part| {
@@ -114,11 +113,7 @@ fn declared(context: &Context, declaration: Node, kind: Written, extra: Option<N
 fn source_fields<'t>(context: &Context, class: Node<'t>) -> Vec<SourceField<'t>> {
     let mut found = Vec::new();
     if class.kind() == "record_declaration" {
-        for component in class
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default()
-        {
+        for component in class.child_by_field_name("parameters").map_or_default(children) {
             let Some(name) = component.child_by_field_name("name").or_else(|| {
                 children(component)
                     .into_iter()
@@ -345,7 +340,7 @@ fn supertypes(context: &Context, site: &Type) -> (Option<Type>, Vec<Type>) {
         .zip(given.iter().cloned())
         .collect();
     let see = |kind: &Type| if raw { kind.erased() } else { kind.substitute(&map) };
-    let mut above: Vec<Type> = info.generic_supers.iter().map(|kind| see(kind)).collect();
+    let mut above: Vec<Type> = info.generic_supers.iter().map(see).collect();
     let parent = info
         .superclass
         .as_ref()
@@ -451,10 +446,11 @@ pub fn for_type(
         }
     }
     let enum_body = tree.is_some_and(|class| class.kind() == "enum_constant");
-    if info.flags & flag::ENUM == 0 && !enum_body {
-        if let Some(why) = check_super(context, reporter, scope, site, containers) {
-            return Some(why);
-        }
+    if info.flags & flag::ENUM == 0
+        && !enum_body
+        && let Some(why) = check_super(context, reporter, scope, site, containers)
+    {
+        return Some(why);
     }
     let outer = mutable_enclosing(context, tree, &name, scope)?;
     Some(vec![format!(
@@ -469,16 +465,12 @@ pub fn declaration_name(context: &Context, class: Node) -> Option<String> {
 }
 
 pub fn annotation_node<'t>(context: &Context, class: Node<'t>, simple: &str) -> Option<Node<'t>> {
-    modifiers(class)
-        .map(children)
-        .unwrap_or_default()
-        .into_iter()
-        .find(|part| {
-            matches!(part.kind(), "annotation" | "marker_annotation")
-                && part
-                    .child_by_field_name("name")
-                    .is_some_and(|name| context.text(name).rsplit('.').next() == Some(simple))
-        })
+    modifiers(class).map_or_default(children).into_iter().find(|part| {
+        matches!(part.kind(), "annotation" | "marker_annotation")
+            && part
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name).rsplit('.').next() == Some(simple))
+    })
 }
 
 /// The members of an anonymous class are all javac's class tree holds of it.

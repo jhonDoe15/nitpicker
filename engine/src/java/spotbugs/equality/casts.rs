@@ -30,10 +30,7 @@ impl<'t> Walk<'_, '_, 't> {
     /// A call that tests the argument's class: `o.getClass()`, `c.isInstance(o)` or `super.equals(o)`.
     fn tests(&self, call: Node) -> bool {
         let name = call.child_by_field_name("name").map(|name| self.context.text(name));
-        let arguments = call
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let arguments = call.child_by_field_name("arguments").map_or_default(named_children);
         let object = call.child_by_field_name("object");
         match name {
             Some("getClass") => object.is_some_and(|object| self.alias(object)),

@@ -121,7 +121,7 @@ pub fn method_env<'c, 't>(context: &'c Context<'t>, method: Node<'t>) -> Option<
 }
 
 /// `GuardedByUtils.isGuardedByValid`: the message when a string cannot be bound or a static member is guarded by an instance.
-pub fn invalid<'t>(env: &TextEnv<'_, 't>, guards: &[String], is_static: bool) -> Option<&'static str> {
+pub fn invalid(env: &TextEnv<'_, '_>, guards: &[String], is_static: bool) -> Option<&'static str> {
     let mut bound: Vec<Lock> = Vec::new();
     for guard in guards {
         match parse(guard).and_then(|ast| bind(env, &ast)) {

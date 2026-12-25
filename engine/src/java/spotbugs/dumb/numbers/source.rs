@@ -113,12 +113,10 @@ pub fn source(context: &Context, node: Node, depth: usize) -> Source {
             };
             let name = node
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let arguments = node
                 .child_by_field_name("arguments")
-                .map(crate::engine::source::named_children)
-                .unwrap_or_default();
+                .map_or_default(crate::engine::source::named_children);
             if name == "valueOf"
                 && BOXES.contains(&call.declaring.as_str())
                 && arguments.len() == 1
@@ -147,8 +145,7 @@ pub fn source(context: &Context, node: Node, depth: usize) -> Source {
             }
             let name = node
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             Source::Call(called(context, &call.declaring, name, &call.method.parameters))
         }
         _ => Source::Other,
@@ -158,10 +155,7 @@ pub fn source(context: &Context, node: Node, depth: usize) -> Source {
 /// The SARIF place of a called method, shown without the current package, its file in the current package.
 pub fn called_place(context: &Context, node: Node, called: &str) -> String {
     let class = enclosing_types(context.resolver.scope, node).into_iter().next();
-    let own = class
-        .as_deref()
-        .map(|class| names::binary(context, class))
-        .unwrap_or_default();
+    let own = class.as_deref().map_or_default(|class| names::binary(context, class));
     let package = names::package_of(&own);
     let shown = called
         .strip_prefix(&format!("{package}."))

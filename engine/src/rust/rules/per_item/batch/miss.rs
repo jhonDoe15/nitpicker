@@ -120,9 +120,7 @@ pub fn stops_early(view: &View, around: u32) -> bool {
 }
 
 fn item_names(view: &View, around: u32) -> Vec<String> {
-    pattern(view, around)
-        .map(|pattern| bound(view, pattern))
-        .unwrap_or_default()
+    pattern(view, around).map_or_default(|pattern| bound(view, pattern))
 }
 
 fn reads_outside(view: &View, node: u32, except: u32, item: &str) -> bool {

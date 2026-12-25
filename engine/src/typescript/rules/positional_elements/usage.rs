@@ -2,6 +2,7 @@
 //! returns into a list that a later callback reads unchecked.
 use crate::typescript::rules::handlers::walk::is_function;
 use crate::typescript::rules::signatures::name_of;
+use crate::typescript::rules::support::nodes::is_returned;
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -54,12 +55,6 @@ pub fn is_unchecked(reference: Node) -> bool {
     parent.is("CallExpression") && parent.nodes("arguments").contains(&reference)
 }
 
-fn is_returned(reference: Node) -> bool {
-    reference.parent().is_some_and(|parent| {
-        parent.is("ReturnStatement") || (parent.is("ArrowFunctionExpression") && parent.node("body") == Some(reference))
-    })
-}
-
 fn collected_variable(call: Node) -> Option<Node> {
     let mut holder = call;
     let parent = call.parent()?;
@@ -90,8 +85,7 @@ fn mapping_callback_of(reference: Node) -> Option<Node> {
 pub fn uses_of<'s>(scopes: &Scopes<'_, 's>, name: Node<'s>) -> Vec<Reference<'s>> {
     scopes
         .variable_named(name)
-        .map(|symbol| scopes.references(symbol))
-        .unwrap_or_default()
+        .map_or_default(|symbol| scopes.references(symbol))
         .into_iter()
         .filter(|reference| reference.identifier != name)
         .collect()

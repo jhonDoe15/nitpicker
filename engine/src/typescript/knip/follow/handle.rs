@@ -123,7 +123,7 @@ fn may_have_host(cwd: &str, manifest: &Value, name: &str) -> bool {
     })
 }
 
-fn dirname(path: &str) -> String {
+pub fn dirname(path: &str) -> String {
     match path.rfind('/') {
         Some(0) => "/".to_string(),
         Some(slash) => path[..slash].to_string(),
@@ -247,7 +247,7 @@ pub fn resolve(file_path: &str, base_path: &str) -> Option<String> {
             ]
             .iter()
             .chain(&[".json", ".jsonc"])
-            .map(|extension| extension.to_string())
+            .map(ToString::to_string)
             .collect(),
             extension_alias: [
                 (".js", &[".js", ".ts", ".tsx", ".d.ts"][..]),
@@ -256,9 +256,9 @@ pub fn resolve(file_path: &str, base_path: &str) -> Option<String> {
                 (".cjs", &[".cjs", ".cts", ".d.cts"]),
             ]
             .iter()
-            .map(|(from, to)| (from.to_string(), to.iter().map(|to| to.to_string()).collect()))
+            .map(|(from, to)| (from.to_string(), to.iter().map(ToString::to_string).collect()))
             .collect(),
-            condition_names: conditions.iter().map(|name| name.to_string()).collect(),
+            condition_names: conditions.iter().map(ToString::to_string).collect(),
             node_path: false,
             tsconfig: tsconfig.then_some(TsconfigDiscovery::Auto),
             ..ResolveOptions::default()

@@ -21,8 +21,8 @@ fn qualifier(context: &Context, object: Node) -> Option<String> {
         return None;
     }
     match context.resolver.receiver(object)? {
-        Receiver::Static(class) => Some(class.to_string()),
-        Receiver::Value(Type::Class(class, _)) => Some(class.to_string()),
+        Receiver::Static(class) => Some(class.clone()),
+        Receiver::Value(Type::Class(class, _)) => Some(class.clone()),
         Receiver::Value(_) => None,
     }
 }

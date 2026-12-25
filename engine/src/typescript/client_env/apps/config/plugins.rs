@@ -1,5 +1,5 @@
 //! Plugins of a bundler config that put variables into browser code.
-use super::{Reader, text_of};
+use super::{Reader, literal};
 use oxc_ast::ast::{Argument, Expression, ObjectPropertyKind};
 
 impl<'b> Reader<'b> {
@@ -9,14 +9,14 @@ impl<'b> Reader<'b> {
             match self.resolved(argument).get_inner_expression() {
                 Expression::ArrayExpression(list) => {
                     for each in &list.elements {
-                        match each.as_expression().and_then(text_of) {
+                        match each.as_expression().and_then(literal) {
                             Some(name) => self.name(&name),
                             None => self.settings.is_unreadable = true,
                         }
                     }
                 }
                 Expression::ObjectExpression(_) => self.object(argument, 0),
-                other => match text_of(other) {
+                other => match literal(other) {
                     Some(name) => self.name(&name),
                     None => self.settings.is_unreadable = true,
                 },

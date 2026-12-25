@@ -28,7 +28,7 @@ impl Shape {
 fn plain(node: Node) -> Node {
     unwrap(node, TYPE_WRAPPERS)
 }
-fn fixed_properties<'v>(node: Node<'v>) -> Option<Vec<Node<'v>>> {
+fn fixed_properties(node: Node<'_>) -> Option<Vec<Node<'_>>> {
     let properties = node.list("properties");
     let values: Vec<Node> = properties
         .iter()
@@ -39,7 +39,7 @@ fn fixed_properties<'v>(node: Node<'v>) -> Option<Vec<Node<'v>>> {
     (values.len() == properties.len()).then_some(values)
 }
 
-fn fixed_elements<'v>(node: Node<'v>) -> Option<Vec<Node<'v>>> {
+fn fixed_elements(node: Node<'_>) -> Option<Vec<Node<'_>>> {
     let elements = node.list("elements");
     let values: Vec<Node> = elements
         .iter()
@@ -61,7 +61,7 @@ fn is_fixed_leaf(node: Node) -> bool {
     node.is("Literal")
 }
 
-fn fixed_parts<'v>(node: Node<'v>) -> Option<Vec<Node<'v>>> {
+fn fixed_parts(node: Node<'_>) -> Option<Vec<Node<'_>>> {
     if node.is("ArrayExpression") {
         return fixed_elements(node);
     }

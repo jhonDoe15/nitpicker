@@ -61,12 +61,13 @@ impl<'w> World<'w> {
         while self.step(1) {
             let object = match from.member() {
                 Some((object, name)) => {
-                    names.insert(0, name);
+                    names.push(name);
                     object
                 }
                 None => from.callee().filter(|_| from != callee)?,
             };
             if let Some(thing) = self.thing(object) {
+                names.reverse();
                 return match (thing.lib, names.as_slice()) {
                     (Lib::Own, [name]) => match self.of_member(thing.made, name)? {
                         Value::Code(code) if code.is_function() => Some(Callee::Own(code)),

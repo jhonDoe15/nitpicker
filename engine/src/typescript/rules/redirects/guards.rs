@@ -4,6 +4,7 @@ use crate::typescript::rules::support::nodes::{name_of, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::{last_name_of, string_value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const NULLISH_WRAPPERS: [&str; 3] = ["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
@@ -22,7 +23,7 @@ fn regex_pattern(node: Node) -> Option<String> {
         return None;
     };
     node.is("Literal")
-        .then(|| node.view.at(at).text("pattern").map(|pattern| pattern.into_owned()))
+        .then(|| node.view.at(at).text("pattern").map(Cow::into_owned))
         .flatten()
 }
 

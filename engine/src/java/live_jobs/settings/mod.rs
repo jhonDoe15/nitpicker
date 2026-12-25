@@ -116,7 +116,7 @@ mod tests {
     fn a_key_has_every_value_that_a_file_or_the_test_gives_it() {
         let yaml = "jobs:\n  # how often\n  delay-ms: ${DELAY:5000} # ms\n  on: \"true\"\nother: {deep: 1}\n";
         let of = |test: &str, text: &str| settings(yaml, test).resolve(text);
-        let known = |values: &[&str]| Some(values.iter().map(|value| value.to_string()).collect::<Vec<_>>());
+        let known = |values: &[&str]| Some(values.iter().map(ToString::to_string).collect::<Vec<_>>());
         assert_eq!(
             of("(properties = \"jobs.delayMs=9\")", "${jobs.delay-ms:7}"),
             known(&["5000", "9"])

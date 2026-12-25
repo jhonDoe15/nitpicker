@@ -57,9 +57,10 @@ fn parsed<R: Default>(
     take_unread();
     let answer = crate::engine::guard::file(COMMAND, &shown(file, project), || {
         let text = crate::engine::source::read_text(file)?;
-        match is_generated(&text) {
-            true => Some(R::default()),
-            false => with_side_parsed(&file.to_string_lossy(), &text, run),
+        if is_generated(&text) {
+            Some(R::default())
+        } else {
+            with_side_parsed(&file.to_string_lossy(), &text, run)
         }
     });
     let mut unread: Unread = take_unread()

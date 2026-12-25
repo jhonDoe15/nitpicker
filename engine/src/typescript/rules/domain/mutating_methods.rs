@@ -2,6 +2,7 @@
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::{Types, is_string_literal};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const ARRAY_MUTATORS: &[&str] = &[
@@ -60,7 +61,7 @@ pub fn static_name(node: Node, types: &mut Types) -> Option<String> {
     if !node.flag("computed") {
         return property
             .is("Identifier")
-            .then(|| property.text("name").map(|name| name.into_owned()))
+            .then(|| property.text("name").map(Cow::into_owned))
             .flatten();
     }
     let kind = types.type_at(property.start(), property.end())?;

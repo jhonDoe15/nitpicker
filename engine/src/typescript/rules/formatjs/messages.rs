@@ -3,7 +3,9 @@
 //! descriptor's `defaultMessage` and `description`. Each site records how it matched, so a rule that reads the
 //! plugin's settings differently (`enforce-placeholders` leaves declarations out, `no-missing-icu-plural-one-placeholders`
 //! reads no additional names) skips the sites it would not have found.
-use super::super::support::view::{Node, Value};
+use super::super::support::view::Node;
+use crate::typescript::rules::support::nodes::only_quasi;
+use std::borrow::Cow;
 
 const FORMAT_FUNCTIONS: [&str; 3] = ["$formatMessage", "formatMessage", "$t"];
 const COMPONENT: &str = "FormattedMessage";
@@ -122,12 +124,12 @@ fn call_site<'v>(node: Node<'v>, names: &Names) -> Option<Site<'v>> {
 /// `getCalleeName`: an identifier, or a member's property when it is an identifier, computed or not.
 fn callee_name(callee: Node) -> Option<String> {
     match callee.kind() {
-        "Identifier" => callee.text("name").map(|name| name.into_owned()),
+        "Identifier" => callee.text("name").map(Cow::into_owned),
         "MemberExpression" => callee
             .node("property")
             .filter(|property| property.is("Identifier"))
             .and_then(|property| property.text("name"))
-            .map(|name| name.into_owned()),
+            .map(Cow::into_owned),
         _ => None,
     }
 }
@@ -148,7 +150,7 @@ fn object(node: Node) -> Option<Node> {
     }
 }
 
-fn declared_messages<'v>(object: Node<'v>) -> Result<Vec<Message<'v>>, &'static str> {
+fn declared_messages(object: Node<'_>) -> Result<Vec<Message<'_>>, &'static str> {
     let values = object
         .nodes("properties")
         .into_iter()
@@ -161,8 +163,8 @@ fn declared_messages<'v>(object: Node<'v>) -> Result<Vec<Message<'v>>, &'static 
 fn key_name(property: Node) -> Option<String> {
     let key = property.node("key")?;
     match key.kind() {
-        "Identifier" => key.text("name").map(|name| name.into_owned()),
-        LITERAL => key.text("value").map(|value| value.into_owned()),
+        "Identifier" => key.text("name").map(Cow::into_owned),
+        LITERAL => key.text("value").map(Cow::into_owned),
         _ => None,
     }
 }
@@ -203,19 +205,14 @@ fn described(expression: Node) -> Option<Result<Message, &'static str>> {
 }
 
 fn cooked(template: Node) -> Option<String> {
-    let quasis = template.nodes("quasis");
-    let [quasi] = quasis.as_slice() else { return None };
-    match quasi.get("value") {
-        Value::Node(at) => quasi.view.at(at).text("cooked").map(|text| text.into_owned()),
-        _ => None,
-    }
+    only_quasi(template, "cooked")
 }
 
 /// `getStaticStringFromMessageExpression`, which throws for a tagged template with substitutions.
 pub fn static_text(node: Node) -> Result<Option<String>, &'static str> {
     Ok(match node.kind() {
         _ if is_type_wrapper(node) => return node.node(EXPRESSION).map_or(Ok(None), static_text),
-        LITERAL => node.text("value").map(|value| value.into_owned()),
+        LITERAL => node.text("value").map(Cow::into_owned),
         "TemplateLiteral" => cooked(node),
         "TaggedTemplateExpression" => {
             let quasi = node.node("quasi").ok_or(TAGGED_TEMPLATE)?;
@@ -239,7 +236,7 @@ fn concatenated(node: Node) -> Option<String> {
 fn operand(node: Node) -> Option<String> {
     match node.kind() {
         _ if is_type_wrapper(node) => operand(node.node(EXPRESSION)?),
-        LITERAL => node.text("value").map(|value| value.into_owned()),
+        LITERAL => node.text("value").map(Cow::into_owned),
         "BinaryExpression" => concatenated(node),
         _ => None,
     }
@@ -315,7 +312,7 @@ fn object_values(value: Option<Node>) -> Option<Node> {
 
 fn attribute_text(value: Node) -> Result<Option<String>, &'static str> {
     match value.kind() {
-        LITERAL => Ok(value.text("value").map(|text| text.into_owned())),
+        LITERAL => Ok(value.text("value").map(Cow::into_owned)),
         "JSXExpressionContainer" => value
             .node(EXPRESSION)
             .filter(|expression| !expression.is("JSXEmptyExpression"))

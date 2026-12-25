@@ -190,8 +190,7 @@ fn system_stream(context: &Context, call: Node) -> bool {
         "field_access" => {
             let field = object
                 .child_by_field_name("field")
-                .map(|field| context.text(field))
-                .unwrap_or_default();
+                .map_or_default(|field| context.text(field));
             let owner = object
                 .child_by_field_name("object")
                 .filter(|owner| matches!(owner.kind(), "identifier" | "field_access"));
@@ -258,8 +257,7 @@ fn call_fixes(context: &Context, node: Node, name: &str, is_static: bool, owner:
 fn call(context: &Context, node: Node) {
     let name = node
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if !NAMES.contains(&name) {
         return;
     }
@@ -348,8 +346,7 @@ fn call(context: &Context, node: Node) {
 fn creation(context: &Context, node: Node) {
     let written = node
         .child_by_field_name("type")
-        .map(|kind| context.text(kind))
-        .unwrap_or_default();
+        .map_or_default(|kind| context.text(kind));
     let simple = written.rsplit('.').next().unwrap_or(written);
     if !matches!(
         simple,

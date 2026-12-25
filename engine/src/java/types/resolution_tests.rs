@@ -92,7 +92,7 @@ fn picked(source: &str, symbolic: bool) -> Vec<(String, Option<String>)> {
                     .method
                     .parameters
                     .first()
-                    .map_or(String::new(), |kind| kind.name());
+                    .map_or(String::new(), super::model::Type::name);
                 format!("{}({first})", found.declaring)
             });
             (file.text_of(call).to_string(), found)

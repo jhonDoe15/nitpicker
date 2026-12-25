@@ -1,6 +1,6 @@
 //! `clock-durations.mts`: whether a value is the difference of two reads of the same clock, and whether a call or
 //! assignment replaces the clock.
-use crate::typescript::rules::support::nodes::literal_text;
+use crate::typescript::rules::support::nodes::{literal_text, name_of};
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_values::{find_variable, is_write};
@@ -25,10 +25,6 @@ const TARGET_WRAPPERS: [&str; 8] = [
 enum Clock {
     Date,
     Performance,
-}
-
-fn name(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn is_date_new(node: Option<Node>) -> bool {
@@ -71,8 +67,8 @@ fn read_clock(node: Node) -> Option<Clock> {
     let callee = node
         .node("callee")
         .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
-    let is_now = name(callee.node("object")).as_deref() == Some(PERFORMANCE)
-        && name(callee.node("property")).as_deref() == Some("now");
+    let is_now = name_of(callee.node("object")).as_deref() == Some(PERFORMANCE)
+        && name_of(callee.node("property")).as_deref() == Some("now");
     is_now.then_some(Clock::Performance)
 }
 
@@ -197,7 +193,7 @@ fn replaces_by_call(call: Node) -> bool {
     let Some(callee) = call.node("callee") else {
         return false;
     };
-    let method = name(if callee.is("MemberExpression") {
+    let method = name_of(if callee.is("MemberExpression") {
         callee.node("property")
     } else {
         Some(callee)
@@ -206,7 +202,7 @@ fn replaces_by_call(call: Node) -> bool {
     let arguments = call.list("arguments");
     let argument = |at: usize| arguments.get(at).copied().flatten();
     if SPIES.contains(&method.as_str()) {
-        return name(argument(0)).is_some_and(|owner| CLOCK_OWNERS.contains(&owner.as_str()))
+        return name_of(argument(0)).is_some_and(|owner| CLOCK_OWNERS.contains(&owner.as_str()))
             && literal_text(argument(1)).as_deref() == Some("now");
     }
     if method == "stubGlobal" {
@@ -214,7 +210,7 @@ fn replaces_by_call(call: Node) -> bool {
     }
     method == "install"
         && callee.is("MemberExpression")
-        && name(callee.node("object")).is_some_and(|library| FAKE_CLOCK_LIBRARIES.contains(&library.as_str()))
+        && name_of(callee.node("object")).is_some_and(|library| FAKE_CLOCK_LIBRARIES.contains(&library.as_str()))
 }
 
 /// `replacesClock`: a spy, stub or global stub of `Date.now` or `performance.now`, an installed fake clock, or an
@@ -229,6 +225,6 @@ pub fn replaces_clock(node: Node) -> bool {
     else {
         return false;
     };
-    name(left.node("object")).is_some_and(|owner| CLOCK_OWNERS.contains(&owner.as_str()))
-        && name(left.node("property")).as_deref() == Some("now")
+    name_of(left.node("object")).is_some_and(|owner| CLOCK_OWNERS.contains(&owner.as_str()))
+        && name_of(left.node("property")).as_deref() == Some("now")
 }

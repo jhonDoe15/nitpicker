@@ -65,14 +65,13 @@ impl Builder<'_> {
     pub fn arrow(&mut self, arrow: &ArrowFunctionExpression, name: Option<String>) -> Id {
         let index = self.reserved(name);
         let parameters = self.parameters(index, &arrow.params);
-        let (body, is_expression) = match arrow.get_expression() {
-            Some(expression) => (self.expression(expression), true),
-            None => {
-                let statements = arrow
-                    .get_function_body()
-                    .map_or(Vec::new(), |body| self.statements(&body.statements));
-                (self.add(Kind::List(statements), arrow.body.span()), false)
-            }
+        let (body, is_expression) = if let Some(expression) = arrow.get_expression() {
+            (self.expression(expression), true)
+        } else {
+            let statements = arrow
+                .get_function_body()
+                .map_or(Vec::new(), |body| self.statements(&body.statements));
+            (self.add(Kind::List(statements), arrow.body.span()), false)
         };
         let node = self.add(Kind::Function(index), arrow.span);
         let function = &mut self.module.functions[index];

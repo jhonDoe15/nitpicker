@@ -160,11 +160,7 @@ impl<'s> Scan<'s, '_> {
                 .collect();
             let mut entry = facts.to_vec();
             entry.extend(self.taking_facts(&group, switch, discriminant, &earlier));
-            let last = group
-                .cases
-                .last()
-                .map(|case| case.nodes("consequent"))
-                .unwrap_or_default();
+            let last = group.cases.last().map_or_default(|case| case.nodes("consequent"));
             arms.push(Arm {
                 statements: last,
                 facts: entry,

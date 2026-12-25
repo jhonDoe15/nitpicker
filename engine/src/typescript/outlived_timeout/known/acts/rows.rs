@@ -107,7 +107,7 @@ fn is_model(name: &str, client: &str) -> bool {
     name.next().map(|first| first.to_ascii_lowercase()) == client.next() && name.eq(client)
 }
 
-fn properties<'w>(object: At<'w>) -> Vec<(&'w str, At<'w>)> {
+fn properties(object: At<'_>) -> Vec<(&str, At<'_>)> {
     let AstKind::ObjectExpression(it) = object.kind() else {
         return Vec::new();
     };

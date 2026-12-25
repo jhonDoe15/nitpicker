@@ -9,6 +9,7 @@ use crate::typescript::rules::repeated_work::{is_const_declarator, plain, reads_
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-read-all-before-pass";
 const WRITES: &[&str] = &[
@@ -52,7 +53,7 @@ fn writes_files(scopes: &Scopes, pass: Node) -> bool {
             return false;
         };
         let name = if callee.is("Identifier") {
-            callee.name().map(|name| name.into_owned())
+            callee.name().map(Cow::into_owned)
         } else {
             member_name(callee)
         };
@@ -82,10 +83,7 @@ pub fn check(context: &mut Context) {
         };
         let Some(name) = id.name() else { continue };
         let declaration = declarator.parent().expect("declaration");
-        let statements = declaration
-            .parent()
-            .map(|holder| holder.list("body"))
-            .unwrap_or_default();
+        let statements = declaration.parent().map_or_default(|holder| holder.list("body"));
         let next = statements
             .iter()
             .position(|statement| *statement == Some(declaration))

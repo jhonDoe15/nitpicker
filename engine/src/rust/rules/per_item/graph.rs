@@ -88,11 +88,7 @@ impl Graph {
     }
 
     pub fn take(&self) -> BTreeMap<String, Facts> {
-        let mut files = self
-            .0
-            .lock()
-            .map(|mut files| std::mem::take(&mut *files))
-            .unwrap_or_default();
+        let mut files = self.0.lock().map_or_default(|mut files| std::mem::take(&mut *files));
         follow_methods(&mut files);
         unambiguous(files)
     }

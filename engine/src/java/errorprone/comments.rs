@@ -63,7 +63,7 @@ fn collect<'t>(node: Node<'t>, from: usize, to: usize, out: &mut Vec<Node<'t>>) 
 pub(super) fn tokenize(context: &Context, from: usize, to: usize) -> Vec<Token> {
     let mut leaves = Vec::new();
     collect(context.file.tree.root_node(), from, to, &mut leaves);
-    leaves.sort_by_key(|leaf| leaf.start_byte());
+    leaves.sort_by_key(Node::start_byte);
     let mut tokens = Vec::new();
     let mut pending: Vec<Comment> = Vec::new();
     for leaf in leaves {
@@ -220,12 +220,12 @@ pub fn find_comments(context: &Context, call: Node, arguments: &[Node], start: u
     let (mut on_line, mut current_line, mut previous_empty) = (0usize, -1i64, true);
     for token in &tokens {
         let at = line(token.pos);
-        if at != current_line {
+        if at == current_line {
+            on_line += 1;
+        } else {
             current_line = at;
             previous_empty = on_line == 0;
             on_line = 0;
-        } else {
-            on_line += 1;
         }
         if on_line == 0 && !previous_empty {
             for comment in &token.comments {
@@ -242,10 +242,10 @@ pub fn find_comments(context: &Context, call: Node, arguments: &[Node], start: u
                     if let Some(index) = track.previous {
                         add(&mut results[index], comment, track.previous_start, Position::Any);
                     }
-                } else if comment.pos <= invocation_end || line(comment.pos) <= line(track.current_end) {
-                    if let Some(index) = track.current {
-                        add(&mut results[index], comment, track.current_start, Position::Any);
-                    }
+                } else if (comment.pos <= invocation_end || line(comment.pos) <= line(track.current_end))
+                    && let Some(index) = track.current
+                {
+                    add(&mut results[index], comment, track.current_start, Position::Any);
                 }
             }
         } else if let Some(index) = track.current {

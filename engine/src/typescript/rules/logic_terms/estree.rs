@@ -1,7 +1,8 @@
 //! `toTerm` of `analysis/logic/estree-terms.mts`: an ESTree node as a term, its unmodeled parts kept as source text.
 use super::{Term, json_units};
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
+use std::borrow::Cow;
 
 const TRANSPARENT: [&str; 5] = [
     "TSAsExpression",
@@ -45,7 +46,7 @@ fn is_composite(node: Node) -> bool {
     COMPOSITES.contains(&node.kind()) && is_modeled(node)
 }
 
-pub fn parts<'v>(node: Node<'v>) -> Vec<Node<'v>> {
+pub fn parts(node: Node<'_>) -> Vec<Node<'_>> {
     if is_transparent(node) {
         return node.node("expression").into_iter().collect();
     }
@@ -78,7 +79,7 @@ fn decimal_bigint(text: &str) -> String {
     let mut decimal: Vec<u32> = vec![0];
     for digit in body.chars().filter_map(|character| character.to_digit(radix)) {
         let mut carry = digit;
-        for place in decimal.iter_mut() {
+        for place in &mut decimal {
             let next = *place * radix + carry;
             *place = next % 10;
             carry = next / 10;
@@ -108,7 +109,7 @@ fn literal_value(node: Node) -> String {
     if node.get("value") == Value::Null {
         return "null".to_string();
     }
-    node.text("raw").map(|raw| raw.into_owned()).unwrap_or_default()
+    node.text("raw").map_or_default(Cow::into_owned)
 }
 
 fn cooked(node: Node) -> Vec<u16> {
@@ -151,9 +152,7 @@ fn leaf(node: Node, source: &str) -> Term {
         "Identifier" => Term::new("name", node.name().as_deref(), Vec::new()),
         "ThisExpression" => Term::new("this", None, Vec::new()),
         "BreakStatement" | "ContinueStatement" => {
-            let label = node
-                .node("label")
-                .and_then(|label| label.name().map(|name| name.into_owned()));
+            let label = node.node("label").and_then(|label| label.name().map(Cow::into_owned));
             Term::new(
                 if node.is("BreakStatement") { "break" } else { "continue" },
                 label.as_deref(),

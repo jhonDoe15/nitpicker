@@ -138,10 +138,7 @@ fn made_by_factory(file: &SourceFile, node: Node) -> bool {
     let mut current = parent(statement);
     while let Some(up) = current {
         if up.kind() == "method_declaration" {
-            let name = up
-                .child_by_field_name("name")
-                .map(|name| file.text_of(name))
-                .unwrap_or_default();
+            let name = up.child_by_field_name("name").map_or_default(|name| file.text_of(name));
             return FACTORY_PREFIXES.iter().any(|prefix| name.starts_with(prefix));
         }
         current = parent(up);
@@ -228,9 +225,6 @@ fn used_as_built(file: &SourceFile, node: Node) -> bool {
     {
         return false;
     }
-    let name = up
-        .child_by_field_name("name")
-        .map(|name| file.text_of(name))
-        .unwrap_or_default();
+    let name = up.child_by_field_name("name").map_or_default(|name| file.text_of(name));
     !SETTINGS.contains(&name) && !CONFIGURING.iter().any(|start| name.starts_with(start))
 }

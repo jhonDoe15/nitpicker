@@ -73,10 +73,10 @@ pub fn visit<'a>(
         if creates(member) && !super::super::super::classes::lines::delegates(*member) {
             instance.iter().for_each(|part| visit.initializer(*part));
         }
-        if creates(member) || member.kind() == "method_declaration" {
-            if let Some(code) = member.child_by_field_name("body") {
-                visit.run(code);
-            }
+        if (creates(member) || member.kind() == "method_declaration")
+            && let Some(code) = member.child_by_field_name("body")
+        {
+            visit.run(code);
         }
     }
     while let Some(lambda) = visit.lambdas.pop_front() {
@@ -87,7 +87,7 @@ pub fn visit<'a>(
     visit.marked
 }
 
-impl<'c, 'a> Visit<'c, 'a> {
+impl<'a> Visit<'_, 'a> {
     fn initializer(&mut self, member: Node<'a>) {
         if matches!(member.kind(), "block" | "static_initializer") {
             let code = if member.kind() == "block" {
@@ -285,8 +285,7 @@ impl<'c, 'a> Visit<'c, 'a> {
             "assignment_expression" => {
                 let operator = node
                     .child_by_field_name("operator")
-                    .map(|operator| context.text(operator))
-                    .unwrap_or("=");
+                    .map_or("=", |operator| context.text(operator));
                 let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
                 else {
                     return;

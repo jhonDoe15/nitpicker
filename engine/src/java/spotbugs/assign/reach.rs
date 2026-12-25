@@ -2,6 +2,7 @@
 //! gets back to its condition (no end reached, no `continue`) has no jump back, so no loop head.
 use super::super::Context;
 use crate::engine::source::{children, named_children, parent};
+use crate::java::spotbugs::values::uninit::loops::label;
 use tree_sitter::Node;
 
 const LOOPS: &[&str] = &[
@@ -10,13 +11,6 @@ const LOOPS: &[&str] = &[
     "enhanced_for_statement",
     "do_statement",
 ];
-
-fn label(context: &Context, node: Node) -> Option<String> {
-    named_children(node)
-        .into_iter()
-        .find(|part| part.kind() == "identifier")
-        .map(|part| context.text(part).to_string())
-}
 
 /// The label of a loop: the one of the labeled statement it is the body of.
 pub fn loop_label(context: &Context, node: Node) -> Option<String> {

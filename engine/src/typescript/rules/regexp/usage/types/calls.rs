@@ -7,7 +7,7 @@ fn self_of<'v>(typer: &dyn Typer<'v>, this: &Option<Thunk<'v>>) -> Option<Ty<'v>
     this.as_ref().and_then(|this| this(typer))
 }
 
-fn iterable<'v>(item: Thunk<'v>) -> Option<Ty<'v>> {
+fn iterable(item: Thunk<'_>) -> Option<Ty<'_>> {
     Some(Ty::Iterable(Rc::new(item)))
 }
 

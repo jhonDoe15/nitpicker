@@ -42,8 +42,7 @@ pub fn misformatted_test_data(context: &Context, call: Node) {
     };
     let arguments: Vec<Node> = call
         .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| !matches!(part.kind(), "line_comment" | "block_comment"))
         .collect();

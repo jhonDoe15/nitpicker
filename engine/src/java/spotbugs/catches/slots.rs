@@ -56,7 +56,7 @@ impl Count<'_, '_> {
             | "for_statement"
             | "catch_clause"
             | "switch_rule"
-            | "try_with_resources_statement" => self.scoped(node, |count, node| count.parts(node)),
+            | "try_with_resources_statement" => self.scoped(node, Count::parts),
             "local_variable_declaration" => {
                 let kind = node.child_by_field_name("type");
                 for declarator in declarators(node) {

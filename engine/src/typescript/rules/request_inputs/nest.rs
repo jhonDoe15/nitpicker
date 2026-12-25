@@ -5,6 +5,7 @@ use super::fields::dto::class_problems;
 use super::fields::{Finding, Kind, Problem, leaf_problem, schema_problems};
 use super::tree::{T, Tree, is_boolean, is_number, key_name, lookup, name_of, string_like};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const NEST: [&str; 1] = ["@nestjs/common"];
 const SOURCES: [(&str, &str); 3] = [("Query", "query string"), ("Param", "path"), ("Headers", "headers")];
@@ -51,7 +52,7 @@ fn called_name(tree: &Tree, node: T) -> Option<String> {
     let identifier = callee.bare().filter(|callee| callee.is("Identifier"))?;
     import_of(tree, identifier)
         .and_then(|binding| binding.imported)
-        .or_else(|| identifier.name().map(|name| name.into_owned()))
+        .or_else(|| identifier.name().map(Cow::into_owned))
 }
 
 fn is_file_interceptor(tree: &Tree, argument: T) -> bool {

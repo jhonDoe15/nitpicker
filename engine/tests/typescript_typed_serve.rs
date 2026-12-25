@@ -169,14 +169,14 @@ fn a_server_that_let_go_of_its_project_between_calls_reports_what_it_reported_be
             .lines()
             .map_while(Result::ok)
             .filter(|line| line.contains("let go of the last project"))
-            .for_each(|line| drop(lines.send(line)))
+            .for_each(|line| drop(lines.send(line)));
     });
     let wait_for_release = || {
         assert!(
             released
                 .recv_timeout(std::time::Duration::from_secs(60))
                 .is_ok_and(|line| line.ends_with("Ok(())"))
-        )
+        );
     };
     let mut input = server.stdin.take().expect("stdin");
     let mut output = BufReader::new(server.stdout.take().expect("stdout"));

@@ -9,6 +9,7 @@ pub mod unique_keys;
 use super::Ask;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::signatures::is_function;
+use crate::typescript::rules::support::nodes::walk_through;
 use crate::typescript::rules::support::view::Node;
 use invariants::{is_reference, plain_chain_root};
 use item_uses::{LoopScope, Uses};
@@ -35,16 +36,8 @@ pub struct LoopCall<'v> {
 }
 
 /// `descendants` with a boundary: the boundary nodes are listed but not walked into.
-pub fn descendants_within<'v>(root: Node<'v>, boundary: impl Fn(Node) -> bool) -> Vec<Node<'v>> {
-    let mut found = Vec::new();
-    let mut pending = vec![root];
-    while let Some(node) = pending.pop() {
-        found.push(node);
-        if node == root || !boundary(node) {
-            pending.extend(node.children().into_iter().rev());
-        }
-    }
-    found
+pub fn descendants_within(root: Node<'_>, boundary: impl Fn(Node) -> bool) -> Vec<Node<'_>> {
+    walk_through(root, |node| node == root || !boundary(node))
 }
 
 fn is_plain_chain(node: Node) -> bool {

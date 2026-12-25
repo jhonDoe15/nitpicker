@@ -13,6 +13,7 @@ use crate::typescript::rules::logic_terms::Term;
 use crate::typescript::rules::logic_terms::estree::{is_term_part, to_typed_term};
 use crate::typescript::rules::operands::nested_too_deep;
 use crate::typescript::rules::support::fixes::{Edit, Fixes};
+use crate::typescript::rules::support::nodes::fills_any;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::type_flags;
@@ -128,8 +129,7 @@ fn expression_root(node: Node) -> Option<Node> {
 }
 
 fn is_loop_test(node: Node) -> bool {
-    node.parent()
-        .is_some_and(|parent| LOOP_TESTS.contains(&parent.kind()) && parent.node("test") == Some(node))
+    fills_any(node, &LOOP_TESTS, "test")
 }
 
 fn is_checked_expression(node: Node) -> bool {

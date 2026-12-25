@@ -182,11 +182,12 @@ fn key_indexes<'s>(context: &Context, scopes: &Scopes<'_, 's>, node: Node<'s>, f
             let Some(callee) = node.node("callee").map(unwrap) else {
                 return;
             };
-            if callee.is("MemberExpression") && callee_name(node).as_deref() == Some("toString") {
-                if let Some(object) = callee.node("object").filter(index) {
-                    found.push(object);
-                    return;
-                }
+            if callee.is("MemberExpression")
+                && callee_name(node).as_deref() == Some("toString")
+                && let Some(object) = callee.node("object").filter(index)
+            {
+                found.push(object);
+                return;
             }
             let argument = node.list("arguments").first().copied().flatten();
             let coerced =

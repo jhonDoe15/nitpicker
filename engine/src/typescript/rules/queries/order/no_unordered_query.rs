@@ -14,6 +14,7 @@ use crate::typescript::rules::queries::mongoose_models::unsorted_model_page;
 use crate::typescript::rules::security_values::{member_name, string_value, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -150,7 +151,7 @@ fn inside_exists(node: Node) -> bool {
     let name = if callee.is("MemberExpression") {
         member_name(callee)
     } else {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     };
     matches!(name.as_deref(), Some("exists" | "notExists"))
 }

@@ -2,6 +2,7 @@
 use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, name_of, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const LIST_METHODS: [&str; 13] = [
@@ -43,7 +44,7 @@ pub fn field_name_of(member: Node) -> Option<String> {
     }
     let property =
         property.filter(|property| property.is("Literal") && matches!(property.get("value"), Value::Text(..)))?;
-    property.text("value").map(|value| value.into_owned())
+    property.text("value").map(Cow::into_owned)
 }
 
 pub fn is_manifest_type(node: Option<Node>) -> bool {

@@ -102,7 +102,7 @@ pub(super) fn has_lexical_escape(file: &SourceFile) -> bool {
             at += 1;
             continue;
         }
-        let slashes = text[..at + 1].iter().rev().take_while(|byte| **byte == b'\\').count();
+        let slashes = text[..=at].iter().rev().take_while(|byte| **byte == b'\\').count();
         let marks = text[at + 1..].iter().take_while(|byte| **byte == b'u').count();
         let digits = std::str::from_utf8(text.get(at + 1 + marks..at + 5 + marks).unwrap_or_default()).ok();
         let value = digits.and_then(|digits| u32::from_str_radix(digits, 16).ok());
@@ -287,7 +287,7 @@ fn switch_rules(switch: Node) -> Vec<Node> {
             named_children(rule)
                 .into_iter()
                 .filter(|part| part.kind() != "switch_label" && !part.kind().ends_with("comment"))
-                .last()
+                .next_back()
         })
         .filter(|body| body.kind() == "expression_statement")
         .filter_map(|body| body.named_child(0))
@@ -457,10 +457,10 @@ fn trusted(package: &str) -> bool {
 /// outwards, the first element that is only `@NullUnmarked` says no, and the first that is only `@NullMarked` in a
 /// trusted package says yes. A `@NullMarked` elsewhere is skipped.
 fn marked_by_trusted_scope(context: &Context, class: &ClassInfo, method: Option<&Method>) -> Know {
-    if let Some(found) = method.and_then(|method| mark(&method.detail.annotations)) {
-        if !found || trusted(&class.package) {
-            return Know::of(found);
-        }
+    if let Some(found) = method.and_then(|method| mark(&method.detail.annotations))
+        && (!found || trusted(&class.package))
+    {
+        return Know::of(found);
     }
     let index = context.resolver.index;
     let mut current = class.name.clone();
@@ -468,10 +468,10 @@ fn marked_by_trusted_scope(context: &Context, class: &ClassInfo, method: Option<
         let Some(info) = index.get(&current) else {
             return Know::Unsure;
         };
-        if let Some(found) = mark(&info.class_annotations) {
-            if !found || trusted(&class.package) {
-                return Know::of(found);
-            }
+        if let Some(found) = mark(&info.class_annotations)
+            && (!found || trusted(&class.package))
+        {
+            return Know::of(found);
         }
         match current.rsplit_once('.') {
             Some((outer, _)) if outer.len() > class.package.len() => current = outer.to_string(),

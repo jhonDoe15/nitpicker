@@ -1,6 +1,6 @@
 //! `no-unchecked-response-json`: `response.json()` on a `fetch` response before its status is checked.
 use crate::typescript::rules::Context;
-use crate::typescript::rules::support::nodes::name_of;
+use crate::typescript::rules::support::nodes::{callee_name, fills, name_of, whole_type_name};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -13,15 +13,6 @@ fn message(name: &str) -> String {
     format!(
         "`{name}.json()` runs before `{name}.ok` or the status is checked, so an HTML error page from a proxy fails as an opaque `SyntaxError` and the status is lost; check `{name}.ok` first, or read `{name}.text()` and parse it inside `try`."
     )
-}
-
-fn callee_name(callee: Node) -> Option<String> {
-    if callee.is("Identifier") {
-        return name_of(Some(callee));
-    }
-    (callee.is("MemberExpression") && !callee.flag("computed"))
-        .then(|| name_of(callee.node("property")))
-        .flatten()
 }
 
 fn is_fetch_call(node: Option<Node>) -> bool {
@@ -71,15 +62,13 @@ fn is_response_origin(definition: &Def) -> bool {
     match definition.kind {
         DefKind::Variable if definition.node.is("VariableDeclarator") => {
             let init = definition.node.node("init");
-            let value = init
-                .map(|init| {
-                    if init.is("AwaitExpression") {
-                        init.node("argument")
-                    } else {
-                        Some(init)
-                    }
-                })
-                .flatten();
+            let value = init.and_then(|init| {
+                if init.is("AwaitExpression") {
+                    init.node("argument")
+                } else {
+                    Some(init)
+                }
+            });
             definition.node.node("id") == Some(definition.name) && is_fetch_call(value)
         }
         DefKind::Parameter => definition.name.is("Identifier") && is_then_callback_of_fetch(definition.name),
@@ -137,15 +126,7 @@ fn json_read(node: Node) -> Option<Target> {
 
 /// A `typeof` in a type reads the value, as ESLint counts references.
 fn in_type_query(identifier: Node) -> bool {
-    let mut node = identifier;
-    while let Some(parent) = node
-        .parent()
-        .filter(|parent| parent.is("TSQualifiedName") && parent.node("left") == Some(node))
-    {
-        node = parent;
-    }
-    node.parent()
-        .is_some_and(|parent| parent.is("TSTypeQuery") && parent.node("exprName") == Some(node))
+    fills(whole_type_name(identifier), "TSTypeQuery", "exprName")
 }
 
 /// Whether the call sits where ESLint's `getScope` gives a scope its references are not in: a switch

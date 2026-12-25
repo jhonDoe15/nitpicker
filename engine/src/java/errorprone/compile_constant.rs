@@ -299,7 +299,7 @@ fn reference(context: &Context, node: Node) {
 pub fn compile_time_constant_check(context: &Context, node: Node) {
     match node.tag() {
         "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" | "enum_constant" => {
-            invocation(context, node)
+            invocation(context, node);
         }
         "field_declaration" | "constant_declaration" => field(context, node),
         "assignment_expression" => assignment(context, node),

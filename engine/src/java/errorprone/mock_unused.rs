@@ -66,7 +66,11 @@ fn only_mock_annotations(context: &Context, holder: Node) -> bool {
 }
 
 fn annotated(context: &Context, holder: Node, wanted: &[&str]) -> bool {
-    annotations_of(holder)
+    any_annotation_of(context, annotations_of(holder), wanted)
+}
+
+pub fn any_annotation_of(context: &Context, annotations: Vec<Node>, wanted: &[&str]) -> bool {
+    annotations
         .into_iter()
         .any(|annotation| annotation_class(context, annotation).is_some_and(|class| wanted.contains(&class.as_str())))
 }
@@ -188,8 +192,7 @@ fn owner_effectively_private(context: &Context, class: &str) -> bool {
 fn when_or_verify(context: &Context, call: Node) -> bool {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if !matches!(name, "when" | "verify") {
         return false;
     }
@@ -275,7 +278,7 @@ fn used_nodes<'t>(context: &Context<'t>, node: Node<'t>, out: &mut Vec<Node<'t>>
     }
 }
 
-fn deletion<'t>(node: Node<'t>) -> Option<(usize, usize)> {
+fn deletion(node: Node<'_>) -> Option<(usize, usize)> {
     let mut current = Some(node);
     while let Some(at) = current {
         match at.kind() {
@@ -328,7 +331,7 @@ fn generate_fix(context: &Context, mock: &Mock) -> Fix {
             ranges.push(range);
         }
     }
-    ranges.sort();
+    ranges.sort_unstable();
     let mut merged: Vec<(usize, usize)> = Vec::new();
     for (start, end) in ranges {
         match merged.last_mut() {

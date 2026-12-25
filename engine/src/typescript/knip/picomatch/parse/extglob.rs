@@ -36,7 +36,7 @@ impl Parser {
         self.increment("parens");
         let first = if self.output.is_empty() { ONE_CHAR } else { "" };
         self.push(Token::new(kind, &value.to_string(), Some(first)));
-        let paren = self.advance().map(String::from).unwrap_or_default();
+        let paren = self.advance().map_or_default(String::from);
         let mut token = Token::new("paren", &paren, Some(open));
         token.extglob = true;
         self.push(token);

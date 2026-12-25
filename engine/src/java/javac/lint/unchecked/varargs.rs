@@ -254,7 +254,7 @@ fn mentions_any(kind: &Type, names: &[String]) -> bool {
     variables(kind).iter().any(|name| names.contains(name))
 }
 
-fn variables(kind: &Type) -> Vec<String> {
+pub fn variables(kind: &Type) -> Vec<String> {
     match kind {
         Type::Variable(name) => vec![name.clone()],
         Type::Class(_, arguments) => arguments.iter().flat_map(variables).collect(),

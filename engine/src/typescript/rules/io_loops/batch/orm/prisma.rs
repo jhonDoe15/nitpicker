@@ -61,7 +61,7 @@ pub struct PrismaSchema {
 
 fn strip_comment(line: &str) -> &str {
     match line.find("//") {
-        Some(index) if line[..index].matches('"').count() % 2 == 0 => &line[..index],
+        Some(index) if line[..index].matches('"').count().is_multiple_of(2) => &line[..index],
         _ => line,
     }
 }

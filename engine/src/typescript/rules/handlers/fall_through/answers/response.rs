@@ -5,6 +5,7 @@ use super::continuation::names_error;
 use super::{Weight, call_of};
 use crate::typescript::rules::handlers::walk::{chain_of, named_member};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const SENDERS: [&str; 8] = [
     "send",
@@ -77,7 +78,7 @@ pub fn only_closes<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
 /// `deferred.reject(..)`: the answer of a function that gives a promise to the callers without a callback.
 pub fn settles_deferred(call: Node) -> bool {
     let object = call.node("callee").and_then(|callee| callee.node("object")).map(bare);
-    let name = object.and_then(|object| named_member(object).or(object.name().map(|name| name.into_owned())));
+    let name = object.and_then(|object| named_member(object).or(object.name().map(Cow::into_owned)));
     matches!(method(call).as_deref(), Some("resolve" | "reject"))
         && name.is_some_and(|name| {
             let name = name.to_ascii_lowercase();
@@ -133,7 +134,7 @@ fn status_weight(file: &File, status: Node) -> Weight {
 }
 
 /// The status given in a chain of calls on the response.
-fn chain_status<'s>(call: Node<'s>) -> Option<Node<'s>> {
+fn chain_status(call: Node<'_>) -> Option<Node<'_>> {
     let links = chain_of(Some(call), |link| {
         let is_sender = method(link).is_some_and(|name| SENDERS.contains(&name.as_str()));
         if is_sender {

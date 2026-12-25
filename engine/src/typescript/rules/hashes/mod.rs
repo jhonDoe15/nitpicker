@@ -132,9 +132,7 @@ impl<'s> Scope<'_, '_, 's> {
             let variable = specifier
                 .node("local")
                 .and_then(|local| self.scopes.variable_named(local));
-            let uses = variable
-                .map(|variable| self.scopes.references(variable))
-                .unwrap_or_default();
+            let uses = variable.map_or_default(|variable| self.scopes.references(variable));
             let hmac = !uses.is_empty()
                 && uses
                     .iter()

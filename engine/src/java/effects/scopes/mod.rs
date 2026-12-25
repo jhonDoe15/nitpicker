@@ -6,8 +6,7 @@ mod locks;
 mod permits;
 
 use crate::java::bytecode::annotations::{Annotation, Element};
-use crate::java::bytecode::class::ACC_STATIC;
-use crate::java::bytecode::class::{ClassFile, Method};
+use crate::java::bytecode::class::{ACC_STATIC, ClassFile, Method};
 use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::code::opcodes::GETFIELD;
 use crate::java::bytecode::pool::Member;
@@ -107,7 +106,7 @@ pub fn word(text: &str) -> bool {
 }
 
 /// `Scopes.simple`: the type's name without its package, nested classes joined with a dot.
-pub(super) fn simple(kind: &str) -> String {
+pub fn simple(kind: &str) -> String {
     kind[kind.rfind('/').map_or(0, |slash| slash + 1)..].replace('$', ".")
 }
 
@@ -167,7 +166,7 @@ impl<'a> Scopes<'a> {
         }
     }
 
-    fn consumer_call<'f>(flow: &'f MethodFlow, consumer: Option<usize>) -> Option<&'f std::sync::Arc<Member>> {
+    fn consumer_call(flow: &MethodFlow, consumer: Option<usize>) -> Option<&std::sync::Arc<Member>> {
         consumer.and_then(|at| flow.call(at))
     }
 

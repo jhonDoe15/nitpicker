@@ -4,6 +4,7 @@ use crate::typescript::rules::runtime::lifecycles::close::function_name;
 use crate::typescript::rules::runtime::lifecycles::scopes::is_function;
 use crate::typescript::rules::support::nodes::unwrap_expression;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const HANDLER_METHODS: [&str; 3] = ["catch", "then", "finally"];
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
@@ -61,11 +62,11 @@ fn clears_in<'v>(source: &str, root: Node<'v>, binding: &CacheBinding) -> Vec<No
 fn callee_name(call: Node) -> Option<String> {
     let callee = unwrap_expression(call.node("callee")?);
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     let plain = callee.is("MemberExpression") && !callee.flag("computed");
     plain
-        .then(|| callee.node("property")?.name().map(|name| name.into_owned()))
+        .then(|| callee.node("property")?.name().map(Cow::into_owned))
         .flatten()
 }
 
@@ -95,8 +96,7 @@ fn helper_clears<'v>(source: &str, function: Node<'v>, binding: &CacheBinding) -
 pub fn rejection_clears<'v>(source: &str, function: Node<'v>, binding: &CacheBinding) -> Vec<Node<'v>> {
     let own = function
         .node("body")
-        .map(|body| clears_in(source, body, binding))
-        .unwrap_or_default();
+        .map_or_default(|body| clears_in(source, body, binding));
     let mut found: Vec<Node<'v>> = own
         .into_iter()
         .filter(|node| is_rejection_path(*node, function))

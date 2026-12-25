@@ -32,7 +32,7 @@ fn outline(tree: &RustTree, text: &str, id: u32) -> String {
         _ => return tree.source(text, id).to_string(),
     };
     let marks = Some(tree.marks(id)).filter(|marks| !marks.is_empty());
-    let marks = marks.map(|marks| format!("[{marks}]")).unwrap_or_default();
+    let marks = marks.map_or_default(|marks| format!("[{marks}]"));
     let parts = tree.children(id).iter().map(|kid| outline(tree, text, *kid));
     let parts: Vec<String> = parts.collect();
     format!("{label}{marks}({})", parts.join(" "))

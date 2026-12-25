@@ -112,7 +112,7 @@ pub fn mapped_surrogates(line: &str) -> Cow<'_, str> {
         }
         match lone_escape(line, at) {
             Some(high) if high < FIRST_RESERVED_HIGH && lone_escape(line, at + 6).is_some_and(|low| low >= 0xdc00) => {
-                at += 12
+                at += 12;
             }
             Some(unit) => {
                 out.push_str(&line[kept..at]);

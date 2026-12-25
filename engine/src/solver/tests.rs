@@ -283,6 +283,21 @@ fn two_spellings_of_one_number_are_the_same_value() {
 }
 
 #[test]
+fn products_of_products_are_settled() {
+    let nested = |factor: fn(&str) -> Term| {
+        let pair = |left: &str, right: &str| binary("*", factor(left), factor(right));
+        binary("*", pair("a", "b"), pair("c", "d"))
+    };
+    let one = [binary("===", nested(size), number("1"))];
+    assert_eq!(asked(&one, &binary("===", size("a"), number("1"))), Verdict::True);
+    let above_one = ["a", "b", "c", "d"].map(|name| binary(">", whole(name), number("1")));
+    assert_eq!(
+        asked(&above_one, &binary(">", nested(whole), whole("a"))),
+        Verdict::True
+    );
+}
+
+#[test]
 fn a_search_ends_without_an_answer_when_its_work_is_spent() {
     let text = |index: usize| number(&format!("\"k{index}\""));
     let known = [binary("===", name("s"), number("\"other\""))];
@@ -291,14 +306,11 @@ fn a_search_ends_without_an_answer_when_its_work_is_spent() {
         .reduce(|left, right| logical(Some("||"), vec![left, right]))
         .expect("operands");
     let outcome = |limit: u64| {
-        let (encoding, facts, asked) = question(&known, &any, Options::default(), &Work::new(WORK_LIMIT))
-            .ok()
-            .expect("encodes");
-        by_sums(&encoding, &facts, &asked, true, &Work::new(limit))
-            .map(|(outcome, _)| outcome)
-            .unwrap_or(Outcome::Unknown)
+        let (encoding, facts, asked) =
+            question(&known, &any, Options::default(), &Work::new(WORK_LIMIT)).expect("encodes");
+        by_sums(&encoding, &facts, &asked, true, &Work::new(limit)).map_or(Outcome::Unknown, |(outcome, _)| outcome)
     };
-    assert!(outcome(WORK_LIMIT) == Outcome::Unsatisfiable);
+    assert_eq!(outcome(WORK_LIMIT), Outcome::Unsatisfiable);
     let spent: Vec<u64> = (1..=60)
         .map(|step| step * 50_000)
         .filter(|limit| outcome(*limit) != Outcome::Unsatisfiable)

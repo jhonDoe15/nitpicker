@@ -1,13 +1,15 @@
 //! `no-singular-and-plural-prop`: two optional inputs that pass one item or a list of the same item (`item` and
 //! `items`), in component props, exported input types, optional parameters of exported functions and schema objects.
-use super::bare_type;
+
 use super::plural_inputs::exported_functions::{exported_functions, parameter_of};
 use super::plural_inputs::schema_entries::Schemas;
 use super::plural_inputs::type_members::{Declarations, member_input_sets, typed_input};
 use super::plural_inputs::{InputSet, plural_pairs, set_input};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -26,7 +28,7 @@ fn is_jsx_value(expression: Option<Node>) -> bool {
         match node.kind() {
             "JSXElement" | "JSXFragment" => return true,
             "ConditionalExpression" => {
-                pending.extend(node.node("consequent").into_iter().chain(node.node("alternate")))
+                pending.extend(node.node("consequent").into_iter().chain(node.node("alternate")));
             }
             "LogicalExpression" => pending.extend(node.node("left").into_iter().chain(node.node("right"))),
             _ => {}
@@ -37,13 +39,13 @@ fn is_jsx_value(expression: Option<Node>) -> bool {
 
 fn wrapper_callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     callee
         .node("property")
         .filter(|_| callee.has("property"))
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn declarator_of(function: Node) -> Option<Node> {
@@ -60,7 +62,7 @@ fn declarator_of(function: Node) -> Option<Node> {
 fn function_name(function: Node) -> Option<String> {
     let own = function.node("id").and_then(|id| id.name());
     own.or_else(|| declarator_of(function)?.node("id")?.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn annotation_of(node: Node) -> Option<Node> {
@@ -73,7 +75,7 @@ fn props_type_of(function: Node) -> Option<Node> {
     if let Some(annotation) = first.and_then(annotation_of) {
         return Some(annotation);
     }
-    let declared = annotation_of(declarator_of(function)?.node("id")?).map(bare_type)?;
+    let declared = annotation_of(declarator_of(function)?.node("id")?).map(unparenthesized_type)?;
     declared
         .node("typeArguments")
         .and_then(|arguments| arguments.nodes("params").first().copied())
@@ -110,7 +112,7 @@ pub fn check(context: &mut Context) {
     let schemas = Schemas { scopes, text };
     for node in &nodes {
         let declared = match node.kind() {
-            "TSTypeAliasDeclaration" => node.node("typeAnnotation").map(bare_type),
+            "TSTypeAliasDeclaration" => node.node("typeAnnotation").map(unparenthesized_type),
             "TSInterfaceDeclaration" => node.node("body"),
             "CallExpression" => {
                 let inputs = schemas.entry_inputs(*node);

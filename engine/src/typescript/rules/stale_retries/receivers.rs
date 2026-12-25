@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{member_name, unwrapped};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RECEIVER_NAMES: [&str; 5] = ["em", "db", "tx", "trx", "query"];
@@ -25,7 +26,7 @@ pub fn receiver_names(receiver: Node) -> Vec<String> {
     let mut current = Some(unwrapped(receiver));
     while let Some(step) = current {
         let name = if step.is("Identifier") {
-            step.name().map(|name| name.into_owned())
+            step.name().map(Cow::into_owned)
         } else if step.is("MemberExpression") {
             member_name(step)
         } else {

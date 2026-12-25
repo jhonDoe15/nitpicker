@@ -7,6 +7,7 @@ use crate::typescript::rules::{Listed, Reported, Selection, lint_file, unparsed,
 use std::cell::RefCell;
 use std::num::NonZeroUsize;
 use std::path::Path;
+use std::sync::PoisonError;
 use std::sync::{Mutex, OnceLock};
 
 /// How many neighbouring files a session takes at once: enough to reuse what it learned about their folder, few
@@ -25,7 +26,7 @@ impl<'f, 'l> Waiting<'f, 'l> {
     }
 
     fn next(&self) -> Option<&'f [&'l Listed]> {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).next()
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).next()
     }
 }
 
@@ -137,7 +138,7 @@ pub fn findings(
             .filter_map(|_| {
                 std::thread::Builder::new()
                     .stack_size(guard::STACK)
-                    .spawn_scoped(scope, &session)
+                    .spawn_scoped(scope, session)
                     .ok()
             })
             .collect();

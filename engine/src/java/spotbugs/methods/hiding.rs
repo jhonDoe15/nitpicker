@@ -108,8 +108,7 @@ pub fn check(context: &Context, class: Node) {
     for holder in chain.iter().skip(1) {
         for other in index
             .get_seen(holder)
-            .map(|holder| holder.methods.as_slice())
-            .unwrap_or_default()
+            .map_or_default(|holder| holder.methods.as_slice())
         {
             if other.is_static {
                 visible.entry(other.name.clone()).or_default().push((
@@ -140,8 +139,7 @@ pub fn check(context: &Context, class: Node) {
     for method in statics {
         let name = method
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         let (Some(candidates), Some(declared)) = (visible.get(name), mine.get(name)) else {
             continue;
         };

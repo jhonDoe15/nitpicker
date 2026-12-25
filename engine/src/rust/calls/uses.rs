@@ -75,9 +75,10 @@ impl Walk {
     }
 
     fn matched(&mut self, binding: bool) {
-        match binding {
-            true => self.uses.push(Use::Opaque),
-            false => self.check(None),
+        if binding {
+            self.uses.push(Use::Opaque)
+        } else {
+            self.check(None)
         }
     }
 
@@ -103,12 +104,12 @@ impl Walk {
             }
             "expression_statement" => {
                 if !text(site, above).ends_with(';') && is_last(above) {
-                    self.value(site, above)
+                    self.value(site, above);
                 }
             }
             "block" => {
                 if is_last(child) {
-                    self.block(site, above)
+                    self.block(site, above);
                 }
             }
             "match_arm" if is(above, "value", child) => match parent(above).and_then(parent) {
@@ -145,10 +146,7 @@ impl Walk {
         let call = super::sites::callee(access);
         match call {
             Some(call) => {
-                let arguments = call
-                    .child_by_field_name("arguments")
-                    .map(values::listed)
-                    .unwrap_or_default();
+                let arguments = call.child_by_field_name("arguments").map_or_default(values::listed);
                 let constants = arguments.into_iter().map(|it| values::constant(site, it)).collect();
                 self.uses.push(Use::Method { name, constants });
             }
@@ -202,15 +200,12 @@ impl Walk {
 }
 
 fn is_last(node: Node) -> bool {
-    let after = std::iter::successors(node.next_named_sibling(), |it| it.next_named_sibling());
+    let after = std::iter::successors(node.next_named_sibling(), Node::next_named_sibling);
     after.into_iter().all(|it| it.kind().ends_with("comment"))
 }
 
 fn arm_patterns(matched: Node) -> Vec<Node> {
-    let arms = matched
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let arms = matched.child_by_field_name("body").map_or_default(named_children);
     arms.into_iter()
         .filter_map(|arm| arm.child_by_field_name("pattern"))
         .collect()

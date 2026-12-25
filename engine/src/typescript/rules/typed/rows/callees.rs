@@ -7,6 +7,7 @@ use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::{kind, type_flags};
 use regex::Regex;
 use serde_json::json;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 pub const PRISMA: &str = "prisma";
@@ -40,7 +41,7 @@ impl Types {
             .filter(|owner| table.kind(*owner) == kind::CLASS_DECLARATION)?;
         table
             .child(owner, "name")
-            .and_then(|name| table.text(name).map(|text| text.into_owned()))
+            .and_then(|name| table.text(name).map(Cow::into_owned))
     }
 
     /// `hasProperty`: the non-nullable type of the node with this extent has a property of this name.

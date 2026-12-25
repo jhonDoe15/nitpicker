@@ -199,14 +199,13 @@ pub fn java_time_default_time_zone(context: &Context, call: Node) {
     let code = format!("{zone}.systemDefault()");
     let clock = name == "systemDefaultZone" && resolved.method.parameters.is_empty() && owner == "java.time.Clock";
     let method = if clock { "system" } else { name };
-    match call.child_by_field_name("object") {
-        Some(receiver) => fix = fix.and(receiver.end_byte(), call.end_byte(), format!(".{method}({code})")),
-        None => {
-            if clock {
-                fix = fix.with_imports();
-            }
-            fix = fix.and(call.start_byte(), call.end_byte(), format!("{method}({code})"));
+    if let Some(receiver) = call.child_by_field_name("object") {
+        fix = fix.and(receiver.end_byte(), call.end_byte(), format!(".{method}({code})"))
+    } else {
+        if clock {
+            fix = fix.with_imports();
         }
+        fix = fix.and(call.start_byte(), call.end_byte(), format!("{method}({code})"));
     }
     let simple = owner.rsplit('.').next().unwrap_or(owner);
     let message = format!(
@@ -233,7 +232,7 @@ fn duration_call(context: &Context, call: Node, name: &str) -> bool {
         })
 }
 
-pub(super) fn nearby_scope<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+pub(super) fn nearby_scope(call: Node<'_>) -> Vec<Node<'_>> {
     let mut current = parent(call);
     while let Some(at) = current {
         match at.kind() {
@@ -276,12 +275,11 @@ fn scan(context: &Context, node: Node, top: bool, primary: Option<Node>, seconda
     let matching = node.kind() == "method_invocation"
         && duration_call(context, node, secondary)
         && (secondary != "getNano" || !package_starts_with(context, "java."));
-    if matching {
-        if let (Some(receiver), Some(other)) = (primary, node.child_by_field_name("object")) {
-            if same_variable(context, receiver, other) {
-                *found = true;
-            }
-        }
+    if matching
+        && let (Some(receiver), Some(other)) = (primary, node.child_by_field_name("object"))
+        && same_variable(context, receiver, other)
+    {
+        *found = true;
     }
 }
 

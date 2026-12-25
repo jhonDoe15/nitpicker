@@ -3,6 +3,7 @@
 mod definition;
 mod jsx_like;
 
+use crate::typescript::rules::support::nodes::is_hook_or_use;
 pub use definition::{
     component_id, function_id, is_class_component, is_component_name, is_create_element_call, is_loose_component_name,
 };
@@ -50,30 +51,21 @@ pub mod hint {
         | BOTH_LOGICAL_SIDES;
 }
 
-/// `isHookName`.
-pub fn is_hook_name(name: &str) -> bool {
-    name == "use"
-        || name
-            .strip_prefix("use")
-            .and_then(|rest| rest.chars().next())
-            .is_some_and(|next| next.is_ascii_uppercase() || next.is_ascii_digit())
-}
-
 /// `isHookId`: an identifier, or a member whose property has a name, named as a hook.
 pub fn is_hook_id(id: Node) -> bool {
     match id.kind() {
-        "Identifier" => id.name().is_some_and(|name| is_hook_name(&name)),
+        "Identifier" => id.name().is_some_and(|name| is_hook_or_use(&name)),
         "MemberExpression" => id
             .node("property")
             .and_then(|property| property.name())
-            .is_some_and(|name| is_hook_name(&name)),
+            .is_some_and(|name| is_hook_or_use(&name)),
         _ => false,
     }
 }
 
 /// `isHookCall`.
 pub fn is_hook_call(node: Node) -> bool {
-    node.is("CallExpression") && callee_name(node).is_some_and(|name| is_hook_name(&name))
+    node.is("CallExpression") && callee_name(node).is_some_and(|name| is_hook_or_use(&name))
 }
 
 fn is_hook_tag(node: Node) -> bool {
@@ -182,5 +174,5 @@ pub fn is_component_or_hook_like(function: Node) -> bool {
             .and_then(|property| property.name()),
         _ => None,
     };
-    name.is_some_and(|name| is_component_name(&name) || is_hook_name(&name))
+    name.is_some_and(|name| is_component_name(&name) || is_hook_or_use(&name))
 }

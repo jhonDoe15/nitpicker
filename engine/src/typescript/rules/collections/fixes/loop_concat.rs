@@ -4,6 +4,8 @@ use super::proofs::{has_dense_definite_array_type, is_appended_as_one};
 use super::reduce::{Facts, expression_text};
 use crate::typescript::rules::signatures::is_function;
 use crate::typescript::rules::support::fixes::Edit;
+use crate::typescript::rules::support::nodes::{declares_lexically, is_mapped_key};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
@@ -26,19 +28,6 @@ const SCOPE_BLOCKS: [&str; 13] = [
 
 const LOOP_HEADS: [&str; 3] = ["ForStatement", "ForInStatement", "ForOfStatement"];
 
-/// A `for` loop has a scope of its own only when its head declares with `let`, `const` or `using`.
-fn declares_lexically(looped: Node) -> bool {
-    let head = looped.node(if looped.is("ForStatement") { "init" } else { "left" });
-    head.is_some_and(|head| head.is("VariableDeclaration") && head.text("kind").is_some_and(|kind| kind != "var"))
-}
-
-fn is_mapped_key(node: Node) -> bool {
-    node.parent().is_some_and(|parent| {
-        parent.is("TSMappedType")
-            || (parent.is("TSTypeParameter") && parent.parent().is_some_and(|holder| holder.is("TSMappedType")))
-    })
-}
-
 fn is_plain_object(object: Node) -> bool {
     object
         .nodes("properties")
@@ -48,30 +37,33 @@ fn is_plain_object(object: Node) -> bool {
 
 /// `getScope(node).block`: the innermost node holding a scope around it; a function's body is the function's.
 fn scope_block(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| {
-        let function_body = ancestor.is("BlockStatement")
-            && ancestor
-                .parent()
-                .is_some_and(|parent| parent.node("body") == Some(*ancestor) && is_function(parent));
-        SCOPE_BLOCKS.contains(&ancestor.kind())
-            && !function_body
-            && (!LOOP_HEADS.contains(&ancestor.kind()) || declares_lexically(*ancestor))
-    })
+    node.ancestors().find(|ancestor| opens_scope(*ancestor))
+}
+
+/// Whether names declared in the node with `let` or `const` end with it.
+pub fn opens_scope(node: Node) -> bool {
+    let function_body = node.is("BlockStatement")
+        && node
+            .parent()
+            .is_some_and(|parent| parent.node("body") == Some(node) && is_function(parent));
+    SCOPE_BLOCKS.contains(&node.kind())
+        && !function_body
+        && (!LOOP_HEADS.contains(&node.kind()) || declares_lexically(node))
+}
+
+/// Whether the node stands for a name that is declared there.
+pub fn declares_name(scopes: &Scopes, node: Node, name: &str) -> bool {
+    node.is("Identifier")
+        && node.name().is_some_and(|found| found == name)
+        && (is_mapped_key(node)
+            || scopes
+                .variable_named(node)
+                .is_some_and(|symbol| scopes.defs(symbol).iter().any(|definition| definition.name == node)))
 }
 
 impl<'s> Facts<'_, '_, 's> {
     fn declared_below(&self, block: Node, name: &str) -> bool {
-        block.subtree().any(|node| {
-            node.is("Identifier")
-                && node.name().is_some_and(|found| found == name)
-                && (is_mapped_key(node)
-                    || self.scopes.variable_named(node).is_some_and(|symbol| {
-                        self.scopes
-                            .defs(symbol)
-                            .iter()
-                            .any(|definition| definition.name == node)
-                    }))
-        })
+        block.subtree().any(|node| declares_name(self.scopes, node, name))
     }
 
     /// `freeName`: `item`, or `item2` and on, that no scope at the statement or under it has.

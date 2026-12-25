@@ -81,7 +81,7 @@ pub struct Trees<'t, 'a> {
     pub imported: &'t HashMap<String, String>,
 }
 
-impl<'t, 'a> Trees<'t, 'a> {
+impl<'a> Trees<'_, 'a> {
     pub fn at(&self, kind: &'static str, span: Span, children: Vec<TreeNode>) -> TreeNode {
         let lines = &self.file.lines;
         TreeNode {
@@ -162,8 +162,7 @@ impl<'t, 'a> Trees<'t, 'a> {
                 template
                     .quasis
                     .first()
-                    .map(|quasi| self.file.halves.template(quasi))
-                    .unwrap_or_default(),
+                    .map_or_default(|quasi| self.file.halves.template(quasi)),
             ),
             PropertyKey::NumericLiteral(number) => Some(number.value.to_js_string()),
             _ => None,
@@ -203,8 +202,7 @@ impl<'t, 'a> Trees<'t, 'a> {
             let cooked = template
                 .quasis
                 .first()
-                .map(|quasi| self.file.halves.template(quasi))
-                .unwrap_or_default();
+                .map_or_default(|quasi| self.file.halves.template(quasi));
             return self.literal("string", self.file.halves.quoted(&cooked), span);
         }
         let mut children = vec![self.template_part(template, 0)];
@@ -870,7 +868,7 @@ impl<'t, 'a> Trees<'t, 'a> {
             Statement::BlockStatement(block) => out.push(self.block(block)),
             Statement::VariableDeclaration(declaration) => self.declarations(declaration, out),
             Statement::ExpressionStatement(evaluated) => {
-                out.push(self.at("evaluate", span, vec![self.expression(&evaluated.expression)]))
+                out.push(self.at("evaluate", span, vec![self.expression(&evaluated.expression)]));
             }
             Statement::IfStatement(branch) => {
                 let otherwise = branch
@@ -895,7 +893,7 @@ impl<'t, 'a> Trees<'t, 'a> {
                 out.push(self.at("return", span, vec![value]));
             }
             Statement::ThrowStatement(thrown) => {
-                out.push(self.at("throw", span, vec![self.expression(&thrown.argument)]))
+                out.push(self.at("throw", span, vec![self.expression(&thrown.argument)]));
             }
             Statement::BreakStatement(jump) => out.push(self.labelled("break", jump.label.as_ref(), span)),
             Statement::ContinueStatement(jump) => out.push(self.labelled("continue", jump.label.as_ref(), span)),
@@ -903,7 +901,7 @@ impl<'t, 'a> Trees<'t, 'a> {
                 let mut first = Vec::new();
                 match &looped.init {
                     Some(ForStatementInit::VariableDeclaration(declaration)) => {
-                        self.declarations(declaration, &mut first)
+                        self.declarations(declaration, &mut first);
                     }
                     Some(other) => {
                         let expression = other.to_expression();

@@ -23,7 +23,7 @@ fn quoted_end(text: &str, quote: char) -> usize {
     text.len()
 }
 
-pub fn lex<'a>(text: &'a str, single_quotes: bool) -> Vec<Token<'a>> {
+pub fn lex(text: &str, single_quotes: bool) -> Vec<Token<'_>> {
     let mut found = Vec::new();
     let mut rest = text;
     while let Some(first) = rest.chars().next() {

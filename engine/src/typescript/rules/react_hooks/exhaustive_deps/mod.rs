@@ -116,10 +116,7 @@ impl<'s> Lint<'_, '_, 's> {
             return Ok(());
         };
         let arguments = node.list("arguments");
-        let name = without_react(hook)
-            .name()
-            .map(|name| name.to_string())
-            .unwrap_or_default();
+        let name = without_react(hook).name().map_or_default(|name| name.to_string());
         let maybe = arguments.get(index + 1).copied().flatten();
         let declared = maybe.filter(|node| !(node.is("Identifier") && node.name().as_deref() == Some("undefined")));
         let effect = is_effect(&name);

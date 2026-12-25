@@ -7,7 +7,7 @@ pub(in crate::typescript::value_flow::machine) const FLOOR: u8 = 1;
 pub(in crate::typescript::value_flow::machine) const CAP: u8 = 2;
 
 pub(in crate::typescript::value_flow::machine) fn bounded<'a>(side: u8, arguments: &[Value<'a>]) -> Value<'a> {
-    let server = |value: &Value<'a>| value.stored && value.reaching().is_empty();
+    let server = |value: &Value<'a>| value.is_only_stored();
     if arguments.iter().any(server) {
         return Value::server();
     }
@@ -63,7 +63,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         arguments: &[Value<'a>],
     ) -> Option<Value<'a>> {
         let amount = matches!(receiver.shape, Shape::Plain | Shape::Caller);
-        if !amount || (receiver.origins.is_empty() && !receiver.stored) {
+        if !amount || receiver.is_unsourced() {
             return None;
         }
         let other = arguments.first()?;

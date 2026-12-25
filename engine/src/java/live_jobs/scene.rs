@@ -112,11 +112,11 @@ impl Scene {
                 self.implementations
                     .entry(name.as_str().to_string())
                     .or_default()
-                    .push(class.to_string());
+                    .push((*class).clone());
             }
         }
         if text.contains("@Scheduled") {
-            self.jobs.extend(classes.iter().map(|class| class.to_string()));
+            self.jobs.extend(classes.iter().map(|class| (*class).clone()));
         }
         if APPLICATIONS.iter().any(|mark| text.contains(mark)) {
             self.applications.push(Application {

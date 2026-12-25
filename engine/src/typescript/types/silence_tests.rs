@@ -13,7 +13,7 @@ fn scripted_compiler(name: &str, script: &str, limit: Duration) -> (PathBuf, Cha
         match Channel::start_within(limit, &compiler, &folder) {
             Ok(channel) => return (folder, channel),
             Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => {
-                std::thread::sleep(Duration::from_millis(10))
+                std::thread::sleep(Duration::from_millis(10));
             }
             Err(error) => panic!("{error}"),
         }

@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -89,7 +90,7 @@ fn root_name(node: Node) -> Option<String> {
         return Some("this".into());
     }
     root.is("Identifier")
-        .then(|| root.name().map(|name| name.into_owned()))
+        .then(|| root.name().map(Cow::into_owned))
         .flatten()
 }
 
@@ -101,8 +102,7 @@ fn member_names(node: Node) -> Vec<String> {
         names.push(
             property
                 .and_then(|property| property.name())
-                .map(|name| name.into_owned())
-                .unwrap_or_default(),
+                .map_or_default(Cow::into_owned),
         );
         current = member.node("object");
     }

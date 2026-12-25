@@ -3,7 +3,7 @@ use super::Language;
 fn kind(language: Language, snippet: &str) -> String {
     language
         .pattern(snippet)
-        .map(|kind| kind.unwrap_or_default())
+        .map(Option::unwrap_or_default)
         .unwrap_or_else(|reason| format!("refused: {reason}"))
 }
 

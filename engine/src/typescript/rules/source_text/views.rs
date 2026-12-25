@@ -3,10 +3,12 @@
 use crate::typescript::rules::handlers::walk::chain_of;
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::signatures::name_of;
+use crate::typescript::rules::support::nodes::called_node;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::temp_staging::{find_variable, resolve_from};
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -61,11 +63,7 @@ pub fn regex_pattern(scopes: &Scopes, node: Node) -> Option<String> {
     if target.is("Literal")
         && let Value::Node(regex) = target.get("regex")
     {
-        return target
-            .view
-            .at(regex)
-            .text("pattern")
-            .map(|pattern| pattern.into_owned());
+        return target.view.at(regex).text("pattern").map(Cow::into_owned);
     }
     reg_exp_argument(target)
 }
@@ -111,24 +109,15 @@ fn path_text(node: Option<Node>) -> Option<String> {
     if let Some(template) = last.filter(|last| last.is("TemplateLiteral")) {
         let quasi = template.nodes("quasis").last().copied()?;
         return match quasi.get("value") {
-            Value::Node(index) => quasi.view.at(index).text("cooked").map(|cooked| cooked.into_owned()),
+            Value::Node(index) => quasi.view.at(index).text("cooked").map(Cow::into_owned),
             _ => None,
         };
     }
     string_value(last)
 }
 
-fn callee_node(node: Node) -> Option<Node> {
-    let callee = node.node("callee")?;
-    if callee.is("MemberExpression") {
-        callee.node("property")
-    } else {
-        Some(callee)
-    }
-}
-
 fn callee_name(node: Node) -> String {
-    name_text(callee_node(node))
+    name_text(called_node(node))
 }
 
 fn reads_source_file(node: Node) -> bool {
@@ -229,7 +218,7 @@ fn masked_parameter(scopes: &Scopes, program: Node, text: Node) -> bool {
     let calls: Vec<Node> = std::iter::once(program)
         .chain(program.subtree())
         .filter(|candidate| {
-            candidate.is("CallExpression") && name_of(callee_node(*candidate)).as_deref() == Some(owner.as_str())
+            candidate.is("CallExpression") && name_of(called_node(*candidate)).as_deref() == Some(owner.as_str())
         })
         .collect();
     !calls.is_empty()

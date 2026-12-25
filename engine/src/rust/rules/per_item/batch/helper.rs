@@ -20,8 +20,7 @@ pub struct Helper {
 pub fn parameters(view: &View, function: u32) -> Vec<u32> {
     let list = view
         .field(function, "parameters")
-        .map(|list| view.children(list).to_vec())
-        .unwrap_or_default();
+        .map_or_default(|list| view.children(list).to_vec());
     list.into_iter()
         .filter(|parameter| view.kind(*parameter) == "parameter")
         .collect()
@@ -30,8 +29,7 @@ pub fn parameters(view: &View, function: u32) -> Vec<u32> {
 pub fn reads_parameter(view: &View, call: u32, library: Library, parameter: u32) -> bool {
     let names = view
         .field(parameter, "pattern")
-        .map(|pattern| bound(view, pattern))
-        .unwrap_or_default();
+        .map_or_default(|pattern| bound(view, pattern));
     super::inputs(view, call, library)
         .into_iter()
         .any(|read| names.iter().any(|name| name == view.text(read)))

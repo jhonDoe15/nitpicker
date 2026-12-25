@@ -100,10 +100,7 @@ fn begins_transaction(unit: Node) -> bool {
 }
 
 fn has_transactional_decorator(unit: Node) -> bool {
-    let decorators = unit
-        .parent()
-        .map(|parent| parent.nodes("decorators"))
-        .unwrap_or_default();
+    let decorators = unit.parent().map_or_default(|parent| parent.nodes("decorators"));
     decorators.into_iter().any(|decorator| {
         let Some(expression) = decorator.node("expression") else {
             return false;

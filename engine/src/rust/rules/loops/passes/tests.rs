@@ -3,7 +3,7 @@ use crate::rust::rules::loops::early_exit::WorkBeforeEarlyExit;
 use crate::rust::rules::loops::keyed_scan::RepeatedKeyedScan;
 use crate::rust::rules::loops::pairing::FilteredPositionalPairing;
 
-const OPTIONAL: &str = r#"
+const OPTIONAL: &str = r"
 struct Holder { chosen: Option<Row>, many: Vec<Row> }
 fn chosen() -> Option<Row> { None }
 fn once(stored: &[Row], given: Option<&Row>, holder: &Holder) {
@@ -24,7 +24,7 @@ fn each(stored: &[Row], holder: &Holder) {
         list.map(|one| stored.iter().find(|row| row.key == one.key));
     }
 }
-"#;
+";
 
 #[test]
 fn a_callback_of_an_option_is_not_a_loop() {
@@ -113,7 +113,7 @@ fn in_another_order(names: &[String]) -> bool {
 }
 "#;
 
-const LEFT_OUT: &str = r#"
+const LEFT_OUT: &str = r"
 fn in_silence(names: Vec<String>) {
     let mut sources = Vec::new();
     for name in &names {
@@ -151,7 +151,7 @@ fn one_way_is_silent(names: &[String]) -> Result<(), Vec<String>> {
     for (file, size) in sources.iter().zip(&sizes) {}
     Ok(())
 }
-"#;
+";
 
 #[test]
 fn an_element_that_is_left_out_is_fine_when_the_function_ends_for_it() {
@@ -347,7 +347,7 @@ fn stops(names: &[String]) {
 }
 "#;
 
-const UNCHECKED: &str = r#"
+const UNCHECKED: &str = r"
 fn longer(names: &[String]) {
     let mut sources = Vec::new();
     let mut errors = Vec::new();
@@ -414,7 +414,7 @@ fn from_inside(names: &[String]) {
     }
     for (file, name) in sources.iter().zip(names) {}
 }
-"#;
+";
 
 #[test]
 fn a_check_of_the_lengths_the_errors_or_a_flag_says_that_nothing_was_left_out() {

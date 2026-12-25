@@ -16,6 +16,7 @@ use state_writes::{
     COOKIE_KEY, STORAGE_KEYS, asserted_empty_storage, cookie_key, is_cypress_spec, runs_in_page, saved_value_key,
     state_call,
 };
+use std::borrow::Cow;
 use std::collections::HashSet;
 use write_keys::{direct_write_key, member_of, runs_per_test, target_key, write_message};
 
@@ -113,7 +114,7 @@ impl<'a, 'v, 's> WriteTracker<'a, 'v, 's> {
         let Some(callee) = node.node("callee") else { return };
         let named = callee
             .is("Identifier")
-            .then(|| callee.name().map(|name| name.into_owned()))
+            .then(|| callee.name().map(Cow::into_owned))
             .flatten();
         let restored = is_restored(node);
         if let Some(name) = named.as_ref().filter(|_| restored) {
@@ -128,7 +129,7 @@ impl<'a, 'v, 's> WriteTracker<'a, 'v, 's> {
                 .chain(arguments)
                 .filter(|each| each.is("Identifier"))
             {
-                self.clearing_calls.extend(each.name().map(|name| name.into_owned()));
+                self.clearing_calls.extend(each.name().map(Cow::into_owned));
             }
         }
         if let Some(stub) = stubbed_name(node) {

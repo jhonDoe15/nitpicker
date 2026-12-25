@@ -6,6 +6,7 @@ use super::Scope;
 use super::references::{has_unsafe_object_references, is_only_iterated, write_count};
 use super::sources::{FS_MODULES, is_module_call, safe_iteration_callback, uses_ordinary_encoding};
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::nodes::property_name_of;
 use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::imported_callee_name;
@@ -50,14 +51,7 @@ fn inner(node: Node) -> Node {
     unwrap_of(node, &WRAPPER_KINDS)
 }
 
-fn member_property_name(member: Node) -> Option<String> {
-    member
-        .node("property")
-        .and_then(|property| property.name())
-        .map(|name| name.into_owned())
-}
-
-fn plain_member<'v>(node: Option<Node<'v>>) -> Option<Node<'v>> {
+fn plain_member(node: Option<Node<'_>>) -> Option<Node<'_>> {
     node.filter(|node| node.is("MemberExpression") && !node.flag("computed"))
 }
 
@@ -95,7 +89,7 @@ fn then_source<'s>(scope: &Scope<'_, '_, 's>, identifier: Node<'s>) -> Option<No
     let callee = plain_member(call.node("callee"))?;
     let first_argument = call.list("arguments").first().copied().flatten() == Some(callback);
     let first_param = callback.list("params").first().copied().flatten() == Some(definition.name);
-    if !first_argument || !first_param || member_property_name(callee).as_deref() != Some("then") {
+    if !first_argument || !first_param || property_name_of(callee).as_deref() != Some("then") {
         return None;
     }
     if has_unsafe_object_references(scope.scopes, variable) {
@@ -138,7 +132,7 @@ fn call_step<'s>(scope: &Scope<'_, '_, 's>, node: Node<'s>, helpers: usize) -> S
     let Some(callee) = plain_member(node.node("callee")) else {
         return Step::default();
     };
-    let Some(method) = member_property_name(callee).filter(|method| KEEPING_METHODS.contains(&method.as_str())) else {
+    let Some(method) = property_name_of(callee).filter(|method| KEEPING_METHODS.contains(&method.as_str())) else {
         return Step::default();
     };
     let callback = node.list("arguments").first().copied().flatten();
@@ -222,7 +216,7 @@ fn iterated_collection<'s>(definition: &Def<'s>) -> Option<Node<'s>> {
     }
     let params = callback.list("params");
     let first = params.first().copied().flatten() == Some(definition.name);
-    let iterates = member_property_name(callee).is_some_and(|method| ITERATING_METHODS.contains(&method.as_str()))
+    let iterates = property_name_of(callee).is_some_and(|method| ITERATING_METHODS.contains(&method.as_str()))
         && params.len() < ENTRY_CALLBACK_PARAMETERS;
     if first && iterates { callee.node("object") } else { None }
 }
@@ -235,7 +229,7 @@ fn entry_identifier(segment: Node) -> Option<Node> {
     let object = plain_member(Some(node))
         .and_then(|member| member.node("object"))
         .filter(|object| object.is("Identifier"))?;
-    (member_property_name(node).as_deref() == Some("name")).then_some(object)
+    (property_name_of(node).as_deref() == Some("name")).then_some(object)
 }
 
 fn is_unreassigned(scope: &Scope, variable: SymbolId) -> bool {
@@ -295,7 +289,7 @@ fn stable_key(scope: &Scope, expression: Node) -> Option<Vec<Part>> {
             );
         }
         let member = plain_member(Some(node))?;
-        names.push(member_property_name(member)?);
+        names.push(property_name_of(member)?);
         current = member.node("object")?;
     }
 }
@@ -304,7 +298,7 @@ fn is_entry_property(scope: &Scope, base: Node, entry: &Entry) -> bool {
     let Some(member) = plain_member(Some(inner(base))) else {
         return false;
     };
-    let directory = member_property_name(member).is_some_and(|name| ENTRY_DIRECTORIES.contains(&name.as_str()));
+    let directory = property_name_of(member).is_some_and(|name| ENTRY_DIRECTORIES.contains(&name.as_str()));
     let object = member.node("object").filter(|object| object.is("Identifier"));
     directory && object.is_some_and(|object| variable_of(scope.scopes, object) == Some(entry.variable))
 }

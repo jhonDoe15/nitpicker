@@ -110,8 +110,7 @@ fn record(folder: &Path, fresh: &[(&String, &Stamp, &Scanned)]) {
     }
     let stamp = std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|time| time.as_nanos())
-        .unwrap_or_default();
+        .map_or_default(|time| time.as_nanos());
     let name = format!("engine-{}-{stamp}", std::process::id());
     let lines: String = fresh
         .iter()
@@ -128,7 +127,7 @@ fn record(folder: &Path, fresh: &[(&String, &Stamp, &Scanned)]) {
 
 /// Each existing file's scan, by file; an error names a file only Node can scan.
 pub fn scans_of(files: &[String], folder: Option<&Path>) -> Result<HashMap<String, Scanned>, String> {
-    let mut known = folder.map(recorded_scans).unwrap_or_default();
+    let mut known = folder.map_or_default(recorded_scans);
     let is_current = |file: &String, stamp: &Stamp| {
         known
             .get(file)

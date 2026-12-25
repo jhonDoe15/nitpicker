@@ -2,17 +2,13 @@
 use super::Judge;
 use crate::typescript::failures::calls::Called;
 use crate::typescript::failures::reads::follow::Site;
-use crate::typescript::support::words::words;
+use crate::wording::has_word;
 use oxc_ast::AstKind;
 use oxc_span::GetSpan;
 
 const SAYS_KNOWN: &[&str] = &["existing", "already", "exists", "duplicate", "exist"];
 const SAYS_SENT: &[&str] = &["sent", "already", "delivered", "notified", "emailed"];
 const ASKING: &[&str] = &["was", "has", "did", "is", "were"];
-
-fn says(name: &str, known: &[&str]) -> bool {
-    words(name).iter().any(|word| known.contains(&word.as_str()))
-}
 
 impl Judge<'_, '_> {
     /// The names that the answer of the read is kept under.
@@ -38,15 +34,15 @@ impl Judge<'_, '_> {
         let read = &self.entry.drop.read.name;
         names
             .iter()
-            .any(|name| says(name, SAYS_KNOWN) && !called.is_other_than(name))
-            || says(read, SAYS_KNOWN)
+            .any(|name| has_word(name, SAYS_KNOWN) && !called.is_other_than(name))
+            || has_word(read, SAYS_KNOWN)
     }
 
     /// The failed read answers whether something went out: `wasEmailSent(id)`.
     pub(super) fn asks_if_sent(&self) -> bool {
         let read = &self.entry.drop.read;
         ASKING.contains(&read.first_word().as_str())
-            || says(&read.name, SAYS_SENT)
-            || self.names().iter().any(|name| says(name, SAYS_SENT))
+            || has_word(&read.name, SAYS_SENT)
+            || self.names().iter().any(|name| has_word(name, SAYS_SENT))
     }
 }

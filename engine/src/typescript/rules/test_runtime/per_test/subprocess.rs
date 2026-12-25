@@ -1,10 +1,12 @@
 //! `subprocess-calls.mts` and `subprocessBindings`: which calls start a process, with the command and the arguments
 //! the source spells out.
 use crate::typescript::rules::security_values::{resolve_constant, string_value};
+use crate::typescript::rules::support::nodes::cooked_or_empty;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name};
 use crate::typescript::strings::is_space;
+use std::borrow::Cow;
 
 const FILE_FORM_FUNCTIONS: [&str; 7] = [
     "execFileSync",
@@ -29,24 +31,12 @@ pub struct Subprocess<'v> {
     pub options_node: Option<Node<'v>>,
 }
 
-fn cooked(quasi: Node) -> String {
-    match quasi.get("value") {
-        Value::Node(index) => quasi
-            .view
-            .at(index)
-            .text("cooked")
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
-        _ => String::new(),
-    }
-}
-
 /// `staticText`: a string literal, or a template with each placeholder written as `X`.
 fn static_text(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Literal") {
         return if matches!(node.get("value"), Value::Text(..)) {
-            node.text("value").map(|text| text.into_owned())
+            node.text("value").map(Cow::into_owned)
         } else {
             None
         };
@@ -54,7 +44,7 @@ fn static_text(node: Option<Node>) -> Option<String> {
     node.is("TemplateLiteral").then(|| {
         node.nodes("quasis")
             .into_iter()
-            .map(cooked)
+            .map(cooked_or_empty)
             .collect::<Vec<_>>()
             .join("X")
     })

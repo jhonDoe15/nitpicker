@@ -196,8 +196,8 @@ fn is_settled_state(scopes: &Scopes, definition: &Def) -> bool {
     let state = definition
         .node
         .node("init")
-        .filter(|init| callee_name_of(*init).as_deref() == Some("useState"))
-        .is_some();
+        .as_ref()
+        .is_some_and(|init| callee_name_of(*init).as_deref() == Some("useState"));
     let Some(setter) = pattern.list("elements").get(1).copied().flatten().filter(|_| state) else {
         return false;
     };

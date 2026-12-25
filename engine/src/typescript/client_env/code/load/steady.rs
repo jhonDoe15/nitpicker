@@ -95,7 +95,7 @@ fn is_written(above: AstKind, own: Span) -> bool {
     }
 }
 
-impl<'m, 'b> Eval<'m, 'b> {
+impl<'b> Eval<'_, 'b> {
     /// What the module does with the object or list that a name holds.
     pub fn kept(&self, symbol: SymbolId, value: &Val) -> Kept {
         self.kept_by(symbol, value, &mut HashSet::new())

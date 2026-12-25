@@ -12,6 +12,7 @@ use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
 use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const WRAPPERS: [&str; 5] = [
@@ -100,7 +101,7 @@ fn bound_name(call: Node) -> Option<String> {
     }
     let holder = outer.parent().filter(|holder| holder.is("VariableDeclarator"))?;
     let id = holder.node("id").filter(|id| id.is("Identifier"))?;
-    id.name().map(|name| name.into_owned())
+    id.name().map(Cow::into_owned)
 }
 
 fn decides_write(read: &OrmCall, write: &OrmCall) -> bool {

@@ -8,7 +8,7 @@ use crate::engine::finding::Finding;
 use crate::typescript::rules::support::fixes::{Offered, Resolved};
 use crate::typescript::rules::{self, Listed, Reported};
 use crate::typescript::strings::Halves;
-use crate::typescript::typed::serve::{self, Answer, Kept};
+use crate::typescript::typed::serve::{self, Answer, Kept, absolute};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::path::Path;
@@ -152,13 +152,6 @@ fn received(sent: Sent) -> Reported {
     }
 }
 
-fn absolute(path: &str) -> String {
-    std::path::absolute(path)
-        .ok()
-        .and_then(|path| path.to_str().map(String::from))
-        .unwrap_or_else(|| path.to_string())
-}
-
 /// What the server answered for the typed rules: their findings, or why it gives no types (the project does not load
 /// there, or the call ran past the server's time limit). `None` when no server answered or it failed some other way;
 /// the call then runs the typed rules itself.
@@ -232,7 +225,7 @@ fn parse(args: &[String]) -> Result<Call, String> {
                         .filter(|name| !name.is_empty())
                         .map(String::from)
                         .collect::<Vec<_>>(),
-                )
+                );
             }
             other => return Err(format!("unknown argument {other}")),
         }

@@ -1,7 +1,9 @@
 //! What the optimistic-lock rule reads from the syntax tree: loads, locks, field writes and saves.
+use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const WRAPPERS: [&str; 5] = [
@@ -27,21 +29,17 @@ const OBJECT_SAVERS: [&str; 2] = ["save", "update"];
 const LOCK_KEYS: [&str; 2] = ["lock", "lockMode"];
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
-pub fn unwrapped(mut node: Node) -> Node {
-    while WRAPPERS.contains(&node.kind()) {
-        let Some(inner) = node.node("expression") else { break };
-        node = inner;
-    }
-    node
+pub fn unwrapped(node: Node) -> Node {
+    nodes::unwrap(node, &WRAPPERS)
 }
 
 fn string_value(node: Node) -> Option<String> {
     if node.is("Literal") {
-        return node.text("value").map(|text| text.into_owned());
+        return node.text("value").map(Cow::into_owned);
     }
     if node.is("TemplateLiteral") && node.nodes("expressions").is_empty() {
         return match node.nodes("quasis").into_iter().next()?.get("value") {
-            Value::Node(index) => node.view.at(index).text("cooked").map(|text| text.into_owned()),
+            Value::Node(index) => node.view.at(index).text("cooked").map(Cow::into_owned),
             _ => None,
         };
     }
@@ -51,7 +49,7 @@ fn string_value(node: Node) -> Option<String> {
 pub fn member_name(member: Node) -> Option<String> {
     let property = member.node("property")?;
     if !member.flag("computed") && property.is("Identifier") {
-        return property.name().map(|name| name.into_owned());
+        return property.name().map(Cow::into_owned);
     }
     if member.flag("computed") {
         string_value(property)
@@ -66,7 +64,7 @@ fn static_key(property: Node) -> Option<String> {
     }
     let key = property.node("key")?;
     if !property.flag("computed") && key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     string_value(key)
 }

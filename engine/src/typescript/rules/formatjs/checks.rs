@@ -9,6 +9,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::strings::is_space;
 use crate::typescript::unicode::Property;
 use serde_json::Value as Json;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const INVALID_ICU: &str = "formatjs/no-invalid-icu";
@@ -63,38 +64,42 @@ fn mode(options: &[Json]) -> Option<&str> {
 }
 
 fn default_message(run: &mut Run, rule: &'static str, options: &[Json], message: &Message) {
-    if message.text.as_deref().is_some_and(|text| !text.is_empty()) {
-        return;
-    }
-    match message.node {
-        Some(node) if mode(options) == Some("literal") => run.report(
-            rule,
-            node,
-            "`defaultMessage` has to be a non-empty string literal, or a template literal without variables",
-        ),
-        Some(_) => {}
-        None => run.report(
-            rule,
-            message.descriptor,
-            "`defaultMessage` has to be specified in message descriptor",
-        ),
-    }
+    let part = Part {
+        text: message.text.as_deref(),
+        node: message.node,
+        not_literal: "`defaultMessage` has to be a non-empty string literal, or a template literal without variables",
+        missing: "`defaultMessage` has to be specified in message descriptor",
+    };
+    required(run, rule, options, message, &part);
 }
 
 fn description(run: &mut Run, rule: &'static str, options: &[Json], message: &Message) {
-    if message.description.as_deref().is_some_and(|text| !text.is_empty()) {
+    let part = Part {
+        text: message.description.as_deref(),
+        node: message.description_node,
+        not_literal: "`description` has to be a non-empty string literal",
+        missing: "`description` has to be specified in message descriptor",
+    };
+    required(run, rule, options, message, &part);
+}
+
+/// A part a message has to have, and what to report when it is no literal or is missing.
+struct Part<'a, 'v> {
+    text: Option<&'a str>,
+    node: Option<Node<'v>>,
+    not_literal: &'static str,
+    missing: &'static str,
+}
+
+/// Reports a part of a message that is written but not as a literal, or missing.
+fn required(run: &mut Run, rule: &'static str, options: &[Json], message: &Message, part: &Part) {
+    if part.text.is_some_and(|text| !text.is_empty()) {
         return;
     }
-    match message.description_node {
-        Some(node) if mode(options) == Some("literal") => {
-            run.report(rule, node, "`description` has to be a non-empty string literal")
-        }
+    match part.node {
+        Some(node) if mode(options) == Some("literal") => run.report(rule, node, part.not_literal),
         Some(_) => {}
-        None => run.report(
-            rule,
-            message.descriptor,
-            "`description` has to be specified in message descriptor",
-        ),
+        None => run.report(rule, message.descriptor, part.missing),
     }
 }
 
@@ -157,7 +162,7 @@ fn trees(run: &mut Run, rule: &'static str, options: &[Json], site: &Site, messa
         match rule.trim_start_matches("formatjs/") {
             "no-complex-selectors" => complex(run, rule, options, node, elements),
             "no-multiple-plurals" if plurals(elements) > 1 => {
-                run.report(rule, site.node, "Multiple plural rules in the same message")
+                run.report(rule, site.node, "Multiple plural rules in the same message");
             }
             "no-offset" if has_offset(elements) => run.report(rule, node, "offset is not allowed"),
             "no-useless-message" => useless(run, rule, node, elements),
@@ -167,7 +172,7 @@ fn trees(run: &mut Run, rule: &'static str, options: &[Json], site: &Site, messa
                 "Use `one {# item}` instead of `one {1 item}` in ICU messages.",
             ),
             "no-multiple-whitespaces" if !spaced_singly(elements) => {
-                run.report(rule, node, "Multiple consecutive whitespaces are not allowed")
+                run.report(rule, node, "Multiple consecutive whitespaces are not allowed");
             }
             "prefer-full-sentence" => full_sentence(run, rule, node, elements),
             "prefer-pound-in-plural" if repeats_count(elements) => run.report(
@@ -424,22 +429,13 @@ pub fn text_of(run: &Run, node: Node) -> String {
             .nodes("quasis")
             .into_iter()
             .map(|quasi| match quasi.get("value") {
-                Value::Node(at) => quasi
-                    .view
-                    .at(at)
-                    .text("cooked")
-                    .map(|text| text.into_owned())
-                    .unwrap_or_default(),
+                Value::Node(at) => quasi.view.at(at).text("cooked").map_or_default(Cow::into_owned),
                 _ => String::new(),
             });
         return cooked.collect();
     }
     match target.get("value") {
-        value @ Value::Text(..) => target
-            .view
-            .text(value)
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
+        value @ Value::Text(..) => target.view.text(value).map_or_default(Cow::into_owned),
         _ => run.source(target).to_string(),
     }
 }

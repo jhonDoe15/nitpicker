@@ -1,6 +1,7 @@
 //! `enclosing-names.mts`: the names a function is known by, and which functions are hooks or accessors.
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const LIFECYCLE_HOOKS: &[&str] = &[
@@ -22,7 +23,7 @@ pub fn is_hook_name(name: &str) -> bool {
 
 pub fn string_literal(node: Node) -> Option<String> {
     if node.is("Literal") {
-        node.text("value").map(|text| text.into_owned())
+        node.text("value").map(Cow::into_owned)
     } else {
         None
     }
@@ -33,14 +34,14 @@ fn key_name(key: Node, computed: bool) -> Option<String> {
         return None;
     }
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     string_literal(key)
 }
 
 fn assigned_name(left: Node) -> Option<String> {
     if left.is("Identifier") {
-        return left.name().map(|name| name.into_owned());
+        return left.name().map(Cow::into_owned);
     }
     let property = left.node("property")?;
     if left.is("MemberExpression") {
@@ -75,7 +76,7 @@ fn binding_name(function: Node) -> Option<String> {
         "VariableDeclarator" => {
             let id = parent.node("id").filter(|id| id.is("Identifier"))?;
             (parent.node("init") == Some(function))
-                .then(|| id.name().map(|name| name.into_owned()))
+                .then(|| id.name().map(Cow::into_owned))
                 .flatten()
         }
         _ => member_binding(function, parent),
@@ -88,7 +89,7 @@ pub fn enclosing_names(function: Node) -> Vec<String> {
     } else {
         function.node("id").and_then(|id| id.name())
     };
-    own.map(|name| name.into_owned())
+    own.map(Cow::into_owned)
         .into_iter()
         .chain(binding_name(function))
         .collect()

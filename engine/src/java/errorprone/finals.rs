@@ -16,8 +16,8 @@ pub struct Local<'t> {
     pub scope: Node<'t>,
 }
 
-fn parameter_names<'t>(list: Option<Node<'t>>) -> Vec<Node<'t>> {
-    let parts = list.map(named_children).unwrap_or_default();
+fn parameter_names(list: Option<Node<'_>>) -> Vec<Node<'_>> {
+    let parts = list.map_or_default(named_children);
     parts
         .into_iter()
         .filter(|part| {
@@ -150,10 +150,7 @@ pub fn local_of<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<Lo
                 }
             }
             "try_with_resources_statement" => {
-                let resources = above
-                    .child_by_field_name("resources")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let resources = above.child_by_field_name("resources").map_or_default(named_children);
                 for resource in resources {
                     if let Some(written) = resource
                         .child_by_field_name("name")
@@ -222,7 +219,7 @@ fn never_completes(body: Node) -> bool {
         named_children(body)
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
-            .last()
+            .next_back()
     } else {
         Some(body)
     };

@@ -184,8 +184,8 @@ fn a_claim_the_search_gives_up_on_is_refuted_by_trying_numbers() {
     let right = both("&", both("|", long("b"), long("a")), number("128"));
     let claim = binary("===", left, right);
     let work = Work::new(WORK_LIMIT);
-    let (encoding, facts, asked) = question(&[], &claim, Options::default(), &work).ok().expect("encodes");
-    let (outcome, _) = by_sums(&encoding, &facts, &asked, false, &work).ok().expect("lowers");
+    let (encoding, facts, asked) = question(&[], &claim, Options::default(), &work).expect("encodes");
+    let (outcome, _) = by_sums(&encoding, &facts, &asked, false, &work).expect("lowers");
     assert!(
         outcome == Outcome::Unknown,
         "the search now answers this itself: pick a question it gives up on"
@@ -224,9 +224,8 @@ fn a_number_the_claim_leaves_free_is_shown_as_a_small_one() {
 fn a_name_read_signed_and_then_unsigned_is_tried_with_negative_numbers() {
     let conditions = [binary("<", octet("x", true), octet_literal("-100", true))];
     let claim = binary("<", octet("x", false), octet_literal("100", false));
-    let (encoding, facts, asked) = question(&conditions, &claim, Options::default(), &Work::new(WORK_LIMIT))
-        .ok()
-        .expect("encodes");
+    let (encoding, facts, asked) =
+        question(&conditions, &claim, Options::default(), &Work::new(WORK_LIMIT)).expect("encodes");
     assert!(sampled(Outcome::Unknown, &encoding, &facts, &asked).is_some());
     assert!(sampled(Outcome::Unsatisfiable, &encoding, &facts, &asked).is_none());
 }

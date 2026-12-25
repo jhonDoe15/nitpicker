@@ -13,6 +13,7 @@ use crate::java::types::model::{Method, Type};
 use crate::java::types::project::JavaProject;
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
+use std::sync::PoisonError;
 
 /// What a waiting finding needs from the whole run.
 pub enum Wait {
@@ -214,7 +215,7 @@ impl Judge<'_> {
             .iter()
             .find(|method| method.name == *name && super::jdk::parameters(&method.parameters) == key.2);
         let Some(method) = method else { return false };
-        if method.is_static || method.is_private || name == "<init>" {
+        if method.is_static || method.is_private {
             return self.direct(key);
         }
         if self.implements_jdk(key) || (method.is_abstract && !method.throws.is_empty()) {
@@ -299,7 +300,7 @@ impl Judge<'_> {
             start,
             &callers,
             |judge, key| judge.clean.contains(key),
-            |judge, key| judge.loses(key),
+            Judge::loses,
             |judge, key| {
                 judge.clean.remove(key);
             },
@@ -352,7 +353,7 @@ mod tests {
             &mut clean,
             start,
             &callers,
-            |clean, key| clean.contains(key),
+            HashSet::contains,
             |clean, key| {
                 judged.set(judged.get() + 1);
                 *key == n - 1 || !clean.contains(&(key + 1))
@@ -373,7 +374,7 @@ mod tests {
             &mut clean,
             (0..4).collect(),
             &callers,
-            |clean, key| clean.contains(key),
+            HashSet::contains,
             |_, key| *key == 1,
             |clean, key| {
                 clean.remove(key);
@@ -387,58 +388,58 @@ impl Effects {
     pub fn note(&self, summaries: Vec<Summary>) {
         self.summaries
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .extend(summaries);
     }
 
     pub fn refer(&self, classes: HashSet<String>) {
         self.referenced
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .extend(classes);
     }
 
     pub fn note_quiet(&self, summaries: Vec<Summary>) {
         self.quiet
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .extend(summaries);
     }
 
     pub fn note_selfish(&self, summaries: Vec<Summary>) {
         self.selfish
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .extend(summaries);
     }
 
     pub fn write(&self, fields: HashSet<(String, String)>) {
         self.written
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .extend(fields);
     }
 
     pub fn wait(&self, waiting: Vec<(Wait, Finding)>) {
         self.waiting
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .extend(waiting);
     }
 
     pub fn settle(&self, project: &JavaProject, out: &mut Vec<Finding>) {
-        let waiting = std::mem::take(&mut *self.waiting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
+        let waiting = std::mem::take(&mut *self.waiting.lock().unwrap_or_else(PoisonError::into_inner));
         if waiting.is_empty() {
             return;
         }
         let summaries: HashMap<Key, Summary> =
-            std::mem::take(&mut *self.summaries.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+            std::mem::take(&mut *self.summaries.lock().unwrap_or_else(PoisonError::into_inner))
                 .into_iter()
                 .chain(super::effects::written(project))
                 .map(|summary| (summary.key.clone(), summary))
                 .collect();
         let quiet: HashMap<Key, Summary> =
-            std::mem::take(&mut *self.quiet.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+            std::mem::take(&mut *self.quiet.lock().unwrap_or_else(PoisonError::into_inner))
                 .into_iter()
                 .map(|summary| (summary.key.clone(), summary))
                 .collect();
@@ -472,7 +473,7 @@ impl Effects {
         };
         kills.settle();
         let selfish: HashMap<Key, Summary> =
-            std::mem::take(&mut *self.selfish.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+            std::mem::take(&mut *self.selfish.lock().unwrap_or_else(PoisonError::into_inner))
                 .into_iter()
                 .map(|summary| (summary.key.clone(), summary))
                 .collect();
@@ -492,8 +493,8 @@ impl Effects {
         if waiting.iter().any(|(wait, _)| matches!(wait, Wait::Useless { .. })) {
             changes.settle();
         }
-        let written = std::mem::take(&mut *self.written.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
-        let referenced = std::mem::take(&mut *self.referenced.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
+        let written = std::mem::take(&mut *self.written.lock().unwrap_or_else(PoisonError::into_inner));
+        let referenced = std::mem::take(&mut *self.referenced.lock().unwrap_or_else(PoisonError::into_inner));
         let kept = waiting.into_iter().filter(|(wait, _)| match wait {
             Wait::Run(key) => judge.dispatched(key) && judge.initializes_clean(key),
             Wait::Referenced(class) => referenced.contains(class),

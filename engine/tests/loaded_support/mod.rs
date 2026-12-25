@@ -65,8 +65,7 @@ pub fn by_main(files: &[(&str, &str)]) -> Vec<String> {
     loaded(files)
         .into_iter()
         .find(|(by, _)| by.starts_with("src/main"))
-        .map(|(_, files)| files)
-        .unwrap_or_default()
+        .map_or_default(|(_, files)| files)
 }
 
 pub fn check(cases: &[(&str, &str)], head: &str, main: &str, expected: &[&str]) {

@@ -8,15 +8,12 @@ use crate::engine::source::{children, named_children};
 use tree_sitter::Node;
 
 pub fn of(tried: Node) -> Vec<Node> {
-    tried
-        .child_by_field_name("resources")
-        .map(|list| {
-            children(list)
-                .into_iter()
-                .filter(|part| part.kind() == "resource")
-                .collect()
-        })
-        .unwrap_or_default()
+    tried.child_by_field_name("resources").map_or_default(|list| {
+        children(list)
+            .into_iter()
+            .filter(|part| part.kind() == "resource")
+            .collect()
+    })
 }
 
 fn ends(context: &Context, node: Node) -> bool {

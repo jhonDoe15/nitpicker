@@ -194,7 +194,7 @@ fn spoiled(view: &View, bindings: &Bindings, pointer: &Binding, owner: &Binding,
 fn used_after(view: &View, bindings: &Bindings, pointer: &Binding, spoiled: &Spoiled, body: u32) -> Option<u32> {
     let from = view.nodes[spoiled.at as usize].end;
     for node in view.below(body).filter(|node| view.nodes[*node as usize].start >= from) {
-        if !bindings.resolve(node).is_some_and(|read| read.node == pointer.node) {
+        if bindings.resolve(node).is_none_or(|read| read.node != pointer.node) {
             continue;
         }
         if retaken(view, node) {

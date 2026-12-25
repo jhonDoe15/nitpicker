@@ -64,9 +64,10 @@ fn local_name(shape: &Shape, index: u32) -> String {
         }
         AstKind::ObjectProperty(property) => shape.key_text(&property.key, property.computed),
         AstKind::TSMethodSignature(signature) => shape.key_text(&signature.key, signature.computed),
-        AstKind::Function(function) => match &function.id {
-            Some(id) => id.name.to_string(),
-            None => {
+        AstKind::Function(function) => {
+            if let Some(id) = &function.id {
+                id.name.to_string()
+            } else {
                 let default_export = function.r#type != FunctionType::FunctionExpression
                     && matches!(shape.parent_kind(index), Some(AstKind::ExportDefaultDeclaration(_)));
                 if default_export {
@@ -75,7 +76,7 @@ fn local_name(shape: &Shape, index: u32) -> String {
                     shape.binding_name(index).unwrap_or_else(|| ANONYMOUS.to_string())
                 }
             }
-        },
+        }
         _ => shape.binding_name(index).unwrap_or_else(|| ANONYMOUS.to_string()),
     }
 }

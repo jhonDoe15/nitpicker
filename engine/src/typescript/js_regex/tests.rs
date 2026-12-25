@@ -15,7 +15,7 @@ fn matches_what_node_matches() {
         .join("fixtures")
         .join("js-regex")
         .join("cases.json");
-    let path = std::env::var("JS_REGEX_CASES").map(PathBuf::from).unwrap_or(fixture);
+    let path = std::env::var("JS_REGEX_CASES").map_or(fixture, PathBuf::from);
     let cases: Cases = serde_json::from_str(&std::fs::read_to_string(path).expect("cases")).expect("json");
     let mut wrong = Vec::new();
     let mut uncovered = 0;

@@ -2,10 +2,12 @@
 //! the same parameter and return types.
 use super::callee::{has_same_function_signature, is_async_callee};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::is_pascal_case;
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind;
+use std::borrow::Cow;
 
 const RULE: &str = "no-forwarding-wrapper";
 
@@ -14,12 +16,6 @@ struct Candidate<'v> {
     name: String,
     statement: Node<'v>,
     report: Node<'v>,
-}
-
-fn is_component_name(name: &str) -> bool {
-    let mut characters = name.chars();
-    characters.next().is_some_and(|first| first.is_ascii_uppercase())
-        && characters.all(|rest| rest.is_ascii_alphanumeric())
 }
 
 fn forwarded_call(function: Node) -> Option<Node> {
@@ -46,7 +42,7 @@ fn identifier_name(node: Node) -> Option<String> {
     };
     named
         .is("Identifier")
-        .then(|| named.name().map(|name| name.into_owned()))
+        .then(|| named.name().map(Cow::into_owned))
         .flatten()
 }
 
@@ -93,10 +89,7 @@ fn exports_of(node: Node, name: &str) -> Option<String> {
         .into_iter()
         .find(|specifier| specifier.node("local").and_then(|local| local.name()).as_deref() == Some(name))?;
     let exported = specifier.node("exported")?;
-    exported
-        .name()
-        .or_else(|| exported.text("value"))
-        .map(|text| text.into_owned())
+    exported.name().or_else(|| exported.text("value")).map(Cow::into_owned)
 }
 
 fn exported_name(statement: Node, name: &str) -> Option<String> {
@@ -140,7 +133,7 @@ fn forwarded_target<'v>(scopes: &Scopes, types: &mut Types, candidate: &Candidat
     let call = forwarded_call(function)?;
     let callee = call.node("callee")?;
     let simple =
-        !function.flag("generator") && function.node("typeParameters").is_none() && !is_component_name(&candidate.name);
+        !function.flag("generator") && function.node("typeParameters").is_none() && !is_pascal_case(&candidate.name);
     let plain_call = call.is("CallExpression")
         && !call.flag("optional")
         && call.node("typeArguments").is_none()
@@ -177,7 +170,7 @@ fn message(name: &str, target: &str, exported: Option<&str>) -> String {
     format!("`{name}` only forwards its parameters to `{target}` and has the same parameter and return types. {advice}")
 }
 
-fn candidates<'v>(view: &'v crate::typescript::rules::support::view::View) -> Vec<Candidate<'v>> {
+fn candidates(view: &crate::typescript::rules::support::view::View) -> Vec<Candidate<'_>> {
     let mut found = Vec::new();
     for node in view.nodes() {
         if node.is("FunctionDeclaration") {
@@ -199,7 +192,7 @@ fn candidates<'v>(view: &'v crate::typescript::rules::support::view::View) -> Ve
             if let (Some(function), Some(id), Some(statement)) = (init, id, node.parent()) {
                 found.push(Candidate {
                     function,
-                    name: id.name().map(|name| name.into_owned()).unwrap_or_default(),
+                    name: id.name().map_or_default(Cow::into_owned),
                     statement,
                     report: node,
                 });
@@ -222,7 +215,7 @@ pub fn check(context: &mut Context) {
         }
         if let Some(target) = target {
             let exported = exported_name(candidate.statement, &candidate.name);
-            let target_name = target.name().map(|name| name.into_owned()).unwrap_or_default();
+            let target_name = target.name().map_or_default(Cow::into_owned);
             found.push((
                 candidate.report.start(),
                 candidate.report.end(),

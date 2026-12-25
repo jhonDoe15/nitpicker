@@ -5,6 +5,7 @@ use crate::typescript::rules::io_loops::batch::Ask;
 use crate::typescript::rules::signatures::is_function;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::types::tables::type_flags as f;
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ResultKind {
@@ -69,7 +70,7 @@ fn property_name(member: Node) -> String {
         .filter(|property| !member.flag("computed") && property.is("Identifier"));
     property
         .and_then(|property| property.name())
-        .map_or_else(|| "[]".to_string(), |name| name.into_owned())
+        .map_or_else(|| "[]".to_string(), Cow::into_owned)
 }
 
 fn climb(identifier: Node) -> Option<(Chain, Vec<String>)> {
@@ -92,7 +93,7 @@ fn climb(identifier: Node) -> Option<(Chain, Vec<String>)> {
 fn last_name(callee: Option<Node>) -> String {
     match callee {
         Some(callee) if callee.is("MemberExpression") => property_name(callee),
-        Some(callee) if callee.is("Identifier") => callee.name().map(|name| name.into_owned()).unwrap_or_default(),
+        Some(callee) if callee.is("Identifier") => callee.name().map_or_default(Cow::into_owned),
         _ => String::new(),
     }
 }
@@ -156,7 +157,7 @@ fn is_plain_argument(argument: Node) -> bool {
 }
 
 fn is_call_read(names: &[String], kind: ResultKind) -> bool {
-    let method = names.last().map(String::as_str).unwrap_or_default();
+    let method = names.last().map_or_default(String::as_str);
     match names.len() {
         0 => false,
         1 => kind == ResultKind::List && LIST_READS.contains(&method),

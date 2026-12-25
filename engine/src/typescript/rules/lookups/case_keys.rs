@@ -51,7 +51,7 @@ pub fn has_case(text: &str, casing: Casing) -> bool {
 }
 
 fn literals_of(items: Vec<Option<Node>>) -> Option<Vec<String>> {
-    items.into_iter().map(|item| string_value(item)).collect()
+    items.into_iter().map(string_value).collect()
 }
 
 fn entry_key(entry: Option<Node>) -> Option<Node> {

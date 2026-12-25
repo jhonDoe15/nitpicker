@@ -4,6 +4,7 @@ mod text;
 use self::text::has_insecure_text;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::database::options::is_test_expression;
+use crate::typescript::rules::security_values::last_name;
 use crate::typescript::rules::security_values::leaves::leaf_values;
 use crate::typescript::rules::security_values::{
     is_function_node, is_true, member_name, property_named, static_key, unwrapped,
@@ -13,6 +14,7 @@ use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
+use std::borrow::Cow;
 
 const RULE: &str = "no-disabled-tls-verification";
 const MESSAGE: &str = "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.";
@@ -99,21 +101,13 @@ fn is_server_options<'s>(scopes: &Scopes<'_, 's>, property: Node<'s>) -> bool {
     let name = if callee.is("MemberExpression") {
         member_name(callee)
     } else {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     };
     call.nodes("arguments").contains(&object) && name.is_some_and(|name| SERVER_FACTORIES.contains(&name.as_str()))
 }
 
 fn target_name(left: Node) -> Option<String> {
-    let target = unwrapped(left);
-    if target.is("MemberExpression") {
-        return member_name(target);
-    }
-    if target.is("Identifier") {
-        target.name().map(|name| name.into_owned())
-    } else {
-        None
-    }
+    last_name(left)
 }
 
 fn disables<'s>(scopes: &Scopes<'_, 's>, name: Option<String>, value: Option<Node<'s>>) -> bool {

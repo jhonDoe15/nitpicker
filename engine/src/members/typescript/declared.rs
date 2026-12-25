@@ -103,7 +103,7 @@ fn bound(
         BindingPattern::ArrayPattern(_) => match value.map(Expression::get_inner_expression) {
             Some(Expression::CallExpression(call)) => {
                 let given = call.type_arguments.as_ref().and_then(|given| given.params.first());
-                given.map(written).unwrap_or_default()
+                given.map_or_default(written)
             }
             _ => Over::Unknown,
         },
@@ -165,23 +165,27 @@ pub fn over(semantic: &Semantic, value: &Expression, step: usize) -> Over {
         Expression::Identifier(name) => named(semantic, name, step),
         Expression::LogicalExpression(either) => over(semantic, &either.left, step),
         Expression::StaticMemberExpression(member) => match &member.object {
-            Expression::Identifier(name) => annotated(semantic, name)
-                .map(|kind| property(kind, &member.property.name))
-                .unwrap_or_else(|| owner(semantic, &member.object, step).member(&member.property.name)),
+            Expression::Identifier(name) => annotated(semantic, name).map_or_else(
+                || owner(semantic, &member.object, step).member(&member.property.name),
+                |kind| property(kind, &member.property.name),
+            ),
             object => owner(semantic, object, step).member(&member.property.name),
         },
         Expression::ChainExpression(chain) => match chain.expression.as_member_expression() {
-            Some(member) => match member.static_property_name().and_then(|name| name.as_str()) {
+            Some(member) => match member.static_property_name().and_then(oxc_str::JSStr::as_str) {
                 Some(name) => owner(semantic, member.object(), step).member(name),
                 None => Over::Unknown,
             },
             None => Over::Unknown,
         },
         Expression::CallExpression(call) => match call.callee.get_inner_expression() {
-            Expression::Identifier(name) if step < MAX_STEPS => match declared_function(semantic, name) {
-                true => named(semantic, name, step),
-                false => Over::Unknown,
-            },
+            Expression::Identifier(name) if step < MAX_STEPS => {
+                if declared_function(semantic, name) {
+                    named(semantic, name, step)
+                } else {
+                    Over::Unknown
+                }
+            }
             Expression::StaticMemberExpression(member) => {
                 owner(semantic, &member.object, step).member(&member.property.name)
             }
@@ -210,7 +214,7 @@ fn annotated<'a>(semantic: &Semantic<'a>, name: &IdentifierReference) -> Option<
 }
 
 fn owner_name(semantic: &Semantic, id: NodeId) -> String {
-    let mut around = semantic.nodes().ancestors(id).map(|above| above.kind());
+    let mut around = semantic.nodes().ancestors(id).map(oxc_semantic::AstNode::kind);
     let name = around.find_map(|kind| match kind {
         AstKind::TSInterfaceDeclaration(interface) => Some(interface.id.name.to_string()),
         AstKind::TSTypeAliasDeclaration(alias) => Some(alias.id.name.to_string()),
@@ -233,8 +237,7 @@ pub fn fields(semantic: &Semantic, file: &str) -> Vec<Field> {
         let Some(name) = text(key) else { continue };
         let over = annotation
             .as_ref()
-            .map(|annotation| written(&annotation.type_annotation))
-            .unwrap_or_default();
+            .map_or_default(|annotation| written(&annotation.type_annotation));
         let (owner, name) = (owner_name(semantic, node.id()), name);
         found.push(Field {
             owner,

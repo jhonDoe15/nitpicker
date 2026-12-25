@@ -123,7 +123,7 @@ impl<'a, 's> References<'a, 's> {
                 }
             }
         }
-        let mut globals: Vec<String> = super::globals::BUILT_IN.iter().map(|name| name.to_string()).collect();
+        let mut globals: Vec<String> = super::globals::BUILT_IN.iter().map(ToString::to_string).collect();
         globals.extend(configured.iter().cloned());
         let mut references = References {
             scopes,

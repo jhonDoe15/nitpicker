@@ -74,13 +74,14 @@ impl Builder {
                     }
                     entries.push((name, place, item));
                 }
-                None => match item.value {
-                    Value::Text(name) => *key = Some((name, item.at)),
-                    _ => {
+                None => {
+                    if let Value::Text(name) = item.value {
+                        *key = Some((name, item.at))
+                    } else {
                         self.problems.push((item.at, "a key must be a text".into()));
                         *key = Some((String::new(), item.at));
                     }
-                },
+                }
             },
         }
     }

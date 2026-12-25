@@ -21,12 +21,11 @@ fn plain(node: Node) -> bool {
     matches!(node.kind(), "identifier" | "field_access" | "this" | "super")
 }
 
-fn last_name<'f>(context: &'f Context, node: Node) -> &'f str {
+pub fn last_name<'f>(context: &'f Context, node: Node) -> &'f str {
     match node.kind() {
         "field_access" => node
             .child_by_field_name("field")
-            .map(|part| context.text(part))
-            .unwrap_or_default(),
+            .map_or_default(|part| context.text(part)),
         _ => context.text(node),
     }
 }

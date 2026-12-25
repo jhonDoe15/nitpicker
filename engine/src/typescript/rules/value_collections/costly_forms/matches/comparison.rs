@@ -1,6 +1,7 @@
 //! `comparison.mts`: which keys of an item a callback compares with values from outside.
-use super::super::runs::{equality_sides, references_name, returned_expression};
+use super::super::runs::{equality_sides, returned_expression};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, unwrapped};
+use crate::typescript::rules::repeated_work::reads_name;
 use crate::typescript::rules::support::view::Node;
 
 const FLAGS: &[&str] = &[
@@ -102,9 +103,9 @@ impl Item<'_> {
 
     pub fn is_used_by(&self, node: Node) -> bool {
         match self {
-            Item::Named(name) => references_name(node, name),
-            Item::Element { counter, .. } => references_name(node, counter),
-            Item::Destructured(bindings) => bindings.iter().any(|(name, _)| references_name(node, name)),
+            Item::Named(name) => reads_name(node, name),
+            Item::Element { counter, .. } => reads_name(node, counter),
+            Item::Destructured(bindings) => bindings.iter().any(|(name, _)| reads_name(node, name)),
         }
     }
 }

@@ -6,7 +6,7 @@ pub mod casts;
 mod gate;
 mod uses;
 mod values;
-mod varargs;
+pub(crate) mod varargs;
 
 use super::Lint;
 use super::cast::{generic_outer, unknown};

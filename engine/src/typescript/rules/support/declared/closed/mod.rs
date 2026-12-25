@@ -52,7 +52,7 @@ fn named(module: Module, name: Option<Node>, (wanted, left): Goal) -> bool {
 }
 
 fn interface(module: Module, node: Node, goal: Goal) -> bool {
-    let members = node.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+    let members = node.node("body").map_or_default(|body| body.nodes("body"));
     let bases = node.nodes("extends");
     let base_closed = |base: &Node| {
         goal.1 > 0
@@ -67,13 +67,9 @@ fn is_enum_member(module: Module, name: Node) -> bool {
         return false;
     };
     let mut found = false;
-    declaration_of(
-        module,
-        left,
-        &mut |declared| {
-            found = matches!(declared, Declared::Here(_, definition) if definition.node.is("TSEnumDeclaration"))
-        },
-    );
+    declaration_of(module, left, &mut |declared| {
+        found = matches!(declared, Declared::Here(_, definition) if definition.node.is("TSEnumDeclaration"));
+    });
     found
 }
 
@@ -179,7 +175,7 @@ fn closed_type(module: Module, node: Node, (wanted, left): Goal) -> bool {
         ("TSInterfaceDeclaration", Wanted::Fields) => interface(module, node, (wanted, left)),
         ("TSInterfaceDeclaration", Wanted::Field(field)) => closed_field(
             module,
-            &node.node("body").map(|body| body.nodes("body")).unwrap_or_default(),
+            &node.node("body").map_or_default(|body| body.nodes("body")),
             (field, left),
         ),
         ("TSIntersectionType", Wanted::Fields | Wanted::Field(_)) | ("TSTemplateLiteralType", Wanted::Values) => {

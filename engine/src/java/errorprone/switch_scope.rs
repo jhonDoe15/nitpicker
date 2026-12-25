@@ -58,7 +58,7 @@ fn declares_in(context: &Context, holder: Node, before: usize, wanted: &str) -> 
                 found |= node.kind() == "identifier"
                     && context.text(node) == wanted
                     && declares(node)
-                    && owner(node).is_some_and(|at| at.id() == holder.id())
+                    && owner(node).is_some_and(|at| at.id() == holder.id());
             });
             found
         }

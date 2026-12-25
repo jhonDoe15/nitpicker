@@ -63,9 +63,11 @@ impl<'b> Reader<'_, 'b> {
     /// The lists that `LIST` or `TABLE[key]` can stand for, when each is written out in this module and never changed.
     fn lists(&self, table: &'b Expression<'b>) -> Option<Vec<&'b ArrayExpression<'b>>> {
         let list = |value: &'b Expression<'b>| match self.constant_value(value)? {
-            Expression::ArrayExpression(list) => {
-                list.elements.iter().all(|each| each.is_expression()).then_some(&**list)
-            }
+            Expression::ArrayExpression(list) => list
+                .elements
+                .iter()
+                .all(oxc_ast::ast::ArrayExpressionElement::is_expression)
+                .then_some(&**list),
             _ => None,
         };
         let Expression::ComputedMemberExpression(member) = table.get_inner_expression() else {
@@ -99,7 +101,7 @@ impl<'b> Reader<'_, 'b> {
                 .arguments
                 .first()?
                 .as_expression()
-                .map(|table| table.get_inner_expression()),
+                .map(oxc_ast::ast::Expression::get_inner_expression),
             other => Some(other),
         }
     }

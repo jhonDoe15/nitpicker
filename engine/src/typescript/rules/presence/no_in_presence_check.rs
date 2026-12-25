@@ -7,6 +7,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
+use std::borrow::Cow;
 
 const RULE: &str = "no-in-presence-check";
 
@@ -19,7 +20,7 @@ fn message(key: &str, object: &str) -> String {
 
 fn key_of(node: Node) -> Option<String> {
     let left = node.node("left").filter(|left| left.is("Literal"))?;
-    left.text("value").map(|value| value.into_owned())
+    left.text("value").map(Cow::into_owned)
 }
 
 fn declared_value_type(types: &mut Types, part: &Type, key: &str, at: Node) -> Option<Type> {
@@ -90,10 +91,7 @@ pub fn check(context: &mut Context) {
         }
     }
     for (node, key) in found {
-        let object = node
-            .node("right")
-            .map(|right| facts.plain_text(right))
-            .unwrap_or_default();
+        let object = node.node("right").map_or_default(|right| facts.plain_text(right));
         context.report_range(RULE, node.start(), Some(node.end()), message(&key, &object));
     }
 }

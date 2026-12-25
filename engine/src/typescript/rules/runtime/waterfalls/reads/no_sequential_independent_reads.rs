@@ -7,6 +7,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::transactions::clients::opener_callback;
 use crate::typescript::rules::transactions::units::WriteOptions;
 use crate::typescript::rules::urls::values::source;
+use std::borrow::Cow;
 
 const RULE: &str = "no-sequential-independent-reads";
 const LOOPS: [&str; 5] = [
@@ -92,7 +93,7 @@ fn independent_runs<'v>(statements: &[Node<'v>], env: &Env<'_, '_, 'v>) -> Vec<V
 fn declared_name(read: &ReadStatement, text: &str) -> String {
     read.id
         .name()
-        .map_or_else(|| source(text, read.id).to_string(), |name| name.into_owned())
+        .map_or_else(|| source(text, read.id).to_string(), Cow::into_owned)
 }
 
 fn message(count: usize, names: &str) -> String {

@@ -4,6 +4,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-falsy-error-check";
 const TRUTHINESS: &str = "`{name}` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.";
@@ -18,7 +19,7 @@ const SCOPES: [&str; 4] = [
 const LOGGERS: [&str; 2] = ["console", "logger"];
 
 fn operator(node: Node) -> Option<String> {
-    node.text("operator").map(|operator| operator.into_owned())
+    node.text("operator").map(Cow::into_owned)
 }
 
 fn is_not(node: Node) -> bool {
@@ -250,7 +251,7 @@ pub fn check(context: &mut Context) {
             }
             "WhileStatement" => check.check_test(node.node("test"), &[node.node("body")]),
             "ConditionalExpression" => {
-                check.check_test(node.node("test"), &[node.node("consequent"), node.node("alternate")])
+                check.check_test(node.node("test"), &[node.node("consequent"), node.node("alternate")]);
             }
             "UnaryExpression" if is_not(node) => check.check_coercion(node),
             "UnaryExpression" if operator(node).as_deref() == Some("typeof") => check.check_typeof(node),

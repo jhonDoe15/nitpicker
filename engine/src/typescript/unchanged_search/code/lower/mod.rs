@@ -82,11 +82,11 @@ impl Builder<'_> {
         self.scoping
             .get_reference(reference)
             .symbol_id()
-            .map(|symbol| symbol.index())
+            .map(oxc_semantic::SymbolId::index)
     }
 
     fn bound(identifier: &BindingIdentifier) -> Option<Symbol> {
-        identifier.symbol_id.get().map(|symbol| symbol.index())
+        identifier.symbol_id.get().map(oxc_semantic::SymbolId::index)
     }
 
     fn name(&mut self, identifier: &IdentifierReference) -> Id {

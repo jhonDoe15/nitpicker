@@ -3,6 +3,7 @@
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
+use std::borrow::Cow;
 
 pub struct Binding {
     pub source: String,
@@ -15,7 +16,7 @@ pub fn property_name(node: Node) -> Option<String> {
     }
     let property = node.node("property")?;
     if !node.flag("computed") && property.is("Identifier") {
-        return property.name().map(|name| name.into_owned());
+        return property.name().map(Cow::into_owned);
     }
     string_literal(Some(property))
 }
@@ -52,7 +53,7 @@ fn require_source(init: Option<Node>) -> Option<String> {
 pub fn key_name(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     string_literal(Some(key))
 }
@@ -97,9 +98,7 @@ pub fn of_definition(definition: &Def) -> Option<Binding> {
             .filter(|imported| node.is("ImportSpecifier") && imported.is("Identifier"));
         return Some(Binding {
             source,
-            name: imported
-                .and_then(|imported| imported.name())
-                .map(|name| name.into_owned()),
+            name: imported.and_then(|imported| imported.name()).map(Cow::into_owned),
         });
     }
     if definition.kind != DefKind::Variable {

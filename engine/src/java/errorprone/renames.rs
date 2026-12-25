@@ -207,10 +207,10 @@ pub fn rename_class(context: &Context, root: Node, class: Node, name_node: Node,
             "scoped_type_identifier" | "scoped_identifier" | "field_access"
         ) && holder.named_child(0) != Some(node);
         if chained {
-            if named_class(context, holder).is_some_and(|(_, found)| found == full) {
-                if let Some(before) = holder.named_child(0) {
-                    fix = select(std::mem::take(&mut fix), holder, before, ".", replacement);
-                }
+            if named_class(context, holder).is_some_and(|(_, found)| found == full)
+                && let Some(before) = holder.named_child(0)
+            {
+                fix = select(std::mem::take(&mut fix), holder, before, ".", replacement);
             }
         } else if ancestor(node, &["import_declaration", "package_declaration"]).is_none()
             && context

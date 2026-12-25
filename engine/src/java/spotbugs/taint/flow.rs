@@ -163,7 +163,7 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
         let cfg = cfg::build(context.file, body, &|_| Vec::new());
         let start = Level::Safe;
         let mut listed = Vec::new();
-        let declared = parameters.map(children).unwrap_or_default();
+        let declared = parameters.map_or_default(children);
         for parameter in declared
             .into_iter()
             .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter" | "identifier"))
@@ -407,13 +407,13 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
         let name = context.text(field);
         match context.resolver.receiver(object) {
             Some(crate::java::types::expr::Receiver::Value(Type::Array(_))) if name == "length" => Value::SAFE,
-            Some(crate::java::types::expr::Receiver::Static(owner))
-            | Some(crate::java::types::expr::Receiver::Value(Type::Class(owner, _))) => {
-                match context.resolver.index.field(&owner, name) {
-                    Some((info, found)) => self.field(&info.name, constant(context, node, found), found.flags, name),
-                    None => Value::UNKNOWN,
-                }
-            }
+            Some(
+                crate::java::types::expr::Receiver::Static(owner)
+                | crate::java::types::expr::Receiver::Value(Type::Class(owner, _)),
+            ) => match context.resolver.index.field(&owner, name) {
+                Some((info, found)) => self.field(&info.name, constant(context, node, found), found.flags, name),
+                None => Value::UNKNOWN,
+            },
             _ => Value::UNKNOWN,
         }
     }
@@ -463,8 +463,7 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
         let context = self.context();
         let operator = node
             .child_by_field_name("operator")
-            .map(|operator| context.text(operator).to_string())
-            .unwrap_or_default();
+            .map_or_default(|operator| context.text(operator).to_string());
         let value = match node.kind() {
             "variable_declarator" => {
                 let value = node
@@ -605,8 +604,7 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
             "field_access" => {
                 let named = left
                     .child_by_field_name("field")
-                    .map(|field| context.text(field).to_string())
-                    .unwrap_or_default();
+                    .map_or_default(|field| context.text(field).to_string());
                 let receiver = left
                     .child_by_field_name("object")
                     .and_then(|object| context.resolver.receiver(object));

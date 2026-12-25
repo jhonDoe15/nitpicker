@@ -81,12 +81,9 @@ fn parameter_name(parameter: Node) -> Option<Name> {
 impl<'v> Members<'v> {
     pub fn of(class: Node<'v>) -> Members<'v> {
         let mut members = Members::default();
-        for declaration in class.node("body").map(|body| body.nodes("body")).unwrap_or_default() {
+        for declaration in class.node("body").map_or_default(|body| body.nodes("body")) {
             if declaration.is("MethodDefinition") && declaration.text("kind").as_deref() == Some("constructor") {
-                let parameters = declaration
-                    .node("value")
-                    .map(|value| value.nodes("params"))
-                    .unwrap_or_default();
+                let parameters = declaration.node("value").map_or_default(|value| value.nodes("params"));
                 for parameter in parameters
                     .into_iter()
                     .filter(|parameter| parameter.is("TSParameterProperty"))

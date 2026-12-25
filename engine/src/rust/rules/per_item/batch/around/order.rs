@@ -38,9 +38,12 @@ pub fn changes_twice(view: &View, around: u32, call: u32) -> bool {
         return false;
     };
     let inserts = own.starts_with("insert into ");
-    let changes = |sql: &String| match inserts {
-        true => sql.starts_with("insert into "),
-        false => sql.starts_with("update ") || sql.starts_with("delete from "),
+    let changes = |sql: &String| {
+        if inserts {
+            sql.starts_with("insert into ")
+        } else {
+            sql.starts_with("update ") || sql.starts_with("delete from ")
+        }
     };
     let others = statements(view, around).into_iter().filter(changes);
     others.filter(|other| sql::table(other) == sql::table(&own)).count() > 1
@@ -83,24 +86,23 @@ pub fn feeds_the_next_pass(view: &View, around: u32, inputs: &[u32]) -> bool {
 }
 
 pub fn inserted_tables(view: &View, around: u32) -> Vec<String> {
-    let inserts = statements(view, around)
-        .into_iter()
-        .filter(|sql| sql.starts_with("insert into "));
-    inserts.filter_map(|sql| sql::table(&sql).map(str::to_string)).collect()
+    tables(view, around, |sql| sql.starts_with("insert into "))
 }
 
 pub fn written_tables(view: &View, around: u32) -> Vec<String> {
-    let writes = statements(view, around)
-        .into_iter()
-        .filter(|sql| !sql.starts_with("select "));
-    writes.filter_map(|sql| sql::table(&sql).map(str::to_string)).collect()
+    tables(view, around, |sql| !sql.starts_with("select "))
 }
 
 pub fn read_tables(view: &View, around: u32) -> Vec<String> {
-    let reads = statements(view, around)
+    tables(view, around, |sql| sql.starts_with("select "))
+}
+
+fn tables(view: &View, around: u32, wanted: impl Fn(&str) -> bool) -> Vec<String> {
+    statements(view, around)
         .into_iter()
-        .filter(|sql| sql.starts_with("select "));
-    reads.filter_map(|sql| sql::table(&sql).map(str::to_string)).collect()
+        .filter(|sql| wanted(sql))
+        .filter_map(|sql| sql::table(&sql).map(str::to_string))
+        .collect()
 }
 
 pub fn written_table(view: &View, call: u32) -> Option<String> {

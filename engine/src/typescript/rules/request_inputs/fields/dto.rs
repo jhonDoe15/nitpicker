@@ -5,6 +5,7 @@ use super::super::bindings::{
 use super::super::tree::{T, Tree, inherited, key_name, name_of};
 use super::{Finding, Kind, Problem, schema_problems};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const MAX_CLASSES: usize = 8;
 const VALIDATOR_PACKAGE: &str = "class-validator";
@@ -217,7 +218,7 @@ fn mapped_sources<'v>(tree: &Tree<'v>, base: T<'v>) -> Mapped<'v> {
     };
     let name = import_of(tree, callee)
         .and_then(|binding| binding.imported)
-        .or_else(|| callee.name().map(|name| name.into_owned()));
+        .or_else(|| callee.name().map(Cow::into_owned));
     let arguments: Vec<Option<T>> = tree.fields(call, "arguments");
     if name.as_deref() == Some("createZodDto") {
         return Mapped {
@@ -251,10 +252,7 @@ fn mapped_sources<'v>(tree: &Tree<'v>, base: T<'v>) -> Mapped<'v> {
 }
 
 fn own_properties<'v>(tree: &Tree<'v>, declaration: Node<'v>) -> Vec<Node<'v>> {
-    let body = declaration
-        .node("body")
-        .map(|body| body.nodes("body"))
-        .unwrap_or_default();
+    let body = declaration.node("body").map_or_default(|body| body.nodes("body"));
     body.into_iter()
         .filter(|member| is_property_declaration(*member) && key_name(tree, *member).is_some())
         .collect()

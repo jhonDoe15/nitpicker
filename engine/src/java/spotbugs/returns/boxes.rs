@@ -201,8 +201,7 @@ pub fn boxes(context: &Context) {
         let kind = BOXES
             .iter()
             .find(|(_, other)| *other == boxed)
-            .map(|(kind, _)| *kind)
-            .unwrap_or_default();
+            .map_or_default(|(kind, _)| *kind);
         if !ends_unboxed(context, value, kind, boxed) {
             return;
         }

@@ -121,14 +121,13 @@ impl FileRule for SilentErrorDrop {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let facts = self
-            .0
-            .lock()
-            .map(|mut facts| std::mem::take(&mut *facts))
-            .unwrap_or_default();
-        let holds = |waiting: &Waiting| match waiting.quiet {
-            true => facts.definitions.loses_nothing(&waiting.target),
-            false => facts.definitions.fails(&waiting.target),
+        let facts = self.0.lock().map_or_default(|mut facts| std::mem::take(&mut *facts));
+        let holds = |waiting: &Waiting| {
+            if waiting.quiet {
+                facts.definitions.loses_nothing(&waiting.target)
+            } else {
+                facts.definitions.fails(&waiting.target)
+            }
         };
         out.extend(
             facts

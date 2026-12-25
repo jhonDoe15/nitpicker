@@ -46,10 +46,9 @@ fn suppressed(context: &Context, node: Node) -> bool {
     NAMES.iter().any(|name| context.suppressed(name, node))
 }
 
-fn annotation_nodes<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
+fn annotation_nodes(declaration: Node<'_>) -> Vec<Node<'_>> {
     modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
         .collect()
@@ -83,8 +82,7 @@ fn names_a_source(context: &Context, method: Node) -> bool {
     {
         let arguments = annotation
             .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+            .map_or_default(named_children);
         if arguments.is_empty() {
             return true;
         }
@@ -137,8 +135,7 @@ fn framework_called(context: &Context, node: Node, written: &str, constructor: b
     web && formals(node).iter().any(|parameter| {
         let kind = parameter
             .child_by_field_name("type")
-            .map(|kind| context.text(kind))
-            .unwrap_or_default();
+            .map_or_default(|kind| context.text(kind));
         matches!(kind.rsplit('.').next(), Some("StaplerRequest" | "StaplerRequest2"))
     })
 }
@@ -196,8 +193,7 @@ fn annotation_string(context: &Context, node: Node) -> Option<String> {
     }
     let named = annotation
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if NAMES_NO_METHOD.contains(&named.rsplit('.').next().unwrap_or_default()) {
         return None;
     }
@@ -239,8 +235,7 @@ fn candidates<'t>(context: &Context, root: Node<'t>) -> Option<Vec<Candidate<'t>
         }
         let written = node
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         let constructor = node.kind().ends_with("constructor_declaration");
         if !effectively_private(node) || (!constructor && written.to_ascii_lowercase().starts_with("unused")) {
             continue;
@@ -410,8 +405,7 @@ fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
             let name = match node.kind() {
                 "method_invocation" => node
                     .child_by_field_name("name")
-                    .map(|name| context.text(name))
-                    .unwrap_or_default(),
+                    .map_or_default(|name| context.text(name)),
                 _ => "<init>",
             };
             let created = node
@@ -428,8 +422,7 @@ fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
             }
             let given = node
                 .child_by_field_name("arguments")
-                .map(named_children)
-                .unwrap_or_default()
+                .map_or_default(named_children)
                 .iter()
                 .filter(|part| !part.kind().ends_with("comment"))
                 .count();
@@ -443,10 +436,7 @@ fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
             match resolved {
                 Some(resolved) => mark(found, &resolved.declaring, name, &resolved.method.parameters),
                 None => {
-                    let given = node
-                        .child_by_field_name("arguments")
-                        .map(named_children)
-                        .unwrap_or_default();
+                    let given = node.child_by_field_name("arguments").map_or_default(named_children);
                     mark_named(
                         found,
                         name,
@@ -474,9 +464,7 @@ fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
                     .functional_method(&target.name())
                     .map(|(_, function)| function.parameters.len())
             });
-            let named = arity
-                .map(|arity| referenced(context, qualifier, name, arity))
-                .unwrap_or_default();
+            let named = arity.map_or_default(|arity| referenced(context, qualifier, name, arity));
             if named.is_empty() {
                 return mark_named(found, name, None);
             }
@@ -528,7 +516,7 @@ fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
 fn owner_of(constructor: Node) -> Option<Node> {
     ancestor(constructor, &TYPES)
 }
-fn members_of<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+fn members_of(class: Node<'_>) -> Vec<Node<'_>> {
     let Some(body) = class.child_by_field_name("body") else {
         return Vec::new();
     };
@@ -554,8 +542,7 @@ fn constructor_count(context: &Context, class: Node) -> usize {
     }
     let components: Vec<String> = class
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .iter()
         .map(|part| written_type(context, *part))
         .collect();
@@ -572,8 +559,7 @@ fn constructor_count(context: &Context, class: Node) -> usize {
 fn written_type(context: &Context, parameter: Node) -> String {
     parameter
         .child_by_field_name("type")
-        .map(|kind| context.text(kind).split_whitespace().collect())
-        .unwrap_or_default()
+        .map_or_default(|kind| context.text(kind).split_whitespace().collect())
 }
 
 fn has_final_field(class: Node) -> bool {
@@ -594,8 +580,7 @@ fn constructor_fix(context: &Context, unused: &[&Candidate]) -> Option<Fix> {
         let last = unused[unused.len() - 1].node;
         let name = class
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         fix = fix.insert(last.end_byte(), format!("private {name}() {{}}"));
         if has_final_field(class) {
             return None;

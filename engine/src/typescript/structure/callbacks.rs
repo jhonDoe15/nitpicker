@@ -99,7 +99,7 @@ impl<'a> Names<'a> {
     }
 }
 
-fn parameters<'a>(callable: Callable<'a>) -> &'a FormalParameters<'a> {
+fn parameters(callable: Callable<'_>) -> &FormalParameters<'_> {
     match callable {
         Callable::Function(function) => &function.params,
         Callable::Arrow(arrow) => &arrow.params,
@@ -122,7 +122,7 @@ struct Surroundings<'a> {
     checked: Vec<&'a TSType<'a>>,
 }
 
-impl<'a> Surroundings<'a> {
+impl Surroundings<'_> {
     /// A variable or property with no type on it takes one from nowhere: its author owns the list.
     fn typed(self) -> Option<Self> {
         (self.declared.is_some() || !self.checked.is_empty()).then_some(self)
@@ -193,7 +193,7 @@ fn argument_of(shape: &Shape, index: u32, methods: &[&str]) -> bool {
         && call
             .callee
             .as_member_expression()
-            .and_then(|callee| callee.static_property_name())
+            .and_then(oxc_ast::ast::MemberExpression::static_property_name)
             .is_some_and(|name| methods.iter().any(|method| name == *method))
 }
 

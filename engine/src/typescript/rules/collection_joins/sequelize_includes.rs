@@ -91,10 +91,8 @@ impl<'s> Joins<'_, '_, 's> {
             format!("{}.{name}", item.prefix)
         };
         let separate = self.option(entry, "separate").is_some_and(is_true);
-        if !separate {
-            if let Some(group) = groups.get_mut(item.group) {
-                group.push((key.clone(), relation.many));
-            }
+        if !separate && let Some(group) = groups.get_mut(item.group) {
+            group.push((key.clone(), relation.many));
         }
         let group = if separate {
             groups.push(Vec::new());

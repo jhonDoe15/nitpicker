@@ -27,10 +27,11 @@ fn one_star(key: &str) -> bool {
 }
 
 pub fn from_map(extensions: u8, name: &str, table: &Json, scope: &Package, imports: bool, state: &State) -> Search {
-    if !name.ends_with('/') && !name.contains('*') {
-        if let Some(target) = table.get(name) {
-            return from_target(extensions, target, "", false, scope, imports, state);
-        }
+    if !name.ends_with('/')
+        && !name.contains('*')
+        && let Some(target) = table.get(name)
+    {
+        return from_target(extensions, target, "", false, scope, imports, state);
     }
     let mut expanding: Vec<&str> = table
         .keys()
