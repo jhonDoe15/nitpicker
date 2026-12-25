@@ -3,7 +3,7 @@ use crate::engine::FileRule;
 use crate::rust::rules::failures::cases::{case, check, check_silent, found};
 
 fn rule() -> Box<dyn FileRule> {
-    Box::new(FailedReadAsEmpty)
+    Box::new(FailedReadAsEmpty::default())
 }
 
 #[test]
