@@ -8,7 +8,11 @@ pub struct SourceFile {
     pub names: Names,
     /// Byte offsets in `text` of each `\n` that stands for a lone `\r` of the file as written.
     pub lone_returns: Vec<usize>,
+    pub patterns: PatternSites,
 }
+
+/// Where the pattern variables of a Java file are, by the scope that holds them, found on first use.
+pub type PatternSites = std::sync::OnceLock<std::collections::HashMap<usize, Vec<(usize, usize)>>>;
 
 /// Names that a language reads other than as written, by byte range: a Java identifier with Unicode escapes.
 #[derive(Default, Clone)]

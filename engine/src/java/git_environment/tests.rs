@@ -10,6 +10,7 @@ fn lines(path: &str, text: &str) -> Vec<usize> {
         tree,
         names: Default::default(),
         lone_returns: Vec::new(),
+        patterns: Default::default(),
     };
     let mut out = Vec::new();
     GitWithInheritedEnvironmentInTest.check(&file, &mut out);

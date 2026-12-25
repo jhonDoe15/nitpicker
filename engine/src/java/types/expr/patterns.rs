@@ -1,9 +1,10 @@
 //! Where the variable a pattern binds is in scope (JLS 6.3.1, 6.3.2): there it hides a field of the same name.
 use super::{Resolver, leaves, unwrap};
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{SourceFile, children, named_children, parent, walk};
 use crate::java::fields::Fields;
 use crate::java::types::completion::{Facts, completes};
 use crate::java::types::model::Type;
+use std::collections::HashMap;
 use std::rc::Rc;
 use tree_sitter::Node;
 
@@ -144,6 +145,38 @@ impl Facts for Resolver<'_> {
     fn leaves_label(&self) -> bool {
         true
     }
+}
+
+const SCOPES: [&str; 5] = ["method_declaration", "constructor_declaration", "class_body", "enum_body", "program"];
+const PATTERNS: [&str; 3] = ["instanceof_expression", "type_pattern", "record_pattern_component"];
+
+/// The pattern nodes whose nearest scope is `scope`, in the order of the text. One walk per file finds them for all
+/// scopes, and a file that writes neither `instanceof` nor `case` has none.
+pub(super) fn sites<'t>(file: &SourceFile, scope: Node<'t>) -> Vec<Node<'t>> {
+    let by_scope = file.patterns.get_or_init(|| {
+        let mut found: HashMap<usize, Vec<(usize, usize)>> = HashMap::new();
+        if !file.text.contains("instanceof") && !file.text.contains("case") {
+            return found;
+        }
+        walk(file.tree.root_node(), |node| {
+            if !PATTERNS.contains(&node.kind()) {
+                return;
+            }
+            let holder = std::iter::successors(parent(node), |above| parent(*above)).find(|above| SCOPES.contains(&above.kind()));
+            if let Some(holder) = holder {
+                found.entry(holder.id()).or_default().push((node.start_byte(), node.end_byte()));
+            }
+        });
+        found
+    });
+    let at = |&(start, end): &(usize, usize)| {
+        let mut node = scope.descendant_for_byte_range(start, end);
+        while let Some(found) = node.filter(|found| !PATTERNS.contains(&found.kind())) {
+            node = parent(found);
+        }
+        node
+    };
+    by_scope.get(&scope.id()).into_iter().flatten().filter_map(at).collect()
 }
 
 /// The name a pattern node binds.

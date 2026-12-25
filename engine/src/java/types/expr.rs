@@ -824,38 +824,31 @@ impl<'a> Resolver<'a> {
                     return Some((node, known));
                 }
                 let mut listed = Vec::new();
-                let own = |candidate: Node| {
-                    let mut at = crate::engine::source::parent(candidate);
-                    while let Some(above) = at.filter(|above| !matches!(above.kind(), "method_declaration" | "constructor_declaration" | "class_body" | "enum_body" | "program")) {
-                        at = crate::engine::source::parent(above);
-                    }
-                    at == Some(node)
-                };
-                crate::engine::source::walk(node, |candidate| match candidate.kind() {
-                    _ if !matches!(candidate.kind(), "instanceof_expression" | "type_pattern" | "record_pattern_component") || !own(candidate) => {}
-                    "instanceof_expression" => {
-                        if let Some(named) = candidate.field("name") {
-                            let written = candidate.field("right").and_then(|kind| self.type_node(kind));
-                            listed.push((candidate.start_byte(), self.file.text_of(named).to_string(), written));
+                for candidate in patterns::sites(self.file, node) {
+                    match candidate.kind() {
+                        "instanceof_expression" => {
+                            if let Some(named) = candidate.field("name") {
+                                let written = candidate.field("right").and_then(|kind| self.type_node(kind));
+                                listed.push((candidate.start_byte(), self.file.text_of(named).to_string(), written));
+                            }
+                        }
+                        "type_pattern" => {
+                            let mut cursor = candidate.walk();
+                            let parts: Vec<Node> = candidate.named_children(&mut cursor).filter(|part| !part.kind().ends_with("comment")).collect();
+                            if let [.., written, named] = parts.as_slice() {
+                                listed.push((candidate.start_byte(), self.file.text_of(*named).to_string(), self.type_node(*written)));
+                            }
+                        }
+                        _ => {
+                            let mut cursor = candidate.walk();
+                            let parts: Vec<Node> = candidate.named_children(&mut cursor).filter(|part| !part.kind().ends_with("comment")).collect();
+                            if let [written, named] = parts.as_slice() {
+                                let kind = if self.file.text_of(*written) == "var" { self.record_component(candidate) } else { self.type_node(*written) };
+                                listed.push((candidate.start_byte(), self.file.text_of(*named).to_string(), kind));
+                            }
                         }
                     }
-                    "type_pattern" => {
-                        let mut cursor = candidate.walk();
-                        let parts: Vec<Node> = candidate.named_children(&mut cursor).filter(|part| !part.kind().ends_with("comment")).collect();
-                        if let [.., written, named] = parts.as_slice() {
-                            listed.push((candidate.start_byte(), self.file.text_of(*named).to_string(), self.type_node(*written)));
-                        }
-                    }
-                    "record_pattern_component" => {
-                        let mut cursor = candidate.walk();
-                        let parts: Vec<Node> = candidate.named_children(&mut cursor).filter(|part| !part.kind().ends_with("comment")).collect();
-                        if let [written, named] = parts.as_slice() {
-                            let kind = if self.file.text_of(*written) == "var" { self.record_component(candidate) } else { self.type_node(*written) };
-                            listed.push((candidate.start_byte(), self.file.text_of(*named).to_string(), kind));
-                        }
-                    }
-                    _ => {}
-                });
+                }
                 let listed = std::rc::Rc::new(listed);
                 self.patterns.borrow_mut().insert(node.id(), listed.clone());
                 return Some((node, listed));

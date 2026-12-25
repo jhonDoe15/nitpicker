@@ -7,7 +7,7 @@ use std::path::Path;
 fn in_package(relative: &str, text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(relative).to_string_lossy().into_owned();
-    SourceFile { path, text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() }
+    SourceFile { path, text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), patterns: Default::default() }
 }
 
 const IMPORTS: &str = r#"

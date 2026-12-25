@@ -5,7 +5,7 @@ use crate::rust::tree::RustTree;
 
 fn file(text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
-    SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() }
+    SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), patterns: Default::default() }
 }
 
 #[test]

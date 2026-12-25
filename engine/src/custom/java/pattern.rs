@@ -119,7 +119,7 @@ pub fn compile(snippet: &str) -> Result<Pat, String> {
     let java = crate::java::Java;
     let tree = crate::engine::runner::parse_text(&text, &java).ok_or("the pattern does not parse")?;
     let names = crate::java::grammar::names::escaped(&text, &tree);
-    let file = crate::engine::source::SourceFile { path: "Pattern.java".into(), text: text.clone(), tree, names, lone_returns: Vec::new() };
+    let file = crate::engine::source::SourceFile { path: "Pattern.java".into(), text: text.clone(), tree, names, lone_returns: Vec::new(), patterns: Default::default() };
     let index = crate::java::types::index::TypeIndex::default();
     let scope = crate::java::types::scope::FileScope::of(&file);
     let resolver = crate::java::types::scope::Resolver::new(&index, &file, &scope);
