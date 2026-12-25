@@ -7,12 +7,8 @@ import { textsOf } from '../../../../../shared/values/readers.mts';
 import { assigned } from '../../kotlin-e2e/test-support/views/assigned.mts';
 import { fakeGradleRun } from '../../test-support/in-process-gradle.mts';
 import { kotlinProjects } from '../test-support/kotlin-project.mts';
-import {
-  kotlinGradleArguments,
-  kotlinStyleFile,
-  resolveKotlinTools,
-} from '../test-support/kotlin-tools-views.mts';
-import type { ToolOptions } from '../test-support/kotlin-tools-views.mts';
+import { kotlinGradleArguments, kotlinStyleFile, resolveKotlinTools } from '../kotlin-tools.mts';
+import type { ToolOptions } from '../typed/kotlin-tool-types.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 
 await loadLanguages(['java']);

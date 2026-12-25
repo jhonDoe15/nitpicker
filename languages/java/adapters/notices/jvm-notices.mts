@@ -8,11 +8,6 @@ import { kotlinRuleAliasNotices } from '../../catalog/kotlin/kotlin-settings.mts
 import { declaredSourceRoots } from './declared-roots.mts';
 import { jvmOutsideRootsNotices } from './outside-roots-notice.mts';
 
-type Notices<Options> = (changedFiles: readonly string[], options: Options) => readonly string[];
-
-const outsideRoots: Notices<object> = jvmOutsideRootsNotices;
-const renamedRuleNotices: (config: unknown) => readonly string[] = kotlinRuleAliasNotices;
-
 function rawConfig(projectRoot: string): unknown {
   const file = path.join(projectRoot, CONFIG_FILE_NAME);
   return existsSync(file) ? parseJson(withoutByteOrderMark(readFileSync(file, 'utf8'))) : {};
@@ -23,10 +18,10 @@ export function jvmNotices(
   headPolicy: unknown,
   projectRoot: string,
 ): ChangeNotices {
-  const renamed = renamedRuleNotices(rawConfig(projectRoot));
+  const renamed = kotlinRuleAliasNotices(rawConfig(projectRoot));
   return (changedFiles) => [
     ...renamed,
-    ...outsideRoots(changedFiles, {
+    ...jvmOutsideRootsNotices(changedFiles, {
       preset: config.preset,
       exclude: fieldOf(headPolicy, 'exclude'),
       declaredRoots: declaredSourceRoots(projectRoot),

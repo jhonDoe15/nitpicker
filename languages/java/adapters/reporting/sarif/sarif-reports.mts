@@ -2,10 +2,7 @@ import { FIXED_SLEEP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import { sourceTextReader } from '../function-locator.mts';
 import { dropEntityAssociations, dropInheritedVersions } from '../../jpa/jpa-source-filters.mts';
-import {
-  ingestSarif as untypedIngestSarif,
-  prepareSarif as untypedPrepareSarif,
-} from '../../../../../shared/ingest/sarif.mts';
+import { ingestSarif, prepareSarif } from '../../../../../shared/ingest/sarif.mts';
 import { withWaitAdvice } from '../../../messages/wait-advice.mts';
 import { dropSleepsInFakes } from '../../../messages/latency-fakes.mts';
 import { withFanOutDetails } from '../../../messages/fan-out/fan-out-details.mts';
@@ -52,7 +49,7 @@ import { withoutClassesWithoutSource } from './spotbugs-sources.mts';
 import { withTracedLogForging } from '../../security/log-forging/log-forging.mts';
 import { withInitCyclesGrouped } from './grouped-findings/init-cycles.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
+import { callUntyped, findingsOf } from '../../typed/java-values.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -70,20 +67,6 @@ type SarifContext = Readonly<Record<string, unknown>> & {
   readonly sourceRoots: readonly string[];
 };
 type IdentityKey = (result: SarifResult) => string | undefined;
-
-const ingestSarif: (
-  log: Fields,
-  options: { readonly tool: string },
-) => { readonly findings: JavaFinding[] } = untypedIngestSarif;
-const prepareSarif: (
-  log: SarifLog,
-  options: {
-    readonly roots: readonly string[];
-    readonly sourceRoots: readonly string[];
-    readonly projectRoot: string;
-    readonly identityKey: IdentityKey;
-  },
-) => SarifLog = untypedPrepareSarif;
 
 const PRINTED_PMD_RULES = new Map([['timeout-abandons-async-task', 'timeout-abandons-operation']]);
 const ALIAS_RULE = 'ForwardingMethodAlias';

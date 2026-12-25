@@ -2,7 +2,7 @@ import {
   coverageMetricFinding,
   uncoveredFinding,
 } from '../../../../shared/ingest/report-records.mts';
-import { reportedPath } from './coverage-paths.mts';
+import { projectPath } from '../type-check.mts';
 import type { FindingsResult, IngestedFinding, IngestOptions } from '../typed/ingest-types.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { isFileTable } from '../typed/coverage-types.mts';
@@ -16,7 +16,7 @@ export function ingestCoverageJson(text: string, options: IngestOptions = {}): F
   }
   const roots = options.roots ?? [undefined];
   const findings = Object.entries<CoverageFileData>(files).flatMap(([file, data]) => {
-    const filePath = reportedPath(file, roots);
+    const filePath = projectPath(file, roots);
     return filePath === undefined ? [] : fileFindings({ tool, path: filePath, data });
   });
   return { findings };

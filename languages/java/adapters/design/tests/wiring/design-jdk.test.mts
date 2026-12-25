@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { javaCommand } from '../../../../maven/programs/java-command.mts';
+import { javaCommand } from '../../../../maven/maven-command.mts';
 import { PATTERN_SWITCH_JDK, toolJava } from '../../producer/design-jdk.mts';
 import { compileDesignProgram } from '../../producer/design-program.mts';
 

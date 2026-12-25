@@ -7,7 +7,7 @@ type DuplicatesContext = ScanContext & {
   readonly env: Readonly<Record<string, string | undefined>>;
 };
 import { DUPLICATES_REPORT } from '../../../../core/tooling/jscpd/run-jscpd.mts';
-import { duplicateFindings } from './typed/shared-views.mts';
+import { duplicateFindings } from '../../../../core/tooling/jscpd/findings/duplicate-findings.mts';
 import {
   readDuplicateClones,
   runDuplicateScan,

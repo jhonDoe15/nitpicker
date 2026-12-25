@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { ingestArchunit } from '../../../ingest/archunit.mts';
+import { publicUserFinder } from './public-users.mts';
 import { exceptionMatcher } from '../../../../../shared/rules/exceptions.mts';
 import { inModule } from '../../../builds/paths/module-path.mts';
 import { isGeneratedSourcePath } from '../../generated/generated-sources.mts';
@@ -86,10 +87,16 @@ export function archunitFindings(context: ReportContext): unknown[] {
         .sort()
     : [];
   const resolvePath = pathResolver(classLocator(context));
+  const publicUser = publicUserFinder(context.projectRoot, (className) =>
+    optionalText(resolvePath(className, undefined)),
+  );
   return archunitReports.flatMap((name) =>
     listOf(
       fieldOf(
-        callUntyped(ingestArchunit, archunitReportText(archunitRoot, name), { resolvePath }),
+        callUntyped(ingestArchunit, archunitReportText(archunitRoot, name), {
+          resolvePath,
+          publicUser,
+        }),
         'findings',
       ),
     ),

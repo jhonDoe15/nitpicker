@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pythonRestatingDocstringRecipe as recipe } from './typed/recipe-views.mts';
-import type { TextEdit } from './typed/recipe-views.mts';
-import type { DocComment } from '../typed/fix-types.mts';
+import { pythonRestatingDocstringRecipe as recipe } from './restating-docstring.mts';
+import type { TextEdit, DocComment } from '../typed/fix-types.mts';
 
 function apply(text: string, comments: DocComment[], inputs: object = {}) {
   const { fixes } = recipe.plan({

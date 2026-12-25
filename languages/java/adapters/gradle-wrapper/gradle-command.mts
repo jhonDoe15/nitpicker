@@ -1,15 +1,9 @@
 import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import {
-  ancestorDirectories as untypedAncestorDirectories,
-  firstFileIn,
-  isFile,
-} from '../../../../shared/filesystem.mts';
+import { ancestorDirectories, firstFileIn, isFile } from '../../../../shared/filesystem.mts';
 import { explainedError } from '../../../../shared/messages/troubleshooting.mts';
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
-
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 
 type SpawnTarget = { readonly command: string; readonly args: string[]; readonly shell: boolean };
 type GradleRequest = {

@@ -1,5 +1,5 @@
 import { lineEndingOf } from '../../../../../core/fix/typed/line-endings.mts';
-import { lineStartOf as untypedLineStartOf } from '../../../../../shared/fix/recipes/doc-comments/restating-comment.mts';
+import { lineStartOf } from '../../../../../shared/fix/recipes/doc-comments/restating-comment.mts';
 import type {
   TextEdit,
   TomlArray,
@@ -10,7 +10,6 @@ import type {
 import { arrayElements } from './toml-scan.mts';
 
 const FOUR_SPACES = '    ';
-const lineStartOf: (text: string, offset: number) => number = untypedLineStartOf;
 
 function endOfLine(text: string, offset: number): number {
   const newline = text.indexOf('\n', offset);

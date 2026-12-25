@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parse } from '../test-support/source-runners.mts';
+import { parseSource } from '../max-value-sums/source/source-file.mts';
 import { caseLookupRule, findCaseLookups } from './case-lookups.mts';
 
 function found(body: string) {
   const text =
     `class Names {\n  boolean use(java.util.Set<String> other, String key) {\n` +
     `${body}\n  }\n}\n`;
-  return findCaseLookups(parse(text, { file: 'Names.java', kotlin: false })).map(
+  return findCaseLookups(parseSource(text, { file: 'Names.java', kotlin: false })).map(
     ({ kind }) => kind,
   );
 }
@@ -51,6 +51,6 @@ describe('a collection declared from another value', () => {
       'class Names {\n  boolean use(String key) { return names.contains(key.toLowerCase()); }\n' +
       '  java.util.Set<String> names = OTHER;\n}\n';
 
-    expect(findCaseLookups(parse(text, { file: 'Names.java', kotlin: false }))).toEqual([]);
+    expect(findCaseLookups(parseSource(text, { file: 'Names.java', kotlin: false }))).toEqual([]);
   });
 });

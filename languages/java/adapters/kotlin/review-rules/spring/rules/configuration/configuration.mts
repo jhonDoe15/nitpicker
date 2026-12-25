@@ -22,7 +22,6 @@ import type {
 } from '../../typed/spring-shapes.mts';
 
 const SECRET_DEFAULT_RULE = 'SpringValueSecretDefault';
-const secretKey: (key: string) => boolean = isSecretKey;
 
 const JVM_KEY = /^(?:java|user|os|file|line|path|javax|jdk|sun|com\.sun|http|https|ftp)\.|^socks/u;
 const SECRET_DEFAULT = /^\$\{([^}:]+):([^}]*)\}$/u;
@@ -128,7 +127,7 @@ function propertyReads(view: SpringView): Reported[] {
 }
 
 function secretFallback(key: string | undefined, value: string | undefined): boolean {
-  return key !== undefined && value !== undefined && secretKey(key) && isFallback(value);
+  return key !== undefined && value !== undefined && isSecretKey(key) && isFallback(value);
 }
 
 function declarationsWithEntries(view: SpringView): { entry: Annotated; owner: string }[] {

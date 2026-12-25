@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { JVM_ANALYZERS, JVM_BUILDS } from '../catalog-rules.mts';
-import { ruleEntry } from '../typed/entry-views.mts';
-import type { RuleEntry } from '../typed/entry-views.mts';
+import { ruleEntry } from '../../../../shared/reference/entry.mts';
+import type { RuleEntry } from '../../../../shared/reference/typed/entry-types.mts';
 import { LINT_ADVICE } from '../../guards/javac-lint.mts';
 import { required } from '../../../../shared/logic/typed/term-parts.mts';
 

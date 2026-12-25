@@ -1,8 +1,9 @@
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
 import { captured } from '../shared/captured.mts';
 import { enclosingBodyKind } from '../shared/body-kind.mts';
-import { closingIndex, enclosingOpen } from '../shared/kotlin-scan.mts';
-import type { KotlinFound, ScannedKotlin, Span } from '../shared/kotlin-scan.mts';
+import { closingIndex, enclosingOpen } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import type { KotlinFound, ScannedKotlin } from '../shared/kotlin-scan.mts';
+import type { Span } from '../../../../adapters/near-duplicates/extract-types.mts';
 import { indicesDown, removalSpan } from '../../shared/spans.mts';
 
 const CLASS_HEAD = /(?<![\w.:])class\s+[A-Za-z_]/gu;

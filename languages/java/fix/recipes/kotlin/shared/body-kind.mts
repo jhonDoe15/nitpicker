@@ -1,4 +1,4 @@
-import { enclosingOpen } from './kotlin-scan.mts';
+import { enclosingOpen } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 
 export type BodyKind = 'type' | 'interface' | 'other';
 

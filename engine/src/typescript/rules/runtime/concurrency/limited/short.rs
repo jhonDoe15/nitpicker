@@ -177,5 +177,6 @@ pub fn is_checked_size<'v>(env: &Env<'_, '_, 'v>, module: Module, collection: No
         parts.is_some_and(|(test, consequent)| exits(consequent) && limits(env, module, test, &list))
     };
     let Some(check) = before.iter().rposition(is_check) else { return false };
-    !before[check + 1..].iter().any(|node| walk(*node, |_| false).into_iter().any(|part| writes(env, part, &list)))
+    let after = before[check].node("alternate").into_iter().chain(before[check + 1..].iter().copied());
+    !after.into_iter().any(|node| walk(node, |_| false).into_iter().any(|part| writes(env, part, &list)))
 }

@@ -15,14 +15,13 @@ import type {
   TypeSources,
 } from '../extract-types.mts';
 import type { PartialRequest } from './partial/partial-types.mts';
+import { collected, outcomeOf } from '../../../../../shared/fix/recipes/extract/outcomes.mts';
+import { lastSegment } from '../../../../../shared/fix/recipes/extract/names.mts';
+import { nearDuplicateMatches } from '../../../../../shared/rules/near-duplicates/near-duplicates.mts';
 import {
-  collected,
-  lastSegment,
-  nearDuplicateMatches,
-  outcomeOf,
   partialCandidates,
   wholeCandidates,
-} from '../jvm-views.mts';
+} from '../../../../../shared/fix/recipes/extract/candidates.mts';
 import { javaUnits } from '../tree/units.mts';
 import { readerFor } from './creation/exceptions/constructors.mts';
 import { crossOutcomes } from './cross/group.mts';

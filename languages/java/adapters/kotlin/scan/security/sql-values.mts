@@ -1,4 +1,4 @@
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { DYNAMIC } from '../../../../../../shared/rules/security/sql-text.mts';
 import { literalAt, splitArguments } from '../kotlin-source.mts';
 import { declaresConstant, typeMemberOf } from '../signatures/type-constants.mts';
@@ -13,8 +13,6 @@ import type {
 } from './sql-types.mts';
 import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
-
-export { templatePieces } from './sql-templates.mts';
 
 const NUMBER = /^-?\d[\d_]*(?:\.\d+)?[LlFfUu]?$/;
 const CONSTANT = /^(?:[A-Za-z_]\w*\.)*[A-Z][A-Z0-9_]*$/;

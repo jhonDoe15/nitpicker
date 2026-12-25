@@ -13,7 +13,7 @@ import type {
   ShapeRequest,
   Site,
 } from '../../extract-types.mts';
-import { nameHoles } from '../../jvm-views.mts';
+import { nameHoles } from '../../../../../../shared/fix/recipes/extract/names.mts';
 import { NO_SHAPE } from '../render.mts';
 import { namedChildren, parentOf, present, required, squashed } from '../syntax.mts';
 import { argumentTypes, declaredTypes, importsOf } from './arg-types.mts';

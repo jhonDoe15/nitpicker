@@ -66,8 +66,8 @@ function consoleSummary(outputRoot: string, verdict: readonly string[]): string 
 
 const ADDED_FINDING = [
   '✖ 1 new enforceable violation',
-  '  fake-quality-analyzer/fixture-rule: Fixture finding',
-  '    src/main/added.ts:1:4',
+  '  src/main/added.ts',
+  '    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]',
 ];
 
 function readSummary(outputRoot: string): unknown {

@@ -2,10 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createIdentityCounter } from '../../../../shared/ingest/report-records.mts';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
-import {
-  sourceFileOf as untypedSourceFileOf,
-  sourceLocator,
-} from '../source-locator/source-locator.mts';
+import { sourceFileOf, sourceLocator } from '../source-locator/source-locator.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import {
   fieldOf,
@@ -22,7 +19,6 @@ import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.
 import { addToGroup } from '../../../../shared/lists/lists.mts';
 import { settledBodies } from '../../builds/build-index/bodies/open-bodies.mts';
 
-type Locator = (packageDirectory: string, fileName: string) => string | undefined;
 type Resolve = (className: string, fileName: string | undefined) => string | undefined;
 type ReadOptions = { resolvePath: Resolve; kotlin?: true | false };
 type Spans = Map<string, { first: number; last: number }[]>;
@@ -34,12 +30,6 @@ type EffectsContext = {
   readonly kotlin: boolean;
   readonly buildIndex?: unknown;
 };
-
-const sourceFileOf: (
-  locate: Locator,
-  className: string,
-  fileName: string | undefined,
-) => string | undefined = untypedSourceFileOf;
 const messageFor: Readonly<Record<string, unknown>> = EFFECTS_MESSAGES;
 
 const EFFECTS_REPORT = 'effects.json';

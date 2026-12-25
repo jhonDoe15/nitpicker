@@ -3,7 +3,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
-import { javaCommand, runJava } from './java-command.mts';
+import { javaCommand } from '../maven-command.mts';
+import { runJava } from './java-command.mts';
 import { cacheDirectory, publishDirectory } from '../maven-tools.mts';
 import { probeJava } from './probe/java-probe-cache.mts';
 

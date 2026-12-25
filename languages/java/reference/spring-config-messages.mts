@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { adviceOf } from './typed/entry-views.mts';
+import { adviceOf } from '../../../shared/reference/build/messages.mts';
 import { readSpringConfigFindings } from '../adapters/spring/java-spring.mts';
 import { SPRING_CONFIG_RULES } from '../catalog/rules/spring-rule-names.mts';
 import { relaxKey } from '../adapters/spring/spring-config-parser.mts';
@@ -9,13 +9,6 @@ import { required } from '../../../shared/logic/typed/term-parts.mts';
 
 type SpringFinding = { rule: string; identity: string; message: string };
 export type SpringForm = { label: string; message: string };
-
-const readFindings: (
-  root: string,
-  options: { sourceRoots: string[]; springClasspath: string[] },
-) => SpringFinding[] = readSpringConfigFindings;
-const springRules: readonly string[] = SPRING_CONFIG_RULES;
-const relaxedKey: (key: string) => string = relaxKey;
 
 const SAMPLE_PROPERTIES = [
   'spring.jpa.open-in-view=true',
@@ -82,7 +75,7 @@ const SAMPLE_CONTROLLER = [
 
 const SAMPLE_KEYS = new Map(
   SAMPLE_PROPERTIES.map((line) => String(line.split('=')[0])).map((key): [string, string] => [
-    relaxedKey(key),
+    relaxKey(key),
     key,
   ]),
 );
@@ -112,7 +105,7 @@ function sampleFindings(): SpringFinding[] {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-reference-spring-'));
   try {
     writeSampleProject(root);
-    return readFindings(root, {
+    return readSpringConfigFindings(root, {
       sourceRoots: ['src/main/java'],
       springClasspath: ['spring-boot-3.5.5.jar', 'hibernate-core-6.6.4.jar', 'classes'].map(
         (entry) => path.join(root, entry),
@@ -126,7 +119,7 @@ function sampleFindings(): SpringFinding[] {
 export function springConfigForms(): Map<string, SpringForm[]> {
   const byRule = Map.groupBy(sampleFindings(), (finding) => finding.rule);
   return new Map(
-    springRules.map((rule): [string, SpringForm[]] => {
+    SPRING_CONFIG_RULES.map((rule): [string, SpringForm[]] => {
       const found = required(byRule.get(rule), `sample Spring project finding of spring/${rule}`);
       const forms = found.map(({ identity, message }) => ({
         label: labelOf(identity),

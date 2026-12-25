@@ -11,13 +11,8 @@ import {
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
 import { validateFacts } from '../../../../../../shared/rules/facts/schema.mts';
 import { validateKotlinOptions } from '../../../../catalog/kotlin/kotlin-exceptions.mts';
-import {
-  bundleOf,
-  callsOf,
-  designFindings,
-  recordedFacts,
-} from './test-support/design-support.mts';
-import { DESIGN_FAILURE_RULE, DESIGN_TOOL } from './kotlin-design.mts';
+import { kotlinDesignBundle, DESIGN_FAILURE_RULE, DESIGN_TOOL } from './kotlin-design.mts';
+import { callsOf, designFindings, recordedFacts } from './test-support/design-support.mts';
 
 const RECORDED = recordedFacts('kotlin-design');
 const RECORDED_PUBLISHED = recordedFacts('kotlin-design-published');
@@ -52,9 +47,9 @@ function failure(message: string) {
 describe('the recorded design facts of the fixture sources', () => {
   it('pass the facts schema as the bundle the rules read', () => {
     expect(() => {
-      validateFacts(bundleOf(RECORDED));
+      validateFacts(kotlinDesignBundle(RECORDED));
     }).not.toThrow();
-    expect(bundleOf(RECORDED).packages).toEqual([]);
+    expect(kotlinDesignBundle(RECORDED).packages).toEqual([]);
   });
 });
 
@@ -180,7 +175,7 @@ describe('the abstract and interface members in the recorded facts', () => {
 describe('the recorded design facts of a published module', () => {
   it('pass the facts schema as the bundle the rules read', () => {
     expect(() => {
-      validateFacts(bundleOf(RECORDED_PUBLISHED));
+      validateFacts(kotlinDesignBundle(RECORDED_PUBLISHED));
     }).not.toThrow();
   });
 
@@ -219,7 +214,7 @@ describe('kotlinDesignFindings', () => {
     expect(findings).toEqual([finding]);
     expect(evaluator.mock.calls).toEqual([
       [
-        bundleOf(RECORDED),
+        kotlinDesignBundle(RECORDED),
         { language: 'kotlin', analyzerName: DESIGN_TOOL, rules: designRulesOf('kotlin'), policy },
       ],
     ]);

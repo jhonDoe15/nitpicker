@@ -6,11 +6,8 @@ import { pythonClassLimitFindings } from '../adapters/size/python-size.mts';
 import { classesReportOf } from '../adapters/size/typed/classes-report-reader.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { createMetrics, pythonUsable, script } from './test-support/metrics-project.mts';
-import {
-  listProductionModules,
-  pythonFileLimitFindings,
-  writeSourceListing,
-} from './typed/metric-views.mts';
+import { listProductionModules, writeSourceListing } from '../adapters/analysis/python-sources.mts';
+import { pythonFileLimitFindings } from '../adapters/analysis/python-structure.mts';
 import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 
 const { directory, cleanup } = createMetrics();

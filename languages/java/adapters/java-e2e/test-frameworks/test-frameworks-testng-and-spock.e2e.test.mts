@@ -2,12 +2,12 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { analyzeJavaSnapshot, MAVEN_FAILURE_RULE } from '../../java-runner.mts';
-import { runMaven as runMavenUntyped } from '../../../maven/maven-command.mts';
+import { runMaven } from '../../../maven/maven-command.mts';
 import { archunitMatcher } from '../../../maven/maven-tests.mts';
 import { requireTestngRun } from '../../../maven/results/maven-test-results.mts';
 import { childrenNamed, parseXml } from '../../../../../shared/ingest/report-records.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
-import { linkSentence as linkSentenceUntyped } from '../../../../../shared/messages/test-support/link-sentence.mts';
+import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
 import { mavenFrameworkFindings } from '../../test-support/maven-framework.mts';
 import {
   ARCHUNIT_FINDING,
@@ -18,13 +18,6 @@ import {
   summary,
   useFrameworkProjects,
 } from '../__tests__/test-frameworks-project.mts';
-
-const runMaven: (options: {
-  projectRoot: string;
-  maven: string | undefined;
-  args: readonly string[];
-}) => unknown = runMavenUntyped;
-const linkSentence: (key: string) => string | undefined = linkSentenceUntyped;
 
 describe.skipIf(!enabled)('Java preset on TestNG and Spock test frameworks', () => {
   const { projectOf, findingsOf } = useFrameworkProjects();

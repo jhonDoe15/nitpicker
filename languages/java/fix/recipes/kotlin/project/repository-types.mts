@@ -1,4 +1,4 @@
-import { escapeRegExp } from '../shared/kotlin-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { projectLines } from '../../../project/project-lines.mts';
 import { captured } from '../shared/captured.mts';
 import { COMMENT_LINE } from '../../../../../../shared/patterns/text-patterns.mts';

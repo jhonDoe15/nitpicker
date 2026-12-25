@@ -1,9 +1,8 @@
-import { DATED, EMPTY_CATCH, FAILING_TEST } from '../test-support/maven-e2e-sources.mts';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
-import { testCasesOf as untypedTestCasesOf } from '../../adapters/test-times/slow-tests.mts';
+import { testCasesOf } from '../../adapters/test-times/slow-tests.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
@@ -13,7 +12,6 @@ const gradleFixture = path.join(
   path.resolve(import.meta.dirname, '..'),
   '../adapters/fixtures/gradle-project',
 );
-const testCasesOf: (xml: string, task: string) => unknown[] = untypedTestCasesOf;
 const temporary: string[] = [];
 const SHAPES = `package demo;
 
@@ -149,9 +147,6 @@ export {
   gradle,
   maven,
   fixtures,
-  DATED,
-  EMPTY_CATCH,
-  FAILING_TEST,
   GUARD,
   GUARD_TEST,
   SHAPES,

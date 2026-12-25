@@ -1,16 +1,12 @@
 import type { Member } from '../../source-facts/java-model.mts';
 import {
-  PARENTHESES as PARENTHESES_UNTYPED,
-  balancedEnd as balancedEndUntyped,
+  PARENTHESES,
+  balancedEnd,
 } from '../../../../../../shared/source-text/brackets/balanced.mts';
 import { statementPrefix } from '../../../../fix/recipes/shared/spans.mts';
 import type { ClassTable, Located } from './class-lineage.mts';
 import { outsideOverloads } from './play-one.mts';
 import { listLength, parameterCount } from './type-text.mts';
-
-export const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
-export const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
-  balancedEndUntyped;
 
 const FIXED = /\b(?:static|private|final)\b/u;
 const FINAL = /\bfinal\b/u;

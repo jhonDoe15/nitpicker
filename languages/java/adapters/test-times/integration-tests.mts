@@ -1,9 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { escapeRegExp } from '../typed/regex-escape.mts';
-import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
+import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import type { Locate } from './typed/locate-type.mts';
-
-const resolveInside: (root: string, relative: string) => string | undefined = untypedResolveInside;
 
 type SourceContext = { readonly locate: Locate; readonly projectRoot: string };
 type TypeSource = { readonly relative: string; readonly file: string };

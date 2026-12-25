@@ -1,4 +1,4 @@
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { isLoggerName, loggerNames } from '../../../../source/loggers.mts';
 import { splitArguments } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';

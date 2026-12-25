@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
-import { writeSources } from '../test-support/views/kotlin-psi-views.mts';
+import { writeSources } from '../../test-support/kotlin/kotlin-psi-program.mts';
 import { assigned } from '../test-support/views/assigned.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 

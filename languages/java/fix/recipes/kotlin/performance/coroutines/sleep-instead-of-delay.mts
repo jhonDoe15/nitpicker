@@ -1,6 +1,11 @@
 import { kotlinRecipe } from '../../shared/kotlin-recipe.mts';
-import { closingIndex, enclosingOpen, splitArguments } from '../../shared/kotlin-scan.mts';
-import type { KotlinFound, ScannedKotlin, Span } from '../../shared/kotlin-scan.mts';
+import {
+  closingIndex,
+  enclosingOpen,
+  splitArguments,
+} from '../../../../../adapters/kotlin/scan/kotlin-source.mts';
+import type { KotlinFound, ScannedKotlin } from '../../shared/kotlin-scan.mts';
+import type { Span } from '../../../../../adapters/near-duplicates/extract-types.mts';
 import { statementPrefix } from '../../../shared/spans.mts';
 import { isLongExpression } from './delay-argument.mts';
 import { delayImport } from './delay-import.mts';

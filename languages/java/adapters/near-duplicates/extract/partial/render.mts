@@ -1,6 +1,10 @@
 import type { Edit } from '../../extract-types.mts';
 import type { PartialPlan } from './partial-types.mts';
-import { dedentedToLeast, indentOf, indentedBy } from '../../jvm-views.mts';
+import {
+  dedentedToLeast,
+  indentOf,
+  indentedBy,
+} from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { present, required } from '../syntax.mts';
 import { replacedText, throwsText } from '../render.mts';
 

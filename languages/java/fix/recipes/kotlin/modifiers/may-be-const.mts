@@ -1,6 +1,10 @@
 import type { FixRecipe } from '../../../../../../core/fix/typed/fix-types.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { braceDepths, enclosingOpen, literalAt } from '../shared/kotlin-scan.mts';
+import {
+  braceDepths,
+  enclosingOpen,
+  literalAt,
+} from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 import type { ScannedKotlin } from '../shared/kotlin-scan.mts';
 
 const VISIBILITY = String.raw`((?:(?:public|private|internal|protected)[ \t]+)?)`;

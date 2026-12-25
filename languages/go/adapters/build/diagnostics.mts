@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { moduleFileText } from '../execution/go-module.mts';
-import { formatAgnosticText, hash, occurrenceCounter } from '../typed/shared-readers.mts';
+import { formatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
+import { hash, occurrenceCounter } from '../../../../shared/rules/finding-parts.mts';
 import type { Diagnostic, FindingRow, SourcePosition } from '../go-types.mts';
 
 const POSITION = /^(.+\.go):(\d+)(?::(\d+))?$/u;

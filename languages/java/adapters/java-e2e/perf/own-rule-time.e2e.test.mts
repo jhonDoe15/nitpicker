@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pmdSafeRulesets } from '../../../builds/rulesets/engine/safe/pmd-safe.mts';
-import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../catalog/java-build.mts';
+import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { benchmarkRun } from '../test-support/perf/benchmark-run.mts';
 import {
   largestShares,
@@ -11,7 +11,6 @@ import {
 } from '../test-support/perf/pmd-benchmark.mts';
 import { syntheticSpringClass } from '../test-support/perf/synthetic-spring-class.mts';
 
-const INIT_SCRIPT: string = INIT_SCRIPT_UNTYPED;
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const GRADLE_DIRECTORY = path.resolve(import.meta.dirname, '../../../gradle');

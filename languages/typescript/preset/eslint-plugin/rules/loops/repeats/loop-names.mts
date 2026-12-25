@@ -30,17 +30,16 @@ function subpatterns(pattern: TSESTree.Node): TSESTree.Node[] {
     .map(({ argument }) => argument);
 }
 
-export function patternNames(pattern: TSESTree.Node): string[] {
-  const names: string[] = [];
-  const pending: TSESTree.Node[] = [pattern];
-  for (const current of pending) {
-    if (current.type === AST_NODE_TYPES.Identifier) {
-      names.push(current.name);
-      continue;
-    }
-    appendAll(pending, subpatterns(current));
+export function patternIdentifiers(pattern: TSESTree.Node): TSESTree.Identifier[] {
+  const patterns: TSESTree.Node[] = [pattern];
+  for (const current of patterns) {
+    appendAll(patterns, subpatterns(current));
   }
-  return names;
+  return patterns.filter((each) => each.type === AST_NODE_TYPES.Identifier);
+}
+
+export function patternNames(pattern: TSESTree.Node): string[] {
+  return patternIdentifiers(pattern).map(({ name }) => name);
 }
 
 function declarationNames(node: Declared): string[] {

@@ -8,7 +8,7 @@ import {
   type FunctionNode,
 } from '../../typed/syntax-views.mts';
 import { isMappedFrom, isSequenceEquality } from './aligned/aligned-lists.mts';
-import { filteredOneSide } from './filtered-lists.mts';
+import { unevenSide } from './filled/uneven-sides.mts';
 import { isDealtFromPool } from './pools/dealt-from-pool.mts';
 import { isPlainPath } from '../support/plain-paths.mts';
 import { countedLoop, indexedLists } from './positional-reads.mts';
@@ -57,7 +57,7 @@ function callbackPairing(
   }
   const receiver = unwrapped(step.member.object);
   for (const other of indexedLists(sourceCode, index.name, step.callback)) {
-    const filtered = filteredOneSide(sourceCode, [receiver, other], call);
+    const filtered = unevenSide(sourceCode, { pair: [receiver, other], indexed: [other] }, call);
     if (filtered !== undefined && isOtherList(sourceCode, call, [receiver, other])) {
       return { node: call, filtered };
     }
@@ -70,7 +70,7 @@ function zipPairing(sourceCode: SourceCode, call: TSESTree.CallExpression): Pair
   if (calleeNameOf(call.callee) !== 'zip' || first === undefined || second === undefined) {
     return undefined;
   }
-  const filtered = filteredOneSide(sourceCode, [first, second], call);
+  const filtered = unevenSide(sourceCode, { pair: [first, second], indexed: [] }, call);
   return filtered === undefined ? undefined : { node: call, filtered };
 }
 
@@ -82,7 +82,11 @@ function loopPairing(sourceCode: SourceCode, loop: TSESTree.ForStatement): Pairi
   const lists = indexedLists(sourceCode, counted.index, loop);
   const filtered = lists
     .flatMap((first, position) =>
-      lists.slice(position + 1).map((second) => filteredOneSide(sourceCode, [first, second], loop)),
+      lists
+        .slice(position + 1)
+        .map((second) =>
+          unevenSide(sourceCode, { pair: [first, second], indexed: [first, second] }, loop),
+        ),
     )
     .find((side) => side !== undefined);
   return filtered === undefined ? undefined : { node: loop, filtered };
@@ -98,7 +102,7 @@ export const rule: TSESLint.RuleModule<'filteredPairing'> = {
     schema: [],
     messages: {
       filteredPairing:
-        '`{{filtered}}` is filtered before it is paired by position with another list that was not filtered the same way, so after the first dropped entry the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for the dropped entries.',
+        '`{{filtered}}` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out.',
     },
   },
   create(context) {

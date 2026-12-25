@@ -1,8 +1,5 @@
 import { describeBodyCases } from '../body-cases/test-support/body-cases.mts';
-import type { Check, Ruled } from '../typed/typed-scan.mts';
-import { hostPortSplits as untypedHostPortSplits } from './host-splits.mts';
-
-const hostPortSplits: Check<Ruled> = untypedHostPortSplits;
+import { hostPortSplits } from './host-splits.mts';
 
 describeBodyCases({
   title: 'hostPortSplits',

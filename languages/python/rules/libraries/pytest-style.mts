@@ -1,5 +1,5 @@
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { projectFilePaths } from './typed/file-views.mts';
+import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import {
   isTable,
   readProjectFile,

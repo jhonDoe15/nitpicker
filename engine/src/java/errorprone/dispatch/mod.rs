@@ -14,6 +14,12 @@ pub const METHOD: &[&str] = &["method_declaration"];
 pub const BINARY: &[&str] = &["binary_expression"];
 pub const CREATION: &[&str] = &["object_creation_expression"];
 
+#[cfg(test)]
+thread_local! {
+    /// How many tables this thread built.
+    pub static TABLES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub struct Dispatch {
     by_kind: Vec<Vec<usize>>,
     unknown: Vec<usize>,
@@ -21,6 +27,8 @@ pub struct Dispatch {
 
 impl Dispatch {
     pub fn of<'a>(kinds: impl Iterator<Item = &'a [&'a str]> + Clone) -> Dispatch {
+        #[cfg(test)]
+        TABLES.set(TABLES.get() + 1);
         let java: Language = tree_sitter_java::LANGUAGE.into();
         let reading = |kind: &str| -> Vec<usize> {
             let checks = kinds.clone().enumerate();

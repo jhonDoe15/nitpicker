@@ -1,4 +1,5 @@
 fn analyze-string/2
+fn boolean/1
 fn codepoints-to-string/1
 fn concat/2
 fn concat/3

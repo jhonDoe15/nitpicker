@@ -1,6 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import type { AlignState, Attempt, Occurrence, Pair, ValueHole } from '../../../extract-types.mts';
-import { bindPair } from '../../../jvm-views.mts';
+import { bindPair } from '../../../../../../../shared/fix/recipes/extract/bijection.mts';
 import {
   ancestorsWithin,
   childrenStep,

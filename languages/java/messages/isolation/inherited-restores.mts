@@ -6,7 +6,7 @@ import {
   pathInside,
   readJavaSource,
 } from '../../adapters/review-rules/java-sources.mts';
-import { escapeRegExp } from '../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { dropClearedPmdFindings } from './cleared-findings.mts';
 
 type RestoreFinding = {

@@ -1,6 +1,6 @@
 import { hasNonNullExtremes } from '../../project/kotlin-version.mts';
 import { kotlinRecipe } from '../../shared/kotlin-recipe.mts';
-import { closingIndex } from '../../shared/kotlin-scan.mts';
+import { closingIndex } from '../../../../../adapters/kotlin/scan/kotlin-source.mts';
 import type { KotlinFound, ScannedKotlin } from '../../shared/kotlin-scan.mts';
 import { captured } from '../../shared/captured.mts';
 

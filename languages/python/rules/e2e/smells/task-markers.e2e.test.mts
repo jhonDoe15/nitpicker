@@ -2,10 +2,6 @@ import { expect, it } from 'vitest';
 import { taskMarkerCases } from '../../../../../shared/naming/test-support/task-marker-cases.mts';
 import { useScripts } from '../../test-support/python-rule-scripts.mts';
 
-const markerCases: (
-  engine: string,
-  reported: boolean,
-) => readonly { name: string; text: string; reported: boolean }[] = taskMarkerCases;
 const { verdicts, itOutcomes, describeRules } = useScripts({
   enabled: process.env['NITPICKER_PYTHON_E2E'] === '1',
 });
@@ -27,7 +23,7 @@ const reported = (found: readonly string[] = []) =>
 
 describeRules('todo-without-issue', () => {
   it.each(Object.entries(FORMS))('judges the shared marker cases in a %s', (_form, wrap) => {
-    const rows = [...markerCases('python', true), ...markerCases('python', false)];
+    const rows = [...taskMarkerCases('python', true), ...taskMarkerCases('python', false)];
     const found = verdicts(Object.fromEntries(rows.map((row) => [row.name, wrap(row.text)])));
     const actual = Object.fromEntries(rows.map((row) => [row.name, reported(found[row.name])]));
     const expected = Object.fromEntries(rows.map((row) => [row.name, row.reported]));

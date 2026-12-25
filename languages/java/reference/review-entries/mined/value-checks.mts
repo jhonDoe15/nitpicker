@@ -1,4 +1,4 @@
-import type { RuleEntry } from '../../typed/entry-views.mts';
+import type { RuleEntry } from '../../../../../shared/reference/typed/entry-types.mts';
 import { pmdGuideEntry } from '../../catalog-rules.mts';
 import { VALUE_CHECKS } from '../../../adapters/review-rules/value-checks/value-checks.mts';
 import { VALUE_CHECK_TEXTS } from './value-check-texts.mts';

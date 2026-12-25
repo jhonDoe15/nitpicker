@@ -1,16 +1,6 @@
 import path from 'node:path';
-import { featureFaceMatcher as matcherUntyped } from '../../spring-arch/contract-types.mts';
-
-export type { ArchFinding, ArchViolation } from '../../spring-arch/spring-arch-types.mts';
 
 export type ArchResolve = (className: string, fileName?: string) => string | undefined;
-
-export const featureFaceMatcher: (options: {
-  layout: { featureRoots?: string[] };
-  modulePath: string;
-}) => (file: string) => boolean = matcherUntyped;
-
-export { readSpringArchFindings } from '../../spring-arch/spring-arch.mts';
 
 export const SPRING_ARCH_FIXTURE = path.join(
   path.resolve(import.meta.dirname, '..'),

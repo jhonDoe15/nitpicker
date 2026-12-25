@@ -2,16 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { scanKotlinSource, type Scanned } from '../typed/typed-scan.mts';
+import { scanKotlinSource } from '../kotlin-source.mts';
 import { withFrameworkAllowances } from '../framework-allowances.mts';
-import {
-  hasCallbackAnnotation as untypedHasCallbackAnnotation,
-  UNUSED_PARAMETER_RULE as UNTYPED_UNUSED_PARAMETER_RULE,
-} from './declaration-header.mts';
-
-const UNUSED_PARAMETER_RULE: string = UNTYPED_UNUSED_PARAMETER_RULE;
-const hasCallbackAnnotation: (scanned: Scanned, line: number) => boolean =
-  untypedHasCallbackAnnotation;
+import { hasCallbackAnnotation, UNUSED_PARAMETER_RULE } from './declaration-header.mts';
 
 function skipped(source: string, line: number) {
   return hasCallbackAnnotation(scanKotlinSource(source), line);
