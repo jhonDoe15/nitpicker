@@ -1,4 +1,4 @@
-use super::{Home, Lookup, Model, Place, holder, module_holder, segments};
+use super::{Cache, Home, Located, Lookup, Model, Place, holder, module_holder, segments};
 use crate::engine::source::{SourceFile, parent};
 use crate::rust::crates::{manifest, normal, scope};
 use std::path::{Path, PathBuf};
@@ -88,9 +88,10 @@ fn declared_at(home: &Home, path: &[String]) -> Option<Standing> {
 
 impl<'f> Model<'f> {
     pub(in crate::rust) fn laid_out(file: &'f SourceFile) -> Model<'f> {
-        let path = normal(Path::new(&file.path));
-        let package = manifest::of(&path).or_else(|| manifest::assumed(&path));
-        Model::in_package(file, package, Rc::default())
+        let package = |path: &Path| manifest::of(path).or_else(|| manifest::assumed(path));
+        let cache = Cache::default();
+        let _ = cache.located.set(Rc::new(Located::of(Path::new(&file.path), package)));
+        Model::with_cache(file, Rc::new(cache))
     }
 
     pub(in crate::rust) fn standing(&self, node: Node<'f>, written: &str) -> Option<Standing> {
@@ -145,7 +146,7 @@ impl<'f> Model<'f> {
     fn outside_the_tree(&self, node: Node<'f>, path: &[String]) -> Option<Standing> {
         let (name, rest) = path.split_first()?;
         let (module, within) = self.modules_around(node)?;
-        if self.home.is_some() || !self.lexical(module).items.contains(name) {
+        if self.located.home.is_some() || !self.lexical(module).items.contains(name) {
             return None;
         }
         let file = normal(Path::new(&self.file.path));
