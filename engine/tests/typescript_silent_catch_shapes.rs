@@ -69,6 +69,26 @@ fn rarer_shapes_are_judged_like_the_common_ones() {
     assert_marked("branches.ts");
 }
 
+/// A `get...` call that is returned or awaited asks a second source, unless it only reads a field or a constant. Ending
+/// another object's connection or request, and calling what throws, handle the failure too.
+#[test]
+fn a_getter_that_asks_again_and_a_recovery_on_another_object_are_silent() {
+    assert_marked("second-source.ts");
+}
+
+/// A loop that runs until the last statement of the `try` flips its flag tries again. A loop that serves on, one the
+/// catch leaves and one whose flag never flips lose the failure.
+#[test]
+fn a_loop_that_tries_again_until_it_succeeds_is_silent() {
+    assert_marked("retry-loops.ts");
+}
+
+/// A constant named for a failure is a failure result. One that says there was none is a default.
+#[test]
+fn a_returned_failure_constant_is_silent() {
+    assert_marked("failure-constants.ts");
+}
+
 /// The caught value may go through locals, conversions and checks of its shape: when all of it ends in a log, it is
 /// swallowed. Returned, stored, sent on or told apart by kind, it is not.
 #[test]

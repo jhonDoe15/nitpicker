@@ -140,6 +140,9 @@
               "maxControlNesting": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "fixedByType": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false

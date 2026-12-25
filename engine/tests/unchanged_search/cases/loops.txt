@@ -1,0 +1,277 @@
+=== every_kind_of_loop
+--- use.ts
+import { below, type Graph } from './graph';
+export function inside(graph: Graph, root: string) {
+  const ids: string[] = [];
+  for (const item of graph.items) if («below(graph, root).has(item.id)) ids.push(item.id); //~ below
+  for (let at = 0; at < graph.items.length; at++) {
+    if («below(graph, root).has(graph.items[at].id)) ids.push(graph.items[at].id); //~ below
+  }
+  const left = [...graph.items];
+  while (left.length > 0) {
+    const item = left.pop();
+    if (item && «below(graph, root).has(item.id)) ids.push(item.id); //~ below
+  }
+  return ids;
+}
+export function named(graph: Graph, root: string, titles: Record<string, string>) {
+  const found: string[] = [];
+  for (const id in titles) if («below(graph, root).has(id)) found.push(titles[id]); //~ below
+  return found;
+}
+=== every_list_method_that_runs_its_callback_for_each_element
+--- use.ts
+import { below, type Graph } from './graph';
+export const uses = (graph: Graph, root: string) => [
+  graph.items.some((item) => «below(graph, root).has(item.id)), //~ below
+  graph.items.every((item) => «below(graph, root).has(item.id)), //~ below
+  graph.items.find((item) => «below(graph, root).has(item.id)), //~ below
+  graph.items.flatMap((item) => («below(graph, root).has(item.id) ? [item] : [])), //~ below
+  graph.items.reduce((sum, item) => sum + («below(graph, root).has(item.id) ? 1 : 0), 0), //~ below
+  [...graph.items].sort((a, b) => Number(«below(graph, root).has(a.id)) - b.children.length), //~ below
+];
+=== the_test_of_a_loop_is_worked_out_on_every_turn
+--- use.ts
+import { below, type Graph } from './graph';
+export function numbered(graph: Graph, root: string) {
+  const names: string[] = [];
+  for (let at = 0; at < «below(graph, root).size; at++) names.push(`step ${at}`); //~ below
+  return names;
+}
+export function filled(graph: Graph, root: string, names: string[]) {
+  const all = [...names];
+  while (all.length < «below(graph, root).size) all.push(''); //~ below
+  return all;
+}
+=== rows_of_a_component
+--- tree.tsx
+import { below, type Graph } from './graph';
+export const Tree = ({ graph, selected }: { graph: Graph; selected: string }) => (
+  <ul>
+    {graph.items.map((item) => (
+      <li key={item.id} className={«below(graph, selected).has(item.id) ? 'inside' : ''}> //~ below
+        {item.title}
+      </li>
+    ))}
+  </ul>
+);
+=== the_same_answer_only_in_the_inner_loop
+--- use.ts
+import { below, type Graph } from './graph';
+export const empty = (graph: Graph) =>
+  graph.items.filter(
+    (group) => !graph.items.some((item) => «below(graph, group.id).has(item.id) && item.kind === 'task'), //~ below
+  );
+=== the_same_answer_in_both_loops_is_one_finding
+--- use.ts
+import { below, type Graph } from './graph';
+export function pairs(graph: Graph, root: string) {
+  let pairs = 0;
+  for (const item of graph.items) {
+    for (const child of item.children) if («below(graph, root).has(child.id)) pairs++; //~ below
+  }
+  return pairs;
+}
+=== a_filter_before_the_call_leaves_many_turns
+--- use.ts
+import { below, type Graph } from './graph';
+export function tasks(graph: Graph, root: string, kind: string) {
+  const ids: string[] = [];
+  for (const item of graph.items) {
+    if (item.kind !== kind) continue;
+    if (item.parentId === root && «below(graph, root).has(item.id)) ids.push(item.id); //~ below
+  }
+  return ids;
+}
+=== a_loop_that_stops_at_the_answer_still_asks_until_then
+--- use.ts
+import { below, type Graph } from './graph';
+export function firstOutside(graph: Graph, root: string) {
+  for (const item of graph.items) {
+    if (!«below(graph, root).has(item.id)) return item; //~ below
+  }
+  return undefined;
+}
+=== a_call_outside_the_loop_or_in_its_head_runs_once
+--- use.ts
+import { below, type Graph } from './graph';
+export function titles(graph: Graph, root: string) {
+  const inside = below(graph, root);
+  const names = graph.items.filter((item) => inside.has(item.id)).map((item) => item.title);
+  for (const id of below(graph, root)) names.push(id);
+  for (let at = below(graph, root).size; at > 0; at--) names.push('');
+  below(graph, root).forEach((id) => names.push(id));
+  [...below(graph, root)].map((id) => names.push(id));
+  return names;
+}
+=== a_function_made_in_the_loop_runs_later
+--- tree.tsx
+import { below, type Graph } from './graph';
+type Props = { graph: Graph; root: string; onOpen: (count: number) => void };
+export const Tree = ({ graph, root, onOpen }: Props) => (
+  <ul>
+    {graph.items.map((item) => (
+      <li key={item.id} onClick={() => onOpen(below(graph, root).size)}>{item.title}</li>
+    ))}
+  </ul>
+);
+export const actions = (graph: Graph, root: string) =>
+  graph.items.map((item) => ({ id: item.id, count: () => below(graph, root).size }));
+=== a_method_called_map_on_something_that_is_no_list
+--- use.ts
+import { map, type Observable } from 'rxjs';
+import type { Result } from 'neverthrow';
+import { below, type Graph, type Item } from './graph';
+export const sizes = (graph: Graph, root: string, found: Result<Item, Error>, clicks: Observable<Item>) => [
+  found.map((item) => below(graph, root).has(item.id)),
+  clicks.pipe(map((item: Item) => below(graph, root).has(item.id))),
+];
+=== the_loop_ends_after_the_call
+--- use.ts
+import { below, type Graph } from './graph';
+export function sizeOfFirst(graph: Graph, root: string, kind: string) {
+  for (const item of graph.items) {
+    if (item.kind === kind) return below(graph, root).size;
+  }
+  return 0;
+}
+export function firstSize(graph: Graph, root: string, kind: string) {
+  let size = 0;
+  for (const item of graph.items) {
+    if (item.kind === kind) {
+      size = below(graph, root).size;
+      break;
+    }
+  }
+  return size;
+}
+export function check(graph: Graph, root: string) {
+  for (const item of graph.items) {
+    if (item.title === '') throw new Error(`${item.id} has no title, ${below(graph, root).size} below the root`);
+  }
+}
+=== only_one_element_gets_to_the_call
+--- use.ts
+import { below, type Graph, type Item } from './graph';
+export const renamed = (graph: Graph, root: string, wanted: string) =>
+  graph.items.map((item, index) => {
+    if (index === 0) return { ...item, title: `${below(graph, root).size}` };
+    if (item.id !== wanted) return item;
+    return { ...item, title: `${below(graph, root).size} below` };
+  });
+export const isShown = (graph: Graph, root: string, wanted: string) =>
+  graph.items.filter((item) => item.id !== wanted || below(graph, root).size > 0);
+export function differs(before: Item, after: Item, graph: Graph, root: string) {
+  return Object.keys(before).some((key) => {
+    switch (key) {
+      case 'children':
+        return below(graph, root).size !== after.children.length;
+      default:
+        return false;
+    }
+  });
+}
+=== the_answer_is_kept_from_the_first_turn
+--- use.ts
+import { below, type Graph } from './graph';
+export function once(graph: Graph, root: string) {
+  let first: Set<string> | undefined;
+  let second: Set<string> | undefined;
+  let third: Set<string> | null = null;
+  const kept = new Map<string, Set<string>>();
+  return graph.items.filter((item) => {
+    first ??= below(graph, root);
+    if (!second) second = below(graph, root);
+    if (third === null) {
+      third = below(graph, root);
+    }
+    if (!kept.has(root)) kept.set(root, below(graph, root));
+    const inside = kept.get(root) ?? below(graph, root);
+    return first.has(item.id) && second.has(item.id) && third.has(item.id) && inside.has(item.id);
+  });
+}
+=== an_endless_loop_does_not_say_how_often_it_turns
+--- use.ts
+import { below, type Graph } from './graph';
+export function settle(graph: Graph, root: string, step: (size: number) => boolean) {
+  while (true) {
+    if (step(below(graph, root).size)) return;
+  }
+}
+=== callbacks_with_a_body
+--- use.ts
+import { below, type Graph } from './graph';
+export function inside(graph: Graph, root: string) {
+  const ids: string[] = [];
+  graph.items.forEach((item) => {
+    if («below(graph, root).has(item.id)) ids.push(item.id); //~ below
+  });
+  const sizes = graph.items.map((item) => {
+    return item.children.length / «below(graph, root).size; //~ below
+  });
+  return { ids, sizes };
+}
+=== other_ways_to_let_one_element_through
+--- list.tsx
+import { below, type Graph } from './graph';
+type Row = { name: string; slug: string };
+type Props = { graph: Graph; rows: Row[]; selected: string };
+export const List = ({ graph, rows, selected }: Props) => (
+  <ul>
+    {graph.items.map((item) => {
+      const isSelected = item.id === selected;
+      return <li key={item.id}>{isSelected ? below(graph, selected).size : item.title}</li>;
+    })}
+    {rows.map((row) => <li key={row.slug}>{row.name === selected && below(graph, selected).size}</li>)}
+    {graph.items.filter((item) => item.id === selected).map((item) => (
+      <li key={item.id}>{below(graph, selected).size}</li>
+    ))}
+  </ul>
+);
+export function first(graph: Graph, root: string) {
+  let isFirst = true;
+  let size = 0;
+  for (const item of graph.items) {
+    if (isFirst) {
+      isFirst = false;
+      size = below(graph, root).size;
+    }
+    size += item.children.length;
+  }
+  return size;
+}
+=== each_loop_around_the_call_is_judged_alone
+--- use.ts
+import { below, type Graph } from './graph';
+const KINDS = ['task', 'note'];
+export function fixedInside(graph: Graph) {
+  let sum = 0;
+  for (const item of graph.items) for (const kind of KINDS) sum += kind.length * below(graph, item.id).size;
+  return sum;
+}
+export function fixedOutside(graph: Graph, root: string) {
+  const ids: string[] = [];
+  for (const kind of KINDS) {
+    for (const item of graph.items) if («below(graph, root).has(item.id)) ids.push(kind + item.id); //~ below
+  }
+  return ids;
+}
+export function endsInside(graph: Graph, root: string) {
+  let sum = 0;
+  for (const item of graph.items) {
+    for (const child of item.children) {
+      sum += child.title.length / «below(graph, root).size; //~ below
+      break;
+    }
+  }
+  return sum;
+}
+export async function waitsOutside(graph: Graph, root: string, save: (ids: string[]) => Promise<void>) {
+  for (const item of graph.items) {
+    await save(item.children.map((child) => child.id).filter((id) => «below(graph, root).has(id))); //~ below
+  }
+}
+export const openInside = (graph: Graph, open: string) =>
+  graph.items.map((item) =>
+    item.id === open ? item.children.filter((child) => «below(graph, open).has(child.id)).length : 0, //~ below
+  );

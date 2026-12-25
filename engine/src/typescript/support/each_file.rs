@@ -10,13 +10,25 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub struct Check {
+/// What a finding says, and what else is known about it.
+pub struct Told {
+    pub message: String,
+    pub data: Map<String, Value>,
+}
+
+impl From<String> for Told {
+    fn from(message: String) -> Told {
+        Told { message, data: Map::new() }
+    }
+}
+
+pub struct Check<M> {
     /// The check looks at files with this path.
     pub considered: fn(&str) -> bool,
     /// The text holds something to look at, so the file is worth parsing.
     pub concerned: fn(&str) -> bool,
     /// The messages, by where they start, unless there are too many components to read.
-    pub found: fn(&ParsedFile) -> Option<BTreeMap<u32, String>>,
+    pub found: fn(&ParsedFile) -> Option<BTreeMap<u32, M>>,
 }
 
 pub fn has_extension(relative: &str, known: &[&str]) -> bool {
@@ -24,16 +36,22 @@ pub fn has_extension(relative: &str, known: &[&str]) -> bool {
     extension.is_some_and(|extension| known.contains(&extension))
 }
 
-fn findings(command: &str, relative: &str, parsed: &ParsedFile, check: &Check) -> Option<Vec<Value>> {
+fn findings<M: Into<Told>>(command: &str, relative: &str, parsed: &ParsedFile, check: &Check<M>) -> Option<Vec<Value>> {
     let rows = (check.found)(parsed)?.into_iter().map(|(start, message)| {
         let column = parsed.lines.column_utf16(parsed.text, start) as usize + 1;
         let at = (parsed.lines.line(start) as usize, column);
-        report::finding(relative, command, at, None, &message, Map::new())
+        let Told { message, data } = message.into();
+        report::finding(relative, command, at, None, &message, data)
     });
     Some(rows.collect())
 }
 
-fn read(command: &'static str, project: &Path, relative: &str, check: &Check) -> Result<Vec<Value>, Value> {
+fn read<M: Into<Told>>(
+    command: &'static str,
+    project: &Path,
+    relative: &str,
+    check: &Check<M>,
+) -> Result<Vec<Value>, Value> {
     let lost = |detail: &str| report::fact_hand_back(relative, Reason::Unparsed, Some(detail));
     if !crate::context::command::inside(relative) {
         return Err(lost("outside the project"));
@@ -58,7 +76,7 @@ fn read(command: &'static str, project: &Path, relative: &str, check: &Check) ->
 }
 
 /// Answers `<command>` for a check that reads one file at a time.
-pub fn each_file(command: &'static str, args: &[String], check: Check) {
+pub fn each_file<M: Into<Told>>(command: &'static str, args: &[String], check: Check<M>) {
     let ListedProject { out, project, names } =
         ListedProject::read(command, args, |name| (check.considered)(name) && !is_test(name));
     let read: Vec<_> = names.par_iter().map(|name| read(command, &project, name, &check)).collect();

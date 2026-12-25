@@ -34,6 +34,13 @@ function frameworkClassSelector({ react, nest }: FrameworkScope): Selector {
   };
 }
 
+const otherJumps = ':matches(ThrowStatement, ContinueStatement, BreakStatement)';
+
+const bindings =
+  ":matches(VariableDeclaration[kind!='var'], ClassDeclaration, FunctionDeclaration, TSTypeAliasDeclaration, TSInterfaceDeclaration, TSEnumDeclaration)";
+
+const removableElse = `IfStatement[alternate]:not(IfStatement > IfStatement.alternate):not(:has(> BlockStatement.alternate:has(> ${bindings})))`;
+
 const declarationSelectors = [
   {
     selector: 'TSEnumDeclaration',
@@ -57,14 +64,24 @@ const declarationSelectors = [
       'Declare named functions with the `function` keyword (`function name() {}`), not a function expression assigned to a variable.',
   },
   {
-    selector: 'IfStatement[alternate] > BlockStatement.consequent > ReturnStatement:last-child',
+    selector: `${removableElse} > BlockStatement.consequent > ReturnStatement:last-child`,
     message:
       'Return early instead of using `else` after `return`: remove the `else` and put the remaining code after the `if` block.',
   },
   {
-    selector: 'IfStatement[alternate] > ReturnStatement.consequent',
+    selector: `${removableElse} > ReturnStatement.consequent`,
     message:
       'Return early instead of using `else` after `return`: remove the `else` and put the remaining code after the `if` statement.',
+  },
+  {
+    selector: `${removableElse} > BlockStatement.consequent > ${otherJumps}:last-child`,
+    message:
+      'Leave early instead of using `else` after `throw`, `continue` or `break`: remove the `else` and put the remaining code after the `if` block.',
+  },
+  {
+    selector: `${removableElse} > ${otherJumps}.consequent`,
+    message:
+      'Leave early instead of using `else` after `throw`, `continue` or `break`: remove the `else` and put the remaining code after the `if` statement.',
   },
   {
     selector: 'ConditionalExpression > ConditionalExpression',
