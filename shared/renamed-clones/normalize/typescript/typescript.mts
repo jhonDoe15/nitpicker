@@ -246,7 +246,7 @@ function applyEdits(text: string, edits: Edit[]): string {
 export function normalizeTypescript(
   text: string,
   fileName: string,
-  { ts, dropsRows = false }: { readonly ts: typeof TypeScript; readonly dropsRows?: boolean },
+  { ts, dropsRows }: { readonly ts: typeof TypeScript; readonly dropsRows: boolean },
 ): string {
   const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, dropsRows);
   const context = createContext(ts, source, dropsRows);

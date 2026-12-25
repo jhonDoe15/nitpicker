@@ -19,7 +19,10 @@ export function normalizeSource({
       if (typescript === undefined) {
         throw new TypeError('Normalizing typescript needs the typescript api');
       }
-      return normalizeTypescript(text, path.basename(fileName), { ts: typescript });
+      return normalizeTypescript(text, path.basename(fileName), {
+        ts: typescript,
+        dropsRows: false,
+      });
     case 'python':
     case 'kotlin':
     case 'java':

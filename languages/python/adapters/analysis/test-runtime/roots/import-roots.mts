@@ -60,17 +60,19 @@ function rootedStatement(
   single: ImportStatement,
   { beside, added, known }: ImportRoots,
 ): ImportStatement {
-  const reaches = (statement: ImportStatement, prefix = '') =>
-    importedModules(entry, statement, known).some(
-      (target) => target?.startsWith(prefix === '' ? prefix : `${prefix}.`) === true,
+  function reaches(statement: ImportStatement, start: string): boolean {
+    return importedModules(entry, statement, known).some(
+      (target) => target?.startsWith(start) === true,
     );
-  const found = (prefixes: readonly string[]) =>
-    prefixes
-      .map((prefix) => ({ prefix, statement: underPrefix(single, prefix) }))
-      .find(({ prefix, statement }) => reaches(statement, prefix))?.statement;
+  }
+  function found(prefixes: readonly string[]): ImportStatement | undefined {
+    return prefixes
+      .map((prefix) => ({ start: `${prefix}.`, statement: underPrefix(single, prefix) }))
+      .find(({ start, statement }) => reaches(statement, start))?.statement;
+  }
   return (
     found(beside === undefined ? [] : [beside]) ??
-    (reaches(single) ? single : (found(added) ?? single))
+    (reaches(single, '') ? single : (found(added) ?? single))
   );
 }
 
@@ -121,11 +123,14 @@ export function namedEdges({
 }): FileEdge[] {
   const known = new Set(entries.map(({ module }) => module));
   const added = addedPrefixes(entries, literals);
-  const targetOf = (name: string) =>
-    longestKnownPrefix(name, known) ??
-    added
-      .map((prefix) => ({ prefix, target: longestKnownPrefix(`${prefix}.${name}`, known) }))
-      .find(({ prefix, target }) => target?.startsWith(`${prefix}.`) === true)?.target;
+  function targetOf(name: string): string | undefined {
+    return (
+      longestKnownPrefix(name, known) ??
+      added
+        .map((prefix) => ({ prefix, target: longestKnownPrefix(`${prefix}.${name}`, known) }))
+        .find(({ prefix, target }) => target?.startsWith(`${prefix}.`) === true)?.target
+    );
+  }
   return others.flatMap(({ file, module }) =>
     (literals[file]?.strings ?? []).flatMap((name) => {
       const target = targetOf(name);

@@ -265,7 +265,7 @@ export async function runDeadCode(options: QualityAreaOptions): Promise<Finding[
       withDeadCodeSourceHashes(normal, options.projectRoot),
       options.analyzerName,
       { exceptions: readHeadPolicy().exceptions },
-    ).filter((finding) => !isRootListed(finding) && !isLoadedByName(finding)),
+    ).filter((finding) => !(isRootListed(finding) || isLoadedByName(finding))),
     ...testOnly.findings(normal, testOnlyOutcomes),
   ].filter((finding) => !isCalledFromGradle(finding));
 }

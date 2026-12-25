@@ -44,12 +44,11 @@ describe('loadedPackages', () => {
 
     expect(value).toBeUndefined();
     expect(runNotes).toEqual([
-      expect.objectContaining({
+      {
         tool: 'dead-code',
-        message: expect.stringContaining(
-          'The search for packages that code loads by name did not run',
-        ),
-      }),
+        message:
+          'The search for packages that code loads by name did not run: the engine is off (NITPICKER_ENGINE=off) or has no binary for this platform. nitpicker does not start knip in their place; install or fix the engine to check them.',
+      },
     ]);
   });
 });

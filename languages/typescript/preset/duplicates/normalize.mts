@@ -65,7 +65,7 @@ export function normalizeDuplicates(
     renamedReport === undefined
       ? []
       : renamedClones(jscpdClones(renamedReport, []), { projectRoot, syntax: 'typescript' }).filter(
-          (clone) => !isRepeatedTestData(clone, isTestFile, clone.original) && !isRowShape(clone),
+          (clone) => !(isRepeatedTestData(clone, isTestFile, clone.original) || isRowShape(clone)),
         );
   return [
     ...evaluateDuplicates(withoutRenamedCopies(plain, renamed), analyzerName),
