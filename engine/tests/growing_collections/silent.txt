@@ -1,0 +1,217 @@
+## one entry per class, field or bean name
+    private final Map<String, String> BY_CLASS = new ConcurrentHashMap<>();
+    private final Map<String, String> BY_FIELD = new ConcurrentHashMap<>();
+    private final Map<String, String> BY_BEAN = new ConcurrentHashMap<>();
+    void add(Object source, String fieldName, String beanId) {
+        BY_CLASS.computeIfAbsent(source.getClass().getName(), String::trim);
+        BY_FIELD.computeIfAbsent(fieldName, String::trim);
+        BY_BEAN.computeIfAbsent(beanId, String::trim);
+    }
+## one entry per class that is given
+    private final Map<String, String> SOURCES = new ConcurrentHashMap<>();
+    void add(Class<?> type, String source) {
+        SOURCES.put(source, type.getName());
+    }
+## handlers and listeners
+    private final List<Runnable> STARTED = new ArrayList<>();
+    private final List<StopListener> STOPPED = new ArrayList<>();
+    void onStart(Runnable action) {
+        STARTED.add(action);
+    }
+    void onStop(StopListener listener) {
+        STOPPED.add(listener);
+    }
+## filled by helpers of the initializer
+    private final Map<String, Integer> CODES = new HashMap<>();
+    {
+        fill();
+    }
+    private void fill() {
+        code("a", 1);
+        for (String host : List.of("b", "c")) {
+            code(host, 2);
+        }
+    }
+    private void code(String host, int value) {
+        CODES.put(host, value);
+    }
+## every caller gives a constant
+    private final Map<String, String> SCRIPTS = new ConcurrentHashMap<>();
+    String click() {
+        return script("click.js");
+    }
+    String hover() {
+        return script("hover.js");
+    }
+    private String script(String file) {
+        return SCRIPTS.computeIfAbsent(file, String::trim);
+    }
+## filled once
+    private final List<String> LINES = new ArrayList<>();
+    List<String> lines(List<String> read) {
+        if (LINES.isEmpty()) {
+            LINES.addAll(read);
+        }
+        return LINES;
+    }
+## a warning that is written once per setting
+    private final Set<String> WARNED = ConcurrentHashMap.newKeySet();
+    void warnOnce(String message) {
+        WARNED.add(message);
+    }
+## dropped by a helper that returns null
+    private final Map<String, Integer> OPEN = new ConcurrentHashMap<>();
+    void opened(String userId) {
+        OPEN.merge(userId, 1, Integer::sum);
+    }
+    void closed(String userId) {
+        OPEN.computeIfPresent(userId, (key, count) -> less(count));
+    }
+    private Integer less(int count) {
+        return count == 1 ? null : count - 1;
+    }
+## dropped through a local variable that can be null
+    private final Map<String, Integer> OPEN = new ConcurrentHashMap<>();
+    void change(String userId, int by) {
+        OPEN.compute(userId, (key, count) -> {
+            Integer next = null;
+            if (count == null || count + by > 0) {
+                next = by;
+            }
+            return next;
+        });
+    }
+## removed through a method reference, a view or an iterator
+    private final Map<String, String> A = new ConcurrentHashMap<>();
+    private final Map<String, String> B = new ConcurrentHashMap<>();
+    private final Map<String, String> C = new ConcurrentHashMap<>();
+    void put(String userId, String value) {
+        A.put(userId, value);
+        B.put(userId, value);
+        C.put(userId, value);
+    }
+    void drop(List<String> ids) {
+        ids.forEach(A::remove);
+        B.keySet().removeIf(ids::contains);
+        Iterator<String> all = C.keySet().iterator();
+        all.next();
+        all.remove();
+    }
+## limited, or handed to code that may clean it
+    private final Map<String, String> SMALL = new HashMap<>();
+    private final Map<String, String> SHARED = new HashMap<>();
+    private final BlockingQueue<String> LAST = new LinkedBlockingQueue<>(100);
+    private final Map<String, String> RECENT = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return size() > 100;
+        }
+    };
+    void put(String userId, String value) {
+        if (SMALL.size() >= 100) {
+            return;
+        }
+        SMALL.put(userId, value);
+        SHARED.put(userId, value);
+        LAST.offer(value);
+        RECENT.put(userId, value);
+    }
+    void clean() {
+        Cleaner.clean(SHARED);
+    }
+## emptied by a new map
+    private Map<String, String> current = new HashMap<>();
+    void put(String userId, String value) {
+        current.put(userId, value);
+    }
+    void reset() {
+        current = new HashMap<>();
+    }
+## a bean that lives as long as its request
+    @org.springframework.stereotype.Component
+    @org.springframework.web.context.annotation.RequestScope
+    static class Bundles {
+        private final Map<String, String> bundles = new ConcurrentHashMap<>();
+        void save(String url, String text) {
+            bundles.put(url, text);
+        }
+    }
+## a field of an object that comes and goes
+    static class Visit {
+        private final Map<String, String> pages = new HashMap<>();
+        void save(String url, String text) {
+            pages.put(url, text);
+        }
+    }
+## closed keys of a set and a map
+    private final Map<Locale, String> TEXTS = new ConcurrentHashMap<>();
+    private final Set<Thread.State> STATES = new HashSet<>();
+    void put(Thread thread, Locale locale, String text) {
+        TEXTS.put(locale, text);
+        STATES.add(thread.getState());
+    }
+## caches with a limit of any kind
+    private static final Cache<String, String> SIZED = CacheBuilder.newBuilder().maximumSize(10).build();
+    private static final Cache<String, String> SOFT = CacheBuilder.newBuilder().softValues().build();
+    private static final Cache<String, String> CLEANED = CacheBuilder.newBuilder().build();
+    private static final Cache<String, String> GIVEN = CacheBuilder.from("maximumSize=10").build();
+    static void put(String userId, String value) {
+        SIZED.put(userId, value);
+        SOFT.put(userId, value);
+        CLEANED.put(userId, value);
+        GIVEN.put(userId, value);
+    }
+    static void reset() {
+        CLEANED.invalidateAll();
+    }
+## handed out as it is
+    private final Map<String, String> PARTS = new ConcurrentHashMap<>();
+    void part(String uploadId, String text) {
+        PARTS.put(uploadId, text);
+    }
+    Map<String, String> parts() {
+        return PARTS;
+    }
+## a list that others add themselves to
+    private final List<String> MAPPINGS = new ArrayList<>();
+    void addServlet(String mapping) {
+        MAPPINGS.add(mapping);
+    }
+## filled when the application starts
+    @org.springframework.stereotype.Component
+    static class Connectors {
+        private final Map<String, String> connectors = new ConcurrentHashMap<>();
+        void collect(ApplicationStartedEvent event) {
+            for (String channel : event.channels()) {
+                connectors.put(channel, channel);
+            }
+        }
+    }
+    record ApplicationStartedEvent(List<String> channels) {}
+## a static field, whatever fills it
+    private static final Map<String, String> BY_USER = new ConcurrentHashMap<>();
+    private static final List<String> MESSAGES = new ArrayList<>();
+    static void put(String userId, String message) {
+        BY_USER.put(userId, message);
+        MESSAGES.add(message);
+    }
+## a cache of a tool that runs once
+    private static final Cache<String, String> FILES = CacheBuilder.newBuilder().build();
+    public static void main(String[] args) {
+        FILES.put(args[0], args[1]);
+    }
+## a cache that drops entries through its map
+    private final Cache<String, Integer> open = CacheBuilder.newBuilder().build();
+    void opened(String userId) {
+        open.put(userId, 1);
+    }
+    void closed(String userId) {
+        open.asMap().computeIfPresent(userId, (key, count) -> count == 1 ? null : count - 1);
+    }
+## filled by a start method that a framework interface names
+    private final Map<String, String> libraries = new ConcurrentHashMap<>();
+    public void postConstruct() {
+        for (String url : List.of("a", "b")) {
+            libraries.put(url, url);
+        }
+    }

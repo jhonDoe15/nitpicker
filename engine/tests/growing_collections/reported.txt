@@ -1,0 +1,96 @@
+## one entry per request address
+    private final Map<String, Long> LAST = new ConcurrentHashMap<>(); // reported
+    boolean allowed(String ip, long now) {
+        Long before = LAST.put(ip, now);
+        return before == null || now - before > 1000;
+    }
+## the key is made from an id in a local variable
+    private final Map<String, Integer> TRIES = new HashMap<>(); // reported
+    synchronized void failed(User user) {
+        String key = "login:" + user.getId();
+        TRIES.merge(key, 1, Integer::sum);
+    }
+## a list that logs every call
+    private final List<String> LINES = new ArrayList<>(); // reported
+    void note(String line) {
+        LINES.add(line);
+    }
+    int count() {
+        return LINES.size();
+    }
+## a synchronized set of sessions
+    private final Set<String> SEEN = Collections.synchronizedSet(new HashSet<>()); // reported
+    boolean first(String sessionId) {
+        return SEEN.add(sessionId);
+    }
+## made when it is first needed
+    private Map<UUID, String> names; // reported
+    Case() {
+        names = new ConcurrentHashMap<>();
+    }
+    void name(UUID item, String text) {
+        names.put(item, text);
+    }
+## compute never drops the entry
+    private final Map<String, Integer> VISITS = new ConcurrentHashMap<>(); // reported
+    void visit(String url) {
+        VISITS.compute(url, (key, count) -> {
+            if (count == null) {
+                return 1;
+            }
+            return count + 1;
+        });
+    }
+## only asks whether it is empty
+    private final Map<String, String> BODIES = new HashMap<>(); // reported
+    void keep(String url, String body) {
+        BODIES.put(url, body);
+    }
+    boolean any() {
+        return BODIES.size() > 0;
+    }
+## copied for a reader
+    private final Map<String, String> OWNERS = new HashMap<>(); // reported
+    void own(String file, String owner) {
+        OWNERS.put(file, owner);
+    }
+    Map<String, String> all() {
+        return Collections.unmodifiableMap(OWNERS);
+    }
+    List<String> owners() {
+        return new ArrayList<>(OWNERS.values());
+    }
+## a list of events per topic
+    private final Map<String, List<String>> HISTORY = new ConcurrentHashMap<>(); // reported
+    void happened(String topic, String event) {
+        HISTORY.computeIfAbsent(topic, key -> new ArrayList<>()).add(event);
+    }
+## a bean without evidence about the key
+    @org.springframework.stereotype.Service
+    static class Rooms {
+        private final Map<String, Integer> open = new ConcurrentHashMap<>(); // reported
+        void join(String room) {
+            open.merge(room, 1, Integer::sum);
+        }
+    }
+## a static cache without a limit
+    private static final Cache<String, String> USERS = CacheBuilder.newBuilder().recordStats().build(); // reported
+    static void remember(String userId, String name) {
+        USERS.put(userId, name);
+    }
+## the same name removed from a map of another class
+    private final Map<String, String> entries = new HashMap<>(); // reported
+    void put(String userId, String value) {
+        entries.put(userId, value);
+    }
+    static class Other {
+        private final Map<String, String> entries = new HashMap<>();
+        void drop(String userId) {
+            entries.remove(userId);
+        }
+    }
+## told once a day, one entry for each day and kind
+    private final Set<String> notified = ConcurrentHashMap.newKeySet(); // reported
+    boolean first(LocalDate day, Thread.State kind) {
+        return notified.add(day + "-" + kind);
+    }
