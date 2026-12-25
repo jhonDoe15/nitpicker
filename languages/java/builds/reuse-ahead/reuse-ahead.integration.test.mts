@@ -1,5 +1,5 @@
-import { ChildProcess } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { ChildProcess, spawn } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -204,6 +204,70 @@ describe('the warnings of a part computed ahead', () => {
     expect(takeReuseAhead(request)).toBeDefined();
     expect(emitted.mock.calls).toEqual([['jscpd fell back']]);
     emitted.mockRestore();
+  });
+});
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe.skipIf(process.platform === 'win32')('a run whose process group is killed', () => {
+  const COMPUTES_LONG = `import { writeFileSync } from 'node:fs';
+if (process.argv.at(-1) === 'compute') {
+  writeFileSync(new URL('compute.pid', import.meta.url), String(process.pid));
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25_000);
+}
+`;
+  const RUN = `import { writeFileSync } from 'node:fs';
+const { launchReuseProcess, startReuseAhead } = await import(process.argv[1]);
+startReuseAhead(process.argv[2], (folder) => {
+  writeFileSync(process.argv[3], folder);
+  const preload = process.argv[4];
+  return launchReuseProcess(folder, { ...process.env, NODE_OPTIONS: '--import=' + preload });
+});
+setInterval(() => undefined, 1000);
+`;
+
+  it('leaves neither the computing process nor its folder behind', async () => {
+    const root = project({ [RULES_FILE]: RULES, 'long.mjs': COMPUTES_LONG });
+    const folderFile = path.join(root, 'folder.txt');
+    const run = spawn(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        RUN,
+        new URL('reuse-ahead.mts', import.meta.url).href,
+        requestFor(root),
+        folderFile,
+        pathToFileURL(path.join(root, 'long.mjs')).href,
+      ],
+      { detached: true, stdio: 'ignore' },
+    );
+    const pidFile = path.join(root, 'compute.pid');
+    await vi.waitFor(
+      () => {
+        expect(existsSync(pidFile)).toBe(true);
+      },
+      { timeout: 20_000, interval: 50 },
+    );
+    const compute = Number(readFileSync(pidFile, 'utf8'));
+    const folder = readFileSync(folderFile, 'utf8');
+    expect([isAlive(compute), existsSync(folder)]).toEqual([true, true]);
+
+    process.kill(-Number(run.pid), 'SIGKILL');
+
+    await vi.waitFor(
+      () => {
+        expect([isAlive(compute), existsSync(folder)]).toEqual([false, false]);
+      },
+      { timeout: 10_000, interval: 100 },
+    );
   });
 });
 

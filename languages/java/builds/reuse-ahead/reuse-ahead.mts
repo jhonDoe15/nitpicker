@@ -65,6 +65,7 @@ export function launchReuseProcess(
 ): ChildProcess {
   return spawn(process.execPath, [PROCESS, String(process.pid), folder], {
     stdio: 'ignore',
+    detached: process.platform !== 'win32',
     env: environment,
   });
 }

@@ -59,8 +59,7 @@ function startEngineReports(
 function startReportParts(
   projectRoot: string,
   options: JavaRunOptions,
-  { reportBase, report }: GradleReport,
-  unseenModules: boolean,
+  { reportBase, report, unseenModules }: GradleReport & { readonly unseenModules: boolean },
 ) {
   const { modules, manifest } = report;
   const { run, joins } = startParts(projectRoot, options, {
@@ -90,7 +89,10 @@ function readGradleReport(
   const { reportBase, report, plannedReview, kotlinRun, failedTools, testsFailures } = finished;
   startGradleReuse(projectRoot, report, { policy: options.policy, planned: plannedReview });
   const unseenModules = missesModules(report, failedTools, projectRoot);
-  const { joins, design } = startReportParts(projectRoot, options, finished, unseenModules);
+  const { joins, design } = startReportParts(projectRoot, options, {
+    ...finished,
+    unseenModules,
+  });
   const buildIndex = path.join(reportBase, INDEX_REPORT);
   const read = readJavaFindings(projectRoot, {
     ...readOptions(options.policy),
