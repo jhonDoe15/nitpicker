@@ -58,8 +58,8 @@ fn custom_rules_report_where_their_patterns_match() {
 
 #[test]
 fn only_known_rules_can_be_named() {
-    let legacy = engine(&["rust", "tests/fixtures/rust/rules/sample.rs", "--format", "legacy"]);
-    assert_eq!(legacy.status.code(), Some(2));
+    let format = engine(&["rust", "tests/fixtures/rust/rules/sample.rs", "--format", "xml"]);
+    assert_eq!(format.status.code(), Some(2));
     let output = engine(&["rust", "tests/fixtures/rust/rules/sample.rs", "--rules", "MagicNumber"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("unknown rules: MagicNumber (built-in: no-unchecked-byte-slice"));

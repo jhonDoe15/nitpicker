@@ -17,6 +17,10 @@ import {
   checkstyleOnEngine,
   checkstyleShare,
 } from './checkstyle-engine.mts';
+import {
+  javaReportWith,
+  type JavaRun,
+} from '../../../../shared/engine/report/test-support/written-report.mts';
 
 const projectWith = useTempProjects('nitpicker-checkstyle-engine-');
 
@@ -116,14 +120,17 @@ function setup(guards: readonly string[], config = covered(guards)) {
   };
 }
 
-function engineWriting(findings: readonly object[], syntaxErrorFiles: readonly string[] = []) {
+function engineWriting(
+  findings: NonNullable<JavaRun['findings']>,
+  unparsed: readonly string[] = [],
+) {
   const calls: (readonly string[])[] = [];
   const lists: string[] = [];
   const run: EngineStart = (argumentList) => {
     calls.push(argumentList);
     const files = readFileSync(String(argumentList[3]), 'utf8').split('\n').filter(Boolean);
     lists.push(files.join('\n'));
-    const report = { files: files.length, findings, syntaxErrorFiles };
+    const report = javaReportWith({ files: files.length, findings, unparsed });
     writeFileSync(String(argumentList[5]), JSON.stringify(report));
     return { status: 0, stdout: '', stderr: '' };
   };
@@ -289,7 +296,7 @@ describe('checkstyleOnEngine', () => {
   it('writes a failure notice and leaves Checkstyle nothing when the engine skipped a file', () => {
     const { plan, environment } = setup(['checkstyle-all.xml']);
     const run: EngineStart = (argumentList) => {
-      writeFileSync(String(argumentList[5]), JSON.stringify({ files: 2, findings: [] }));
+      writeFileSync(String(argumentList[5]), JSON.stringify(javaReportWith({ files: 2 })));
       return { status: 0, stdout: '', stderr: '' };
     };
     expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);

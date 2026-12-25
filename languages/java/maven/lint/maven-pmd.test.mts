@@ -370,7 +370,7 @@ function quietEngine(basedir: string): string {
     [
       `#!${process.execPath}`,
       "const out = process.argv[process.argv.indexOf('--out') + 1];",
-      "require('node:fs').writeFileSync(out, JSON.stringify({ findings: [], syntaxErrorFiles: [] }));",
+      "require('node:fs').writeFileSync(out, JSON.stringify({ schemaVersion: 1, findings: [], handBacks: [] }));",
     ].join('\n'),
   );
   chmodSync(engine, 0o755);

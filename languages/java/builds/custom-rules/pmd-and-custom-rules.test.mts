@@ -15,7 +15,7 @@ import { engineSetup, loadsFine } from '../test-support/pmd-engine-setup.mts';
 const projectWith = useTempProjects('nitpicker-pmd-custom-');
 const DONE: EngineRun = { status: 0, stdout: '', stderr: '' };
 const RULE = { file: 'r/a.yaml', id: 'no-a', language: 'java', severity: 'error', labels: [] };
-const NO_FINDINGS = JSON.stringify({ findings: [], syntaxErrorFiles: [] });
+const NO_FINDINGS = JSON.stringify({ schemaVersion: 1, findings: [], handBacks: [] });
 
 type Engine = {
   readonly launch: EngineLaunch;
