@@ -2244,6 +2244,8 @@ remove it. The same rules run on every preset whose column in the
   all fine; a log line alone is not.
 - `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
   searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
+- `unchanged-search-in-loop` (TypeScript and JavaScript): a function that searches a graph or tree is called on every
+  turn of a loop, although nothing it reads changes there, so each turn walks the same graph to the same answer.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
   is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.
@@ -3650,8 +3652,8 @@ new and touched code must comply.
   `declare global` augmentations and global declaration files without imports or exports); no
   `enum` or `namespace`; classes only as `Error` subclasses; named functions use the `function`
   keyword (arrow functions only as callbacks); named exports only (config files and
-  `declare module` blocks may default-export); early returns, no `else` after
-  `return`, no nested ternaries; `switch` over a union handles every case; no `as` (except
+  `declare module` blocks may default-export); early returns, no `else` after a
+  branch that always leaves (report-only after `throw`, `continue` and `break`), no nested ternaries; `switch` over a union handles every case; no `as` (except
   `as const`), `any`, non-null `!`, `<Type>value`, or `null` (except strict comparison and
   as an object field or array element in the data passed to `JSON.stringify`, or its replacer); no comments except doc comments on exported API, no inline lint disables, no `@ts-ignore`,
   `@ts-expect-error` or `@ts-nocheck`; `for...of` is the only loop (no `for(;;)`, `for...in`,

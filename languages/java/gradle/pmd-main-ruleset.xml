@@ -538,11 +538,25 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
   [Block/*]
   [not(CatchParameter//ClassType[pmd-java:typeIs('java.lang.InterruptedException')])]
   [not(empty(Block//(BreakStatement | ReturnStatement))
-       and parent::TryStatement
-         [parent::Block/parent::*[self::WhileStatement or self::ForStatement or self::DoStatement]
-            /*[not(self::Block)]/descendant-or-self::UnaryExpression[@Operator = '!']/VariableAccess/@Name
-          = Block/*[last()]/self::ExpressionStatement/AssignmentExpression[*[2][self::BooleanLiteral[@True = true()]]]
-              /*[1][self::VariableAccess]/@Name])]
+       and (let $catch := .,
+                $loop := parent::TryStatement/parent::Block
+                  /parent::*[self::WhileStatement or self::ForStatement or self::DoStatement],
+                $header := $loop/*[not(self::Block)],
+                $last := parent::TryStatement/Block/*[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
+            return some $flag in $last/*[1][self::VariableAccess] satisfies
+              (let $sets := $flag/@Name,
+                   $later := $loop/ancestor-or-self::*[ancestor::Block]/following-sibling::*/descendant-or-self::VariableAccess
+                               [@Name = $sets][not(parent::AssignmentExpression and empty(preceding-sibling::*))]
+               return empty($catch/Block//AssignmentExpression/*[1][self::VariableAccess][@Name = $sets])
+                 and (exists($last/*[2][self::BooleanLiteral[@True = true()]])
+                      and (exists($header[self::UnaryExpression[@Operator = '!']/VariableAccess[@Name = $sets]])
+                           or exists($later)
+                              and exists($header/descendant-or-self::UnaryExpression[@Operator = '!']/VariableAccess[@Name = $sets]))
+                      or exists($last/*[2][self::BooleanLiteral[@True = false()]])
+                      and (exists($header[self::VariableAccess[@Name = $sets]])
+                           or exists($later)
+                              and exists($header/descendant-or-self::VariableAccess[@Name = $sets]
+                                           [empty(parent::UnaryExpression[@Operator = '!'])]))))))]
   [not(parent::TryStatement
          [parent::Block/parent::*[self::WhileStatement or self::ForStatement or self::DoStatement
                                   or self::ForeachStatement]]
@@ -661,12 +675,6 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
                                       | $try/*[self::Block or self::ResourceList]//MethodCall[starts-with(@MethodName, 'write')
                                                                or contains(@MethodName, 'Output')]))])
          and $lookup)
-     or exists(Block//AssignmentExpression[$own(.)][@Operator = '=']
-           [*[1][self::VariableAccess or self::FieldAccess][not(@Name = $catch/Block//VariableId/@Name)]]
-           /*[2][self::MethodCall]
-             [not(matches(@MethodName, '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal|size|length|success|ok|just|completedFuture|noContent|fail)$|^(get|is|has)[A-Z]|^empty[A-Z]|[Dd]efault|Invalid$|^new[A-Za-z]*(List|Map|Set)$'))]
-             [not(@MethodName = 'forName' and ArgumentList/StringLiteral)]
-             [not(matches(@MethodName, '^(assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify|emit)'))])
      or exists(Block//MethodCall[$own(.)][@MethodName = ('add', 'put', 'addAll')]
            /*[1][self::VariableAccess or self::FieldAccess][matches(@Name, '(fail|reject|error|problem|invalid|skip)', 'i')])
      or exists(Block//MethodCall[$own(.)][not(@MethodName = ('log', 'atLevel', 'isLoggable', 'isEnabledForLevel'))]
@@ -837,6 +845,26 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
                         [empty(.//(ReturnStatement | ThrowStatement | BreakStatement))]
                         [every $s in .//ExpressionStatement satisfies
                            exists($s/AssignmentExpression[*[1][self::VariableAccess][@Name = $inner]])])))
+       },
+       $asks := function($call) as xs:boolean {
+         not(matches($call/@MethodName, '^get[A-Z]'))
+         or empty($call/parent::ExpressionStatement)
+            and (let $declared := $call[empty(*[not(self::ArgumentList or self::ThisExpression)])]
+                     /ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody]
+                       [MethodDeclaration[@Name = $call/@MethodName]][1]
+                     /MethodDeclaration[@Name = $call/@MethodName]
+                       [FormalParameters/@Size = $call/ArgumentList/@Size]
+                 return if (empty($declared)) then $call/ArgumentList/@Size > 0
+                 else exists($declared[not(count(Block/*) = 1 and exists(Block/ReturnStatement)
+                                           and empty(Block//(MethodCall | ConstructorCall)))]))
+       }
+   return
+   let $source := function($call) as xs:boolean {
+         exists($call
+           [not(matches(@MethodName, '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal|size|length|success|ok|just|completedFuture|noContent|fail)$|^(is|has)[A-Z]|^empty[A-Z]|[Dd]efault|Invalid$|^new[A-Za-z]*(List|Map|Set)$'))]
+           [not(@MethodName = 'forName' and ArgumentList/StringLiteral)]
+           [not(matches(@MethodName, '^(assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify|emit)'))])
+         and $asks($call)
        }
    return empty(Block/*[last()]/self::ExpressionStatement/MethodCall[@MethodName = 'exit'])
      and empty(Block//ThrowStatement[not(ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration
@@ -852,9 +880,27 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
        [parent::ReturnStatement or (parent::ExpressionStatement and empty(*[not(self::ArgumentList or self::ThisExpression)]))]
        [not(*[1][self::VariableAccess][@Name = $caught])]
        [not($sink(.))]
-       [not(matches(@MethodName, '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal|size|length|success|ok|just|completedFuture|noContent|fail)$|^(get|is|has)[A-Z]|^empty[A-Z]|[Dd]efault|Invalid$|^new[A-Za-z]*(List|Map|Set)$'))]
-             [not(@MethodName = 'forName' and ArgumentList/StringLiteral)]
-       [not(matches(@MethodName, '^(assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify|emit)'))])
+       [$source(.)])
+     and empty(Block//AssignmentExpression[ancestor::CatchClause[1] is $catch][@Operator = '=']
+           [*[1][self::VariableAccess or self::FieldAccess][not(@Name = $catch/Block//VariableId/@Name)]]
+           /*[2][self::MethodCall][$source(.)])
+     and empty(Block//ReturnStatement[ancestor::CatchClause[1] is $catch]/(FieldAccess | VariableAccess)
+           [matches(@Name, '^([A-Z0-9]+_)*(FAIL|FAILED|FAILURE|ERROR|ERRORED)(_[A-Z0-9]+)*$')]
+           [not(matches(@Name, '(^|_)(NO|NOT|WITHOUT)_'))]
+           [not(matches(@Name, '(^|_)(DEFAULTS?|FALLBACK|MAX|LIMIT|IGNORED?)(_|$)'))])
+     and empty(Block//ReturnStatement[ancestor::CatchClause[1] is $catch]/StringLiteral
+           [matches(@Image, '(^|[^a-z])(fail|failed|failure|error|errored)($|[^a-z])', 'i')]
+           [not(matches(@Image, '(^|[^a-z])(no|not|without)($|[^a-z])', 'i'))])
+     and empty(Block//ReturnStatement[ancestor::CatchClause[1] is $catch]/VariableAccess[@Name =
+           $catch/Block//VariableDeclarator[*[2][self::MethodCall][not($reports(.))]
+             [not(*[1][self::VariableAccess][@Name = $caught])][not($sink(.))][$source(.)]]/VariableId/@Name])
+     and empty(Block//MethodCall[ancestor::CatchClause[1] is $catch]
+           [matches(@MethodName, '^(unreachable|(re)?[tT]hrow([A-Z][A-Za-z0-9_]*)?)$')
+              and not(matches(@MethodName, '^(re)?[tT]hrowIf([A-Z]|$)'))
+            or exists(*[1][not(self::ArgumentList or self::ThisExpression)])
+               and (@MethodName = ('abort', 'destroy', 'destroyForcibly', 'terminate')
+                    or @MethodName = 'close' and ArgumentList/@Size > 0
+                       and empty(*[1][self::TypeExpression or self::AmbiguousName[matches(@Name, '^[A-Z]')]]))])
      and empty(Block//ClassType[@SimpleName = 'ResponseEntity'])
      and empty(Block//AmbiguousName[@Name = 'ResponseEntity'])
      and empty(Block//VariableAccess[@Name = $tainted]
@@ -1969,6 +2015,36 @@ return
       </property>
     </properties>
   </rule>
+  <rule name="ElseAfterJump" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This else follows a branch that always leaves. Remove the else and put its code after the if, one level less deep.">
+    <priority>4</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $jumps := function($s) {
+      exists($s[self::ReturnStatement or self::ThrowStatement or self::ContinueStatement
+                or self::BreakStatement or self::YieldStatement])
+    }
+return
+//IfStatement[@Else = true()]
+  [not(parent::IfStatement and count(preceding-sibling::*) = 2)]
+  [not(*[1][self::UnaryExpression[@Operator = '!']
+             or self::InfixExpression[@Operator = '!='][not(NullLiteral)]])]
+  [$jumps(*[2]) or $jumps(*[2][self::Block]/*[last()])]
+  [not(*[2][self::Block]) or count(*[2]/*) <= 2]
+  [*[3][self::Block][count(*) >= 3]
+    /descendant::*[self::IfStatement or self::ForStatement or self::ForeachStatement or self::WhileStatement
+                   or self::DoStatement or self::SwitchStatement or self::TryStatement]]
+  [let $declared := *[3]/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name,
+       $classes := *[3]/LocalClassStatement/*/@SimpleName,
+       $later := ancestor-or-self::*[ancestor::Block]/following-sibling::*/descendant-or-self::*
+   return not($later[self::VariableId or self::VariableAccess][@Name = $declared])
+          and not($later[@SimpleName = $classes])]
+  /*[3]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="EpochNarrowedToInt" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="An epoch time is cut to a 32-bit int here: epoch milliseconds overflow at once, and epoch seconds overflow in 2038 and turn a long lifetime into a date in the past. Keep epoch times in a long or an Instant (long expiresAt = Instant.now().getEpochSecond() + lifetimeSeconds), and compare them as long values.">
     <priority>3</priority>
@@ -2983,16 +3059,177 @@ let $chain := function($node) {
     $executable := function($node) {
       $node/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
         or self::LambdaExpression][1]
+    },
+    $class := function($node) { $node/ancestor::ClassBody[last()] },
+    $ownMethods := function($call) {
+      $class($call)//MethodDeclaration[@Name = $call/@MethodName][FormalParameters/@Size = $call/ArgumentList/@Size]
+    },
+    $live := function($value) {
+      let $name := $target($value),
+          $body := $executable($value),
+          $local := $body//LocalVariableDeclaration/VariableDeclarator/VariableId[@Name = $name],
+          $statement := $value/ancestor::*[self::ExpressionStatement or self::LocalVariableDeclaration][1],
+          $next := $statement/following-sibling::ExpressionStatement
+            [AssignmentExpression/*[1][self::VariableAccess[@Name = $name]]][1],
+          $repeated := empty($next) and exists($value/ancestor::*[self::ForStatement or self::ForeachStatement
+            or self::WhileStatement or self::DoStatement][ancestor::* intersect $body])
+      return if ($name = '') then () else if (empty($local)) then $uses($value) else
+        $body//VariableAccess[@Name = $name][not(parent::AssignmentExpression and empty(preceding-sibling::*))]
+          [$repeated or . >> $value]
+          [empty($next) or . << $next or exists(ancestor::ExpressionStatement intersect $next)]
+    },
+    $waited := function($call) {
+      ($call, $end($call)[empty($chain($call)[@MethodName = ('join', 'get')])]/parent::ArgumentList/parent::MethodCall)
+    },
+    $open := function($call) {
+      empty($waited($call) ! $chain(.)[@MethodName = ('join', 'get', 'block')])
+    },
+    $limitedWait := function($call) {
+      exists($waited($call) ! $chain(.)[@MethodName = ('orTimeout', 'completeOnTimeout', 'timeout')
+        or @MethodName = 'get' and ArgumentList/@Size = 2])
+    },
+    $handsBack := function($expression) {
+      let $outer := ($expression/parent::ArgumentList/parent::ConstructorCall, $expression)[1],
+          $whole := ($outer/parent::ConditionalExpression, $outer)[1]
+      return exists(($whole/parent::ReturnStatement/ancestor::*[self::MethodDeclaration or self::LambdaExpression][1]
+          | $whole/parent::LambdaExpression)
+        [not(parent::ArgumentList/parent::MethodCall/*[1][pmd-java:typeIs('java.util.stream.Stream')])])
+    },
+    $givenBack := function($call) {
+      $open($call) and (some $step in $waited($call) satisfies $handsBack($end($step)))
+    },
+    $answers := function($call) {
+      let $held := if ($open($call)) then $live($end($call)) else ()
+      return ($call, $held, $held[$open(.)] ! $live($end(.)))
+    },
+    $answerLimited := function($call) {
+      some $answer in $answers($call) satisfies $limitedWait($answer) or $givenBack($answer)
+    },
+    $requests := function($node) {
+      for $built in ($end($node), $uses($end($node)) ! $end(.))[@MethodName = 'build'] return ($built, $live($built))
+    },
+    $placeLimited := function($call) {
+      $call/@MethodName = 'sendAsync' and $answerLimited($call)
+        or $call/@MethodName = 'newBuilder' and $configured($call, 'timeout')
+    },
+    $places := function($request) {
+      $request/parent::ArgumentList/parent::MethodCall[@MethodName = ('send', 'sendAsync')
+        or @MethodName = 'newBuilder' and ArgumentList/@Size = 2]
+    },
+    $handed := function($request) {
+      $request/parent::ArgumentList/parent::MethodCall[*[1][self::ArgumentList or self::ThisExpression]]
+    },
+    $placesIn := function($call, $request) {
+      let $position := count($request/preceding-sibling::*) + 1
+      return for $method in $ownMethods($call)
+        return let $name := $method/FormalParameters/FormalParameter[$position]/VariableId/@Name
+          return $places($method//VariableAccess[@Name = $name])
+    },
+    $handedLimited := function($call, $request) {
+      every $place in $placesIn($call, $request)
+      satisfies $placeLimited($place) and ($answerLimited($call)
+        or not($place/@MethodName = 'sendAsync' and $givenBack($place)))
+    },
+    $onlyLimitedAnswers := function($node) {
+      let $requests := $requests($node)
+      return (exists($places($requests))
+          or (some $request in $requests satisfies $handed($request) ! exists($placesIn(., $request))))
+        and (every $place in $places($requests) satisfies $placeLimited($place))
+        and (every $request in $requests satisfies
+          (every $call in $handed($request) satisfies $handedLimited($call, $request)))
+    },
+    $replaced := function($node) {
+      some $request in $requests($node)
+      satisfies $target($request/parent::ArgumentList/parent::MethodCall) = $request/@Name
+    },
+    $requestWithoutLimit := function($node) {
+      $built($node) and not($replaced($node)) and not($configured($node, 'timeout')) and not($onlyLimitedAnswers($node))
+        and ($end($node)/@MethodName = 'build' or not($escapes($node)))
+    },
+    $spine := function($value) {
+      $value/descendant-or-self::*[not(ancestor-or-self::*[ancestor::* intersect $value]
+        [self::ArgumentList or exists(preceding-sibling::*)])]
+    },
+    $ownCall := function($value) {
+      $spine($value)/self::MethodCall[*[1][self::ArgumentList or self::ThisExpression]][exists($ownMethods(.))]
+    },
+    $requestBuilder := function($node) {
+      $node/self::MethodCall[@MethodName = 'newBuilder'][count(ArgumentList/*) <= 1]
+        [*[1][self::TypeExpression and pmd-java:typeIs('java.net.http.HttpRequest')]]
+    },
+    $given := function($parameter) {
+      let $method := $parameter/ancestor::MethodDeclaration[1][pmd-java:modifiers() = 'private'],
+          $position := count($parameter/parent::FormalParameter/preceding-sibling::FormalParameter) + 1
+      return $class($parameter)//MethodCall[@MethodName = $method/@Name]
+        [ArgumentList/@Size = $method/FormalParameters/@Size]/ArgumentList/*[$position]
+    },
+    $timed := function($value) {
+      $spine($value)/self::MethodCall/@MethodName = 'timeout'
+        or (some $use in $uses($value) satisfies $chain($use)/@MethodName = 'timeout')
+    },
+    $originOf := function($value) {
+      let $name := $spine($value)/self::VariableAccess/@Name,
+          $body := $value/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1],
+          $values := ($body//VariableDeclarator[VariableId/@Name = $name]/*[2]
+            | $body//AssignmentExpression[*[1][self::VariableAccess[@Name = $name]]]/*[2]),
+          $before := if (exists($values)) then $values
+            else $given($body/FormalParameters/FormalParameter/VariableId[@Name = $name])
+      return if (exists($name) and exists($before)) then $before else $value
+    },
+    $origins := function($values) {
+      let $followed := $values/.[not($timed(.))]
+      return for $body in $followed/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration
+            or self::Initializer][1],
+          $named in (let $own := $followed[ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration
+              or self::Initializer][1] is $body]
+            return ($own[empty($spine(.)/self::VariableAccess)],
+              for $name in distinct-values($own ! $spine(.)/self::VariableAccess/@Name)
+              return $own[$spine(.)/self::VariableAccess/@Name = $name][1]))
+        return $originOf($named)
+    },
+    $limitedBuilder := function($builder) {
+      $configured($builder, 'timeout')
+        or (some $call in ($end($builder), $uses($end($builder)))/parent::ArgumentList/parent::MethodCall
+          satisfies exists($ownCall($call)) and exists($ownMethods($call)//MethodCall[@MethodName = 'timeout']
+            [*[1][pmd-java:typeIs('java.net.http.HttpRequest$Builder')]]))
+    },
+    $limitedOrigin := function($origin) {
+      let $helpers := $ownCall($origin) ! $ownMethods(.),
+          $called := $helpers//MethodCall[*[1][self::ArgumentList or self::ThisExpression]] ! $ownMethods(.),
+          $builders := ($requestBuilder($spine($origin)),
+            ($helpers | $called)//MethodCall[exists($requestBuilder(.))])
+      return exists($builders) and (every $builder in $builders satisfies $limitedBuilder($builder))
+    },
+    $limitedRequests := function($requests) {
+      every $origin in $origins($origins($origins($requests))) satisfies $timed($origin) or $limitedOrigin($origin)
+    },
+    $ownClient := function($client) {
+      exists($client/parent::VariableDeclarator/parent::LocalVariableDeclaration)
+      or (let $name := $target($client)
+          return exists($class($client)//FieldDeclaration[not(pmd-java:modifiers() = 'public')]
+            /VariableDeclarator/VariableId[@Name = $name]))
+    },
+    $sendsLimited := function($client) {
+      let $held := ($uses($client), $uses($client)[parent::VariableDeclarator] ! $uses(.))
+            [not(parent::VariableDeclarator)],
+          $direct := $chain($client)[@MethodName = ('send', 'sendAsync')],
+          $calls := ($direct, $held[empty($direct)] ! $chain(.)[last()])
+      return exists($calls) and (exists($direct) or $ownClient($client) and count($calls) = count($held))
+        and (every $call in $calls
+          satisfies $call/@MethodName = ('close', 'shutdown', 'shutdownNow', 'send', 'sendAsync'))
+        and $limitedRequests($calls[@MethodName = 'send' or @MethodName = 'sendAsync' and not($answerLimited(.))]
+          /ArgumentList/*[1])
     }
 return (
   //MethodCall[@MethodName = 'newBuilder'][count(ArgumentList/*) <= 1]
     [*[1][self::TypeExpression and pmd-java:typeIs('java.net.http.HttpRequest')]]
-    [$untimedBuilder(., 'timeout')]
+    [$requestWithoutLimit(.)]
   | //MethodCall[@MethodName = 'newHttpClient'][not(ArgumentList/*)]
     [*[1][self::TypeExpression and pmd-java:typeIs('java.net.http.HttpClient')]]
+    [empty((., $uses($end(.))) ! $chain(.)[@MethodName = 'connectTimeout'][ArgumentList/*])][not($sendsLimited(.))]
   | //MethodCall[@MethodName = 'newBuilder'][not(ArgumentList/*)]
     [*[1][self::TypeExpression and pmd-java:typeIs('java.net.http.HttpClient')]]
-    [$untimedBuilder(., 'connectTimeout')]
+    [$untimedBuilder(., 'connectTimeout')][not($sendsLimited($end(.)))]
   | //MethodCall[@MethodName = 'openConnection'][*[1][pmd-java:typeIs('java.net.URL')]]
     [parent::CastExpression[pmd-java:typeIs('java.net.HttpURLConnection')] or $httpUrl(*[1])]
     [not($executable(.)//MethodCall[@MethodName = 'setReadTimeout'])]
@@ -4243,6 +4480,20 @@ return (
     [ArgumentList/*[1][exists($make(.))]][not($rechecked(ArgumentList))]
     [not($skip(., ArgumentList/*[1]))]
 )
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule name="NestedTernary" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Do not nest ternaries. Use early returns, a switch expression, or one variable per branch.">
+    <priority>4</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//ConditionalExpression
+  [not(ancestor::*[not(self::CastExpression)][1][self::ConditionalExpression])]
+  [*[self::ConditionalExpression] or .//CastExpression[ancestor::*[not(self::CastExpression)][1]
+       [self::ConditionalExpression]]/ConditionalExpression]
 ]]></value>
       </property>
     </properties>
