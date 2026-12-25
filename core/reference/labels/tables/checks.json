@@ -102,6 +102,7 @@
   "structure/lossy-json-type": ["bug"],
   "structure/failed-read-as-empty": ["bug", "reliability"],
   "structure/rescanned-stream-text": ["performance"],
+  "structure/unchanged-search-in-loop": ["performance"],
   "structure/overwritten-optional-spread": ["bug"],
   "structure/overwritten-merge": ["bug"],
   "structure/no-imported-state-change": ["maintainability"],

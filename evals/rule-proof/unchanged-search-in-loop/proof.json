@@ -1,0 +1,78 @@
+{
+  "issue": 6090,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["unchanged-search-in-loop"],
+  "runner": "command",
+  "command": [
+    "unchanged-search-in-loop",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "expect": "Reports a call that searches a graph or tree on every turn of a loop although nothing it reads changes there. No wrong reports.",
+  "cases": [
+    {
+      "name": "goal-graph-members",
+      "kind": "seeded",
+      "repo": "https://github.com/lobehub/lobe-chat",
+      "commit": "f021b1884d97eaeabd0e36e38a8d88f0b9fef398",
+      "files": ["packages/utils/src/goalGraph.ts"],
+      "patch": "search-in-filter.patch",
+      "at": [
+        {
+          "file": "packages/utils/src/goalGraph.ts",
+          "lines": [73, 77]
+        }
+      ]
+    },
+    {
+      "name": "nested-components",
+      "kind": "sample",
+      "repo": "https://github.com/strapi/strapi",
+      "commit": "7e5b6ac8b3c1f835d63aec1e935b19ab56f21590",
+      "files": [
+        "packages/core/content-type-builder/admin/src/components",
+        "packages/core/content-type-builder/admin/src/utils"
+      ]
+    },
+    {
+      "name": "table-selection",
+      "kind": "sample",
+      "repo": "https://github.com/baidu/amis",
+      "commit": "b07b9e53a69eacb5dc179b17f28fe8b7e86092c5",
+      "files": ["packages/amis-ui/src/components/table"]
+    },
+    {
+      "name": "workflow-inspector",
+      "kind": "sample",
+      "repo": "https://github.com/bytedance/flowgram.ai",
+      "commit": "6b7c2ee0c457ea951b95777a67d316f0fdfb127f",
+      "files": ["apps/desktop/src/components/run-inspector", "apps/desktop/src/lib"]
+    },
+    {
+      "name": "syntax-check-names",
+      "kind": "sample",
+      "repo": "https://github.com/webpack/webpack",
+      "commit": "ec72719b207cae15e4a7546464cd952a9102a729",
+      "files": ["tooling"]
+    },
+    {
+      "name": "promotion-preview",
+      "kind": "sample",
+      "repo": "https://github.com/n8n-io/n8n",
+      "commit": "62e63f5cf7206c79f08f8b34a0fbfaa84bf0d660",
+      "files": ["packages/modules/promotions/frontend/src"]
+    }
+  ]
+}

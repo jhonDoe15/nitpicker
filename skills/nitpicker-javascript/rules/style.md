@@ -377,6 +377,9 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - A message that arrives in chunks is searched only in the new chunk: keep the parts in a list and join them once when
   it is complete, and keep arriving bytes in a list until there are enough (`structure/rescanned-stream-text`,
   report-only).
+- A search of a graph or tree, such as all folders below one, whose inputs a loop does not change runs once before the
+  loop: `const below = foldersBelow(tree, root)`, then `below.has(id)` in it (`structure/unchanged-search-in-loop`,
+  report-only).
 - A pino, bunyan or winston call keeps every value it is given: the values go in the fields object first
   (`log.info({ config }, 'loaded config')`) or one per placeholder, and a winston logger fills placeholders only
   with `format.splat()` (`nitpicker/no-dropped-log-arguments`).
