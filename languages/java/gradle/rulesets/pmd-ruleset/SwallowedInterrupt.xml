@@ -54,7 +54,7 @@
          and ($try is $runner/Block/*[last()] or exists($last[self::ReturnStatement])))
      or (exists($runner) and exists($around/parent::Block/parent::MethodDeclaration intersect $runner)
          and (exists($last[self::ReturnStatement])
-              or exists($last[self::BreakStatement[not(@Label)]]) and $around is $runner/Block/*[last()])))]
+              or exists($last[self::BreakStatement[not(@Label != '')]]) and $around is $runner/Block/*[last()])))]
   [let $caught := string(CatchParameter/VariableId/@Name),
        $levels := ('trace', 'debug', 'info', 'warn', 'warning', 'error', 'fatal', 'severe', 'fine', 'finer',
                    'finest', 'config', 'log', 'atTrace', 'atDebug', 'atInfo', 'atWarn', 'atError', 'v', 'd', 'i',
@@ -72,7 +72,7 @@
                    [. >> $me/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]],
        $end := Block/*[last()],
        $leaves := empty($loops) or exists($end[self::ReturnStatement or self::ThrowStatement])
-                  or (count($loops) = 1 and exists($end[self::BreakStatement[not(@Label)]])
+                  or (count($loops) = 1 and exists($end[self::BreakStatement[not(@Label != '')]])
                       and exists(($me/../parent::* | $me/../parent::Block/parent::*) intersect $loops)),
        (: matches, not a comparison: PMD's Saxon refuses to load a rule whose inline function ($cancels) captures a
           let value built with a comparison. :)
@@ -133,7 +133,7 @@
          else if ($s/self::ThrowStatement) then (false(), false())
          else if ($s/self::ReturnStatement) then (false(), not($runs($s)))
          else if ($s/self::BreakStatement or $s/self::ContinueStatement) then
-           if ($loop and not($s/@Label)) then (true(), false()) else (false(), true())
+           if ($loop and not($s/@Label != '')) then (true(), false()) else (false(), true())
          else if ($s/self::IfStatement) then
            if ($runs($s/*[1])) then (false(), false())
            else

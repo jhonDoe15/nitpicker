@@ -1,6 +1,7 @@
 // Writes what a typed rule of nitpicker's ESLint plugin reports, with the JavaScript compiler's program, for
 // comparison with
-// `nitpicker-engine typescript-lint --format legacy --files <list> --rules <rule> --project <tsconfig>`.
+// `nitpicker-engine typescript-lint --files <list> --rules <rule> --project <tsconfig>`.
+// `engine/tests/lint_rows` reads the rows to compare from the engine's report.
 // Usage: node engine/parity/typescript-typed-rule-expected.mts <tsconfig> <list> <out.json> <rule> [options] [settings]
 // A `<tsconfig>` of `-` runs the rule without types, as on a file outside the TypeScript project.
 // Each line of the list is the path to read, a tab, and the path to report. `options` is the rule's options array.

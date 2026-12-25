@@ -1,6 +1,7 @@
 use crate::solver::formula::encode::Encoding;
 use crate::solver::formula::lower::{Atom, Lowering, Nnf};
 use crate::solver::formula::{Arith, Bool};
+use crate::solver::{Work, WORK_LIMIT};
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -66,11 +67,13 @@ fn lowered_into(lowering: &mut Lowering, formula: &Rc<Bool>, holds: bool, read: 
     }
 }
 
-pub fn read_by(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>) -> Read {
+/// What the question reads, or nothing when it is too long to look through.
+pub fn read_by(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>) -> Option<Read> {
+    let work = Work::new(WORK_LIMIT);
     let defining: HashSet<*const Bool> =
         encoding.defining.iter().flat_map(|(_, range, _)| encoding.facts[range.clone()].iter().map(Rc::as_ptr)).collect();
     let mut read = Read { numbers: whole_reads(encoding).collect(), flags: HashSet::new() };
-    let mut lowering = Lowering::new(&encoding.whole);
+    let mut lowering = Lowering::new(&encoding.whole, &work);
     for fact in facts.iter().filter(|fact| !defining.contains(&Rc::as_ptr(fact))) {
         lowered_into(&mut lowering, fact, true, &mut read);
     }
@@ -90,5 +93,5 @@ pub fn read_by(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>) -> Rea
         let (_, defined) = waiting.swap_remove(index);
         defined.iter().for_each(|fact| lowered_into(&mut lowering, fact, true, &mut read));
     }
-    read
+    (!work.is_spent()).then_some(read)
 }

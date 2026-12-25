@@ -13,6 +13,7 @@ export type PrepareOptions = {
   readonly roots: readonly string[];
   readonly sourceRoots: readonly string[];
   readonly projectRoot: string;
+  readonly locate?: ((directory: string, fileName: string) => string | undefined) | undefined;
   readonly identityKey: (result: Readonly<Record<string, unknown>>) => unknown;
 };
 

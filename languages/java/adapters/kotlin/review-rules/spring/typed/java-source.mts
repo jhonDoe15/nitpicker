@@ -1,5 +1,5 @@
 import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import {
   blankComments,
   javaFilesUnder,
@@ -9,7 +9,7 @@ import {
 import { typeName } from '../spring-names.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import type { ProjectContext, Super } from './spring-shapes.mts';
-import { underRoot } from '../../../../../builds/paths/module-path.mts';
+import { sourceLocator } from '../../../../source-locator/source-locator.mts';
 
 const AUTO_APPLY = String.raw`@Converter\s*\(\s*(?:autoApply\s*=\s*)?true\s*\)`;
 const JAVA_CONVERTER = new RegExp(
@@ -27,15 +27,16 @@ function extendedTypes(text: string, name: string): string[] {
 
 type JavaRoots = Pick<ProjectContext, 'projectRoot' | 'javaRoots'>;
 
-export function readJavaSource(
-  { projectRoot, javaRoots }: JavaRoots,
-  qualified: string,
-): string | undefined {
-  const relative = `${qualified.replaceAll('.', '/')}.java`;
-  const file = javaRoots
-    .map((root) => pathInside(projectRoot, underRoot(root, relative)))
-    .find((candidate) => existsSync(candidate));
-  return file === undefined ? undefined : readFileSync(file, 'utf8');
+export function javaSourceReader({
+  projectRoot,
+  javaRoots,
+}: JavaRoots): (qualified: string) => string | undefined {
+  const locate = sourceLocator(projectRoot, javaRoots);
+  return (qualified) => {
+    const parts = qualified.split('.');
+    const file = locate(parts.slice(0, -1).join('/'), `${String(parts.at(-1))}.java`);
+    return file === undefined ? undefined : readFileSync(pathInside(projectRoot, file), 'utf8');
+  };
 }
 
 export function javaSource(context: ProjectContext, qualified: string): string | undefined {

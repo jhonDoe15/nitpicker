@@ -149,6 +149,11 @@ init: CallExpression 3:23 optional=false
 A kind, a field or a pattern that the tree does not have is an error when the rule is read, with
 the kinds whose names are close.
 
+A Java `xpath` query can read only the attributes PMD has. An attribute PMD does not give a named
+node is the same kind of error, and so is one the engine does not record on any node the query names.
+A query that reaches an unrecorded attribute through a wildcard, a union, a parent step or a variable
+does not run on that file, and the report says why.
+
 ## Testing a rule
 
 The `examples` are the rule's tests. Each `invalid` snippet must give a finding of the rule and each

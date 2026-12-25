@@ -302,3 +302,16 @@
             }
         }
     }
+## an unlabelled break ends the whole search
+    void unlabelled(Node start) {
+        Deque<Node> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            Node node = queue.poll();
+            queue.add(node.parent);
+            if (node.open) {
+                queue.remove(node);
+                break;
+            }
+        }
+    }

@@ -48,6 +48,7 @@ import { withSpotbugsSourceContext } from './spotbugs-context.mts';
 import { withoutClassesWithoutSource } from './spotbugs-sources.mts';
 import { withTracedLogForging } from '../../security/log-forging/log-forging.mts';
 import { withInitCyclesGrouped } from './grouped-findings/init-cycles.mts';
+import { sourceLocator } from '../../source-locator/source-locator.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import {
@@ -130,7 +131,8 @@ function preparedReport(
   { roots, sourceRoots, projectRoot }: SarifContext,
   identityKey: IdentityKey,
 ): SarifLog {
-  return prepareSarif(log, { roots, sourceRoots, projectRoot, identityKey });
+  const locate = sourceLocator(projectRoot, sourceRoots);
+  return prepareSarif(log, { roots, sourceRoots, projectRoot, locate, identityKey });
 }
 
 function withOneAliasRule(log: Fields): Fields {

@@ -82,10 +82,9 @@ function referencedNames(files: KotlinFile[]): Set<string> {
   return new Set(files.flatMap((file) => file.references));
 }
 
-function isCompatible(call: CallFact, unit: OptionUnit): boolean {
-  const names = new Set(unit.parameters.map(({ name }) => name));
+function isCompatible(call: CallFact, count: number, names: ReadonlySet<string>): boolean {
   return (
-    call.positional + call.named.length + (call.lambda ? 1 : 0) <= unit.parameters.length &&
+    call.positional + call.named.length + (call.lambda ? 1 : 0) <= count &&
     call.named.every((name) => names.has(name))
   );
 }
@@ -107,18 +106,20 @@ function unusedParameters(
   calls: SiteCall[],
   copies: SiteCall[],
 ): ParameterFact[] {
+  const count = unit.parameters.length;
+  const names = new Set(unit.parameters.map(({ name }) => name));
   const constructed = calls.filter(
-    (call) => isCompatible(call, unit) && callReaches(call, unit.declaration),
+    (call) => isCompatible(call, count, names) && callReaches(call, unit.declaration),
   );
   if (constructed.length === 0) {
     return [];
   }
   const compatible = [
     ...constructed,
-    ...(unit.data ? copies.filter((call) => isCompatible(call, unit)) : []),
+    ...(unit.data ? copies.filter((call) => isCompatible(call, count, names)) : []),
   ];
   return unit.parameters
-    .map((parameter, index) => ({ parameter, index, last: unit.parameters.length - 1 }))
+    .map((parameter, index) => ({ parameter, index, last: count - 1 }))
     .filter(
       (slot) =>
         slot.parameter.default &&

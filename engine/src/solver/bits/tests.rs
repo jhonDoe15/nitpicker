@@ -3,7 +3,7 @@
 use super::answered;
 use super::sat::{Lit, Sat};
 use crate::solver::theory::Outcome;
-use crate::solver::{decide, question, Options, Verdict};
+use crate::solver::{decide, question, Options, Verdict, Work, WORK_LIMIT};
 use crate::typescript::rules::logic_terms::{not, Term};
 
 const STEPS: u64 = 3_000_000;
@@ -125,7 +125,7 @@ fn random_questions_are_answered_as_trying_every_value_answers_them() {
     for _ in 0..1_500 {
         let (known, asked_term) = (relation(&mut dice, 2), relation(&mut dice, 2));
         let known_terms = std::slice::from_ref(&known);
-        let (encoding, facts, asked) = question(known_terms, &asked_term, Options::default()).ok().expect("encodes");
+        let (encoding, facts, asked) = question(known_terms, &asked_term, Options::default(), &Work::new(WORK_LIMIT)).ok().expect("encodes");
         for holds in [true, false] {
             let pairs = || (-8..8).flat_map(|a| (0..16).map(move |b| (a, b)));
             let can = pairs().any(|pair| truth(&known, pair) && truth(&asked_term, pair) == holds);
@@ -163,7 +163,7 @@ fn a_number_without_limits_is_found_but_never_ruled_out() {
     let far = |operator: &str| binary(operator, plain(), Term::new("literal", Some("9007199254740991"), Vec::new()));
     let known = [binary(">", plain(), name("x", 8, true))];
     for (claim, outcome) in [(far(">"), Outcome::Unknown), (far("<"), Outcome::Satisfiable)] {
-        let (encoding, facts, asked) = question(&known, &claim, Options::default()).ok().expect("encodes");
+        let (encoding, facts, asked) = question(&known, &claim, Options::default(), &Work::new(WORK_LIMIT)).ok().expect("encodes");
         assert_eq!(answered(&encoding, &facts, &asked, true, STEPS).0, outcome);
     }
 }
