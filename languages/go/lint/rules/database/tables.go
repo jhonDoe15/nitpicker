@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"golang.org/x/tools/go/ast/inspector"
+
+	"github.com/jhonDoe15/nitpicker/languages/go/lint/rules/support"
 )
 
 var statement = regexp.MustCompile(
@@ -104,16 +106,16 @@ func exclusive(first, second inspector.Cursor) bool {
 	for each := range first.Enclosing() {
 		switch node := each.Node().(type) {
 		case *ast.IfStmt:
-			if node.Else != nil && (holds(node.Body, first) && holds(node.Else, second) ||
-				holds(node.Else, first) && holds(node.Body, second)) {
+			if node.Else != nil && (support.Contains(node.Body, first.Node()) && support.Contains(node.Else, second.Node()) ||
+				support.Contains(node.Else, first.Node()) && support.Contains(node.Body, second.Node())) {
 				return true
 			}
 		case *ast.BlockStmt:
-			if !holds(node, second) && endsWithReturn(node.List) {
+			if !support.Contains(node, second.Node()) && endsWithReturn(node.List) {
 				return true
 			}
 		case *ast.CaseClause, *ast.CommClause:
-			if !holds(node, second) && holds(each.Parent().Parent().Node(), second) {
+			if !support.Contains(node, second.Node()) && support.Contains(each.Parent().Parent().Node(), second.Node()) {
 				return true
 			}
 		case *ast.FuncDecl, *ast.FuncLit:
@@ -121,10 +123,6 @@ func exclusive(first, second inspector.Cursor) bool {
 		}
 	}
 	return false
-}
-
-func holds(outer ast.Node, inner inspector.Cursor) bool {
-	return outer.Pos() <= inner.Node().Pos() && inner.Node().End() <= outer.End()
 }
 
 func endsWithReturn(list []ast.Stmt) bool {
