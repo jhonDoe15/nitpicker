@@ -20,6 +20,7 @@ const CASE_FILES = [
   'real_places',
   'review_places',
   'review_misses',
+  'review_small',
 ];
 const MARK = ' //~ ';
 

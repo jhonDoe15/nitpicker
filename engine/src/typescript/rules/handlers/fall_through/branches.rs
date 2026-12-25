@@ -2,7 +2,7 @@
 use super::File;
 use super::answers::{Answer, Channel};
 use super::conditions::{bare, is_open_check};
-use super::flags::is_answered_flag;
+use super::flags::{is_answered_flag, needed};
 use crate::typescript::rules::handlers::walk::{is_function, name_of, named_member};
 use crate::typescript::rules::support::view::Node;
 
@@ -30,9 +30,11 @@ enum Asks {
     Something,
 }
 
-/// What a condition asks about the response or the callback that the branch answers with.
-fn asked<'s>(file: &File<'_, '_, 's>, test: Node<'s>, answer: &Answer) -> Asks {
-    let nodes = || std::iter::once(test).chain(test.subtree());
+/// What a condition asks about the response or the callback that the branch answers with. In `error && callback` the
+/// error is a reason of its own when the condition holds.
+fn asked<'s>(file: &File<'_, '_, 's>, (test, holds): (Node<'s>, bool), answer: &Answer) -> Asks {
+    let within = |part: Node<'s>| std::iter::once(part).chain(part.subtree());
+    let nodes = || within(test);
     let mentions = |node: &Node<'s>| {
         node.is("Identifier") && node.name().as_deref() == Some(&answer.name) && file.parameter_of(*node).is_some()
     };
@@ -45,7 +47,9 @@ fn asked<'s>(file: &File<'_, '_, 's>, test: Node<'s>, answer: &Answer) -> Asks {
         return Asks::WhetherOpen;
     }
     if answer.channel != Channel::Response {
-        return if nodes().any(|node| mentions(&node)) { Asks::WhetherOpen } else { Asks::Nothing };
+        let is_only_check = nodes().any(|node| mentions(&node))
+            && !(holds && needed(test, true).into_iter().any(|(part, _)| !within(part).any(|node| mentions(&node))));
+        return if is_only_check { Asks::WhetherOpen } else { Asks::Nothing };
     }
     if nodes().any(|node| is_open_check(file, node)) {
         return Asks::WhetherOpen;
@@ -67,7 +71,7 @@ pub fn branch_around<'s>(file: &File<'_, '_, 's>, node: Node<'s>, answer: &Answe
     let mut link = node;
     while let Some(parent) = link.parent().filter(|_| !is_function(link)) {
         if parent.is("IfStatement") && parent.node("test") != Some(link) {
-            match asked(file, parent.node("test")?, answer) {
+            match asked(file, (parent.node("test")?, parent.node("consequent") == Some(link)), answer) {
                 Asks::Nothing => return Some(Branch { kind: Kind::If, node: parent, arm: link }),
                 Asks::Something => return None,
                 Asks::WhetherOpen => {}

@@ -115,7 +115,7 @@ pub fn hands_on<'s>(file: &File<'_, '_, 's>, argument: Node<'s>) -> bool {
 
 /// The final answer an expression gives, if the rule may report it.
 pub fn answer_of<'s>(file: &File<'_, '_, 's>, expression: Node<'s>) -> Option<Answer> {
-    let call = call_of(expression)?;
+    let call = continuation::guarded_call(bare(expression)).or_else(|| call_of(expression))?;
     if let Some(root) = response::sent_by(file, call, false) {
         let name = root.name()?.into_owned();
         let weight = response::weight(file, call, &name);

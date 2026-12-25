@@ -65,7 +65,11 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
 
     /// Counts the work of an expression of this statement for the ways that have answered.
     fn count(&mut self, statement: Node<'s>, expression: Node<'s>, states: &[State]) {
-        if !self.counting || self.quiet > 0 || flags::is_position(self.file, self.branch, expression) {
+        let belongs_to_test = || {
+            flags::is_position(self.file, self.branch, expression)
+                || flags::is_settling(self.file, self.branch, self.answer, expression)
+        };
+        if !self.counting || self.quiet > 0 || belongs_to_test() {
             return;
         }
         for state in states.iter().filter(|state| state.is_answered()) {
