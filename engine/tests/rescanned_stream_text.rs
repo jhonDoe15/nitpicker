@@ -170,3 +170,18 @@ cases! {
     p12_a_body_only_collected_with_progress
     q4_a_listener_that_runs_once
 }
+
+cases! {
+    review_second, "review/second.txt",
+    s1_a_name_made_of_itself
+    s2_a_function_bound_to_its_own_name
+    s3_two_names_of_each_other
+    s4_a_member_with_the_name_of_a_length_of_another_object
+    s5_a_listener_taken_off_on_an_error
+    s6_a_limit_in_a_helper_that_answers
+    s7_a_limit_in_a_helper_that_is_handed_the_text
+    s8_the_child_is_stopped_after_one_line
+    s9_a_flag_named_open_that_is_cleared
+    s13_a_guard_by_split_of_the_chunk
+    t1_a_pattern_that_finds_the_line_end_with_search
+}

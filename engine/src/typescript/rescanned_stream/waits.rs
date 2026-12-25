@@ -59,7 +59,7 @@ impl<'b> Waits<'_, 'b> {
         seen.insert(span)
             && self.sources.nodes.within(span).any(|(_, kind)| match kind {
                 AstKind::CallExpression(call) => match method(call) {
-                    Some(("includes" | "indexOf" | "lastIndexOf" | "endsWith", object)) => {
+                    Some(("includes" | "indexOf" | "lastIndexOf" | "endsWith" | "split", object)) => {
                         self.is_chunk(object) && argument(call, 0).is_some_and(|sign| self.is_separator(sign))
                     }
                     Some(("test", pattern)) => {

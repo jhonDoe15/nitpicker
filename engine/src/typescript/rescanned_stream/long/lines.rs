@@ -79,6 +79,9 @@ impl<'b> Lines<'_, 'b> {
             Some(("indexOf", object)) => {
                 self.sources.is_whole(object, self.place) && argument(call, 0).is_some_and(is_line_end)
             }
+            Some(("search", object)) => {
+                self.sources.is_whole(object, self.place) && argument(call, 0).is_some_and(is_line_end)
+            }
             Some(("exec", pattern)) => is_line_end(pattern),
             _ => false,
         }

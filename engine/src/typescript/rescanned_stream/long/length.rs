@@ -30,10 +30,12 @@ const DROPPED_BITS: f64 = 8.0;
 pub struct Lengths {
     /// Variables, members of `this` and `state.length` that hold such a length.
     pub(super) held: HashSet<Place>,
-    /// Names of members of other objects that hold one.
-    pub(super) fields: HashSet<String>,
+    /// Members of other objects that hold one, each as the last name of its object and its own.
+    pub(super) fields: HashSet<(String, String)>,
     /// Functions of the file that return one.
     pub(super) returns: HashSet<NodeId>,
+    /// Functions of the file that return an object with a member that holds one.
+    pub(super) returned_fields: HashSet<(NodeId, String)>,
     pub(super) header: bool,
 }
 
@@ -65,6 +67,15 @@ pub fn measures<'b>(sources: &Sources<'b>, expression: &Expression, place: &Plac
     })
 }
 
+/// `header` of `header`, `this.header` or `frame.header`.
+pub fn last_name<'b>(object: &'b Expression) -> Option<&'b str> {
+    match object.get_inner_expression() {
+        Expression::Identifier(name) => Some(name.name.as_str()),
+        Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),
+        _ => None,
+    }
+}
+
 /// Whether what an operator leaves of a number is short, whatever the number was.
 fn cuts_short<'b>(sources: &Sources<'b>, sum: &'b BinaryExpression<'b>) -> bool {
     let small = |side: &'b Expression<'b>, most: f64| value(sources, side, 0).is_some_and(|value| value <= most);
@@ -83,6 +94,10 @@ impl Lengths {
         sources.place(expression).is_some_and(|place| self.held.contains(&place))
     }
 
+    fn is_field(&self, object: &Expression, property: &str) -> bool {
+        last_name(object).is_some_and(|owner| self.fields.contains(&(owner.to_string(), property.to_string())))
+    }
+
     /// Arithmetic on a length that was read from the data.
     pub fn is_length<'b>(&self, sources: &Sources<'b>, value: &'b Expression<'b>) -> bool {
         let is = |inner: &'b Expression<'b>| self.is_length(sources, inner);
@@ -90,8 +105,7 @@ impl Lengths {
             found @ (Expression::Identifier(_) | Expression::PrivateFieldExpression(_)) => self.is_held(sources, found),
             found @ Expression::StaticMemberExpression(member) => {
                 let property = member.property.name.as_str();
-                let by_name = !is_measure(property) && !matches!(member.object, Expression::ThisExpression(_));
-                self.is_held(sources, found) || by_name && self.fields.contains(property)
+                self.is_held(sources, found) || self.is_field(&member.object, property)
             }
             Expression::BinaryExpression(sum) => {
                 !is_relational(sum) && !cuts_short(sources, sum) && (is(&sum.left) || is(&sum.right))

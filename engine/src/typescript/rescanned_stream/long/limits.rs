@@ -74,13 +74,23 @@ impl<'b> Limits<'_, 'b> {
 
     /// Whether a condition says that something of the message is larger, or is within, a small bound.
     fn says(&self, test: &'b Expression<'b>, says: Says) -> bool {
+        self.says_within(test, says, 0)
+    }
+
+    fn says_within(&self, test: &'b Expression<'b>, says: Says, depth: usize) -> bool {
+        if depth > MAX_DEPTH {
+            return false;
+        }
+        let next = |inner: &'b Expression<'b>, says: Says| self.says_within(inner, says, depth + 1);
         match test.get_inner_expression() {
-            Expression::LogicalExpression(both) => self.says(&both.left, says) || self.says(&both.right, says),
+            Expression::LogicalExpression(both) => next(&both.left, says) || next(&both.right, says),
             Expression::UnaryExpression(not) if not.operator == UnaryOperator::LogicalNot => {
-                let other = if says == Says::Larger { Says::Within } else { Says::Larger };
-                self.says(&not.argument, other)
+                next(&not.argument, if says == Says::Larger { Says::Within } else { Says::Larger })
             }
             Expression::BinaryExpression(compare) if is_relational(compare) => self.compares(compare, says),
+            Expression::CallExpression(call) => {
+                self.sources.answer(&call.callee).is_some_and(|answer| next(answer, says))
+            }
             _ => false,
         }
     }
@@ -187,13 +197,29 @@ impl<'b> Limits<'_, 'b> {
     }
 }
 
+/// The parameters of the functions of the file that are handed one of the places.
+fn handed(sources: &Sources, places: &[Place]) -> Vec<Place> {
+    let calls = sources.index.calls.iter().copied();
+    let found = calls.flat_map(|call| {
+        let function = sources.function_of(&call.callee);
+        let passed = call.arguments.iter().enumerate().filter_map(move |(at, argument)| {
+            let passed = sources.place(argument.as_expression()?)?;
+            places.contains(&passed).then_some(())?;
+            sources.parameter_place(function?, at)
+        });
+        passed.collect::<Vec<_>>()
+    });
+    found.collect()
+}
+
 pub fn is_bounded<'b>(sources: &Sources<'b>, lengths: &Lengths, add: &Add) -> bool {
     let rests = sources
         .index
         .assignments
         .iter()
         .filter_map(|set| (sources.nodes.text(set.left.span()) == add.name).then(|| sources.place(&set.right))?);
-    let places = [add.place.clone()].into_iter().chain(rests).collect();
+    let mut places: Vec<Place> = [add.place.clone()].into_iter().chain(rests).collect();
+    places.extend(handed(sources, &places));
     let limits = Limits { sources, lengths, add, places };
     limits.has_branch() || limits.has_assert() || limits.has_choice() || limits.has_budget() || limits.has_cut()
 }

@@ -1,11 +1,12 @@
 //! The functions of a file: which one a name, `this.name` or `handler.bind(this)` stands for, who calls it and what
 //! listens with it.
-use super::Sources;
+use super::{Place, Sources};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, CallExpression, Expression, PropertyKey, TSTypeAnnotation};
+use oxc_ast::ast::{Argument, CallExpression, Expression, PropertyKey, Statement, TSTypeAnnotation};
 use oxc_semantic::NodeId;
 use oxc_span::GetSpan;
 
+const MAX_NAMES: usize = 8;
 const LISTENERS: [&str; 4] = ["on", "once", "addListener", "prependListener"];
 
 /// `stream.on('data', handler)`.
@@ -25,6 +26,13 @@ pub struct Member<'b> {
 
 fn is_function(kind: AstKind) -> bool {
     matches!(kind, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_))
+}
+
+fn only_return<'b>(statements: &'b [Statement<'b>]) -> Option<&'b Expression<'b>> {
+    match statements {
+        [Statement::ReturnStatement(leave)] => leave.argument.as_ref(),
+        _ => None,
+    }
 }
 
 impl<'b> Sources<'b> {
@@ -97,6 +105,14 @@ impl<'b> Sources<'b> {
     }
 
     pub fn function_of(&self, expression: &Expression) -> Option<NodeId> {
+        self.function_within(expression, 0)
+    }
+
+    /// Names are followed only so far: `var run = run.bind(null)` is made of itself.
+    fn function_within(&self, expression: &Expression, depth: usize) -> Option<NodeId> {
+        if depth > MAX_NAMES {
+            return None;
+        }
         match expression.get_inner_expression() {
             found @ (Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)) => {
                 self.index.functions.get(&found.span()).copied()
@@ -106,16 +122,35 @@ impl<'b> Sources<'b> {
                 let declared = self.nodes.semantic.scoping().symbol_declaration(symbol);
                 match self.kind(declared) {
                     AstKind::Function(_) => Some(declared),
-                    _ => self.function_of(self.nodes.declarator(symbol)?.init.as_ref()?),
+                    _ => self.function_within(self.nodes.declarator(symbol)?.init.as_ref()?, depth + 1),
                 }
             }
             Expression::CallExpression(call) => match call.callee.get_inner_expression() {
                 Expression::StaticMemberExpression(member) if member.property.name == "bind" => {
-                    self.function_of(&member.object)
+                    self.function_within(&member.object, depth + 1)
                 }
                 _ => None,
             },
             other => self.class_member(other)?.method,
+        }
+    }
+
+    pub fn parameter_place(&self, function: NodeId, at: usize) -> Option<Place> {
+        let parameters = match self.kind(function) {
+            AstKind::Function(function) => &function.params,
+            AstKind::ArrowFunctionExpression(arrow) => &arrow.params,
+            _ => return None,
+        };
+        Some(Place::of(parameters.items.get(at)?.pattern.get_binding_identifier()?.symbol_id()))
+    }
+
+    /// What a function of the file answers, when it is one expression or one `return`.
+    pub fn answer(&self, callee: &Expression) -> Option<&'b Expression<'b>> {
+        match self.kind(self.function_of(callee)?) {
+            AstKind::ArrowFunctionExpression(arrow) if arrow.get_expression().is_some() => arrow.get_expression(),
+            AstKind::ArrowFunctionExpression(arrow) => only_return(&arrow.body.as_function_body()?.statements),
+            AstKind::Function(function) => only_return(&function.body.as_deref()?.statements),
+            _ => None,
         }
     }
 

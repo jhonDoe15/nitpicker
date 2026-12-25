@@ -1,0 +1,146 @@
+=== s1_a_name_made_of_itself
+--- src/a.js
+var define = define;
+define('x' + 1);
+=== s2_a_function_bound_to_its_own_name
+--- src/a.js
+var run = run.bind(null);
+run('x' + 1);
+=== s3_two_names_of_each_other
+--- src/a.js
+var a = b, b = a;
+a('x' + 1);
+=== s4_a_member_with_the_name_of_a_length_of_another_object
+--- src/a.ts
+import type { Readable } from 'node:stream';
+export const headerOf = (file: Buffer) => ({ size: file.readUInt32BE(4) });
+export async function* parts(input: Readable, options: { size: number }) {
+  let kept = Buffer.alloc(0);
+  for await (const chunk of input) {
+    kept = Buffer.concat([kept, chunk]);
+    while (kept.length >= options.size) {
+      yield kept.subarray(0, options.size);
+      kept = kept.subarray(options.size);
+    }
+  }
+}
+=== s5_a_listener_taken_off_on_an_error
+--- src/a.ts
+import { spawn } from 'node:child_process';
+import * as net from 'node:net';
+export function run(receive: (m: unknown) => void) {
+  let kept = '';
+  const child = spawn('t');
+  const take = (chunk: Buffer) => {
+    kept += chunk.toString(); //~ kept
+    let end;
+    while ((end = kept.indexOf('\n')) >= 0) {
+      const line = kept.slice(0, end);
+      kept = kept.slice(end + 1);
+      try { receive(JSON.parse(line)); } catch (error) { child.stdout.off('data', take); child.kill(); }
+    }
+  };
+  child.stdout.on('data', take);
+}
+=== s6_a_limit_in_a_helper_that_answers
+--- src/a.ts
+import { spawn } from 'node:child_process';
+import * as net from 'node:net';
+const isTooLong = (text: string) => text.length > 65536;
+export function run(receive: (m: unknown) => void) {
+  let kept = '';
+  const child = spawn('t');
+  child.stdout.on('data', (chunk: Buffer) => {
+    kept += chunk.toString();
+    if (isTooLong(kept)) { child.kill(); return; }
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== s7_a_limit_in_a_helper_that_is_handed_the_text
+--- src/a.ts
+import { spawn } from 'node:child_process';
+import * as net from 'node:net';
+function check(text: string) {
+  if (text.length > 65536) throw new Error('too long');
+}
+export function run(receive: (m: unknown) => void) {
+  let kept = '';
+  const child = spawn('t');
+  child.stdout.on('data', (chunk: Buffer) => {
+    kept += chunk.toString();
+    check(kept);
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== s8_the_child_is_stopped_after_one_line
+--- src/a.ts
+import { spawn } from 'node:child_process';
+import * as net from 'node:net';
+export function run(receive: (m: unknown) => void) {
+  let kept = '';
+  const child = spawn('t');
+  child.stdout.on('data', (chunk: Buffer) => {
+    kept += chunk.toString();
+    const end = kept.indexOf('\n');
+    if (end < 0) return;
+    const line = kept.slice(0, end);
+    kept = kept.slice(end + 1);
+    child.kill();
+    receive(JSON.parse(line));
+  });
+}
+=== s9_a_flag_named_open_that_is_cleared
+--- src/a.ts
+import { spawn } from 'node:child_process';
+import * as net from 'node:net';
+export function run(receive: (m: unknown) => void) {
+  let kept = '';
+  const child = spawn('t');
+  let open = true;
+  child.stdout.on('data', (chunk: Buffer) => {
+    if (!open) return;
+    kept += chunk.toString();
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+    if (lines.length > 0) open = false;
+  });
+}
+=== s13_a_guard_by_split_of_the_chunk
+--- src/a.ts
+import { spawn } from 'node:child_process';
+import * as net from 'node:net';
+export function run(receive: (m: unknown) => void) {
+  let kept = '';
+  const child = spawn('t');
+  const parts: string[] = [];
+  child.stdout.on('data', (chunk: Buffer) => {
+    const pieces = chunk.toString().split('\n');
+    if (pieces.length === 1) { parts.push(pieces[0]); return; }
+    kept = parts.join('');
+    parts.length = 0;
+    kept += chunk.toString();
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== t1_a_pattern_that_finds_the_line_end_with_search
+--- src/a.ts
+import { spawn } from 'node:child_process';
+export function run(receive: (m: unknown) => void) {
+  let kept = '';
+  spawn('t').stdout.on('data', (chunk: Buffer) => {
+    kept += chunk.toString(); //~ kept
+    let end = kept.search(/\r?\n/);
+    while (end >= 0) {
+      receive(JSON.parse(kept.slice(0, end)));
+      kept = kept.slice(end + 1);
+      end = kept.search(/\r?\n/);
+    }
+  });
+}
