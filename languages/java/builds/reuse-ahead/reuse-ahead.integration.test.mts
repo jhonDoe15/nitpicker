@@ -201,7 +201,7 @@ describe('the warnings of a part computed ahead', () => {
 
     startReuseAhead(request, (folder) => launchReuseProcess(folder, environment));
 
-    expect(takeReuseAhead(request)).toBeDefined();
+    expect(takeReuseAhead(request)).toEqual(computeReusePart(request));
     expect(emitted.mock.calls).toEqual([['jscpd fell back']]);
     emitted.mockRestore();
   });

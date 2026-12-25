@@ -57,6 +57,7 @@ afterEach(() => {
   }
   vi.clearAllTimers();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -103,10 +104,9 @@ describe('the supervisor of a reuse facts run', () => {
       expect.arrayContaining([folder]),
       expect.objectContaining({
         detached: true,
-        env: expect.objectContaining({ [SHARED_BUILD_DIRECTORY_ENVIRONMENT]: folder }) as unknown,
+        env: { ...process.env, [SHARED_BUILD_DIRECTORY_ENVIRONMENT]: folder },
       }),
     );
-    vi.unstubAllEnvs();
   });
 
   it.each(SIGNALS)('ends the computing process and what it started on %s', async (signal) => {

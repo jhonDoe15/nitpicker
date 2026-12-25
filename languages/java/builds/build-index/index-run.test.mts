@@ -154,7 +154,7 @@ describe('startGradleIndex', () => {
 
     const join = startGradleIndex(root, environmentIn(root), engine);
 
-    expect(sent).toMatchObject({ runs: [{}], waits: 0 });
+    expect([sent.runs.length, sent.waits]).toEqual([1, 0]);
     join();
     join();
     expect(sent.waits).toBe(1);
@@ -217,7 +217,7 @@ describe('startMavenIndex', () => {
       engine,
     );
 
-    expect(sent).toMatchObject({ runs: [{}], waits: 0 });
+    expect([sent.runs.length, sent.waits]).toEqual([1, 0]);
     awaitBuildIndex();
     expect(sent.waits).toBe(1);
 

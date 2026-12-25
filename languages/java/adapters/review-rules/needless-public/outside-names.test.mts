@@ -21,13 +21,14 @@ function textsOf(count: number) {
 
 describe('the classes other packages name', () => {
   it('goes through every class a fixed number of times, however many files there are', () => {
-    const passes = [1, 50].map((files) => {
+    const runs = [1, 50].map((files) => {
       const types = typesOf(50);
       const values = vi.spyOn(types, 'values');
-      expect(namedOutside(textsOf(files), types).size).toBe(files);
-      return values.mock.calls.length;
+      const found = namedOutside(textsOf(files), types).size;
+      return { found, passes: values.mock.calls.length };
     });
 
-    expect(passes[1]).toBe(passes[0]);
+    expect(runs.map(({ found }) => found)).toEqual([1, 50]);
+    expect(runs[1]?.passes).toBe(runs[0]?.passes);
   });
 });
