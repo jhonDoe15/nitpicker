@@ -27,7 +27,6 @@ export function changedIndexes(entry: StampedListing, { times }: Observed): Set<
   return new Set(changed.map(([index]) => index));
 }
 
-/** The time of a path nobody looked at stays the stamped one, unless a change could hide behind it. */
 function timesAfter(entry: StampedListing, { times }: Observed): number[] {
   return entry.times.map((stampedTime, index) => {
     const kept = isRacy(stampedTime, entry.stampedAt) ? UNSETTLED_TIME : stampedTime;

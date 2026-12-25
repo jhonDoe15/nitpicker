@@ -5,6 +5,7 @@ import {
   ageTree,
   useProjectFixtures,
 } from '../../../core/diff/git/test-support/projects/project-fixtures.mts';
+import { fixtureGit } from '../../../core/diff/git/test-support/git-repository.mts';
 import { currentListing } from '../listing-cache.mts';
 import { ignoredFolders, listFolders, loadTree } from '../repository-listing.mts';
 import { listingStoreIn, type StampedListing } from '../stored/stored-listings.mts';
@@ -14,16 +15,18 @@ const { temporaryRoot, gitProject } = useProjectFixtures();
 const CHANGED_TIME = 1_700_000_000.5;
 const LATER_TIME = 1_700_000_100.5;
 
-function checkout() {
-  const top = gitProject({ 'a/x/f.ts': '', 'a/y/g.ts': '', 'b/h.ts': '' });
+function checkout(ignoredHere: Readonly<Record<string, string>> = {}) {
+  const top = gitProject({ ...ignoredHere, 'a/x/f.ts': '', 'a/y/g.ts': '', 'b/h.ts': '' });
   ageTree(top);
   const load = vi.fn(loadTree);
   const relist = vi.fn(listFolders);
   const kept = listingStoreIn(temporaryRoot());
   const store = { read: vi.fn(kept.read), write: vi.fn(kept.write) };
-  const sources = { load, relist, ignored: ignoredFolders };
+  const ignored = vi.fn(ignoredFolders);
+  const sources = { load, relist, ignored };
   const first = currentListing(top, { previous: undefined, sources, store });
   load.mockClear();
+  ignored.mockClear();
   store.read.mockClear();
   store.write.mockClear();
   function ask(previous: StampedListing | undefined, scope?: string) {
@@ -39,7 +42,7 @@ function checkout() {
     writeFileSync(absolute, '');
     utimesSync(path.dirname(absolute), time, time);
   }
-  return { top, first, ask, addFile, load, relist, store };
+  return { top, first, ask, addFile, load, relist, ignored, store };
 }
 
 describe('a listing asked about one folder', () => {
@@ -90,6 +93,39 @@ describe('a listing asked about one folder', () => {
   });
 });
 
+describe('the files of git and the ignore files', () => {
+  it('lists a folder again when the index gained an ignored file of it', () => {
+    const { top, first, ask } = checkout({ '.gitignore': 'g.ts\n' });
+    fixtureGit(top, ['add', '--force', 'a/y/g.ts']);
+
+    expect(first?.tree.files).not.toContain('a/y/g.ts');
+    expect(ask(first, 'a')?.tree.files).toContain('a/y/g.ts');
+  });
+
+  it('leaves the ignore file of another folder for whoever asks about that folder', () => {
+    const { top, first, ask, load } = checkout({ 'b/.gitignore': 'none.ts\n' });
+    writeFileSync(path.join(top, 'b', '.gitignore'), 'h.ts\n');
+
+    expect(ask(first, 'a')).toBe(first);
+    expect(load).not.toHaveBeenCalled();
+    expect(ask(first, 'b')?.tree.files).not.toContain('b/h.ts');
+  });
+
+  it('are asked once for all processes about an ignored folder that appears in the root', () => {
+    const { first, ask, top, ignored, load } = checkout({ '.gitignore': 'installed/\n' });
+    mkdirSync(path.join(top, 'installed'));
+    utimesSync(top, CHANGED_TIME, CHANGED_TIME);
+
+    ask(undefined, 'a');
+    const asked = ignored.mock.calls.length;
+
+    expect(asked).toBeGreaterThan(0);
+    expect(load).not.toHaveBeenCalled();
+    expect(ask(undefined, 'b')?.tree.files).toEqual(first?.tree.files);
+    expect(ignored).toHaveBeenCalledTimes(asked);
+  });
+});
+
 describe('a folder whose time moved while its entries stayed', () => {
   function touchedCheckout() {
     const made = checkout();
@@ -109,6 +145,15 @@ describe('a folder whose time moved while its entries stayed', () => {
       0, 0, 0,
     ]);
     expect(ask(current, 'b')).toBe(current);
+  });
+
+  it('is still recognised after another folder was listed again', () => {
+    const { first, ask, addFile, relist } = touchedCheckout();
+    addFile('a/x/new.ts');
+
+    ask(ask(first, 'a/x'), 'b');
+
+    expect(relist.mock.calls.map(([, folders]) => folders)).toEqual([['a/x']]);
   });
 
   it('is listed once a file does appear in it', () => {

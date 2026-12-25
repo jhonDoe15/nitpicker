@@ -1,8 +1,7 @@
-import path from 'node:path';
 import { numberOr } from '../../values/readers.mts';
 import { isRacy, stampedDigest, timeOf } from '../folders/entry-digests.mts';
 import type { TreeListing } from '../project-files-types.mts';
-import { type StampedListing, stampedPlaces } from '../stored/stored-listings.mts';
+import { absoluteIn, type StampedListing, stampedPlaces } from '../stored/stored-listings.mts';
 import type { KeptStamps } from './observed-times.mts';
 
 type Listed = {
@@ -12,10 +11,6 @@ type Listed = {
   readonly rootFolders: string[];
   readonly kept?: KeptStamps;
 };
-
-export function absoluteOf(top: string, relative: string): string {
-  return path.join(top, ...relative.split('/'));
-}
 
 function valuesByKey<Value>(
   keys: readonly string[],
@@ -37,7 +32,7 @@ export function stamped(top: string, listed: Listed): StampedListing {
     return (
       knownDigests.get(folder) ??
       stampedDigest({
-        folder: absoluteOf(top, folder),
+        folder: absoluteIn(top, folder),
         time,
         isSettled: !isRacy(time, startedAt),
       })

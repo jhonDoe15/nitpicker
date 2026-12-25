@@ -15,19 +15,18 @@ import {
   timeOf,
 } from './folders/entry-digests.mts';
 import {
+  absoluteIn,
   latestOf,
   type ListingStore,
   listingStoreIn,
   type StampedListing,
   STORED_LISTINGS_VARIABLE,
 } from './stored/stored-listings.mts';
-import { isCheckedWhileFrozen, markCheckedWhileFrozen } from './scope/frozen-checks.mts';
+import { freezeTree, frozenTree } from './scope/frozen-checks.mts';
 import { changedIndexes, observedNow, retimed, withoutFolders } from './scope/observed-times.mts';
-import { absoluteOf, stamped } from './scope/stamped-listing.mts';
+import { stamped } from './scope/stamped-listing.mts';
 import { isWithinAny, WHOLE_TREE } from './scope/scoped-paths.mts';
 import { hasRepositoryMarker, touchesSubmodule } from './tree-walk.mts';
-
-const ROOT_DIRECTORY = '.';
 
 const trees = new Map<string, StampedListing>();
 
@@ -39,7 +38,7 @@ function walkedFolders(
   if (ignored === undefined || starts.length === 0) {
     return [];
   }
-  const skipped = new Set(ignored(top, starts.includes(ROOT_DIRECTORY) ? undefined : starts));
+  const skipped = new Set(ignored(top, starts.includes(WHOLE_TREE) ? undefined : starts));
   return starts.flatMap((start) => {
     if (isWithinAny(start, [...skipped])) {
       return [start];
@@ -50,7 +49,7 @@ function walkedFolders(
         isSkipped: (relative) =>
           skipped.has(relative) ||
           isRunFile(relative) ||
-          hasRepositoryMarker(absoluteOf(top, relative)),
+          hasRepositoryMarker(absoluteIn(top, relative)),
       },
       start,
     );
@@ -105,26 +104,16 @@ function relisted(
   });
 }
 
-/** The folders that must be listed again, or undefined when only a whole new listing will do. */
 function foldersToRelist(
   { top, entry, sources }: Relisting,
-  changed: ReadonlySet<number>,
+  touched: readonly string[],
 ): string[] | undefined {
-  if ([...changed].some((index) => index >= entry.folders.length)) {
-    return undefined;
-  }
-  const touched = [...changed]
-    .filter(
-      (index) =>
-        !hasStampedEntries(absoluteOf(top, textOf(entry.folders[index])), entry.digests[index]),
-    )
-    .map((index) => textOf(entry.folders[index]));
-  const settled =
-    touched.includes(ROOT_DIRECTORY) && rootAddsOnlyIgnored(top, entry, sources.ignored);
+  const isRootKept =
+    touched.includes(WHOLE_TREE) && rootAddsOnlyIgnored(top, entry, sources.ignored);
   const folders = withinRelistLimit(
-    settled ? touched.filter((folder) => folder !== ROOT_DIRECTORY) : touched,
+    isRootKept ? touched.filter((folder) => folder !== WHOLE_TREE) : touched,
   );
-  return folders.includes(ROOT_DIRECTORY) || touchesSubmodule(top, entry.tree.submodules, folders)
+  return folders.includes(WHOLE_TREE) || touchesSubmodule(top, entry.tree.submodules, folders)
     ? undefined
     : folders;
 }
@@ -139,26 +128,43 @@ function loaded(top: string, sources: TreeSources): StampedListing | undefined {
         tree,
         startedAt,
         rootFolders,
-        folders: [
-          ...foldersOf(tree.files),
-          ...walkedFolders(top, sources.ignored, [ROOT_DIRECTORY]),
-        ],
+        folders: [...foldersOf(tree.files), ...walkedFolders(top, sources.ignored, [WHOLE_TREE])],
       });
 }
 
 type Look = {
   readonly entry: StampedListing;
-  readonly folders: string[] | undefined;
+  readonly touched: readonly string[] | undefined;
 };
 
-/** The listing with the times of now, and the folders it is out of date for. */
-function lookedAt(relisting: Relisting, scope: string): Look {
-  const { entry } = relisting;
+function touchedFolders(
+  top: string,
+  entry: StampedListing,
+  changed: ReadonlySet<number>,
+): string[] | undefined {
+  const indexes = [...changed];
+  return indexes.some((index) => index >= entry.folders.length)
+    ? undefined
+    : indexes
+        .map((index) => ({ folder: textOf(entry.folders[index]), digest: entry.digests[index] }))
+        .filter(({ folder, digest }) => !hasStampedEntries(absoluteIn(top, folder), digest))
+        .map(({ folder }) => folder);
+}
+
+function lookedAt(top: string, entry: StampedListing, scope: string): Look {
   const observed = observedNow(entry, scope);
   const changed = changedIndexes(entry, observed);
   return changed.size === 0
-    ? { entry, folders: [] }
-    : { entry: retimed(entry, observed), folders: foldersToRelist(relisting, changed) };
+    ? { entry, touched: [] }
+    : { entry: retimed(entry, observed), touched: touchedFolders(top, entry, changed) };
+}
+
+function broughtUpToDate(
+  { top, sources }: Omit<Relisting, 'entry'>,
+  { entry, touched }: Look,
+): StampedListing | undefined {
+  const folders = touched && foldersToRelist({ top, entry, sources }, touched);
+  return folders?.length === 0 ? entry : folders && relisted({ top, entry, sources }, folders);
 }
 
 export type Listing = {
@@ -173,19 +179,16 @@ export function currentListing(
   top: string,
   { previous, sources, store, scope = WHOLE_TREE }: Listing,
 ): StampedListing | undefined {
-  const own = previous && lookedAt({ top, entry: previous, sources }, scope);
-  if (own?.folders?.length === 0) {
+  const own = previous && lookedAt(top, previous, scope);
+  if (own?.touched?.length === 0) {
     return own.entry;
   }
   const latest = latestOf(previous, store.read(top));
-  const look =
-    latest === previous ? own : latest && lookedAt({ top, entry: latest, sources }, scope);
-  if (look?.folders?.length === 0) {
+  const look = latest === previous ? own : latest && lookedAt(top, latest, scope);
+  if (look?.touched?.length === 0) {
     return look.entry;
   }
-  const current =
-    (look?.folders && relisted({ top, entry: look.entry, sources }, look.folders)) ??
-    loaded(top, sources);
+  const current = (look && broughtUpToDate({ top, sources }, look)) ?? loaded(top, sources);
   if (current !== undefined) {
     store.write(top, current);
   }
@@ -224,8 +227,9 @@ export function cachedTree(
   if (seeded !== undefined) {
     return seeded;
   }
-  if (isCheckedWhileFrozen(top, scope)) {
-    return trees.get(top)?.tree;
+  const held = frozenTree(top, scope);
+  if (held !== undefined) {
+    return held;
   }
   const store = listingStoreIn(process.env[STORED_LISTINGS_VARIABLE]);
   const tree = remembered(
@@ -233,7 +237,7 @@ export function cachedTree(
     currentListing(top, { previous: trees.get(top), sources, store, scope }),
   );
   if (tree !== undefined) {
-    markCheckedWhileFrozen(top, scope);
+    freezeTree(top, { scope, tree });
   }
   return tree;
 }

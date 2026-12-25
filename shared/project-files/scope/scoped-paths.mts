@@ -5,7 +5,7 @@ export function coversScope(outer: string, scope: string): boolean {
 }
 
 export function isWithinAny(folder: string, outers: readonly string[]): boolean {
-  return outers.some((outer) => folder === outer || folder.startsWith(`${outer}/`));
+  return outers.some((outer) => coversScope(outer, folder));
 }
 
 function concerns(place: string, scope: string): boolean {

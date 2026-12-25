@@ -43,13 +43,16 @@ function isIgnoreFile(file: string): boolean {
   return file === IGNORE_FILE || file.endsWith(`/${IGNORE_FILE}`);
 }
 
-function absoluteIn(top: string, relative: string): string {
+export function absoluteIn(top: string, relative: string): string {
   return relative === '.' ? top : `${top}${path.sep}${relative.replaceAll('/', path.sep)}`;
 }
 
 type StampedPlaces = Pick<StampedListing, 'paths' | 'places'>;
 
-/** What a listing stamps: its folders first, then the ignore files, then the files of git, each with the folder it speaks for. */
+/**
+ * What a listing stamps: its folders first, then the ignore files, then the files of git, each with
+ * the folder it speaks for.
+ */
 export function stampedPlaces(
   top: string,
   tree: TreeListing,

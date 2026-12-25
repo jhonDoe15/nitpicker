@@ -10,6 +10,7 @@ import type {
 import { cachedTree, storeFreshListing } from './listing-cache.mts';
 import { ignoredFolders, listFolders, loadTree } from './repository-listing.mts';
 import { withFrozenListings } from './scope/frozen-checks.mts';
+import { WHOLE_TREE } from './scope/scoped-paths.mts';
 import { filesUnderFolder } from './folders/files-under.mts';
 import { writeTreeSeed } from './seeded/seeded-trees.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative, walkedPaths } from './tree-walk.mts';
@@ -32,10 +33,11 @@ function repositoryOf(directory: string): Repository | undefined {
   return top === undefined ? undefined : repositoryAt(top);
 }
 
-/** The repository of a directory, with a listing that is only certain for what is inside the directory. */
 function repositoryAround(directory: string): Repository | undefined {
   const top = repositoryTop(directory);
-  return top === undefined ? undefined : repositoryAt(top, posixRelative(top, directory) || '.');
+  return top === undefined
+    ? undefined
+    : repositoryAt(top, posixRelative(top, directory) || WHOLE_TREE);
 }
 
 function listedPaths(
