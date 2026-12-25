@@ -5,6 +5,7 @@ export type TreeNode = {
   readonly children: readonly TreeNode[];
   readonly value?: string | undefined;
   readonly text?: string;
+  readonly item?: string;
   readonly binding?: string;
   readonly literal?: string;
   readonly start?: number;

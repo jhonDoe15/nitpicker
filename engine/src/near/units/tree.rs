@@ -19,6 +19,8 @@ pub struct TreeNode {
     pub binding: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
     /// Set by the Java trees on a name or member that a `volatile` field can change between reads.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unstable: Option<bool>,
