@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { troubleshootingSentence } from '../../messages/troubleshooting.mts';
 import type { ProveLogic } from '../../near-duplicates/engine.mts';
 import { proveSameLogic } from '../../near-duplicates/proof/prove.mts';
 import { COPIES } from '../../near-duplicates/test-support/copies.mts';
@@ -7,6 +8,7 @@ import type { FactUnit } from '../facts/typed/fact-types.mts';
 import { nearDuplicateFindings, nearDuplicateMatches } from './near-duplicates.mts';
 
 const FILE = 'src/copies.js';
+const HELP = String(troubleshootingSentence('a-rule-crashes'));
 
 const failingOnAlignTop: ProveLogic = (sides) => {
   if (sides.some(({ unit }) => 'name' in unit && unit.name === 'alignTop')) {
@@ -59,10 +61,20 @@ describe('near-duplicate when one pair cannot be compared', () => {
       ({ rule }) => rule === 'rule-crashed',
     );
 
-    expect(errors).toEqual([expect.objectContaining({ path: FILE, classification: 'tool-error' })]);
-    expect(errors[0]?.message).toContain(
-      `\`near-duplicate\` crashed on \`${FILE}#alignBottom\` with \`${FILE}#alignTop\``,
-    );
+    expect(errors).toEqual([
+      {
+        tool: 'structure',
+        rule: 'rule-crashed',
+        path: FILE,
+        identity: 'rule-crashed:near-duplicate',
+        message:
+          `\`near-duplicate\` crashed on \`${FILE}#alignBottom\` with \`${FILE}#alignTop\` ` +
+          '(cannot read this unit), so it did not check that code. The other checks still ran. ' +
+          'This is a bug in nitpicker, not in your code: please report it. Until it is fixed, ' +
+          `an exception for \`near-duplicate\` on the file stops this error. ${HELP}`,
+        classification: 'tool-error',
+      },
+    ]);
   });
 
   it('keeps quiet about a pair in a file the rule is excepted on', () => {

@@ -245,7 +245,9 @@ export function nearDuplicateMatches(
   if (options.onSkipped === undefined) {
     warnOfSkipped(failed);
   } else {
-    failed.forEach(options.onSkipped);
+    for (const skipped of failed) {
+      options.onSkipped(skipped);
+    }
   }
   return findings
     .map((finding) => ({ finding, pair: sides(finding, byId) }))
