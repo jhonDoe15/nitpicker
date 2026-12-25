@@ -1,7 +1,7 @@
 use oxc_ast::ast::{Class, Declaration, ExportDefaultDeclarationKind, Expression, Function};
 use oxc_ast::ast::{ImportDeclarationSpecifier, Program, Statement, VariableDeclarator};
 use oxc_semantic::Semantic;
-use oxc_span::GetSpan;
+use oxc_span::{GetSpan, Span};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -11,6 +11,17 @@ pub enum Top<'a> {
     Class(&'a Class<'a>),
     Variable(&'a VariableDeclarator<'a>),
     Expression(&'a Expression<'a>),
+}
+
+impl GetSpan for Top<'_> {
+    fn span(&self) -> Span {
+        match self {
+            Top::Function(function) => function.span,
+            Top::Class(class) => class.span,
+            Top::Variable(declarator) => declarator.span,
+            Top::Expression(expression) => expression.span(),
+        }
+    }
 }
 
 #[derive(Clone)]

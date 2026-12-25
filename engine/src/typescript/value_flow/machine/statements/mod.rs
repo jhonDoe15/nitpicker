@@ -1,16 +1,9 @@
-use super::{Env, Machine, Rules};
-use crate::typescript::value_flow::{Function, Shape, Value};
-use oxc_ast::ast::{BindingPattern, Declaration, ForStatementInit, ForStatementLeft, Statement, SwitchStatement};
+mod env;
 
-fn joined<'a>(before: Env<'a>, mut after: Env<'a>) -> Env<'a> {
-    for (key, value) in before {
-        match after.remove(&key) {
-            Some(found) => after.insert(key, value.either(found)),
-            None => after.insert(key, value),
-        };
-    }
-    after
-}
+use super::{Machine, Rules};
+use crate::typescript::value_flow::{Function, Shape, Value};
+pub(super) use env::{Env, Journal};
+use oxc_ast::ast::{BindingPattern, Declaration, ForStatementInit, ForStatementLeft, Statement, SwitchStatement};
 
 impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
     pub(super) fn statements(&mut self, statements: &'a [Statement<'a>]) -> bool {
@@ -31,45 +24,34 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             Declaration::FunctionDeclaration(function) => {
                 if let Some(symbol) = function.id.as_ref().and_then(|id| id.symbol_id.get()) {
                     let shape = Shape::Function(self.module, Function::Declared(function), None);
-                    self.env.insert((self.module, symbol), Value::shaped(shape));
+                    self.set((self.module, symbol), Value::shaped(shape));
                 }
             }
             _ => {}
         }
     }
 
-    fn branch(&mut self, statement: Option<&'a Statement<'a>>, start: &Env<'a>) -> (Env<'a>, bool) {
-        self.env = start.clone();
-        let exits = statement.is_some_and(|statement| self.statement(statement));
-        (std::mem::take(&mut self.env), exits)
-    }
-
-    fn repeat(&mut self, body: &'a Statement<'a>) {
-        let before = self.env.clone();
-        self.statement(body);
-        self.env = joined(before, std::mem::take(&mut self.env));
-    }
-
     fn switch(&mut self, switch: &'a SwitchStatement<'a>) -> bool {
         let subject = self.evaluate(&switch.discriminant);
-        let start = self.env.clone();
         let mut ends: Vec<Env<'a>> = Vec::new();
         for case in &switch.cases {
-            self.env = start.clone();
-            if let Some(test) = &case.test {
-                let test = self.evaluate(test);
-                self.rules.compare(true, &subject, &test);
-            }
-            if !self.statements(&case.consequent) {
-                ends.push(std::mem::take(&mut self.env));
+            let (changed, exits) = self.apart(|machine| {
+                if let Some(test) = &case.test {
+                    let test = machine.evaluate(test);
+                    machine.rules.compare(true, &subject, &test);
+                }
+                machine.statements(&case.consequent)
+            });
+            if !exits {
+                ends.push(changed);
             }
         }
         let complete = switch.cases.iter().any(|case| case.test.is_none());
         if !complete {
-            ends.push(start.clone());
+            ends.push(Env::new());
         }
         let exits = ends.is_empty();
-        self.env = ends.into_iter().reduce(joined).unwrap_or(start);
+        self.join(ends);
         exits
     }
 
@@ -84,6 +66,9 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
 
     fn statement(&mut self, statement: &'a Statement<'a>) -> bool {
         self.steps += 1;
+        if self.spent() {
+            return true;
+        }
         match statement {
             Statement::BlockStatement(block) => return self.statements(&block.body),
             Statement::ExpressionStatement(found) => {
@@ -102,14 +87,16 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             }
             Statement::IfStatement(found) => {
                 self.evaluate(&found.test);
-                let start = std::mem::take(&mut self.env);
-                let (then, then_exits) = self.branch(Some(&found.consequent), &start);
-                let (other, other_exits) = self.branch(found.alternate.as_ref(), &start);
-                self.env = match (then_exits, other_exits) {
-                    (true, false) => other,
-                    (false, true) => then,
-                    _ => joined(then, other),
-                };
+                let (then, then_exits) = self.apart(|machine| machine.statement(&found.consequent));
+                let (other, other_exits) = self.apart(|machine| {
+                    let alternate = found.alternate.as_ref();
+                    alternate.is_some_and(|alternate| machine.statement(alternate))
+                });
+                self.join(match (then_exits, other_exits) {
+                    (true, false) => vec![other],
+                    (false, true) => vec![then],
+                    _ => vec![then, other],
+                });
                 return then_exits && other_exits;
             }
             Statement::SwitchStatement(found) => return self.switch(found),
@@ -151,12 +138,10 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 let exits = self.statements(&found.block.body);
                 let mut handled = exits;
                 if let Some(handler) = &found.handler {
-                    let after = self.env.clone();
-                    handled = self.statements(&handler.body.body);
-                    if handled {
-                        self.env = after;
-                    } else {
-                        self.env = joined(after, std::mem::take(&mut self.env));
+                    let (changed, exited) = self.apart(|machine| machine.statements(&handler.body.body));
+                    handled = exited;
+                    if !handled {
+                        self.join(vec![Env::new(), changed]);
                     }
                 }
                 let finally = found

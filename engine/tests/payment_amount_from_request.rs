@@ -2,18 +2,24 @@
 //! without marks is silent. The rule reads one project at a time, so every case is a project of its own.
 mod payment_amount;
 
-use payment_amount::{assert_cases, messages};
+use payment_amount::{assert_cases, messages, stress};
 
 macro_rules! cases {
     ($name:ident, $file:literal) => {
         #[test]
         fn $name() {
-            assert_cases(stringify!($name), include_str!(concat!("payment_amount/", $file, ".txt")));
+            assert_cases(
+                stringify!($name),
+                include_str!(concat!("payment_amount/", $file, ".txt")),
+            );
         }
     };
 }
 
-cases!(the_price_is_followed_from_the_request_of_every_framework, "reported/frameworks");
+cases!(
+    the_price_is_followed_from_the_request_of_every_framework,
+    "reported/frameworks"
+);
 cases!(every_payment_provider_counts, "reported/providers");
 cases!(checks_that_do_not_know_the_price_change_nothing, "reported/unchecked");
 cases!(the_price_is_followed_through_values_and_sums, "reported/values");
@@ -32,6 +38,15 @@ cases!(right_and_wrong_handlers_of_one_service_are_told_apart, "mixed/nest-app")
 
 cases!(prices_are_followed_beyond_the_designed_cases, "beyond/reported");
 cases!(server_prices_are_known_beyond_the_designed_cases, "beyond/silent");
+cases!(totals_and_bare_amounts_are_judged_by_what_they_hold, "beyond/review-1");
+cases!(schema_checks_counts_and_clamps_are_read, "beyond/review-2");
+
+#[test]
+fn hostile_and_long_code_ends_in_time() {
+    stress::values_that_hold_themselves_end();
+    stress::classes_and_schemas_that_repeat_end();
+    stress::long_handlers_end();
+}
 
 fn expected(value: &str, provider: &str) -> String {
     format!(
@@ -72,7 +87,10 @@ export async function pay(req, res) {
   await preference.create({ body: { items: [{ id: '1', quantity: 1, unit_price: req.body.price }] } });
 }
 ";
-    assert_eq!(messages("mercado-pago", mercado_pago), [expected("req.body.price", "Mercado Pago")]);
+    assert_eq!(
+        messages("mercado-pago", mercado_pago),
+        [expected("req.body.price", "Mercado Pago")]
+    );
 }
 
 #[test]

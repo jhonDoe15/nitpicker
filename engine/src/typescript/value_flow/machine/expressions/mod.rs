@@ -1,4 +1,7 @@
+mod arithmetic;
 mod writes;
+
+pub(super) use arithmetic::{CAP, FLOOR, bounded};
 
 use super::{Machine, Rules};
 use crate::typescript::value_flow::{Field, Function, Object, Shape, Value, key_name};
@@ -47,6 +50,9 @@ pub(super) fn fallback<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
 impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
     pub fn evaluate(&mut self, expression: &'a Expression<'a>) -> Value<'a> {
         self.steps += 1;
+        if self.spent() {
+            return Value::server();
+        }
         match expression {
             Expression::StringLiteral(literal) => Value::literal(literal.value.as_str().unwrap_or_default()),
             Expression::NumericLiteral(number) => Value::literal(&number.value.to_string()),

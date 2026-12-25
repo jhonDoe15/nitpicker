@@ -5,6 +5,8 @@ mod members;
 mod schemas;
 mod statements;
 
+use statements::{Env, Journal};
+
 use super::module::Top;
 use super::modules::{Exported, Project};
 use super::{Function, Place, Shape, Value};
@@ -28,12 +30,11 @@ pub trait Rules<'a> {
     fn opaque(&mut self, name: &str, arguments: &[Value<'a>]);
     fn compare(&mut self, equality: bool, left: &Value<'a>, right: &Value<'a>);
     fn read(&mut self, key: &str, from_caller: bool);
+    fn limit(&mut self);
 }
 
 const MAX_DEPTH: usize = 12;
-const MAX_STEPS: usize = 20_000;
-
-type Env<'a> = HashMap<(usize, SymbolId), Value<'a>>;
+const MAX_STEPS: usize = 60_000;
 
 pub struct Machine<'m, 'a, R> {
     pub project: &'m mut Project<'a>,
@@ -41,6 +42,8 @@ pub struct Machine<'m, 'a, R> {
     frame: Place,
     module: usize,
     env: Env<'a>,
+    journal: Journal<'a>,
+    sealed: Vec<String>,
     tops: HashMap<(usize, String), Value<'a>>,
     busy: HashSet<(usize, String)>,
     overrides: HashMap<String, Value<'a>>,
@@ -58,6 +61,8 @@ impl<'m, 'a, R: Rules<'a>> Machine<'m, 'a, R> {
             frame,
             module: frame.0,
             env: HashMap::new(),
+            journal: Vec::new(),
+            sealed: Vec::new(),
             tops: HashMap::new(),
             busy: HashSet::new(),
             overrides: HashMap::new(),
@@ -73,6 +78,14 @@ impl<'m, 'a, R: Rules<'a>> Machine<'m, 'a, R> {
         let found = self.evaluate(expression);
         self.module = outer;
         found
+    }
+
+    fn spent(&mut self) -> bool {
+        let spent = self.depth >= MAX_DEPTH || self.steps >= MAX_STEPS;
+        if spent {
+            self.rules.limit();
+        }
+        spent
     }
 
     pub fn restrict(&mut self, path: &str) {
@@ -176,7 +189,7 @@ impl<'m, 'a, R: Rules<'a>> Machine<'m, 'a, R> {
         this: Option<Value<'a>>,
         arguments: &[Value<'a>],
     ) -> Value<'a> {
-        if self.depth >= MAX_DEPTH || self.steps >= MAX_STEPS {
+        if self.spent() {
             return Value::server();
         }
         self.depth += 1;

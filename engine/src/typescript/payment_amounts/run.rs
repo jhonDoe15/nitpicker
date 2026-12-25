@@ -46,7 +46,7 @@ fn is_router(expression: &Expression) -> bool {
         .any(|word| matches!(word.as_str(), "router" | "routes"))
 }
 
-fn applying<'e, 'a>(entries: &'e Entries<'a>, routes: &[&'e Route<'a>]) -> Vec<&'e Route<'a>> {
+pub fn applying<'e, 'a>(entries: &'e Entries<'a>, routes: &[&'e Route<'a>]) -> Vec<&'e Route<'a>> {
     let mut found = routes.to_vec();
     for mount in &entries.mounts {
         let covers = routes.iter().any(|route| {
@@ -144,7 +144,9 @@ fn restrict_bodies<'a>(machine: &mut Machine<'_, 'a, Judge>, handler: &Handler<'
                 .decorators
                 .iter()
                 .any(|one| matches!(decorator_name(&one.expression), Some("IsIn" | "IsEnum" | "Equals")));
-            let Some(key) = key_name(&property.key) else { continue };
+            let Some(key) = key_name(&property.key) else {
+                continue;
+            };
             if written {
                 machine.restrict(&format!("{}.{key}", origin.path));
             }

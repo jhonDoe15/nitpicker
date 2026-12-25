@@ -16,7 +16,7 @@ const BOUGHT: [&str; 14] = [
     "sku",
     "variant",
 ];
-const CHOSEN: [&str; 17] = [
+const CHOSEN: [&str; 28] = [
     "donation",
     "donations",
     "donate",
@@ -34,6 +34,17 @@ const CHOSEN: [&str; 17] = [
     "sponsorship",
     "sponsorships",
     "coffee",
+    "gratuity",
+    "fundraiser",
+    "fundraisers",
+    "fundraising",
+    "zakat",
+    "tithe",
+    "tithes",
+    "charity",
+    "charities",
+    "bid",
+    "bids",
 ];
 const CHOSEN_PAIRS: [(&str, &str); 6] = [
     ("gift", "card"),
@@ -43,9 +54,10 @@ const CHOSEN_PAIRS: [(&str, &str); 6] = [
     ("recharge", ""),
     ("giftcard", ""),
 ];
-const COUNTS: [&str; 19] = [
+const COUNTS: [&str; 24] = [
     "quantity", "qty", "seats", "nights", "count", "credits", "pieces", "units", "guests", "people", "persons", "days",
-    "hours", "months", "years", "members", "users", "licenses", "copies",
+    "hours", "months", "years", "members", "users", "licenses", "copies", "distance", "miles", "km", "weight",
+    "minutes",
 ];
 const ROLES: [&str; 6] = ["admin", "staff", "merchant", "superadmin", "role", "roles"];
 const ASKING: [&str; 13] = [
@@ -162,8 +174,10 @@ pub fn is_about_the_price(name: &str) -> bool {
         .any(|word| PRICE_SUBJECTS.contains(&word.as_str()) || PRICE_SUBJECTS.contains(&singular(word)))
 }
 
+const JUDGING: [&str; 6] = ["verify", "check", "validate", "assert", "ensure", "confirm"];
+
 pub fn only_stores_or_answers(name: &str) -> bool {
-    words(name)
-        .first()
-        .is_some_and(|word| HARMLESS.contains(&word.as_str()))
+    let found = words(name);
+    let stores = found.first().is_some_and(|word| HARMLESS.contains(&word.as_str()));
+    stores && !found.iter().any(|word| JUDGING.contains(&word.as_str()))
 }

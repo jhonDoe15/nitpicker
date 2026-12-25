@@ -77,7 +77,7 @@ fn found<'a>(call: &Call<'_, 'a>, provider: &'static str, at: usize, paths: &[&[
     let mut texts = Vec::new();
     call.arguments
         .iter()
-        .for_each(|argument| argument.literals(0, &mut texts));
+        .for_each(|argument| argument.words_in(0, &mut texts));
     Some(Found {
         provider,
         amounts,

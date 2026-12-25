@@ -31,8 +31,9 @@ pub struct Judge {
 }
 
 fn named_like_a_price(origin: &Origin) -> bool {
-    let priced = |name: &str| split(name).iter().any(|word| PRICE_NAMES.contains(&word.as_str()));
-    priced(&origin.name) || priced(&origin.path)
+    let found = split(&origin.path);
+    let single = |word: &String| PRICE_NAMES.contains(&word.as_str());
+    found.iter().any(single) || found.windows(2).any(|pair| pair[0] == "unit" && pair[1] == "amount")
 }
 
 fn pieces(origin: &Origin) -> bool {
@@ -175,6 +176,10 @@ impl<'a> Rules<'a> for Judge {
             self.mark(left);
             self.mark(right);
         }
+    }
+
+    fn limit(&mut self) {
+        self.silenced = true;
     }
 
     fn read(&mut self, key: &str, from_caller: bool) {

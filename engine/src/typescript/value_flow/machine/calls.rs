@@ -1,3 +1,4 @@
+use super::builtins::union;
 use super::{Call, Machine, Rules};
 use crate::typescript::value_flow::{Place, Shape, Value};
 use oxc_ast::ast::{Argument, CallExpression, Expression, NewExpression};
@@ -30,6 +31,11 @@ pub fn segments(callee: &Expression, found: &mut Vec<String>) {
         }
         _ => {}
     }
+}
+
+fn is_decimal(source: &str, names: &[String]) -> bool {
+    let library = ["decimal.js", "decimal.js-light", "big.js", "bignumber.js"].contains(&source);
+    library || names.last().is_some_and(|name| name == "Decimal")
 }
 
 const WRITTEN_FORMS: [&str; 3] = ["toFixed", "toPrecision", "toString"];
@@ -174,6 +180,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         let (arguments, _) = self.arguments(&new.arguments);
         match &function.shape {
             Shape::Class(module, class) => Value::shaped(Shape::Instance(*module, class)),
+            Shape::Foreign { source, .. } if is_decimal(source, &names) => union(&arguments),
             Shape::Foreign { source, .. } => Value::foreign(source, &names.join(".")),
             _ => match names.last().map(String::as_str) {
                 Some("URL" | "URLSearchParams") => arguments.into_iter().next().unwrap_or_default(),

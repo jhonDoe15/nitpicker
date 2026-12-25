@@ -1,4 +1,4 @@
-use super::shape::{Field, Object, Shape, Value};
+use super::shape::{Object, Shape, Value};
 use oxc_ast::ast::PropertyKey;
 use oxc_span::Span;
 use std::rc::Rc;
@@ -50,6 +50,8 @@ pub fn key_name(key: &PropertyKey) -> Option<String> {
 }
 
 const MAX_DEPTH: usize = 6;
+const MAX_ORIGINS: usize = 64;
+const MAX_WEIGHT: u32 = 2_000;
 
 impl<'a> Value<'a> {
     pub fn plain() -> Value<'a> {
@@ -95,11 +97,26 @@ impl<'a> Value<'a> {
     }
 
     pub fn list(element: Value<'a>) -> Value<'a> {
-        Value::shaped(Shape::List(Rc::new(element)))
+        let weight = element.weight.saturating_add(1);
+        Value::weighed(weight, Shape::List(Rc::new(element)))
     }
 
     pub fn object(object: Object<'a>) -> Value<'a> {
-        Value::shaped(Shape::Object(Rc::new(object)))
+        let fields = object.fields.values().map(|field| &field.value);
+        let weight = fields
+            .chain(object.rest.iter())
+            .fold(1_u32, |sum, value| sum.saturating_add(value.weight).saturating_add(1));
+        Value::weighed(weight, Shape::Object(Rc::new(object)))
+    }
+
+    fn weighed(weight: u32, shape: Shape<'a>) -> Value<'a> {
+        if weight > MAX_WEIGHT {
+            return Value::server();
+        }
+        Value {
+            weight,
+            ..Value::shaped(shape)
+        }
     }
 
     pub fn reaching(&self) -> Vec<Origin> {
@@ -130,16 +147,16 @@ impl<'a> Value<'a> {
         }
     }
 
-    pub fn literals(&self, depth: usize, found: &mut Vec<Rc<str>>) {
+    pub fn words_in(&self, depth: usize, found: &mut Vec<Rc<str>>) {
         match &self.shape {
             Shape::Literal(text) => found.push(text.clone()),
             Shape::Object(object) if depth < MAX_DEPTH => {
-                object
-                    .fields
-                    .values()
-                    .for_each(|field| field.value.literals(depth + 1, found));
+                for (key, field) in &object.fields {
+                    found.push(key.as_str().into());
+                    field.value.words_in(depth + 1, found);
+                }
             }
-            Shape::List(element) if depth < MAX_DEPTH => element.literals(depth + 1, found),
+            Shape::List(element) if depth < MAX_DEPTH => element.words_in(depth + 1, found),
             _ => {}
         }
     }
@@ -159,12 +176,14 @@ impl<'a> Value<'a> {
     }
 
     pub fn scalar(origins: Vec<Origin>, stored: bool, secret: bool) -> Value<'a> {
+        if origins.len() > MAX_ORIGINS {
+            return Value::server();
+        }
         Value {
             origins,
             stored,
             secret,
-            priced: false,
-            shape: Shape::Plain,
+            ..Value::default()
         }
     }
 
@@ -179,68 +198,6 @@ impl<'a> Value<'a> {
         Value {
             priced,
             ..Value::scalar(origins, self.stored || other.stored, self.secret || other.secret)
-        }
-    }
-
-    pub fn or_element(self, other: Value<'a>) -> Value<'a> {
-        match (&self.shape, &other.shape) {
-            (Shape::Schema(left), Shape::Schema(right)) => {
-                if left.literal && !right.literal {
-                    other
-                } else {
-                    self
-                }
-            }
-            (Shape::Object(left), Shape::Object(right)) => {
-                let mut merged = (**left).clone();
-                for (key, field) in &right.fields {
-                    let found = merged.fields.remove(key);
-                    let field = match found {
-                        Some(known) => Field {
-                            written: known.written.or(field.written),
-                            value: known.value.or_element(field.value.clone()),
-                        },
-                        None => field.clone(),
-                    };
-                    merged.fields.insert(key.clone(), field);
-                }
-                Value::object(merged)
-            }
-            (Shape::List(left), Shape::List(right)) => Value::list((**left).clone().or_element((**right).clone())),
-            (Shape::Plain, _) if self.origins.is_empty() && !self.stored => other,
-            (_, Shape::Plain) if other.origins.is_empty() && !other.stored => self,
-            (Shape::Literal(_), Shape::Literal(_)) => self,
-            _ => self.with(&other),
-        }
-    }
-
-    pub fn either(self, other: Value<'a>) -> Value<'a> {
-        let server = |value: &Value<'a>| value.stored && value.reaching().is_empty();
-        match (&self.shape, &other.shape) {
-            _ if server(&self) && !other.reaching().is_empty() => self,
-            _ if server(&other) && !self.reaching().is_empty() => other,
-            (Shape::Object(left), Shape::Object(right)) => {
-                let mut merged = (**left).clone();
-                for (key, field) in &right.fields {
-                    let found = merged.fields.remove(key);
-                    let field = match found {
-                        Some(known) => Field {
-                            written: known.written.or(field.written),
-                            value: known.value.either(field.value.clone()),
-                        },
-                        None => field.clone(),
-                    };
-                    merged.fields.insert(key.clone(), field);
-                }
-                Value::object(merged)
-            }
-            (Shape::List(left), Shape::List(right)) => Value::list((**left).clone().either((**right).clone())),
-            (Shape::Plain, _) if self.origins.is_empty() && !self.stored => other,
-            (Shape::Literal(_), _) if !matches!(other.shape, Shape::Plain) => other,
-            (_, Shape::Literal(_)) => self,
-            (_, Shape::Plain) if other.origins.is_empty() && !other.stored => self,
-            _ if self.reaching() == other.reaching() => self,
-            _ => self.with(&other),
         }
     }
 

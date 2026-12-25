@@ -35,7 +35,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         match &assignment.left {
             AssignmentTarget::AssignmentTargetIdentifier(id) => {
                 if let Some(symbol) = self.symbol(id) {
-                    self.env.insert((self.module, symbol), value.clone());
+                    self.set((self.module, symbol), value.clone());
                 }
             }
             other => {
@@ -67,7 +67,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         {
             let mut changed = (**known).clone();
             changed.fields.insert(key.to_string(), field);
-            self.env.insert((self.module, symbol), Value::object(changed));
+            self.set((self.module, symbol), Value::object(changed));
         }
     }
 
@@ -79,7 +79,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         match pattern {
             BindingPattern::BindingIdentifier(id) => {
                 if let Some(symbol) = id.symbol_id.get() {
-                    self.env.insert((self.module, symbol), value);
+                    self.set((self.module, symbol), value);
                 }
             }
             BindingPattern::ObjectPattern(object) => {

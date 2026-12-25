@@ -1,3 +1,4 @@
+use super::expressions::{CAP, FLOOR, bounded};
 use super::{Machine, Rules};
 use crate::typescript::value_flow::{Origin, Shape, Value};
 use oxc_ast::ast::Expression;
@@ -16,7 +17,7 @@ const BODY_READERS: [&str; 4] = ["readBody", "readValidatedBody", "getQuery", "g
 const EQUALITY_METHODS: [&str; 5] = ["equals", "eq", "isEqual", "isEqualTo", "compare"];
 const MEMBERSHIP_METHODS: [&str; 3] = ["includes", "has", "indexOf"];
 
-fn union<'a>(values: &[Value<'a>]) -> Value<'a> {
+pub(super) fn union<'a>(values: &[Value<'a>]) -> Value<'a> {
     values
         .iter()
         .cloned()
@@ -41,17 +42,17 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
     fn namespace(&mut self, owner: &str, name: &str, arguments: &[Value<'a>]) -> Option<Value<'a>> {
         let first = || arguments.first().cloned().unwrap_or_default();
         let found = match (owner, name) {
-            ("Math", "max" | "min") => {
-                let bound = arguments
-                    .iter()
-                    .any(|value| value.stored && value.reaching().is_empty());
-                if bound { Value::server() } else { union(arguments) }
-            }
+            ("Math", "max") => bounded(FLOOR, arguments),
+            ("Math", "min") => bounded(CAP, arguments),
+            ("Math", _) if arguments.len() == 1 => first(),
             ("Math", _) => union(arguments),
             ("JSON", "parse" | "stringify") | ("Array", "from") | ("Promise", "resolve") => first(),
             ("Object", "values") => Value::list(first().element()),
             ("Object", "entries") => Value::list(first().element()),
-            ("Object", "assign") => union(arguments),
+            ("Object", "assign") => {
+                self.overwrite(arguments);
+                union(arguments)
+            }
             ("Object", "fromEntries" | "freeze") => first(),
             ("Promise", "all") => first(),
             ("Array", "isArray")
@@ -158,6 +159,9 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         {
             return found;
         }
+        if let Some(found) = self.arithmetic(receiver, name, arguments) {
+            return found;
+        }
         if let Some(found) = self.schema(receiver, name, arguments) {
             return found;
         }
@@ -213,7 +217,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         {
             let kept = &arguments[usize::from(name == "set").min(arguments.len())..];
             let added = kept.iter().cloned().fold(receiver.element(), Value::or_element);
-            self.env.insert((self.module, symbol), Value::list(added));
+            self.set((self.module, symbol), Value::list(added));
             return Value::plain();
         }
         match &receiver.shape {

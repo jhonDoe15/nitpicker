@@ -66,14 +66,23 @@ pub enum Shape<'a> {
         name: Rc<str>,
     },
     Price(Rc<Field<'a>>),
-    Schema(Rc<Schema>),
+    Schema(Rc<Schema<'a>>),
 }
 
-#[derive(Default)]
-pub struct Schema {
+#[derive(Clone, Default)]
+pub struct Schema<'a> {
     pub restricted: Vec<String>,
     pub keys: Vec<String>,
     pub literal: bool,
+    pub closed: bool,
+    pub checks: Vec<Check<'a>>,
+}
+
+#[derive(Clone)]
+pub struct Check<'a> {
+    pub path: String,
+    pub rewrites: bool,
+    pub callback: Value<'a>,
 }
 
 #[derive(Clone, Default)]
@@ -82,5 +91,7 @@ pub struct Value<'a> {
     pub stored: bool,
     pub secret: bool,
     pub priced: bool,
+    pub bounds: u8,
+    pub weight: u32,
     pub shape: Shape<'a>,
 }

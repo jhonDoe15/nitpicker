@@ -17,9 +17,14 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 }
                 (None, None) => Value::plain(),
             },
+            Shape::Caller if key == "length" => Value::plain(),
+            Shape::List(_) if key == "length" => Value::plain(),
             Shape::Caller => match base.origins.first() {
                 Some(origin) => {
                     let found = origin.member(key);
+                    if self.sealed.iter().any(|path| found.path.starts_with(path.as_str())) {
+                        return Value::server();
+                    }
                     let known = self.overrides.get(&found.path).cloned();
                     known.unwrap_or_else(|| Value::caller(found))
                 }
@@ -81,12 +86,17 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                     return Value::shaped(shape);
                 }
                 ClassElement::PropertyDefinition(property) if key_name(&property.key).as_deref() == Some(key) => {
+                    if self.spent() {
+                        return Value::server();
+                    }
+                    self.depth += 1;
                     let outer = std::mem::replace(&mut self.module, module);
                     let found = property
                         .value
                         .as_ref()
                         .map_or_else(Value::server, |value| self.evaluate(value));
                     self.module = outer;
+                    self.depth -= 1;
                     return found;
                 }
                 ClassElement::MethodDefinition(method) if method.kind == MethodDefinitionKind::Constructor => {
