@@ -44,10 +44,11 @@ export function takesPicked(
   bindings: readonly Binding[],
   picking: Picking,
 ): boolean {
-  const picked = bindings.reduce<ReadonlySet<string>>(
-    (names, { target, value }) =>
-      reads(value, names, picking) ? new Set([...names, ...patternNames(target)]) : names,
-    new Set(),
-  );
+  const picked = new Set<string>();
+  for (const { target, value } of bindings) {
+    if (reads(value, picked, picking)) {
+      patternNames(target).forEach((name) => picked.add(name));
+    }
+  }
   return inputs.some((input) => reads(input, picked, picking));
 }

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf } from '../../../../../../../../shared/values/readers.mts';
-import { file, fn, importOf, klass, parameter, type Loose } from '../../spring-test-facts.mts';
+import {
+  file,
+  fn,
+  importOf,
+  klass,
+  parameter,
+  type Loose,
+} from '../../test-support/spring-test-facts.mts';
 import { argument } from '../../../test-support/loose-facts.mts';
 import { lockedScope, overloads } from '../../spring-scopes.mts';
 import { nameResolver, stringValues, typeArguments } from '../../spring-names.mts';

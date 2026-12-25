@@ -1,0 +1,133 @@
+=== a_client_made_on_first_use_is_no_test_for_the_browser
+--- lib/client.ts
+let client: unknown;
+export function getClient() {
+  if (!client) {
+    client = connect(process.env.API_URL); //~ API_URL
+  }
+  return client;
+}
+--- app/view.tsx
+'use client';
+import { getClient } from '../lib/client';
+export const View = () => <button onClick={() => getClient()}>a</button>;
+=== a_node_of_the_page_is_no_test_for_node
+--- app/view.tsx
+'use client';
+import { useRef } from 'react';
+export const View = () => {
+  const node = useRef(null);
+  return <button ref={node} onClick={() => { if (node) fetch(process.env.API_URL); }}>a</button>; //~ API_URL
+};
+=== logging_the_environment_asks_for_no_name
+--- app/view.tsx
+'use client';
+const labels = { NEXT_PUBLIC_API: 'API address', NEXT_PUBLIC_KEY: 'Key' };
+console.log(process.env);
+export const View = () => <p>{Object.keys(labels).join()}</p>;
+=== a_switch_on_a_private_name_is_reported
+--- lib/a.ts
+export function base() {
+  switch (process.env.APP_STAGE) { //~ APP_STAGE
+    case 'staging': return 'https://staging.example.com';
+    default: return 'https://example.com';
+  }
+}
+--- app/view.tsx
+'use client';
+import { base } from '../lib/a';
+export const View = () => <a href={base()}>a</a>;
+=== a_class_that_nothing_builds_does_not_run
+--- lib/a.ts
+class Store { url = process.env.STORE_URL!.trim(); }
+export const make = () => new Store();
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_public_name_that_is_asked_next_serves_the_browser
+--- lib/flag.ts
+export function isBeta(): boolean {
+  if (process.env.BETA === 'true') return true;
+  if (process.env.NEXT_PUBLIC_BETA === 'true') return true;
+  return false;
+}
+--- app/view.tsx
+'use client';
+import { isBeta } from '../lib/flag';
+export const View = () => <p>{isBeta() ? 'a' : 'b'}</p>;
+=== a_real_host_may_contain_a_local_name
+--- lib/a.ts
+export const docs = process.env.DOCS_HOST || 'https://mylocalhost.dev/docs';
+export const app = process.env.APP_HOST || 'http://localhost:3000'; //~ APP_HOST
+--- app/view.tsx
+'use client';
+import { docs, app } from '../lib/a';
+export const View = () => <a href={docs}>{app}</a>;
+=== a_factory_method_does_not_run_every_method
+--- lib/cart.ts
+export class Cart {
+  static create() { return new Cart(); }
+  total() { return 3; }
+  sync() { return fetch(process.env.SYNC_URL!); }
+}
+--- app/view.tsx
+'use client';
+import { Cart } from '../lib/cart';
+export const View = () => <p>{Cart.create().total()}</p>;
+=== helpers_that_accept_a_missing_value_are_fine
+--- lib/a.ts
+const need = <T,>(value: T | undefined, name: string): T => { if (value === undefined) throw new Error(name); return value; };
+export const optional = (name: string) => process.env[name] ?? null;
+export const a = optional('A_KEY');
+export class ServerConfig { static load() { return need(process.env.B_KEY, 'B_KEY'); } }
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_flag_from_another_module_that_is_only_tested_says_where_code_runs
+--- lib/side.ts
+export const browser = check();
+--- lib/a.ts
+import { browser } from './side';
+export const url = () => { if (browser) return '/api'; return process.env.API_URL; };
+export const other = (server: boolean) => (server ? process.env.OTHER_URL : '/other');
+--- app/view.tsx
+'use client';
+import { url, other } from '../lib/a';
+export const View = () => <button onClick={() => [url(), other(false)]}>a</button>;
+=== a_thing_named_like_a_side_is_no_test_of_it
+--- lib/a.ts
+import { client } from './made';
+export const load = (node: Element | null) => (node ? fetch(process.env.NODE_URL) : null); //~ NODE_URL
+export const send = () => { if (client) return client.post(process.env.SEND_URL); }; //~ SEND_URL
+--- lib/made.ts
+export const client = { post: (url) => fetch(url) };
+--- app/view.tsx
+'use client';
+import { load, send } from '../lib/a';
+export const View = () => <button onClick={() => [load(document.body), send()]}>a</button>;
+=== a_schema_that_leaves_names_out_is_not_asked_for_them
+--- app/view.tsx
+'use client';
+import { z } from 'zod';
+const schema = z.object({ NEXT_PUBLIC_A: z.string(), NEXT_PUBLIC_B: z.string(), NEXT_PUBLIC_C: z.string() });
+export const some = schema.omit({ NEXT_PUBLIC_A: true, NEXT_PUBLIC_C: true }).safeParse(process.env); //~ NEXT_PUBLIC_B
+export const one = schema.pick({ NEXT_PUBLIC_C: true }).safeParse(process.env); //~ NEXT_PUBLIC_C
+=== a_public_check_that_comes_later_only_answers_for_a_read_before_it
+--- lib/flag.ts
+export function url() {
+  if (process.env.PROXY_URL) return process.env.PROXY_URL;
+  return process.env.NEXT_PUBLIC_URL;
+}
+export function key() {
+  const value = process.env.API_KEY; //~ API_KEY
+  if (process.env.NEXT_PUBLIC_DEBUG) console.log('key');
+  return fetch('/a', { headers: { value } });
+}
+--- app/view.tsx
+'use client';
+import { url, key } from '../lib/flag';
+export const View = () => <button onClick={() => [url(), key()]}>a</button>;

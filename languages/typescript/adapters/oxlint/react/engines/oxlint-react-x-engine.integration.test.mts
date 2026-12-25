@@ -6,7 +6,7 @@ import {
   reactAppProject,
   replayedOnce,
   ruleIdsOf,
-} from '../engine-replay/engine-replay.mts';
+} from '../engine-replay/test-support/engine-replay.mts';
 
 const list = [
   'declare const items: string[];',
