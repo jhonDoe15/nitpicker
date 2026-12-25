@@ -2,23 +2,38 @@ import { describe, expect, it } from 'vitest';
 import { configFile, fixesFor } from './config-edits.mts';
 import { operationFor } from './config-fixes.mts';
 import { SPRING_CONFIG_RECIPES } from './config-recipes.mts';
-import type { SpringEntry } from './config-types.mts';
+import type {
+  ConfigEntry,
+  ProfiledDocument,
+} from '../../../../adapters/spring/typed/config-types.mts';
 
 const EXPOSURE = 'management.endpoints.web.exposure.include';
 const UNSUPPORTED = 'left as is, its layout is not one --fix edits, change it by hand';
 
-type Flagged = SpringEntry | undefined;
+type Flagged = ConfigEntry | undefined;
 
-function entry(key: string, value: string, line = 1, list = false): SpringEntry {
+function entry(key: string, value: string, line = 1, list = false): ConfigEntry {
   return { key, value, line, list };
 }
 
-function planned(name: string, text: string, rule: string, entries: readonly Flagged[]) {
-  const document = {
+function documentOf(name: string, entries: ConfigEntry[]): ProfiledDocument {
+  return {
     path: name,
     main: true,
-    entries: entries.flatMap((found) => (found === undefined ? [] : [found])),
+    fileProfile: undefined,
+    profiles: [],
+    negated: false,
+    testOnly: false,
+    testOrLocalOnly: false,
+    entries,
   };
+}
+
+function planned(name: string, text: string, rule: string, entries: readonly Flagged[]) {
+  const document = documentOf(
+    name,
+    entries.flatMap((found) => (found === undefined ? [] : [found])),
+  );
   const items = entries.map((found) => {
     const target = { document, entry: found, rule, path: name, documents: [document] };
     return { target, op: operationFor(target) };
@@ -64,7 +79,7 @@ describe('the fixes of a configuration file that the entries no longer match', (
   });
 
   it('has nothing to edit for an entry rule without an entry', () => {
-    const document = { path: 'application.yml', main: true, entries: [] };
+    const document = documentOf('application.yml', []);
     const target = {
       document,
       entry: undefined,
@@ -134,7 +149,7 @@ describe('narrowing an exposure list', () => {
     const info = entry(EXPOSURE, 'info', 2, true);
     const env = entry(EXPOSURE, 'env', 3, true);
     const beans = entry(EXPOSURE, 'beans', 5, true);
-    const document = { path: 'application.yml', main: true, entries: [info, env, beans] };
+    const document = documentOf('application.yml', [info, env, beans]);
     const items = [env, beans].map((found) => {
       const target = {
         document,

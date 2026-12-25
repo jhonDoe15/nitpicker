@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callUntyped, findingsOf, trackedFindingsOf } from './java-values.mts';
+import { callUntyped, findingsOf, javaPolicyOf, trackedFindingsOf } from './java-values.mts';
 
 const BARE = { tool: 'pmd', rule: 'Rule', path: 'A.java' };
 const TRACKED = { ...BARE, identity: 'A', message: 'Fix it.', classification: 'enforceable' };
@@ -18,5 +18,9 @@ describe('typed values from untyped code', () => {
 
   it('refuses to call a value that is not a function', () => {
     expect(() => callUntyped(TRACKED)).toThrow(new TypeError('callUntyped needs a function'));
+  });
+
+  it('refuses a policy whose preset is no text', () => {
+    expect(() => javaPolicyOf({ preset: 1 })).toThrow('The Java policy needs text in');
   });
 });

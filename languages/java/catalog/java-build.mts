@@ -17,7 +17,9 @@ export const GRADLE_BUILD_FILES = [
   'build.gradle.kts',
 ];
 
-export function readPinnedTools(initScript: string = INIT_SCRIPT): Record<string, string> {
+export type PinnedTools = Readonly<Record<string, string>>;
+
+export function readPinnedTools(initScript: string = INIT_SCRIPT): PinnedTools {
   const block = /def pinned = \[([^\]]*)\]/u.exec(readFileSync(initScript, 'utf8'));
   const pinned: Record<string, string> = Object.fromEntries(
     [...(block?.[1] ?? '').matchAll(/(\w+)\s*:\s*'([^']+)'/gu)].map((match) => [

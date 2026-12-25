@@ -1,3 +1,4 @@
+import type { CycleFeatures } from '../../guards/typed/cycle-types.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { outerClass } from '../../ingest/class-names.mts';
@@ -9,11 +10,10 @@ import {
   featureRoleContract,
   PUBLIC_FACES,
 } from '../../../../shared/rules/features/feature-roles.mts';
-import { cycleFindings as untypedCycleFindings } from '../../guards/cycles.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { cycleFindings } from '../../guards/cycles.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
 import type {
   CouplingEdge,
-  CouplingFeatures,
   CouplingOptions,
   CouplingProject,
   CouplingReport,
@@ -22,10 +22,6 @@ import type {
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { classFile, sourceLocator } from '../source-locator/source-locator.mts';
 import { jointSourceRoots } from './other-languages/joint-roots.mts';
-
-function cycleFindings(untyped: unknown, ...args: readonly unknown[]): JavaFinding[] {
-  return findingsOf(callUntyped(untyped, ...args));
-}
 
 const COUPLING_TOOL = 'coupling';
 const JDEPS_REPORT = 'jdeps.txt';
@@ -198,11 +194,10 @@ function packageCycles(
     readonly fileOf: (className: string) => string;
     readonly hasFile: (className: string) => boolean;
   },
-  features: CouplingFeatures | undefined,
+  features: CycleFeatures | undefined,
 ): JavaFinding[] {
   const permitted = permittedEdges(reportRoot);
   return cycleFindings(
-    untypedCycleFindings,
     {
       modules: [...new Set(classes.map(moduleOf))],
       edges: edges

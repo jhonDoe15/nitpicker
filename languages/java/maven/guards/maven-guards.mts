@@ -17,37 +17,28 @@ import {
   forbiddenApisOnEngine,
 } from '../../builds/forbidden/forbidden-engine.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { type MavenModule, mavenModuleOf } from '../typed/maven-values.mts';
+import { type CompilerSettings, compilerOf } from '../compile-sets/compiler-types.mts';
+import type { GuardRun } from '../typed/module-run.mts';
 import { walkedRoots } from '../generated/walked-roots.mts';
 
-type GuardContext = Readonly<Record<string, unknown>> & { readonly reportDir: string };
+type LintRun = Pick<GuardRun, 'module' | 'classpaths' | 'tools' | 'project' | 'spawn'>;
 
 const FORBIDDEN_APIS = 'forbiddenapis';
 
-function outputOf(module: MavenModule): string {
-  return textOf(module['outputDirectory']);
-}
-
-function mainCompileOf(context: GuardContext): string[] {
-  return textsOf(fieldOf(context['classpaths'], 'mainCompile'));
-}
-
-function runForbiddenApis(context: GuardContext): void {
-  const module = mavenModuleOf(context['module']);
-  const report = path.join(context.reportDir, 'forbidden-apis.txt');
+function runForbiddenApis(run: GuardRun): void {
+  const { module, reportDir, environment } = run;
+  const { outputDirectory } = module;
+  const report = path.join(reportDir, 'forbidden-apis.txt');
   rmSync(report, { force: true });
-  rmSync(path.join(context.reportDir, FORBIDDEN_ENGINE_LOG), { force: true });
-  if (listOf(classFiles(outputOf(module))).length === 0) {
+  rmSync(path.join(reportDir, FORBIDDEN_ENGINE_LOG), { force: true });
+  if (classFiles(outputDirectory).length === 0) {
     return;
   }
-  const libraries = mainCompileOf(context).filter((entry) => existsSync(entry));
+  const libraries = run.classpaths.mainCompile.filter((entry) => existsSync(entry));
   const signatures = path.join(GRADLE_DIRECTORY, 'rules/forbidden-apis.txt');
-  const environment = engineEnvironment(context);
   const plan = {
     report,
-    classDirectories: [outputOf(module)],
+    classDirectories: [outputDirectory],
     libraries,
     signatures,
     javaHome: jdkHome(environment),
@@ -56,86 +47,79 @@ function runForbiddenApis(context: GuardContext): void {
     return;
   }
   const command = toolCommand(FORBIDDEN_APIS, {
-    classDirectories: [outputOf(module)],
+    classDirectories: [outputDirectory],
     libraries,
     signatures,
   });
-  const result = callUntyped(runJava, {
+  const result = runJava({
     tool: FORBIDDEN_APIS,
-    classpath: fieldOf(context['tools'], FORBIDDEN_APIS),
+    classpath: run.tools[FORBIDDEN_APIS],
     mainClass: 'de.thetaphi.forbiddenapis.cli.CliMain',
-    args: fieldOf(command, 'args'),
+    args: command.args,
     cwd: module.basedir,
-    accept: (run: unknown) => callUntyped(fieldOf(command, 'accepts'), fieldOf(run, 'status')),
-    spawn: context['spawn'],
+    accept: ({ status }) => command.accepts(status),
+    spawn: run.spawn,
   });
-  writeFileSync(report, `${textOf(fieldOf(result, 'stdout'))}${textOf(fieldOf(result, 'stderr'))}`);
+  writeFileSync(report, `${result.stdout}${result.stderr}`);
 }
 
-export function lintPlan(
-  context: GuardContext,
-  projectRoot: unknown,
-): Readonly<Record<string, unknown>> {
-  const module = mavenModuleOf(context['module']);
+export function lintPlan(run: LintRun): Readonly<Record<string, unknown>> {
+  const { module, tools, spawn } = run;
+  const compiler = compilerOf(module.compiler);
   const lintDirectory = path.join(module.buildDirectory, 'nitpicker-lint');
-  const classpath = mainCompileOf(context);
+  const classpath = run.classpaths.mainCompile;
   return {
-    root: projectRoot,
+    root: run.project.projectRoot,
     basedir: module.basedir,
     reportRoot: module.basedir,
-    sources: javaFiles(walkedRoots(module, textsOf(module['sourceRoots']))),
+    sources: javaFiles(walkedRoots(module, module.sourceRoots)),
     generatedSources: [path.join(module.buildDirectory, 'generated-sources/annotations')],
-    classDirectory: module['outputDirectory'],
+    classDirectory: module.outputDirectory,
     classpath,
-    processorPath: callUntyped(processorPath, classpath, module['compiler'], context['tools']),
+    processorPath: processorPath(classpath, compiler, tools),
     javac: javaCommand('javac'),
-    compiler: callUntyped(guardCompiler, module['compiler']),
+    compiler: guardCompiler(compiler),
     workDirectory: path.join(lintDirectory, 'work'),
     cacheDirectory: lintDirectory,
-    spawn: context['spawn'],
-    test: testLintPlan(context, module),
+    spawn,
+    test: testLintPlan(run, compiler),
   };
 }
 
 function testLintPlan(
-  context: GuardContext,
-  module: MavenModule,
+  { module, classpaths, tools }: LintRun,
+  compiler: CompilerSettings,
 ): Readonly<Record<string, unknown>> {
-  const classpath = textsOf(fieldOf(context['classpaths'], 'testCompile'));
-  const compiler = module['compiler'];
+  const classpath = classpaths.testCompile;
+  const ownSettings = Object.entries(compiler.test ?? {}).filter(
+    ([, value]) => value !== undefined,
+  );
   return {
-    sources: javaFiles(walkedRoots(module, textsOf(module['testSourceRoots']))),
+    sources: javaFiles(walkedRoots(module, module.testSourceRoots)),
     generatedSources: [path.join(module.buildDirectory, 'generated-test-sources/test-annotations')],
-    classDirectory: module['testOutputDirectory'],
-    classpath: [module['outputDirectory'], ...classpath],
-    processorPath: callUntyped(processorPath, classpath, compiler, context['tools']),
-    compiler: callUntyped(guardCompiler, {
-      ...fieldsOf(compiler),
-      ...fieldsOf(fieldOf(compiler, 'test')),
-    }),
+    classDirectory: module.testOutputDirectory,
+    classpath: [module.outputDirectory, ...classpath],
+    processorPath: processorPath(classpath, compiler, tools),
+    compiler: guardCompiler({ ...compiler, ...Object.fromEntries(ownSettings) }),
   };
 }
 
-function engineEnvironment(context: GuardContext): Readonly<Record<string, string | undefined>> {
-  return Object.fromEntries(
-    Object.entries(fieldsOf(context['environment'])).map(([name, value]) => [
-      name,
-      typeof value === 'string' ? value : undefined,
-    ]),
-  );
-}
-
-export function runGuards(context: GuardContext, project: unknown): void {
-  const reportDir = context.reportDir;
-  callUntyped(runJavacLint, lintPlan(context, fieldOf(project, 'projectRoot')), {
+export function runGuards(run: GuardRun): void {
+  const { module, reportDir, classpaths, project } = run;
+  runJavacLint(lintPlan(run), {
     reportDir,
-    baselineRoot: fieldOf(project, 'baselineRoot'),
-    engine: { environment: engineEnvironment(context), log: () => undefined },
+    baselineRoot: project.baselineRoot,
+    engine: { environment: run.environment, log: () => undefined },
   });
-  runForbiddenApis(context);
-  if (context['engineFamilies'] !== true) {
-    runCpd(context);
+  runForbiddenApis(run);
+  if (!run.engineFamilies) {
+    runCpd(run);
   }
-  runDependencies({ ...context, reactor: fieldOf(project, 'reactor') });
-  runPermits({ classDirectories: [fieldOf(context['module'], 'outputDirectory')], reportDir });
+  runDependencies({
+    module,
+    reportDir,
+    resolved: classpaths.dependencies,
+    reactor: project.reactor,
+  });
+  runPermits({ classDirectories: [module.outputDirectory], reportDir });
 }

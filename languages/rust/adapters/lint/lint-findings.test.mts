@@ -28,7 +28,11 @@ const sources = new Map<string, RustSource>([
     { path: 'src/report.rs', text: 'println!("hi");\n', test: false, testLines: [] },
   ],
 ]);
-const scope = { projectRoot: '/work', sources };
+const scope = {
+  projectRoot: '/work',
+  sources,
+  certain: new Set(['src/report.rs:1:5', 'src/lib.rs:9:9']),
+};
 const binary = { kinds: ['bin'], srcPath: '/work/src/main.rs' };
 
 function lint(
@@ -113,6 +117,22 @@ describe('lintFindings', () => {
     ).toEqual(['unwrap_used src/lib.rs:2']);
   });
 
+  it('leaves out a result with no failure to answer, unless the project denies the lint', () => {
+    const denied = { target: { kinds: ['lib'], srcPath: '/work/src/lib.rs' }, error: true };
+
+    expect(
+      kept([
+        lint('expect_used', 'src/report.rs', 1, { column: 5 }),
+        lint('expect_used', 'src/report.rs', 1, { column: 9 }),
+        lint('let_underscore_must_use', 'src/lib.rs', 9, { column: 9 }),
+        lint('let_underscore_must_use', 'src/lib.rs', 9, { column: 7 }),
+      ]),
+    ).toEqual(['expect_used src/report.rs:1', 'let_underscore_must_use src/lib.rs:9']);
+    expect(kept([lint('expect_used', 'src/report.rs', 1, { column: 5, ...denied })])).toEqual([
+      'expect_used src/report.rs:1',
+    ]);
+  });
+
   it("reports printing outside a binary's root file only", () => {
     expect(
       kept([
@@ -184,7 +204,7 @@ describe('lintFindings', () => {
     ]);
     const findings = lintFindings(
       [lint('todo', 'src/a.rs', 1), lint('todo', 'src/a.rs', 2), lint('todo', 'src/gone.rs', 1)],
-      { projectRoot: '/work', sources: comments },
+      { ...scope, sources: comments },
     );
 
     expect(new Set(findings.map(({ identity }) => identity)).size).toBe(3);

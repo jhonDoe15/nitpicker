@@ -29,12 +29,7 @@ import {
 } from '../builds/change-scope/affected/changed-files.mts';
 import { buildFindings } from './collect/build-findings.mts';
 import { withoutDuplicateIdentities } from './collect/duplicate-identities.mts';
-import {
-  type JavaPolicy,
-  callUntyped,
-  findingsOf,
-  trackedFindingsOf,
-} from './typed/java-values.mts';
+import { type JavaPolicy, trackedFindingsOf } from './typed/java-values.mts';
 import type { JavaReport, JavaRunOptions } from './typed/java-run-options.mts';
 import type { TrackedFinding } from '../../../core/diff/comparison/model/finding-types.mts';
 import { fieldOf, fieldsOf, textOf } from '../../../shared/values/readers.mts';
@@ -102,27 +97,27 @@ export function collectJavaReport(
     readSource,
   });
   const report = parseAnalyzerReportKeepingValid({ findings: columns }, preset);
-  const parsed = findingsOf(fieldOf(report, 'findings'));
-  const policed = callUntyped(
-    applyFindingPolicy,
+  const parsed = trackedFindingsOf(fieldOf(report, 'findings'));
+  const own = trackedFindingsOf(
     withoutFollowedImports(
       withProjectSourceRules(
-        collapseGeneratedFloods(findingsOf(withoutGeneratedSources(parsed, projectRoot))),
+        collapseGeneratedFloods(withoutGeneratedSources(parsed, projectRoot)),
         projectRoot,
       ),
       options.policy?.conventions,
       readSource,
     ),
-    { ...options.policy, inventoryTool: preset, routeRule: javaRouteRule },
-    options.resolveOverlaps ??
-      ((reported: readonly TrackedFinding[]) => withoutOverlaps(reported, { readSource })),
   );
-  const snapshot = options.policy?.snapshot === 'base' ? 'base' : 'head';
+  const policed = applyFindingPolicy(
+    own,
+    { ...options.policy, inventoryTool: preset, routeRule: javaRouteRule },
+    options.resolveOverlaps ?? ((reported) => withoutOverlaps(reported, { readSource })),
+  );
   return {
     findings: withTestsFailures(trackedFindingsOf(policed), {
       preset,
       failures: testsFailures,
-      snapshot,
+      snapshot: options.policy?.snapshot === 'base' ? 'base' : 'head',
     }),
     imports,
     runNotes: built.runNotes,

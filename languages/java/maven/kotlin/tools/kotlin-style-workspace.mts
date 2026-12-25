@@ -7,12 +7,9 @@ import {
 } from '../../../../../core/tooling/temporary-files.mts';
 import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import { relativeTo } from '../../paths/module-paths.mts';
-import type {
-  EditorConfigFile,
-  KotlinModule,
-  KotlinOptions,
-  KotlinStyle,
-} from '../../typed/kotlin-types.mts';
+import type { StyleFile } from '../../../adapters/kotlin/typed/kotlin-tool-types.mts';
+import type { EditorconfigEntry } from '../../../adapters/kotlin/style/editorconfig-mirror.mts';
+import type { KotlinModule, KotlinOptions } from '../../typed/kotlin-types.mts';
 
 type WorkspaceRequest = {
   readonly module: Pick<KotlinModule, 'basedir'>;
@@ -23,7 +20,7 @@ type Workspace = { readonly cwd: string; readonly defaultsFile: string | undefin
 
 const DEFAULTS_FILE = 'ktlint-defaults.editorconfig';
 const WORKSPACE = 'workspace';
-const ROOT_EDITORCONFIG: EditorConfigFile = { path: '.editorconfig', text: 'root = true\n' };
+const ROOT_EDITORCONFIG: EditorconfigEntry = { path: '.editorconfig', text: 'root = true\n' };
 
 function inside(root: string, ...segments: string[]): string {
   const target = path.resolve(root, ...segments);
@@ -45,7 +42,7 @@ function copyInto(
   }
 }
 
-function writeEditorconfigs(workspace: string, style: KotlinStyle): void {
+function writeEditorconfigs(workspace: string, style: StyleFile): void {
   for (const entry of style.editorconfigs ?? [ROOT_EDITORCONFIG]) {
     const target = inside(workspace, entry.path);
     mkdirSync(path.dirname(target), { recursive: true });

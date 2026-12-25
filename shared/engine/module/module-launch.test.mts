@@ -311,7 +311,7 @@ describe('moduleLaunch', () => {
       request.indexOf('];', request.indexOf('PER_REQUEST')),
     );
     const perRequest = [...listed.matchAll(/"(--[a-z-]+)"/gu)].map(([, flag]) => flag);
-    const all = [...settings.matchAll(/setting\("(--[a-z-]+)", (None|Some)/gu)].map(
+    const all = [...settings.matchAll(/setting\(\s*"(--[a-z-]+)",\s*(None|Some)/gu)].map(
       ([, flag, value]) => [flag ?? '', value === 'Some'] as const,
     );
 

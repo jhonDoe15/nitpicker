@@ -20,3 +20,10 @@ export const RUST_TEST_RULE_IDS: readonly string[] = [
   'no-sleep-before-assertion-in-tests',
   'no-inherited-git-environment-in-tests',
 ];
+
+/**
+ * Places the engine marks for the preset, no findings: a result with no failure to answer, in
+ * production code and in test code.
+ */
+export const CERTAIN_RESULT = '_CertainResult';
+export const CERTAIN_RESULT_IN_TESTS = `${CERTAIN_RESULT}-in-tests`;

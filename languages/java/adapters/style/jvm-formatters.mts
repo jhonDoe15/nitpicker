@@ -1,5 +1,5 @@
 type Pinned = Readonly<Record<string, string>>;
-type JavaFormatter = {
+export type JavaFormatter = {
   readonly tool: string;
   readonly label: string;
   readonly classpath: string;

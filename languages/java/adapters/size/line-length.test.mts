@@ -3,7 +3,7 @@ import { javaLineLengthFindings, maskTextBlocks } from './line-length.mts';
 
 const WIDE = 'x'.repeat(95);
 const file = (text: string, path = 'src/main/java/demo/A.java') => ({ path, kind: 'source', text });
-const found = (text: string, options: { readonly exceptions?: unknown } = {}) =>
+const found = (text: string, options: { readonly exceptions?: readonly unknown[] } = {}) =>
   javaLineLengthFindings([file(text)], { analyzerName: 'structure', ...options });
 
 describe('maskTextBlocks', () => {

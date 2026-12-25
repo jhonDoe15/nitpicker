@@ -1,3 +1,4 @@
+import type { GuardModule } from '../builds/paths/module-path.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { keepFirstPerPair, pairIndex } from '../../../shared/clone-pairs/pair-index.mts';
@@ -8,7 +9,8 @@ import {
   parseXml,
   type XmlElement,
 } from '../../../shared/ingest/report-records.mts';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import type { DuplicateClone } from '../../../core/tooling/jscpd/duplicate-scan.mts';
+import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 import { javaCloneNoise } from './clones/java-clones.mts';
 import { isAccessorOnly, isDataTable } from './cpd/boilerplate.mts';
 import { LITERAL_OR_COMMENT } from '../ingest/source-text.mts';
@@ -36,11 +38,6 @@ type Clone = {
   readonly lines: number;
   readonly tokens: number;
 };
-type CoveredClone = {
-  readonly first: Pick<Side, 'file' | 'line'>;
-  readonly second: Pick<Side, 'file' | 'line'>;
-  readonly lines?: number;
-};
 type Range = Pick<Side, 'file' | 'line' | 'endLine'>;
 type CoveredRanges = { readonly first: Range; readonly second: Range };
 type Reportable = CpdFinding & { readonly location?: unknown };
@@ -48,7 +45,7 @@ type FindingsOptions = {
   readonly projectRoot: string;
   readonly sourceRoots?: readonly string[];
   readonly testRoots: readonly string[];
-  readonly module?: unknown;
+  readonly module?: GuardModule | undefined;
 };
 
 const DUPLICATES_TOOL = 'duplicates';
@@ -185,8 +182,9 @@ export function distinctClones<Item extends Pick<Clone, 'first' | 'second'>>(
   );
 }
 
-function jscpdRange(side: Pick<Side, 'file' | 'line'>, lines: number | undefined): Range {
-  return { file: side.file, line: side.line, endLine: side.line + (lines ?? 1) - 1 };
+function jscpdRange(side: unknown, lines: unknown): Range {
+  const line = numberOr(fieldOf(side, 'line'), 0);
+  return { file: textOf(fieldOf(side, 'file')), line, endLine: line + numberOr(lines, 1) - 1 };
 }
 
 function cloneList(xml: string, projectRoot: string): Clone[] {
@@ -206,16 +204,16 @@ function readCpdRanges(reportRoot: string, projectRoot: string): CoveredRanges[]
 }
 
 export function coveredByCpd(
-  modules: readonly unknown[],
+  modules: readonly { readonly reportRoot: string }[],
   projectRoot: string,
-): (clone: CoveredClone) => boolean {
+): (clone: DuplicateClone) => boolean {
   const cpdRangesOf = pairIndex(
-    modules.flatMap((module) => readCpdRanges(textOf(fieldOf(module, 'reportRoot')), projectRoot)),
+    modules.flatMap((module) => readCpdRanges(module.reportRoot, projectRoot)),
   );
   return (clone) => {
     const range = {
-      first: jscpdRange(clone.first, clone.lines),
-      second: jscpdRange(clone.second, clone.lines),
+      first: jscpdRange(clone['first'], clone['lines']),
+      second: jscpdRange(clone['second'], clone['lines']),
     };
     return cpdRangesOf(range).some((other) => sameClone(range, other));
   };

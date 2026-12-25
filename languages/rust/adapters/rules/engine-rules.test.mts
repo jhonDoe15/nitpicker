@@ -2,7 +2,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
-import { RUST_PRESET_RULE_IDS, RUST_TEST_RULE_IDS } from '../../catalog/rules/rule-ids.mts';
+import {
+  CERTAIN_RESULT,
+  RUST_PRESET_RULE_IDS,
+  RUST_TEST_RULE_IDS,
+} from '../../catalog/rules/rule-ids.mts';
 import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
 import type { RustContext, RustSource } from '../rust-types.mts';
 
@@ -45,6 +49,8 @@ function reporting(
   };
 }
 
+const TEST_RULES = ['--rules', [...RUST_TEST_RULE_IDS, '_CertainResult-in-tests'].join(',')];
+
 describe('rustRuleFindings', () => {
   it('runs the engine on the production sources and reports its findings as rust-rules', () => {
     const calls: string[][] = [];
@@ -73,7 +79,10 @@ describe('rustRuleFindings', () => {
       '--files',
       path.join(folder, 'files.txt'),
       '--rules',
-      RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule)).join(','),
+      [
+        ...RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule)),
+        CERTAIN_RESULT,
+      ].join(','),
       '--depth',
       '--imports',
       '--out',
@@ -105,7 +114,7 @@ describe('rustRuleFindings', () => {
     ]);
   });
 
-  it('runs the rules on tests on test code that declares a test, uses the temp folder or runs git', () => {
+  it('runs the rules on tests on test code that declares a test, uses the temp folder, removes files or runs git', () => {
     const calls: string[][] = [];
     const tests = { ...TESTS, text: 'std::env::temp_dir();\n' };
     const found = [
@@ -121,7 +130,7 @@ describe('rustRuleFindings', () => {
       run: reporting(found, calls),
     });
 
-    expect(calls[0]?.slice(3, 5)).toEqual(['--rules', RUST_TEST_RULE_IDS.join(',')]);
+    expect(calls[0]?.slice(3, 5)).toEqual(TEST_RULES);
     expect(rows.map(({ rule, path: file }) => [rule, file])).toEqual([
       ['no-shared-temp-path-in-tests', tests.path],
     ]);
@@ -132,7 +141,7 @@ describe('rustRuleFindings', () => {
       { run: reporting([], declared) },
     );
 
-    expect(declared[0]?.slice(3, 5)).toEqual(['--rules', RUST_TEST_RULE_IDS.join(',')]);
+    expect(declared[0]?.slice(3, 5)).toEqual(TEST_RULES);
     const helper: string[][] = [];
     rustRuleFindings(
       context(process.execPath),
@@ -140,7 +149,15 @@ describe('rustRuleFindings', () => {
       { run: reporting([], helper) },
     );
 
-    expect(helper[0]?.slice(3, 5)).toEqual(['--rules', RUST_TEST_RULE_IDS.join(',')]);
+    expect(helper[0]?.slice(3, 5)).toEqual(TEST_RULES);
+    const removing: string[][] = [];
+    rustRuleFindings(
+      context(process.execPath),
+      [{ ...TESTS, text: 'fn clear(dir: &Path) {\n    let _ = fs::remove_dir_all(dir);\n}\n' }],
+      { run: reporting([], removing) },
+    );
+
+    expect(removing[0]?.slice(3, 5)).toEqual(TEST_RULES);
   });
 
   it('does not run without the engine, and fails the step when the engine fails', () => {

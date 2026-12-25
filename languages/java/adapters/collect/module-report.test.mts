@@ -1,3 +1,4 @@
+import type { ExceptionEntry } from '../../../../shared/exceptions/finding-exceptions.mts';
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -343,7 +344,7 @@ describe('readModuleReport findings', () => {
   it('names the module folder in the exception a module class limit offers and honours', () => {
     const root = mavenProject();
     const modules = [path.join(root, 'app'), path.join(root, 'core')];
-    const classLimits = (exceptions: readonly unknown[]): JavaFinding[] =>
+    const classLimits = (exceptions: readonly ExceptionEntry[]): JavaFinding[] =>
       readModuleReport(root, modules, {
         reportDirectory: REPORT_DIRECTORY,
         exceptions,

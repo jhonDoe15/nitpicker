@@ -1,3 +1,4 @@
+import type { JavaManifest } from '../../../builds/typed/java-manifest.mts';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -28,7 +29,9 @@ describe('coverageFindings', () => {
       kotlin: false,
       quick: true,
       manifest: {},
-      module: {},
+      module: { moduleDir: '', modulePath: undefined },
+      classLimits: {},
+      featureLayout: { layout: undefined, modulePath: '' },
       sourceRoots: [],
       jacoco: '<report name="app"></report>',
     };
@@ -47,14 +50,16 @@ function fieldsOf(findings: readonly unknown[]): unknown[][] {
 
 describe('coverageFindings of reports that reach outside the run', () => {
   const report = '<report name="app"></report>';
-  const context = (manifest: object, extra: object = {}) => ({
+  const context = (manifest: JavaManifest, extra: object = {}) => ({
     projectRoot: root,
     reportRoot: root,
     reactorRoot: root,
     kotlin: false,
     quick: false,
     manifest,
-    module: {},
+    module: { moduleDir: '', modulePath: undefined },
+    classLimits: {},
+    featureLayout: { layout: undefined, modulePath: '' },
     sourceRoots: ['src/main/java'],
     jacoco: report,
     ...extra,
@@ -120,7 +125,9 @@ describe('coverageFindings of a file outside its package folder', () => {
     kotlin: false,
     quick: true,
     manifest: {},
-    module: {},
+    module: { moduleDir: '', modulePath: undefined },
+    classLimits: {},
+    featureLayout: { layout: undefined, modulePath: '' },
     sourceRoots: ['tools'],
     jacoco,
   });

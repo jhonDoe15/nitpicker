@@ -1,19 +1,27 @@
 import type { EventEmitter } from 'node:events';
-import { callUntyped, findingsOf } from '../../adapters/typed/java-values.mts';
-import { reviewRuleFindings } from '../project-wide.mts';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { reviewRuleFindings } from '../typed/source-rules.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
-import { AFTER_BUILD_PARTS } from './after-build/after-build-parts.mts';
+import { AFTER_BUILD_PARTS, type AfterBuildPart } from './after-build/after-build-parts.mts';
 import { computeReusePart, reviewPart } from './reuse-ahead.mts';
 import { partOf, reviewInputsOf, REUSE_PART } from './reuse-request.mts';
 
 const PLAIN_WARNING = 'Warning';
 
+function isAfterBuildPart(part: string): part is AfterBuildPart {
+  return Object.hasOwn(AFTER_BUILD_PARTS, part);
+}
+
+function partValue(part: AfterBuildPart, request: string): unknown {
+  const read: (text: string) => { readonly inputs: never } = JSON.parse;
+  return AFTER_BUILD_PARTS[part](read(request).inputs, { environment: runnerEnvironment() });
+}
+
 function afterBuildValue(request: string): unknown {
-  const compute = Object.entries(AFTER_BUILD_PARTS).find(([part]) => part === partOf(request));
-  return callUntyped(compute?.[1], fieldOf(JSON.parse(request), 'inputs'), {
-    environment: runnerEnvironment(),
-  });
+  const part = partOf(request);
+  if (!isAfterBuildPart(part)) {
+    throw new Error(`${part} is not a part computed after the build`);
+  }
+  return partValue(part, request);
 }
 
 export function computeAheadPart(request: string): unknown {
@@ -24,7 +32,7 @@ export function computeAheadPart(request: string): unknown {
       : { value: afterBuildValue(request) };
   }
   const { projectRoot, ...inputs } = review;
-  return reviewPart(findingsOf(callUntyped(reviewRuleFindings, projectRoot, inputs)));
+  return reviewPart(reviewRuleFindings(projectRoot, inputs));
 }
 
 export function plainWarningsOf(source: EventEmitter): readonly string[] {

@@ -15,6 +15,7 @@ import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-value
 import { readZip } from '../../../../shared/archives/zip-entries.mts';
 import { fieldOf, fieldsOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
 import { skipStepsWithoutJdk, toolJava } from '../jdk/maven-jdk.mts';
+import type { PinnedTools } from '../../catalog/java-build.mts';
 import type { SourceModule } from '../compile-sets/compiler-types.mts';
 import { runJava } from '../programs/java-command.mts';
 import type { ToolClasspaths } from '../typed/kotlin-types.mts';
@@ -24,7 +25,6 @@ import { checkstyleSteps } from '../../builds/checkstyle/checkstyle-engine.mts';
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { hasCheckstyleReport, mergeReports } from '../../builds/checkstyle/checkstyle-xml.mts';
 
-type CheckstylePinned = { readonly checkstyle: string };
 type CheckstyleSetup = { readonly config: string; readonly properties: string };
 type EngineSetup = CheckstyleSetup & {
   readonly bundled: string;
@@ -37,7 +37,7 @@ type CheckstyleOptions = {
   readonly reportDir: string;
   readonly tools: ToolClasspaths;
   readonly configs: unknown;
-  readonly pinned: CheckstylePinned;
+  readonly pinned: PinnedTools;
   readonly style: unknown;
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
@@ -55,7 +55,7 @@ type ReportRequest = Pick<
   'module' | 'tools' | 'spawn' | 'timeoutMs' | 'environment'
 > & {
   readonly setup: EngineSetup;
-  readonly pinned: CheckstylePinned;
+  readonly pinned: PinnedTools;
   readonly roots: readonly string[];
   readonly report: string;
   readonly always: boolean;
@@ -84,7 +84,7 @@ function checkstyleSetup(
   test: boolean,
 ): EngineSetup {
   const jar = (tools[CHECKSTYLE] ?? []).find(
-    (entry) => path.basename(entry) === `checkstyle-${pinned.checkstyle}.jar`,
+    (entry) => path.basename(entry) === `checkstyle-${String(pinned['checkstyle'])}.jar`,
   );
   const google = bundledGoogleChecks(jar);
   const bundled = textOf(nitpickerCheckstyleConfig(google));
@@ -153,8 +153,8 @@ export function writeCheckstyleSetup({
   return { config, properties };
 }
 
-function emptyReport(pinned: CheckstylePinned): string {
-  return `<checkstyle version="${pinned.checkstyle}"></checkstyle>`;
+function emptyReport(pinned: PinnedTools): string {
+  return `<checkstyle version="${String(pinned['checkstyle'])}"></checkstyle>`;
 }
 
 function* checkstyleReport(options: ReportRequest): EngineSteps<void> {
@@ -224,7 +224,7 @@ function* leftByEngine(
       engineReport: engineReportOf(setup),
       left: path.join(directory, 'left.txt'),
       leftConfig: leftConfigOf(setup),
-      version: pinned.checkstyle,
+      version: String(pinned['checkstyle']),
       suppressions: setup.suppressions,
       configFolder: setup.configFolder,
     },

@@ -1,3 +1,4 @@
+import { mavenModule } from '../../maven/test-support/maven-module.mts';
 import { ChildProcess, spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -296,13 +297,11 @@ describe('whether a run starts the reuse child', () => {
 });
 
 function appModule(root: string): MavenModule {
-  return {
+  return mavenModule({
     coordinates: 'shop:app:1',
-    packaging: 'jar',
     basedir: path.join(root, 'app'),
-    buildDirectory: path.join(root, 'app/target'),
     sourceRoots: [path.join(root, 'app', JAVA_ROOT)],
-  };
+  });
 }
 
 describe('starting the reuse child for a large project', () => {

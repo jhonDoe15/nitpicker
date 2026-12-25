@@ -11,18 +11,27 @@ import {
 } from '../../builds/pit-failure/pit-skipped.mts';
 import { baseRetryStopped, writeRetryStopped } from '../../builds/pit-failure/retry-stopped.mts';
 import { classFiles, pitClasspath, pitTests } from '../maven-tests.mts';
-import { pitRunTargets } from './pit-scope.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
-import {
-  fieldOf,
-  messageOf,
-  numberOr,
-  textOf,
-  textsOf,
-} from '../../../../shared/values/readers.mts';
-import { type MavenModule, mavenModuleOf } from '../typed/maven-values.mts';
+import { type PitScope, pitRunTargets } from './pit-scope.mts';
+import { fieldOf, messageOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import type { PitHistory } from '../../builds/pit-history/pit-history.mts';
+import type { ToolClasspaths } from '../typed/kotlin-types.mts';
+import type { Classpaths, MavenModule } from '../typed/maven-values.mts';
+import type { SpawnSettings } from '../typed/module-run.mts';
 
-type PitOptions = Readonly<Record<string, unknown>> & { readonly reportDir: string };
+type PitOptions = SpawnSettings & {
+  readonly module: Pick<
+    MavenModule,
+    'basedir' | 'outputDirectory' | 'testOutputDirectory' | 'sourceRoots' | 'testJvmArgs'
+  > & { readonly buildDirectory?: string | undefined };
+  readonly reportDir: string;
+  readonly tools: ToolClasspaths;
+  readonly classpaths: Pick<Classpaths, 'testRuntime'>;
+  readonly configs: unknown;
+  readonly isArchunit: (className: string) => boolean;
+  readonly history?: PitHistory | undefined;
+  readonly scope?: PitScope | undefined;
+  readonly deadline?: number | undefined;
+};
 type PitRun = { readonly pitDir: string; readonly targets: readonly string[] };
 type PitLimit = PitRun & { readonly limit: number };
 type PitAttempt = PitLimit & { readonly extra?: readonly string[] };
@@ -34,21 +43,17 @@ const BASE_RETRY_STOPPED =
   'without them did not finish in time. Set NITPICKER_MAVEN_TIMEOUT_MINUTES to give PIT more time';
 const OFF = 'false';
 
-function defaultTimeoutMs(): number {
-  return numberOr(fieldOf(mavenBudget(), 'commandTimeoutMs'), 0);
-}
-
 export function pitTimeoutMs(
-  timeoutMs: number = defaultTimeoutMs(),
+  timeoutMs: number = mavenBudget().commandTimeoutMs,
   deadline: number = Number.POSITIVE_INFINITY,
   now: number = Date.now(),
 ): number {
   return Math.min(timeoutMs, Math.floor((deadline - now) / MINUTE_MS) * MINUTE_MS);
 }
 
-function notStarted(module: MavenModule): string {
+function notStarted(basedir: string): string {
   return (
-    `PIT was not started in ${module.basedir}: less than a minute of the Java analyzer's time ` +
+    `PIT was not started in ${basedir}: less than a minute of the Java analyzer's time ` +
     'limit was left. Set NITPICKER_MAVEN_TIMEOUT_MINUTES, or analyzerTimeoutMinutes when the ' +
     'config sets it, to give the Java analyzer more time'
   );
@@ -82,41 +87,32 @@ function existingJoined(entries: readonly string[]): string {
 }
 
 function pitArguments(options: PitOptions, { pitDir, targets }: PitRun): string[] {
-  const module = mavenModuleOf(options['module']);
-  const pitConfig = fieldOf(fieldOf(options['configs'], 'pit'), 'arguments');
-  const tests = callUntyped(pitTests, module['testOutputDirectory'], options['isArchunit']);
+  const { module, classpaths, configs, history, isArchunit } = options;
+  const pitConfig = fieldOf(fieldOf(configs, 'pit'), 'arguments');
+  const tests = pitTests(module.testOutputDirectory, isArchunit);
   return [
     ...['--reportDir', pitDir, '--targetClasses', targets.join(',')],
-    ...['--targetTests', textsOf(tests).join(',')],
-    ...[
-      '--sourceDirs',
-      textsOf(module['sourceRoots'])
-        .filter((root) => existsSync(root))
-        .join(','),
-    ],
-    ...['--classPath', existingJoined(textsOf(fieldOf(options['classpaths'], 'testRuntime')))],
-    ...['--mutableCodePaths', textOf(module['outputDirectory'])],
+    ...['--targetTests', tests.join(',')],
+    ...['--sourceDirs', module.sourceRoots.filter((root) => existsSync(root)).join(',')],
+    ...['--classPath', existingJoined(classpaths.testRuntime)],
+    ...['--mutableCodePaths', module.outputDirectory],
     ...['--outputFormats', 'XML', '--timestampedReports', OFF],
     ...textsOf(pitConfig ?? nitpickerPitArguments()),
     ...['--failWhenNoMutations', OFF, '--verbose', OFF],
-    ...pitArgLine(pitDir, textsOf(module['testJvmArgs'])),
-    ...textsOf(callUntyped(pitHistoryArguments, options['history'], module.buildDirectory)),
+    ...pitArgLine(pitDir, module.testJvmArgs),
+    ...pitHistoryArguments(history, module.buildDirectory),
   ];
 }
 
 function pitAttempt(options: PitOptions, { pitDir, limit, targets, extra = [] }: PitAttempt): void {
-  callUntyped(runJava, {
+  runJava({
     tool: 'PIT',
-    classpath: callUntyped(
-      pitClasspath,
-      options['tools'],
-      fieldOf(options['classpaths'], 'testRuntime'),
-    ),
+    classpath: pitClasspath(options.tools, options.classpaths.testRuntime),
     mainClass: 'org.pitest.mutationtest.commandline.MutationCoverageReport',
     args: [...pitArguments(options, { pitDir, targets }), ...extra],
-    cwd: fieldOf(options['module'], 'basedir'),
-    accept: (result: unknown) => fieldOf(result, 'status') === 0,
-    spawn: options['spawn'],
+    cwd: options.module.basedir,
+    accept: (result) => result.status === 0,
+    spawn: options.spawn,
     timeoutMs: limit,
   });
 }
@@ -140,7 +136,7 @@ function pitRan(options: PitOptions, { pitDir, limit, targets }: PitLimit): bool
       writePitFailure(pitDir, error);
       return false;
     }
-    if (baseRetryStopped(pitDir, options['history'], output)) {
+    if (baseRetryStopped(pitDir, options.history, output)) {
       writePitFailure(pitDir, BASE_RETRY_STOPPED);
       return false;
     }
@@ -173,15 +169,15 @@ function retriedWithoutFailingTests(
 }
 
 export function runPit(options: PitOptions): void {
-  const module = mavenModuleOf(options['module']);
+  const { module, scope } = options;
   const pitDir = path.join(options.reportDir, 'pit');
   rmSync(pitDir, { recursive: true, force: true });
   mkdirSync(pitDir, { recursive: true });
   const report = path.join(pitDir, 'mutations.xml');
-  if (classFiles(textOf(module['outputDirectory'])).length === 0) {
+  if (classFiles(module.outputDirectory).length === 0) {
     return;
   }
-  const targets = textsOf(callUntyped(pitRunTargets, options['module'], options['scope']));
+  const targets = pitRunTargets(module, scope);
   if (targets.length === 0) {
     writeFileSync(report, '<mutations/>');
     return;
@@ -189,18 +185,14 @@ export function runPit(options: PitOptions): void {
   mutate(options, { pitDir, report, targets });
 }
 
-function optionalNumber(value: unknown): number | undefined {
-  return typeof value === 'number' ? value : undefined;
-}
-
 function timeLeftMs(options: PitOptions): number {
-  return pitTimeoutMs(optionalNumber(options['timeoutMs']), optionalNumber(options['deadline']));
+  return pitTimeoutMs(options.timeoutMs, options.deadline);
 }
 
 function mutate(options: PitOptions, { pitDir, report, targets }: PitReport): void {
   const limit = timeLeftMs(options);
   if (limit < MINUTE_MS) {
-    writePitFailure(pitDir, notStarted(mavenModuleOf(options['module'])));
+    writePitFailure(pitDir, notStarted(options.module.basedir));
     return;
   }
   if (pitRan(options, { pitDir, limit, targets }) && !existsSync(report)) {

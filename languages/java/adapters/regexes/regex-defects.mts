@@ -16,7 +16,7 @@ import { withProjectEnumPredicates } from '../review-rules/enum-predicates.mts';
 import { textUntilClosed } from '../review-rules/bracketed-text.mts';
 import { offsetOf } from '../review-rules/java-sources.mts';
 import { runsOnceInMigration, staysQuick } from './migration-patterns.mts';
-import { type JavaFinding, callUntyped, findingsOf } from '../typed/java-values.mts';
+import { type JavaFinding, findingsOf } from '../typed/java-values.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 
 type Literal = { readonly value: string; readonly end: number };
@@ -143,10 +143,14 @@ function defectFindings(
       const route = ROUTE_SENTENCE.exec(textOf(finding.message))?.[0];
       const message = appendSentence(textOf(fieldOf(defect, 'message')), route);
       return findingsOf([
-        callUntyped(
-          withMessage,
-          { ...finding, identity: `${finding.rule}:${hash(key)}${suffix}` },
-          { message },
+        withMessage(
+          {
+            ...finding,
+            identity: `${finding.rule}:${hash(key)}${suffix}`,
+            message,
+            classification: textOf(finding.classification),
+          },
+          { message, allowedForm: undefined },
         ),
       ]);
     });
