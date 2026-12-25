@@ -48,6 +48,7 @@ exception route in the message: write that form, don't work around the rule.
 - In Next.js, code that a `'use client'` module runs, also through a shared module, reads only `NODE_ENV` and
   variables spelled out as `process.env.NEXT_PUBLIC_NAME`: no private name, `const { X } = process.env`,
   `process.env[name]` or `schema.parse(process.env)`. In a Vite app, `import.meta.env` names start with `VITE_`
+  (or the configured `envPrefix`), and in a Create React App `process.env` names start with `REACT_APP_`
   (`structure/undefined-client-env`, report-only).
 - A server action checks who is signed in, and that this user may change this record, before it writes, also when only
   a protected page calls it: every action the browser imports is a public endpoint

@@ -3021,6 +3021,7 @@
                             "effects/StaticIoAccess",
                             "effects/EntityReloadedAfterBulkUpdate",
                             "effects/AsyncReadBeforeCommit",
+                            "effects/LostUpdate",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
