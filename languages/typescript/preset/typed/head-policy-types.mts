@@ -50,6 +50,7 @@ export type HeadPolicyFile = {
   readonly testConsole?: unknown;
   readonly protocols?: unknown;
   readonly history?: unknown;
+  readonly rules?: unknown;
   readonly conventions?: Readonly<Record<string, unknown>> | undefined;
   readonly conventionPins?: unknown;
   readonly votedConventions?: readonly string[] | undefined;
@@ -79,6 +80,7 @@ export type HeadPolicy = {
   readonly frameworks: Frameworks;
   readonly history: unknown;
   readonly protocols?: unknown;
+  readonly rules?: unknown;
 };
 
 export type HeadLayout = PolicyLayout & { entryPoints: string[] };
