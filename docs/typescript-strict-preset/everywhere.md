@@ -126,8 +126,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   never compares the binding with the attempt (`conn === attempt`). Unknown types are never findings, and
   an assignment that always replaces the value without a guard is a fresh attempt and is left alone. Concurrent lazy loads that do not share one in-flight promise are not reported: that needs data flow across calls, and the rule reads one function at a time. A static field cached through the class name (`A.c ??= connect()`) is not tracked. A clear inside a `finally` block or a same-class helper that the rejection path calls counts. Allowed:
   `const attempt = start(); conn = attempt; try { return await attempt; } catch (error) { if (conn === attempt)
-  The same holds for one promise per key in a `Map`. `map.set(key, promise)` is reported when it runs only on a miss
-  (`if (cached) return cached`, `if (!map.has(key))`, `if (!promise)`), the same function returns or awaits the entry
+  The same holds for one promise per key in a `Map`; this form is report-only. `map.set(key, promise)`
+  is reported when it runs only on a miss (`if (cached) return cached`, `if (!map.has(key))`, `if (!promise)`), the same function returns or awaits the entry
   on a hit, the promise can reject, and nothing removes the entry. The map must outlive the call and belong to this
   file alone: a module variable that is not exported, a `private` or `#` field, or a variable of a top-level factory
   that returns the function. It stays silent when:

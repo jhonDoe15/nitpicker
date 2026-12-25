@@ -33,7 +33,7 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A promise kept in a field or variable and returned on later calls is cleared when it rejects, and only while it
   still holds that attempt: `catch (error) { if (conn === attempt) { conn = undefined; } throw error; }`.
   A promise kept per key in a `Map` is deleted when it rejects: `catch (error) { users.delete(id); throw error; }`
-  (`nitpicker/no-cached-rejection`).
+  (`nitpicker/no-cached-rejection`, report-only for the form per key).
 - A Map, Set or array in a class field or factory closure that a method adds per request, session or run to is
   removed from when that ends (`finally`, close), bounded by a `size` check, or a `WeakMap`
   (`nitpicker/no-add-only-collection`).
