@@ -29,6 +29,7 @@ describe('scriptCheckFindings', () => {
     'stale-prop-copy',
     'lossy-json-type',
     'skipped-request-validation',
+    'no-imported-state-change',
     'payment-amount-from-request',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
@@ -57,13 +58,19 @@ describe('scriptCheckFindings', () => {
   it.each([
     [
       ['src/env.js'],
-      ['undefined-client-env', 'skipped-request-validation', 'payment-amount-from-request'],
+      [
+        'undefined-client-env',
+        'no-imported-state-change',
+        'skipped-request-validation',
+        'payment-amount-from-request',
+      ],
     ],
     [
       ['src/api.ts', 'src/api.mts'],
       [
         'undefined-client-env',
         'lossy-json-type',
+        'no-imported-state-change',
         'skipped-request-validation',
         'payment-amount-from-request',
       ],
@@ -74,6 +81,7 @@ describe('scriptCheckFindings', () => {
         'list-item-fetch',
         'undefined-client-env',
         'stale-prop-copy',
+        'no-imported-state-change',
         'skipped-request-validation',
         'payment-amount-from-request',
       ],

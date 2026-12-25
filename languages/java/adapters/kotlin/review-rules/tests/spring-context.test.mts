@@ -13,7 +13,7 @@ import {
   testFile,
   testMethod,
   type Loose,
-} from '../spring/spring-test-facts.mts';
+} from '../spring/test-support/spring-test-facts.mts';
 import { springContextFindings } from './spring-context.mts';
 
 const IMPORT = {

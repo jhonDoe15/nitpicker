@@ -563,6 +563,7 @@
                         "structure/stale-prop-copy",
                         "lossy-json-type",
                         "structure/lossy-json-type",
+                        "no-imported-state-change",
                         "skipped-request-validation",
                         "structure/skipped-request-validation",
                         "payment-amount-from-request",
@@ -1828,6 +1829,7 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "no-imported-state-change",
                     "skipped-request-validation",
                     "payment-amount-from-request"
                   ]
@@ -2137,6 +2139,7 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "no-imported-state-change",
                     "skipped-request-validation",
                     "payment-amount-from-request"
                   ]
@@ -2296,6 +2299,7 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation",
                           "payment-amount-from-request",
@@ -2712,6 +2716,7 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation",
                           "payment-amount-from-request",
@@ -4275,6 +4280,7 @@
         "structure/stale-prop-copy",
         "lossy-json-type",
         "structure/lossy-json-type",
+        "no-imported-state-change",
         "skipped-request-validation",
         "structure/skipped-request-validation",
         "payment-amount-from-request",

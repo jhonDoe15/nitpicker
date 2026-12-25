@@ -17,11 +17,13 @@ const PAGE_KEYS = new Set<string | undefined>([
   'batchSize',
   'pageSize',
   'perPage',
+  'per_page',
   'first',
   'size',
 ]);
 const PAGE_METHODS = new Set(['take', 'limit', 'top']);
-const OFFSETS = new Set<string | undefined>(['skip', 'offset']);
+const OFFSET_KEYS = new Set<string | undefined>(['skip', 'offset', 'page']);
+const OFFSET_METHODS = new Set(['skip', 'offset', 'range']);
 
 function optionValues(
   call: Call,
@@ -53,7 +55,10 @@ function chainCalls(call: Call): Call[] {
 }
 
 export function pageOffsets(call: Call, visitorKeys: VisitorKeys): TSESTree.Node[] {
-  return [...optionValues(call, OFFSETS, visitorKeys), ...stepValues(chainCalls(call), OFFSETS)];
+  return [
+    ...optionValues(call, OFFSET_KEYS, visitorKeys),
+    ...stepValues(chainCalls(call), OFFSET_METHODS),
+  ];
 }
 
 export function pageSizes(call: Call, visitorKeys: VisitorKeys): TSESTree.Node[] {

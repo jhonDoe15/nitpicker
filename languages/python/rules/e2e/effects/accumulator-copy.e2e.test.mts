@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { useScripts, pythonLines as code } from '../../test-support/python-rule-scripts.mts';
-import { createProjects } from '../security/runner/run-project.mts';
+import { createProjects } from '../security/runner/test-support/run-project.mts';
 
 const { itOutcomes, describeRules } = useScripts({
   enabled: process.env['NITPICKER_PYTHON_E2E'] === '1',
