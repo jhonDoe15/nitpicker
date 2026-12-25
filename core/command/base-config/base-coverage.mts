@@ -10,6 +10,7 @@ import {
   thresholdsOf,
 } from './base-config-views.mts';
 import { fieldOf, objectOf, textsOf } from '../../../shared/values/readers.mts';
+import { rulesAcceptedByBoth } from '../../../shared/project-rules/families/rule-choices.mts';
 import type {
   BaseConfig as PolicyConfig,
   ExceptionEntry,
@@ -129,6 +130,12 @@ function stricterLists(baseConfig: PolicyConfig, headConfig: PolicyConfig): Muta
   return covering;
 }
 
+function stricterRules(baseConfig: PolicyConfig, headConfig: PolicyConfig): PolicyConfig {
+  return baseConfig.rules === undefined
+    ? {}
+    : { rules: rulesAcceptedByBoth(baseConfig.rules, headConfig.rules) };
+}
+
 function stricterPython(
   base: PolicyConfig['python'],
   head: PolicyConfig['python'] = {},
@@ -197,7 +204,11 @@ export function baseConfigCoveringHead(
   headConfig: PolicyConfig,
 ): PolicyConfig {
   const layout = coveringLayout(baseConfig.layout ?? {}, headConfig.layout ?? {});
-  const covering = { ...baseConfig, ...stricterLists(baseConfig, headConfig) };
+  const covering = {
+    ...baseConfig,
+    ...stricterLists(baseConfig, headConfig),
+    ...stricterRules(baseConfig, headConfig),
+  };
   if (Object.keys(layout).length > 0) {
     covering.layout = layout;
   }
