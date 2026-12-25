@@ -62,7 +62,7 @@ fn version_prints_the_crate_version() {
 }
 
 #[test]
-fn run_settings_come_from_flags_a_run_file_or_deprecated_variables() {
+fn run_settings_come_from_flags_or_a_run_file() {
     let scratch = std::env::temp_dir().join(format!("nitpicker-engine-cli-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).expect("scratch");
     let source = scratch.join("a.ts");
@@ -82,11 +82,6 @@ fn run_settings_come_from_flags_a_run_file_or_deprecated_variables() {
     assert!(refused(&["tree", "--run", run.to_str().expect("path")]).contains("an empty list"));
     assert!(refused(&["tree", "--debug", "nope", "x.ts"]).contains("unknown --debug switch nope"));
     assert!(refused(&["tree", "--slow-files", "soon", "x.ts"]).contains("--slow-files needs a number"));
-    let legacy = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["tree"]).arg(&source).env("NP_SUPPRESS_MARKER", "X").output().expect("engine runs");
-    assert!(legacy.status.success());
-    assert_eq!(String::from_utf8_lossy(&legacy.stderr), "nitpicker-engine: NP_SUPPRESS_MARKER is deprecated; use --suppress-marker\n");
-    let flagged = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["tree", "--suppress-marker", "Y"]).arg(&source).env("NP_SUPPRESS_MARKER", "X").output().expect("engine runs");
-    assert_eq!(String::from_utf8_lossy(&flagged.stderr), "", "a flag wins over the variable, without a note");
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
