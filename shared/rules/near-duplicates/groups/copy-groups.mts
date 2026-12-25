@@ -73,15 +73,18 @@ function familiesOf(copies: readonly Copy[]): Family[] {
   return families.filter((family) => family.copies.some(({ isLinked }) => isLinked));
 }
 
+function unlinkFrom(linked: Map<string, NearMatch>, units: readonly string[]): void {
+  for (const unit of units) {
+    linked.delete(unit);
+  }
+}
+
 function unlinkCopies(families: readonly Family[], links: Links): void {
   const equal = families.flatMap(({ copies }) => copies.filter(({ match }) => isEqual(match)));
   for (const { copies } of families) {
     const units = [...copies, ...equal].map(({ unit }) => unit);
     for (const unit of units) {
-      const linked = linksOf(links, unit);
-      for (const other of units) {
-        linked.delete(other);
-      }
+      unlinkFrom(linksOf(links, unit), units);
     }
   }
 }
