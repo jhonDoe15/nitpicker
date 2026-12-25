@@ -112,7 +112,8 @@ let $chain := function($node) {
     $handsBack := function($expression) {
       let $outer := ($expression/parent::ArgumentList/parent::ConstructorCall, $expression)[1],
           $whole := ($outer/parent::ConditionalExpression, $outer)[1]
-      return exists($whole/parent::ReturnStatement | $whole/parent::LambdaExpression
+      return exists(($whole/parent::ReturnStatement/ancestor::*[self::MethodDeclaration or self::LambdaExpression][1]
+          | $whole/parent::LambdaExpression)
         [not(parent::ArgumentList/parent::MethodCall/*[1][pmd-java:typeIs('java.util.stream.Stream')])])
     },
     $givenBack := function($call) {

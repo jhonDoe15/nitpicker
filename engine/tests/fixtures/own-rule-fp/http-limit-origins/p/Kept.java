@@ -6,6 +6,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 class ResultsKeptAfterAnOpenWait {
@@ -45,5 +46,20 @@ class ClientWithAnOpenWait {
   int load(HttpRequest request) throws Exception {
     String body = http.sendAsync(request, BodyHandlers.ofString()).get().body();
     return Integer.parseInt(body);
+  }
+}
+
+class AnswersJoinedInAStream {
+  private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build();
+
+  List<HttpResponse<String>> lambdaWithBraces(List<URI> uris) {
+    return uris.stream().map(uri -> {
+      return http.sendAsync(HttpRequest.newBuilder(uri).build(), BodyHandlers.ofString());
+    }).map(CompletableFuture::join).toList();
+  }
+
+  List<HttpResponse<String>> lambdaWithoutBraces(List<URI> uris) {
+    return uris.stream().map(uri -> http.sendAsync(HttpRequest.newBuilder(uri).build(), BodyHandlers.ofString()))
+        .map(CompletableFuture::join).toList();
   }
 }

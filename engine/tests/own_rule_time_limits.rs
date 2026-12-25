@@ -74,8 +74,8 @@ fn http_class(members: &str) -> String {
 #[test]
 fn a_limit_is_followed_to_the_request_that_is_sent() {
     let open = ["Open.java:12", "Open.java:19", "Open.java:31", "Open.java:36", "Open.java:42", "Open.java:42"];
-    let kept = ["Kept.java:15", "Kept.java:21", "Kept.java:26", "Kept.java:33", "Kept.java:43"];
-    assert_eq!(in_fixture(HTTP, "http-limit-origins"), [kept.as_slice(), &open].concat());
+    let kept = [16, 22, 27, 34, 44, 57, 62].map(|line| format!("Kept.java:{line}")).to_vec();
+    assert_eq!(in_fixture(HTTP, "http-limit-origins"), [kept, open.map(String::from).to_vec()].concat());
 }
 
 /// A helper limits the wait only when each of its returns has the limit.
