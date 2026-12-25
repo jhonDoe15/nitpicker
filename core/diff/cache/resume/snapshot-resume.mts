@@ -27,8 +27,6 @@ type ResumeRequest = {
   readonly stderr: { readonly write: (line: string) => unknown };
 };
 
-const gitOutput: (root: string, args: readonly string[]) => string = runGit;
-
 function cacheStoreOf({ options, currentProjectRoot, environment, stderr }: ResumeRequest) {
   if (!options.cache) {
     return undefined;
@@ -44,7 +42,7 @@ function cacheStoreOf({ options, currentProjectRoot, environment, stderr }: Resu
 }
 
 export function snapshotResume(request: ResumeRequest): SnapshotResume | undefined {
-  const treeSha = gitOutput(request.repositoryRoot, ['rev-parse', `${request.capturedSha}^{tree}`]);
+  const treeSha = runGit(request.repositoryRoot, ['rev-parse', `${request.capturedSha}^{tree}`]);
   const resume = createResumeCache({
     cacheStore: cacheStoreOf(request),
     kind: 'snapshot',

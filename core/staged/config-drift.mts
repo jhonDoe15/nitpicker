@@ -2,13 +2,6 @@ import path from 'node:path';
 import { runGit } from '../diff/git/repository/command.mts';
 import { byText } from '../../shared/text-order/by-text.mts';
 
-const git: (
-  root: string,
-  commandArguments: readonly string[],
-  options: { readonly environment: Readonly<Record<string, string>> | undefined },
-) => string = runGit;
-const textOrder: (first: string, second: string) => number = byText;
-
 const CONFIG_FILE_NAMES = new Set([
   'nitpicker.config.json',
   'package.json',
@@ -59,14 +52,14 @@ export function stagedConfigDrift(repositoryRoot: string, indexFile: string | un
       ? undefined
       : { GIT_INDEX_FILE: path.resolve(repositoryRoot, indexFile) };
   const changed = [
-    ...listed(git(repositoryRoot, ['diff', '--name-only', '-z'], { environment })),
+    ...listed(runGit(repositoryRoot, ['diff', '--name-only', '-z'], { environment })),
     ...listed(
-      git(repositoryRoot, ['ls-files', '--others', '--exclude-standard', '-z'], {
+      runGit(repositoryRoot, ['ls-files', '--others', '--exclude-standard', '-z'], {
         environment,
       }),
     ),
   ];
-  return [...new Set(changed.filter(isConfigFile))].sort(textOrder);
+  return [...new Set(changed.filter(isConfigFile))].sort(byText);
 }
 
 export function stagedConfigNotice(files: readonly string[]): string {

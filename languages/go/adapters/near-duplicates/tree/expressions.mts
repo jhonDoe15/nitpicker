@@ -18,8 +18,7 @@ import {
   required,
   typeNode,
 } from './nodes.mts';
-import { chainOf } from '../../../../../shared/near-duplicates/tree-sitter/shape-views.mts';
-import { chainEnd } from '../../../../../shared/traversal.mts';
+import { chainEnd, chainOf } from '../../../../../shared/traversal.mts';
 import { parametersOf } from './signature.mts';
 
 const NAME = 'name';

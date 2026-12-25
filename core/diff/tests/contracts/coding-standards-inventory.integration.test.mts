@@ -16,8 +16,6 @@ import { compareFindings } from '../../comparison/test-support/typed-compare.mts
 import { type AnalyzerRequest, runAnalyzers } from '../../execution/run-analyzers.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 
-const inPolicyFile: <T>(policy: object, run: (policyFile: string) => Promise<T>) => Promise<T> =
-  withHeadPolicyFileAsync;
 const packageAnalyzers = configuredAnalyzers({});
 const LOST_CAUSE = [
   'Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`.',
@@ -112,7 +110,7 @@ function analyzerRequest(
 async function headFindings(config: Parameters<typeof resolveHeadPolicy>[0]) {
   const projectRoot = createSnapshotRoot();
   writeProject(projectRoot);
-  const run = await inPolicyFile(
+  const run = await withHeadPolicyFileAsync(
     resolveHeadPolicy(config, undefined),
     async (headPolicyFile) =>
       await runAnalyzers(

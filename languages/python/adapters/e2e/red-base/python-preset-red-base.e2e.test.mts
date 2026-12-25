@@ -11,7 +11,8 @@ import {
   installPackages,
 } from '../test-support/python-e2e-support.mts';
 import type { GateResult, Files } from '../test-support/python-e2e-types.mts';
-import { linkSentence } from '../test-support/python-gate-support.mts';
+import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
+import {} from '../test-support/python-gate-support.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 
 await loadLanguages(['python']);

@@ -216,7 +216,7 @@ describe('ESLint snapshot isolation and failures', () => {
     expect(fieldAt(report.summary, 'overallStatus')).toBe('tool-error');
     expect(report.toolErrors).toHaveLength(2);
     expect(fieldAt(report.toolErrors, 0, 'message')).toEqual(
-      `eslint-lint crashed with exit 2: ESLint differential adapter failed: --pattern must stay within the analyzed snapshot. ${String(linkSentence('typescriptToolFails'))}`,
+      `eslint-lint crashed with exit 2: ESLint differential adapter failed: --pattern must stay within the analyzed snapshot. ${linkSentence('typescriptToolFails')}`,
     );
   });
   it.each(['malformed', 'configuration-error', 'crash', 'timeout'])(

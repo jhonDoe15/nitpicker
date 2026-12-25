@@ -1,5 +1,5 @@
 import { textsOf } from '../../shared/values/readers.mts';
-import { jscpdIgnoredNotices } from './typed/style-views.mts';
+import { jscpdIgnoredNotices } from '../../shared/conventions/tool-precedence.mts';
 import { noticeStyle } from './typed/notice-style.mts';
 import type {
   ConventionDefinition,

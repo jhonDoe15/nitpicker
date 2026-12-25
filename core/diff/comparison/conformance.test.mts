@@ -6,22 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { type ComparedFinding, compareFindings } from './test-support/typed-compare.mts';
-import { parseAnalyzerReport } from './test-support/parsed-findings.mts';
-import { readProjectMoves as readProjectMovesJs } from '../git/patches/project-moves.mts';
-import { resolveComparison as resolveComparisonJs } from '../git/repository/git.mts';
-import { runGit as runGitJs } from '../git/repository/command.mts';
-
-const readProjectMoves: (request: {
-  readonly repositoryRoot: string;
-  readonly mergeBaseSha: string;
-  readonly headSha: string;
-  readonly projectRelativePath: string;
-}) => { readonly files: ReadonlyMap<string, string> } = readProjectMovesJs;
-const resolveComparison: (
-  repositoryRoot: string,
-  requestedBaseRef: string,
-) => { readonly mergeBaseSha: string; readonly headSha: string } = resolveComparisonJs;
-const runGit: (repositoryRoot: string, args: readonly string[]) => string = runGitJs;
+import { readProjectMoves } from '../git/patches/project-moves.mts';
+import { resolveComparison } from '../git/repository/git.mts';
+import { runGit } from '../git/repository/command.mts';
+import { parseAnalyzerReport } from './finding-schema.mts';
 
 const conformanceRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

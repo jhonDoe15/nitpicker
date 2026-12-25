@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE_NAME, SCHEMA_KEY, configError } from '../../../shared/config.mts';
-import { withCanonicalRules as untypedCanonicalRules } from '../../../shared/exceptions/validation.mts';
+import { withCanonicalRules } from '../../../shared/exceptions/validation.mts';
 import type {
   ConfigLayer,
   ConfigSettings,
@@ -11,21 +11,12 @@ import type {
 import { isPlainObject, messageOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 import { SUPPORTED_PRESETS, validateConfig, validateKeys } from '../validate.mts';
 import { inheritedLayers } from './inherited.mts';
-import { readLayers as untypedReadLayers } from './layers.mts';
-import { mergeLayers as untypedMergeLayers, settingsOf as untypedSettingsOf } from './merge.mts';
-import { validateProjects as untypedValidateProjects } from './settings.mts';
+import { readLayers } from './layers.mts';
+import { mergeLayers, settingsOf } from './merge.mts';
+import { validateProjects } from './settings.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
-const withCanonicalRules: (config: unknown) => unknown = untypedCanonicalRules;
 const withKotlinRuleAliases: (config: unknown) => unknown = DESCRIPTORS.java.kotlin.withRuleAliases;
-const readLayers: (
-  configPath: string,
-  options?: { readonly repositoryRoot?: string | undefined },
-) => readonly ConfigLayer[] = untypedReadLayers;
-const mergeLayers: (configs: readonly ConfigSettings[]) => ConfigSettings = untypedMergeLayers;
-const settingsOf: (config: unknown) => ConfigSettings = untypedSettingsOf;
-const validateProjects: (projects: unknown, presets: readonly string[]) => void =
-  untypedValidateProjects;
 
 type LabeledLayer = { readonly label: string; readonly config: unknown };
 type CheckedLayer = LabeledLayer & { readonly settings: ConfigSettings };

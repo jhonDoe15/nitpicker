@@ -1,5 +1,4 @@
 import { expect } from 'vitest';
-import { linkSentence as untypedLinkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
 import type { Finding, GateResult, Sarif } from './python-e2e-types.mts';
 import { summarize } from './python-e2e-support.mts';
 
@@ -54,12 +53,4 @@ export function anyString(): unknown {
 export function stringMatching(pattern: RegExp): unknown {
   const matcher: unknown = expect.stringMatching(pattern);
   return matcher;
-}
-
-export function linkSentence(key: string): string {
-  const sentence = untypedLinkSentence(key);
-  if (sentence === undefined) {
-    throw new Error(`No troubleshooting sentence for ${key}`);
-  }
-  return sentence;
 }

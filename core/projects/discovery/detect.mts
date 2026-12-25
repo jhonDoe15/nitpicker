@@ -5,8 +5,8 @@ import {
   scriptProjectPreset,
 } from '../../configuration/project-checks/preset-detection.mts';
 import { hasMarkerOf } from '../../configuration/project-checks/project-markers.mts';
-import { CONFIG_FILE_NAME, configError as untypedConfigError } from '../../../shared/config.mts';
-import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
+import { CONFIG_FILE_NAME, configError } from '../../../shared/config.mts';
+import { globMatcher } from '../../../shared/paths/glob.mts';
 import { angularWorkspace, javascriptWorkspaces, nxWorkspace } from './javascript-workspaces.mts';
 import { CARGO_MANIFEST } from './cargo/cargo-manifest.mts';
 import { cargoWorkspace } from './cargo/cargo-workspace.mts';
@@ -21,10 +21,6 @@ import {
   listRepositoryFiles,
   outermost,
 } from './repository-files.mts';
-
-type Matcher = { test(path: string): boolean };
-const globMatcher: (glob: string) => Matcher = untypedGlobMatcher;
-const configError: (message: string) => Error = untypedConfigError;
 
 const MANIFEST = 'package.json';
 

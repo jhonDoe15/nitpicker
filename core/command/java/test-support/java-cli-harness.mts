@@ -2,7 +2,7 @@ import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import path from 'node:path';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { RunTaskOptions } from '../../../diff/execution/progress.mts';
-import { linkSentence } from '../../test-support/report-readers.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import type {
   GradleFixtures,
   MavenFixtures,
@@ -18,11 +18,9 @@ import {
 import { runTasksInProcess } from '../../../diff/execution/test-support/in-process-analyzers.mts';
 import { usePresetFixtures } from '../../test-support/preset-fixtures.mts';
 import { readCatalog as readRuleCatalog } from '../../../../languages/java/messages/rule-messages.mts';
-import { exceptionHint as renderExceptionHint } from '../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { fakeJdkTools } from './fake-jdk.mts';
 import { fakeMavenRun, spawnFakeMaven } from './in-process-maven.mts';
-
-export const exceptionHint: (rule: string, file: string) => string = renderExceptionHint;
 
 function unusedFieldFix(): string {
   return readRuleCatalog('pmd')['UnusedPrivateField']?.fix ?? '';

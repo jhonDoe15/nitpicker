@@ -9,37 +9,16 @@ import {
   withHeadCheckoutFacts as untypedWithHeadCheckoutFacts,
 } from '../../../languages/typescript/preset/head-policy.mts';
 import { fieldAt, fieldsOf, listOf } from '../../../scripts/json/fields.mts';
-import {
-  HEAD_POLICY_ENV,
-  withHeadPolicyFile as untypedWithHeadPolicyFile,
-} from '../../../shared/head-policy.mts';
+import { HEAD_POLICY_ENV, withHeadPolicyFile } from '../../../shared/head-policy.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
 import { objectOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
-import {
-  layeredJscpdConfig as untypedLayeredJscpdConfig,
-  renamedJscpdSettings,
-  resolveJscpdPolicy as untypedResolveJscpdPolicy,
-} from './config.mts';
-import { DUPLICATES_REPORT, DUPLICATES_TOOL, runJscpd as untypedRunJscpd } from './run-jscpd.mts';
+import { layeredJscpdConfig, renamedJscpdSettings, resolveJscpdPolicy } from './config.mts';
+import { DUPLICATES_REPORT, DUPLICATES_TOOL, runJscpd } from './run-jscpd.mts';
 import { loadAllLanguages, DEFAULT_PRESET } from '../../languages/language-table.mts';
 
 await loadAllLanguages();
 
-type JscpdRun = {
-  cwd: string;
-  roots: string[];
-  format: string;
-  ignore: string[];
-  reportRoot: string;
-  together: boolean;
-  renamed: undefined;
-  environment: Readonly<Record<string, string | undefined>>;
-};
-
-const resolveJscpdPolicy: (settings: unknown, projectRoot: string) => unknown =
-  untypedResolveJscpdPolicy;
-const layeredJscpdConfig: (base: object, settings: unknown) => unknown = untypedLayeredJscpdConfig;
 function resolveHeadPolicy(config: object, projectRoot: string): object {
   return objectOf(callUntyped(untypedResolveHeadPolicy, config, projectRoot)) ?? {};
 }
@@ -47,9 +26,6 @@ function withHeadCheckoutFacts(policy: object, headPolicy: object): unknown {
   return callUntyped(untypedWithHeadCheckoutFacts, policy, headPolicy);
 }
 const NOT_OBJECTS: unknown[][] = [[[]], [null], [42]];
-const runJscpd: (run: JscpdRun) => void = untypedRunJscpd;
-const withHeadPolicyFile: (policy: unknown, operation: (policyFile: string) => void) => void =
-  untypedWithHeadPolicyFile;
 
 const roots: string[] = [];
 function temporaryRoot() {

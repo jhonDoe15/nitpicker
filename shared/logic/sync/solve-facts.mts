@@ -83,6 +83,6 @@ export function decidingFact<Fact extends TermFact>(
   facts: readonly Fact[],
   query: Term,
   verdict: string,
-): Fact | { readonly reason: string } | undefined {
+): Fact | { readonly reason: string; readonly term?: undefined } | undefined {
   return decidingFactWithin(undefined, { facts, query, verdict });
 }

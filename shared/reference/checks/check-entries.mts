@@ -9,7 +9,7 @@ import {
   RULE_IDS,
   RULES,
 } from '../../policy.mts';
-import { toolsOf as untypedToolsOf } from '../../exceptions/rule-tools.mts';
+import { toolsOf } from '../../exceptions/rule-tools.mts';
 import { CO_CHANGE_ADVICE } from '../../history/co-change/findings.mts';
 import { REPOSITORY_HYGIENE_TOOL } from '../../hygiene/files/repository-files.mts';
 import {
@@ -35,8 +35,6 @@ type CatalogRule = {
   readonly limit?: string | undefined;
   readonly enforcedBy: LanguageColumns;
 };
-
-const toolsOf: (rule: string) => readonly string[] | undefined = untypedToolsOf;
 const PYTHON = 'python';
 const NOTES: Readonly<Record<string, RuleNote>> = {
   ...SIZE_NOTES,

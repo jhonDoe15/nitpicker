@@ -15,9 +15,6 @@ type Request = {
   readonly exclude: readonly string[];
 };
 
-type Matcher = { readonly test: (file: string) => boolean };
-
-const matcherOf: (glob: string) => Matcher = globMatcher;
 const LISTED_FILES = 3;
 const QUIET_FOLDERS = new Set([
   'node_modules',
@@ -98,7 +95,7 @@ export function uncheckedLanguageNotices(
   request: Request,
 ): readonly string[] {
   const checked = checkedLanguages(request.preset);
-  const excluded = request.exclude.map(matcherOf);
+  const excluded = request.exclude.map(globMatcher);
   const candidates = changedFiles
     .map((file) => file.replaceAll('\\', '/'))
     .filter((file) => !(isQuiet(file) || excluded.some((matcher) => matcher.test(file))))
