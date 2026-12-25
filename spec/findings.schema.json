@@ -113,7 +113,7 @@
         "symbol": { "$ref": "#/$defs/nonEmptyString" },
         "location": { "$ref": "#/$defs/location" },
         "enclosingFunction": {
-          "description": "The outermost function around the finding's line. Nitpicker fills it in new-findings.json (findings.json with --all) for TypeScript, JavaScript, Java and Rust files, and ignores one an analyzer sets.",
+          "description": "The outermost function around the finding's line. Nitpicker fills it in new-findings.json (findings.json with --all) for TypeScript, JavaScript, Java, Kotlin, Python, Go and Rust files, and ignores one an analyzer sets.",
           "type": "object",
           "required": ["name", "startLine", "endLine"],
           "additionalProperties": false,
