@@ -82,6 +82,7 @@ const REPORTED = [
   afterCheck('urls.setdefault(more, 1)'),
   afterCheck('urls.appendleft(more)'),
   afterCheck('list(map(urls.append, more))'),
+  gather(`${stop('len(urls) > 16')}\nelse:\n    urls.extend(more)`, 'urls', 'urls, more'),
   inLoop('urls = load()'),
   inLoop('urls.extend(load())'),
   gather('', 'CACHE'),
