@@ -199,3 +199,13 @@ fn modules_that_all_glob_import_each_other_are_searched_once() {
     assert_eq!((found, missing), (Some(format!("web::m{}::Found", MODULES - 1)), None));
     assert!(took.as_secs() < 20, "searching {MODULES} modules that import each other took {took:?}");
 }
+
+#[test]
+fn a_long_list_is_walked_without_reading_its_siblings_for_each_entry() {
+    let entries = "    1,\n".repeat(10_000);
+    let items = "pub fn g() {}\n".repeat(10_000);
+    let file = source(Path::new("/nowhere/lib.rs"), &format!("pub const TABLE: &[u32] = &[\n{entries}];\n{items}"));
+    let started = std::time::Instant::now();
+    assert!(Model::of(&file).imports().is_empty());
+    assert!(started.elapsed().as_secs() < 20, "took {:?}", started.elapsed());
+}
