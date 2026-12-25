@@ -28,6 +28,7 @@ describe('scriptCheckFindings', () => {
     'undefined-client-env',
     'stale-prop-copy',
     'lossy-json-type',
+    'failed-read-as-empty',
     'rescanned-stream-text',
     'unchanged-search-in-loop',
     'overwritten-optional-spread',
@@ -79,6 +80,7 @@ describe('scriptCheckFindings', () => {
       ['src/env.js'],
       [
         'undefined-client-env',
+        'failed-read-as-empty',
         'rescanned-stream-text',
         'unchanged-search-in-loop',
         'overwritten-optional-spread',
@@ -92,6 +94,7 @@ describe('scriptCheckFindings', () => {
       [
         'undefined-client-env',
         'lossy-json-type',
+        'failed-read-as-empty',
         'rescanned-stream-text',
         'unchanged-search-in-loop',
         'overwritten-optional-spread',
@@ -106,6 +109,7 @@ describe('scriptCheckFindings', () => {
         'list-item-fetch',
         'undefined-client-env',
         'stale-prop-copy',
+        'failed-read-as-empty',
         'rescanned-stream-text',
         'unchanged-search-in-loop',
         'overwritten-optional-spread',

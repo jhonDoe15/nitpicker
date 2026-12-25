@@ -81,6 +81,7 @@ fn run(command: &str, rest: &[String]) {
         "no-imported-state-change" => typescript::imported_state::run(rest),
         "lossy-json-type" => typescript::lossy_json::run(rest),
         "unchanged-search-in-loop" => typescript::unchanged_search::run(rest),
+        "failed-read-as-empty" => typescript::failures::reads::run(rest),
         "rescanned-stream-text" => typescript::rescanned_stream::run(rest),
         "overwritten-merge" => typescript::overwritten::merges::run(rest),
         "overwritten-optional-spread" => typescript::overwritten::halves::run(rest),

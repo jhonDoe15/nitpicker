@@ -110,7 +110,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`,
   `repeated-hook-logic`, `unread-setting`, `second-library`, `library-copy`, `helper-copy`,
   `redefined-library-component`, `new-icon-asset`), `list-item-fetch`, `undefined-client-env`,
-  `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`, `rescanned-stream-text`,
+  `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`, `failed-read-as-empty`, `rescanned-stream-text`,
   `unchanged-search-in-loop`, `overwritten-optional-spread`,
   `overwritten-merge`, `no-imported-state-change`, `skipped-request-validation`, the unused-API rules and
   `component-story-missing`, which come from the `coupling` and `structure` checks, not from ESLint; the JavaScript
@@ -139,8 +139,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`, `unread-setting`, `second-library`,
   `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
   `undefined-client-env`, `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`,
-  `rescanned-stream-text`, `unchanged-search-in-loop`, `overwritten-optional-spread`, `overwritten-merge`,
-  `no-imported-state-change` and `skipped-request-validation`
+  `failed-read-as-empty`, `rescanned-stream-text`, `unchanged-search-in-loop`, `overwritten-optional-spread`,
+  `overwritten-merge`, `no-imported-state-change` and `skipped-request-validation`
   come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the JavaScript
   preset runs them too, except `restated-schema`, `lossy-json-type` and `skipped-request-validation`.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and
