@@ -3638,7 +3638,7 @@ finding's `identity`), `history` (see [Change history](#change-history)) and `py
 `typeChecker` (`"mypy"`, `"pyright"` or `"basedpyright"`), `importLinter` (`true` or `false`; by default the import-linter
 contracts run when the project configures them) and `sourceRoots` (default `src`, else the top-level
 packages). The gate also reports new duplicates (`duplicates/duplicate-clone`), package coupling
-(`coupling/stability-direction`; an import under `if TYPE_CHECKING:` is never the reported dependency, though it still counts toward instability), package and module cycles (`coupling/package-cycle`, `coupling/no-production-cycles`), imports from outside the source roots (`coupling/no-import-outside-roots`), the feature folder rules (`coupling/feature-internal-import`, `coupling/shared-imports-feature`, `coupling/feature-cycle`, `coupling/shared-used-by-one-feature`; see [Feature folders](python-preset.md#feature-folders)) and broken import-linter contracts (`import-linter/contract-broken`);
+(`coupling/stability-direction`; an import under `if TYPE_CHECKING:` is never the reported dependency, though it still counts toward instability), package and module cycles (`coupling/package-cycle`, `coupling/no-production-cycles`), imports from outside the source roots (`coupling/no-import-outside-roots`), the feature folder rules (`coupling/feature-internal-import`, `coupling/shared-imports-feature`, `coupling/feature-cycle`, `coupling/shared-used-by-one-feature`; see [Feature folders](python-preset/feature-folders.md)) and broken import-linter contracts (`import-linter/contract-broken`);
 their messages name the file to add to `exclude` when the repetition or dependency is intended (a duplicate names both files of the pair, and an `exclude` or exception that matches either one lifts it, so excluding an old or generated file also hides a clone between it and a new file).
 `testConsole` is the allowlist of `test-console-output`, which the Python preset runs on what its tests print
 (see [the Python preset](python-preset/new-console-output-from-tests.md)); `layout` takes only `sharedRoots` and
@@ -5159,7 +5159,7 @@ What each project provides:
   `mvn`; the JDK is `JAVA_HOME`. The Gradle wrapper downloads its distribution from
   `services.gradle.org` on first use, so allow that host too.
 - **Python.** A `nitpicker.config.json` with the preset, and the project's environment created
-  before the gate runs, as the [Python preset](python-preset.md#the-projects-own-environment)
+  before the gate runs, as the [Python preset](python-preset/the-projects-own-environment.md)
   requires. Create it in the image, so that its interpreter exists there:
   `docker run --rm -v "$PWD":/work --entrypoint uv nitpicker:python sync`, or `poetry install`
   with `--entrypoint poetry` (the image sets `POETRY_VIRTUALENVS_IN_PROJECT=true`, so Poetry keeps
