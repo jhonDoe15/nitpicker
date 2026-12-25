@@ -1,17 +1,7 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
 import { rule } from '../../no-unordered-query.mts';
-import { importedQueries, on, query } from './test-support/one-row-queries.mts';
+import { importedQueries, on, query, TABLES } from './test-support/one-row-queries.mts';
 
-const TABLES = `import { alias, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
-import { and, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
-const invites = pgTable('invites', {
-  key: integer('key').primaryKey(),
-  code: text('code').notNull().unique(),
-  teamId: text('team_id'),
-  slot: integer('slot'),
-  email: text('email'),
-}, (t) => [uniqueIndex('invites_team_slot').on(t.teamId, t.slot)]);
-const teams = pgTable('teams', { id: text('id').primaryKey(), name: text('name') });`;
 const page = [{ messageId: 'page', data: { form: 'limit(1)' } }];
 const helped = ([helper, filter]: readonly [string, string]) =>
   query(`${TABLES}\n${helper}`, on('invites', filter));
@@ -176,6 +166,25 @@ typescriptRuleTester().run('no-unordered-query: what a call gives to a function'
   )
     .map(helped)
     .map((code) => ({ code, errors: page })),
+});
+
+const owned = ([helper, where]: readonly [string, string]) =>
+  query(`${TABLES}\n${helper}`, `db.query.invites.findMany({ where: ${where}, limit: 1 })`);
+const OWN = 'const own = (id) => ({ id });\nconst orNone = (value) => value ?? undefined;';
+
+typescriptRuleTester().run('no-unordered-query: a filter object without a value', rule, {
+  valid: [
+    [OWN, 'own(id)'],
+    [OWN, 'own(id ?? 1)'],
+    ['', '{ id: n ? id : 1 }'],
+  ].map(([helper = '', where = '']) => owned([helper, where])),
+  invalid: [
+    [OWN, 'own(undefined)'],
+    [OWN, 'own(n ? id : null)'],
+    [OWN, '{ id: orNone(id) }'],
+    ['', '{ id: null }'],
+    ['', '{ id: n && undefined }'],
+  ].map(([helper = '', where = '']) => ({ code: owned([helper, where]), errors: 1 })),
 });
 
 const partial = (condition: string, filter: string) =>

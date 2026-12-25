@@ -1,0 +1,169 @@
+## one if in a list
+package shop;
+
+class Case {
+    void ship(List<Line> lines) {
+        lines.forEach(line -> {
+            if (line.ready()) {
+                send(line);
+            }
+        });
+    }
+}
+## no control statement in the callbacks
+package shop;
+
+class Case {
+    List<List<Cell>> cells(Sheet sheet) {
+        if (sheet.ready()) {
+            if (sheet.visible()) {
+                return sheet.rows().stream().map(row -> row.cells().stream().filter(cell -> cell.open()).toList()).toList();
+            }
+        }
+        return List.of();
+    }
+}
+## a transaction
+package shop;
+
+class Case {
+    void ship(Order order, TransactionTemplate transactions) {
+        if (order.open()) {
+            transactions.executeWithoutResult(status -> {
+                if (order.paid()) {
+                    save(order);
+                }
+            });
+        }
+    }
+}
+## a task for later
+package shop;
+
+class Case {
+    void plan(Order order, ExecutorService pool) {
+        if (order.open()) {
+            pool.submit(() -> {
+                if (order.paid()) {
+                    send(order);
+                }
+            });
+        }
+    }
+}
+## a configuration builder
+package shop;
+
+class Case {
+    void configure(HttpSecurity http, boolean open) {
+        if (open) {
+            http.authorizeHttpRequests(requests -> {
+                if (open) {
+                    requests.anyRequest().permitAll();
+                }
+            });
+        }
+    }
+}
+## a function stored first
+package shop;
+
+class Case {
+    void ship(Order order) {
+        if (order.open()) {
+            Consumer<Line> sendReady = line -> {
+                if (line.ready()) {
+                    send(line);
+                }
+            };
+            order.lines().forEach(sendReady);
+        }
+    }
+}
+## an anonymous class
+package shop;
+
+class Case {
+    void ship(Order order) {
+        if (order.open()) {
+            order.lines().forEach(new Consumer<Line>() {
+                @Override
+                public void accept(Line line) {
+                    if (line.ready()) {
+                        send(line);
+                    }
+                }
+            });
+        }
+    }
+}
+## two lists next to each other
+package shop;
+
+class Case {
+    void ship(Order order) {
+        order.lines().forEach(line -> {
+            if (line.ready()) {
+                send(line);
+            }
+        });
+        order.notes().forEach(note -> {
+            if (note.open()) {
+                print(note);
+            }
+        });
+    }
+}
+## a list inside a task
+package shop;
+
+class Case {
+    void plan(List<Order> orders, ExecutorService pool, boolean now) {
+        if (now) {
+            pool.submit(() -> orders.forEach(order -> {
+                if (order.open()) {
+                    send(order);
+                }
+            }));
+        }
+    }
+}
+## a callback in a loop header
+package shop;
+
+class Case {
+    void send(List<String> names, boolean ready) {
+        if (ready) {
+            ship(names);
+        }
+        for (String s : names.stream().filter(x -> { if (x.isEmpty()) { return false; } return true; }).toList()) {
+            ship(names);
+        }
+    }
+}
+## a callback in a condition
+package shop;
+
+class Case {
+    void send(List<String> names, boolean ready) {
+        if (ready) {
+            ship(names);
+        }
+        if (names.stream().anyMatch(x -> { if (x.isEmpty()) { return false; } return true; })) {
+            ship(names);
+        }
+    }
+}
+## a callback in a while condition
+package shop;
+
+class Case {
+    void send(List<String> names, boolean ready) {
+        if (ready) {
+            ship(names);
+        }
+        while (names.removeIf(x -> { if (x.isEmpty()) { return false; } return true; })) {
+            ship(names);
+        }
+    }
+}

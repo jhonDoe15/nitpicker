@@ -1,0 +1,165 @@
+=== a_planner_that_reads_a_graph_of_goals
+--- goals.ts
+export type Goal = { id: string; kind: 'goal' | 'task' | 'finding'; status: 'open' | 'done'; title: string };
+export type Link = { from: string; to: string; kind: 'contains' | 'answers' };
+export type Goals = { goals: Goal[]; links: Link[] };
+export const membersOf = (all: Goals, scope: string, deep = true): Set<string> => {
+  const members = new Set<string>();
+  const queue = [scope];
+  const visited = new Set(queue);
+  while (queue.length) {
+    const current = queue.shift()!;
+    for (const link of all.links) {
+      if (link.kind !== 'contains' || link.from !== current || visited.has(link.to)) continue;
+      members.add(link.to);
+      visited.add(link.to);
+      if (deep) queue.push(link.to);
+    }
+  }
+  return members;
+};
+export const ownerOf = (all: Goals, id: string) =>
+  all.links.find((link) => link.kind === 'contains' && link.to === id)?.from;
+--- status.ts
+import { type Goal, type Goals, membersOf, ownerOf } from './goals';
+export const statusOf = (all: Goals, goal: Goal): Goal['status'] => {
+  if (goal.kind !== 'goal') return goal.status;
+  const members = membersOf(all, goal.id);
+  const work = all.goals.filter((item) => members.has(item.id) && item.kind === 'task');
+  const isEmpty = all.goals.some(
+    (item) =>
+      members.has(item.id) &&
+      item.kind === 'goal' &&
+      !all.goals.some((child) => «membersOf(all, item.id).has(child.id) && child.kind === 'task'), //~ membersOf
+  );
+  return !isEmpty && work.every((item) => item.status === 'done') ? 'done' : 'open';
+};
+export const roots = (all: Goals) => all.goals.filter((goal) => !ownerOf(all, goal.id));
+export const sizes = (all: Goals) =>
+  new Map(all.goals.map((goal) => [goal.id, membersOf(all, goal.id).size] as const));
+--- plan.ts
+import { type Goals, membersOf } from './goals';
+import { statusOf } from './status';
+type Version = { id: string; goalId: string };
+type Planner = { plan(input: unknown): Promise<{ next: string[] }>; save(id: string): Promise<void> };
+export async function plan(all: Goals, versions: Version[], planner: Planner, scope: string) {
+  const { next } = await planner.plan({
+    goals: all.goals
+      .filter((goal) => goal.kind === 'goal')
+      .map((goal) => ({
+        id: goal.id,
+        status: statusOf(all, goal),
+        versions: versions
+          .filter((version) => «membersOf(all, goal.id).has(version.goalId)) //~ membersOf
+          .map((version) => version.id),
+      })),
+  });
+  const inside = membersOf(all, scope);
+  for (const id of next) {
+    if (inside.has(id)) await planner.save(id);
+  }
+  for (const id of next) {
+    if (membersOf(all, scope).has(id)) await planner.save(id);
+  }
+  return next;
+}
+=== a_build_tool_that_reads_the_projects_of_a_repository
+--- projects.ts
+export type Project = { name: string; root: string; tags: string[] };
+export type Projects = { nodes: Record<string, Project>; needs: Record<string, string[]> };
+export function hasPath(projects: Projects, target: string, from: string, visited: Set<string>): boolean {
+  if (target === from) return true;
+  for (const next of projects.needs[from] ?? []) {
+    if (visited.has(next)) continue;
+    visited.add(next);
+    if (hasPath(projects, target, next, visited)) return true;
+  }
+  return false;
+}
+export function collect(projects: Projects, from: string, found: Set<string> = new Set()): Set<string> {
+  for (const next of projects.needs[from] ?? []) {
+    if (found.has(next)) continue;
+    found.add(next);
+    collect(projects, next, found);
+  }
+  return found;
+}
+--- commands.ts
+import { collect, hasPath, type Projects } from './projects';
+const TARGETS = ['build', 'test'];
+export function focused(projects: Projects, focus: string | null) {
+  if (focus === null) return new Set(Object.keys(projects.nodes));
+  const names = new Set<string>();
+  Object.keys(projects.nodes).forEach((name) => {
+    if (hasPath(projects, name, focus, new Set()) || hasPath(projects, focus, name, new Set())) names.add(name);
+  });
+  return names;
+}
+export function commands(projects: Projects, changed: string[], app: string) {
+  const commands: string[] = [];
+  for (const target of TARGETS) commands.push(`${target} ${[...collect(projects, app)].join(',')}`);
+  for (const file of changed) {
+    const owner = Object.values(projects.nodes).find((project) => file.startsWith(project.root));
+    if (!owner) {
+      console.warn(`${file} belongs to no project`);
+      continue;
+    }
+    if («collect(projects, app).has(owner.name)) commands.push(`check ${owner.name}`); //~ collect
+  }
+  return commands;
+}
+export function untangle(projects: Projects, app: string) {
+  const removed: string[] = [];
+  for (const name of Object.keys(projects.needs)) {
+    if (!collect(projects, app).has(name)) continue;
+    projects.needs[name] = projects.needs[name].filter((next) => next !== app);
+    removed.push(name);
+  }
+  return removed;
+}
+export function order(projects: Projects, names: string[], app: string) {
+  let needed: Set<string> | undefined;
+  return names.filter((name) => {
+    needed ??= collect(projects, app);
+    return needed.has(name) || projects.nodes[name].tags.includes('always');
+  });
+}
+=== a_folder_tree_in_a_react_app
+--- folders.ts
+export type Folder = { id: string; name: string; parentId: string | null; folders: Folder[]; files: string[] };
+export const fileCount = (folder: Folder): number =>
+  folder.folders.reduce((sum, inner) => sum + fileCount(inner), folder.files.length);
+export function pathTo(folders: Folder[], id: string | null) {
+  const path: string[] = [];
+  let current = id;
+  while (current !== null) {
+    const folder = folders.find((each) => each.id === current);
+    if (!folder) break;
+    path.unshift(folder.id);
+    current = folder.parentId;
+  }
+  return path;
+}
+--- folder-tree.tsx
+import { useMemo, useState } from 'react';
+import { fileCount, type Folder, pathTo } from './folders';
+type Props = { root: Folder; folders: Folder[]; onMove: (path: string[]) => void };
+export function FolderTree({ root, folders, onMove }: Props) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const total = useMemo(() => fileCount(root), [root]);
+  const visible = folders.filter(
+    (folder) => folder.parentId === null || «pathTo(folders, selected).includes(folder.parentId), //~ pathTo
+  );
+  return (
+    <ul>
+      {visible.map((folder) => (
+        <li key={folder.id} onDoubleClick={() => onMove(pathTo(folders, selected))}>
+          <button onClick={() => setSelected(folder.id)}>{folder.name}</button>
+          <meter value={fileCount(folder)} max={total} />
+          <span>{Math.round((100 * fileCount(folder)) / «fileCount(root))}%</span> //~ fileCount
+          {folder.id === selected && <small>{pathTo(folders, selected).join(' / ')}</small>}
+        </li>
+      ))}
+    </ul>
+  );
+}

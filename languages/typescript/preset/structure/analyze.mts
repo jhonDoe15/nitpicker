@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
+import { parentOf, typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import { projectFilesUnder } from './typed/rule-views.mts';
 import {
   defaultResolvedLayout,
@@ -19,6 +19,9 @@ import {
   isFunctionLike,
 } from './units/function-units.mts';
 import type { FunctionLike } from './units/function-unit-types.mts';
+import { isListCallback, signatureFixes } from './units/callbacks.mts';
+import { headerParts, isControlNode, isElseIf } from './sources/control-nodes.mts';
+import { FUNCTION_STRUCTURE_LIMITS } from '../../../../shared/policy.mts';
 import type {
   AnalysisClass,
   AnalysisFunction,
@@ -36,6 +39,7 @@ import { isUnanswered } from '../../../../shared/engine/notices/notice-scope.mts
 import type { Environment } from '../../../../shared/engine/engine-files.mts';
 
 const ts = typescriptApi();
+const NESTING_LIMIT = FUNCTION_STRUCTURE_LIMITS.maxControlNesting.limit;
 
 function parseSource(source: string, filename: string): TypeScript.SourceFile {
   const sourceFile = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
@@ -58,26 +62,12 @@ function location(
   return { start, end, lines: end - start + 1 };
 }
 
-function isControlNode(node: TypeScript.Node): boolean {
-  return (
-    ts.isIfStatement(node) ||
-    ts.isForStatement(node) ||
-    ts.isForInStatement(node) ||
-    ts.isForOfStatement(node) ||
-    ts.isWhileStatement(node) ||
-    ts.isDoStatement(node) ||
-    ts.isSwitchStatement(node) ||
-    ts.isCatchClause(node)
-  );
-}
+type BodyMetrics = FunctionMetrics & { readonly ownNesting: number };
 
-function isElseIf(node: TypeScript.Node, parent: TypeScript.Node): boolean {
-  return ts.isIfStatement(node) && ts.isIfStatement(parent) && parent.elseStatement === node;
-}
-
-function functionBodyMetrics(functionNode: FunctionLike): FunctionMetrics {
+function functionBodyMetrics(functionNode: FunctionLike): BodyMetrics {
   let statements = 0;
-  let maxControlNesting = 0;
+  let ownNesting = 0;
+  let joined = 0;
 
   function opensLevel(node: TypeScript.Node, parent: TypeScript.Node): boolean {
     return isControlNode(node) && !isElseIf(node, parent);
@@ -87,27 +77,73 @@ function functionBodyMetrics(functionNode: FunctionLike): FunctionMetrics {
       return [];
     }
     const nextDepth = opensLevel(node, parent) ? depth + 1 : depth;
-    return syntaxChildren(node).map((child) => ({ node: child, depth: nextDepth, parent: node }));
+    const headers = headerParts(node);
+    return syntaxChildren(node).map((child) => ({
+      node: child,
+      depth: headers.includes(child) ? nextDepth - 1 : nextDepth,
+      parent: node,
+    }));
   }
   if (functionNode.body === undefined) {
-    return { statements, maxControlNesting };
+    return { statements, ownNesting, maxControlNesting: ownNesting };
   }
   const root: WalkStep = { node: functionNode.body, depth: 0, parent: functionNode };
   for (const { node, depth, parent } of depthFirst(root, children)) {
     if (isFunctionLike(node)) {
+      joined = Math.max(joined, joinedNesting(node, depth));
       continue;
     }
     if (ts.isStatement(node) && !ts.isBlock(node)) {
       statements += 1;
     }
     const nextDepth = opensLevel(node, parent) ? depth + 1 : depth;
-    maxControlNesting = Math.max(maxControlNesting, nextDepth);
+    ownNesting = Math.max(ownNesting, nextDepth);
   }
-  return { statements, maxControlNesting };
+  return { statements, ownNesting, maxControlNesting: Math.max(ownNesting, joined) };
+}
+
+function joinedNesting(callback: FunctionLike, depth: number): number {
+  if (!isListCallback(callback)) {
+    return 0;
+  }
+  const last = curriedChain(callback).reduce((_outer, link) => link, callback);
+  const { ownNesting, maxControlNesting } = functionBodyMetrics(last);
+  const counts = ownNesting <= NESTING_LIMIT && maxControlNesting > 0;
+  return counts ? depth + 1 + maxControlNesting : 0;
+}
+
+function parentsOf(node: TypeScript.Node): TypeScript.Node[] {
+  const parent = parentOf(node);
+  return parent === undefined ? [] : [parent];
+}
+
+function isEnclosed(unit: TypeScript.Node): boolean {
+  let below = unit;
+  for (const above of depthFirst(unit, parentsOf)) {
+    if (above !== unit && isFunctionLike(above)) {
+      return above.body === below;
+    }
+    below = above;
+  }
+  return false;
+}
+
+function judgedMetrics(unit: FunctionLike, body: FunctionLike): FunctionMetrics {
+  const { statements, ownNesting, maxControlNesting } = functionBodyMetrics(body);
+  const absorbed = ownNesting <= NESTING_LIMIT && isListCallback(unit) && isEnclosed(unit);
+  return { statements, maxControlNesting: absorbed ? ownNesting : maxControlNesting };
 }
 
 function passedParameters({ parameters }: TypeScript.SignatureDeclaration): number {
   return parameters.filter(({ name }) => !(ts.isIdentifier(name) && name.text === 'this')).length;
+}
+
+function fixedMark(
+  parameters: number,
+  widest: readonly FunctionLike[],
+  fixes: (node: FunctionLike) => boolean,
+): { fixedByType?: true } {
+  return parameters > 0 && widest.every(fixes) ? { fixedByType: true } : {};
 }
 
 export function analyzeSource(source: string, filename: string): SourceAnalysis {
@@ -115,16 +151,23 @@ export function analyzeSource(source: string, filename: string): SourceAnalysis 
   const { names } = functionUnits(sourceFile);
   const functions: AnalysisFunction[] = [];
   const classes: AnalysisClass[] = [];
+  const fixes = signatureFixes(sourceFile, filename);
 
   for (const node of depthFirst(sourceFile, syntaxChildren)) {
     if (isFunctionLike(node) && !isCurriedInner(node)) {
       const chain = curriedChain(node);
+      const parameters = largest(chain.map(passedParameters));
+      const widest = chain.filter((link) => passedParameters(link) === parameters);
       functions.push({
         source: normalizePath(filename),
         function: names.get(node),
         ...location(sourceFile, node),
-        parameters: largest(chain.map(passedParameters)),
-        ...functionBodyMetrics(chain.reduce((_outer, link) => link, node)),
+        parameters,
+        ...fixedMark(parameters, widest, fixes),
+        ...judgedMetrics(
+          node,
+          chain.reduce((_outer, link) => link, node),
+        ),
       });
     }
     if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {

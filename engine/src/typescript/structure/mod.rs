@@ -1,4 +1,5 @@
 //! The structure checks of the TypeScript preset: the same facts the Node analyzer hands to the shared rules.
+mod callbacks;
 pub mod literals;
 pub mod metrics;
 pub mod names;
@@ -18,6 +19,8 @@ pub struct FunctionEntry {
     pub end: u32,
     pub lines: u32,
     pub parameters: u32,
+    #[serde(rename = "fixedByType", skip_serializing_if = "std::ops::Not::not")]
+    pub fixed_by_type: bool,
     pub statements: u32,
     #[serde(rename = "maxControlNesting")]
     pub max_control_nesting: u32,

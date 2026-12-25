@@ -1,0 +1,215 @@
+{
+  "id": "unchanged-search-in-loop",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 5,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 10,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "goal-graph-members",
+      "kind": "seeded",
+      "total": 2,
+      "findings": [
+        {
+          "key": "ef2a308024dc",
+          "rule": "unchanged-search-in-loop",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 75,
+          "message": "`experimentMembers(graph, node.id)` searches a graph or tree again on every turn of the loop over `graph.nodes`, although nothing it reads changes in that loop, so it finds the same each time. Call it once before the loop and use that answer in it.",
+          "verdict": "true"
+        },
+        {
+          "key": "5224d07b239d",
+          "rule": "unchanged-search-in-loop",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 85,
+          "message": "`experimentMembers(graph, item.id)` searches a graph or tree again on every turn of the loop over `graph.nodes`, although nothing it reads changes in that loop, so it finds the same each time. Call it once before the loop and use that answer in it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "b55754991902",
+          "rule": "eslint-lint/@typescript-eslint/no-unsafe-member-access",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 73,
+          "message": "Unsafe use of the `any` value `work` in experimentStatus: it affects 4 places. If the value is a legacy `any`, read it through one reader function whose parameter is `unknown` and that returns a typed object, kept in adapters/; fix any TypeScript error on the line first. If this is intended, add {\"rule\":\"@typescript-eslint/no-unsafe-member-access\",\"paths\":[\"packages/utils/src/goalGraph.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "882923f4975f",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 73,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "2a3fa559651a",
+          "rule": "structure/function-structure",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 74,
+          "message": "lines for experimentStatus.<anonymous#4>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4b9a51864f0b",
+          "rule": "structure/function-structure",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 74,
+          "message": "maxControlNesting for experimentStatus.<anonymous#4>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "507d87335fdd",
+          "rule": "structure/function-structure",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 74,
+          "message": "statements for experimentStatus.<anonymous#4>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e98c0276c57c",
+          "rule": "structure/function-structure",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 74,
+          "message": "parameters for experimentStatus.<anonymous#4>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "24fd3293dcec",
+          "rule": "eslint-lint/@typescript-eslint/no-unsafe-argument",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 75,
+          "message": "Unsafe argument of type any assigned to a parameter of type string. If the value is a legacy `any`, read it through one reader function whose parameter is `unknown` and that returns a typed object, kept in adapters/; fix any TypeScript error on the line first. If this is intended, add {\"rule\":\"@typescript-eslint/no-unsafe-argument\",\"paths\":[\"packages/utils/src/goalGraph.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "c8dafe36841f",
+          "rule": "eslint-lint/@typescript-eslint/no-unsafe-argument",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 75,
+          "message": "Unsafe argument of type any assigned to a parameter of type string. If the value is a legacy `any`, read it through one reader function whose parameter is `unknown` and that returns a typed object, kept in adapters/; fix any TypeScript error on the line first. If this is intended, add {\"rule\":\"@typescript-eslint/no-unsafe-argument\",\"paths\":[\"packages/utils/src/goalGraph.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "88f759da7e86",
+          "rule": "eslint-lint/curly",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 77,
+          "message": "Expected { after 'if' condition. Wrap the body in braces: `if (done) { return; }`. If this is intended, add {\"rule\":\"curly\",\"paths\":[\"packages/utils/src/goalGraph.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "e470e27c26f3",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "packages/utils/src/goalGraph.ts",
+          "line": 77,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "nested-components",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "92c4de21c2c8",
+          "rule": "unchanged-search-in-loop",
+          "file": "packages/core/content-type-builder/admin/src/components/SelectComponent.tsx",
+          "line": 80,
+          "message": "`getComponentDepth(targetUid, nestedComponents)` searches a graph or tree again on every turn of the loop over `options`, although nothing it reads changes in that loop, so it finds the same each time. Call it once before the loop and use that answer in it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "table-selection",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "094745f09986",
+          "rule": "unchanged-search-in-loop",
+          "file": "packages/amis-ui/src/components/table/index.tsx",
+          "line": 944,
+          "message": "`getDataChildrenKeys(...)` searches a graph or tree again on every turn of the loop over `this.state.selectedRowKeys`, although nothing it reads changes in that loop, so it finds the same each time. Call it once before the loop and use that answer in it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "workflow-inspector",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "492fec266c76",
+          "rule": "unchanged-search-in-loop",
+          "file": "apps/desktop/src/components/run-inspector/run-inspector.tsx",
+          "line": 209,
+          "message": "`scopeFor(snapshot!.schema, selected.nodeId)` searches a graph or tree again on every turn of the loop over `schema.edges`, although nothing it reads changes in that loop, so it finds the same each time. Call it once before the loop and use that answer in it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "syntax-check-names",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "promotion-preview",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
