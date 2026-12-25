@@ -1,0 +1,119 @@
+## a route planner with a cache, a search and a history
+    private final Map<Integer, List<Node>> cache = new HashMap<>();
+    private final Deque<Integer> history = new ArrayDeque<>();
+
+    List<Node> route(Node from, Node to) {
+        List<Node> known = cache.get(from.id);
+        if (known != null) {
+            history.remove(from.id);
+            history.addLast(from.id);
+            return known;
+        }
+        List<Node> found = search(from, to);
+        cache.put(from.id, found);
+        history.addLast(from.id);
+        while (history.size() > 100) {
+            cache.remove(history.removeFirst());
+        }
+        return found;
+    }
+
+    private List<Node> search(Node from, Node to) {
+        PriorityQueue<Node> open = new PriorityQueue<>(BY_COST);
+        Set<Node> closed = new HashSet<>();
+        from.cost = 0;
+        open.add(from);
+        while (!open.isEmpty()) {
+            Node node = open.poll();
+            if (node == to) {
+                return path(to);
+            }
+            closed.add(node);
+            for (Edge edge : node.edges) {
+                Node next = edge.to();
+                if (closed.contains(next)) {
+                    continue;
+                }
+                int cost = node.cost + edge.cost();
+                if (!open.contains(next)) { // reported
+                    next.cost = cost;
+                    next.parent = node;
+                    open.add(next);
+                } else if (cost < next.cost) {
+                    open.remove(next);
+                    next.cost = cost;
+                    next.parent = node;
+                    open.add(next);
+                }
+            }
+        }
+        return List.of();
+    }
+
+    private static List<Node> path(Node end) {
+        Deque<Node> path = new ArrayDeque<>();
+        for (Node node = end; node != null; node = node.parent) {
+            if (path.contains(node)) {
+                throw new IllegalStateException("The route runs in a circle at " + node.id);
+            }
+            path.addFirst(node);
+        }
+        return new ArrayList<>(path);
+    }
+## a build that orders its tasks and runs them
+    private final ConcurrentLinkedQueue<Node> running = new ConcurrentLinkedQueue<>();
+
+    List<Node> order(Collection<Node> tasks) {
+        Map<Node, Integer> waitsFor = new HashMap<>();
+        for (Node task : tasks) {
+            for (Node next : task.next) {
+                waitsFor.merge(next, 1, Integer::sum);
+            }
+        }
+        Deque<Node> ready = new ArrayDeque<>();
+        for (Node task : tasks) {
+            if (!waitsFor.containsKey(task)) {
+                ready.add(task);
+            }
+        }
+        List<Node> ordered = new ArrayList<>();
+        while (!ready.isEmpty()) {
+            Node task = ready.poll();
+            ordered.add(task);
+            for (Node next : task.next) {
+                if (waitsFor.merge(next, -1, Integer::sum) == 0) {
+                    ready.add(next);
+                }
+            }
+        }
+        return ordered;
+    }
+
+    void run(List<Node> tasks, ExecutorService executor) {
+        for (Node task : tasks) {
+            running.add(task);
+            executor.execute(() -> {
+                try {
+                    use(task);
+                } finally {
+                    running.remove(task);
+                }
+            });
+        }
+    }
+
+    Set<Node> affected(Node changed) {
+        Set<Node> affected = new LinkedHashSet<>();
+        Queue<Node> open = new LinkedList<>();
+        open.add(changed);
+        while (!open.isEmpty()) {
+            Node task = open.remove();
+            affected.add(task);
+            for (Node next : task.next) {
+                if (!affected.contains(next) && !open.contains(next)) { // reported
+                    open.add(next);
+                }
+            }
+        }
+        return affected;
+    }
