@@ -188,7 +188,7 @@ impl Walk<'_> {
             return self.list_maker(name, arguments);
         }
         let this = arguments.first()?.clone();
-        let place = Value::Constant(format!("{} {}", at.frame, at.index).into());
+        let place = Value::Place(at.frame, at.index);
         let given = arguments.get(1);
         Some(match name {
             _ if SAME_LIST.contains(&name) => this,
