@@ -25,6 +25,7 @@ describe('canonicalRule', () => {
     ['pmd/UnusedPrivateField', 'pmd/UnusedPrivateField'],
     ['pmd/function-lines-limit', 'pmd/function-lines-limit'],
     ['react-hooks/exhaustive-deps', 'react-hooks/exhaustive-deps'],
+    ['rust-rules/failed-read-as-empty', 'rust-rules/failed-read-as-empty'],
     ['T201', 'T201'],
   ])('%s names %s', (rule, expected) => {
     expect(canonicalRule(rule)).toBe(expected);
@@ -67,6 +68,8 @@ describe('toolPrefixError', () => {
     ['facts/decided-condition', 'go', undefined],
     ['facts/duplicate-branch', 'go', undefined],
     ['structure/result-slip', 'java', undefined],
+    ['rust-rules/failed-read-as-empty', 'rust', undefined],
+    ['structure/failed-read-as-empty', 'typescript', undefined],
     ['structure/integer-slip', 'kotlin', undefined],
     [
       'facts/doc-comment-content',
