@@ -34,6 +34,12 @@ describe('runTreeProcess', () => {
     expect(run(script)).toThrow(failure('last'));
   });
 
+  it('fails with what an uncaught error said, not the version Node prints after it', () => {
+    const script = scriptOf('throws.mjs', "throw new TypeError('no tree');");
+
+    expect(run(script)).toThrow(failure('TypeError: no tree'));
+  });
+
   it('fails with why the process was stopped', () => {
     const script = scriptOf('chatty.mjs', "process.stdout.write('0123456789');");
 
