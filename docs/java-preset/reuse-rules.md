@@ -60,7 +60,10 @@ object`. Instance methods are left to the duplicates check, as class methods are
   difference either. Some equal lines inside `equals` or `hashCode` of two classes are not reported,
   unless a loop holds them or they hold one: that is logic to share. Equal lines in `toString` are reported, since
   they only match when their labels do. An `equals` that compares a field with another field of the argument is
-  reported too.
+  reported too. The form of a comparison is no difference (`contracts/plain-contract.mts`): `Objects.equals(a, that.a)`,
+  `a.equals(that.a)`, `a == that.a`, `Arrays.equals`, `Double.compare(...) == 0` and a getter all compare one field, and
+  a `hashCode` may start from another number. A tolerance, a loop, a lookup or a helper of the project is logic, so
+  such methods are reported, and so are the methods of two classes with one name, where the class is the copy.
 - **`sibling-copy-edit`.** On the head run of a change the runner reads each changed file of the
   base checkout (`--baseline-root`) again, following renames from `--baseline-moves-file`, and
   compares the edited definition with its base copy and its same-named siblings in the module.

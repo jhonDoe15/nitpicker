@@ -1,6 +1,7 @@
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { textOf } from '../../values/readers.mts';
 import { isArgumentAs, sameLibraryType, simpleName } from './contracts/argument.mts';
+import { onlyTreatsFields } from './contracts/plain-contract.mts';
 import { onlyCombinesFields } from './contracts/shared-lines.mts';
 import type { NearFinding, NearHole, NearPair, NearSide } from './near-types.mts';
 
@@ -132,6 +133,12 @@ export function isObjectContractBoilerplate(finding: NearFinding, pair: NearPair
     return false;
   }
   const [left, right] = contracts;
+  if (
+    finding.verdict === 'parameterizable' &&
+    contracts.every(({ method, tree }) => onlyTreatsFields(method, tree))
+  ) {
+    return true;
+  }
   if (finding.verdict === 'parameterizable') {
     const holes = finding.parameters;
     const sides = sidesOf(holes, left, right);

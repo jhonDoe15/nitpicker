@@ -28,9 +28,10 @@ function type(value?: string): TreeNode {
 }
 
 describe('the boilerplate of an object contract', () => {
+  const withLoop = make('function', [make('while')]);
   const pair: NearPair = [
-    sideOf(1, 'Order.java', 'app.Order.equals(Object)'),
-    sideOf(0, 'Item.java', 'app.Item.equals(Object)'),
+    sideOf(1, 'Order.java', 'app.Order.equals(Object)', withLoop),
+    sideOf(0, 'Item.java', 'app.Item.equals(Object)', withLoop),
   ];
   const text = (value: string) => make('literal', [], { literal: 'string', value });
   const member = (value: string) => make('name', [], { value });

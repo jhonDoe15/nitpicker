@@ -49,11 +49,20 @@ describe('Object contract methods that differ only in names', () => {
     expect(reported(left, right)).toEqual(['StampB.weight()']);
   });
 
-  it('still reports hashCode methods that differ in a value', () => {
+  it('skips hashCode methods that start or end with another number', () => {
     const left = hashOf('stampedAt', 'madeAt');
     const right = hashOf('seenAt', 'readAt', 7);
 
-    expect(reported(left, right)).toEqual(['StampB.hashCode()']);
+    expect(reported(left, right)).toEqual([]);
+  });
+
+  it('still reports hashCode methods that look a value up', () => {
+    const left = hashOf('stampedAt', 'madeAt');
+    const right = () => left().replace('+ 1;', '+ table.seedOf(stampedAt);');
+
+    expect(reported(right, () => right().replace('+ table', '+ rows'))).toEqual([
+      'StampB.hashCode()',
+    ]);
   });
 });
 
